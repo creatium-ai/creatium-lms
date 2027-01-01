@@ -70,6 +70,7 @@ export function EntryRow(props: EntryRowProps): JSX.Element {
         <span>
           {entry.lesson.title}, <LocalDate iso={entry.addedAt} dayFirst />
         </span>
+        {entry.onlyAuthors ? <span>{C.private}</span> : null}
       </S.Who>
       <Answers answers={entry.answers} />
       {canChange ? <Buttons {...props} /> : null}

@@ -160,6 +160,8 @@ export const SessionPerson = z.object({
   mark: Attendance.nullable(),
   /** They went into the meeting room. Only a hint for whoever marks: it marks nobody. */
   joined: z.boolean().optional(),
+  /** They began the course again since. A mark is kept, and does not complete the lesson now. */
+  past: z.boolean().optional(),
   /** The caller may mark them now. Nobody marks themselves. */
   canMark: z.boolean(),
 });

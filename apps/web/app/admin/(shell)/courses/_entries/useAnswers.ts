@@ -26,7 +26,8 @@ export function useAnswers(courseId: string, list: EntryList) {
     const outcome = await unlessOld<EntryOutcome | Lost>(asked, { kind: 'lost' });
     setApproving(null);
     if (outcome) {
-      after(outcome.kind === 'saved' ? saidApproved(writerOf(entry)) : troubleOf(outcome.kind));
+      const done = saidApproved(writerOf(entry), entry.onlyAuthors);
+      after(outcome.kind === 'saved' ? done : troubleOf(outcome.kind));
     }
   };
   const onRemoved = (entry: CourseEntry) => {

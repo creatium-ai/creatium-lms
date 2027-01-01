@@ -108,6 +108,8 @@ export interface PersonOnDate {
   learner: { id: string; name: string | null; email: string };
   /** The date has begun, and they have a place on it. */
   canMark: boolean;
+  /** Of a round that a renewal set aside: a mark is a record of it, and completes nothing now. */
+  past: boolean;
 }
 
 /**
@@ -126,6 +128,7 @@ export const onDate = (
       enrolmentId: enrolments.id,
       learner: { id: users.id, name: users.displayName, email: users.email },
       canMark: sql<boolean>`(${mayBeMarked} and ${sessionSignUps.state} = 'going')`,
+      past: sql<boolean>`${attempts.number} < 0`,
       key,
     })
     .from(sessionSignUps)

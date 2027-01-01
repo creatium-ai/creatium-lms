@@ -12,6 +12,7 @@ import {
 import { recordAudit } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { exportOwnData, exportPersonData } from '../export.js';
+import { readPersonData } from '../read.js';
 import { GIVEN_TABLES } from '../tables.js';
 import { type PersonRow } from '../types.js';
 
@@ -122,6 +123,42 @@ describe("one person's data", () => {
     expect(theirs.filter((one) => text.includes(one))).toEqual([]);
     expect(seeded.secrets.filter((one) => text.includes(one))).toEqual([]);
     expect(text).toContain(seeded.person.email);
+  });
+
+  it('gives what they typed in lessons without the address of anybody else', async () => {
+    const organisationId = await seedOrganisation(t.db);
+    const { person } = await seedPersonData(t.db, organisationId);
+    const said = `Ask otto@corp.test or ${person.email}`;
+    const word = { fieldId: randomUUID(), label: 'Word', value: said };
+    const answer = { optionIds: [], words: [said], right: false };
+    const { collectionEntries, courseTerms, learnerNotes, questionTries } = schema;
+    const { db } = t;
+    await db
+      .update(collectionEntries)
+      .set({ answers: [word] })
+      .where(eq(collectionEntries.organisationId, organisationId));
+    await db
+      .update(courseTerms)
+      .set({ term: said, meaning: said })
+      .where(eq(courseTerms.organisationId, organisationId));
+    await db
+      .update(learnerNotes)
+      .set({ text: said })
+      .where(eq(learnerNotes.organisationId, organisationId));
+    await db
+      .update(questionTries)
+      .set({ answers: [answer] })
+      .where(eq(questionTries.organisationId, organisationId));
+    const read: Read = {};
+    const owner = { organisationId, userId: person.id, isOneself: true };
+    await readPersonData(t.db, owner, ({ as }, rows) => {
+      read[as] = [...(read[as] ?? []), ...rows];
+    });
+    const kept = `Ask [left out] or ${person.email}`;
+    expect(read.collection_entries).toMatchObject([{ answers: [{ ...word, value: kept }] }]);
+    expect(read.suggested_terms).toMatchObject([{ term: kept, meaning: kept }]);
+    expect(read.lesson_notes).toMatchObject([{ text: kept }]);
+    expect(read.question_tries).toMatchObject([{ answers: [{ ...answer, words: [kept] }] }]);
   });
 
   it('says where, what and by whom, in names', async () => {

@@ -48,6 +48,7 @@ const Name = ({ person }: { person: SessionPerson }): JSX.Element => (
   <span>
     {personName(person.learner)}
     {person.joined ? <S.Hint>{P.joined}</S.Hint> : null}
+    {person.past ? <S.Hint>{P.past}</S.Hint> : null}
   </span>
 );
 

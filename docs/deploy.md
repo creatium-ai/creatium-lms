@@ -242,6 +242,9 @@ Use the PostgreSQL connection URL from your provider, including its `sslmode`. W
 `sslmode=require`, both clients require encryption. Use `verify-full` to check the server's
 certificate and name as well.
 
+The API and its commands switch off PostgreSQL's just-in-time compilation (`set jit = off`) on their own
+connections. Nothing has to be set on the server, and other programs that use it are not affected.
+
 The platform handles HTTPS. Send HTTP to `PORT` (default `8080`). Caddy answers `/health` as
 soon as it starts. Allow a few minutes for migrations, sign-in at `/auth` and the web app at
 `/`. `/up` answers 200 only once the web app is there, and DigitalOcean waits for it before it

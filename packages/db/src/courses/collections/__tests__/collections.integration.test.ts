@@ -136,6 +136,43 @@ describe('who reads an entry', () => {
     expect(await seeded.listed()).toEqual(['Two', 'One']);
   });
 
+  it('stays who it was when the form is opened to everyone later', async () => {
+    const seeded = await seedCollection(t.db, org, { seenBy: 'authors' });
+    const { first, setForm } = seeded;
+    const other = await seeded.join(await seedPerson(t.db, org));
+    const old = await first.added('One');
+    await setForm({ seenBy: 'everyone' });
+    expect(await other.words()).toEqual([]);
+    expect(await other.words('one')).toEqual([]);
+    await first.added('Two');
+    expect(await other.words()).toEqual(['Two']);
+    expect(await first.change(old, 'Still mine')).toMatchObject({ status: 'saved' });
+    expect(await other.words()).toEqual(['Two']);
+    expect(await first.words()).toEqual(['Two', 'Still mine']);
+    expect(await seeded.listed()).toEqual(['Two', 'Still mine']);
+  });
+
+  it('is only the authors for what was changed while they alone saw it', async () => {
+    const seeded = await seedCollection(t.db, org);
+    const { first, setForm } = seeded;
+    const other = await seeded.join(await seedPerson(t.db, org));
+    const entry = await first.added('One');
+    await setForm({ seenBy: 'authors' });
+    await first.change(entry, 'In private');
+    await setForm({ seenBy: 'everyone' });
+    expect(await other.words()).toEqual([]);
+  });
+
+  it('is who the page said, when the form was opened just before it was sent', async () => {
+    const seeded = await seedCollection(t.db, org);
+    const { mine } = seeded.first;
+    const other = await seeded.join(await seedPerson(t.db, org));
+    const sent = { ...mine, id: randomUUID(), check: says('One'), seenBy: 'authors' as const };
+    expect(await addEntry(t.db, sent)).toMatchObject({ status: 'saved' });
+    expect(await seeded.first.words()).toEqual(['One']);
+    expect(await other.words()).toEqual([]);
+  });
+
   it('is nobody else while it waits, and the lesson waits with it', async () => {
     const seeded = await seedCollection(t.db, org, WAITS);
     const other = await seeded.join(await seedPerson(t.db, org));
@@ -239,6 +276,30 @@ describe('changing and removing', () => {
     }));
     await setForm({ fields });
     expect(await first.words('kept')).toEqual(['Newer']);
+  });
+
+  it('keeps what was written in a field that came back after the page was read', async () => {
+    const { first, setForm } = await seedCollection(t.db, org);
+    const check = () => [...says('New')(), ...says('Kept', ENTRY_FIELDS.gone)()];
+    const added = await addEntry(t.db, { ...first.mine, id: randomUUID(), check });
+    if (added.status !== 'saved') {
+      throw new Error(added.status);
+    }
+    const fields = COLLECTION_FORM.fields.map(({ id, label }) => ({
+      ...{ id, label },
+      type: 'short_text' as const,
+      required: false,
+    }));
+    await setForm({ fields });
+    const changed = await first.change(added.entry.entry, 'Newer');
+    expect(await first.words('kept')).toEqual(['Newer']);
+    if (changed.status !== 'saved') {
+      throw new Error(changed.status);
+    }
+    // Once it was on the page, leaving it empty takes it out.
+    const asked = fields.map(({ id }) => id);
+    await first.change(changed.entry.entry, 'Newest', asked);
+    expect(await first.words('kept')).toEqual([]);
   });
 });
 
