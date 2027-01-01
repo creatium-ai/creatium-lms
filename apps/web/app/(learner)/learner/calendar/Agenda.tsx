@@ -3,7 +3,6 @@
 import type { MyCalendarEntry } from '@open-lms/contracts';
 import { ChevronLeftIcon } from '@open-lms/maker-ui';
 import { useId, type JSX } from 'react';
-import { utcDay } from '../../../_ui/event-time';
 import { ownZone, zoneText } from '../../../_ui/session-time';
 import { useIsClient } from '../../../_ui/useIsClient';
 import { ShellLink } from '../../../admin/_ui/parts';
@@ -62,7 +61,7 @@ function MonthPart({ name, rows }: Month): JSX.Element {
 export function Agenda({ items }: { items: readonly MyCalendarEntry[] }): JSX.Element {
   // The server does not know the reader's zone, so it draws in UTC and the browser draws again.
   const zone = useIsClient() ? ownZone() : 'UTC';
-  const months = monthsOf(items, { zone, today: utcDay(Date.now()) });
+  const months = monthsOf(items, { zone, now: new Date().toISOString() });
   return (
     <div className={styles.agenda}>
       <ShellLink className={styles.back} href={LEARNER_HOME} aria-label="Back to Home">
