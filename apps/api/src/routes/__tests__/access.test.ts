@@ -17,6 +17,9 @@ const OVER_UNITS = overUnits('progress.read');
 const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['get', '/courses/:courseId/catalog', 'enrolments.manage'],
   ['put', '/courses/:courseId/catalog', 'enrolments.manage'],
+  ['get', '/courses/:courseId/skills', 'courses.manage'],
+  ['put', '/courses/:courseId/skills', 'courses.manage'],
+  ['get', '/me/skills/:skillId/courses', 'signed-in'],
   ['get', '/me/catalog', 'signed-in'],
   ['put', '/me/catalog/:courseId', 'signed-in'],
   ['post', '/courses/sample', 'courses.manage'],
@@ -86,6 +89,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['get', '/progress/courses/:courseId/learners/export', OVER_UNITS],
   ['get', '/progress/learners/export', OVER_UNITS],
   ['get', '/progress/people/:id/courses', OVER_UNITS],
+  ['get', '/progress/people/:id/skill-evidence', OVER_UNITS],
   ['get', '/progress/courses/:courseId/lessons', OVER_UNITS],
   ['get', '/progress/summary', OVER_UNITS],
   ['get', '/progress/units', OVER_UNITS],

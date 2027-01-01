@@ -479,6 +479,12 @@ const requests: Record<string, With | With[]> = {
     (a) => `/courses/${a.course}/catalog`,
     () => ({ enabled: false, was: true }),
   ),
+  'GET /courses/:courseId/skills': at((a) => `/courses/${a.course}/skills`),
+  'PUT /courses/:courseId/skills': at(
+    (a) => `/courses/${a.course}/skills`,
+    (a) => ({ skillIds: [], was: [a.skill] }),
+  ),
+  'GET /me/skills/:skillId/courses': at((a) => `/me/skills/${a.skill}/courses`),
   'GET /me/catalog': at(() => '/me/catalog'),
   'PUT /me/catalog/:courseId': at((a) => `/me/catalog/${a.course}`),
   'GET /courses/:courseId/certificate-settings': at(
@@ -854,6 +860,9 @@ const requests: Record<string, With | With[]> = {
     at((a) => `/progress/learners/export?unit=${a.unit}`),
   ],
   'GET /progress/people/:id/courses': at((a) => `/progress/people/${a.person}/courses`),
+  'GET /progress/people/:id/skill-evidence': at(
+    (a) => `/progress/people/${a.person}/skill-evidence`,
+  ),
   'GET /progress/summary': [
     at(() => '/progress/summary'),
     at((a) => `/progress/summary?unit=${a.unit}`),

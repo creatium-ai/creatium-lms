@@ -11,6 +11,7 @@ import { registerCmi5PackageRoutes } from './cmi5-packages.js';
 import { registerCourseFileRoutes } from './course-file.js';
 import { registerCourseForAssistants } from './course-for-assistants.js';
 import { registerCourseModuleRoutes } from './course-modules.js';
+import { registerCourseSkillRoutes } from './course-skills.js';
 import { registerRemovedItems } from './removed-items.js';
 import { registerCoursePictureRoutes } from './course-pictures.js';
 import { registerCoursePreviewRoutes } from './course-preview.js';
@@ -121,6 +122,7 @@ export function registerContentRoutes(
   registerPackages(api, db, options);
   registerLearningRoutes(api, db, lti, scorm);
   registerProgressReportRoutes(api, db);
+  registerCourseSkillRoutes(api, db);
   registerLessonReport(api, db);
   registerProgressSummaryRoutes(api, db);
   registerEnrolmentRuleRoutes(api, db);
