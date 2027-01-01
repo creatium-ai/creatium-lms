@@ -16,7 +16,10 @@ export const Code = styled('span')(({ theme }) => ({
   fontVariantNumeric: 'tabular-nums',
 }));
 export const Colors = styled('div')({ padding: '24px 0 14px' });
-/** As high as the button that can stand in it, so nothing moves when that comes. */
+/**
+ * As high as the button that can stand in it, so nothing moves when that comes. A failure can have
+ * a button at its end: the name of a color stands over the colors, and has room of its own there.
+ */
 export const Head = styled('div')(({ theme }) => ({
   display: 'flex',
   flexWrap: 'wrap',
@@ -25,6 +28,7 @@ export const Head = styled('div')(({ theme }) => ({
   columnGap: theme.maker.space.sm,
   minHeight: theme.maker.controlHeight.input,
   marginBlock: -10,
+  '&:has([role="alert"])': { marginBottom: 40 },
 }));
 const smallTargets = {
   '@container (max-width: 313px)': {
