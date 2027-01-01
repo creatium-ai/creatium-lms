@@ -3,8 +3,8 @@
 import { ConfirmDialog } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { useTakesPackages } from '../_package/PackagesStatus';
-import { AssignmentDialog } from '../_assignment/AssignmentDialog';
 import { AddDialog } from './_add/AddDialog';
+import { ChangeItem } from './ChangeItem';
 import { itemAt, placeOf } from './changes';
 import {
   calledIn,
@@ -19,14 +19,11 @@ import {
   type DraftModule,
 } from './draft';
 import { EDITOR_COPY as C } from './editor-copy';
-import { ItemDialog } from './ItemDialog';
 import { ReplaceFileDialog } from '../_lesson-file/ReplaceFileDialog';
-import type { ItemDialogProps } from './LessonDialog';
 import { MoveDialog } from './MoveDialog';
 import { PackInPage } from './PackInPage';
 import { ReplaceDialog } from './ReplaceDialog';
 import type { PackageAsk, Packing } from '../_write/packing';
-import { ToolItemDialog } from './ToolItemDialog';
 import { VideoDialog } from './VideoDialog';
 import { Writer } from '../_write/Writer';
 import type { Editor } from './useEditor';
@@ -151,15 +148,6 @@ function Replace({ editor, item, module, packages }: ItemProps): JSX.Element {
       {...dialog}
     />
   );
-}
-
-/** The dialog that has the fields of this kind of lesson. */
-function ChangeItem(props: ItemDialogProps): JSX.Element {
-  const { kind } = props.item.content;
-  if (kind === 'assignment') {
-    return <AssignmentDialog {...props} />;
-  }
-  return kind === 'lti' ? <ToolItemDialog {...props} /> : <ItemDialog {...props} />;
 }
 
 function AboutItem(props: ItemProps): JSX.Element {

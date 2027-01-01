@@ -56,20 +56,30 @@ function useWork(courseId: string, handInId: string) {
   return { work, read };
 }
 
-/** Reading one hand-in and answering it. What was typed stays when the answer is not kept. */
-export function useReview({ courseId, row, onSaved }: ReviewProps) {
-  const { work, read } = useWork(courseId, row.id);
+/** What the trainer typed, and what is wrong with it. */
+function useDraft() {
   const [draft, setDraft] = useState<ReviewDraft>({ comment: '', score: '' });
   const [errors, setErrors] = useState<ReviewErrors>({});
-  const [sending, setSending] = useState<ReviewHandInBody['decision'] | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const change = (next: Partial<ReviewDraft>) => {
     setErrors({});
     setDraft((now) => ({ ...now, ...next }));
   };
-  const answer = async (decision: ReviewHandInBody['decision']): Promise<void> => {
+  const check = (decision: ReviewHandInBody['decision']) => {
     const checked = checkReview(draft, decision);
     setErrors(checked.ok ? {} : checked.errors);
+    return checked;
+  };
+  return { draft, errors, change, check };
+}
+
+/** Reading one hand-in and answering it. What was typed stays when the answer is not kept. */
+export function useReview({ courseId, row, onSaved }: ReviewProps) {
+  const { work, read } = useWork(courseId, row.id);
+  const { check, ...typed } = useDraft();
+  const [sending, setSending] = useState<ReviewHandInBody['decision'] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const answer = async (decision: ReviewHandInBody['decision']): Promise<void> => {
+    const checked = check(decision);
     if (!checked.ok || sending !== null) {
       return;
     }
@@ -90,16 +100,7 @@ export function useReview({ courseId, row, onSaved }: ReviewProps) {
     }
     setSending(null);
   };
-  return {
-    work,
-    isOutdated: isOutdated(row, work),
-    draft,
-    errors,
-    change,
-    sending,
-    problem,
-    answer,
-  };
+  return { work, isOutdated: isOutdated(row, work), ...typed, sending, problem, answer };
 }
 
 export type Reviewing = ReturnType<typeof useReview>;
