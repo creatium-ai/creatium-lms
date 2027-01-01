@@ -109,6 +109,45 @@ describe('days that somebody else changed while the dialog was open', () => {
     expect(sent(1)).toEqual({ endsAt: TYPED_END, endsAtWas: SEEN_END });
   });
 
+  it.each([
+    ['due date', dueField, '2999-01-14', '2999-05-12', { endsAt: TYPED_END, endsAtWas: THEIR_END }],
+    ['end', endField, '2999-06-01', '2999-07-01', { due: TYPED_DUE, dueWas: THEIR_DUE }],
+  ] as const)(
+    'does not retry a reverted %s over a newer day',
+    async (_, field, old, fresh, retry) => {
+      send.mockResolvedValueOnce({ kind: 'moved' });
+      router.refresh.mockImplementationOnce(() => show({ due: THEIR_DUE, endsAt: THEIR_END }));
+      renderInTheme(<Page />);
+      fill(dueField(), '2999-02-14');
+      fill(endField(), '2999-08-01');
+      fill(field(), old);
+      save();
+      await says('the due date is 12 May 2999 now');
+      expect(field().value).toBe(fresh);
+      save();
+      await waitFor(() => expect(onSaved).toHaveBeenCalled());
+      expect(sent(1)).toEqual(retry);
+    },
+  );
+
+  it('keeps an explicit request to clear both dates on retry', async () => {
+    send.mockResolvedValueOnce({ kind: 'moved' });
+    router.refresh.mockImplementationOnce(() => show({ due: THEIR_DUE, endsAt: THEIR_END }));
+    renderInTheme(<Page />);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Set a due date' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Access ends' }));
+    save();
+    await says('the due date is 12 May 2999 now');
+    save();
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(sent(1)).toEqual({
+      due: { kind: 'none' },
+      dueWas: THEIR_DUE,
+      endsAt: null,
+      endsAtWas: THEIR_END,
+    });
+  });
+
   it('does not say which day changed when the list no longer has them', async () => {
     await saveBothWhile({ due: SEEN_DUE, endsAt: SEEN_END }, 'These dates were changed');
   });

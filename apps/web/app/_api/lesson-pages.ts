@@ -66,11 +66,14 @@ export const addLessonPicture = (body: unknown): Promise<ApiResult<LessonPicture
 export const readLessonPicture = (pictureId: string): Promise<ApiResult<BrandPicture>> =>
   callApi({ method: 'GET', path: one(PICTURES, pictureId), shape: BrandPicture });
 
+const myItem = ({ courseId, itemId }: ItemParams): string =>
+  `${one('/me/courses', courseId)}${one('/items', itemId)}`;
+
 /** The words around the package of a lesson in one of the person's own courses. */
 export const readMyItemPage = (at: ItemParams): Promise<ApiResult<ItemPage>> =>
   callApi({
     method: 'GET',
-    path: `${one('/me/courses', at.courseId)}${one('/items', at.itemId)}/page`,
+    path: `${myItem(at)}/page`,
     shape: ItemPage,
   });
 
@@ -78,7 +81,7 @@ export const readMyItemPage = (at: ItemParams): Promise<ApiResult<ItemPage>> =>
 export const explainMyItemPage = (at: ItemParams): Promise<ApiResult<PageExplanation>> =>
   callApi({
     method: 'POST',
-    path: `${one('/me/courses', at.courseId)}${one('/items', at.itemId)}/explanation`,
+    path: `${myItem(at)}/explanation`,
     shape: PageExplanation,
     timeoutMs: 125_000,
   });
@@ -87,6 +90,6 @@ export const explainMyItemPage = (at: ItemParams): Promise<ApiResult<PageExplana
 export const readMyLessonPicture = (at: ItemPictureParams): Promise<ApiResult<BrandPicture>> =>
   callApi({
     method: 'GET',
-    path: `${one('/me/courses', at.courseId)}${one('/items', at.itemId)}${one('/pictures', at.pictureId)}`,
+    path: `${myItem(at)}${one('/pictures', at.pictureId)}`,
     shape: BrandPicture,
   });
