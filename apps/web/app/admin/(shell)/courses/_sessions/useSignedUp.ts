@@ -50,9 +50,14 @@ export function useSignedUp(
   return ids !== '' && signedUpText(count ?? null);
 }
 
-/** The same of hiding these lessons, which takes no place away. */
-export const useKeptPlaces = (courseId: string | undefined, items: readonly DraftItem[]): string =>
-  keptText(useCount(courseId, idsOf(items)) ?? null);
+/** How many people are on dates of these lessons, null where that cannot be known. */
+export function useSignUpCount(
+  courseId: string | undefined,
+  items: readonly DraftItem[],
+): number | null | undefined {
+  const count = useCount(courseId, idsOf(items));
+  return courseId === undefined ? null : count;
+}
 
 /** The same of unpublishing the course. Without one, nothing is read or said. */
 export function useKeptInCourse(courseId: string | undefined): string | false {

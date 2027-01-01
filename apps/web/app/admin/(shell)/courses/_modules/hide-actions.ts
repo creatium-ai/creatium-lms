@@ -20,7 +20,7 @@ export function hideActions({ draft, act, ask, close }: Desk) {
   return {
     hideModule,
     hideItem,
-    /** Asks first when a classroom session goes out of sight, as people may be signed up. */
+    /** Looks first whether people are signed up, when a classroom session goes out of sight. */
     startHideModule: (module: DraftModule, hidden: boolean) =>
       hidden && sessionsHidden(module).length > 0
         ? ask({ kind: 'hide_module', key: module.key })

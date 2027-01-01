@@ -365,6 +365,15 @@ describe('a classroom session that is hidden', () => {
     expect(isHidden()).toBe(true);
   });
 
+  it('hides it without a question when nobody is signed up', async () => {
+    sessions.readSignedUp.mockResolvedValue({});
+    show(opened(session(1, 'Practice day')), { courseId: COURSE });
+    await fromMenu(C.itemActions('Practice day'), C.hide);
+    await waitFor(() => expect(isHidden()).toBe(true));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(said()).toBe('Practice day is hidden from learners.');
+  });
+
   it('says that places are kept when the number is not known', async () => {
     sessions.readSignedUp.mockResolvedValue(null);
     show(opened(session(1, 'Practice day')), { courseId: COURSE });
