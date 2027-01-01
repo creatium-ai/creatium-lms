@@ -92,6 +92,41 @@ describe('choosing a file', () => {
     expect(sent).toEqual([]);
   });
 
+  it('explains how to try again after a start conflict with no upload to cancel', async () => {
+    const { desk, tools, sent, stage } = deskWith();
+    vi.mocked(tools.start).mockResolvedValueOnce(no('conflict'));
+    const chosen = file();
+    await desk.choose(chosen);
+    expect(desk.state().problem).toMatch(/wait a few minutes and choose the file again/i);
+    expect(desk.state().problem).not.toMatch(/cancel/i);
+    expect(desk.state().open).toEqual([]);
+    expect(tools.start).toHaveBeenCalledTimes(1);
+    expect(sent).toEqual([]);
+
+    await desk.choose(chosen);
+    expect(tools.start).toHaveBeenCalledTimes(2);
+    expect(sent.sort()).toEqual([1, 2, 3]);
+    expect(stage().kind).toBe('done');
+    expect(desk.state().problem).toBeNull();
+  });
+
+  it('still suggests canceling a visible upload after a start conflict', async () => {
+    const open = upload({ fileName: 'earlier.mp4' });
+    const { desk } = deskWith({ start: async () => no('conflict') }, [open]);
+    await desk.choose(file());
+    expect(desk.state().problem).toMatch(/cancel an open upload/);
+    expect(desk.state().open).toEqual([open]);
+  });
+
+  it('keeps the lesson retry when the check for open uploads fails', async () => {
+    const { desk } = deskWith({
+      start: async () => ({ ...no('conflict'), canRetry: true }),
+      words: { conflict: 'Check the lesson.' },
+    });
+    await desk.choose(file());
+    expect(desk.state()).toMatchObject({ problem: 'Check the lesson.', canRetry: true });
+  });
+
   it.each(['start', 'send', 'complete'])(
     'shows the storage limit at %s and leaves the other company free to upload',
     async (step) => {

@@ -5,6 +5,8 @@ import type { FileProblem } from './look';
 
 export const UPLOAD_COPY = {
   upload: 'Upload a video',
+  startConflict:
+    'Check whether the course or lesson changed. If nothing changed, wait a few minutes and choose the file again.',
   replace: 'Replace the video',
   lead: 'Choose a file from this device. It is kept on this LMS.',
   replaceLead: 'Learners keep what they have done. The new video starts from its beginning.',
