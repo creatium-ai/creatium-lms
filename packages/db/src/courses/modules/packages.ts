@@ -8,7 +8,7 @@ import { type DeletionSeen, isDeletedSince } from '../last-deletion.js';
 import { notDeleted } from '../not-deleted.js';
 import { isAt } from '../played.js';
 import { type ScormVersionName } from '../scorm/packages.js';
-import { ruleOfPackage } from '../scorm/rule.js';
+import { contentOfPackage } from '../scorm/rule.js';
 import { isPackageReplaced, type PackageSeen } from './package-seen.js';
 import { holdForItems, isUnseen } from './publish.js';
 import { nextRevision } from './revision.js';
@@ -53,13 +53,7 @@ export type PlacedPackage =
 
 type Uploaded = Pick<PackagePlace, 'kind' | 'scormVersion'>;
 
-const contentOf = ({ kind, scormVersion }: Uploaded) => ({
-  kind,
-  contentUrl: null,
-  completionRule: ruleOfPackage(scormVersion),
-});
-
-export const uploaded = (place: Uploaded) => itemColumns(contentOf(place));
+export const uploaded = (place: Uploaded) => itemColumns(contentOfPackage(place));
 
 /** What an upload puts in an item. */
 export interface UploadedContent {
@@ -223,7 +217,7 @@ async function placeInCourse(tx: Transaction, place: PackagePlace): Promise<Plac
   if (!held.hasModules && (await isPackageReplaced(tx, { ...place, itemId: null, ...held }))) {
     return { status: 'package_changed' };
   }
-  const content = contentOf(place);
+  const content = contentOfPackage(place);
   const changed = await changeCourse(tx, organisationId, courseId, { content }, actor);
   return changed.status === 'updated'
     ? { status: 'placed', course: changed.course, itemId: null }

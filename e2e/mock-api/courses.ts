@@ -113,6 +113,7 @@ export const COURSE_IDS = {
   forklifts: '1a1a1a1a-0000-4000-8000-000000000012',
   feedback: '1a1a1a1a-0000-4000-8000-00000000000a',
   stepladder: '1a1a1a1a-0000-4000-8000-00000000000b',
+  siteRules: '1a1a1a1a-0000-4000-8000-00000000000c',
 } as const;
 
 /** True for a course of the organisation, whoever is enrolled in it. */
@@ -236,6 +237,14 @@ const COURSES: Record<keyof typeof COURSE_IDS, MockCourse> = {
     content: { kind: 'cmi5' },
     published: true,
   },
+  // A content package: pages with a menu, and nothing in them reports.
+  siteRules: {
+    id: COURSE_IDS.siteRules,
+    title: 'Rules on site',
+    description: null,
+    content: { kind: 'scorm', untracked: true },
+    published: true,
+  },
   forklifts: {
     id: COURSE_IDS.forklifts,
     title: 'Driving a forklift',
@@ -341,6 +350,7 @@ const packages = (): MockEnrolment[] => [
   enrolled(1, COURSES.chemicals),
   enrolled(2, COURSES.ladders),
   enrolled(3, COURSES.forklifts),
+  enrolled(4, COURSES.siteRules),
 ];
 
 export const BUSY_COURSES = 30;

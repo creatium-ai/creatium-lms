@@ -10,9 +10,9 @@ import {
   type UploadedVideo,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
-import { iso, isoOrNull, packageContent, toContent, toContentValues } from './course-shapes.js';
+import { iso, isoOrNull, toContent, toContentValues } from './course-shapes.js';
 import { toFileValues } from './file-values.js';
-import { linkShown } from './link-shown.js';
+import { linkShown, packageContent } from './link-shown.js';
 import { toPageValues } from './page-values.js';
 
 export function libraryValues(content: LibraryContentInput): LibraryContentValues {
