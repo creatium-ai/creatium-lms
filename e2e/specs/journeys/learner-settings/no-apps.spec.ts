@@ -24,10 +24,10 @@ for (const look of ['paper', 'atlas'] as const) {
     const card = page.getByRole('region', { name: 'Your profile' });
     await openRow(page, 'Your details', look);
     await expect(card).toBeVisible();
-    // The page, the person, their calendar and their emails. On a phone Atlas keeps the last two in
-    // closed rows, and the open one repeats the name.
+    // The page, the person, their calendar, their emails and what they learned elsewhere. On a phone
+    // Atlas keeps the last three in closed rows, and the open one repeats the name.
     const isRows = look === 'atlas' && (page.viewportSize()?.width ?? 0) < 700;
-    await expect(main.getByRole('heading')).toHaveCount(isRows ? 3 : 4);
+    await expect(main.getByRole('heading')).toHaveCount(isRows ? 3 : 5);
     await expect(main.getByText(/apps|connectors/i)).toHaveCount(0);
     await atEverySize(page, async () => {
       await openRow(page, 'Your details', look);
