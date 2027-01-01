@@ -50,7 +50,10 @@ export const COURSE_TABLES: readonly MovedTable[] = [
   },
   {
     table: schema.courseCatalogSettings,
-    moves: columns('course_id organisation_id enabled ask_first places requests_told_at'),
+    moves: columns(
+      `course_id organisation_id enabled ask_first places requests_told_at
+       join_code join_code_until join_code_listed`,
+    ),
   },
   {
     table: schema.coursePictures,

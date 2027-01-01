@@ -12,24 +12,34 @@ export interface CourseOffer {
   cover: string;
   /** What the button does, or what the person did already. Left out: they can just enroll. */
   way?: OfferState;
+  /** Only who has its code may join. */
+  needsCode?: true;
 }
 
-export type OfferList = ListPage<CourseOffer>;
+export interface OfferList extends ListPage<CourseOffer> {
+  /** Some course can be joined with a code. */
+  hasCodes?: true;
+}
+
+/** On the button of each course to join, to find the first of them. */
+export const ENROLL = 'data-enroll';
 
 export const NO_OFFERS: OfferList = { items: [], nextCursor: null };
 
-export const offersOf = ({ items, nextCursor }: CourseCatalog): OfferList => ({
+export const offersOf = ({ items, nextCursor, hasCodes }: CourseCatalog): OfferList => ({
   items: items.map((course) => ({
     id: course.id,
     title: course.title,
     cover: coverOf(course),
     ...(course.join && { way: course.join }),
+    ...(course.needsCode && { needsCode: true as const }),
   })),
   nextCursor,
+  ...(hasCodes && { hasCodes }),
 });
 
-/** `open`: a request was taken back, and by now they can just enroll. */
-export type WayNow = OfferState | 'open';
+/** After a request was taken back. `open`: they can just enroll. `code`: they need the code again. */
+export type WayNow = OfferState | 'open' | 'code';
 
 /** They asked or wait, and the button takes that back. */
 export const isAsking = (way: WayNow | undefined): boolean =>

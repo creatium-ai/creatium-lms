@@ -48,6 +48,7 @@ const AUDITED_COURSE_FIELDS = [
   ...COURSE_FIELDS,
   'catalog',
   'joining',
+  'joinCode',
   'certificates',
   'grades',
 ] as const;

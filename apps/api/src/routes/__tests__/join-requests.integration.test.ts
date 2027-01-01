@@ -97,6 +97,22 @@ describe('how people join a course', () => {
 describe('requests', () => {
   beforeEach(() => setRules({ askFirst: true, places: 1 }).expect(200));
 
+  it('come from people with the code too, who need it again after taking one back', async () => {
+    const edit = { enabled: false, was: true, code: { until: null, listed: true } };
+    const saved = await manager().put(`/courses/${course}/catalog`).send(edit).expect(200);
+    const typed = { code: saved.body.code.text };
+    await as(ada).put(mine()).expect(404);
+    const asked = await as(ada).post('/me/catalog/code').send(typed).expect(200);
+    expect(asked.body).toEqual({ status: 'requested', courseId: course });
+    expect((await requests()).requests.total).toBe(1);
+    const offer = async () =>
+      (await as(ada).get('/me/catalog?codes=true').expect(200)).body.items[0];
+    expect(await offer()).toMatchObject({ join: 'requested' });
+    expect(await offer()).not.toHaveProperty('needsCode');
+    await as(ada).delete(mine()).expect(200, { status: 'taken_back', needsCode: true });
+    expect(await offer()).toMatchObject({ needsCode: true });
+  });
+
   it('go to the admin, and the course to who is approved', async () => {
     expect(await offerTo(ada)).toHaveProperty('join', 'ask');
     expect([await join(ada), await join(ben)]).toEqual(['requested', 'requested']);

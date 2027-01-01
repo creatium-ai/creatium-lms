@@ -41,6 +41,8 @@ export * from './join-requests.js';
 export * from './answer-requests.js';
 export { coursesToTellOf, tellOfRequests } from './join-notices.js';
 export { coursesWithFreePlaces, dropEndedRequests, fillFreePlaces } from './waitlist.js';
+export * from './catalog-join.js';
+export { JOIN_CODE_LENGTH, JOIN_CODE_LETTERS } from './join-code.js';
 export * from './rename-category.js';
 export * from './cmi5/index.js';
 export * from './completion-mark.js';

@@ -2,7 +2,7 @@ import { seenKey as assignKey } from '../../assign-file/assignments.js';
 import { type Judged } from '../../assign-file/judge.js';
 import { seenKey } from '../../course-spreadsheet/checked.js';
 import { type Ask } from './two-organisations.js';
-import { DELETION, REMOVAL, type Things } from './things.js';
+import { DELETION, JOIN_CODE, REMOVAL, type Things } from './things.js';
 
 type With = Ask['with'];
 
@@ -483,6 +483,14 @@ const requests: Record<string, With | With[]> = {
   'PUT /courses/:courseId/catalog': at(
     (a) => `/courses/${a.course}/catalog`,
     () => ({ enabled: false, was: true }),
+  ),
+  'POST /courses/:courseId/catalog/code': at(
+    (a) => `/courses/${a.dividedCourse}/catalog/code`,
+    () => ({ was: JOIN_CODE }),
+  ),
+  'POST /me/catalog/code': at(
+    () => '/me/catalog/code',
+    () => ({ code: JOIN_CODE }),
   ),
   'GET /me/catalog': at(() => '/me/catalog'),
   'PUT /me/catalog/:courseId': at((a) => `/me/catalog/${a.course}`),

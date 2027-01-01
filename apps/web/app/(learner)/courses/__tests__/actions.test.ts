@@ -1,16 +1,18 @@
 import { revalidatePath } from 'next/cache';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { COURSE_ID, myCourse } from '../../../../test/learning';
 import type { FailureCode } from '../../../_api/call';
-import { enrollInCourse, takeBackRequest } from '../../../_api/course-catalog';
+import { enrollInCourse, joinCourseByCode, takeBackRequest } from '../../../_api/course-catalog';
 import { readMyCourse } from '../../../_api/learning';
+import type { CodeAnswer } from '../../_courses/join-code';
 import type { EnrollAnswer } from '../../_courses/offers';
-import { enroll } from '../(list)/actions';
+import { enroll, joinWithCode } from '../(list)/actions';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../_api/course-catalog', () => ({
   enrollInCourse: vi.fn(),
   takeBackRequest: vi.fn(),
+  joinCourseByCode: vi.fn(),
 }));
 vi.mock('../../../_api/learning', () => ({ readMyCourse: vi.fn() }));
 
@@ -50,6 +52,8 @@ it('takes a request back and says what they can do now', async () => {
   expect(await enroll(COURSE_ID, true)).toBe('waitlist');
   back.mockResolvedValueOnce({ ok: true, data: { status: 'taken_back' } });
   expect(await enroll(COURSE_ID, true)).toBe('open');
+  back.mockResolvedValueOnce({ ok: true, data: { status: 'taken_back', needsCode: true } });
+  expect(await enroll(COURSE_ID, true)).toBe('code');
   expect(enrollInCourse).not.toHaveBeenCalled();
 });
 
@@ -85,4 +89,49 @@ it.each<[FailureCode, number, EnrollAnswer]>([
 ])('answers %s', async (code, status, expected) => {
   refuse(code, status);
   expect(await enroll(COURSE_ID)).toBe(expected);
+});
+
+describe('joining with a code', () => {
+  const CODE = 'abcd 2345';
+  const answer = (code: FailureCode, status: number) =>
+    vi.mocked(joinCourseByCode).mockResolvedValue({
+      ok: false,
+      failure: { code, status, requestId: null },
+    });
+  beforeEach(() => vi.mocked(joinCourseByCode).mockReset());
+
+  it.each(['joined', 'already_enrolled'] as const)(
+    'names the course to open when %s, and has the list read again',
+    async (status) => {
+      const data = { status, courseId: COURSE_ID };
+      vi.mocked(joinCourseByCode).mockResolvedValue({ ok: true, data });
+      expect(await joinWithCode(CODE)).toEqual({ courseId: COURSE_ID });
+      expect(joinCourseByCode).toHaveBeenCalledWith({ code: CODE });
+      expect(revalidatePath).toHaveBeenCalledWith('/courses');
+    },
+  );
+
+  it.each(['requested', 'waitlisted'] as const)('opens nothing when %s', async (status) => {
+    const data = { status, courseId: COURSE_ID };
+    vi.mocked(joinCourseByCode).mockResolvedValue({ ok: true, data });
+    expect(await joinWithCode(CODE)).toBe(status);
+    // The list read again would take away the words that say so.
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('asks nothing about what cannot be a code', async () => {
+    expect(await joinWithCode('x'.repeat(65))).toBe('wrong');
+    expect(await joinWithCode(CODE, '../other')).toBe('wrong');
+    expect(joinCourseByCode).not.toHaveBeenCalled();
+  });
+
+  it.each<[FailureCode, number, CodeAnswer]>([
+    ['not_found', 404, 'wrong'],
+    ['too_many_requests', 429, 'too_many'],
+    ['unreachable', 0, failed],
+    ['deactivated', 403, refused],
+  ])('answers %s', async (code, status, expected) => {
+    answer(code, status);
+    expect(await joinWithCode(CODE, COURSE_ID)).toBe(expected);
+  });
 });

@@ -4,7 +4,7 @@ import { deactivate } from '../../__tests__/course-seeds.js';
 import { policy } from '../../__tests__/people.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import * as schema from '../../schema.js';
-import { joinListedCourse, myCatalog } from '../catalog-settings.js';
+import { joinListedCourse, myCatalog } from '../catalog-join.js';
 import { coursesToTellOf, tellOfRequests } from '../join-notices.js';
 import { answerRequests } from '../answer-requests.js';
 import { readCourseRequests, takeBackRequest } from '../join-requests.js';
@@ -59,6 +59,7 @@ describe('a course with a number of places', () => {
     expect(await requestsOf(t.db, course)).toEqual(before);
     expect(await takeBackRequest(t.db, second, course.courseId)).toEqual({
       isIn: false,
+      needsCode: false,
       way: 'waitlist',
     });
     expect((await myCatalog(t.db, second, { limit: 10 })).items[0]).toMatchObject({

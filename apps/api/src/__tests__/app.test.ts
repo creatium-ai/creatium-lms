@@ -477,6 +477,8 @@ describe('the routes', () => {
       'put /courses/:courseId/modules': 'courses.manage',
       'get /courses/:courseId/catalog': 'enrolments.manage',
       'put /courses/:courseId/catalog': 'enrolments.manage',
+      'post /courses/:courseId/catalog/code': 'enrolments.manage',
+      'post /me/catalog/code': 'signed-in',
       'get /me/catalog': 'signed-in',
       'put /me/catalog/:courseId': 'signed-in',
       'delete /me/catalog/:courseId': 'signed-in',

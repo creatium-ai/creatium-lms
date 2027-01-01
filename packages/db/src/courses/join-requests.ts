@@ -2,6 +2,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import type { Transaction } from '../audit.js';
 import type { Database } from '../sign-in.js';
 import { type CatalogLearner, type CatalogResult, existing, joinCatalogCourse } from './catalog.js';
+import { readCatalogSetting } from './catalog-settings.js';
 import {
   type CourseKey,
   holdCourse,
@@ -76,7 +77,8 @@ export const takeBackRequest = (db: Database, who: CatalogLearner, courseId: str
       and user_id=${who.id} and organisation_id=${who.organisationId}`);
     const isIn = (await existing(tx, who, courseId)) === 'already_enrolled';
     const rules = await readJoinRules(tx, key);
-    return { isIn, way: rules?.offered ? wayIn(rules, rules.taken) : null };
+    const needsCode = (await readCatalogSetting(tx, key))?.code !== undefined;
+    return { isIn, needsCode, way: rules?.offered ? wayIn(rules, rules.taken) : null };
   });
 
 export interface CourseRequestRow {

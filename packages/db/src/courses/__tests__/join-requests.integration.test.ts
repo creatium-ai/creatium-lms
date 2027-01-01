@@ -5,7 +5,8 @@ import { policy, seedActor } from '../../__tests__/people.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import { listNotifications } from '../../notifications/read.js';
 import * as schema from '../../schema.js';
-import { joinListedCourse, myCatalog, saveCatalogSetting } from '../catalog-settings.js';
+import { joinListedCourse, myCatalog } from '../catalog-join.js';
+import { saveCatalogSetting } from '../catalog-settings.js';
 import { deleteCourse } from '../delete.js';
 import { answerRequests } from '../answer-requests.js';
 import { readCourseRequests, takeBackRequest } from '../join-requests.js';
@@ -67,6 +68,7 @@ describe('asking for a course', () => {
     expect(await offerTo(person)).toMatchObject({ join: 'requested' });
     expect(await takeBackRequest(t.db, person, course.courseId)).toEqual({
       isIn: false,
+      needsCode: false,
       way: 'ask',
     });
     expect(await requestsOf(t.db, course)).toEqual([]);
