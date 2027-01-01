@@ -78,7 +78,7 @@ describe.each(THEMES)('joining with a code, in $name', ({ id: theme, Courses }) 
     type('ABCD2345');
     submit();
     expect(await screen.findByRole('dialog', { name: title })).toBeTruthy();
-    press('Close');
+    fireEvent.click(screen.getByText('Close'));
     expect(navigation.refresh).toHaveBeenCalledOnce();
     expect(navigation.push).not.toHaveBeenCalled();
     cleanup();
