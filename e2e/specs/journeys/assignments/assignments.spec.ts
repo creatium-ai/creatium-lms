@@ -46,6 +46,12 @@ for (const theme of ['atlas', 'paper', 'studio'] as const) {
     const lesson = itemId('assignment', 1);
     await learner.open(LESSON);
     await expect(learner.main.getByText('Plan a talk of ten minutes.')).toBeVisible();
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `pics/2-${theme}-open.png` });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `pics/2-${theme}-phone.png`, fullPage: true });
+    await page.setViewportSize({ width: 1280, height: 800 });
     await expectNoHorizontalOverflow(page);
     await expectNoA11yViolations(page);
 
@@ -58,6 +64,12 @@ for (const theme of ['atlas', 'paper', 'studio'] as const) {
     await change(request, token, { action: 'review-hand-in', itemId: lesson, comment });
     await learner.open(LESSON);
     await expect(learner.main.getByText(comment)).toBeVisible();
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `pics/3-${theme}-again.png`, fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `pics/3-${theme}-phone.png`, fullPage: true });
+    await page.setViewportSize({ width: 1280, height: 800 });
     await learner.main.getByRole('radio', { name: 'Link' }).click();
     await learner.main
       .getByRole('textbox', { name: 'Link to your work' })
@@ -70,6 +82,8 @@ for (const theme of ['atlas', 'paper', 'studio'] as const) {
     await change(request, token, { action: 'review-hand-in', itemId: lesson });
     await learner.open(LESSON);
     await expect(learner.main.getByRole('heading', { name: /^Accepted/ })).toBeVisible();
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `pics/4-${theme}-accepted.png` });
     await expect(learner.main.getByRole('textbox')).toHaveCount(0);
   });
 }
