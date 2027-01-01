@@ -3,6 +3,7 @@ import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { COURSES, CROWD } from '../../../mock-api/courses-data';
 import { seedPeople } from '../../../mock-api/people-data';
 import { SKILL_IDS } from '../../../mock-api/profiles';
+import { CoursesPage } from '../../../pages/courses-page';
 import { LearnerPage } from '../../../pages/learner-page';
 
 // The third of the crowd has finished the crowded course.
@@ -13,8 +14,9 @@ test('an author links a course to a skill, and it shows on the page of who finis
   signInAs,
 }) => {
   await signInAs('admin');
-  await page.goto(`/admin/courses/${COURSES.crowded}`);
-  await page.getByRole('tab', { name: 'Details' }).click();
+  const courses = new CoursesPage(page);
+  await courses.openCourse(COURSES.crowded);
+  await courses.openTab('Details');
   const card = page.getByRole('group', { name: 'Skills', exact: true });
   await card.getByRole('button', { name: /^Skills it supports/ }).click();
   await page.getByRole('option', { name: 'Negotiation' }).click();
@@ -23,7 +25,7 @@ test('an author links a course to a skill, and it shows on the page of who finis
   await expectNoHorizontalOverflow(page);
 
   await page.reload();
-  await page.getByRole('tab', { name: 'Details' }).click();
+  await courses.openTab('Details');
   await expect(card.getByRole('button', { name: 'Remove Negotiation' })).toBeVisible();
 
   await page.goto(`/admin/people/${FINISHER}`);
