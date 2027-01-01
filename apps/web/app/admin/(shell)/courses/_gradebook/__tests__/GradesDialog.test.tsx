@@ -16,7 +16,7 @@ const person: PersonGrades = {
   key: 'e1',
   userId: OF.userId,
   name: 'Ada Lindqvist',
-  lines: [{ id: OF.lessonId, title: 'Quiz', score: null }],
+  lines: [{ id: OF.lessonId, title: 'Quiz', score: null, isMarked: false }],
   totals: [],
   grade: null,
 };
