@@ -105,13 +105,16 @@ export const LearnerNotification = z.object({
   when: z.string(),
   opened: z.boolean(),
   courseId: id.optional(),
+  /** For a new message of somebody: the conversation it is in. */
+  conversationId: id.optional(),
 });
 export type LearnerNotification = z.infer<typeof LearnerNotification>;
 
 const nextCursor = z.string().nullable();
 export const AdminNotifications = z.object({ items: z.array(AdminNotification), nextCursor });
 export const LearnerNotifications = z.object({ items: z.array(LearnerNotification), nextCursor });
-export const UnopenedNotifications = z.object({ count });
+/** `messages`: people here can write to each other. Left out while an admin has that off. */
+export const UnopenedNotifications = z.object({ count, messages: z.literal(true).optional() });
 
 export const RenameNotificationGroup = z.strictObject({ name });
 export const SaveNotificationGroup = RenameNotificationGroup.extend({ ids });

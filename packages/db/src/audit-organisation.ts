@@ -2,6 +2,7 @@ import * as events from './audit-calendar-events.js';
 import * as badges from './audit-badges.js';
 import * as policies from './audit-company-policies.js';
 import * as reports from './audit-saved-reports.js';
+import { MESSAGES_DETAILS, MESSAGES_TARGETS, type MessagesAudit } from './messages/audit.js';
 import * as notices from './notifications/audit.js';
 import { OWN_FIELDS_DETAILS, OWN_FIELDS_TARGETS, type OwnFieldsAudit } from './audit-own-fields.js';
 import { fieldsOf, oneOf } from './audit-roles.js';
@@ -20,6 +21,7 @@ const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 export interface OrganisationAudit
   extends
     OwnFieldsAudit,
+    MessagesAudit,
     notices.NotificationAudit,
     badges.BadgesAudit,
     policies.CompanyPoliciesAudit,
@@ -56,6 +58,7 @@ const none = (): Record<string, never> => ({});
 export const ORGANISATION_DETAILS = {
   ...OWN_FIELDS_DETAILS,
   ...badges.BADGES_DETAILS,
+  ...MESSAGES_DETAILS,
   ...policies.COMPANY_POLICIES_DETAILS,
   ...reports.SAVED_REPORTS_DETAILS,
   ...events.CALENDAR_EVENTS_DETAILS,
@@ -89,6 +92,7 @@ export const ORGANISATION_DETAILS = {
 export const ORGANISATION_TARGETS = {
   ...OWN_FIELDS_TARGETS,
   ...badges.BADGES_TARGETS,
+  ...MESSAGES_TARGETS,
   ...policies.COMPANY_POLICIES_TARGETS,
   ...reports.SAVED_REPORTS_TARGETS,
   ...events.CALENDAR_EVENTS_TARGETS,

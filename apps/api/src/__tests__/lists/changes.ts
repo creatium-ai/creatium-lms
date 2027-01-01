@@ -244,6 +244,8 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
       sql`update learning_path_learners set due_at = ${DUE[to]} where path_id = ${id}`,
     remove: removePath,
   },
+  '/me/messages': { remove: removeFrom('message_conversations') },
+  '/me/messages/:id': { remove: removeFrom('messages') },
   '/me/notifications': { remove: removeFrom('notifications') },
   '/me/lesson-search': {
     move: (id, to, company) =>

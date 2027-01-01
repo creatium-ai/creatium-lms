@@ -2,6 +2,7 @@ import { ENTRY_TABLES } from './entry-tables.js';
 import { GLOSSARY_TABLES } from './glossary-tables.js';
 import { KEPT_BACK_TABLES } from './kept-back-tables.js';
 import { LEARNING_TABLES } from './learning-tables.js';
+import { MESSAGE_TABLES } from './message-tables.js';
 import { NOTIFICATION_TABLES } from './notification-tables.js';
 import { PERSON_TABLES } from './person-tables.js';
 import { PRIOR_LEARNING_TABLES } from './prior-learning-tables.js';
@@ -24,6 +25,7 @@ export const GIVEN_TABLES: readonly GivenTable[] = [
   ...REPORT_TABLES,
   ...WEBHOOK_TABLES,
   ...NOTIFICATION_TABLES,
+  ...MESSAGE_TABLES,
   ...LEARNING_TABLES,
   ...QUESTION_TABLES,
   ...GLOSSARY_TABLES,

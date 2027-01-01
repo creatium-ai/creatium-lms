@@ -69,6 +69,11 @@ export interface Things {
   ownOption: string;
   unit: string;
   skill: string;
+  /** The caller and somebody else, a message of each, and a report of an earlier one. */
+  conversation: string;
+  message: string;
+  ownMessage: string;
+  messageReport: string;
   course: string;
   dividedCourse: string;
   /** The lead asked for this one, and nobody answered yet. */
@@ -238,6 +243,10 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     ownOption: (await first(schema.ownFieldOptions)).id,
     unit: (await first(schema.orgUnits)).id,
     skill: (await first(schema.skills)).id,
+    conversation: (await first(schema.messageConversations)).id,
+    message: (await first(schema.messages, ({ body }) => body === 'An unread message')).id,
+    ownMessage: (await first(schema.messages, ({ senderId }) => senderId === lead)).id,
+    messageReport: (await first(schema.messageReports)).id,
     course: course.id,
     dividedCourse: module.courseId as string,
     courseRequest: asked.id,
@@ -592,4 +601,5 @@ export async function setApart(db: Db, organisationId: string): Promise<void> {
     .where(theirs);
   await db.update(connectorApps).set({ clientId: 'theirs' }).where(own(connectorApps));
   await db.update(mcpSettings).set({ chatgpt: true }).where(own(mcpSettings));
+  await db.update(schema.messageSettings).set({ version: 2 }).where(own(schema.messageSettings));
 }

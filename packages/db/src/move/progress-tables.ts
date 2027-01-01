@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import * as schema from '../schema.js';
+import { MESSAGE_TABLES } from './message-tables.js';
 import { columns, type MovedTable } from './types.js';
 
 /** For rows that hold what a course itself saved, which can be large. */
@@ -162,11 +163,12 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
        activity_progress grading_progress scored_at updated_at`,
     ),
   },
+  ...MESSAGE_TABLES,
   {
     table: schema.notifications,
     moves: columns(
       `id organisation_id title message audience audience_name team_id audience_course_id
-       course_id send_at sent_at reminder reminded automatic`,
+       course_id send_at sent_at reminder reminded automatic conversation_id`,
     ),
   },
   {

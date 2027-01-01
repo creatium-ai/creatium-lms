@@ -26,6 +26,7 @@ import {
   seedCourses,
   seedPaths,
 } from './course-rows.js';
+import { seedMessageLists } from './message-rows.js';
 import { seedNotifications } from './notification-rows.js';
 import { keepListSession } from './session.js';
 
@@ -80,6 +81,8 @@ export interface ListedCompany {
   path: string;
   group: string;
   unit: string;
+  /** The learner's, with hundreds of messages. */
+  conversation: string;
   job: string;
   rows: SeededRows;
 }
@@ -393,6 +396,8 @@ export async function openListedCompany(): Promise<ListedCompany> {
   });
   const badge = await seedBadge(db, organisationId, { heldBy: people });
   const question = crypto.randomUUID();
+  const writers = { organisationId, learner: learner.id, people };
+  const conversation = await seedMessageLists(db, writers);
   const about = {
     course: courses[KEPT],
     path: paths[KEPT],
@@ -402,6 +407,7 @@ export async function openListedCompany(): Promise<ListedCompany> {
     badge,
     policy,
     report,
+    conversation,
   };
   const company = {
     world,

@@ -41,6 +41,7 @@ export { seedLtiLearner, seedLtiTool, startedLaunch } from './__tests__/lti-seed
 export { seedSessionDate, seedSignUp } from './__tests__/session-seeds.js';
 export { peerItem, SAID, seedPeerReview } from './__tests__/peer-review-seeds.js';
 export { pollItem, pollOf, seedAnsweredPoll } from './__tests__/poll-seeds.js';
+export { seedConversation, turnMessagesOn } from './__tests__/message-seeds.js';
 export { seedLibraryItem } from './__tests__/library-seeds.js';
 export { renewIdsInside } from './__tests__/ids-inside.js';
 export {

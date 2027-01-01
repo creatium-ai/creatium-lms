@@ -14,6 +14,7 @@ import {
   createNotification,
   DAILY_NOTIFICATIONS,
   deleteNotification,
+  getMessageSettings,
   listNotifications,
   myNotifications,
   openAllNotifications,
@@ -85,7 +86,13 @@ function registerLists(api: Api, db: UseDb) {
     path: inbox + '/unopened',
     access: signedIn,
     response: UnopenedNotifications,
-    handler: async ({ principal }) => ({ count: await countUnopened(db(), principal) }),
+    handler: async ({ principal }) => {
+      const [count, messages] = await Promise.all([
+        countUnopened(db(), principal),
+        getMessageSettings(db(), principal.organisationId),
+      ]);
+      return { count, ...(messages.enabled && { messages: true as const }) };
+    },
   });
 }
 

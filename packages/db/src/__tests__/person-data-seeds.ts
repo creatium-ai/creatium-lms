@@ -14,6 +14,7 @@ import { joinUnit, seedRule } from './enrolment-rules.js';
 import { seedAssignment, seedPath } from './learning-paths.js';
 import { digest, secret, seedLtiTool } from './lti-seeds.js';
 import { HANDED_IN_PDF, seedItem, seedModule, SESSION_ITEM } from './module-seeds.js';
+import { seedConversation } from './message-seeds.js';
 import { seedInbox } from './notification-seeds.js';
 import { pollOf, seedAnsweredPoll } from './poll-seeds.js';
 import { seedPriorLearning } from './prior-learning-seeds.js';
@@ -158,6 +159,15 @@ async function askForCourse(db: TestDb, { organisationId, person }: Around) {
   await db
     .insert(schema.courseRequests)
     .values({ organisationId, userId: person.id, courseId, waitingSince: new Date() });
+}
+
+/** What they wrote, with an address of somebody else in it, and what they were sent. */
+async function writeMessages(db: TestDb, { organisationId, person, mentor }: Around) {
+  await seedConversation(db, organisationId, [
+    [person.id, mentor.id, `Is the oven free? I also asked ${mentor.email}`],
+    [mentor.id, person.id, `Yes. ${mentor.name}`],
+  ]);
+  await db.insert(schema.messageOptOuts).values({ organisationId, userId: person.id });
 }
 
 /** The person reviewed the work of the other one, and the other one theirs. */
@@ -476,6 +486,7 @@ export async function seedPersonData(
   await askForCourse(db, around);
   await joinCourseGroup(db, around, attempted.courseId);
   await seedInbox(db, organisationId, person.id, attempted.courseId);
+  await writeMessages(db, around);
   const opened = await openTools(db, around, attempted);
   const { scormAttemptId, secrets } = await playPackages(db, around);
   const by = { id: admin.id, organisationId, requestId: 'req-of-the-admin' };

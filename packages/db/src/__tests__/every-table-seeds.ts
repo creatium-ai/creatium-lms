@@ -14,6 +14,7 @@ import { seedCourseBackup } from './course-backup-seeds.js';
 import { LINK_CONTENT, seedEnrolment } from './course-seeds.js';
 import { FILE_ITEM, seedLessonFile } from './file-seeds.js';
 import { seedEveryLtiTable } from './lti-seeds.js';
+import { seedConversation, turnMessagesOn } from './message-seeds.js';
 import {
   collectionItem,
   LINK_ITEM,
@@ -198,6 +199,23 @@ async function seedCourseGroup(db: TestDb, enrolment: typeof schema.enrolments.$
     .values({ ...place, setId: set.id, groupId: group.id });
 }
 
+/** Two people who wrote to each other, a report of one message, and the writer has messages off. */
+async function seedMessages(db: TestDb, org: string, me: string, other: string): Promise<void> {
+  await turnMessagesOn(db, org);
+  const { messageIds } = await seedConversation(db, org, [
+    [other, me, 'A reported message'],
+    [me, other, 'My own message'],
+    [other, me, 'An unread message'],
+  ]);
+  await db.insert(schema.messageReports).values({
+    organisationId: org,
+    messageId: messageIds[0],
+    reporterId: me,
+    lines: [{ byReporter: false, text: 'A reported message', at: '2026-12-01T09:00:00.000000Z' }],
+  });
+  await db.insert(schema.messageOptOuts).values({ organisationId: org, userId: other });
+}
+
 /** An organisation with at least one row in every table that belongs to one. */
 export async function seedEveryTable(db: TestDb): Promise<string> {
   const org = await seedOrganisation(db);
@@ -277,6 +295,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   const told = await seedEnrolment(db, org);
   await seedCmi5Package(db, org, told.courseId);
   await launchCmi5(db, told);
+  await seedMessages(db, org, lead, told.userId);
   await db
     .insert(schema.packageLeftovers)
     .values({ organisationId: org, storagePrefix: `scorm/${org}/deleted/` });

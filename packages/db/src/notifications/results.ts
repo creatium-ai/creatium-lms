@@ -65,7 +65,8 @@ export async function notificationResult(db: Database, org: string, id: string) 
  when ${early} then 'early' else 'ready' end as reminder
  from notifications n left join received r on r.notification_id=n.id
  left join users u on u.id=r.user_id and u.organisation_id=n.organisation_id
- where n.organisation_id=${org} and n.id=${id} and n.sent_at is not null group by n.id`,
+ where n.organisation_id=${org} and n.id=${id} and n.conversation_id is null
+ and n.sent_at is not null group by n.id`,
   );
   if (!row) {
     return;
@@ -87,7 +88,7 @@ async function deliverReminder(tx: Transaction, org: string, id: string) {
  and r.opened_at is null and ${active} for update of r
  ), original as (
  update notifications n set reminded=true where n.organisation_id=${org} and n.id=${id}
- and not n.reminder and not n.reminded and not (${early}) and exists(select 1 from recipients)
+ and n.conversation_id is null and not n.reminder and not n.reminded and not (${early}) and exists(select 1 from recipients)
  returning n.*
  ), copy as (
  insert into notifications (organisation_id,title,message,course_id,audience,audience_name,sent_at,reminder)
@@ -106,7 +107,8 @@ async function readOriginal(tx: Transaction, org: string, id: string) {
   const [original] = await rowsOf<{ course_id: string | null }>(
     tx,
     sql`select course_id from notifications
-        where organisation_id=${org} and id=${id} and sent_at is not null`,
+        where organisation_id=${org} and id=${id} and conversation_id is null
+          and sent_at is not null`,
   );
   // Course deletion can clear the link while we wait. Delivery reads it again.
   if (original?.course_id) {

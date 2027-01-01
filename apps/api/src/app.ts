@@ -25,14 +25,10 @@ import { registerPageDraft } from './routes/page-draft.js';
 import { startMail } from './mail/start.js';
 import { registerJobRoutes } from './routes/jobs.js';
 import { registerMailRoutes } from './routes/mail.js';
-import { registerSavedReportRoutes } from './routes/saved-reports.js';
-import { registerBadgeRoutes } from './routes/badges.js';
 import { registerCloudFileRoutes } from './routes/cloud-files.js';
 import { registerMyCloudFileRoutes } from './routes/my-cloud-files.js';
-import { registerCompanyPolicyRoutes } from './routes/company-policies.js';
 import { registerCompanyRegistration } from './routes/company-registration.js';
-import { registerMyCompanyPolicyRoutes } from './routes/my-company-policies.js';
-import { registerCompanyCalendarRoutes } from './routes/my-calendar.js';
+import { registerCompanyOwnRoutes } from './routes/company-own.js';
 import { registerNotificationRoutes } from './routes/notifications.js';
 import { registerMcpSettings } from './routes/mcp-settings.js';
 import { registerCreatiumRoutes } from './routes/creatium.js';
@@ -100,15 +96,6 @@ function registerToolRoutes(
   registerLtiToolRoutes(api, db, lti);
   registerAddonRoutes(api, { db, lti, webhooks });
   registerWebhookRoutes(api, db, webhooks);
-}
-
-/** What a company keeps beside its courses. */
-function registerCompanyOwnRoutes(api: Api, db: () => Database): void {
-  registerCompanyPolicyRoutes(api, db);
-  registerMyCompanyPolicyRoutes(api, db);
-  registerSavedReportRoutes(api, db);
-  registerCompanyCalendarRoutes(api, db);
-  registerBadgeRoutes(api, db);
 }
 
 function registerDataRoutes(

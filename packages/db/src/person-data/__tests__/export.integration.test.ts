@@ -73,8 +73,23 @@ describe("one person's data", () => {
     expect(asked.outcome.ok).toBe(true);
     expect(asked.data).not.toHaveProperty('lesson_notes');
     expect(JSON.stringify(asked.data)).not.toContain('rye oven');
-    const others = GIVEN_TABLES.map(({ as }) => as).filter((as) => as !== 'lesson_notes');
-    expect(Object.keys(asked.data)).toEqual(others);
+    const others = GIVEN_TABLES.filter(({ onlyForOneself }) => !onlyForOneself);
+    expect(Object.keys(asked.data)).toEqual(others.map(({ as }) => as));
+  });
+
+  it('has the messages they wrote only when they ask for it themselves', async () => {
+    const { data } = await readAs({ ...admin, id: seeded.person.id });
+    expect(Object.keys(data)).toEqual(GIVEN_TABLES.map(({ as }) => as));
+    expect(data.messages).toEqual([
+      {
+        body: 'Is the oven free? I also asked [left out]',
+        created_at: expect.any(String),
+        deleted_at: null,
+      },
+    ]);
+    const { data: forAdmin } = await readAs(admin, seeded.person.id);
+    expect(forAdmin.messages).toBeUndefined();
+    expect(JSON.stringify(forAdmin)).not.toContain('Is the oven free?');
   });
 
   it('keeps anonymous feedback separate and gives only the named answers of this learner', async () => {

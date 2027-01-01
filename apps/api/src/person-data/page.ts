@@ -100,6 +100,7 @@ const ALSO_NOT_GIVEN = [
   'The reason somebody gave when they marked a course or a lesson as completed, or corrected a score, for this person.',
   'Files a lesson saved that may name other people and cannot be read as text.',
   'The content of the courses.',
+  'Messages other people sent to this person. What this person wrote is only in a file they download themselves.',
   "An AI coach's notes about the person.",
 ];
 
