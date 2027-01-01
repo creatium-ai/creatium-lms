@@ -19,6 +19,8 @@ export interface UnitAuditDetails {
   'person.prior_learning_removed': OfPrior;
   'person.prior_learning_accepted': OfPrior;
   'person.prior_learning_declined': OfPrior;
+  /** What was said and agreed is kept with the plan. */
+  'person.skill_plan_changed': Record<string, never>;
   'unit.created': Record<string, never>;
   'unit.updated': UnitChange;
   'unit.deleted': Deleted;
@@ -44,6 +46,7 @@ export const UNIT_DETAILS: {
   'person.prior_learning_removed': ofPrior,
   'person.prior_learning_accepted': ofPrior,
   'person.prior_learning_declined': ofPrior,
+  'person.skill_plan_changed': none,
   'unit.created': none,
   'unit.updated': (given) => ({
     changed: given.changed.map((field) => oneOf(UNIT_FIELDS, field, 'a changed field')),
@@ -65,6 +68,7 @@ export const UNIT_TARGETS: Record<keyof UnitAuditDetails, string> = {
   'person.prior_learning_removed': PERSON,
   'person.prior_learning_accepted': PERSON,
   'person.prior_learning_declined': PERSON,
+  'person.skill_plan_changed': PERSON,
   'unit.created': 'unit',
   'unit.updated': 'unit',
   'unit.deleted': 'unit',

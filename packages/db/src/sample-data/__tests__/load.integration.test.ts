@@ -310,6 +310,9 @@ describe('loading', () => {
       prior_learning_files: 0,
       // None: a course supports the skills its author says.
       course_skills: 0,
+      // None: a person and who reviews them agree on a plan themselves.
+      skill_plans: 0,
+      skill_plan_entries: 0,
       // None: a field is what a company wants to know besides what the LMS keeps itself.
       own_fields: 0,
       own_field_options: 0,

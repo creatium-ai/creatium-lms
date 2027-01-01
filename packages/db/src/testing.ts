@@ -6,6 +6,7 @@ export { seedBadge } from './__tests__/badge-seeds.js';
 export { seedCompanyPolicy } from './__tests__/company-policy-seeds.js';
 export { seedReportEmail, seedSavedReport } from './__tests__/saved-report-seeds.js';
 export { PDF_BYTES, seedPriorLearning } from './__tests__/prior-learning-seeds.js';
+export { seedSkillPlan } from './__tests__/skill-plan-seeds.js';
 export * from './__tests__/course-seeds.js';
 export {
   finishedAt,

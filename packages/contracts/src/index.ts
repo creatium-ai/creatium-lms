@@ -95,3 +95,4 @@ export type CourseSummary = z.infer<typeof CourseSummary>;
 
 export * from './learner/index.js';
 export * from './prior-learning.js';
+export * from './skill-plans.js';

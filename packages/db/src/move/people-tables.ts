@@ -180,6 +180,20 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
     atATime: 2,
   },
   {
+    table: schema.skillPlans,
+    moves: columns(
+      `user_id skill_id organisation_id target_level state offered_by_learner revision created_at
+       updated_at`,
+    ),
+  },
+  {
+    table: schema.skillPlanEntries,
+    moves: columns(
+      `user_id skill_id organisation_id number step by_learner by_id target_level level courses note
+       created_at`,
+    ),
+  },
+  {
     table: schema.consents,
     moves: columns('organisation_id user_id source granted updated_at'),
   },

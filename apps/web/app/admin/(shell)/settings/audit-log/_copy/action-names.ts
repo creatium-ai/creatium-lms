@@ -73,6 +73,7 @@ const NAMES: Readonly<Partial<Record<AuditAction, string>>> = {
   'person.prior_learning_declined': 'Certificate from elsewhere declined',
   'person.prior_learning_file_added': 'File of a certificate from elsewhere added',
   'person.prior_learning_removed': 'Certificate from elsewhere removed',
+  'person.skill_plan_changed': 'Skill plan changed',
   'person.two_step_off': 'Two-step sign-in turned off',
   'person.two_step_on': 'Two-step sign-in turned on',
   'role.exported': 'Role assignments saved as a file',

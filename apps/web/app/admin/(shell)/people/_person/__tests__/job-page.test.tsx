@@ -25,6 +25,7 @@ vi.mock('../person-groups', () => ({ loadPersonGroups: () => null }));
 vi.mock('../person-courses', () => ({ loadPersonCourses: () => null }));
 vi.mock('../prior-learning', () => ({ loadPriorLearning: () => null }));
 vi.mock('../skill-evidence', () => ({ loadSkillEvidence: () => null }));
+vi.mock('../skill-plans', () => ({ loadSkillPlans: () => null }));
 vi.mock('../../../organisation/_actions/jobs', () => ({
   personJob: vi.fn(),
   assignTitle: vi.fn(),

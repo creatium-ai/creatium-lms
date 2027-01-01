@@ -13,6 +13,7 @@ import { registerCourseForAssistants } from './course-for-assistants.js';
 import { registerCourseModuleRoutes } from './course-modules.js';
 import { registerCourseParts } from './course-parts.js';
 import { registerCourseSkillRoutes } from './course-skills.js';
+import { registerSkillPlanRoutes } from './skill-plans.js';
 import { registerRemovedItems } from './removed-items.js';
 import { registerCoursePictureRoutes } from './course-pictures.js';
 import { registerCoursePreviewRoutes } from './course-preview.js';
@@ -94,6 +95,7 @@ function registerAwards(api: Api, db: () => Database): void {
 function registerReports(api: Api, db: () => Database): void {
   registerProgressReportRoutes(api, db);
   registerCourseSkillRoutes(api, db);
+  registerSkillPlanRoutes(api, db);
   registerLessonReport(api, db);
   registerCourseGroupRoutes(api, db);
   registerProgressSummaryRoutes(api, db);

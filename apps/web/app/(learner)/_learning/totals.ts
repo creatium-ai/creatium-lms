@@ -1,4 +1,9 @@
-import type { LearnerProfile, MyLearningSummary, MySkillCourses } from '@open-lms/contracts';
+import type {
+  LearnerProfile,
+  MyLearningSummary,
+  MySkillCourses,
+  SkillPlan,
+} from '@open-lms/contracts';
 import { percentSoFar } from '../../admin/_ui/percent';
 import { coursePath } from '../_ui/routes';
 import { ACTION } from './course-upskill';
@@ -70,13 +75,23 @@ const toItem = (course: SkillCourse): UpskillItem => ({
   action: ACTION[course.state],
 });
 
+/** A plan stays when the job of the person no longer asks for the skill. */
+const skillOfPlan = ({ skill, level }: SkillPlan) => ({
+  id: skill.id,
+  title: skill.name,
+  level,
+  target: null,
+});
+
 /** One skill of a profile with the person's courses for it. A finished one changes no level. */
 export function upskillOf(
   profile: Pick<LearnerProfile, 'skills'>,
   skillId: string,
   courses: readonly SkillCourse[] = [],
+  plan?: SkillPlan | null,
 ): Upskill | undefined {
-  const skill = skillsOf(profile).find(({ id }) => id === skillId);
+  const skill =
+    skillsOf(profile).find(({ id }) => id === skillId) ?? (plan ? skillOfPlan(plan) : undefined);
   if (skill === undefined) {
     return undefined;
   }
@@ -85,6 +100,7 @@ export function upskillOf(
     id,
     title,
     standing: { level, target },
+    plan,
     courses: courses.map(toItem),
     coaches: [],
     roleplays: [],

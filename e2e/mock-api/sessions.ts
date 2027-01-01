@@ -25,6 +25,7 @@ export type CallName =
   | 'playback'
   | 'profile'
   | 'skillCourses'
+  | 'skillPlan'
   | 'summary'
   | 'calendarLink'
   | 'priorLearning'

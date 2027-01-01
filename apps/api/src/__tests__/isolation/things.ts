@@ -11,6 +11,7 @@ import {
   seedCourse,
   seedCourseFile,
   seedPriorLearning,
+  seedSkillPlan,
   unnamed,
   VIDEO_CONTENT,
   type OpenTestDb,
@@ -215,7 +216,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
 
 /** `seedEveryTable` leaves these apart. Joined, a request that parts them has work to do. */
 async function join(db: Db, organisationId: string, things: Found): Promise<void> {
-  const { lead, person, unit, group, scimGroup, dividedCourse } = things;
+  const { lead, person, unit, group, scimGroup, skill, dividedCourse } = things;
   await db
     .update(schema.courseCatalogSettings)
     .set({ enabled: true })
@@ -232,6 +233,7 @@ async function join(db: Db, organisationId: string, things: Found): Promise<void
     .set({ userId: lead, expiresAt: new Date(Date.now() + 3_600_000) })
     .where(eq(schema.ltiChoices.id, things.ltiChoice));
   const held = { organisationId, userId: person };
+  await seedSkillPlan(db, { ...held, skillId: skill, reviewer: lead });
   await db.insert(schema.orgUnitMembers).values({ ...held, orgUnitId: unit });
   await db.insert(schema.groupMembers).values([
     { ...held, groupId: group },

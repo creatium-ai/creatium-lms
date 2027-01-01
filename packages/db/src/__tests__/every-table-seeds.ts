@@ -18,6 +18,7 @@ import { seedInbox } from './notification-seeds.js';
 import { PAGE_ITEM, pageDoc, seedPage } from './page-seeds.js';
 import { seedPriorLearning } from './prior-learning-seeds.js';
 import { launchScorm, seedScormPackage } from './scorm-seeds.js';
+import { seedSkillPlan } from './skill-plan-seeds.js';
 import { seedOrganisation, seedPerson, seedUnit, type TestDb } from './test-db.js';
 import { fileItem, READY, seedCaptions, seedFileEnrolment, seedVideo } from './video-seeds.js';
 
@@ -320,6 +321,12 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.learnerSkillLevels)
     .values({ organisationId: org, userId: lead, skillId: skill.id, level: 3, source: 'manual' });
+  await seedSkillPlan(db, {
+    organisationId: org,
+    userId: lead,
+    skillId: skill.id,
+    reviewer: lead,
+  });
   await recordConsent(db, {
     organisationId: org,
     userId: lead,

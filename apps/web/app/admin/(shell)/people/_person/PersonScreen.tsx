@@ -30,6 +30,8 @@ import { PersonSkills, usePersonSkills } from './PersonSkills';
 import type { JobView } from './JobTitle';
 import { SkillEvidence } from './SkillEvidence';
 import type { SkillEvidenceView } from './skill-evidence';
+import { SkillPlans } from './SkillPlans';
+import type { SkillPlansView } from './skill-plans';
 import { PersonNumbers } from './PersonNumbers';
 import { PriorLearning } from './PriorLearning';
 import type { PriorLearningView } from './prior-learning';
@@ -98,6 +100,7 @@ interface OnePersonProps {
   job?: JobView;
   priorLearning?: PriorLearningView | null;
   evidence?: SkillEvidenceView | null;
+  plans?: SkillPlansView | null;
   ownFields?: OwnFieldsView | null;
 }
 
@@ -113,15 +116,24 @@ function useOwnFields(view: OwnFieldsView | null | undefined) {
   };
 }
 
-function hasMain({ person, courses, job, priorLearning, evidence }: OnePersonProps) {
+function hasMain({ person, courses, job, priorLearning, evidence, plans }: OnePersonProps) {
   return (
     courses ||
     priorLearning ||
     evidence ||
+    plans ||
     isWaiting(person) ||
     (job && job !== 'error' && (job.title || job.skills.length > 0))
   );
 }
+
+/** What the person wants to reach in their skills, and what they finished for them. */
+const PlansAndCourses = ({ person, plans, evidence }: OnePersonProps): JSX.Element => (
+  <>
+    <SkillPlans personId={person.id} view={plans} />
+    {evidence ? <SkillEvidence view={evidence} /> : null}
+  </>
+);
 
 function OnePerson(props: OnePersonProps): JSX.Element {
   const { person, viewer, added, teamRoles, groups, courses, ownFields } = props;
@@ -152,7 +164,7 @@ function OnePerson(props: OnePersonProps): JSX.Element {
           {courses ? <CoursesSection view={courses} /> : null}
           <PersonSkills {...skills} />
           <PriorLearning personId={person.id} view={props.priorLearning} />
-          {props.evidence ? <SkillEvidence view={props.evidence} /> : null}
+          <PlansAndCourses {...props} />
           <InviteSection {...invite} />
         </L.Main>
         <SideCard
@@ -182,6 +194,8 @@ export interface PersonScreenProps {
   priorLearning?: PriorLearningView | null;
   /** What they finished for a skill; null or left out when there is none the viewer may see. */
   evidence?: SkillEvidenceView | null;
+  /** Their skill plans; null or left out when there is nothing to see or to start. */
+  plans?: SkillPlansView | null;
   /** The company's own fields; null or left out when there is none the viewer may see. */
   ownFields?: OwnFieldsView | null;
 }

@@ -77,6 +77,7 @@ export * from './job-delete.js';
 export * from './job-read.js';
 export * from './job-write.js';
 export * from './prior-learning/index.js';
+export * from './skill-plans/index.js';
 export * from './own-fields/index.js';
 // A role over a unit is changed from outside only through people/unit-role-changes, which first
 // asks whether the actor may change the person. The unchecked functions stay in the package.
