@@ -1,10 +1,42 @@
 import { expect, test } from '../../../fixtures/test';
+import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
 import { COURSES } from '../../../mock-api/courses-data';
 import { CoursesPage } from '../../../pages/courses-page';
 
 test.skip(noMockApi, 'signs in through the mock API');
+
+test('the cards of Details have one size of heading and end their ways on one line', async ({
+  page,
+  signInAs,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'sets its own sizes');
+  const courses = new CoursesPage(page);
+  await signInAs('admin');
+  await courses.openCourse(COURSES.watched);
+  await courses.openTab('Details');
+  const cards = ['Course details', 'Announcements', 'Certificate', 'Grades', 'Feedback'];
+  const headingOf = (name: string) => courses.main.getByRole('heading', { level: 2, name });
+  const wayOf = (name: string) =>
+    headingOf(name)
+      .locator('..')
+      .locator('a, button')
+      .last()
+      .evaluate((way) => way.getBoundingClientRect().right);
+  await atEverySize(page, async () => {
+    const sizes = new Set<string>();
+    const ends = new Set<number>();
+    for (const name of cards) {
+      await expect(headingOf(name)).toBeVisible();
+      sizes.add(await headingOf(name).evaluate((title) => getComputedStyle(title).fontSize));
+      ends.add(Math.round(await wayOf(name)));
+    }
+    expect([...sizes], 'the size of every heading').toHaveLength(1);
+    expect([...ends], 'where every button and switch ends').toHaveLength(1);
+  });
+});
 
 test('an admin turns certificates on for a course, for two years', async ({ page, signInAs }) => {
   const courses = new CoursesPage(page);
