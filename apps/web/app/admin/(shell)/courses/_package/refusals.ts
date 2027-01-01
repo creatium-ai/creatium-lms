@@ -9,6 +9,10 @@ import { CHANGED_MESSAGE, CLOSED_MESSAGE } from '../../../_ui/state-copy';
 import type { PackageProblem } from './look';
 
 const AGAIN = 'Export it again from the tool that made it.';
+const H5P_AGAIN =
+  'Download it again as an .h5p file from the tool that made it, not from an older copy.';
+export const H5P_OFF =
+  'H5P content is not set up on this LMS. Ask the person who runs it to set it up.';
 const NO_MANIFEST =
   'It has no imsmanifest.xml, cmi5.xml or h5p.json at its top level, so it is not a package this LMS can play. Export the course for SCORM 1.2, SCORM 2004, cmi5, IMS content or H5P.';
 const TOO_BIG = 'It is over 512 MB. Make its videos and images smaller, then export it again.';
@@ -64,9 +68,8 @@ const PROBLEMS: Readonly<Record<string, string>> = {
   too_many_modules: `Its folders become modules, and a course holds up to ${MAX_COURSE_MODULES}. Export it with fewer folders, or make a new course for it.`,
   h5p_file_type:
     'It holds a file that does not belong in H5P content, such as a web page. Download it again from the tool that made it.',
-  h5p_library_missing:
-    'It does not hold everything it needs to play. Download it again as an .h5p file from the tool that made it, not from an older copy.',
-  h5p_not_set_up: 'H5P content is not set up on this LMS. Ask the person who runs it to set it up.',
+  h5p_library_missing: `It does not hold everything it needs to play. ${H5P_AGAIN}`,
+  h5p_not_set_up: H5P_OFF,
   no_sco:
     'Nothing in it reports progress, so the LMS could not tell when someone has finished. Turn on tracking in the tool that made it, then export it again.',
 };
@@ -170,6 +173,17 @@ export function publishedMeanwhile(
   return into === 'module' && code === 'conflict' && problems.includes('wasPublished');
 }
 
+/** The library of an H5P file that is not in it: "H5P.Question-1.5". */
+const LIBRARY = /^h5p_library_missing\/(\w[\w.-]{0,99})-(\d{1,6}\.\d{1,6})$/;
+
+function problemText(texts: Readonly<Record<string, string>>, problem: string): string | undefined {
+  const [, name, version] = LIBRARY.exec(problem) ?? [];
+  if (name && version) {
+    return `It does not hold ${name} ${version}, which it needs to play. ${H5P_AGAIN}`;
+  }
+  return known(texts, problem.split('/', 1)[0] ?? '');
+}
+
 /** Why a package was not added, each reason once, in words of our own. */
 export function refusalTexts(refusal: Refusal): string[] {
   if (publishedMeanwhile(refusal.into, refusal)) {
@@ -177,7 +191,7 @@ export function refusalTexts(refusal: Refusal): string[] {
   }
   const texts =
     refusal.into === 'item' ? { ...PROBLEMS, multi_sco_unsupported: ONE_ITEM } : PROBLEMS;
-  const named = refusal.problems.flatMap((problem) => known(texts, problem) ?? []);
+  const named = refusal.problems.flatMap((problem) => problemText(texts, problem) ?? []);
   return named.length > 0 ? [...new Set(named)] : [answerText(refusal)];
 }
 
@@ -193,7 +207,7 @@ export function libraryRefusalTexts(
   problems: readonly string[],
   limit?: number,
 ): string[] {
-  const named = problems.flatMap((problem) => known(PROBLEMS, problem) ?? []);
+  const named = problems.flatMap((problem) => problemText(PROBLEMS, problem) ?? []);
   if (named.length > 0) {
     return [...new Set(named)];
   }

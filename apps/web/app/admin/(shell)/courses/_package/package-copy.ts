@@ -4,6 +4,9 @@ import { readableSize } from '../_upload/amounts';
 import type { AddedLessons } from './lessons';
 import type { AddedPackage } from './send';
 
+/** The player of H5P loads nothing from other sites. */
+const NOT_FROM_OUTSIDE = 'Videos from YouTube or other sites do not play inside H5P.';
+
 export const PACKAGE_COPY = {
   upload: 'Upload a package',
   replace: 'Replace the package',
@@ -22,9 +25,12 @@ export const PACKAGE_COPY = {
   unreadBody:
     'We cannot see which package it has now, so you cannot upload one yet. Try again in a moment.',
   file: 'Package file',
-  hint: 'A zip for SCORM 1.2, SCORM 2004, cmi5 or IMS content, or an .h5p file, up to 512 MB, with one lesson in it.',
+  hint:
+    'A zip for SCORM 1.2, SCORM 2004, cmi5 or IMS content, or an .h5p file, up to 512 MB, with one lesson in it. ' +
+    NOT_FROM_OUTSIDE,
   moduleHint:
-    'A zip for SCORM 1.2, SCORM 2004, cmi5 or IMS content, or an .h5p file, up to 512 MB.',
+    'A zip for SCORM 1.2, SCORM 2004, cmi5 or IMS content, or an .h5p file, up to 512 MB. ' +
+    NOT_FROM_OUTSIDE,
   drop: 'Drag the file here',
   choose: 'Choose a file',
   notZip: (fileName: string): string =>

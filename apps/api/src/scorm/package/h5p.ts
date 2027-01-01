@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { checkH5pFiles } from './h5p-files.js';
 import { reports } from './h5p-reports.js';
+import { checkLibraries, folderOf, Libraries } from './h5p-libraries.js';
 import { type PackageText } from './import.js';
 import { type PackageLimits } from './limits.js';
 import { MAX_BYTES_PER_CHARACTER, manifestTooLarge } from './manifest-text.js';
@@ -12,16 +13,10 @@ export const H5P_JSON = 'h5p.json';
 const CONTENT = 'content/content.json';
 const UNTITLED = 'Interactive content';
 
-// The name becomes a folder, so nothing in it can lead out of the package.
-const LibraryName = z.string().regex(/^\w[\w.-]*$/u);
-const Version = z.coerce.number().int().min(0);
-
 const H5pJson = z.object({
   title: z.string().default(''),
-  mainLibrary: LibraryName,
-  preloadedDependencies: z
-    .array(z.object({ machineName: LibraryName, majorVersion: Version, minorVersion: Version }))
-    .min(1),
+  mainLibrary: z.string(),
+  preloadedDependencies: Libraries.min(1),
 });
 
 /** Text of a JSON file as its value, or undefined when it is not JSON. */
@@ -40,18 +35,6 @@ function describedIn(text: string): z.infer<typeof H5pJson> {
     : refuse('manifest_invalid', 'h5p.json does not name the library it plays with', H5P_JSON);
 }
 
-type Dependency = z.infer<typeof H5pJson>['preloadedDependencies'][number];
-const folderOf = ({ machineName, majorVersion, minorVersion }: Dependency): string =>
-  `${machineName}-${majorVersion}.${minorVersion}`;
-
-/** What plays the content comes in the file. Some tools leave it out, and then nothing would show. */
-function checkLibraries(names: ReadonlySet<string>, needed: readonly Dependency[]): void {
-  const missing = needed.map(folderOf).find((folder) => !names.has(`${folder}/library.json`));
-  if (missing !== undefined) {
-    refuse('h5p_library_missing', 'The H5P file does not hold a library it needs', missing);
-  }
-}
-
 /**
  * An .h5p file: one lesson. It is done when its content says so, or when it is opened if nothing in
  * it ever does.
@@ -67,7 +50,7 @@ export async function readH5p(pack: PackageText, limits: PackageLimits): Promise
   if (!main) {
     return refuse('h5p_library_missing', 'h5p.json does not list its main library', mainLibrary);
   }
-  checkLibraries(names, needed);
+  await checkLibraries(pack, needed);
   if (!names.has(CONTENT)) {
     return refuse('launch_file_missing', 'The H5P file has no content in it', CONTENT);
   }

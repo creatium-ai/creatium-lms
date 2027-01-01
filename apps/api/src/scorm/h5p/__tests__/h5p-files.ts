@@ -15,13 +15,19 @@ export const FAKE_PLAYER: H5pPlayer = {
 export const ASKS = "this.createXAPIEventTemplate('answered'); this.triggerXAPIScored(1, 1);";
 export const SAYS_NOTHING = 'this.attach = () => undefined;';
 
-/** A library of an .h5p file with one script. */
-export const library = (name: string, script: string): ZipEntrySpec[] => [
-  { name: `${name}-1.0/library.json`, data: JSON.stringify({ preloadedJs: [{ path: 'a.js' }] }) },
+const needs = (name: string) => ({ machineName: name, majorVersion: 1, minorVersion: 0 });
+
+/** A library of an .h5p file with one script, and the libraries it uses. */
+export const library = (name: string, script: string, ...uses: string[]): ZipEntrySpec[] => [
+  {
+    name: `${name}-1.0/library.json`,
+    data: JSON.stringify({
+      preloadedJs: [{ path: 'a.js' }],
+      preloadedDependencies: uses.map(needs),
+    }),
+  },
   { name: `${name}-1.0/a.js`, data: script },
 ];
-
-const needs = (name: string) => ({ machineName: name, majorVersion: 1, minorVersion: 0 });
 
 /** What describes a file that plays with this library, as H5P tools write it. */
 export const described = (name: string, title = 'Fire safety quiz'): ZipEntrySpec => ({

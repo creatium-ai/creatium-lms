@@ -66,6 +66,19 @@ describe('an .h5p file', () => {
     expect(await refusalOf(imported(entries))).toBe(problem);
   });
 
+  it('holds what its libraries need in turn, also when two need each other', async () => {
+    const uses = (...last: ZipEntrySpec[]) => [
+      ...[described('H5P.Quiz'), content()],
+      ...library('H5P.Quiz', ASKS, 'H5P.Question'),
+      ...library('H5P.Question', SAYS_NOTHING, 'H5P.Quiz', 'H5P.Button'),
+      ...last,
+    ];
+    expect(await versionOf(uses(...library('H5P.Button', SAYS_NOTHING)))).toBe('h5p');
+    await expect(imported(uses())).rejects.toMatchObject({
+      problems: [{ code: 'h5p_library_missing', path: 'H5P.Button-1.0' }],
+    });
+  });
+
   it('may hold hidden files and a license, which are never shown', async () => {
     const extra = [
       { name: 'H5P.Quiz-1.0/LICENSE', data: 'MIT' },

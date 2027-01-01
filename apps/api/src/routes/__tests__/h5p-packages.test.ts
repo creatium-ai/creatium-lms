@@ -11,7 +11,14 @@ import {
 } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import { secretBox } from '../../modules/secrets/secret-box.js';
-import { FAKE_PLAYER, quiz, SAYS_NOTHING } from '../../scorm/h5p/__tests__/h5p-files.js';
+import {
+  content,
+  described,
+  FAKE_PLAYER,
+  quiz,
+  SAYS_NOTHING,
+} from '../../scorm/h5p/__tests__/h5p-files.js';
+import { buildZip } from '../../scorm/package/__tests__/zip-builder.js';
 import { draft, load, preview } from '../../scorm/preview/__tests__/preview-world.js';
 import {
   commit,
@@ -138,6 +145,14 @@ it('is refused on a server without the player, and nothing of it is kept', async
   } finally {
     await without.close();
   }
+});
+
+it('says which library a file leaves out', async () => {
+  const path = `/courses/${await newCourse(w)}/scorm-package`;
+  const res = await w.author.upload(path, buildZip([described('H5P.Quiz'), content()]));
+  expect(res.status).toBe(422);
+  const { details } = ErrorBody.parse(res.body).error;
+  expect(details?.map((detail) => detail.path)).toEqual(['h5p_library_missing/H5P.Quiz-1.0']);
 });
 
 it('gives way to another file in its place, silent or not', async () => {
