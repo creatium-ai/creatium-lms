@@ -21,6 +21,7 @@ export * from './content.js';
 export * from './course-file.js';
 export * from './course-grade.js';
 export * from './course-groups.js';
+export * from './course-learners-query.js';
 export * from './course-skills.js';
 export * from './gradebook.js';
 export * from './course.js';

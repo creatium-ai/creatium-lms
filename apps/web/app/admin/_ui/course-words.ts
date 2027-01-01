@@ -1,5 +1,10 @@
 /** Course changes, followed by the name of the course or company. */
 export const COURSE_DID: Readonly<Record<string, string>> = {
+  'course.survey_changed': 'changed the feedback asked for in',
+  'course.announcement_added': 'added an announcement to',
+  'course.announcement_changed': 'changed an announcement in',
+  'course.announcement_deleted': 'deleted an announcement from',
+  'course.picture_ordered': 'had a picture made for',
   'course.created': 'created',
   'course.updated': 'changed',
   'course.published': 'published',

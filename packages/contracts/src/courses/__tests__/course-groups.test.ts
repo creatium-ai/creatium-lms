@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LearnersFileQuery } from '../attempt.js';
+import { LearnersFileQuery } from '../course-learners-query.js';
 import {
   ChangeCourseGroupBody,
   ChangeCourseGroupSetBody,

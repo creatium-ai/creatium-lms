@@ -3,7 +3,8 @@ import { dueAtOfEnrolment } from '../courses/due.js';
 import { columns } from '../move/types.js';
 import * as schema from '../schema.js';
 import { cleanState } from './clean.js';
-import { courseTitle, groupName, itemTitle, pathTitle, teamName } from './names.js';
+import { LEARNING_PATH_TABLES } from './learning-path-tables.js';
+import { courseTitle, groupName, itemTitle, teamName } from './names.js';
 import { ofAttempt, own, PLACE } from './person-tables.js';
 import { RESULT_TABLES } from './result-tables.js';
 import { type GivenTable, type PersonKey } from './types.js';
@@ -40,6 +41,7 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
       ...COURSE,
       group: sql`(select g.name from course_groups g where g.id = group_id)`,
     },
+    whose: own,
   },
   {
     table: schema.courseRequests,
@@ -134,43 +136,7 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     reads: COURSE,
     whose: own,
   },
-  {
-    table: schema.learningPathAssignments,
-    time: schema.learningPathAssignments.createdAt,
-    file: 'learning',
-    as: 'learning_path_assignments',
-    why: 'the learning paths given to them alone',
-    gives: columns('due_at due_days created_at'),
-    // Empty for a path given to one person.
-    leaves: [...PLACE, ...columns('id path_id kind group_id org_unit_id include_descendants')],
-    reads: { path: pathTitle(sql`path_id`) },
-    whose: own,
-  },
-  {
-    table: schema.learningPathCoverage,
-    time: schema.learningPathCoverage.since,
-    file: 'learning',
-    as: 'learning_path_coverage',
-    why: 'since when each learning path is for them',
-    gives: columns('since ended_at'),
-    leaves: [...PLACE, 'assignment_id'],
-    reads: {
-      path: sql`(select ${pathTitle(sql`a.path_id`)} from learning_path_assignments a
-        where a.id = assignment_id)`,
-    },
-    whose: own,
-  },
-  {
-    table: schema.learningPathLearners,
-    time: schema.learningPathLearners.assignedAt,
-    file: 'learning',
-    as: 'learning_paths',
-    why: 'the learning paths they have or had',
-    gives: columns('assigned_at due_at removed_at'),
-    leaves: [...PLACE, 'id', 'path_id'],
-    reads: { path: pathTitle(sql`path_id`) },
-    whose: own,
-  },
+  ...LEARNING_PATH_TABLES,
   {
     table: schema.attempts,
     time: schema.attempts.startedAt,

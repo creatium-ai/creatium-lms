@@ -114,10 +114,10 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['get', '/progress/people/:id/skill-evidence', OVER_UNITS],
   ['get', '/progress/courses/:courseId/lessons', OVER_UNITS],
   ['get', '/courses/:courseId/groups', OVER_UNITS],
+  ['get', '/courses/:courseId/group-people', 'enrolments.manage'],
   ['post', '/courses/:courseId/groups', 'enrolments.manage'],
   ['patch', '/courses/:courseId/groups/:groupId', 'enrolments.manage'],
   ['delete', '/courses/:courseId/groups/:groupId', 'enrolments.manage'],
-  ['get', '/courses/:courseId/group-people', 'enrolments.manage'],
   ['get', '/courses/:courseId/group-split', 'enrolments.manage'],
   ['post', '/courses/:courseId/group-split', 'enrolments.manage'],
   ['post', '/courses/:courseId/group-sets', 'enrolments.manage'],
@@ -181,7 +181,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
 ];
 
 const OURS =
-  /^\/(admin\/(mail|jobs)|category-rules|courses|enrolments|learning-paths|packages|video-uploads|me\/(active-course|catalog|courses|learning-paths|lesson-search|notes|attempts)|progress)(\/|$)/;
+  /^\/(admin\/(mail|jobs)|category-rules|courses|enrolments|learning-paths|packages|video-uploads|me\/(active-course|catalog|courses|learning-paths|lesson-search|notes|skills|attempts)|progress)(\/|$)/;
 const concrete = (path: string) => path.replace(/:\w+/g, ID);
 
 let w: World;

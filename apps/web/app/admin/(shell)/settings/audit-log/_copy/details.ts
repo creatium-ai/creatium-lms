@@ -3,6 +3,7 @@ import { placeName } from '../../../../_ui/place-name';
 import { providerDetail } from '../../../../_ui/providers';
 import { roleLabel } from '../../../people/_copy/roles';
 import { CATEGORY_DETAILS } from './category-details';
+import { COURSE_FIELDS } from './course-fields';
 import { COURSE_GROUP_DETAILS } from './course-group-details';
 import { coversText } from './covers';
 import { EMAIL_DETAILS } from './email-details';
@@ -25,24 +26,6 @@ const FIELDS: Readonly<Record<string, string>> = {
   externalId: 'directory id',
   invite: 'invitation',
   ownFields: 'your own fields',
-};
-const COURSE_FIELDS: Readonly<Record<string, string>> = {
-  title: 'name',
-  description: 'description',
-  objectives: 'learning objectives',
-  category: 'category',
-  thumbnailUrl: 'picture',
-  content: 'content',
-  inOrder: 'lesson order',
-  certificates: 'certificate settings',
-  grades: 'grade settings',
-  skills: 'the skills it supports',
-  catalog: 'whether people can enroll themselves',
-  joining: 'how people join',
-  joinCode: 'the code to join',
-  enabled: 'whether it asks for feedback',
-  withNames: 'whether answers show names',
-  questions: 'feedback questions',
 };
 const GROUP_FIELDS: Readonly<Record<string, string>> = { name: 'name', externalId: 'directory id' };
 const LIBRARY_FIELDS: Readonly<Record<string, string>> = { title: 'name', thumbnail: 'picture' };
