@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { addonAbout, addonAsks, AddonFile, addonTool, isWithinAsks } from '../addons.js';
+import {
+  addedTo,
+  addonAbout,
+  addonAsks,
+  AddonFile,
+  addonTool,
+  cutToAsks,
+  isWithinAsks,
+  type AddonAccess,
+} from '../addons.js';
 
 const HOST = 'https://quiz.example.test';
 const PART = 'https://purl.imsglobal.org/spec/lti-tool-configuration';
@@ -88,4 +97,28 @@ it('takes only what was asked for, and always less', () => {
   expect(isWithinAsks({ ...none, fields: ['email'] }, asked)).toBe(false);
   expect(isWithinAsks({ ...none, roster: 'emails' }, asked)).toBe(false);
   expect(isWithinAsks({ ...none, events: ['course.completed'] }, asked)).toBe(false);
+});
+
+it('leaves of what is allowed only what is asked for, and names what is new', () => {
+  const before: AddonAccess = {
+    fields: ['name', 'email'],
+    roster: 'emails',
+    events: ['course.completed'],
+  };
+  const now: AddonAccess = {
+    fields: ['name', 'roles'],
+    roster: 'names',
+    events: ['person.enrolled', 'course.completed'],
+  };
+  expect(cutToAsks(before, now)).toEqual({
+    fields: ['name'],
+    roster: 'names',
+    events: ['course.completed'],
+  });
+  expect(addedTo(before, now)).toEqual({
+    fields: ['roles'],
+    roster: 'off',
+    events: ['person.enrolled'],
+  });
+  expect(addedTo(now, before)).toEqual({ fields: ['email'], roster: 'emails', events: [] });
 });

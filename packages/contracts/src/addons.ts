@@ -115,6 +115,23 @@ export const isWithinAsks = (allowed: AddonAccess, asked: AddonAccess): boolean 
   allowed.events.every((event) => asked.events.includes(event)) &&
   ROSTER_ORDER.indexOf(allowed.roster) <= ROSTER_ORDER.indexOf(asked.roster);
 
+const lowestRoster = (one: LtiRoster, other: LtiRoster): LtiRoster =>
+  ROSTER_ORDER.indexOf(one) <= ROSTER_ORDER.indexOf(other) ? one : other;
+
+/** What is left of `allowed` when it can be no more than `asked`. */
+export const cutToAsks = (allowed: AddonAccess, asked: AddonAccess): AddonAccess => ({
+  fields: asked.fields.filter((field) => allowed.fields.includes(field)),
+  roster: lowestRoster(allowed.roster, asked.roster),
+  events: asked.events.filter((event) => allowed.events.includes(event)),
+});
+
+/** What `now` has that `before` had not. `roster` is the new choice as a whole. */
+export const addedTo = (before: AddonAccess, now: AddonAccess): AddonAccess => ({
+  fields: now.fields.filter((field) => !before.fields.includes(field)),
+  roster: lowestRoster(now.roster, before.roster) === now.roster ? 'off' : now.roster,
+  events: now.events.filter((event) => !before.events.includes(event)),
+});
+
 /** The part of an outside tool that its file gives. */
 export function addonTool(file: AddonFile) {
   const part = file[TOOL_PART];
@@ -142,6 +159,32 @@ export const addonCustom = (file: AddonFile) => {
   return Object.keys(custom).length > 0 ? { custom } : {};
 };
 
+/** What a new file changes, apart from what the add-on may know. */
+export const AddonChange = z.enum([
+  'maker',
+  'addresses',
+  'key',
+  'values',
+  'look',
+  'webhook_address',
+  'webhook_gone',
+]);
+export type AddonChange = z.infer<typeof AddonChange>;
+
+/** How the file differs from the add-on that is there. */
+export const AddonUpdate = z.object({
+  /** What it is called here, which the file does not change. */
+  name: z.string(),
+  /** What it may know now. */
+  has: AddonAccess,
+  /** What it did not ask for before. */
+  wants: AddonAccess,
+  changes: z.array(AddonChange),
+  /** Stands for all of this. Sent back with the update, which is refused if any of it changed. */
+  seen: z.string(),
+});
+export type AddonUpdate = z.infer<typeof AddonUpdate>;
+
 const FileText = z.string().min(1).max(ADDON_LIMITS.file);
 export const ReadAddonBody = z.strictObject({ file: FileText });
 
@@ -162,11 +205,14 @@ export const AddonRead = z.discriminatedUnion('kind', [
     nothingShared: z.literal(true).optional(),
     /** The server has no key to keep the secret of a webhook with. */
     needsKey: z.literal(true).optional(),
+    /** The add-on is there, and this is another file of it. */
+    update: AddonUpdate.optional(),
   }),
   /** Not a file we can use. `parts`: where it is wrong, for its maker. */
   z.object({ kind: z.literal('wrong'), parts: z.array(z.string()) }),
   /** Whoever runs the server has not listed one of its addresses. */
   z.object({ kind: z.literal('not_listed'), hosts: z.array(z.string()) }),
+  /** It is there, and the file says nothing new. */
   z.object({ kind: z.literal('there'), name: z.string() }),
 ]);
 export type AddonRead = z.infer<typeof AddonRead>;
@@ -174,6 +220,10 @@ export type AddonRead = z.infer<typeof AddonRead>;
 /** `allow`: what the admin said yes to. Each is off unless it is here. */
 export const InstallAddonBody = z.strictObject({ file: FileText, allow: AddonAccess });
 export type InstallAddonBody = z.infer<typeof InstallAddonBody>;
+
+/** `allow`: all that it may know from now on. */
+export const UpdateAddonBody = InstallAddonBody.extend({ seen: z.string().min(1).max(100) });
+export type UpdateAddonBody = z.infer<typeof UpdateAddonBody>;
 
 /** `paused`: nothing of it works until an admin turns it back on. */
 export const AddonPausedBody = z.strictObject({
@@ -183,7 +233,7 @@ export const AddonPausedBody = z.strictObject({
 });
 export type AddonPausedBody = z.infer<typeof AddonPausedBody>;
 
-/** `secret`: of its webhook, when it has one. This is the only answer that holds it. */
+/** `secret`: of its webhook, when it has a new one. This is the only answer that holds it. */
 export const InstalledAddon = z.object({ tool: LtiTool, secret: z.string().min(1).optional() });
 export type InstalledAddon = z.infer<typeof InstalledAddon>;
 

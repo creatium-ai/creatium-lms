@@ -5,8 +5,8 @@ import { useState } from 'react';
 import type { Changes } from '../../sign-in/_screen/useChanges';
 import { reasonText } from '../_copy/reasons';
 import type { OutsideTool } from '../_state/tool';
-import { NOTHING } from './access';
-import { installAddonAction, readAddonAction } from './actions';
+import { firstTicks, NOTHING } from './access';
+import { installAddonAction, readAddonAction, updateAddonAction } from './actions';
 import { fileProblem } from './copy';
 import type { InstallResult, ReadResult } from './install';
 
@@ -15,9 +15,19 @@ type Addon = Extract<AddonRead, { kind: 'addon' }>;
 export type AddonStep =
   | { at: 'file' }
   | { at: 'ask'; file: string; addon: Addon }
-  | { at: 'done'; tool: OutsideTool; secret: string | null };
+  | { at: 'done'; tool: OutsideTool; secret: string | null; isUpdate: boolean };
 
-export function useAddon(changes: Changes) {
+type NotRead = Exclude<ReadResult, Addon>;
+type NotAdded = Exclude<InstallResult, { kind: 'installed' }>;
+function whyNot(result: NotRead | NotAdded): string {
+  if (result.kind === 'refused') {
+    return reasonText(result.reason, result.requestId);
+  }
+  return result.kind === 'not_added' ? result.message : fileProblem(result);
+}
+
+/** `onUpdated`: it is done, and there is nothing its maker needs. */
+export function useAddon(changes: Changes, onUpdated: () => void) {
   const [step, setStep] = useState<AddonStep>({ at: 'file' });
   const [allow, setAllow] = useState<AddonAccess>(NOTHING);
   const [problem, setProblem] = useState<string | null>(null);
@@ -30,26 +40,32 @@ export function useAddon(changes: Changes) {
       return;
     }
     if (read.kind === 'addon') {
-      setAllow(NOTHING);
+      setAllow(firstTicks(read));
       setStep({ at: 'ask', file, addon: read });
-    } else if (read.kind === 'refused') {
-      setProblem(reasonText(read.reason, read.requestId));
     } else {
-      setProblem(fileProblem(read));
+      setProblem(whyNot(read));
     }
   };
 
-  const install = async (file: string): Promise<void> => {
+  const agree = async (file: string, { update }: Addon): Promise<void> => {
     setProblem(null);
-    const result = await changes.run<InstallResult>(() => installAddonAction({ file, allow }));
-    if (result?.kind === 'installed') {
-      setStep({ at: 'done', tool: result.tool, secret: result.secret });
-    } else if (result?.kind === 'not_added') {
-      setProblem(result.message);
-    } else if (result?.kind === 'refused') {
-      setProblem(reasonText(result.reason, result.requestId));
+    const result = await changes.run<InstallResult>(() =>
+      update
+        ? updateAddonAction({ file, allow, seen: update.seen })
+        : installAddonAction({ file, allow }),
+    );
+    if (result === null) {
+      return;
+    }
+    if (result.kind !== 'installed') {
+      setProblem(whyNot(result));
+    } else if (update && result.secret === null) {
+      onUpdated();
+    } else {
+      const { tool, secret } = result;
+      setStep({ at: 'done', tool, secret, isUpdate: update !== undefined });
     }
   };
-  return { step, allow, setAllow, problem, choose, install };
+  return { step, allow, setAllow, problem, choose, agree };
 }
 export type AddonForm = ReturnType<typeof useAddon>;

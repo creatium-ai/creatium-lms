@@ -41,6 +41,7 @@ export const AUDIT_ACTIONS = [
   'lti_tool.removed',
   'lti_tool.roster_read',
   'addon.installed',
+  'addon.updated',
   'addon.paused',
   'addon.resumed',
   'lti_key.rotated',

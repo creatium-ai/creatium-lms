@@ -41,6 +41,16 @@ export const Closed = styled('details')(({ theme }) => ({
   '& dd': { margin: 0, whiteSpace: 'pre-line' },
 }));
 
+/** What a new file changes, one on each line. */
+export const Lines = styled('ul')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  color: theme.maker.text.secondary,
+  display: 'grid',
+  gap: theme.maker.space.xs,
+  margin: 0,
+  paddingInlineStart: theme.maker.space.lg,
+}));
+
 /** What is said below a field. It takes no room while there is nothing to say. */
 export const Below = styled('div')(({ theme }) => ({
   '&:not(:empty)': { marginTop: theme.maker.space.sm },

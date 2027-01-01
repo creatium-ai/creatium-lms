@@ -27,6 +27,7 @@ export const MENU = {
   addresses: 'Our addresses',
   edit: 'Edit',
   test: 'Test connection',
+  update: 'Update from a file',
   pause: 'Pause',
   resume: 'Turn back on',
   remove: 'Remove',
@@ -38,6 +39,7 @@ export const SAID = {
   changed: 'The tool was changed.',
   removed: 'The tool was removed.',
   added: 'The tool was added.',
+  updated: 'The tool was updated.',
 } as const;
 
 export const addonBy = (maker: string): string => `Add-on by ${maker}`;

@@ -5,6 +5,7 @@ import {
   LessonAddons,
   type AddonPausedBody,
   type InstallAddonBody,
+  type UpdateAddonBody,
 } from '@open-lms/contracts';
 import { z } from 'zod';
 import { callAdminApi, type ApiResult, type ApiSession } from './admin-call';
@@ -27,6 +28,13 @@ export const installAddon = (
   session?: ApiSession,
 ): Promise<ApiResult<InstalledAddon>> =>
   callAdminApi({ method: 'POST', path: ADDONS, body, shape: InstalledAddon }, session);
+
+/** Another file of an add-on that is there. */
+export const updateAddon = (
+  body: UpdateAddonBody,
+  session?: ApiSession,
+): Promise<ApiResult<InstalledAddon>> =>
+  callAdminApi({ method: 'PUT', path: ADDONS, body, shape: InstalledAddon }, session);
 
 // The API answers with no body, which reads as null.
 export const pauseAddon = (

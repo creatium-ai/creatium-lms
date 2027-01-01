@@ -7,25 +7,31 @@ import { Copyable } from '../../../../../_ui/Copyable';
 import { Said, Stack } from '../../sign-in/_screen/styles';
 import type { Changes } from '../../sign-in/_screen/useChanges';
 import { SECRET } from '../../webhooks/_copy';
-import { addedTitle, ADDRESSES_LEAD, addressesTitle } from '../_copy/connect';
+import { addedTitle, ADDRESSES_LEAD, addressesTitle, updatedTitle } from '../_copy/connect';
 import { CANCEL, DONE, SAID } from '../_copy/screen';
 import { Addresses } from '../_screen/Addresses';
+import type { OutsideTool } from '../_state/tool';
 import { Consent } from './Consent';
 import { ASK, askTitle, CHOOSE, SECRET_LEAD } from './copy';
+import { UPDATE, updateTitle } from './update-copy';
 import { useAddon, type AddonForm, type AddonStep } from './useAddon';
 
 const ACCEPT = '.json,application/json';
 
-function wordsOf(step: AddonStep): { title: string; lead?: string } {
+function wordsOf(step: AddonStep, tool: OutsideTool | null): { title: string; lead?: string } {
   if (step.at === 'file') {
-    return { title: CHOOSE.title, lead: CHOOSE.lead };
+    return tool
+      ? { title: updateTitle(tool.name), lead: UPDATE.choose }
+      : { title: CHOOSE.title, lead: CHOOSE.lead };
   }
-  return step.at === 'ask'
-    ? { title: askTitle(step.addon) }
-    : {
-        title: addedTitle(step.tool.name),
-        lead: step.secret === null ? ADDRESSES_LEAD : SECRET_LEAD,
-      };
+  if (step.at === 'ask') {
+    return { title: askTitle(step.addon) };
+  }
+  const { name } = step.tool;
+  return {
+    title: step.isUpdate ? updatedTitle(name) : addedTitle(name),
+    lead: step.secret === null ? ADDRESSES_LEAD : SECRET_LEAD,
+  };
 }
 
 /** What its maker needs from us. The secret comes first, as it is not shown again. */
@@ -78,18 +84,23 @@ interface ActionsProps {
   onClose: () => void;
 }
 
-function Actions({ form: { step, install }, busy, onClose }: ActionsProps): JSX.Element {
+function Actions({ form: { step, agree }, busy, onClose }: ActionsProps): JSX.Element {
   if (step.at === 'done') {
     return <Button onClick={onClose}>{DONE}</Button>;
   }
+  const words = step.at === 'ask' && step.addon.update ? UPDATE : ASK;
   return (
     <>
       <Button variant="tertiary" disabled={busy} onClick={onClose}>
         {CANCEL}
       </Button>
       {step.at === 'ask' ? (
-        <Button loading={busy} busyLabel={ASK.busy} onClick={() => void install(step.file)}>
-          {ASK.submit}
+        <Button
+          loading={busy}
+          busyLabel={words.busy}
+          onClick={() => void agree(step.file, step.addon)}
+        >
+          {words.submit}
         </Button>
       ) : null}
     </>
@@ -98,21 +109,28 @@ function Actions({ form: { step, install }, busy, onClose }: ActionsProps): JSX.
 
 export interface AddonDialogProps {
   open: boolean;
+  /** The add-on to update. Null: a new one, or whichever the file is of. */
+  tool: OutsideTool | null;
   changes: Changes;
   onClose: () => void;
 }
 
-/** Adds an outside tool from its file: the file, then what it asks for, then our addresses. */
-export function AddonDialog({ open, changes, onClose }: AddonDialogProps): JSX.Element {
-  const form = useAddon(changes);
+/** An outside tool from its file: the file, then what it asks for, then our addresses. */
+export function AddonDialog({ open, tool, changes, onClose }: AddonDialogProps): JSX.Element {
+  const isDone = (text: string): void => {
+    changes.say({ tone: 'done', text });
+    onClose();
+  };
+  const form = useAddon(changes, () => isDone(SAID.updated));
   const { step, problem } = form;
-  const { title, lead } = wordsOf(step);
+  const { title, lead } = wordsOf(step, tool);
   const hasSecret = step.at === 'done' && step.secret !== null;
   const finish = (): void => {
     if (step.at === 'done') {
-      changes.say({ tone: 'done', text: SAID.added });
+      isDone(step.isUpdate ? SAID.updated : SAID.added);
+    } else {
+      onClose();
     }
-    onClose();
   };
   return (
     <Dialog

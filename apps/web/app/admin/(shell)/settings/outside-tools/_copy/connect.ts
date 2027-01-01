@@ -2,6 +2,7 @@ import type { LtiToolCheck } from '@open-lms/contracts';
 import type { OutsideTool } from '../_state/tool';
 
 export const addedTitle = (name: string): string => `${name} is added`;
+export const updatedTitle = (name: string): string => `${name} is updated`;
 export const addressesTitle = (name: string): string => `Our addresses for ${name}`;
 export const ADDRESSES_LEAD =
   'Enter these at the tool, so that it knows your LMS. They are for this tool only. None of them is secret.';

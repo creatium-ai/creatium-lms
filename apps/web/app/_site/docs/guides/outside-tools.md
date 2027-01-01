@@ -36,6 +36,8 @@ Some tools come as one file, called an add-on. Whoever runs the server has to al
 
 Its code runs at its maker, never in your LMS.
 
+When its maker sends a newer file, choose **Update from a file** in its menu. You see what changes. If it wants more than before, you are asked again, and it gets nothing new without your tick.
+
 To stop it for a while, choose **Pause** in its menu. Nobody can open it then, and it is told nothing. Its lessons and scores stay.
 
 ## Use it in a course

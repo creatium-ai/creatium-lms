@@ -1,8 +1,6 @@
 import { forgetAddon, isFixedByFile } from '../addons/of-tool.js';
 import { openOrganisation } from '../company-access.js';
-import { isDeepStrictEqual } from 'node:util';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
-import { type LtiToolField } from '../audit-lti.js';
 import { recordAudit, type Transaction } from '../audit.js';
 import { openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
@@ -13,37 +11,11 @@ import { removeWebhooksOfTool } from '../webhooks/of-tool.js';
 import { dropTokens } from './drop-tokens.js';
 import { changedMeanwhile, type LtiToolChangedMeanwhile, type LtiToolSeen } from './tool-seen.js';
 import { ltiToolUse, type LtiToolUse } from './tool-use.js';
+import { changedFields, type LtiToolRow, type LtiToolValues, writeTool } from './write-tool.js';
+
+export { type LtiToolRow, type LtiToolValues } from './write-tool.js';
 
 const { ltiTools } = schema;
-
-export type LtiToolRow = typeof ltiTools.$inferSelect;
-export type LtiToolValues = Pick<
-  typeof ltiTools.$inferInsert,
-  | 'name'
-  | 'loginUrl'
-  | 'redirectUris'
-  | 'jwksUrl'
-  | 'publicJwk'
-  | 'targetLinkUri'
-  | 'deepLinkUrl'
-  | 'custom'
-  | 'allowedFields'
-  | 'roster'
->;
-
-const FIELDS: readonly LtiToolField[] = [
-  'name',
-  'loginUrl',
-  'redirectUris',
-  'jwksUrl',
-  'publicJwk',
-  'targetLinkUri',
-  'deepLinkUrl',
-  'custom',
-  'allowedFields',
-  'roster',
-];
-const KEY_FIELDS: readonly LtiToolField[] = ['jwksUrl', 'publicJwk'];
 
 const live = (organisationId: string) =>
   and(eq(ltiTools.organisationId, organisationId), isNull(ltiTools.removedAt));
@@ -103,12 +75,6 @@ export async function findLtiToolByClientId(
   return tool;
 }
 
-function changedFields(before: LtiToolRow, changes: Partial<LtiToolValues>): LtiToolField[] {
-  return FIELDS.filter(
-    (field) => field in changes && !isDeepStrictEqual(changes[field], before[field]),
-  );
-}
-
 export type LtiToolChange =
   | { status: 'changed'; tool: LtiToolRow }
   | { status: 'not_allowed' }
@@ -149,27 +115,6 @@ export function changeLtiTool(
     requireSeen('name', changes.name, before.name);
     return { status: 'changed', tool: await writeTool(tx, actor, before, changes) };
   });
-}
-
-/** Writes what differs from the tool as it is held. The caller has locked its row. */
-async function writeTool(
-  tx: Transaction,
-  actor: PeopleActor,
-  before: LtiToolRow,
-  changes: Partial<LtiToolValues>,
-): Promise<LtiToolRow> {
-  const { id } = before;
-  const changed = changedFields(before, changes);
-  if (changed.length === 0) {
-    return before;
-  }
-  const [tool] = await tx.update(ltiTools).set(changes).where(eq(ltiTools.id, id)).returning();
-  if (changed.some((field) => KEY_FIELDS.includes(field))) {
-    // They were given on the old key's word.
-    await dropTokens(tx, id);
-  }
-  await recordAudit(tx, actor, { action: 'lti_tool.changed', targetId: id, details: { changed } });
-  return tool;
 }
 
 /** What still opens it stands in the way: detach that first, so no learner meets a dead launch. */

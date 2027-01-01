@@ -44,10 +44,32 @@ so. Nothing about people can be allowed where `CONTEXT_INSTALL_MODE` is not `con
 Values of its own that the file wants sent back each time it opens (`custom_parameters`) are in one closed line of
 the page, **Extra values it asks for**.
 
-If the secret was lost on its way, remove the tool and add the file again.
+If the secret was lost on its way, remove the tool and add the file again. Adding the same file a second time
+changes nothing.
 
 What the admin allowed is in the audit log (`addon.installed`). The addresses and the key of an add-on cannot be
 changed by hand. Its name, its custom parameters and what it may know can.
+
+## Update one
+
+An add-on is updated only when an admin chooses a newer file from its maker: **Update from a file** in its menu, or
+**Add from a file**. The LMS never looks for one by itself. The file is for the add-on with the same `domain`.
+
+The page says what changes before anything is updated:
+
+- **It asks for more.** What the file before did not ask for is named at the top, with no tick set. What you allowed
+  before stays ticked. An update that you agree to without a new tick gives the add-on nothing new.
+- **It asks for less.** What it no longer asks for goes, also where an admin had allowed it by hand.
+- **Other addresses, another key or another maker.** Every address has to be on the list of the server, as at the
+  first time. With another key, the access it holds ends.
+- **Another address for its webhook.** The webhook is replaced, and its maker needs the new secret, which is shown once.
+  Messages that wait for the old one are deleted. With the same address the secret stays.
+
+It keeps its name here, its lessons, its scores, its random IDs and its pause. Its extra values become those in the
+file. If somebody changed the add-on between the page and your answer, nothing is updated. The log has
+`addon.updated`, with what it may know from then on. To go back, choose the file before.
+
+An add-on whose `domain` changes is another add-on.
 
 ## Use it in a course
 
@@ -131,5 +153,30 @@ It is a JSON file of at most 64 KB, in the format LTI has for the registration o
 `icon` is optional: a square PNG of at most 256 pixels and about 24 KB, in the file itself. The LMS draws it anew and
 keeps only its pixels. The address of a picture is refused, as it would tell its site who looks at it.
 
-It holds no secrets. The page shows the maker's part of them, the addresses and the secret of the webhook, once the
+It holds no secrets, and no version: the LMS compares what the file says. The page shows the maker's part of them, the addresses and the secret of the webhook, once the
 add-on is there. Anything else in the file is left out and not kept.
+
+## Make one
+
+The [sample](sample-add-on/server.mjs) is a made-up add-on to copy from: one question, and a button that finishes the
+lesson. It is one file with nothing to install, and it runs on a server of yours, never in the LMS.
+
+1. Put your own host in [quiz.json](sample-add-on/quiz.json), in place of `quiz.example.com`, and have it on the list of
+   the server.
+2. Point that host at a server of yours, and choose the file at **Add from a file**. Allow **Course completed** to see
+   webhook messages too.
+3. Run the sample there with what the page showed:
+
+   ```sh
+   ADDON_URL=https://quiz.example.com LMS_ISSUER=https://learn.example.com \
+   LMS_CLIENT_ID=... LMS_DEPLOYMENT_ID=... WEBHOOK_SECRET=... \
+   node docs/sample-add-on/server.mjs
+   ```
+
+4. Add its lesson to a course, and open it as a learner.
+5. Choose [quiz-next.json](sample-add-on/quiz-next.json) at **Update from a file**. It wants the learner's name and
+   certificates too, so the page asks again.
+
+What a real one needs besides: its own key kept in a safe place (the sample makes a new one each time it starts), a
+place to store what it knows, and the addresses of more than one LMS. Keep these checks of the sample: the signature, issuer,
+client and deployment of each launch, a `state` and a `nonce` that work once, and the signature and time of each webhook message.

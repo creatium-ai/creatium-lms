@@ -4,7 +4,7 @@ import { NEEDS_KEY } from '../../webhooks/_copy';
 export const OPEN = 'Add from a file';
 export const CHOOSE = {
   title: 'Add a tool from a file',
-  lead: 'An add-on is an outside tool that comes as one file from its maker. You see what it wants before anything is added.',
+  lead: 'An add-on is an outside tool that comes as one file from its maker. You see what it wants before anything is added. A newer file of one you have updates it.',
   label: 'Add-on file',
   hint: 'A .json file from the maker of the tool.',
   drop: 'Drag the file here',
@@ -14,7 +14,9 @@ export const CHOOSE = {
 } as const;
 
 type Addon = Extract<AddonRead, { kind: 'addon' }>;
-export const askTitle = ({ name }: Addon): string => `Add ${name}?`;
+/** An update goes by the name the add-on has here. */
+export const askTitle = ({ name, update }: Addon): string =>
+  update ? `Update ${update.name}?` : `Add ${name}?`;
 export const madeBy = ({ maker, domain }: Addon): string =>
   `Made by ${maker} and run at ${domain}.`;
 
@@ -56,6 +58,7 @@ const NOT_REACHED =
 /** Why it was not added, by what the API names. */
 export const NOT_ADDED: Readonly<Record<string, string>> & { other: string } = {
   there: `You have this add-on already. ${NEW_SECRET}`,
+  seen: 'The add-on was changed since you chose the file. Nothing was updated. Choose the file again.',
   hosts: 'Your server no longer allows this add-on. Ask whoever runs it.',
   webhook: 'The address of its webhook is in your list of webhooks. Remove it there first.',
   limit:

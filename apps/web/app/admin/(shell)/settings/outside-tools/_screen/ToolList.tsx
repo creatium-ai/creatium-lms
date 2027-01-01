@@ -18,19 +18,25 @@ export interface ToolListProps {
   sharesPersonData: boolean;
   /** The person may also make courses. */
   canMakeCourse: boolean;
+  /** The server takes add-ons, so one that is there can be updated. */
+  takesAddons?: true;
   /** A change is on its way: the rows stay, dimmed. */
   busy: boolean;
   onAsk: (kind: RowAsk, tool: OutsideTool) => void;
 }
 
-type ToolRowProps = Pick<ToolListProps, 'sharesPersonData' | 'canMakeCourse' | 'onAsk'> & {
+type ToolRowProps = Pick<
+  ToolListProps,
+  'sharesPersonData' | 'canMakeCourse' | 'takesAddons' | 'onAsk'
+> & {
   tool: OutsideTool;
 };
 
-/** One that is stopped cannot be tried out. Only an add-on can be paused. */
-function asksOf({ addon }: OutsideTool): RowAsk[] {
+/** One that is stopped cannot be tried out. Only an add-on can be updated or paused. */
+function asksOf({ addon }: OutsideTool, takesAddons?: true): RowAsk[] {
   const isShown: Partial<Record<RowAsk, boolean>> = {
     test: !addon?.stopped,
+    update: addon !== undefined && takesAddons === true,
     pause: addon !== undefined && !addon.stopped,
     resume: addon?.stopped === 'paused',
   };
@@ -38,7 +44,7 @@ function asksOf({ addon }: OutsideTool): RowAsk[] {
 }
 
 function ToolRow(props: ToolRowProps): JSX.Element {
-  const { tool, sharesPersonData, canMakeCourse, onAsk } = props;
+  const { tool, sharesPersonData, canMakeCourse, takesAddons, onAsk } = props;
   const router = useRouter();
   const people = C.readsPeople(tool, sharesPersonData);
   const makeCourse = {
@@ -46,7 +52,7 @@ function ToolRow(props: ToolRowProps): JSX.Element {
     label: C.MAKE_COURSE,
     onSelect: () => router.push(toolCoursePath(tool.id)),
   };
-  const asks = asksOf(tool).map((kind) => ({
+  const asks = asksOf(tool, takesAddons).map((kind) => ({
     id: kind,
     label: C.MENU[kind],
     danger: kind === 'remove',

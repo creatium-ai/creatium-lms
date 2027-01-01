@@ -6,14 +6,18 @@ import { aTool } from '../../../../../../../test/outside-tools';
 import { renderInTheme } from '../../../../../../../test/render';
 import type { ShellEntry } from '../../../../../_ui/shell-model';
 import { ToolsScreen } from '../../_screen/ToolsScreen';
-import { installAddonAction, readAddonAction } from '../actions';
+import { installAddonAction, readAddonAction, updateAddonAction } from '../actions';
 
 vi.mock(
   'next/navigation',
   async () => (await import('../../../../../../../test/next-navigation')).navigationMock,
 );
 vi.mock('../../_actions/actions', () => ({}));
-vi.mock('../actions', () => ({ readAddonAction: vi.fn(), installAddonAction: vi.fn() }));
+vi.mock('../actions', () => ({
+  readAddonAction: vi.fn(),
+  installAddonAction: vi.fn(),
+  updateAddonAction: vi.fn(),
+}));
 
 const ENTRY: ShellEntry = {
   key: 'outside-tools',
@@ -55,6 +59,7 @@ async function choose(read: AddonRead): Promise<void> {
 beforeEach(() => {
   vi.mocked(readAddonAction).mockReset();
   vi.mocked(installAddonAction).mockReset();
+  vi.mocked(updateAddonAction).mockReset();
 });
 afterEach(cleanup);
 
@@ -120,4 +125,51 @@ it('stays on the question when it was not added, and says why', async () => {
   await screen.findByText(/Made by/);
   await press('Add tool');
   expect((await screen.findByRole('alert')).textContent).toContain(message);
+});
+
+const UPDATE: AddonRead = {
+  ...ADDON,
+  name: 'A new name',
+  update: {
+    name: 'Our quiz',
+    has: { fields: ['name', 'email'], roster: 'names', events: [] },
+    wants: { fields: [], roster: 'emails', events: ['course.completed'] },
+    changes: ['addresses'],
+    seen: 'as it was',
+  },
+};
+
+it('says what a new file changes, and ticks only what was allowed before', async () => {
+  await choose(UPDATE);
+  expect(await screen.findByText('Update Our quiz?')).toBeTruthy();
+  expect(
+    screen.getByText(/more: Who is in a course, with their email addresses, Course completed\./),
+  ).toBeTruthy();
+  const lines = screen.getAllByRole('listitem').map(({ textContent }) => textContent);
+  expect(lines).toContain('It opens at other addresses.');
+  expect(lines).toContain('It no longer asks for this, and loses it: Email address.');
+  const ticked = screen.getAllByRole<HTMLInputElement>('checkbox').map(({ checked }) => checked);
+  expect(ticked).toEqual([true, true, false, false]);
+  const tool = aTool({ name: 'Our quiz' });
+  vi.mocked(updateAddonAction).mockResolvedValue({ kind: 'installed', tool, secret: null });
+  await press('Update tool');
+  expect(updateAddonAction).toHaveBeenCalledWith({
+    file: '{}',
+    allow: { fields: ['name'], roster: 'names', events: [] },
+    seen: 'as it was',
+  });
+  expect(await screen.findByText('The tool was updated.')).toBeTruthy();
+  expect(installAddonAction).not.toHaveBeenCalled();
+});
+
+it('shows the new secret of an update once, and does not lose it to a press beside it', async () => {
+  await choose(UPDATE);
+  await screen.findByText('Update Our quiz?');
+  const tool = aTool({ name: 'Our quiz' });
+  const secret = 'whsec_made-up';
+  vi.mocked(updateAddonAction).mockResolvedValue({ kind: 'installed', tool, secret });
+  await press('Update tool');
+  expect(await screen.findByText('Our quiz is updated')).toBeTruthy();
+  await actor.keyboard('{Escape}');
+  expect(screen.getByText(secret)).toBeTruthy();
 });

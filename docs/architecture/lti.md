@@ -39,6 +39,8 @@ an item offered in the library still opens cannot be removed. A tool's
 `POST /admin/lti/addons/read` says what is in the file and keeps nothing. `POST /admin/lti/addons` reads it
 again, takes only what the file asks for and the admin allows, and adds the tool and its webhook together.
 All addresses in the file must be on listed hosts, and cannot be changed by hand afterwards.
+`PUT /admin/lti/addons` takes another file of an add-on that is there, by its domain. `read` answers what it would
+change and `seen`, which stands for the add-on as it was compared; the update is refused (409) once that is another one.
 `PUT /admin/lti/addons/:toolId/paused` stops one or lets it go on. Whether it is stopped, by an admin or
 because a host left the list, is asked at each launch, sign-in, token, service call, choice and webhook
 message (`addonStop` in `packages/db/src/addons/stopped.ts`). `GET /lesson-addons` gives a course author the

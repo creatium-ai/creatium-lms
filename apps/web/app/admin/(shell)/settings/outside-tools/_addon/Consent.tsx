@@ -9,6 +9,7 @@ import { ALLOWED, PRIVACY, ROSTER } from '../_copy/form';
 import * as S from '../_screen/styles';
 import { asksNothing, withEvent, withField } from './access';
 import { ASK, askTitle, madeBy } from './copy';
+import { WhatChanges } from './WhatChanges';
 
 type Addon = Extract<AddonRead, { kind: 'addon' }>;
 export interface ConsentProps {
@@ -85,7 +86,7 @@ function Events({ addon, allow, onAllow }: ConsentProps): JSX.Element | null {
   );
 }
 
-/** What the add-on wants beyond its lessons: a tick for each, none of them set. */
+/** What the add-on wants beyond its lessons: a tick for each. Only what it has already is ticked. */
 function Wishes(props: ConsentProps): JSX.Element {
   const { asks, nothingShared } = props.addon;
   if (asksNothing(asks)) {
@@ -137,6 +138,7 @@ export function Consent(props: ConsentProps): JSX.Element {
         {addon.icon ? <img src={addon.icon} alt="" width={32} height={32} /> : null}
         <S.Soft>{madeBy(addon)}</S.Soft>
         {addon.description ? <S.Soft>{addon.description}</S.Soft> : null}
+        {addon.update ? <WhatChanges update={addon.update} asks={addon.asks} /> : null}
         <S.Soft>{ASK.always}</S.Soft>
         <Wishes {...props} />
         <Extras custom={addon.custom} />

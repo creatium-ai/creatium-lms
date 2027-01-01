@@ -1,11 +1,12 @@
 // @vitest-environment node
 import { beforeEach, expect, it, vi } from 'vitest';
 import { anLtiTool, TOOL_ID } from '../../../../../../../test/outside-tools';
-import { installFromFile, readFile } from '../install';
+import { installFromFile, readFile, updateFromFile } from '../install';
 
 const api = vi.hoisted(() => ({
   readAddon: vi.fn(),
   installAddon: vi.fn(),
+  updateAddon: vi.fn(),
   revalidatePath: vi.fn(),
 }));
 vi.mock('../../../../../../_api/lti-addons', () => api);
@@ -55,4 +56,18 @@ it('sends nothing when the answer is not one the form can give', async () => {
   const wrong = { ...INPUT, allow: { ...ALLOW, fields: ['address'] } };
   expect(await installFromFile(wrong)).toMatchObject({ kind: 'not_added' });
   expect(api.installAddon).not.toHaveBeenCalled();
+});
+
+it('updates with what was seen, and says when that is no longer so', async () => {
+  const update = { ...INPUT, seen: 'as it was' };
+  api.updateAddon.mockResolvedValue({ ok: true, data: { tool: anLtiTool() } });
+  expect(await updateFromFile(update)).toMatchObject({ kind: 'installed', secret: null });
+  expect(api.updateAddon).toHaveBeenCalledWith(update);
+  api.updateAddon.mockResolvedValue({ ok: false, kind: 'conflict', paths: ['seen'] });
+  expect(await updateFromFile(update)).toMatchObject({
+    message: expect.stringMatching(/changed since/) as string,
+  });
+  api.updateAddon.mockClear();
+  expect(await updateFromFile(INPUT)).toMatchObject({ kind: 'not_added' });
+  expect(api.updateAddon).not.toHaveBeenCalled();
 });

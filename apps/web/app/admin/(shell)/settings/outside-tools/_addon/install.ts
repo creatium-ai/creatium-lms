@@ -1,7 +1,13 @@
 import 'server-only';
-import { InstallAddonBody, ReadAddonBody, type AddonRead } from '@open-lms/contracts';
-import { installAddon, readAddon } from '../../../../../_api/lti-addons';
-import type { ApiFailure } from '../../../../../_api/admin-call';
+import {
+  InstallAddonBody,
+  ReadAddonBody,
+  UpdateAddonBody,
+  type AddonRead,
+  type InstalledAddon,
+} from '@open-lms/contracts';
+import { installAddon, readAddon, updateAddon } from '../../../../../_api/lti-addons';
+import type { ApiFailure, ApiResult } from '../../../../../_api/admin-call';
 import { changed, reasonOf, type Refused } from '../_actions/outcome';
 import { toOutsideTool, type OutsideTool } from '../_state/tool';
 import { NOT_ADDED } from './copy';
@@ -9,7 +15,7 @@ import { NOT_ADDED } from './copy';
 export type ReadResult = AddonRead | Refused;
 export type InstallResult =
   | { kind: 'installed'; tool: OutsideTool; secret: string | null }
-  /** Nothing was added, and why. */
+  /** Nothing was added or changed, and why. */
   | { kind: 'not_added'; message: string }
   | Refused;
 
@@ -37,16 +43,27 @@ function whyNot(failure: ApiFailure): InstallResult {
   return { kind: 'not_added', message: message ?? NOT_ADDED.other };
 }
 
+function resultOf(answer: ApiResult<InstalledAddon>, event: string): InstallResult {
+  if (!answer.ok) {
+    return whyNot(answer);
+  }
+  const { tool, secret = null } = answer.data;
+  changed(event, tool.id);
+  return { kind: 'installed', tool: toOutsideTool(tool), secret };
+}
+
 export async function installFromFile(input: unknown): Promise<InstallResult> {
   const body = InstallAddonBody.safeParse(input);
   if (!body.success) {
     return { kind: 'not_added', message: NOT_ADDED.other };
   }
-  const answer = await installAddon(body.data);
-  if (!answer.ok) {
-    return whyNot(answer);
+  return resultOf(await installAddon(body.data), 'add-on installed');
+}
+
+export async function updateFromFile(input: unknown): Promise<InstallResult> {
+  const body = UpdateAddonBody.safeParse(input);
+  if (!body.success) {
+    return { kind: 'not_added', message: NOT_ADDED.seen };
   }
-  const { tool, secret = null } = answer.data;
-  changed('add-on installed', tool.id);
-  return { kind: 'installed', tool: toOutsideTool(tool), secret };
+  return resultOf(await updateAddon(body.data), 'add-on updated');
 }

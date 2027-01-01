@@ -164,18 +164,29 @@ export const changeWebhookEvents = (
     if (!isDeepStrictEqual(before.events, was)) {
       return 'changed_meanwhile';
     }
-    const [row] = await tx
-      .update(webhooks)
-      .set({ events })
-      .where(one(organisationId, id))
-      .returning();
-    await recordAudit(tx, actor, {
-      action: 'webhook.changed',
-      targetId: organisationId,
-      details: { webhookHost: hostOf(row.url), webhookEvents: events },
-    });
-    return row;
+    return writeWebhookEvents(tx, actor, id, events);
   });
+
+/** For a caller that has read it in this transaction, with the company held. */
+export async function writeWebhookEvents(
+  tx: Transaction,
+  actor: PeopleActor,
+  id: string,
+  events: WebhookEventName[],
+): Promise<WebhookRow> {
+  const { organisationId } = actor;
+  const [row] = await tx
+    .update(webhooks)
+    .set({ events })
+    .where(one(organisationId, id))
+    .returning();
+  await recordAudit(tx, actor, {
+    action: 'webhook.changed',
+    targetId: organisationId,
+    details: { webhookHost: hostOf(row.url), webhookEvents: events },
+  });
+  return row;
+}
 
 /** Its messages go with it, also those that wait. */
 export const removeWebhook = (

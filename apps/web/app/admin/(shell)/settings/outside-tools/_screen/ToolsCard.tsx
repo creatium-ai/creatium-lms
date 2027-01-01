@@ -32,8 +32,8 @@ function Dialogs({ ask, changes, sharesPersonData }: DialogsProps): JSX.Element 
     return null;
   }
   const { kind, tool } = asked;
-  if (kind === 'addon') {
-    return <AddonDialog open={open} changes={changes} onClose={close} />;
+  if (kind === 'addon' || kind === 'update') {
+    return <AddonDialog open={open} tool={tool} changes={changes} onClose={close} />;
   }
   if (kind === 'add' || kind === 'edit') {
     const form = { open, changes, sharesPersonData, onClose: close };
@@ -87,6 +87,7 @@ export function ToolsCard(props: ToolsCardProps): JSX.Element {
             tools={tools}
             sharesPersonData={sharesPersonData}
             canMakeCourse={canMakeCourse}
+            takesAddons={takesAddons}
             busy={changes.pending}
             onAsk={(kind, tool) => ask.ask({ kind, tool })}
           />

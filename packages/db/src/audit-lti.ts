@@ -17,7 +17,7 @@ type ToolChange = { changed: LtiToolField[] };
 
 const FIELDS = ['name', 'email', 'roles'] as const;
 const ROSTER = ['off', 'names', 'emails'] as const;
-/** What an admin said yes to when the add-on was installed. */
+/** What an admin said yes to when the add-on was installed or updated. */
 interface Agreed {
   addonDomain: string;
   toldFields: (typeof FIELDS)[number][];
@@ -31,6 +31,7 @@ export interface LtiAuditDetails {
   /** The tool asked who is in this course. Kept once a day for each course. */
   'lti_tool.roster_read': { courseId: string };
   'addon.installed': Agreed;
+  'addon.updated': Agreed;
   'addon.paused': Record<string, never>;
   'addon.resumed': Record<string, never>;
   'lti_key.rotated': Record<string, never>;
@@ -66,6 +67,7 @@ export const LTI_DETAILS: {
   'lti_tool.removed': none,
   'lti_tool.roster_read': ({ courseId }) => ({ courseId: id(courseId) }),
   'addon.installed': agreed,
+  'addon.updated': agreed,
   'addon.paused': none,
   'addon.resumed': none,
   'lti_key.rotated': none,
@@ -77,6 +79,7 @@ export const LTI_TARGETS: Record<keyof LtiAuditDetails, string> = {
   'lti_tool.removed': 'lti_tool',
   'lti_tool.roster_read': 'lti_tool',
   'addon.installed': 'lti_tool',
+  'addon.updated': 'lti_tool',
   'addon.paused': 'lti_tool',
   'addon.resumed': 'lti_tool',
   'lti_key.rotated': 'lti_platform_key',
