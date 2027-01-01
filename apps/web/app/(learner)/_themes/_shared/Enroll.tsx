@@ -2,6 +2,9 @@ import { useState, type JSX } from 'react';
 import { isAsking, type ShownOffer, type WayNow } from '../../_courses/offers';
 import styles from './enroll.module.css';
 
+/** On the button of each course to join, to find the first of them. */
+export const ENROLL = 'data-enroll';
+
 export interface EnrollProps {
   offer: ShownOffer;
   onEnroll: (id: string, button: HTMLElement) => void;
@@ -68,6 +71,7 @@ export function EnrollButton({ offer, onEnroll, className }: EnrollProps): JSX.E
   return state === 'unavailable' ? null : (
     <button
       type="button"
+      {...{ [ENROLL]: true }}
       className={className ?? styles.enroll}
       data-asking={isAsking(way) || undefined}
       aria-disabled={isWaiting || undefined}

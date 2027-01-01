@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COURSE_ID } from '../../../../../../test/courses';
 import { renderInTheme } from '../../../../../../test/render';
@@ -94,11 +95,18 @@ describe('focus after editing', () => {
     expect(document.activeElement).toBe(toggle());
   });
 });
+/** The card as the page draws it after one read of the setting. */
+const card = (enabled: boolean, answers: Partial<ComponentProps<typeof CatalogSetting>> = {}) => (
+  <CatalogSetting
+    courseId={COURSE_ID}
+    initial={{ enabled }}
+    read={vi.fn()}
+    save={vi.fn()}
+    {...answers}
+  />
+);
 describe('editing the setting', () => {
   it('follows a change by someone else, also under an edit that is not saved', async () => {
-    const card = (initial: boolean) => (
-      <CatalogSetting courseId={COURSE_ID} initial={initial} read={vi.fn()} save={vi.fn()} />
-    );
     const { rerender } = renderInTheme(card(false));
     rerender(card(true));
     expectChecked(true);
@@ -151,6 +159,44 @@ describe('catalog recovery', () => {
     expect(api).toHaveBeenLastCalledWith(
       expect.objectContaining({ method: put, body: { enabled: false, was: true } }),
     );
+  });
+});
+describe('when the page reads the setting again', () => {
+  it('follows it back to what the page said before the last save', async () => {
+    const answers = { save: async () => true };
+    const { rerender } = renderInTheme(card(false, answers));
+    fireEvent.click(toggle());
+    save();
+    await screen.findByRole(statusRole);
+    // Someone else turned it off, so the page says "off" as it did at first.
+    rerender(card(false, answers));
+    expectChecked(false);
+    expect(screen.queryByRole(statusRole)).toBeNull();
+    expect(screen.queryByRole(button)).toBeNull();
+  });
+  it('keeps an edit that is not saved when that read fails', async () => {
+    api.mockResolvedValueOnce({ ok: true, data: { enabled: false } });
+    const { rerender } = renderInTheme(await loadCatalogCard(COURSE_ID));
+    fireEvent.click(toggle());
+    api.mockResolvedValueOnce({ ok: false, kind: 'unavailable', reason: 'network' });
+    rerender(await loadCatalogCard(COURSE_ID));
+    expectChecked(true);
+    expect(saveButton()).toBeTruthy();
+    expect(screen.queryByRole(alertRole)).toBeNull();
+  });
+});
+describe('losing the right to change it', () => {
+  it.each(['forbidden', 'not_found'] as const)('says so once it is %s', async (kind) => {
+    await show(false);
+    fireEvent.click(toggle());
+    saveButton().focus();
+    api.mockResolvedValue({ ok: false, kind });
+    save();
+    const said = await screen.findByText('You can no longer change this setting.');
+    expect(screen.queryByRole(button)).toBeNull();
+    expectChecked(false);
+    expect(toggle()).toHaveProperty('disabled', true);
+    expect(document.activeElement).toBe(said);
   });
 });
 describe('checking the stored value', () => {

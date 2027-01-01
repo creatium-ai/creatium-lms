@@ -1,6 +1,8 @@
-import type { OfferState } from '@open-lms/contracts';
+import type { CourseCatalog, OfferState } from '@open-lms/contracts';
 import { coursePath } from '../_ui/routes';
 import type { CourseRow } from './course-row';
+import { coverOf } from './cover';
+import type { ListPage } from './use-list-pages';
 
 /** A course the company offers and the person is not enrolled in. */
 export interface CourseOffer {
@@ -11,6 +13,20 @@ export interface CourseOffer {
   /** What the button does, or what the person did already. Left out: they can just enroll. */
   way?: OfferState;
 }
+
+export type OfferList = ListPage<CourseOffer>;
+
+export const NO_OFFERS: OfferList = { items: [], nextCursor: null };
+
+export const offersOf = ({ items, nextCursor }: CourseCatalog): OfferList => ({
+  items: items.map((course) => ({
+    id: course.id,
+    title: course.title,
+    cover: coverOf(course),
+    ...(course.join && { way: course.join }),
+  })),
+  nextCursor,
+});
 
 /** `open`: a request was taken back, and by now they can just enroll. */
 export type WayNow = OfferState | 'open';

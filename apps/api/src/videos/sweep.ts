@@ -50,7 +50,10 @@ async function removeGarbage(
       failed();
       const fields = { videoId: garbage.id, error: reasonOf(err) };
       log({ level: 'error', msg: 'video file not removed', ...fields });
-      await postponeVideoGarbage(db, garbage.id);
+      // The failed row stays marked for deletion even if moving it to the back fails.
+      await postponeVideoGarbage(db, garbage.id).catch(() => {
+        log({ level: 'error', msg: 'video cleanup not postponed' });
+      });
     }
   }
   await forgetVideos(db, removed);

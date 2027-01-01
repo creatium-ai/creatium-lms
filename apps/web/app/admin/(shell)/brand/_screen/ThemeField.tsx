@@ -1,7 +1,7 @@
 'use client';
 
 import type { BrandLook, LearnerThemeId } from '@open-lms/contracts';
-import { useId, type JSX } from 'react';
+import { useId, type JSX, type ReactNode } from 'react';
 import { COPY, THEME_LINES } from './copy';
 import { VisuallyHidden } from '../../../_ui/parts';
 import { NotLiveYet } from './LiveState';
@@ -23,6 +23,8 @@ interface ThemeFieldProps {
   /** The one learners see now. */
   live: LearnerThemeId;
   onChange: (theme: LearnerThemeId) => void;
+  /** Whether a change is saved, beside the title. */
+  state?: ReactNode;
 }
 
 function ThemeTitle({ live }: { live: boolean }) {
@@ -35,12 +37,16 @@ function ThemeTitle({ live }: { live: boolean }) {
 }
 
 /** One picture for each theme. The browser's own radio buttons are under them, for the keyboard. */
-export function ThemeField({ themes, look, value, live, onChange }: ThemeFieldProps): JSX.Element {
+export function ThemeField(props: ThemeFieldProps): JSX.Element {
+  const { themes, look, value, live, onChange, state } = props;
   const group = useId();
   const title = <ThemeTitle live={value === live} />;
   return (
     <S.Group aria-label={COPY.theme}>
-      <h2>{title}</h2>
+      <S.Head>
+        <h2>{title}</h2>
+        {state}
+      </S.Head>
       <VisuallyHidden>{COPY.themeHint}</VisuallyHidden>
       <S.Tiles role="radiogroup" aria-label={COPY.theme}>
         {themes.map(({ id, name }) => (

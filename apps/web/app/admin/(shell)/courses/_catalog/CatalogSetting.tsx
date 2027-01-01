@@ -3,8 +3,19 @@
 import { Button, Switch } from '@open-lms/maker-ui';
 import { styled } from '@mui/material/styles';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { RetryButton } from '../../../_ui/StateActions';
 import { CardTitle, Head, PanelCard } from '../_course/panel-styles';
-import type { CatalogEdit } from '@open-lms/contracts';
+import {
+  FAILED,
+  REFUSED,
+  SAVED,
+  SAVING,
+  UNKNOWN,
+  useCatalog,
+  type CatalogProps,
+  type CatalogState,
+  type Status,
+} from './use-catalog';
 
 /** Under the words of the switch: the buttons, or how the last change went. */
 const Below = styled('div')({
@@ -16,61 +27,16 @@ const Below = styled('div')({
   '& > p': { margin: 0 },
 });
 
-const SAVING = 'saving';
-const SAVED = 'saved';
-const FAILED = 'failed';
-const UNKNOWN = 'unknown';
-type Status = typeof SAVING | typeof SAVED | typeof FAILED | typeof UNKNOWN;
-
-interface Props {
-  courseId: string;
-  initial: boolean;
-  read: (id: string) => Promise<boolean | null>;
-  save: (id: string, change: CatalogEdit) => Promise<boolean>;
-}
-
-function useCatalog({ courseId, initial, save, read }: Props) {
-  const [enabled, setEnabled] = useState(initial);
-  const [saved, setSaved] = useState(initial);
-  const [status, setStatus] = useState<Status | null>(null);
-  const [onPage, setOnPage] = useState(initial);
-  // Someone else may have changed it. An edit that is not saved yet stays, and Cancel goes back
-  // to what is saved now. A save on its way reads the outcome itself.
-  if (initial !== onPage) {
-    setOnPage(initial);
-    if (status !== SAVING) {
-      setSaved(initial);
-      setEnabled(enabled === saved ? initial : enabled);
-      setStatus(status === SAVED ? status : null);
-    }
-  }
-  const edit = (value: boolean) => {
-    setStatus(null);
-    setEnabled(value);
-  };
-  const submit = async () => {
-    if (status === SAVING || saved === enabled) {
-      return;
-    }
-    setStatus(SAVING);
-    const confirmed =
-      status !== UNKNOWN && (await save(courseId, { enabled, was: saved }).catch(() => false));
-    const current = confirmed ? enabled : await read(courseId).catch(() => null);
-    if (current === null) {
-      setStatus(UNKNOWN);
-      return;
-    }
-    setSaved(current);
-    setStatus(current === enabled ? SAVED : FAILED);
-  };
-  return { enabled, saved, status, edit, submit };
-}
-
 function Feedback({ status }: { status: Status | null }) {
   return (
     <Below>
       {status === UNKNOWN ? (
         <p role="alert">We couldn’t check the saved setting. Check again before editing.</p>
+      ) : null}
+      {status === REFUSED ? (
+        <p role="alert" tabIndex={-1}>
+          You can no longer change this setting.
+        </p>
       ) : null}
       {status === FAILED ? (
         <p role="alert">The setting hasn’t changed. Try saving again or cancel your edit.</p>
@@ -80,6 +46,9 @@ function Feedback({ status }: { status: Status | null }) {
   );
 }
 
+/** The switch, or the words that say why it can't be used any more. */
+const NEXT_FOCUS = '[role="switch"]:enabled, [role="alert"][tabindex]';
+
 function useSwitchFocus(editing: boolean) {
   const card = useRef<HTMLDivElement>(null);
   const focused = useRef(false);
@@ -87,7 +56,7 @@ function useSwitchFocus(editing: boolean) {
   useLayoutEffect(() => {
     if (!editing && focused.current) {
       focused.current = false;
-      card.current?.querySelector<HTMLElement>('[role="switch"]')?.focus();
+      card.current?.querySelector<HTMLElement>(NEXT_FOCUS)?.focus();
     }
   }, [editing]);
   return {
@@ -103,7 +72,34 @@ function useSwitchFocus(editing: boolean) {
   };
 }
 
-export function CatalogSetting(props: Props) {
+function NotLoaded() {
+  return (
+    <PanelCard>
+      <Head>
+        <CardTitle>Enrollment</CardTitle>
+      </Head>
+      <p role="alert">We could not load the enrollment setting.</p>
+      <RetryButton statusAlign="start" />
+    </PanelCard>
+  );
+}
+
+type Props = Omit<CatalogProps, 'initial'> & {
+  /** Null when the page could not read it. */
+  initial: CatalogState | null;
+};
+
+/** When a later read fails, the card stays as it was, with any edit that is not saved yet. */
+export function CatalogSetting({ initial, ...props }: Props) {
+  const [known, setKnown] = useState(initial);
+  if (initial !== null && initial !== known) {
+    setKnown(initial);
+  }
+  const shown = initial ?? known;
+  return shown ? <Setting {...props} initial={shown} /> : <NotLoaded />;
+}
+
+function Setting(props: CatalogProps) {
   const { enabled, saved, status, edit, submit } = useCatalog(props);
   const { card, actions } = useSwitchFocus(enabled !== saved);
   const saving = status === SAVING;
@@ -116,7 +112,7 @@ export function CatalogSetting(props: Props) {
       <Switch
         label="Let people enroll themselves"
         checked={enabled}
-        disabled={saving || unknown}
+        disabled={saving || unknown || status === REFUSED}
         onChange={edit}
         description="Once you publish this course, only people who have never been enrolled in it can join."
       />

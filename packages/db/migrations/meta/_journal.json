@@ -824,8 +824,15 @@
     {
       "idx": 119,
       "version": "7",
-      "when": 1798768852678,
-      "tag": "0119_course_requests",
+      "when": 1798751094256,
+      "tag": "0119_hidden_lessons",
+      "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1798779463455,
+      "tag": "0120_course_requests",
       "breakpoints": true
     }
   ]

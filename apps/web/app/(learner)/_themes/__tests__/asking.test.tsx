@@ -25,7 +25,8 @@ afterEach(cleanup);
 
 describe.each(THEMES)('a course to ask for, in $name', ({ Courses }) => {
   const show = (now: CourseOffer['way'], enroll: Enroll) => {
-    const offers = [{ id: ID, title: 'Listening', cover: '/a.jpg', way: now }];
+    const items = [{ id: ID, title: 'Listening', cover: '/a.jpg', way: now }];
+    const offers = { items, nextCursor: null };
     renderInTheme(<Courses first={first} offers={offers} enroll={enroll} />);
   };
 

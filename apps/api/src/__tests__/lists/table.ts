@@ -94,6 +94,8 @@ export const LISTS: readonly List[] = [
     who: 'admin',
     filters: ['search=asha', 'kind=link', 'archived=false&search=quoted'],
   },
+  // Whoever asks is in none of them: the learner here is in every course.
+  { route: '/me/catalog', who: 'admin' },
   { route: '/me/courses', who: 'learner', key: 'enrolmentId' },
   { route: '/me/learning-paths', who: 'learner' },
   { route: '/me/notifications', who: 'learner' },

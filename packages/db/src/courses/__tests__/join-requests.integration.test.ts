@@ -49,7 +49,7 @@ const answer = async (approve: boolean, more: { reason?: string; ids?: string[] 
     ...more,
   });
 const offerTo = async (person: { id: string }) =>
-  (await myCatalog(t.db, { ...person, organisationId: org, requestId: 'r' })).courses[0];
+  (await myCatalog(t.db, { ...person, organisationId: org }, { limit: 10 })).items[0];
 const audited = (action: string) =>
   t.db
     .select()
@@ -130,6 +130,17 @@ describe('answering requests', () => {
     expect(declined).toMatchObject({ targetId: person.id });
     expect(JSON.stringify(declined)).not.toContain(reason);
     expect(await joinListedCourse(t.db, person, course.courseId)).toBe('requested');
+  });
+
+  it('records who changed the settings, and who was approved while the course was full', async () => {
+    const [, second] = await asking(t.db, course, 2);
+    const was = { askFirst: true, places: null };
+    await saveJoinRules(t.db, course.admin, { ...course, askFirst: true, places: 1, was });
+    expect(await answer(true)).toMatchObject({ enrolled: 1, waitlisted: 1 });
+    const by = { actorId: course.admin.id };
+    const settings = { ...by, targetId: course.courseId, details: { changed: ['joining'] } };
+    expect(await audited('course.updated')).toContainEqual(expect.objectContaining(settings));
+    expect(await audited('enrolment.waitlisted')).toMatchObject([{ ...by, targetId: second.id }]);
   });
 
   it('is refused to who may not enroll people, and leaves other companies alone', async () => {

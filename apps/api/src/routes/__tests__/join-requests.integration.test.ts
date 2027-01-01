@@ -45,7 +45,7 @@ const setRules = (rules: object, was: object = START) =>
 const requests = async () => (await manager().get(requestsPath()).expect(200)).body;
 const answer = (body: object) => manager().post(`${requestsPath()}/answer`).send(body);
 const join = async (id: string) => (await as(id).put(mine()).expect(200)).body.status;
-const offerTo = async (id: string) => (await as(id).get('/me/catalog')).body.courses[0];
+const offerTo = async (id: string) => (await as(id).get('/me/catalog')).body.items[0];
 
 beforeAll(async () => {
   t = await openTestDb();

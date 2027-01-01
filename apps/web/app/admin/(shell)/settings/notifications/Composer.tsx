@@ -1,10 +1,11 @@
-import { ChevronLeftIcon, ConfirmDialog, PageHeader } from '@open-lms/maker-ui';
+import { ChevronLeftIcon, PageHeader } from '@open-lms/maker-ui';
 import { useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { unlessOld } from '../../../../_update/old-page';
 import { Back } from '../../../_ui/settings-styles';
 import { sendAction } from './actions';
 import { errors, heading, path, uncertain, write } from './copy';
 import { blank, prepare, type Draft, type Ready } from './draft';
+import { SendQuestion, type Prompt } from './SendQuestion';
 import { SelectionWarning, rejected, type Problem } from './SelectionWarning';
 import { People } from './People';
 import { Choices, Words, editPeople } from './Fields';
@@ -12,7 +13,6 @@ import { Preview } from './Preview';
 import * as S from './styles';
 
 export type SendOutcome = 'sent' | 'scheduled' | 'uncertain';
-type Prompt = Ready & { retry?: boolean };
 
 interface ComposerProps {
   finish: (outcome?: SendOutcome) => void;
@@ -134,7 +134,6 @@ type EditorProps = ComposerProps &
 function Editor(props: EditorProps) {
   const { fields, error, ready, submit, confirm, dismiss, pick } = props;
   const back = <WayBack {...props} disabled={fields.disabled} />;
-  const action = ready?.body.sendAt ? 'Schedule' : 'Send';
   return (
     <S.Stack data-writing>
       <PageHeader title={write} breadcrumbs={back} />
@@ -149,16 +148,7 @@ function Editor(props: EditorProps) {
         <Preview draft={fields.draft} />
       </S.Columns>
       {props.children}
-      <ConfirmDialog
-        key={ready?.retry ? 'retry' : 'send'}
-        open={!!ready}
-        title={ready?.retry ? `Check the list first. ${action} again?` : ready?.question}
-        message={ready?.body.title}
-        confirmLabel={action}
-        loading={fields.disabled}
-        onConfirm={confirm}
-        onClose={dismiss}
-      />
+      <SendQuestion {...{ ready, confirm, dismiss }} busy={fields.disabled} />
     </S.Stack>
   );
 }

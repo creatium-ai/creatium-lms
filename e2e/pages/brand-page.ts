@@ -34,6 +34,11 @@ export class BrandPage {
     return this.theme.getByRole('radio', { name, exact: true });
   }
 
+  /** Beside what saved itself, once it is saved. */
+  undoSaved(what: 'colors' | 'theme'): Locator {
+    return this.page.getByRole('button', { name: `Undo ${what}`, exact: true });
+  }
+
   /** The sample picture of a look, and all that belongs to it. */
   tile(name: string): Locator {
     return this.theme.locator('label', {

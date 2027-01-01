@@ -24,7 +24,8 @@ const course = (n: number, title: string): MyCourse =>
   myCourse({ enrolmentId: id(n + 4), course: { ...myCourse().course, id: id(n), title } });
 const OWN = [course(1, 'Ladders'), course(2, 'Fire safety')];
 const offer = (n: number, title: string) => ({ id: id(n), title, cover: '/a.jpg' });
-const offers = () => [offer(3, 'Listening'), offer(4, 'Closing')];
+const none = { items: [], nextCursor: null };
+const offers = () => ({ ...none, items: [offer(3, 'Listening'), offer(4, 'Closing')] });
 const enrollIn = (title: string) =>
   screen.getByRole(button, { name: new RegExp(`Enroll(ing)? in ${title}`) });
 const press = (name: string) => fireEvent.click(screen.getByRole(button, { name }));
@@ -51,7 +52,7 @@ describe.each(THEMES)('courses to enroll in, in $name', ({ id: theme, Courses })
   };
 
   it('has a choice of its own, only where there are any', () => {
-    renderInTheme(<Courses first={{ items: OWN, nextCursor: null }} offers={[]} />);
+    renderInTheme(<Courses first={{ items: OWN, nextCursor: null }} offers={none} />);
     expect(screen.queryByRole(button, { name: NOT_ENROLLED })).toBeNull();
     cleanup();
     show();
@@ -71,7 +72,7 @@ describe.each(THEMES)('courses to enroll in, in $name', ({ id: theme, Courses })
     const { rerender } = renderInTheme(<Courses first={first} offers={offers()} />);
     press(NOT_ENROLLED);
     expect(titles()).toEqual(['Listening', 'Closing']);
-    rerender(<Courses first={first} offers={[]} />);
+    rerender(<Courses first={first} offers={none} />);
     expect(
       screen.getByRole(button, { name: isRoom ? 'To do' : 'All', pressed: true }),
     ).toBeTruthy();

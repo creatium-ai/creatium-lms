@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { seedCourse } from '../../__tests__/course-seeds.js';
 import { policy, seedActor, seedSignedIn } from '../../__tests__/people.js';
@@ -7,6 +7,7 @@ import {
   attempts,
   auditEvents,
   enrolments,
+  notificationGroupMembers,
   notificationGroups,
   notificationReceipts,
   notifications,
@@ -17,9 +18,11 @@ import {
   changeNotificationGroup,
   createNotification,
   listNotificationPeople,
+  notificationReach,
   notificationResult,
   openNotification,
   sendDueNotifications,
+  type NotificationAudience,
 } from '../index.js';
 
 let db: TestDb;
@@ -277,5 +280,66 @@ it('filters by progress and counts first starts after delivery without naming pe
     started: 1,
     teams: [{ name: 'West', path: '', percent: 33 }],
     reminder: 'early',
+  });
+});
+
+it('counts who a message reaches and who is not on its course, for every audience', async () => {
+  const { org, ids, courseId, teamId } = await enrolledTeam();
+  const outsider = await seedSignedIn(db, org);
+  await db
+    .insert(orgUnitMembers)
+    .values({ organisationId: org, orgUnitId: teamId, userId: outsider });
+  const everybody = [...ids, outsider];
+  const [saved] = await db
+    .insert(notificationGroups)
+    .values({ organisationId: org, name: crew })
+    .returning();
+  await db
+    .insert(notificationGroupMembers)
+    .values(
+      [ids[1], outsider].map((userId) => ({ organisationId: org, groupId: saved.id, userId })),
+    );
+  const other = await seedCourse(db, org, { published: false });
+  const reach = (audience: NotificationAudience, linked = courseId) =>
+    notificationReach(db, org, { audience, courseId: linked });
+  const answer = (recipients: number, notOnCourse: number, published = true) => ({
+    published,
+    recipients,
+    notOnCourse,
+  });
+  expect(await reach({ kind: 'everyone' })).toEqual(answer(4, 1));
+  expect(await reach({ kind: 'people', ids: [ids[0], outsider] })).toEqual(answer(2, 1));
+  expect(await reach({ kind: 'group', id: saved.id })).toEqual(answer(2, 1));
+  expect(await reach({ kind: 'team', id: teamId })).toEqual(answer(4, 1));
+  expect(await reach({ kind: 'course', id: courseId })).toEqual(answer(3, 0));
+  expect(await reach({ kind: 'course', id: courseId }, other)).toEqual(answer(3, 3, false));
+
+  const past = new Date(Date.now() - 1000);
+  const seat = (userId: string) =>
+    and(eq(enrolments.courseId, courseId), eq(enrolments.userId, userId));
+  await db.update(enrolments).set({ removedAt: past }).where(seat(ids[1]));
+  await db.update(enrolments).set({ endsAt: past }).where(seat(ids[2]));
+  const gone = { status: 'deactivated' as const, deactivatedAt: past };
+  await db.update(users).set(gone).where(eq(users.id, outsider));
+  expect(await reach({ kind: 'people', ids: everybody })).toEqual(answer(3, 2));
+});
+
+it('says nothing about a course or people of another company', async () => {
+  const { org, ids, courseId } = await enrolledTeam();
+  const elsewhere = await enrolledTeam();
+  const audience = { kind: 'people' as const, ids };
+  expect(await notificationReach(db, elsewhere.org, { audience, courseId })).toBeUndefined();
+  for (const theirs of [
+    { kind: 'team' as const, id: elsewhere.teamId },
+    { kind: 'course' as const, id: elsewhere.courseId },
+    { kind: 'group' as const, id: crypto.randomUUID() },
+  ]) {
+    expect(await notificationReach(db, org, { audience: theirs, courseId })).toBeUndefined();
+  }
+  const people = { kind: 'people' as const, ids: elsewhere.ids };
+  expect(await notificationReach(db, org, { audience: people, courseId })).toEqual({
+    published: true,
+    recipients: 0,
+    notOnCourse: 0,
   });
 });

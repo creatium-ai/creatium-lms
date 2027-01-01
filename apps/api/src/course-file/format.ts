@@ -31,8 +31,9 @@ const WRAPPED_SCORM_VERSION = 2;
 const VIDEO_LESSON_VERSION = 3;
 const FILE_LESSON_VERSION = 4;
 export const ORDER_VERSION = 5;
-/** The newest that is read here. */
-export const NEWEST_VERSION = 6;
+const OPTIONAL_VERSION = 6;
+/** The newest that is read here. It knows what is hidden. */
+export const NEWEST_VERSION = 7;
 
 const inFolder = (pattern: RegExp) => z.string().regex(pattern, 'Not a file of a course file');
 
@@ -119,11 +120,16 @@ export const isTool = (content: ContentInFile | ItemContentInFile): content is T
 
 const Lesson = z.strictObject({
   optional: z.boolean().optional(),
+  hidden: z.boolean().optional(),
   title: NewTitle,
   description: ItemDescription,
   content: ItemContent,
 });
-const Module = z.strictObject({ title: NewTitle, lessons: z.array(Lesson).max(MAX_MODULE_ITEMS) });
+const Module = z.strictObject({
+  title: NewTitle,
+  hidden: z.boolean().optional(),
+  lessons: z.array(Lesson).max(MAX_MODULE_ITEMS),
+});
 const Modules = z
   .array(Module)
   .max(MAX_COURSE_MODULES)
@@ -184,8 +190,11 @@ function versionOf(content: ItemContentInFile): number {
 /** Says no newer version than it needs, so that an older LMS takes every file it can read. */
 export function headerOf(modules: CourseFile['modules'], own: CourseFile['content'] = null) {
   const lessons = (modules ?? []).flatMap((module) => module.lessons);
-  if (lessons.some((lesson) => lesson.optional)) {
+  if ([...(modules ?? []), ...lessons].some(({ hidden }) => hidden)) {
     return { ...HEADER, version: NEWEST_VERSION };
+  }
+  if (lessons.some((lesson) => lesson.optional)) {
+    return { ...HEADER, version: OPTIONAL_VERSION };
   }
   const versions = lessons.map(({ content }) => versionOf(content));
   const ownVersion = hasOrder(own) ? ORDER_VERSION : HEADER.version;

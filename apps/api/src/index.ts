@@ -34,6 +34,7 @@ import { storageAnswers } from './readiness.js';
 import { loadSampleCourses } from './sample-courses/settings.js';
 import { runningWork } from './running-work.js';
 import { scimBaseUrl } from './scim/settings.js';
+import { libraryPackagesOn } from './routes/library-packages.js';
 import { startScorm } from './scorm/start.js';
 import { stopApi } from './stopping.js';
 import { moveInDeps } from './move-in/settings.js';
@@ -41,7 +42,6 @@ import { s3MediaStore } from './storage/media-store.js';
 import { s3Settings } from './storage/s3-store.js';
 import { videoLimits } from './videos/settings.js';
 import { lessonFileMaxBytes } from './lesson-files/settings.js';
-import { startOldUploadSweep } from './scorm/package/old-uploads.js';
 
 setAddresses(process.env);
 logMistypedSettings(process.env, logTo(logger));
@@ -141,6 +141,7 @@ const app = createApp({
   videoLimits: videoLimits(process.env),
   lessonFileMaxBytes: lessonFileMaxBytes(process.env),
   scorm,
+  libraryPackages: libraryPackagesOn(process.env),
   invites,
   mail,
   sampleCourses,
@@ -176,7 +177,6 @@ process.once('SIGTERM', () => {
   }).then(() => logger.info('api stopped'));
 });
 
-startOldUploadSweep(logTo(logger));
 void warnOfAccountsNotKept(db, logTo(logger));
 void resealAiKeys(db, aiProviders, logTo(logger));
 void resealCreatiumKeys(db, creatium, logTo(logger));

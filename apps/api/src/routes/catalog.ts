@@ -5,6 +5,7 @@ import {
   CourseCatalog,
   CatalogJoined,
   CatalogTakenBack,
+  PageQuery,
 } from '@open-lms/contracts';
 import {
   type Database,
@@ -14,10 +15,11 @@ import {
   joinListedCourse,
   takeBackRequest,
 } from '@open-lms/db';
+import { decodeCursor, encodeCursor } from '../cursor.js';
 import type { Api } from '../http/route.js';
 import { changedMeanwhile } from '../http/changed-meanwhile.js';
 import { actorOf } from '../people/answer.js';
-import { noSuchCourse } from './course-shapes.js';
+import { CourseListKey, noSuchCourse } from './course-shapes.js';
 
 const PATH = '/courses/:courseId/catalog';
 function policies(api: Api, db: () => Database) {
@@ -71,9 +73,13 @@ function learners(api: Api, db: () => Database) {
     method: 'get',
     path: '/me/catalog',
     access: 'signed-in',
+    query: PageQuery,
     response: CourseCatalog,
-    handler: ({ principal, requestId }) =>
-      myCatalog(db(), { organisationId: principal.organisationId, id: principal.id, requestId }),
+    handler: async ({ principal: { organisationId, id }, query: { cursor, limit } }) => {
+      const after = decodeCursor(CourseListKey, cursor);
+      const page = await myCatalog(db(), { organisationId, id }, { after, limit });
+      return { items: page.items, nextCursor: encodeCursor(page.next) };
+    },
   });
   api.route({
     method: 'put',

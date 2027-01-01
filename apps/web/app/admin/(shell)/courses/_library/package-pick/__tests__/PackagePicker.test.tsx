@@ -104,7 +104,7 @@ it.each([
       requestId: null,
       paths: ['ordered_package_already_in_course'],
     },
-    'This SCORM package is already in the course.',
+    'This course has active or recently removed lessons from this SCORM package. Choose another package.',
   ],
 ] as const)(
   'allows another selection after %j without sending the old choice again',

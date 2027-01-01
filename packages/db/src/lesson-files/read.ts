@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { openOrganisation } from '../company-access.js';
 import { opensLater } from '../courses/items/in-order.js';
+import { isShown } from '../courses/items/shown.js';
 import { holdCourse, mayStart, type LaunchRequest } from '../courses/launch.js';
 import { rowsOf } from '../courses/raw.js';
 import { lessonFiles } from '../schema.js';
@@ -103,7 +104,7 @@ async function findFile(
         from enrolments e
         join courses c on c.id = e.course_id
         join users u on u.id = e.user_id and u.organisation_id = e.organisation_id
-        join course_items i on i.course_id = c.id and i.removed_at is null
+        join course_items i on i.course_id = c.id and ${isShown()}
         join lesson_files f on f.id = i.file_id and f.organisation_id = e.organisation_id
         where ${mayStart(request)} and i.id = ${request.itemId} and f.state = 'ready'
           and ${openOrganisation(sql`e.organisation_id`)}`,

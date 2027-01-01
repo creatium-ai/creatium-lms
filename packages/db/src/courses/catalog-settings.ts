@@ -3,9 +3,11 @@ import { recordAudit, type AuditActor } from '../audit.js';
 import { isHeldOpen, openOrganisation } from '../company-access.js';
 import type { Database } from '../sign-in.js';
 import type { CatalogLearner, CatalogCourse } from './catalog.js';
+import type { CourseListKey } from './course-list.js';
 import { enterCourse, type JoinResult } from './join-requests.js';
 import { type CourseKey, holdCourse, placesTaken, type WayIn, wayIn } from './join-rules.js';
 import { notDeletedIn } from './not-deleted.js';
+import { toPage, type Page } from './paging.js';
 import { rowsOf } from './raw.js';
 
 /** Read the course even if there is no settings row. The default is always private. */
@@ -68,6 +70,10 @@ function listedFor(who: CatalogPerson) {
     and ${openOrganisation(sql`u.organisation_id`)} and c.published and ${notDeletedIn('c')} and s.enabled`;
 }
 
+/** Someone who was taken off a course is not offered it again. */
+const neverEnrolled = sql`not exists(
+  select 1 from enrolments e where e.course_id=c.id and e.user_id=u.id)`;
+
 /** The menu stays visible even when the learner has joined every listed course. */
 export async function hasCatalog(db: Database, who: CatalogPerson): Promise<boolean> {
   const [row] = await rowsOf<{ available: boolean }>(
@@ -81,17 +87,17 @@ export async function hasCatalog(db: Database, who: CatalogPerson): Promise<bool
 export async function isOffered(db: Database, who: CatalogPerson, courseId: string) {
   const [row] = await rowsOf<{ id: string }>(
     db,
-    sql`select c.id ${listedFor(who)} and c.id=${courseId}
-    and not exists(select 1 from enrolments e where e.course_id=c.id and e.user_id=u.id)`,
+    sql`select c.id ${listedFor(who)} and c.id=${courseId} and ${neverEnrolled}`,
   );
   return row !== undefined;
 }
 
 /** What the person can do about a course, or did. Left out of a course anybody can join now. */
 export type OfferState = Exclude<WayIn, 'join'> | 'requested' | 'waitlisted';
+export type ListedCourse = Omit<CatalogCourse, 'description'> & { join?: OfferState };
 
-interface OfferRow extends CatalogCourse {
-  enrolled: boolean;
+interface OfferRow extends Omit<CatalogCourse, 'description'> {
+  sortTitle: string;
   askFirst: boolean;
   places: number | null;
   taken: number;
@@ -107,29 +113,35 @@ function stateOf({ request, taken, ...rules }: OfferRow): OfferState | null {
   return way === 'join' ? null : way;
 }
 
-function toOffer(row: OfferRow) {
-  const { id, title, category, description, coverPhoto, coverVersion } = row;
+function toOffer(row: OfferRow): ListedCourse {
+  const { id, title, category, coverPhoto, coverVersion } = row;
   const join = stateOf(row);
-  return { id, title, category, description, coverPhoto, coverVersion, ...(join && { join }) };
+  return { id, title, category, coverPhoto, coverVersion, ...(join && { join }) };
 }
 
-export async function myCatalog(db: Database, who: CatalogLearner) {
+/** A page of the courses this person can join, by title without regard to case. */
+export async function myCatalog(
+  db: Database,
+  who: CatalogPerson,
+  { after, limit }: { after?: CourseListKey; limit: number },
+): Promise<Page<ListedCourse, CourseListKey>> {
+  const later = after
+    ? sql`and (lower(c.title), c.id) > (${after.title}, ${after.id}::uuid)`
+    : sql``;
   const rows = await rowsOf<OfferRow>(
     db,
     sql`
-    select c.id, c.title, c.category, c.description, c.cover_photo as "coverPhoto",
-      c.cover_version as "coverVersion", s.ask_first as "askFirst", s.places,
+    select c.id, c.title, c.category, c.cover_photo as "coverPhoto",
+      c.cover_version as "coverVersion", lower(c.title) as "sortTitle",
+      s.ask_first as "askFirst", s.places,
       case when s.places is null then 0 else ${placesTaken(sql`c.id`)} end as taken,
       (select case when r.waiting_since is null then 'requested' else 'waitlisted' end
-        from course_requests r where r.course_id=c.id and r.user_id=u.id) as request,
-      exists(select 1 from enrolments e where e.course_id=c.id and e.user_id=u.id) as enrolled
-    ${listedFor(who)}
-    order by lower(c.title),c.id`,
+        from course_requests r where r.course_id=c.id and r.user_id=u.id) as request
+    ${listedFor(who)} and ${neverEnrolled} ${later}
+    order by lower(c.title),c.id limit ${limit + 1}`,
   );
-  return {
-    available: rows.length > 0,
-    courses: rows.filter((row) => !row.enrolled).map(toOffer),
-  };
+  const page = toPage(rows, limit, ({ sortTitle, id }) => ({ title: sortTitle, id }));
+  return { ...page, items: page.items.map(toOffer) };
 }
 
 /** Hold the policy throughout the insert so a stale page cannot bypass a later opt-out. */
