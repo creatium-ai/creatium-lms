@@ -65,6 +65,7 @@ async function learnerOf(
             and a.item_id is not distinct from li.item_id and a.number > 0
            order by a.number desc limit 1) as "attemptId",
           exists (select 1 from enrolments e join course_renewals r on r.enrolment_id = e.id
+           join users u on u.id = e.user_id and u.status = 'active'
            where e.course_id = li.course_id and e.user_id = s.user_id and e.removed_at is null
              and ${stillOpen()} and r.finished_at is null) as "renews"
         from ${LIVE_LINE_ITEMS} li

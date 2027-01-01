@@ -9,7 +9,7 @@ import type { DraftModule } from './draft';
 import { EDITOR_COPY as C, LIMIT_COPY } from './editor-copy';
 import * as S from './editor-styles';
 import { Grip } from './Grip';
-import { dropOf, ItemRow, liftOf, type RowProps } from './ItemRow';
+import { dropOf, hideEntry, ItemRow, liftOf, type RowProps } from './ItemRow';
 import { isModuleFull } from './changes';
 
 export interface ModuleRowProps extends RowProps {
@@ -29,6 +29,7 @@ function entriesOf({ module, place, count, editor }: ModuleRowProps): MenuEntry[
     { id: 'up', label: C.up, disabled: place === 1, onSelect: () => move(place - 2) },
     { id: 'down', label: C.down, disabled: place === count, onSelect: () => move(place) },
     { kind: 'divider', id: 'removing' },
+    hideEntry(module.hidden, (hidden) => editor.hideModule(module, hidden)),
     {
       id: 'remove',
       label: C.remove,
@@ -40,9 +41,10 @@ function entriesOf({ module, place, count, editor }: ModuleRowProps): MenuEntry[
 }
 
 function NameField({ module, place, editor, busy }: ModuleRowProps): JSX.Element {
-  const { key, title } = module;
+  const { key, title, hidden } = module;
   return (
     <S.NameField
+      data-quiet={hidden || undefined}
       data-name={key}
       aria-label={C.moduleName(place)}
       placeholder={C.noName}
@@ -120,13 +122,14 @@ export function ModuleRow(props: ModuleRowProps): JSX.Element {
         <S.Head>
           <Grip of="module" onGrab={(event) => start(event, { of: 'module', key })} />
           <NameField {...props} />
-          <span data-menu={key}>
+          <S.HeadMenu data-menu={key}>
+            {module.hidden ? <S.Soft>{C.hidden}</S.Soft> : null}
             <Menu
               label={C.moduleActions(place, module.title.trim())}
               items={entriesOf(props)}
               disabled={busy}
             />
-          </span>
+          </S.HeadMenu>
         </S.Head>
         {isEmpty ? <Nothing {...props} /> : <Items {...props} />}
       </S.ModuleCard>

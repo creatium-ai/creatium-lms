@@ -58,6 +58,8 @@ export const courseModules = pgTable(
     title: text('title').notNull(),
     /** Its place in the course, from 0. Every save writes the places of the whole course. */
     position: integer('position').notNull(),
+    /** Learners see neither it nor what is in it. */
+    hidden: boolean('hidden').notNull().default(false),
     ...timestamps,
   },
   (t) => [
@@ -120,6 +122,8 @@ export const courseItems = pgTable(
     /** Empty once it is removed. */
     moduleId: uuid('module_id'),
     optional: boolean('optional').notNull().default(false),
+    /** Learners do not see it. `isShown` also looks at its module. */
+    hidden: boolean('hidden').notNull().default(false),
     kind: text('kind', { enum: ITEM_KINDS }).notNull(),
     title: text('title').notNull(),
     description: text('description'),
@@ -143,6 +147,8 @@ export const courseItems = pgTable(
     ...linkShownColumns(),
     /** Where its content was copied from. A later change there does not reach this item. */
     libraryItemId: uuid('library_item_id'),
+    /** How much its score counts in the course grade next to the others. With 0 not at all. */
+    gradeWeight: integer('grade_weight').notNull().default(1),
     removedAt: timestamp('removed_at', { withTimezone: true }),
     ...timestamps,
   },
@@ -180,6 +186,7 @@ export const courseItems = pgTable(
       'course_items_position_in_range',
       sql`${t.position} between 0 and ${lastPlace(MAX_MODULE_ITEMS)}`,
     ),
+    check('course_items_grade_weight_in_range', sql`${t.gradeWeight} between 0 and 100`),
     check('course_items_content_url_http', httpAddress(t.contentUrl)),
     check('course_items_duration_in_range', sql`${t.durationSeconds} between 1 and 86400`),
     ...namedByItem('course_items', t),

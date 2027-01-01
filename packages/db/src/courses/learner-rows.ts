@@ -6,6 +6,7 @@ import { dueOfEnrolment } from './due.js';
 import { enrolledAtText, progressOf, type EnrolmentProgress } from './enrolment-page.js';
 import { membershipEvents, removalReviewOf } from './removal-review.js';
 import { markedByName } from './mark-read.js';
+import { timeOfAllRounds } from './played.js';
 import { renewing } from './renewing.js';
 
 const { attempts, courses, enrolments, users } = schema;
@@ -96,6 +97,7 @@ export function learnerRows(
       due: dueOfEnrolment,
       markedByName,
       renewing,
+      timeSpentSeconds: timeOfAllRounds,
       at: enrolledAtText,
     })
     .from(page)

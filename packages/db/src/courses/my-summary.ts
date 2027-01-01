@@ -4,6 +4,7 @@ import { type Database } from '../sign-in.js';
 import { countedAs, figuresOf, type CourseFigures } from './counted-as.js';
 import { dueOfEnrolment, pathDayOfEnrolment } from './due.js';
 import { onlyMarked } from './mark-read.js';
+import { timeOfAllRounds } from './played.js';
 import { isRenewing } from './renewing.js';
 import {
   accessOfEnrolment,
@@ -57,7 +58,7 @@ const mine = (db: Database, learner: Learner) =>
       onlyMarked,
       itemCounts,
       progress: sql<number | null>`case when ${attempts.number} > 0 then ${attempts.progress} end`,
-      timeSpentSeconds: attempts.timeSpentSeconds,
+      timeSpentSeconds: timeOfAllRounds,
       lastActivityAt: attempts.lastActivityAt,
       due: dueOfEnrolment,
       pathDay: pathDayOfEnrolment,
@@ -148,7 +149,7 @@ export async function readMySummary(db: Database, request: MySummaryRequest): Pr
     courses: figuresOf(rows),
     reopened: rows.filter((row) => addedTo(row) > 0).length,
     dueSoon: rows.filter((row) => isDueSoon(row, request)).length,
-    timeSpentSeconds: rows.reduce((sum, row) => sum + (row.timeSpentSeconds ?? 0), 0),
+    timeSpentSeconds: rows.reduce((sum, row) => sum + row.timeSpentSeconds, 0),
     months: monthsOf(rows, request),
     ...(lastOpen ? { lastUnfinishedCourseId: lastOpen.courseId } : {}),
     recent: visits.slice(0, request.recent),

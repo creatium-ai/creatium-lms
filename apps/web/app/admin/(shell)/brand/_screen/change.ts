@@ -5,8 +5,8 @@ import {
   COMPANY_HEADERS,
   LearnerThemeChoice,
   PictureBody,
+  BrandLook,
   type Brand,
-  type BrandLook,
 } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -46,7 +46,11 @@ export type BrandResult =
   /** `brand` is how the organisation looks now. */
   { kind: 'done'; brand: BrandView } | BrandFailure;
 
-export type BrandFailure = PictureFailure | { kind: 'icon_changed' };
+export type BrandFailure =
+  | PictureFailure
+  | { kind: 'icon_changed' }
+  /** Someone else changed the same colors or theme, so nothing was saved over it. */
+  | { kind: 'brand_changed' };
 
 export type PictureFailure = { kind: ChangeFailure } | CompanyLimit;
 
@@ -99,10 +103,55 @@ const isKind = (kind: unknown): kind is PictureKind =>
 
 // The inputs are read as untrusted, like any server action's.
 
-export async function changeLook(input: unknown, expectedOther?: string): Promise<BrandResult> {
+/**
+ * For a change that saves itself: the person did not press a button for it, so it must not go over
+ * what someone else saved since this page was read. Null: it may be saved. Sent again after an
+ * answer that never came, it can be there already, and then nothing is left to do.
+ */
+async function meanwhile(
+  isSeen: (brand: Brand) => boolean,
+  isThere: (brand: Brand) => boolean,
+): Promise<BrandResult | null> {
+  const latest = await readBrandToEdit();
+  if (!latest.ok) {
+    const failure = pictureFailure(latest);
+    return failure.kind === 'unreachable' ? { kind: 'failed' } : failure;
+  }
+  if (isThere(latest.data)) {
+    return outcomeOf(latest);
+  }
+  return isSeen(latest.data) ? null : { kind: 'brand_changed' };
+}
+
+function lookMeanwhile(
+  change: Partial<BrandLook>,
+  seen: readonly Partial<BrandLook>[],
+): Promise<BrandResult | null> {
+  const fields = (['mainColor', 'accentColor'] as const).filter((field) => change[field]);
+  const isOneOf = (looks: readonly Partial<BrandLook>[]) => (brand: Brand) =>
+    fields.every((field) =>
+      looks.some((look) => look[field] === (brand.look ?? STANDARD_LOOK)[field]),
+    );
+  return meanwhile(isOneOf(seen), isOneOf([change]));
+}
+
+/**
+ * `seen`: the colors the page knows of, for a change that saves itself: those it showed, and those
+ * it sent without an answer.
+ */
+export async function changeLook(
+  input: unknown,
+  expectedOther?: string,
+  seen?: unknown,
+): Promise<BrandResult> {
   const look = BrandLookChange.safeParse(input);
-  if (!look.success) {
+  const before = BrandLook.partial().array().optional().safeParse(seen);
+  if (!look.success || !before.success) {
     return INVALID;
+  }
+  const stopped = before.data && (await lookMeanwhile(look.data, before.data));
+  if (stopped) {
+    return stopped;
   }
   const { mainColor, accentColor } = look.data;
   const answer = await saveLook(look.data);
@@ -134,9 +183,16 @@ async function retryLook(
   );
 }
 
-export async function changeTheme(theme: unknown): Promise<BrandResult> {
+/** `seen`: the themes the page knows of, in the same way. */
+export async function changeTheme(theme: unknown, seen?: unknown): Promise<BrandResult> {
   const choice = LearnerThemeChoice.safeParse({ theme });
-  return choice.success ? outcomeOf(await saveTheme(choice.data)) : INVALID;
+  const before = LearnerThemeChoice.shape.theme.array().optional().safeParse(seen);
+  if (!choice.success || !before.success) {
+    return INVALID;
+  }
+  const isOneOf = (themes: readonly unknown[]) => (brand: Brand) => themes.includes(brand.theme);
+  const stopped = before.data && (await meanwhile(isOneOf(before.data), isOneOf([theme])));
+  return stopped || outcomeOf(await saveTheme(choice.data));
 }
 
 /** Sets a picture; null goes back to having none. */

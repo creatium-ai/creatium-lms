@@ -2,6 +2,7 @@
 
 import type { JSX } from 'react';
 import type { MyOutline } from '../../_api/my-outline';
+import { CourseNews } from '../_announcements/CourseNews';
 import { EarnedCertificate } from '../_certificates/EarnedCertificate';
 import { SurveyCard } from '../_survey/SurveyCard';
 import { useCalls } from './calls';
@@ -33,3 +34,10 @@ export function FramedCertificate({ outline }: { outline: MyOutline }): JSX.Elem
   const certificate = useCertificate(outline);
   return certificate && <Under>{certificate}</Under>;
 }
+
+/** A course of one lesson has no page but that lesson, so the line about its news stands under it. */
+export const FramedNews = (): JSX.Element => (
+  <Under>
+    <CourseNews line />
+  </Under>
+);

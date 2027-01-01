@@ -81,7 +81,8 @@ async function releaseWaiting(db: Database, who: Learner): Promise<void> {
  * admin turning off future awards does not invalidate one that has already been earned.
  */
 export async function ownCompletedCertificate(db: Database, who: Request) {
-  const found = await issued(db, who);
+  // That of a course is the newest, and one that waits is newer than any found before it.
+  const found = 'certificateId' in who ? await issued(db, who) : null;
   if (found) {
     return found;
   }

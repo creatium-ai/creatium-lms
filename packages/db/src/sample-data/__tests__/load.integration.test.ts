@@ -230,6 +230,7 @@ describe('loading', () => {
       admin_home_pictures: 0,
       brand_icons: 0,
       brand_logos: 0,
+      course_announcements: 0,
       course_catalog_settings: 0,
       course_pictures: 0,
       // None yet: a course asks for feedback once its author says so.
@@ -265,6 +266,9 @@ describe('loading', () => {
       // None: the sample sends nobody an email.
       course_email_settings: 0,
       due_reminder_settings: 0,
+      company_policies: 0,
+      company_policy_versions: 0,
+      company_policy_acceptances: 0,
       notifications: 0,
       notification_group_members: 0,
       notification_groups: 0,

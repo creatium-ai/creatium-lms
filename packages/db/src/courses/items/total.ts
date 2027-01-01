@@ -4,6 +4,7 @@ import { giveAfterSettling } from '../../enrolment-rules/after-course.js';
 import { type Database } from '../../sign-in.js';
 import { rowsOf } from '../raw.js';
 import { OPEN_RENEWAL } from '../renewing.js';
+import { isRequired } from './shown.js';
 
 /**
  * Copies a first completion of the course's own row to the enrolment. An item's row never does:
@@ -68,7 +69,7 @@ interface Finished {
 const AFTER_LOSING_IT = sql`greatest(now(), d.removed_at + interval '1 microsecond')`;
 
 // Written from what the items hold now, so the same call repairs a row that fell behind. A course
-// once finished stays finished, and the time of an item taken out was still spent.
+// once finished stays finished, and the time of an item taken out or hidden was still spent.
 async function addUp(
   db: Database,
   courseId: SQL,
@@ -79,28 +80,27 @@ async function addUp(
     db,
     sql`
     with items as (
-      select count(*) as "count" from course_items
-      where course_id = ${courseId} and removed_at is null and not optional
+      select i.id from course_items i where i.course_id = ${courseId} and ${isRequired()}
     ),
     done as (
       select e.id as enrolment_id, e.removed_at,
         coalesce(sum(case when a.completed_at is not null then 1 else a.progress end)
-          filter (where i.removed_at is null and not i.optional), 0) as shares,
-        count(a.completed_at) filter (where i.removed_at is null and not i.optional) as finished,
+          filter (where items.id is not null), 0) as shares,
+        count(a.completed_at) filter (where items.id is not null) as finished,
         sum(a.time_spent_seconds) as seconds,
         max(a.last_activity_at) as last_activity_at
       from enrolments e
-      join attempts a on a.enrolment_id = e.id
-      join course_items i on i.id = a.item_id
+      join attempts a on a.enrolment_id = e.id and a.item_id is not null
+      left join items on items.id = a.item_id
       where e.course_id = ${courseId} and ${people}
       group by e.id
     ),
     total as (
       select d.enrolment_id, d.seconds, d.last_activity_at,
-        case when items."count" = 0 then 0 else least(1, d.shares / items."count") end as progress,
-        case when items."count" > 0 and d.finished = items."count" then ${finishedAt} end
+        case when n."count" = 0 then 0 else least(1, d.shares / n."count") end as progress,
+        case when n."count" > 0 and d.finished = n."count" then ${finishedAt} end
           as completed_at
-      from done d, items
+      from done d, (select count(*) as "count" from items) n
     ),
     ${MOVED_ON},
     ${FIRST_COMPLETION}

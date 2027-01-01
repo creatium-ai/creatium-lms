@@ -4,10 +4,11 @@ import { launchCmi5, seedCmi5Package } from '../../__tests__/cmi5-seeds.js';
 import {
   expireRemovedLessons,
   hideItem,
+  saveItems,
   seedInModules,
   type InModules,
 } from '../../__tests__/course-item-seeds.js';
-import { seedEnrolment, stored } from '../../__tests__/course-seeds.js';
+import { deactivate, seedEnrolment, stored } from '../../__tests__/course-seeds.js';
 import { seedLtiLearner, startedLaunch } from '../../__tests__/lti-seeds.js';
 import {
   awardsOf,
@@ -20,7 +21,7 @@ import { commitCounting, launchScorm, seedScormPackage } from '../../__tests__/s
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import { recordLtiScore } from '../../lti/scores.js';
 import { readPersonData } from '../../person-data/read.js';
-import { attempts, courses, ltiResults, scormAttempts } from '../../schema.js';
+import { attempts, courseItems, courses, ltiResults, scormAttempts, users } from '../../schema.js';
 import { wholeOrganisation } from '../../unit-scope.js';
 import { findCmi5Session } from '../cmi5/session.js';
 import { launchItem } from '../items/launch.js';
@@ -28,11 +29,13 @@ import { launchCourse } from '../launch.js';
 import { lessonHistory } from '../lesson-history.js';
 import { lessonReport } from '../lesson-report.js';
 import { findMyCourse } from '../my-course.js';
+import { listCourseLearners } from '../lists.js';
 import { readMySummary } from '../my-summary.js';
 import { listPersonCourses } from '../person-courses.js';
 import { confirmCompletion } from '../progress.js';
 import { listKeptResults } from '../scores.js';
 
+const SUMMARY = { asOf: new Date(), months: 1, recent: 1, dueSoonDays: 7 };
 const NO_CONTENT = { kind: null, contentUrl: null, completionRule: null, published: false };
 
 let t: OpenTestDb;
@@ -144,6 +147,15 @@ describe('a course of two lessons that is taken again', () => {
     expect(await stored.attempt(t.db, attemptId)).toEqual(row);
   });
 
+  it('ends, with the new certificate, when its last lesson becomes optional', async () => {
+    await finishItem(who, who.items[0]);
+    await saveItems(t.db, who, (tx) =>
+      tx.update(courseItems).set({ optional: true }).where(eq(courseItems.id, who.items[1])),
+    );
+    expect(await mine()).toMatchObject({ state: 'completed' });
+    expect(await awardsOf(t.db, who)).toHaveLength(2);
+  });
+
   it('keeps a removed lesson that only the earlier round knows', async () => {
     await hideItem(t.db, who.items[0]);
     await expireRemovedLessons(t.db, who.courseId);
@@ -158,7 +170,43 @@ describe('a course of two lessons that is taken again', () => {
     });
     expect(JSON.stringify(files)).toContain(before[0]);
     expect(files.certificate_renewals).toHaveLength(1);
+    const numbers = files.attempts.map((row) => (row as { number: number }).number);
+    expect(numbers.sort()).toEqual([1, 2, 3]);
   });
+});
+
+it('adds up the time of every round, for admins and for the person', async () => {
+  const who = await seedEnrolment(t.db, org);
+  await giveCertificates(t.db, who);
+  const open = async () => {
+    const launched = await launchCourse(t.db, who);
+    return 'attempt' in launched ? launched.attempt.id : launched.status;
+  };
+  const spend = async (attemptId: string, timeSpentSeconds: number) => {
+    await t.db.update(attempts).set({ timeSpentSeconds }).where(eq(attempts.id, attemptId));
+    expect(await confirmCompletion(t.db, { ...who, attemptId })).toMatchObject({ status: 'ok' });
+  };
+  const scope = wholeOrganisation(org);
+  const seen = async () => [
+    (await listCourseLearners(t.db, { scope, courseId: who.courseId, limit: 5 }))?.items[0].attempt
+      ?.timeSpentSeconds,
+    (await listPersonCourses(t.db, { scope, userId: who.userId, limit: 5 }))?.items[0].attempt
+      ?.timeSpentSeconds,
+    (await readMySummary(t.db, { ...who, ...SUMMARY })).timeSpentSeconds,
+  ];
+  await spend(await open(), 5400);
+  expect(await seen()).toEqual([5400, 5400, 5400]);
+  await expiresIn(t.db, who, 5);
+  await renew(t.db, who);
+  expect(await seen()).toEqual([5400, 5400, 5400]);
+  const again = await open();
+  expect(await seen()).toEqual([5400, 5400, 5400]);
+  await spend(again, 600);
+  expect(await seen()).toEqual([6000, 6000, 6000]);
+  await expiresIn(t.db, who, 5);
+  await renew(t.db, who);
+  await spend(await open(), 30);
+  expect(await seen()).toEqual([6030, 6030, 6030]);
 });
 
 describe('scores of an earlier round', () => {
@@ -225,6 +273,12 @@ describe('scores of an earlier round', () => {
     expect(await send(1, ago(0))).toBe('stale');
     await startedLaunch(t.db, { ...learner, enrolmentId });
     expect(await send(2, ago(30))).toBe('stale');
+    await deactivate(t.db, who.userId);
+    expect(await send(3, ago(20))).toBe('not_enrolled');
+    await t.db
+      .update(users)
+      .set({ status: 'active', deactivatedAt: null })
+      .where(eq(users.id, who.userId));
     expect(await said()).toEqual([8]);
     expect((await roundOf(t.db, who))[0].completedAt).toBeNull();
     expect(await send(9, ago(-5))).toBe('recorded');

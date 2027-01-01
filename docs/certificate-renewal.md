@@ -31,6 +31,7 @@ rules and learning paths, and for reminders. Finishing it again does not move th
   The API leaves that out for everyone else.
 - **Scores, and the history of each lesson,** are those from before until the lesson has a new final
   score, or is completed again.
+- **Time spent** is that of every round together, for admins, in files and in the learner's own total.
 - **If their access ends,** or the course is unpublished, the course reads as completed for the learner
   too, until it opens again.
 

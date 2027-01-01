@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, type SQL, sql }
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { currentAttempt } from './my-course.js';
-import { attemptItemId, itemOfAttempt, playedKind } from './played.js';
+import { attemptItemId, itemOfAttempt, reportedKind } from './played.js';
 
 const {
   attempts,
@@ -38,7 +38,7 @@ const playedAttempt = and(
   or(isNotNull(attempts.itemId), currentAttempt, lt(attempts.number, 0)),
 );
 
-const plays = (kind: 'scorm' | 'cmi5' | 'lti'): SQL => eq(playedKind, kind);
+const plays = (kind: 'scorm' | 'cmi5' | 'lti'): SQL => eq(reportedKind, kind);
 
 const saidByTool = <T extends typeof ltiResults | typeof ltiEarlierResults>(table: T) => ({
   scoreGiven: table.scoreGiven as T['scoreGiven'],

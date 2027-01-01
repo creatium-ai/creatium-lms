@@ -14,6 +14,18 @@ export const Group = styled('section')(({ theme }) => ({
   },
 }));
 
+/** As high as the button that can stand in it, so nothing moves when that comes. */
+export const Head = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  columnGap: theme.maker.space.sm,
+  minHeight: theme.maker.controlHeight.input,
+  margin: '-8px 0 9px',
+  '&& h2': { margin: 0 },
+}));
+
 export const Tiles = styled('div')(({ theme }) => ({
   display: 'grid',
   gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
