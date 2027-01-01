@@ -132,6 +132,16 @@ describe('answering requests', () => {
     expect(await joinListedCourse(t.db, person, course.courseId)).toBe('requested');
   });
 
+  it('cuts a long name between two emoji, so the whole text fits in a notification', async () => {
+    const title = '😀'.repeat(100);
+    await t.db.update(courses).set({ title }).where(eq(courses.id, course.courseId));
+    const [person] = await asking(t.db, course, 1);
+    await answer(false, { reason: 'r'.repeat(160) });
+    const [{ message }] = await inboxOf(t.db, person.id);
+    expect(message.length).toBeLessThanOrEqual(300);
+    expect(message).toContain(`“${'😀'.repeat(39)}…”`);
+  });
+
   it('records who changed the settings, and who was approved while the course was full', async () => {
     const [, second] = await asking(t.db, course, 2);
     const was = { askFirst: true, places: null };

@@ -6,6 +6,7 @@ import { renderInTheme } from '../../../../../../test/render';
 import { callAdminApi } from '../../../../../_api/admin-call';
 import { FullCourse, FullNotice } from '../FullCourse';
 import { loadJoining } from '../load';
+import { Requests } from '../Requests';
 
 const refresh = vi.fn();
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -138,6 +139,23 @@ describe('requests', () => {
     expect(sent()).toMatchObject({
       body: { ids: [id(1), id(2)], from: 'requests', approve: false, reason: 'Next month.' },
     });
+  });
+
+  it('declines who it asked about, also when the list was read again meanwhile', async () => {
+    const answer = vi.fn().mockResolvedValue({ ...done, gone: 1 });
+    const of = (view: Partial<CourseRequests>) => (
+      <Requests courseId={COURSE_ID} view={{ ...NOW, ...view }} answer={answer} />
+    );
+    const { rerender } = renderInTheme(of({ requests: list(person(1, 'Ada')) }));
+    click('Decline');
+    rerender(of({ requests: list(person(2, 'Ben')) }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Decline 1 person?' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Decline' }));
+    expect(await screen.findByText('1 person not waiting any more.')).toBeTruthy();
+    expect(answer).toHaveBeenCalledWith(
+      COURSE_ID,
+      expect.objectContaining({ ids: [id(1)], approve: false }),
+    );
   });
 
   it('says that a course is full, and has the waitlist in the same place', async () => {

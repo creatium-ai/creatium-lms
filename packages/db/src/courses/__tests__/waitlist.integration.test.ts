@@ -201,6 +201,28 @@ describe('what the regular look does', () => {
     expect(await tell()).toBe(false);
   });
 
+  it('tells of a request that was held up while the last notice went out', async () => {
+    await asking(t.db, course, 1);
+    const aDayLater = { createdAt: sql`created_at - interval '25 hours'` };
+    await t.db.transaction(async (tx) => {
+      const db = tx as unknown as typeof t.db;
+      // The transaction starts first, and asks only after the admins were told.
+      await db.execute(sql`select pg_sleep(0.02)`);
+      const own = eq(courseCatalogSettings.courseId, course.courseId);
+      await db
+        .update(courseCatalogSettings)
+        .set({ requestsToldAt: sql`clock_timestamp()` })
+        .where(own);
+      await asking(db, course, 1);
+      await db
+        .update(courseRequests)
+        .set(aDayLater)
+        .where(eq(courseRequests.courseId, course.courseId));
+    });
+    await toldOn(sql`requests_told_at - interval '25 hours'`);
+    expect(await tell()).toBe(true);
+  });
+
   it('passes over a closed company', async () => {
     await asking(t.db, course, 1);
     await t.db.update(organisations).set({ closedAt: new Date() }).where(eq(organisations.id, org));

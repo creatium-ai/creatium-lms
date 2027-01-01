@@ -14,12 +14,15 @@ import { fillPlaces, type HeldCourse, stillAsks } from './waitlist.js';
 
 export type JoinResult = CatalogResult | 'requested' | 'waitlisted';
 
-/** One request for each person and course. Who asked before keeps their turn. */
+/**
+ * One request for each person and course. Who asked before keeps their turn. The time is that of
+ * now and not of the start, so one that waited for the course is not older than the last notice.
+ */
 async function ask(tx: Transaction, who: CatalogLearner, courseId: string, waits: boolean) {
   const [row] = await rowsOf<{ waits: boolean }>(
     tx,
-    sql`insert into course_requests (organisation_id,course_id,user_id,waiting_since)
-      select u.organisation_id,${courseId},u.id,${waits ? sql`clock_timestamp()` : sql`null`}
+    sql`insert into course_requests (organisation_id,course_id,user_id,created_at,waiting_since)
+      select u.organisation_id,${courseId},u.id,clock_timestamp(),${waits ? sql`clock_timestamp()` : sql`null`}
       from users u where u.id=${who.id} and u.organisation_id=${who.organisationId}
         and u.status='active' and not exists (
           select 1 from enrolments e where e.user_id=u.id and e.course_id=${courseId})

@@ -32,11 +32,19 @@ export const NOTICES = {
 } as const satisfies Record<string, Notice>;
 
 const LONGEST_NAME = 80;
+/** Counted as the limit of a message counts, where most emoji are two. None is cut in half. */
 function quoted(title: string): string {
-  const letters = [...title];
-  const name =
-    letters.length > LONGEST_NAME ? `${letters.slice(0, LONGEST_NAME - 1).join('')}…` : title;
-  return `“${name}”`;
+  if (title.length <= LONGEST_NAME) {
+    return `“${title}”`;
+  }
+  let name = '';
+  for (const letter of title) {
+    if (name.length + letter.length >= LONGEST_NAME) {
+      break;
+    }
+    name += letter;
+  }
+  return `“${name}…”`;
 }
 
 interface Course extends CourseKey {
@@ -108,7 +116,7 @@ export const tellOfRequests = (db: Database, key: CourseKey, roles: readonly str
     }
     const told = await rowsOf(
       tx,
-      sql`update course_catalog_settings s set requests_told_at=now()
+      sql`update course_catalog_settings s set requests_told_at=clock_timestamp()
         where s.course_id=${key.courseId} and ${untold} returning s.course_id`,
     );
     if (told.length === 0) {

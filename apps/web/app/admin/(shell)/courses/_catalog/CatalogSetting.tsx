@@ -99,6 +99,10 @@ export function CatalogSetting({ initial, ...props }: Props) {
   return shown ? <Setting {...props} initial={shown} /> : <NotLoaded />;
 }
 
+const WHO_CAN_JOIN =
+  'Once you publish this course, only people who have never been enrolled in it can join.';
+const ENDS_REQUESTS = 'Anyone who asked to join or waits for a place is taken off the list.';
+
 function Setting(props: CatalogProps) {
   const { enabled, saved, status, edit, submit } = useCatalog(props);
   const { card, actions } = useSwitchFocus(enabled !== saved);
@@ -114,7 +118,7 @@ function Setting(props: CatalogProps) {
         checked={enabled}
         disabled={saving || unknown || status === REFUSED}
         onChange={edit}
-        description="Once you publish this course, only people who have never been enrolled in it can join."
+        description={saved && !enabled ? ENDS_REQUESTS : WHO_CAN_JOIN}
       />
       {enabled !== saved ? (
         <Below {...actions}>

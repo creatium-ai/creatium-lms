@@ -48,7 +48,12 @@ export const AnswerRequestsBody = z
     ids: z.array(z.guid()).min(1).max(MAX_REQUESTS_ANSWERED),
     from: z.enum(['requests', 'waitlist']),
     approve: z.boolean(),
-    reason: z.string().trim().max(MAX_REQUEST_REASON).optional(),
+    reason: z
+      .string()
+      .trim()
+      .max(MAX_REQUEST_REASON)
+      .refine((value) => !value.includes('\u0000'))
+      .optional(),
   })
   .refine(({ approve, reason }) => !(approve && reason), {
     path: ['reason'],

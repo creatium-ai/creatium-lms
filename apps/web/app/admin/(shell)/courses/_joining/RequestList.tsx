@@ -36,15 +36,17 @@ function useTicked(people: readonly CourseRequest[]) {
 function useAnswer({ kind, people, send }: ListProps) {
   const ticked = useTicked(people);
   const [busy, setBusy] = useState<'approve' | 'decline' | null>(null);
-  const [declining, setDeclining] = useState(false);
+  // Who it is about from when it was asked, also when the list is read again meanwhile.
+  const [declining, setDeclining] = useState<readonly string[]>([]);
   // With only one person there is nobody to choose between.
-  const about = people.length === 1 ? people : ticked.chosen;
+  const shown = people.length === 1 ? people : ticked.chosen;
+  const about = shown.map(({ id }) => id);
   const answer = async (approve: boolean, reason?: string) => {
     setBusy(approve ? 'approve' : 'decline');
-    const ids = about.map(({ id }) => id);
+    const ids = approve ? about : [...declining];
     await send({ ids, from: kind, approve, ...(reason ? { reason } : {}) });
     setBusy(null);
-    setDeclining(false);
+    setDeclining([]);
   };
   return { ...ticked, about, busy, declining, setDeclining, answer };
 }
@@ -77,7 +79,7 @@ function Ways({ kind, state }: { kind: ListKind; state: Answering }): JSX.Elemen
       >
         {kind === REQUESTS ? C.approve : C.enroll}
       </Button>
-      <Button size="sm" variant="secondary" disabled={isOff} onClick={() => setDeclining(true)}>
+      <Button size="sm" variant="secondary" disabled={isOff} onClick={() => setDeclining(about)}>
         {kind === REQUESTS ? C.decline : C.remove}
       </Button>
     </S.Ways>
@@ -88,7 +90,7 @@ function Ways({ kind, state }: { kind: ListKind; state: Answering }): JSX.Elemen
 export function RequestList(props: ListProps): JSX.Element {
   const { kind, total, people, full } = props;
   const state = useAnswer(props);
-  const { tick, isTicked, about, busy, declining, setDeclining, answer } = state;
+  const { tick, isTicked, busy, declining, setDeclining, answer } = state;
   const isOne = people.length === 1;
   return (
     <SectionCard title={`${C[kind]} (${total})`}>
@@ -106,12 +108,12 @@ export function RequestList(props: ListProps): JSX.Element {
       </S.Rows>
       {total > people.length ? <S.Small>{moreText(people.length, total)}</S.Small> : null}
       <Ways kind={kind} state={state} />
-      {declining ? (
+      {declining.length > 0 ? (
         <Decline
           kind={kind}
-          count={about.length}
+          count={declining.length}
           busy={busy === 'decline'}
-          onClose={() => setDeclining(false)}
+          onClose={() => setDeclining([])}
           onDecline={(reason) => void answer(false, reason)}
         />
       ) : null}
