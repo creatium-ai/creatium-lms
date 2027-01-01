@@ -61,14 +61,14 @@ const Answers = ({ sending, answer }: Reviewing): JSX.Element => (
   </>
 );
 
-const Work = ({ work }: { work: HandInForReview }): JSX.Element => (
+const Work = ({ courseId, work }: { courseId: string; work: HandInForReview }): JSX.Element => (
   <>
     {work.earlierRound ? <S.Quiet>{C.earlierRoundSaid}</S.Quiet> : null}
     <S.Version>
       <S.Heading>{C.instructions}</S.Heading>
       <S.Written>{work.lesson.instructions}</S.Written>
     </S.Version>
-    <Versions versions={work.versions} />
+    <Versions courseId={courseId} versions={work.versions} />
   </>
 );
 
@@ -91,13 +91,13 @@ function useLeaving({ isTyped }: Reviewing, leave: () => void) {
   return { close: () => (isTyped ? setAsking(true) : leave()), question };
 }
 
-const Body = (review: Reviewing): JSX.Element => {
+const Body = ({ courseId, ...review }: Reviewing & Pick<ReviewProps, 'courseId'>): JSX.Element => {
   const { work, problem } = review;
   return (
     <S.Parts>
       {work === undefined ? <S.Quiet role="status">{C.loading}</S.Quiet> : null}
       {work === null ? <Notice tone="warning">{C.gone}</Notice> : null}
-      {work ? <Work work={work} /> : null}
+      {work ? <Work courseId={courseId} work={work} /> : null}
       {work?.canReview ? <Fields {...review} /> : null}
       <div role="alert">{problem ? <Notice tone="warning">{problem}</Notice> : null}</div>
     </S.Parts>
@@ -131,7 +131,7 @@ export function ReviewDialog(props: ReviewDialogProps): JSX.Element {
         onClose={close}
         actions={review.work?.canReview ? <Answers {...review} /> : closeButton}
       >
-        <Body {...review} />
+        <Body courseId={props.courseId} {...review} />
       </Dialog>
       {question}
     </>

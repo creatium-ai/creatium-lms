@@ -30,6 +30,7 @@ export const Version = styled('section')(({ theme }) => ({
   minWidth: 0,
   paddingTop: theme.maker.space.lg,
   borderTop: LINE,
+  '& li > a': { color: TEAL },
 }));
 
 export const State = styled('h2')(({ theme }) => ({
@@ -71,6 +72,22 @@ export const Form = styled('form')(({ theme }) => ({
     '&::after': { background: ON_FILL },
   },
   [theme.breakpoints.down('sm')]: { '& > button': { justifySelf: 'stretch' } },
+}));
+
+export const Files = styled('div')(({ theme }) => ({
+  display: 'grid',
+  justifyItems: 'start',
+  gap: theme.maker.space.xs,
+  minWidth: 0,
+  '& a': { color: TEAL },
+  '& > :empty': { display: 'none' },
+}));
+
+/** On the color of the sheet, which can be dark: it is a sentence, and not only red. */
+export const Problem = styled('p')(({ theme }) => ({
+  ...theme.typography.body,
+  margin: 0,
+  color: theme.maker.text.primary,
 }));
 
 /** A label on the sheet, which can be dark. */

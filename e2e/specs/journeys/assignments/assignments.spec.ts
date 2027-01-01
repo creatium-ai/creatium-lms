@@ -29,6 +29,7 @@ test('an author adds an assignment to a module', async ({ page, signInAs }) => {
   await courses.dialogField('Title').fill('Plan a talk');
   await courses.dialogField('Instructions').fill('Plan a talk of ten minutes.');
   await courses.dialog.getByRole('checkbox', { name: 'A link' }).check();
+  await courses.dialog.getByRole('switch', { name: 'Learners can add files' }).check();
   await expectNoA11yViolations(page);
   await courses.dialogButton('Add assignment').click();
   await expect(courses.dialog.getByRole('status').getByText(/Plan a talk/)).toBeVisible();
@@ -76,6 +77,35 @@ for (const theme of ['atlas', 'paper', 'studio'] as const) {
     await expect(learner.main.getByRole('textbox')).toHaveCount(0);
   });
 }
+
+test('a learner hands in a file beside the answer', async ({ page, signInAs }) => {
+  const learner = new LearnerPage(page);
+  await signInAs('assignment-learner');
+  await learner.open(LESSON);
+  const picker = learner.main.locator('input[type=file]');
+  const mimeType = 'application/pdf';
+  await picker.setInputFiles({ name: 'trick.pdf', mimeType, buffer: Buffer.from('<script>') });
+  await expect(learner.main.getByText(/^Choose a PDF, Word/)).toBeVisible();
+
+  const buffer = Buffer.from('%PDF-1.7\n%%EOF');
+  await picker.setInputFiles([
+    { name: 'Notes.pdf', mimeType, buffer },
+    { name: 'My talk.pdf', mimeType, buffer },
+  ]);
+  await expect(learner.main.getByRole('link', { name: 'My talk.pdf' })).toBeVisible();
+  await learner.button('Remove Notes.pdf').click();
+  await expect(learner.main.getByRole('link', { name: 'Notes.pdf' })).toHaveCount(0);
+  await expectNoHorizontalOverflow(page);
+  await expectNoA11yViolations(page);
+
+  await learner.main.getByRole('textbox', { name: 'Your answer' }).fill('It is in the file.');
+  await learner.button('Hand in').click();
+  await expect(learner.main.getByRole('heading', { name: /^Waiting for review/ })).toBeFocused();
+  const file = learner.main.getByRole('link', { name: 'My talk.pdf' });
+  const answer = await page.request.get((await file.getAttribute('href')) ?? '');
+  expect(answer.headers()['content-type']).toBe(mimeType);
+  await expect(learner.main.getByRole('button', { name: 'Add a file' })).toHaveCount(0);
+});
 
 test('a trainer opens the work of a learner and accepts it', async ({
   page,

@@ -324,6 +324,7 @@ export const assignmentCourses = (): MockEnrolment[] => [
             kind: 'assignment',
             instructions: 'Plan a talk of ten minutes. Say how it starts and how it ends.',
             accepts: ['text', 'link'],
+            files: true,
           },
         },
         { title: 'Before you go on', content: page('before-you-go-on') },

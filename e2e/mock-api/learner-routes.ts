@@ -24,7 +24,7 @@ import {
   reportProgress,
   type Answer,
 } from './learning.ts';
-import { answerMyHandIns, reviewFor } from './hand-ins.ts';
+import { answerMyHandInFiles, answerMyHandIns, reviewFor } from './hand-ins.ts';
 import { answerLearnerFile, LESSON_FILES } from './lesson-files.ts';
 import { searchLessons } from './lesson-search.ts';
 import { answerMedia } from './media.ts';
@@ -490,12 +490,16 @@ const answerFile = (req: IncomingMessage, res: ServerResponse, url: URL): boolea
     contentToRead(sessionFor(tokenOf(req.headers.authorization)), courseId, itemId),
   );
 
+const answerWorkFile = (req: IncomingMessage, res: ServerResponse, url: URL): boolean =>
+  answerMyHandInFiles(req, res, url, sessionFor(tokenOf(req.headers.authorization)));
+
 // Each knows its own addresses, and is false for any other.
 const CONTENT = [
   answerCalendar,
   answerCertificateFile,
   answerUploaded,
   answerFile,
+  answerWorkFile,
   answerPackage,
   answerTool,
   answerMedia,

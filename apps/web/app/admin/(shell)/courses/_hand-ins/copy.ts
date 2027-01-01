@@ -12,6 +12,7 @@ export const HAND_IN_COPY = {
   retry: 'Try again',
   more: 'Show more',
   loading: 'Loading',
+  files: 'Files',
   instructions: 'Instructions',
   comment: 'Comment',
   commentExample: 'What is good, and what to change',

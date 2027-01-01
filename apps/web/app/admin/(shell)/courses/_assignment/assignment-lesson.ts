@@ -8,10 +8,14 @@ import {
 import { changedTo, oneLine, type DraftItem } from '../_modules/draft';
 import { ASSIGNMENT_ERRORS } from './assignment-copy';
 
+const KIND = 'assignment';
+
 export interface AssignmentValues {
   title: string;
   instructions: string;
   accepts: readonly HandInWay[];
+  /** Files can come beside them. */
+  files: boolean;
   /** The course is done without it. */
   optional: boolean;
 }
@@ -25,6 +29,7 @@ export const EMPTY_ASSIGNMENT: AssignmentValues = {
   title: '',
   instructions: '',
   accepts: ['text'],
+  files: false,
   optional: false,
 };
 
@@ -32,9 +37,10 @@ export const assignmentValuesOf = ({ title, content, ...item }: DraftItem): Assi
   ...EMPTY_ASSIGNMENT,
   title,
   optional: item.optional ?? false,
-  ...(content.kind === 'assignment' && {
+  ...(content.kind === KIND && {
     instructions: content.instructions,
     accepts: content.accepts,
+    files: content.files ?? false,
   }),
 });
 
@@ -56,13 +62,24 @@ const errorsOf = (isTitled: boolean, wrong: ReadonlySet<unknown>): AssignmentErr
   ...(wrong.has('accepts') && { accepts: ASSIGNMENT_ERRORS.accepts }),
 });
 
+/** Said where they are on, and where they were: the server leaves what is not said as it is. */
+const filesOf = ({ files }: AssignmentValues, was: DraftItem | null) => {
+  const had = was?.content.kind === KIND && was.content.files !== undefined;
+  return files || had ? { files } : {};
+};
+
 /** The lesson as typed, or what is missing. */
 export function checkAssignment({ values, was, key }: Checking): Checked {
   const title = oneLine(values.title);
   const isTitled = isRightTitle(title, was);
   const { accepts, optional } = values;
   const instructions = withoutControl(values.instructions);
-  const content = AssignmentInput.safeParse({ kind: 'assignment', instructions, accepts });
+  const content = AssignmentInput.safeParse({
+    kind: KIND,
+    instructions,
+    accepts,
+    ...filesOf(values, was),
+  });
   if (isTitled && content.success) {
     const description = was?.description ?? null;
     const typed = { optional, title, description, content: content.data };

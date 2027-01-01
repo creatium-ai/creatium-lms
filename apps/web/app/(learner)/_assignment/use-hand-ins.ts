@@ -1,6 +1,12 @@
 'use client';
 
-import type { HandedInWork, HandInWay, MyHandIns } from '@open-lms/contracts';
+import type {
+  HandedInWork,
+  HandInFile,
+  HandInWay,
+  HandInWorkBody,
+  MyHandIns,
+} from '@open-lms/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useHasLeft } from '../../_ui/useHasLeft';
 import { readHandIns, sendHandIn } from '../_client/hand-ins';
@@ -8,6 +14,7 @@ import { isTransient, type ClientResult } from '../_client/learner-api';
 import type { LivePlayable } from '../_course/use-course';
 import type { Trouble } from './copy';
 import { useTypedWork, type TypedWork } from './typed-work';
+import { useWorkFiles } from './use-work-files';
 import { checkWork, type WorkDraft } from './work-draft';
 
 const CONFLICT = 'conflict';
@@ -51,15 +58,19 @@ function useMine(attemptId: string, fail: LivePlayable['fail'], { isUnsent, comp
  */
 function usePress(attemptId: string) {
   const last = useRef<{ id: string; work: string } | null>(null);
-  const idOf = (work: HandedInWork): string => {
-    const written = JSON.stringify(work);
+  const idOf = (sent: Omit<HandInWorkBody, 'id'>): string => {
+    const written = JSON.stringify(sent);
     if (last.current?.work !== written) {
       last.current = { id: crypto.randomUUID(), work: written };
     }
     return last.current.id;
   };
-  return async (work: HandedInWork): Promise<ClientResult<MyHandIns>> => {
-    const answer = await sendHandIn(attemptId, { id: idOf(work), work });
+  return async (
+    work: HandedInWork,
+    files: readonly HandInFile[],
+  ): Promise<ClientResult<MyHandIns>> => {
+    const sent = { work, ...(files.length > 0 && { files: files.map(({ id }) => id) }) };
+    const answer = await sendHandIn(attemptId, { id: idOf(sent), ...sent });
     if (answer.ok || !isTransient(answer.failure)) {
       last.current = null;
     }
@@ -69,6 +80,8 @@ function usePress(attemptId: string) {
 
 interface Task {
   accepts: readonly HandInWay[];
+  /** Files can come beside them. */
+  files?: boolean;
   /** Reads what is asked for again: its author may have changed it. */
   readTask: () => void;
 }
@@ -77,10 +90,37 @@ interface Task {
 const takenAs = (draft: WorkDraft, accepts: readonly HandInWay[]): WorkDraft =>
   accepts.includes(draft.way) ? draft : { ...draft, way: accepts[0] ?? 'text' };
 
+interface Settling {
+  show: (answer: ClientResult<MyHandIns>) => boolean;
+  read: () => Promise<void>;
+  readTask: () => void;
+  /** After the work is there. */
+  landed: () => Promise<void>;
+  setTrouble: (trouble: Trouble) => void;
+}
+
+/** What becomes of the page once a press was answered. */
+const settling =
+  ({ show, read, readTask, landed, setTrouble }: Settling) =>
+  async (answer: ClientResult<MyHandIns>): Promise<void> => {
+    if (answer.ok) {
+      show(answer);
+      await landed();
+    } else if (answer.failure.code === CONFLICT) {
+      setTrouble('changed');
+      readTask();
+      await read();
+    } else if (!show(answer)) {
+      setTrouble('failed');
+    }
+  };
+
 /** The work of a learner for one assignment: what is there, what is typed, and handing it in. */
-export function useHandIns(attemptId: string, live: LivePlayable, { accepts, readTask }: Task) {
+export function useHandIns(attemptId: string, live: LivePlayable, task: Task) {
+  const { accepts, readTask } = task;
   const typing = useTypedWork(attemptId);
   const { mine, show, read } = useMine(attemptId, live.fail, typing);
+  const files = useWorkFiles(attemptId, { kept: (task.files && mine?.files) || [], show });
   const draft = takenAs(typing.typed, accepts);
   const [trouble, setTrouble] = useState<Trouble | null>(null);
   const [isSending, setSending] = useState(false);
@@ -90,32 +130,25 @@ export function useHandIns(attemptId: string, live: LivePlayable, { accepts, rea
     setTrouble(null);
     typing.write(next);
   };
-  const settle = async (answer: ClientResult<MyHandIns>): Promise<void> => {
-    if (answer.ok) {
-      show(answer);
-      typing.landed();
-      await live.refresh();
-    } else if (answer.failure.code === CONFLICT) {
-      setTrouble('changed');
-      readTask();
-      await read();
-    } else if (!show(answer)) {
-      setTrouble('failed');
-    }
+  const landed = async (): Promise<void> => {
+    typing.landed();
+    await live.refresh();
   };
+  const settle = settling({ show, read, readTask, landed, setTrouble });
   const send = async (): Promise<void> => {
     const checked = checkWork(draft);
     setTrouble(checked.ok ? null : checked.trouble);
-    if (!checked.ok || busy.current) {
+    if (!checked.ok || busy.current || files.isBusy) {
       return;
     }
     busy.current = true;
     setSending(true);
-    await settle(await press(checked.work));
+    await settle(await press(checked.work, files.kept));
     busy.current = false;
     setSending(false);
   };
-  return { mine, read, draft, change, trouble, isSending, handedIn: typing.handedIn, send };
+  const { handedIn } = typing;
+  return { mine, read, draft, change, files, trouble, isSending, handedIn, send };
 }
 
 export type HandIns = ReturnType<typeof useHandIns>;

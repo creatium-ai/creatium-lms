@@ -6,6 +6,7 @@ export const ASSIGNMENT_COPY = {
   instructions: 'Instructions',
   instructionsExample: 'What to do, and what a good answer has',
   ways: 'Learners hand in',
+  files: 'Learners can add files',
   optional: 'Optional',
   review: 'A trainer reviews each answer. The lesson is done when it is accepted.',
 } as const;
