@@ -11,6 +11,7 @@ import {
 } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import {
+  ASSIGNMENT_ITEM,
   COACH_ITEM,
   FILE_ITEM,
   PAGE_ITEM,
@@ -365,6 +366,7 @@ describe('a course with one item, for every kind that needs no outside tool', ()
     cmi5: cmi5Zip(),
     page: PAGE_ITEM,
     file: FILE_ITEM,
+    assignment: ASSIGNMENT_ITEM,
   };
 
   /** What a page and a file have in place of an address. */
