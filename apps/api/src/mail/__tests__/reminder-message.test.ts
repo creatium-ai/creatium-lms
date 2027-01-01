@@ -9,6 +9,7 @@ const links: CourseMailLinks = {
 };
 const course = (id: string, inDays: number, title = `Course ${id}`) => ({
   ...{ id, title, inDays },
+  overdue: inDays < 0,
   started: false,
   dueAt: new Date('2027-01-12T23:59:59Z'),
 });
@@ -62,6 +63,30 @@ This is an automated message. Please do not reply. You're receiving this because
     const { html } = reminderMessage(letter([course('one', 7)]), { ...links, ...look });
     expect(html).toContain('<img src="https://lms.test/logo" alt="Acme"');
     expect(html).toMatch(/background:#7A1F2B/i);
+  });
+});
+
+describe('a deadline that passed earlier today', () => {
+  const late = { ...course('early', 0), dueAt: new Date('2027-01-12T09:00:00Z'), overdue: true };
+
+  it('names a missed deadline after a delay in delivery', () => {
+    const mail = reminderMessage(letter([late]), links);
+    expect(mail.subject).toBe('Was due earlier today: Course early');
+    for (const part of [mail.text, mail.html]) {
+      expect(part).toContain('Was due earlier today · January 12, 2027');
+    }
+  });
+
+  it('counts it as late without marking a later course on the same day late', () => {
+    const mail = reminderMessage(letter([late, course('later', 0)]), links);
+    expect(mail.subject).toBe('You have 2 courses due soon or late');
+    for (const part of [mail.text, mail.html.replace(/<[^>]+>/g, '')]) {
+      expect(part).toMatch(/Course early\s+Was due earlier today/);
+      expect(part).toMatch(/Course later\s+Due today/);
+    }
+    expect(reminderMessage(letter([course('yesterday', -1), late]), links).subject).toBe(
+      'You have 2 late courses',
+    );
   });
 });
 

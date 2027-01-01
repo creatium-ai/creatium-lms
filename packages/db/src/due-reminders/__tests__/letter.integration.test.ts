@@ -46,6 +46,28 @@ const named = async (email: TakenEmail) =>
   (await readDueLetter(t.db, email))?.courses.map(({ id }) => id);
 
 describe('what a reminder says', () => {
+  it('marks only deadlines strictly before the database clock as late', async () => {
+    const tomorrow = await give(1);
+    const others = [await give(0), await give(0), await give(0)];
+    const email = await taken();
+    // The deadline updates and the letter read share the transaction clock.
+    const letter = await t.db.transaction(async (tx) => {
+      for (const [index, courseId] of others.entries()) {
+        await tx
+          .update(enrolments)
+          .set({ dueAt: sql`now() + ${index - 1} * interval '1 second'` })
+          .where(eq(enrolments.courseId, courseId));
+      }
+      return readDueLetter(tx, email);
+    });
+    expect(letter?.courses).toMatchObject([
+      { id: others[0], overdue: true },
+      { id: others[1], inDays: 0, overdue: false },
+      { id: others[2], overdue: false },
+      { id: tomorrow, inDays: 1, overdue: false },
+    ]);
+  });
+
   it('is who it goes to, the company and all that is due soon or late, the soonest first', async () => {
     const person = {
       email: 'ana@example.test',
@@ -127,13 +149,18 @@ describe('when a reminder has to wait', () => {
     expect(await w.next(t.db)).toBeUndefined();
     await endOverdueEmails(t.db, [COURSE_DUE]);
     await w.moveQueue(t.db, invited, course, 7 - days);
+    // A deadline at the start of the same UTC day keeps the queued reminder's key.
+    await t.db
+      .update(enrolments)
+      .set({ dueAt: sql`date_trunc('day', ${enrolments.dueAt}, 'UTC')` })
+      .where(eq(enrolments.courseId, course));
     await t.db.update(users).set({ status: 'active' }).where(eq(users.id, invited));
     await endOverdueEmails(t.db, [COURSE_DUE]);
     return readDueLetter(t.db, (await w.next(t.db))!);
   };
 
   it('still goes out seven days after the reminder day when the person signs in', async () => {
-    expect((await afterWaitingForInvite(7))?.courses).toMatchObject([{ inDays: 0 }]);
+    expect((await afterWaitingForInvite(7))?.courses).toMatchObject([{ inDays: 0, overdue: true }]);
   });
 
   it('does not go out eight days after the reminder day when the person signs in', async () => {
