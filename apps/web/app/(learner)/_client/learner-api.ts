@@ -46,7 +46,7 @@ const FINISH_TIMEOUT_MS = 35_000;
 const ROOT = '/learner-api';
 
 interface ClientCall<T> {
-  method: 'GET' | 'POST' | 'DELETE';
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE';
   path: string;
   body?: unknown;
   shape: ZodType<T>;

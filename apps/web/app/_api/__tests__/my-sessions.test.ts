@@ -1,0 +1,37 @@
+import { describe, expect, it, vi } from 'vitest';
+import { ATTEMPT_ID } from '../../../test/learning';
+import type { ApiCallContext } from '../call';
+import { chooseMySession, readMySessions } from '../my-sessions';
+
+const PATH = `http://api.test/me/attempts/${ATTEMPT_ID}/sessions`;
+const DATE = '6e6e6e6e-0000-4000-8000-000000000001';
+
+function api() {
+  const send = vi.fn<typeof fetch>(async () => Response.json({ dates: [], canChoose: true }));
+  const context: ApiCallContext = { token: 'abc', baseUrl: 'http://api.test', fetch: send };
+  return { send, context };
+}
+
+describe('the classroom sessions of a learner', () => {
+  it('are read and chosen at their own address', async () => {
+    const { send, context } = api();
+    expect(await readMySessions(ATTEMPT_ID, context)).toMatchObject({ ok: true });
+    await chooseMySession(ATTEMPT_ID, { dateId: DATE }, context);
+    expect(send.mock.calls.map(([url, init]) => [init?.method, url])).toEqual([
+      ['GET', PATH],
+      ['PUT', PATH],
+    ]);
+    expect(send.mock.calls[1]?.[1]?.body).toBe(JSON.stringify({ dateId: DATE, waitlist: false }));
+  });
+
+  it('are never asked for with what is no id', async () => {
+    const { send, context } = api();
+    const missing = { ok: false, failure: { code: 'not_found' } };
+    expect(await readMySessions('../me', context)).toMatchObject(missing);
+    expect(await chooseMySession('nope', { dateId: null }, context)).toMatchObject(missing);
+    expect(await chooseMySession(ATTEMPT_ID, { dateId: '../x' }, context)).toMatchObject({
+      failure: { code: 'validation_failed' },
+    });
+    expect(send).not.toHaveBeenCalled();
+  });
+});
