@@ -44,8 +44,8 @@ const NOBODY = 'Nobody is in this report now.';
 const A_REPORT = 'Your report';
 
 const NAME: ReportField = 'name';
-/** Names that somebody typed. In the others a dot or a colon belongs to a number or a time. */
-const TYPED: ReadonlySet<ReportField> = new Set(['team', 'course']);
+/** They hold names that somebody typed: a score says of which lesson it is. */
+const TYPED: ReadonlySet<ReportField> = new Set(['team', 'course', 'score']);
 
 const wordsOf = (field: ReportField, said: string): string =>
   TYPED.has(field) ? plainName(said) : oneLine(withoutTurnedText(said));

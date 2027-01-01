@@ -59,6 +59,16 @@ it('has all reports in one email, and how many lines were left out', () => {
   expect(text).not.toContain('www.example.test');
 });
 
+it('says titles as plain text, and every number as it is', () => {
+  const score = 'https://a.test/b: 85.5%, passed; www.c.test: 7.5 points; Quiz 1.2: 40% so far';
+  const scores = { ...told, fields: ['score' as const], lines: [[score]], total: 1 };
+  const { text, html } = reportsMessage(letter({ id: '1', name: 'Scores', told: scores }), links);
+  for (const part of [text, html]) {
+    expect(part).toContain('85.5%, passed; … 7.5 points; Quiz 1.2: 40% so far');
+    expect(part).not.toMatch(/a\.test|c\.test/);
+  }
+});
+
 it('names nobody when the report has no names', () => {
   const noNames = { ...told, fields: ['team' as const], lines: [['Sales']], total: 1 };
   const { text } = reportsMessage(letter({ id: '1', name: 'Teams', told: noNames }), links);

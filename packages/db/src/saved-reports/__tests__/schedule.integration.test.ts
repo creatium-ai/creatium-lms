@@ -90,6 +90,16 @@ describe('asking for a report by email', () => {
     expect(await email(owner, one, 'month')).toMatchObject({ ok: true });
     expect((await email(reader, two)).ok).toBe(true);
   });
+
+  it('does not count a report that is no longer shared', async () => {
+    const [one, two] = [await shared('One'), await shared('Two')];
+    const own = await made(t.db, reader);
+    await email(reader, one);
+    await email(reader, two);
+    expect(await email(reader, own.id)).toEqual({ ok: false, refused: 'too_many_emails' });
+    await t.db.update(savedReports).set({ shared: false }).where(eq(savedReports.id, one));
+    expect(await email(reader, own.id)).toMatchObject({ ok: true });
+  });
 });
 
 describe('what is due', () => {

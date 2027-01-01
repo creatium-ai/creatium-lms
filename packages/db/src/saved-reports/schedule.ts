@@ -1,13 +1,13 @@
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { recordAudit, type Transaction } from '../audit.js';
 import { rowsOf } from '../courses/raw.js';
 import { reportSchedules } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { changingReports, refused, type ReportActor } from './hold.js';
 import { nextAt } from './next-at.js';
-import { findSavedReport } from './read.js';
+import { findSavedReport, listSavedReports } from './read.js';
 import { type ReaderOf } from './reader.js';
-import { type ReportEvery, type ReportOutcome } from './types.js';
+import { type ReportEvery, type ReportOutcome, type ReportReader } from './types.js';
 
 /** The kind of these emails in the mail queue. */
 export const REPORT_EMAIL = 'saved_report';
@@ -22,12 +22,11 @@ interface Wanted {
   limit: number;
 }
 
-/** The other reports they get by email. */
-const countOthers = (tx: Transaction, actor: ReportActor, id: string) =>
-  tx.$count(
-    s,
-    and(eq(s.userId, actor.id), eq(s.organisationId, actor.organisationId), ne(s.reportId, id)),
-  );
+/** The other reports they get by email. One they can open no more sends nothing, so it is left out. */
+const countOthers = async (tx: Transaction, reader: ReportReader, id: string): Promise<number> =>
+  (await listSavedReports(tx, reader)).filter(
+    (report) => report.emailEvery !== null && report.id !== id,
+  ).length;
 
 async function write(
   tx: Transaction,
@@ -65,7 +64,7 @@ export const emailSavedReport = (
     if (report.emailEvery === every) {
       return { ok: true, report };
     }
-    if (every !== null && (await countOthers(tx, actor, id)) >= limit) {
+    if (every !== null && (await countOthers(tx, reader, id)) >= limit) {
       return refused('too_many_emails');
     }
     await write(tx, actor, wanted);

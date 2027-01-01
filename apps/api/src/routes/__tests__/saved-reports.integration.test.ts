@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ErrorBody, ReportRows, SavedReport, SavedReports } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import { seedCourse, seedPerson } from '@open-lms/db/testing';
@@ -48,6 +48,9 @@ beforeAll(async () => {
   await late('Bo', tree.support);
 });
 afterAll(() => w.close());
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 const save = async (who: Caller, more: object = {}) => {
   const body = { ...LATE, key: crypto.randomUUID(), ...more };
@@ -185,6 +188,49 @@ describe('a report by email', () => {
     await email(auditor, shared.id, 'week').expect(403);
     const { body } = await w.as(auditor).get(`${REPORTS}/${shared.id}`).expect(200);
     expect(body).not.toHaveProperty('emailEvery');
+  });
+});
+
+describe('saved reports follow the roles of this sign-in', () => {
+  const ask = (who: Caller, id: string) => {
+    const calls = w.as(who);
+    return {
+      add: () => calls.post(MINE).send({ ...LATE, key: crypto.randomUUID() }),
+      change: () => calls.put(`${MINE}/${id}`).send({ ...LATE, name: 'Another', revision: 0 }),
+      remove: () => calls.delete(`${MINE}/${id}`).query({ revision: 0 }),
+      email: () => calls.put(`${MINE}/${id}/email`).send({ every: 'week' }),
+      reads: ['', `/${id}`, `/${id}/rows`, `/${id}/export`].map((part) => `${REPORTS}${part}`),
+    };
+  };
+
+  it('and do nothing for one that gives none', async () => {
+    const { id } = await save(admin);
+    vi.stubEnv('REQUIRE_ADMIN_MFA', 'true');
+    const asked = ask(admin, id);
+    await asked.add().expect(403);
+    await asked.change().expect(403);
+    await asked.remove().expect(403);
+    await asked.email().expect(403);
+    for (const path of asked.reads) {
+      await w.as(admin).get(path).expect(403);
+    }
+    vi.unstubAllEnvs();
+    const { body } = await w.as(admin).get(`${REPORTS}/${id}`).expect(200);
+    expect(body).toMatchObject({ name: LATE.name, revision: 0, emailEvery: null });
+  });
+
+  it('and reach one team when that is all it gives', async () => {
+    const both = await w.signedIn(tree.org, 'admin');
+    await w.giveOver(tree.org, both.id, tree.sales);
+    const { id } = await save(admin);
+    await w.as(both).get(`${REPORTS}/${id}`).expect(200);
+    vi.stubEnv('REQUIRE_ADMIN_MFA', 'true');
+    await ask(both, id).remove().expect(403);
+    const body = { ...LATE, unitId: tree.support, key: crypto.randomUUID() };
+    await w.as(both).post(MINE).send(body).expect(409);
+    const own = await save(both);
+    const names = (await rows(both, own.id)).items.map(({ cells }) => cells[0]);
+    expect(names).not.toContain('Bo');
   });
 });
 

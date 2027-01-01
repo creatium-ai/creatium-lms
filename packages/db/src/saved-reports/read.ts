@@ -97,7 +97,7 @@ const rowOf =
 
 /** The reports this person can open, by name. */
 export async function listSavedReports(
-  db: Database,
+  db: Database | Transaction,
   reader: ReportReader,
 ): Promise<SavedReportRow[]> {
   return (await selectReports(db, reader)).map(rowOf(reader));
