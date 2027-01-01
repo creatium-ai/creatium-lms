@@ -60,6 +60,8 @@ export interface AppOptions extends LessonFileOptions {
   videoLimits?: UploadLimits;
   /** Where SCORM and cmi5 packages are kept and played from. Without it their routes answer 503. */
   scorm?: ScormContent;
+  /** The library keeps SCORM and cmi5 packages for many courses. Off unless LIBRARY_PACKAGES is true. */
+  libraryPackages?: boolean;
   /** How invites go out. Without it no mail is sent and each invite's link is answered instead. */
   invites?: Partial<InviteSetup>;
   /** The install's mailer and the key that opens its saved password. */

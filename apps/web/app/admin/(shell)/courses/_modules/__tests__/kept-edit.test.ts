@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { editOf } from '../edit';
+import { editOf, withChange } from '../edit';
 import { forgetEdit, keepEdit, KEPT_COURSES, readKeptEdit } from '../kept-edit';
 import { anItem, moduleId, theModules } from '../../../../../../test/modules';
 
@@ -51,9 +51,16 @@ describe('the unsaved changes this tab keeps', () => {
     const id = '77777777-7777-4777-8777-777777777701';
     const shown = { id, title: 'Height', createdAt: '2026-12-22T10:00:00.000Z' };
     const items = [
-      anItem(1, 'Lab', { optional: true, content: { kind: 'scorm' }, package: shown }),
+      anItem(1, 'Lab', {
+        optional: true,
+        hidden: true,
+        content: { kind: 'scorm' },
+        package: shown,
+      }),
     ];
-    const edit = editOf(theModules({ modules: [{ id: moduleId(1), title: 'One', items }] }));
+    const modules = [{ id: moduleId(1), title: 'One', hidden: true, items }];
+    const show = { do: 'hide', of: 'item', key: items[0]!.id, hidden: false } as const;
+    const edit = withChange(editOf(theModules({ modules })), show);
     keepEdit(ADMIN, course(1), edit);
     expect(readKeptEdit(ADMIN, course(1))).toEqual(edit);
   });

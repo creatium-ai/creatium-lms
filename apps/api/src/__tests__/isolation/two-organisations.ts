@@ -107,6 +107,7 @@ export async function serverWith(
 ): Promise<Server> {
   return createApp({
     pushEnabled: true,
+    libraryPackages: true,
     db,
     authenticate,
     launchKey: (await testLaunchKey()).key,

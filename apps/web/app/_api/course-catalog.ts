@@ -18,8 +18,9 @@ export function saveCatalogSetting(courseId: string, body: CatalogEdit) {
 
 const catalog = '/me/catalog';
 
-export function fetchCatalog() {
-  return callApi({ method: 'GET', path: catalog, shape: CourseCatalog });
+/** A page of the courses the signed-in person can join. */
+export function fetchCatalog(cursor?: string) {
+  return callApi({ method: 'GET', path: catalog, query: { cursor }, shape: CourseCatalog });
 }
 
 export function enrollInCourse(id: string) {

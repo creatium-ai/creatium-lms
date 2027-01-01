@@ -51,14 +51,13 @@ beforeEach(() => {
   const course = {
     id: ID,
     title: OFFER,
-    description: 'Hear what customers mean.',
     category: 'Sales',
     coverPhoto: null,
     coverVersion: null,
   };
   vi.mocked(fetchCatalog)
     .mockReset()
-    .mockResolvedValue({ ok: true, data: { available: true, courses: [course] } });
+    .mockResolvedValue({ ok: true, data: { items: [course], nextCursor: null } });
 });
 afterEach(cleanup);
 
@@ -66,19 +65,20 @@ it('lists the courses to enroll in with the person’s own, by picture and name 
   await open();
   expect(screen.getByText(OWN)).toBeTruthy();
   expect(enrollButton()).toBeTruthy();
-  expect(screen.queryByText(/Hear what|Sales/)).toBeNull();
+  expect(screen.queryByText(/Sales/)).toBeNull();
 });
 
 it('shows the picture the company uploaded, as after enrolling', async () => {
   const id = '00000000-0000-4000-8000-000000000078';
   const coverVersion = '00000000-0000-4000-8000-0000000000c1';
-  const texts = { title: OFFER, description: null, category: null, coverPhoto: null };
+  const texts = { title: OFFER, category: null, coverPhoto: null };
   vi.mocked(fetchCatalog).mockResolvedValue({
     ok: true,
-    data: { available: true, courses: [{ id, ...texts, coverVersion }] },
+    data: { items: [{ id, ...texts, coverVersion }], nextCursor: null },
   });
   await open();
   const card = enrollButton().closest('li');
+  expect(card?.querySelector('img')?.getAttribute('loading')).toBe('lazy');
   expect(card?.querySelector('img')?.getAttribute('src')).toBe(
     `/learner-api/me/courses/${id}/picture?v=${coverVersion}`,
   );
@@ -181,10 +181,21 @@ it.each([true, false])('can retry a failed catalog read with own courses: %s', a
 
 it('shows the empty page when both lists are empty', async () => {
   own([]);
-  vi.mocked(fetchCatalog).mockResolvedValue({ ok: true, data: { available: true, courses: [] } });
+  vi.mocked(fetchCatalog).mockResolvedValue({ ok: true, data: { items: [], nextCursor: null } });
   await open();
   expect(screen.getByText(empty)).toBeTruthy();
   expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('moves the focus to the first course to join once they could be read', async () => {
+  vi.mocked(fetchCatalog).mockResolvedValueOnce({
+    ok: false,
+    failure: { code: 'unreachable', status: 0, requestId: null },
+  });
+  const { rerender } = await open();
+  screen.getByRole(button, { name: 'Try again' }).focus();
+  rerender(await CoursesPage({}));
+  expect(document.activeElement).toBe(enrollButton());
 });
 
 it('asks for none where the company offers none', async () => {

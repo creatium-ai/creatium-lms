@@ -6,8 +6,9 @@ import { changeLook, changePicture, changeTheme, type BrandResult } from './chan
 export async function changeLookAction(
   input: unknown,
   expectedOther?: string,
+  seen?: unknown,
 ): Promise<BrandResult> {
-  return changeLook(input, expectedOther);
+  return changeLook(input, expectedOther, seen);
 }
 
 export async function changePictureAction(
@@ -18,6 +19,6 @@ export async function changePictureAction(
   return changePicture(kind, input, version);
 }
 
-export async function changeThemeAction(theme: unknown): Promise<BrandResult> {
-  return changeTheme(theme);
+export async function changeThemeAction(theme: unknown, seen?: unknown): Promise<BrandResult> {
+  return changeTheme(theme, seen);
 }

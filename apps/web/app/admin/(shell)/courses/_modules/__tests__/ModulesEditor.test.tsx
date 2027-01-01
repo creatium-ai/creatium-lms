@@ -92,6 +92,42 @@ it('edits the optional mark and sends false when the author switches back', asyn
   expect(savedOf(latest, marked)[0]?.items[0]?.optional).toBe(false);
 });
 
+describe('hiding', () => {
+  const LESSON = 'Why price comes up';
+  const quiet = () => document.querySelectorAll('[data-quiet]').length;
+  const icons = () => [...document.querySelectorAll('li[data-item] svg')].map((it) => it.outerHTML);
+
+  it('marks a lesson in its place, and shows it again', async () => {
+    const start = draftOf(theModules());
+    show(start);
+    const [before, drawn] = [outline(), icons()];
+    await fromMenu(C.itemActions(LESSON), C.hide);
+    expect(said()).toBe(`${LESSON} is hidden from learners.`);
+    expect(screen.getAllByText(C.hidden)).toHaveLength(1);
+    expect(quiet()).toBe(1);
+    expect([outline(), icons()]).toEqual([before, drawn]);
+    expect(savedOf(latest, start)[0]?.items[0]?.hidden).toBe(true);
+    expect(document.activeElement).toBe(button(C.itemActions(LESSON)));
+
+    await fromMenu(C.itemActions(LESSON), C.show);
+    expect(said()).toBe(`${LESSON} is shown to learners.`);
+    expect(screen.queryByText(C.hidden)).toBeNull();
+    expect(savedOf(latest, start)[0]?.items[0]?.hidden).toBeUndefined();
+  });
+
+  it('marks a module once, and every lesson in it is quieter', async () => {
+    const start = draftOf(theModules());
+    show(start);
+    const menu = C.moduleActions(1, start[0]!.title);
+    await fromMenu(menu, C.hide);
+    expect(screen.getAllByText(C.hidden)).toHaveLength(1);
+    expect(quiet()).toBe(1 + start[0]!.items.length);
+    expect(savedOf(latest, start)[0]?.hidden).toBe(true);
+    await fromMenu(menu, C.show);
+    expect(quiet()).toBe(0);
+  });
+});
+
 describe('the page as the server draws it, where nothing would hear a press', () => {
   const pressable = (html: string) => {
     const drawn = document.createElement('div');

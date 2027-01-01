@@ -31,7 +31,12 @@ function Main({ home }: { home: LearnerHome }): JSX.Element {
     return home.courses === null ? (
       <Unread talk={talk} />
     ) : (
-      <NoCourses coach={coach} hasFinishedAll={hasFinishedAll} hasHistory={home.hasHistory} />
+      <NoCourses
+        coach={coach}
+        hasFinishedAll={hasFinishedAll}
+        hasHistory={home.hasHistory}
+        hasOffers={home.hasOffers}
+      />
     );
   }
   const hasModules = active.modules === null || active.modules.length > 0;

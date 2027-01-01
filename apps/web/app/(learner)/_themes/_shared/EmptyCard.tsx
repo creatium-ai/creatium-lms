@@ -2,6 +2,9 @@
 
 import { ClockIcon } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
+import { ShellLink } from '../../../admin/_ui/parts';
+import { CAN_JOIN, SEE_COURSES } from '../../_courses/no-courses';
+import { MY_COURSES_PATH } from '../../_ui/routes';
 import { SECTION_ICONS } from './section-icons';
 import { useLook } from './look';
 
@@ -42,12 +45,19 @@ export function EmptyCard({ icon, title, text, level = 2, children }: EmptyCardP
   );
 }
 
-export function NoCourses(): JSX.Element {
+export function NoCourses({ hasOffers = false }: { hasOffers?: boolean }): JSX.Element {
+  const { ui } = useLook();
   return (
     <EmptyCard
       icon="courses"
       title="No courses yet"
-      text="When someone enrolls you in a course, it shows here."
-    />
+      text={hasOffers ? CAN_JOIN : 'When someone enrolls you in a course, it shows here.'}
+    >
+      {hasOffers ? (
+        <ShellLink href={MY_COURSES_PATH} className={ui.button}>
+          {SEE_COURSES}
+        </ShellLink>
+      ) : null}
+    </EmptyCard>
   );
 }

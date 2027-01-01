@@ -57,7 +57,7 @@ export function startJobs(workers: Set<JobName>, options: Options) {
 
   if (storage && media) {
     const prepare = (signal: AbortSignal) =>
-      prepareBucket(() => ensureBucket(storage), log, { signal });
+      prepareBucket(() => ensureBucket(storage, signal), log, { signal });
     const stopStorage = startStorageSweeps(prepare, () => [
       started('video-files', startVideoSweep(db, media, log)),
       started('lesson-files', startLessonFileSweep(db, media, log)),

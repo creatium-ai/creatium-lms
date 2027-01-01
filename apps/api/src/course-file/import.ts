@@ -1,4 +1,10 @@
-import { type AuditActor, checkCompanyStorage, type CourseRow, type Database } from '@open-lms/db';
+import {
+  type AuditActor,
+  checkCompanyStorage,
+  type CourseRow,
+  type Database,
+  shownIn,
+} from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type RawBody } from '../http/raw-body.js';
 import { type Log } from '../http/request-context.js';
@@ -62,7 +68,9 @@ async function fromFile(
     return { course: before, toolsLeftOut, isNew: false };
   }
   // A tool may be left out. Its lesson counts here: the course had one, and the answer names it.
-  const lessons = checked.course.modules?.flatMap((module) => module.lessons) ?? [];
+  const lessons = shownIn(
+    checked.course.modules?.map(({ hidden, lessons: items }) => ({ hidden, items })) ?? [],
+  );
   if (lessons.length > 0 && lessons.every((lesson) => lesson.optional)) {
     throw refusedFile('Keep at least one required lesson in the course.');
   }

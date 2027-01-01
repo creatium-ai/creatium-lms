@@ -1,0 +1,139 @@
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { myCourse } from '../../../../test/learning';
+import { navigation, resetNavigation } from '../../../../test/next-navigation';
+import { renderInTheme } from '../../../../test/render';
+import { fetchCourses } from '../../_client/learner-api';
+import { fetchOffers } from '../../_client/offers';
+import type { Enroll } from '../../_courses/offers';
+import { THEMES } from '../index';
+
+vi.mock(
+  'next/navigation',
+  async () => (await import('../../../../test/next-navigation')).navigationMock,
+);
+vi.mock('../../_client/learner-api', () => ({ fetchCourses: vi.fn() }));
+vi.mock('../../_client/offers', () => ({ fetchOffers: vi.fn() }));
+vi.mock('../../_client/lesson-search', () => ({
+  findLessons: async () => ({ ok: true, data: { items: [], nextCursor: null } }),
+}));
+
+const button = 'button';
+const SHOW_MORE = 'Show more courses';
+const NOT_ENROLLED = 'Not enrolled';
+const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+const course = (n: number, title: string) =>
+  myCourse({ enrolmentId: id(n + 4), course: { ...myCourse().course, id: id(n), title } });
+const offer = (n: number, title: string) => ({ id: id(n), title, cover: '/a.jpg' });
+const own = (nextCursor: string | null = null) => ({ items: [course(1, 'Ladders')], nextCursor });
+const offers = () => ({ items: [offer(3, 'Closing')], nextCursor: 'next' });
+const LAST = { ok: true, data: { items: [offer(4, 'Listening')], nextCursor: null } } as const;
+const failed = (code: 'unreachable' | 'unauthenticated') =>
+  ({ ok: false, failure: { code, status: 0, requestId: null } }) as const;
+const press = (name: string) => fireEvent.click(screen.getByRole(button, { name }));
+const more = () => screen.queryByRole(button, { name: SHOW_MORE });
+const enrollIn = (title: string) => screen.getByRole(button, { name: `Enroll in ${title}` });
+const titles = () =>
+  [...document.querySelectorAll('ul [data-course]')].map(
+    (row) => row.querySelector('h3, b')?.textContent,
+  );
+
+beforeEach(() => {
+  resetNavigation('/courses');
+  vi.mocked(fetchCourses).mockReset();
+  vi.mocked(fetchOffers).mockReset().mockResolvedValue(LAST);
+});
+afterEach(cleanup);
+
+describe.each(THEMES)('more courses to join, in $name', ({ id: theme, Courses }) => {
+  it('shows the next page of them, and moves the focus to its first', async () => {
+    renderInTheme(<Courses first={own('own')} offers={offers()} />);
+    press(NOT_ENROLLED);
+    press(SHOW_MORE);
+    await screen.findByText('Listening');
+    expect(fetchOffers).toHaveBeenCalledExactlyOnceWith('next');
+    expect(fetchCourses).not.toHaveBeenCalled();
+    expect(titles()).toEqual(['Closing', 'Listening']);
+    await waitFor(() => {
+      const focused = document.activeElement?.closest('[data-course]');
+      expect(focused?.getAttribute('data-course')).toBe(id(4));
+    });
+    expect(screen.getByText('More courses you can join are shown.')).toBeTruthy();
+    expect(more()).toBeNull();
+  });
+
+  it('can try again, and lets the server say what is wrong with an account', async () => {
+    vi.mocked(fetchOffers)
+      .mockResolvedValueOnce(failed('unreachable'))
+      .mockResolvedValueOnce(failed('unauthenticated'));
+    renderInTheme(<Courses first={own()} offers={offers()} />);
+    press(NOT_ENROLLED);
+    press(SHOW_MORE);
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    fireEvent.click(screen.getByRole(button, { name: /try again|show more/i }));
+    await waitFor(() => expect(navigation.refresh).toHaveBeenCalledOnce());
+  });
+
+  it('keeps a course joined from a later page when the browser comes back', async () => {
+    const [first, list] = [own(), offers()];
+    const page = <Courses first={first} offers={list} enroll={async () => 'enrolled'} />;
+    renderInTheme(page);
+    press(NOT_ENROLLED);
+    press(SHOW_MORE);
+    await screen.findByText('Listening');
+    fireEvent.click(enrollIn('Listening'));
+    await screen.findByRole('link', { name: /Listening/ });
+    cleanup();
+    renderInTheme(page);
+    expect(screen.getByRole('link', { name: /Listening/ })).toBeTruthy();
+  });
+
+  it('forgets an old refusal once the page has a new list', async () => {
+    const enroll = vi
+      .fn<Enroll>()
+      .mockResolvedValueOnce('failed')
+      .mockResolvedValueOnce('unavailable')
+      .mockResolvedValueOnce('enrolled');
+    const items = [offer(3, 'Closing'), offer(4, 'Listening'), offer(5, 'Planning')];
+    const page = () => (
+      <Courses first={own()} offers={{ items, nextCursor: null }} enroll={enroll} />
+    );
+    const { rerender } = renderInTheme(page());
+    press(NOT_ENROLLED);
+    fireEvent.click(enrollIn('Closing'));
+    await screen.findByRole('alert');
+    fireEvent.click(enrollIn('Listening'));
+    await screen.findByText('No longer available');
+    fireEvent.click(enrollIn('Planning'));
+    await screen.findByRole('link', { name: /Planning/ });
+    rerender(page());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('No longer available')).toBeNull();
+    expect(enrollIn('Closing')).toBeTruthy();
+    expect(enrollIn('Listening')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Planning/ })).toBeTruthy();
+  });
+
+  it.runIf(theme !== 'studio')('reads the own courses first under All', async () => {
+    const page = { items: [course(2, 'Toolbox')], nextCursor: null };
+    vi.mocked(fetchCourses).mockResolvedValue({ ok: true, data: page });
+    renderInTheme(<Courses first={own('own')} offers={offers()} />);
+    press(SHOW_MORE);
+    await screen.findByText('Toolbox');
+    expect(fetchOffers).not.toHaveBeenCalled();
+    press(SHOW_MORE);
+    await screen.findByText('Listening');
+    expect(titles()).toEqual(['Ladders', 'Toolbox', 'Closing', 'Listening']);
+    expect(more()).toBeNull();
+  });
+
+  it.runIf(theme !== 'studio')('finds a course only in what is shown so far', async () => {
+    renderInTheme(<Courses first={own()} offers={offers()} />);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'listen' } });
+    expect(titles()).toEqual([]);
+    expect(await screen.findByText(/shown so far/)).toBeTruthy();
+    press(SHOW_MORE);
+    await screen.findByText('Listening');
+    expect(titles()).toEqual(['Listening']);
+  });
+});
