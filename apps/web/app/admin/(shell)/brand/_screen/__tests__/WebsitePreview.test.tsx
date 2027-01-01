@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import { useIsOnLight } from '../../../../../_brand/logo-ground';
+import { STANDARD_LOOK } from '../../../../../_brand/palette';
 import { changeLookAction, changePictureAction } from '../actions';
 import { BrandScreen } from '../BrandScreen';
 import { COPY } from '../copy';
@@ -60,6 +61,11 @@ beforeEach(() => {
   });
   vi.mocked(shrinkFor).mockResolvedValue(saved);
   vi.mocked(changePictureAction).mockResolvedValue({ kind: 'done', brand: current });
+  // Colors picked by hand save themselves.
+  vi.mocked(changeLookAction).mockImplementation(async (colors) => ({
+    kind: 'done',
+    brand: { ...current, look: { ...STANDARD_LOOK, ...(colors as object) } },
+  }));
 });
 afterEach(cleanup);
 
@@ -122,15 +128,21 @@ describe('a website on the Brand page', () => {
     await userEvent.click(radio('#DD8034'));
     expect(screen.getByDisplayValue('#DD8034')).toBeTruthy();
     await userEvent.keyboard('{Escape}');
+    expect(radio('From your website').checked).toBe(true);
+    // A suggestion waits to be looked at. What a person picks saves itself.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 800)));
+    expect(changeLookAction).not.toHaveBeenCalled();
     await userEvent.click(radio('Green and mustard'));
     expect(radio('Green and mustard').checked).toBe(true);
+    await screen.findByText(COPY.saved, {}, { timeout: 3000 });
+    expect(changeLookAction).toHaveBeenCalledOnce();
     expect(changePictureAction).not.toHaveBeenCalled();
-    expect(changeLookAction).not.toHaveBeenCalled();
     await click('Change website');
     expect(document.activeElement).toBe(screen.getByDisplayValue('sample.example'));
     await click(COPY.undo);
     expect(logo()).toBe('/original.svg');
-    expect(radio('Teal and gold').checked).toBe(true);
+    // It is live already, and has an Undo of its own.
+    expect(radio('Green and mustard').checked).toBe(true);
     expect(screen.getByPlaceholderText<HTMLInputElement>('yourcompany.com').value).toBe('');
   });
   it('offers dots without changing the color when the site has no main color', async () => {
@@ -149,9 +161,7 @@ describe('a website on the Brand page', () => {
     await start();
     await screen.findByText('Choose a color');
     expect(radio('Teal and gold').checked).toBe(true);
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: COPY.publish }).disabled).toBe(
-      true,
-    );
+    expect(screen.queryByRole('button', { name: COPY.publish })).toBeNull();
     await click('Change website');
     vi.mocked(suggestPictures).mockResolvedValue(logos);
     await start();
@@ -265,10 +275,11 @@ describe('a website on the Brand page', () => {
     await act(async () => finish());
     expect(shrinkFor).not.toHaveBeenCalled();
     await start();
-    await userEvent.click(radio('Plum and coral'));
+    const file = new File(['x'], 'home.png', { type: 'image/png' });
+    await userEvent.upload(screen.getByLabelText('Change Background', { selector: 'input' }), file);
     await click(COPY.undo);
     await act(async () => finish());
-    expect(shrinkFor).not.toHaveBeenCalled();
+    expect(shrinkFor).toHaveBeenCalledExactlyOnceWith('background', file);
     expect(radio('Teal and gold').checked).toBe(true);
   });
   it('uses the selected destination only on confirmation, then permits publishing during lookup', async () => {
@@ -344,7 +355,7 @@ it('does not apply a logo decoded after the address changes', async () => {
   });
   await act(async () => finish());
   expect(logo()).toBe('/original.svg');
-  expect(screen.getByRole<HTMLButtonElement>('button', { name: COPY.publish }).disabled).toBe(true);
+  expect(screen.queryByRole('button', { name: COPY.publish })).toBeNull();
 });
 it('allows uploading a local file from the picker without applying a website photo', async () => {
   await show();
@@ -406,8 +417,7 @@ it('keeps the icon version from lookup when a color save reveals another icon', 
   await start();
   await waitFor(() => expect(shrinkFor).toHaveBeenCalledWith('icon', expect.any(File)));
   await userEvent.click(radio('Navy and orange'));
-  await click(COPY.publish);
-  await screen.findByText(COPY.published);
+  await screen.findByText(COPY.saved, {}, { timeout: 3000 });
   await act(async () => logoRead.resolve(saved));
   await screen.findByText('Logo and tab icon added');
   await click(COPY.publish);
@@ -429,7 +439,7 @@ it('stages nothing when a website icon cannot be decoded', async () => {
   expect(screen.getByRole('button', { name: 'Main color, #10515A' })).toBeTruthy();
   await click('Change website');
   expect(radio('Teal and gold').checked).toBe(true);
-  expect(screen.getByRole<HTMLButtonElement>('button', { name: COPY.publish }).disabled).toBe(true);
+  expect(screen.queryByRole('button', { name: COPY.publish })).toBeNull();
 });
 
 it('names only the website changes still in the draft', async () => {
@@ -474,7 +484,7 @@ it('discards the decoded icon and color if the address changes while the logo is
   );
   expect(logo()).toBe('/original.svg');
   expect(radio('Teal and gold').checked).toBe(true);
-  expect(screen.getByRole<HTMLButtonElement>('button', { name: COPY.publish }).disabled).toBe(true);
+  expect(screen.queryByRole('button', { name: COPY.publish })).toBeNull();
 });
 
 it('keeps a pending manual upload when a website suggestion is canceled', async () => {
@@ -520,7 +530,7 @@ it('discards an icon still being decoded when the search is canceled', async () 
     '/maker-icon.svg',
   );
   expect(screen.queryByText('Tab icon added')).toBeNull();
-  expect(screen.getByRole<HTMLButtonElement>('button', { name: COPY.publish }).disabled).toBe(true);
+  expect(screen.queryByRole('button', { name: COPY.publish })).toBeNull();
 });
 
 it('keeps a manually chosen tab icon while the website is being read', async () => {
@@ -557,7 +567,9 @@ it('keeps explicit gold after Done when the website supplies Main later', async 
     brand: { ...current, look: pair },
   });
   await click(COPY.publish);
-  expect(changeLookAction).toHaveBeenCalledExactlyOnceWith(pair);
+  // On a slow machine the second color saved itself before the website answered.
+  const sent = vi.mocked(changeLookAction).mock.calls.map(([colors]) => colors);
+  expect(Object.assign({}, ...sent)).toEqual(pair);
 });
 
 it('keeps a second color picked while reading and still offers the original website pair', async () => {

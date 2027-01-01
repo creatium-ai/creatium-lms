@@ -91,6 +91,8 @@ export const Waiting = styled('span')(({ theme }) => ({
 export const Actions = styled('div')(({ theme }) => ({
   display: 'flex',
   gap: theme.maker.corner.controlMd,
+  // Also while no button is in it, so nothing moves when they come.
+  minHeight: theme.maker.controlHeight.input,
   '@media (max-width: 700px)': { gridArea: '1 / 2' },
   '@media (max-width: 359.95px)': {
     gap: 0,

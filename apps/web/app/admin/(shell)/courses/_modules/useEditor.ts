@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { Choice } from './_add/choices';
+import type { Asking } from './asking';
 import {
   homeOf,
   isModuleFull,
@@ -14,6 +14,7 @@ import {
 import {
   calledIn,
   emptyModule,
+  isPackage,
   needsUpload,
   nextKey,
   type Draft,
@@ -25,15 +26,6 @@ import { LIMIT_COPY, SAID } from './editor-copy';
 import type { Written } from '../_write/useWriting';
 import { pageItem } from './page-item';
 import { REASON, useFocusAfter } from './useFocusAfter';
-
-/** What is being asked, in a dialog over the list. */
-export type Asking =
-  /** `as`: what is added, where the page asked that already. */
-  | { kind: 'add'; moduleKey: string; as?: Choice }
-  /** `key`: of the page to go on with, or the one a new page gets. */
-  | { kind: 'write'; moduleKey: string; key: string }
-  | { kind: 'change' | 'move' | 'remove_item' | 'replace'; key: string }
-  | { kind: 'remove_module' | 'module_settings'; key: string };
 
 const menuOf = (key: string): string => `[data-menu="${key}"] button`;
 const fieldOf = (key: string): string => `[data-name="${key}"]`;
@@ -130,9 +122,9 @@ function itemActions({ draft, apply, act, tell, ask, close }: Desk) {
       close();
     },
     removeItem,
-    /** Asks first for what was uploaded, as its file goes with it, and for what people have opened. */
+    /** Confirms uploads, saved packages, and lessons that learners opened. */
     startRemoveItem: (item: DraftItem) =>
-      needsUpload(item) || item.started
+      needsUpload(item) || (isPackage(item.content) && item.id !== null) || item.started
         ? ask({ kind: 'remove_item', key: item.key })
         : removeItem(item),
   };

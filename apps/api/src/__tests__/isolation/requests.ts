@@ -862,6 +862,28 @@ const requests: Record<string, With | With[]> = {
   ),
   'PUT /admin/notifications/groups/:id': at(savedNotice, () => ({ name: 'East' })),
   'DELETE /admin/notifications/groups/:id': at(savedNotice),
+  'POST /admin/notifications/reach': [
+    at(
+      () => notifications + '/reach',
+      (a) => ({ audience: { kind: 'everyone' }, courseId: a.course }),
+    ),
+    at(
+      () => notifications + '/reach',
+      (a) => ({ audience: { kind: 'team', id: a.unit }, courseId: a.course }),
+    ),
+    at(
+      () => notifications + '/reach',
+      (a) => ({ audience: { kind: 'course', id: a.course }, courseId: a.course }),
+    ),
+    at(
+      () => notifications + '/reach',
+      (a) => ({ audience: { kind: 'group', id: a.noticeGroup }, courseId: a.course }),
+    ),
+    at(
+      () => notifications + '/reach',
+      (a) => ({ audience: { kind: 'people', ids: [a.lead] }, courseId: a.course }),
+    ),
+  ],
   'GET /admin/notifications/:id/result': at(
     (a) => notifications + '/' + a.notification + '/result',
   ),

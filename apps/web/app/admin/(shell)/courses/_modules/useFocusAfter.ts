@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import type { Draft } from './draft';
-import type { Asking } from './useEditor';
+import type { Asking } from './asking';
 
 /** Where the page says why a save did not work. It is over the list, often out of sight. */
 export const REASON = '[role="alert"][tabindex="-1"]';

@@ -1,12 +1,11 @@
 'use client';
 
-import { AlertIcon, EmptyState, Notice, PageHeader, SectionCard } from '@open-lms/maker-ui';
+import { AlertIcon, EmptyState, PageHeader, SectionCard } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
 import type { Course } from '../../../../_api/course-shape';
 import { ActionLink, Card, PageStack } from '../../../_ui/parts';
 import { AssignedSection } from '../_assigned/AssignedSection';
 import type { AssignedView } from '../_assigned/load';
-import { notDownloaded } from '../_copy/course-file';
 import { MISSING_COPY } from '../_copy/courses';
 import { DELETE_COPY } from '../_copy/delete';
 import { FeedbackSection } from '../_feedback/FeedbackSection';
@@ -19,11 +18,12 @@ import { COURSES_PATH } from '../_list/list-state';
 import type { MayReadView } from '../_mayread/load';
 import { MayReadSection } from '../_mayread/MayReadSection';
 import type { ModulesView } from '../_modules/load';
+import type { RemovedView } from '../_removed/load';
 import type { ToolChoicesView } from '../_tool/load';
 import type { Abilities } from './abilities';
 import type { ConnectOffer } from '../../../../_mcp/offer';
 import { CourseHero } from './CourseHero';
-import { CourseNotices, Trail } from './CourseNotices';
+import { CourseNotices, RefusedFile, Trail, type CourseNoticesProps } from './CourseNotices';
 import { CoursePanel } from './CoursePanel';
 import { CourseTabs, type CourseTab } from './CourseTabs';
 import { DetailsPanel, type DetailsPanelProps } from './DetailsPanel';
@@ -87,17 +87,10 @@ export interface CourseScreenProps extends Pick<DetailsPanelProps, 'catalog'> {
   refusedFile?: string | null;
   /** Those that can change the course. Null or left out where there are none. */
   assistants?: ConnectOffer | null;
+  /** The lessons that were taken out of it and can come back. */
+  removed?: RemovedView | null;
   /** The company's own address, for the link that is copied. */
   address?: string | null;
-}
-
-/** The browser asked for a file and got this page. */
-function RefusedFile({ code }: { code: string | null }): JSX.Element | null {
-  return code === null ? null : (
-    <div role="alert">
-      <Notice tone="warning">{notDownloaded(code)}</Notice>
-    </div>
-  );
 }
 
 type OneCourseProps = CourseScreenProps & {
@@ -162,6 +155,22 @@ function Details(props: OneCourseProps & Pick<DetailsPanelProps, 'state' | 'cont
   );
 }
 
+type CourseHeadingProps = Pick<OneCourseProps, 'mark'> &
+  CourseNoticesProps & { content: ModulesView; refusedFile: string | null };
+
+function CourseHeading(props: CourseHeadingProps): JSX.Element {
+  const { course, content, state, counts, mark, refusedFile } = props;
+  return (
+    <S.Top>
+      <Trail current={course.title} />
+      <CourseNotices course={course} state={state} counts={counts}>
+        <MarkNotice mark={mark} course={course} content={content} />
+        <RefusedFile code={refusedFile} />
+      </CourseNotices>
+    </S.Top>
+  );
+}
+
 function OneCourse(props: OneCourseProps): JSX.Element {
   const { course, content = WHOLE, counts, abilities, mark, refusedFile = null } = props;
   useMarkOnce(mark !== null || refusedFile !== null);
@@ -172,13 +181,7 @@ function OneCourse(props: OneCourseProps): JSX.Element {
   const shared = { course, state, content: knownOf(course, content) };
   return (
     <S.CoursePage>
-      <S.Top>
-        <Trail current={course.title} />
-        <CourseNotices course={course} state={state} counts={counts}>
-          <MarkNotice mark={mark} course={course} content={content} />
-          <RefusedFile code={refusedFile} />
-        </CourseNotices>
-      </S.Top>
+      <CourseHeading {...{ course, content, state, counts, mark, refusedFile }} />
       <CourseHero
         {...{ course, state, abilities, copying, refused, publishing }}
         enrolNow={mark === 'enrol'}
@@ -190,7 +193,12 @@ function OneCourse(props: OneCourseProps): JSX.Element {
         first={firstTab(props)}
         learners={peopleOf(props)}
         course={
-          <CoursePanel {...shared} objectives={course.objectives} assistants={props.assistants} />
+          <CoursePanel
+            {...shared}
+            objectives={course.objectives}
+            assistants={props.assistants}
+            removed={props.removed}
+          />
         }
         people={<People {...props} />}
         details={<Details {...props} {...shared} />}

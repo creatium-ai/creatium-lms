@@ -1,6 +1,6 @@
+import type { Asking } from './asking';
 import { itemAt, placeOf } from './changes';
 import type { Draft, DraftItem, DraftModule } from './draft';
-import type { Asking } from './useEditor';
 
 interface About {
   /** Left out once it was taken out. */

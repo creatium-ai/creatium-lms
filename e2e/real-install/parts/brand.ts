@@ -49,7 +49,9 @@ const button = (page: Page, name: string): Locator =>
 
 async function openBrand(page: Page): Promise<void> {
   await new AdminShellPage(page).openShell(PATH);
-  await expect(button(page, 'Publish')).toBeDisabled();
+  await expect(page.getByRole('heading', { level: 1, name: 'Brand' })).toBeVisible();
+  // Only there while something waits for it.
+  await expect(button(page, 'Publish')).toHaveCount(0);
 }
 
 async function publish(page: Page): Promise<void> {
