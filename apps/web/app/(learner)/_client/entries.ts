@@ -11,14 +11,20 @@ const pathOf = (attemptId: string): string => `/me/attempts/${attemptId}/entries
 
 export interface EntriesAsked {
   search: string;
+  /** Only what the people of this group added. */
+  group?: string;
   cursor?: string;
 }
 
 export function readEntries(
   attemptId: string,
-  { search, cursor }: EntriesAsked,
+  { search, group, cursor }: EntriesAsked,
 ): Promise<ClientResult<CollectionEntries>> {
-  const asked = new URLSearchParams({ ...(search && { search }), ...(cursor && { cursor }) });
+  const asked = new URLSearchParams({
+    ...(search && { search }),
+    ...(group && { group }),
+    ...(cursor && { cursor }),
+  });
   const query = asked.size > 0 ? `?${asked}` : '';
   return callLearnerApi({
     method: 'GET',

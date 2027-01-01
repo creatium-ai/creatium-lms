@@ -25,4 +25,5 @@ export {
   type EntryKind,
   type FoundEntry,
 } from './rows.js';
+export { type EntryGroups } from './seen.js';
 export { type CollectionRefusal } from './standing.js';

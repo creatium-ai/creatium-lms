@@ -22,6 +22,7 @@ export interface SavedModules {
  * one of this course's. `no_such_skill`: a selected skill is unavailable. `no_such_page`: a page
  * is not the company's. `no_such_question`: a chosen question is not in the company's bank, or a
  * category has none to ask. `shown_lesson`: it is published, and learners would see none of its lessons.
+ * `no_such_group_set`: a chosen set of groups is not one of this course.
  * `no_package`: an item was sent as a package and none was uploaded to it.
  */
 export type SaveRefusal =
@@ -38,6 +39,7 @@ export type SaveRefusal =
   | 'no_such_skill'
   | 'no_such_page'
   | 'no_such_question'
+  | 'no_such_group_set'
   | 'ordered_package_already_in_course'
   | 'no_package';
 

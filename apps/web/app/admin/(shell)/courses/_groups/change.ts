@@ -23,6 +23,7 @@ const SAID = [
   'people_gone',
   'too_many_people',
   'too_few_people',
+  'set_used',
 ] as const;
 const CHANGED = ['name', 'people', 'groupIds'];
 

@@ -1,4 +1,4 @@
-import type { EntriesSeenBy, EntryFieldType } from '@open-lms/contracts';
+import type { EntriesSeenBy, EntryFieldType, GroupMode } from '@open-lms/contracts';
 import { MAX_ENTRY_FIELDS, MAX_FIELD_LABEL, MAX_FIELD_OPTIONS } from '@open-lms/contracts';
 
 export const COLLECTION_COPY = {
@@ -20,6 +20,11 @@ export const COLLECTION_COPY = {
     'What people wrote in them is kept, and nobody sees it. Bring a field back to show it.',
   bringBack: 'Bring back',
   seenBy: 'Who sees the entries',
+  groups: 'Groups',
+  together: 'Everybody together',
+  whichSet: 'Set of groups',
+  chooseSet: 'Choose a set of groups',
+  setGone: 'This set of groups is gone, so everyone sees only their own entries.',
   approval: 'Approve entries before others see them',
   /** For an author, who does not see what people write. */
   approvedBy: 'An admin approves them.',
@@ -40,6 +45,26 @@ export const SEEN_LABEL: Readonly<Record<EntriesSeenBy, string>> = {
   everyone: 'Everyone in the course',
   authors: 'Only admins and who wrote it',
 };
+
+export const GROUP_LABEL: Readonly<Record<GroupMode, string>> = {
+  apart: 'Each group by itself',
+  visible: "Groups can look at each other's",
+};
+
+/** What a choice does, in the words of who fills it in. */
+export const GROUP_MEANS: Readonly<Record<GroupMode, string>> = {
+  apart: 'People see only what their own group adds.',
+  visible: 'People add for their own group and can read the others.',
+};
+
+export function withoutGroupText(count: number): string {
+  if (count === 0) {
+    return 'Everyone in the course has a group.';
+  }
+  return count === 1
+    ? '1 person has no group and sees only their own entries.'
+    : `${count} people have no group. Each sees only their own entries.`;
+}
 
 export const COLLECTION_ERRORS = {
   title: 'Give a title of up to 200 characters.',

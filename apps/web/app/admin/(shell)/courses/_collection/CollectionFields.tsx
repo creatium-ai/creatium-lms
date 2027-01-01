@@ -12,6 +12,7 @@ import { Lines } from '../_form/styles';
 import { useAnswersEntries } from './AnswersEntries';
 import { COLLECTION_COPY as C, neededText, SEEN_LABEL } from './collection-copy';
 import { FormFields } from './FormFields';
+import { GroupFields } from './GroupFields';
 import * as S from './styles';
 import { collectionField, type CollectionForm } from './useCollection';
 
@@ -32,6 +33,7 @@ function Settings({ form: { values, set } }: { form: CollectionForm }): JSX.Elem
         value={values.seenBy}
         onChange={(value) => set({ seenBy: EntriesSeenBy.parse(value) })}
       />
+      <GroupFields values={values} set={set} />
       <Switch
         label={C.approval}
         description={values.approval && !answers ? C.approvedBy : undefined}

@@ -13,6 +13,7 @@ import {
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { contentChecks, linkShownColumns, namedByItem } from './content-checks.js';
+import { groupChecks, groupColumns } from './lesson-groups.js';
 import { fitsQuestions, questionSetColumn } from './question-set.js';
 import { httpAddress } from './course-rules.js';
 import { COMPLETION_RULES, courses, videos } from './courses.js';
@@ -129,8 +130,9 @@ const playedFile = (t: Record<'videoId' | 'kind' | 'organisationId', AnyPgColumn
   check('course_items_video_fits_kind', sql`${t.videoId} is null or ${t.kind} = 'video'`),
 ];
 
-/** A form is an object, and no other kind of item has one. */
-const formOfCollection = (t: Record<'collection' | 'kind', AnyPgColumn>) => [
+/** What its author fills in here: questions, or a form, which is an object. No other kind has one. */
+const filledIn = (t: Record<'collection' | 'questionSet' | 'kind', AnyPgColumn>) => [
+  fitsQuestions(t),
   check(
     'course_items_collection_fits_kind',
     sql`(${t.collection} is not null) = (${t.kind} = 'collection')`,
@@ -139,6 +141,14 @@ const formOfCollection = (t: Record<'collection' | 'kind', AnyPgColumn>) => [
     'course_items_collection_is_a_form',
     sql`jsonb_typeof(${t.collection}::jsonb -> 'fields') = 'array'`,
   ),
+];
+
+/** A removed item is in no module, and is found to be cleared away later. */
+const removedOnes = (t: Record<'removedAt' | 'moduleId', AnyPgColumn>) => [
+  index('course_items_removed')
+    .on(t.removedAt)
+    .where(sql`${t.removedAt} is not null`),
+  check('course_items_removed_leaves', sql`(${t.removedAt} is null) = (${t.moduleId} is not null)`),
 ];
 
 /**
@@ -183,6 +193,7 @@ export const courseItems = pgTable(
     questionSet: questionSetColumn(),
     /** Only a collection has one: its form and settings, as JSON the API wrote. */
     collection: text('collection'),
+    ...groupColumns(),
     ...linkShownColumns(),
     /** Where its content was copied from. A later change there does not reach this item. */
     libraryItemId: uuid('library_item_id'),
@@ -214,13 +225,7 @@ export const courseItems = pgTable(
       'course_items_kind_known',
       sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti', 'session', 'questions', 'collection')`,
     ),
-    index('course_items_removed')
-      .on(t.removedAt)
-      .where(sql`${t.removedAt} is not null`),
-    check(
-      'course_items_removed_leaves',
-      sql`(${t.removedAt} is null) = (${t.moduleId} is not null)`,
-    ),
+    ...removedOnes(t),
     check(
       'course_items_position_in_range',
       sql`${t.position} between 0 and ${lastPlace(MAX_MODULE_ITEMS)}`,
@@ -231,7 +236,7 @@ export const courseItems = pgTable(
     ...openingChecks('course_items', t),
     ...namedByItem('course_items', t),
     ...contentChecks('course_items', t),
-    fitsQuestions(t),
-    ...formOfCollection(t),
+    ...filledIn(t),
+    ...groupChecks(t),
   ],
 );

@@ -156,6 +156,9 @@ An older API does not know collections as lessons either. It cannot show the mod
 one. **Don't add a collection to a course until no older API is running**, and don't go back to an older
 release once a course has one.
 
+An older API does not know that the groups of a course can do a lesson each by itself. It shows everyone
+what all groups added. **Choose no groups for a lesson until no older API is running.**
+
 For the release that adds lesson file upload retries, apply the database migration, roll out the new
 API, and drain the old API instances before deploying the new web app. A lost upload response can be
 retried without creating another file only if both requests reach an API that understands the upload

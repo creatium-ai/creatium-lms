@@ -208,7 +208,7 @@ export const itemOf = (was: DraftItem | null, typed: Typed, key: string): DraftI
 /** An item as it is sent. What it opens is left out when it did not change, or was uploaded. */
 function savedItem(item: DraftItem, was: DraftItem | undefined): SavedItem {
   const isNewFile = item.id === null && isUploadedVideo(item.content);
-  const content = isNewFile ? undefined : sentContent(item.content);
+  const content = isNewFile ? undefined : sentContent(item.content, was?.content);
   const saved = {
     ...(item.id === null ? {} : { id: item.id }),
     title: item.title,

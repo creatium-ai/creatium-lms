@@ -1,7 +1,7 @@
 import { type Selection, selected } from '../../assessment-skills.js';
 import * as schema from '../../schema.js';
 import { type Opening } from '../items/opening.js';
-import { type QuestionSet } from '../../schema.js';
+import { type GroupModeName, type QuestionSet } from '../../schema.js';
 import { shownIn } from '../items/shown.js';
 import {
   linkColumns,
@@ -17,9 +17,16 @@ export type CourseModuleRow = typeof schema.courseModules.$inferSelect;
 export type CourseItemRow = typeof schema.courseItems.$inferSelect;
 export type CourseItemKindName = CourseItemRow['kind'];
 
+/** How groups do the lesson. In what was sent, left out means that it stays as it is. */
+export interface ItemGroups {
+  groupMode?: GroupModeName | null;
+  groupSetId?: string | null;
+}
+
 /** What an item plays. */
 export type ItemContentValues = Omit<PlacedContent, 'kind'> &
   LinkShown &
+  ItemGroups &
   Selection & {
     kind: CourseItemKindName;
     /** A page has one, and a SCORM package can: what is written around it. */
@@ -50,6 +57,8 @@ export function itemColumns({
   videoId = null,
   questionSet = null,
   collection = null,
+  groupMode = null,
+  groupSetId = null,
   ...content
 }: ItemContentValues) {
   const skillIds = selected({ kind, ...content });
@@ -62,6 +71,8 @@ export function itemColumns({
     videoId,
     questionSet,
     collection,
+    groupMode,
+    groupSetId,
     ...(skillIds.length > 0 && { skillIds }),
   };
 }
@@ -136,7 +147,7 @@ export function closedItem(
 }
 
 /** What an author sets on an item. */
-export interface ItemValues extends Selection, Partial<Opening> {
+export interface ItemValues extends Selection, ItemGroups, Partial<Opening> {
   optional?: boolean;
   hidden?: boolean;
   kind: CourseItemKindName;

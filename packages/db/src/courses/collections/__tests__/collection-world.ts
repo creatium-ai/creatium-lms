@@ -6,7 +6,7 @@ import { collectionItem, ENTRY_FIELDS } from '../../../__tests__/module-seeds.js
 import { type TestDb } from '../../../__tests__/test-db.js';
 import * as schema from '../../../schema.js';
 import { launchItem } from '../../items/launch.js';
-import { saveCourseModules } from '../../modules/index.js';
+import { type ItemGroups, saveCourseModules } from '../../modules/index.js';
 import {
   addEntry,
   approveEntry,
@@ -55,7 +55,8 @@ export async function joined(db: TestDb, { courseId, items }: InModules, userId:
     change: (entry: { id: string; updatedAt: Date }, word: string) =>
       changeEntry(db, { ...mine, entryId: entry.id, was: entry.updatedAt, check: says(word) }),
     remove: (entryId: string) => removeMyEntry(db, { ...mine, entryId }),
-    list: (page: { search?: string } = {}) => listMyEntries(db, mine, { ...PAGE, ...page }),
+    list: (page: { search?: string; groupId?: string } = {}) =>
+      listMyEntries(db, mine, { ...PAGE, ...page }),
     /** The words on the page this person gets. */
     words: async (search?: string) => {
       const result = await listMyEntries(db, mine, { ...PAGE, search });
@@ -82,11 +83,13 @@ export async function seedCollection(
       .set({ collection: collectionItem(form).collection })
       .where(eq(schema.courseItems.id, who.items[0]));
   /** Saves the form as its author does, with the whole course. */
-  const save = async (form: Partial<CollectionForm>) => {
+  const save = async (form: Partial<CollectionForm>, groups: ItemGroups = {}) => {
     const isIt = eq(schema.courses.id, courseId);
     const [{ modulesRevision }] = await db.select().from(schema.courses).where(isIt);
     const { title, ...content } = collectionItem(form);
-    const items = [{ id: who.items[0], title, description: null, content }];
+    const items = [
+      { id: who.items[0], title, description: null, content: { ...content, ...groups } },
+    ];
     return saveCourseModules(db, actor, {
       courseId,
       revision: modulesRevision,

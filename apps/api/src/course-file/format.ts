@@ -121,7 +121,8 @@ const ItemContent = z.discriminatedUnion(
     Tool,
     Session,
     QuestionsInFile,
-    CollectionInput,
+    // Groups are of the people of one course, so a file does not name them.
+    CollectionInput.omit({ groups: true }),
   ],
   { error: 'A module has no lessons of this kind' },
 );

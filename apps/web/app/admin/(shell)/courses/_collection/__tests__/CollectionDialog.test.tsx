@@ -1,11 +1,17 @@
-import { MAX_ENTRY_FIELDS } from '@open-lms/contracts';
+import { MAX_ENTRY_FIELDS, type GroupSetChoice, type ShownLessonGroups } from '@open-lms/contracts';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import type { DraftItem } from '../../_modules/draft';
 import { AnswersEntries } from '../AnswersEntries';
-import { COLLECTION_COPY as C, COLLECTION_ERRORS } from '../collection-copy';
+import {
+  COLLECTION_COPY as C,
+  COLLECTION_ERRORS,
+  GROUP_LABEL,
+  withoutGroupText,
+} from '../collection-copy';
 import { CollectionDialog } from '../CollectionDialog';
+import { GroupSets } from '../GroupSets';
 
 const id = (last: number): string => `6e6e6e6e-0000-4000-8000-${String(last).padStart(12, '0')}`;
 const lesson = (count: number): DraftItem => ({
@@ -28,17 +34,19 @@ const lesson = (count: number): DraftItem => ({
   },
 });
 
-function open(item: DraftItem, answers = true) {
+function open(item: DraftItem, answers = true, sets: GroupSetChoice[] = []) {
   const onSave = vi.fn();
   renderInTheme(
     <AnswersEntries value={answers}>
-      <CollectionDialog
-        module={{ key: 'm1', id: null, title: 'Plants', items: [item] }}
-        item={item}
-        onSave={onSave}
-        onClose={vi.fn()}
-        returnFocus={{ current: null }}
-      />
+      <GroupSets value={sets}>
+        <CollectionDialog
+          module={{ key: 'm1', id: null, title: 'Plants', items: [item] }}
+          item={item}
+          onSave={onSave}
+          onClose={vi.fn()}
+          returnFocus={{ current: null }}
+        />
+      </GroupSets>
     </AnswersEntries>,
   );
   return onSave;
@@ -50,6 +58,59 @@ const submit = () => {
 };
 
 afterEach(cleanup);
+
+const SETS = [
+  { id: id(50), name: 'Classes', withoutGroup: 3 },
+  { id: id(51), name: 'Sites', withoutGroup: 0 },
+];
+const inGroups = (groups: ShownLessonGroups): DraftItem => {
+  const item = lesson(1);
+  return { ...item, content: { ...item.content, groups } as DraftItem['content'] };
+};
+const choose = (label: string, option: string) => {
+  fireEvent.click(screen.getByRole('combobox', { name: label }));
+  fireEvent.click(screen.getByRole('option', { name: option }));
+};
+const contentOf = (onSave: ReturnType<typeof open>) => {
+  submit();
+  return onSave.mock.calls[0]?.[0].content;
+};
+
+describe('the groups of a collection', () => {
+  it('are asked about only where the course has a set of them', () => {
+    open(lesson(1));
+    expect(screen.queryByRole('combobox', { name: C.groups })).toBeNull();
+    cleanup();
+    open(lesson(1), true, SETS);
+    expect(screen.getByRole('combobox', { name: C.groups }).textContent).toContain(C.together);
+    expect(screen.queryByRole('combobox', { name: C.whichSet })).toBeNull();
+  });
+
+  it('can each do it alone, and it says how many people have none', () => {
+    const onSave = open(lesson(1), true, SETS);
+    choose(C.groups, GROUP_LABEL.apart);
+    expect(screen.getByText(withoutGroupText(3))).toBeTruthy();
+    choose(C.whichSet, 'Sites');
+    expect(screen.getByText(withoutGroupText(0))).toBeTruthy();
+    expect(contentOf(onSave)).toMatchObject({ groups: { mode: 'apart', setId: id(51) } });
+  });
+
+  it('can be taken back, so everybody does it together', () => {
+    const onSave = open(inGroups({ mode: 'visible', setId: id(50) }), true, SETS);
+    choose(C.groups, C.together);
+    expect(contentOf(onSave)).not.toHaveProperty('groups');
+  });
+
+  it('stay as they are where the sets could not be read, or the set is gone', () => {
+    const kept = { mode: 'apart', setId: id(50) } as const;
+    expect(contentOf(open(inGroups(kept)))).toMatchObject({ groups: kept });
+    cleanup();
+    const gone = { mode: 'apart', setId: null } as const;
+    const onSave = open(inGroups(gone));
+    expect(screen.getByText(C.setGone)).toBeTruthy();
+    expect(contentOf(onSave)).toMatchObject({ groups: gone });
+  });
+});
 
 describe('changing a collection', () => {
   it('tells an author who approves the entries, once they have to be', () => {

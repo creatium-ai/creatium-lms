@@ -241,6 +241,39 @@ describe('a collection for a learner', () => {
     expect(screen.getByText('Two')).toBeTruthy();
   });
 
+  const NORTH = { id: crypto.randomUUID(), name: 'North', mine: true as const };
+  const SOUTH = { id: crypto.randomUUID(), name: 'South' };
+
+  it.each([
+    ['apart', [NORTH], 'You add for North. No other group sees it.'],
+    ['visible', [NORTH, SOUTH], 'You add for North. The other groups can read it.'],
+    ['visible', [], C.noGroup],
+  ] as const)('says for which group somebody adds: %s', async (mode, items, words) => {
+    vi.mocked(readEntries).mockResolvedValue(list([], { groups: { mode, items: [...items] } }));
+    await show();
+    expect(screen.getByText(words)).toBeTruthy();
+    expect(screen.queryAllByRole('combobox', { name: C.group })).toHaveLength(
+      items.length > 1 ? 1 : 0,
+    );
+  });
+
+  it('shows the entries of one group, and of all again when that group is gone', async () => {
+    const both = { mode: 'visible' as const, items: [NORTH, SOUTH] };
+    vi.mocked(readEntries).mockResolvedValue(list([entry('One')], { groups: both }));
+    await show();
+    await act(async () => void fireEvent.click(screen.getByRole('combobox', { name: C.group })));
+    vi.mocked(readEntries)
+      .mockResolvedValueOnce(list([], { groups: { mode: 'apart', items: [NORTH] } }))
+      .mockResolvedValueOnce(list([entry('Two')]));
+    await act(async () => void fireEvent.click(screen.getByRole('option', { name: 'South' })));
+    const asked = vi.mocked(readEntries).mock.calls.slice(-2);
+    expect(asked.map(([, what]) => what)).toEqual([
+      { search: '', group: SOUTH.id },
+      { search: '' },
+    ]);
+    expect(screen.getByText('Two')).toBeTruthy();
+  });
+
   it.each([
     [{ seenBy: 'authors' }, C.onlyAuthors],
     [{ approval: true }, C.approved],

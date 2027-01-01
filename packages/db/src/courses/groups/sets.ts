@@ -1,7 +1,7 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { type AuditActor, recordAudit } from '../../audit.js';
 import { movedSince } from '../../moved-since.js';
-import { courseGroups, courseGroupSetGroups, courseGroupSets } from '../../schema.js';
+import { courseGroups, courseGroupSetGroups, courseGroupSets, courseItems } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { changeGroups, type HeldCourse, requireRoom } from './hold.js';
 import { CourseGroupsRefused } from './refused.js';
@@ -122,6 +122,18 @@ export const changeCourseGroupSet = (
     });
   });
 
+/** A lesson for groups would be for nobody's without its set. One that was removed does not count. */
+async function requireUnused({ tx }: HeldCourse, { courseId, setId }: SetPlace): Promise<void> {
+  const usedBy = and(
+    eq(courseItems.courseId, courseId),
+    eq(courseItems.groupSetId, setId),
+    isNull(courseItems.removedAt),
+  );
+  if ((await tx.$count(courseItems, usedBy)) > 0) {
+    throw new CourseGroupsRefused('set_used');
+  }
+}
+
 /** Deletes the name over the groups. The groups and their people stay. */
 export const deleteCourseGroupSet = (
   db: Database,
@@ -130,6 +142,7 @@ export const deleteCourseGroupSet = (
 ): Promise<void> =>
   changeGroups(db, actor, place.courseId, async (held) => {
     const { name, groupIds } = await setNow(held, place);
+    await requireUnused(held, place);
     await held.tx.delete(courseGroupSets).where(thisSet(place));
     await recordAudit(held.tx, actor, {
       action: 'course.group_set_deleted',

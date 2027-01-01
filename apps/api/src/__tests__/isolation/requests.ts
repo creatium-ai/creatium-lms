@@ -636,6 +636,7 @@ const requests: Record<string, With | With[]> = {
       ],
     }),
   ),
+  'GET /courses/:courseId/group-sets': at((a) => `/courses/${a.course}/group-sets`),
   'POST /courses/:courseId/group-sets': at(
     (a) => `/courses/${a.course}/group-sets`,
     (a) => ({ name: 'Classes', groupIds: [a.courseGroup, a.otherCourseGroup] }),

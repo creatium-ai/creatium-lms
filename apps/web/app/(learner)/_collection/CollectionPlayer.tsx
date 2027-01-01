@@ -1,6 +1,11 @@
 'use client';
 
-import type { CollectionContent, CollectionEntry, LaunchResponse } from '@open-lms/contracts';
+import type {
+  CollectionContent,
+  CollectionEntries,
+  CollectionEntry,
+  LaunchResponse,
+} from '@open-lms/contracts';
 import { Button, ConfirmDialog, Notice } from '@open-lms/maker-ui';
 import { useEffect, useRef, useState, type JSX, type RefObject } from 'react';
 import { VisuallyHidden } from '../../admin/_ui/parts';
@@ -37,18 +42,18 @@ function useBack(open: Open, said: string | null): RefObject<HTMLButtonElement |
 
 interface BeginProps {
   form: CollectionContent;
-  counted: number | undefined;
+  list: CollectionEntries | null;
   isDone: boolean;
   start: RefObject<HTMLButtonElement | null>;
   onAdd: () => void;
 }
 
-function Begin({ form, counted, isDone, start, onAdd }: BeginProps): JSX.Element {
-  const readers = readersText(form);
+function Begin({ form, list, isDone, start, onAdd }: BeginProps): JSX.Element {
+  const readers = readersText(form, list?.groups);
   return (
     <S.Start>
-      {counted === undefined ? null : (
-        <S.Line>{progressText(counted, form.entriesNeeded, isDone)}</S.Line>
+      {list === null ? null : (
+        <S.Line>{progressText(list.counted, form.entriesNeeded, isDone)}</S.Line>
       )}
       {readers === null ? null : <S.Quiet>{readers}</S.Quiet>}
       <Button ref={start} onClick={onAdd}>
@@ -145,7 +150,7 @@ function Collection(props: CollectionProps): JSX.Element {
       {open === null ? (
         <Begin
           form={props.form}
-          counted={entries.list?.counted}
+          list={entries.list}
           isDone={props.live.course.state === 'completed'}
           start={start}
           onAdd={() => begin(null)}

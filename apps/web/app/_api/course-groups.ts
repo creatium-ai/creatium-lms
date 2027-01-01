@@ -3,6 +3,7 @@ import {
   CourseGroupMade,
   CourseGroups,
   CoursePeople,
+  GroupSetChoices,
   SplitPreview,
   type ChangeCourseGroupBody,
   type ChangeCourseGroupSetBody,
@@ -24,6 +25,10 @@ const setAt = (courseId: string, id: string): string =>
 export const loadCourseGroups = cache((courseId: string): Promise<ApiResult<CourseGroups>> =>
   callAdminApi({ path: at(courseId, 'groups'), shape: CourseGroups }),
 );
+
+/** The sets an author can choose for a lesson. Writing lessons is enough to be told. */
+export const loadGroupSets = (courseId: string): Promise<ApiResult<GroupSetChoices>> =>
+  callAdminApi({ path: at(courseId, 'group-sets'), shape: GroupSetChoices });
 
 /** `query` is the API's own query string. */
 export const fetchCoursePeople = (

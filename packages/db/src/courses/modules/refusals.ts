@@ -1,9 +1,11 @@
+import { and, eq, inArray } from 'drizzle-orm';
 import { haveSkills } from '../../assessment-skills.js';
 import { type Transaction } from '../../audit.js';
 import { isWrittenSince } from '../../lesson-files/page-since.js';
 import { holdLessonFiles } from '../../lesson-files/read.js';
 import { holdPages } from '../../lesson-pages/hold.js';
 import { haveAllPages } from '../../lesson-pages/read.js';
+import { courseGroupSets } from '../../schema.js';
 import { type CourseRow } from '../authoring.js';
 import { shownIn } from '../items/shown.js';
 import { type HeldItems } from './fill.js';
@@ -46,6 +48,24 @@ export async function refusalOfSkills(
 ): Promise<SaveModulesResult | undefined> {
   const areThere = await haveSkills(tx, organisationId, [...items.added, ...items.changed]);
   return areThere ? undefined : { status: 'no_such_skill' };
+}
+
+/** Refuses a lesson for groups of another course, or for a set that was deleted meanwhile. */
+export async function refusalOfGroups(
+  tx: Transaction,
+  { id: courseId, organisationId }: CourseRow,
+  { plan: { items } }: Ready,
+): Promise<SaveModulesResult | undefined> {
+  const named = [...items.added, ...items.changed].flatMap(({ groupSetId }) => groupSetId ?? []);
+  const ids = [...new Set(named)];
+  const areHere = and(
+    eq(courseGroupSets.courseId, courseId),
+    eq(courseGroupSets.organisationId, organisationId),
+    inArray(courseGroupSets.id, ids),
+  );
+  return ids.length === 0 || (await tx.$count(courseGroupSets, areHere)) === ids.length
+    ? undefined
+    : { status: 'no_such_group_set' };
 }
 
 /** Refuses an item that starts to play a package and has none. */

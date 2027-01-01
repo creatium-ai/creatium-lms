@@ -26,6 +26,7 @@ export const REFUSALS: Record<SaveRefusal, () => ApiError> = {
     'Choose questions of this company, or a category that has at least one',
     'questionIds',
   ),
+  no_such_group_set: conflict('This course has no such set of groups any more', 'group_set'),
   no_such_page: () => new ApiError('not_found', 'There is no such page'),
   no_package: conflict('This item has no package, so upload one first'),
   ordered_package_already_in_course: conflict(

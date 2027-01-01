@@ -7,7 +7,8 @@ export const GROUPS_COPY = {
   none: 'No groups yet. Make one for each class, or split everyone evenly.',
   list: 'Groups',
   sets: 'Sets of groups',
-  setsHint: 'A set puts several groups under one name, to filter by all of them at once.',
+  setsHint:
+    'A set puts several groups under one name, to filter by all of them, or to let each do a lesson by itself.',
   newGroup: 'New group',
   newSet: 'New set',
   editGroup: 'Change group',
@@ -58,6 +59,8 @@ const WHY: Readonly<Record<Why, string>> = {
     'Somebody is not in this course any more, so nothing was saved. Close this and look again.',
   too_many_people: `This works for up to ${LIMITS.people} people.`,
   too_few_people: 'There are fewer people in the course than groups. Use a smaller number.',
+  set_used:
+    'A lesson in this course is for this set. Change the groups of the lesson, then delete the set.',
   changed: 'Someone else changed this, so nothing was saved. Go back and open it again.',
   signed_out: 'Your session has changed. Reload the page to sign in again.',
   forbidden: 'You can no longer change groups. Your roles may have changed.',

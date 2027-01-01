@@ -75,6 +75,8 @@ describe('a course from before modules', () => {
               videoId: null,
               questionSet: null,
               collection: null,
+              groupMode: null,
+              groupSetId: null,
               started: false,
             },
           ],

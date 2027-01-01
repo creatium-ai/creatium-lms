@@ -108,6 +108,8 @@ const PLACED = {
   hidden: sent(courseItems.hidden),
   opensAt: sent(courseItems.opensAt),
   opensAfterDays: sent(courseItems.opensAfterDays),
+  groupMode: sent(courseItems.groupMode),
+  groupSetId: sent(courseItems.groupSetId),
 };
 
 async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Promise<void> {

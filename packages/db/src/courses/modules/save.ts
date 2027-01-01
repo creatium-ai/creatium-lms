@@ -12,7 +12,13 @@ import { allFilledIn, type HeldItems } from './fill.js';
 import { holdForItems } from './publish.js';
 import { type ReadItem, type ReadModule, readModules, type ReadModules } from './read.js';
 import { withOwnPages } from './own-pages.js';
-import { refusalOfItems, refusalOfPackages, refusalOfParts, refusalOfSkills } from './refusals.js';
+import {
+  refusalOfGroups,
+  refusalOfItems,
+  refusalOfPackages,
+  refusalOfParts,
+  refusalOfSkills,
+} from './refusals.js';
 import { overHttps, withLiveTools } from './tools.js';
 import { refusalOfQuestions } from './questions.js';
 import { nextRevision } from './revision.js';
@@ -117,6 +123,7 @@ const playable = async (tx: Transaction, course: CourseRow, ready: Ready, held: 
   refusalOfItems(course, ready) ??
   (await refusalOfSkills(tx, course, ready)) ??
   (await refusalOfQuestions(tx, course, ready, held)) ??
+  (await refusalOfGroups(tx, course, ready)) ??
   (await refusalOfPackages(tx, course, ready, held)) ??
   (await refusalOfParts(tx, course, ready, held)) ??
   // The pages last: they are copied there, and a refusal after that would leave a copy behind.

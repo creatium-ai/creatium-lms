@@ -18,6 +18,7 @@ export * from './certificate-renewal.js';
 export * from './cmi5.js';
 export * from './collection-entries.js';
 export * from './collection-form.js';
+export * from './lesson-groups.js';
 export * from './completion-mark.js';
 export * from './content.js';
 export * from './course-backups.js';

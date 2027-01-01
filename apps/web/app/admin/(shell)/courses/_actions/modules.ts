@@ -47,6 +47,9 @@ function conflictOf(failure: ApiFailure): Failure | undefined {
   if (failure.paths?.includes('modules')) {
     return { kind: 'required_lesson' };
   }
+  if (failure.paths?.includes('group_set')) {
+    return { kind: 'no_such_group_set' };
+  }
   return failure.paths?.includes('skillIds') ? { kind: 'no_such_skill' } : undefined;
 }
 

@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { loadGroupSets } from '../../../../../_api/course-groups';
 import { listVideoUploads } from '../../../../../_api/video-uploads';
 import { adminPage, adminTitle } from '../../../../_guard/admin-page';
 import { abilitiesOf } from '../../_course/abilities';
@@ -24,8 +25,12 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     return <CourseScreen view={view} learners={null} abilities={abilities} mark={null} />;
   }
   const { id, title, published, inOrder } = view.course;
-  // Without the list the modules can still be changed.
-  const [content, open] = await Promise.all([loadModules(view.course), listVideoUploads(id)]);
+  // Without these lists the modules can still be changed.
+  const [content, open, sets] = await Promise.all([
+    loadModules(view.course),
+    listVideoUploads(id),
+    loadGroupSets(id),
+  ]);
   if (content.kind === 'whole') {
     redirect(coursePath(id));
   }
@@ -34,6 +39,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
       course={{ id, title, published, inOrder }}
       owner={ownerOf(me)}
       view={content}
+      groupSets={sets.ok ? sets.data.items : []}
       uploads={open.ok ? open.data.items.filter((upload) => !isWhole(upload)) : []}
     />
   );

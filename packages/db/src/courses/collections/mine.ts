@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, or, sql } from 'drizzle-orm';
+import { and, eq, or, sql } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import {
   attempts,
@@ -9,6 +9,7 @@ import {
 } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type LearningEvent } from '../events.js';
+import { isInGroup } from '../groups/together.js';
 import { type AttemptOwner } from '../progress.js';
 import {
   type CheckAnswers,
@@ -19,6 +20,7 @@ import {
   type FoundEntry,
   listEntries,
 } from './rows.js';
+import { type EntryGroups, groupsFor, shared } from './seen.js';
 import { countedOf, settleAttempt } from './settle.js';
 import {
   type CollectionRefusal,
@@ -31,28 +33,40 @@ import {
 export const MAX_ENTRIES_EACH = 100;
 
 export type MyEntriesResult =
-  | { status: 'found'; page: Awaited<ReturnType<typeof listEntries>>; counted: number }
+  | {
+      status: 'found';
+      page: Awaited<ReturnType<typeof listEntries>>;
+      counted: number;
+      groups?: EntryGroups;
+    }
   | { status: CollectionRefusal };
 
-/** What the caller may read of a collection: what was let in, and all of their own. */
+/**
+ * What the caller may read of a collection: what was let in, and all of their own. Its author can
+ * have said that each group sees only its own. `groupId`: of that, what the people of one group added.
+ */
 export async function listMyEntries(
   db: Database,
   owner: AttemptOwner,
-  page: EntriesPage,
+  { groupId, ...page }: EntriesPage & { groupId?: string },
 ): Promise<MyEntriesResult> {
+  const { userId } = owner;
   const open = await openCollection(db, owner);
   if (typeof open === 'string') {
     return { status: open };
   }
-  const own = eq(enrolments.id, open.enrolmentId);
-  const shared = isNotNull(collectionEntries.approvedAt);
   const seen = and(
     eq(enrolments.courseId, open.courseId),
     eq(courseItems.id, open.itemId),
-    open.form.seenBy === 'everyone' ? or(own, shared) : own,
+    or(eq(enrolments.id, open.enrolmentId), shared(open, userId)),
+    groupId === undefined ? undefined : isInGroup(open, enrolments.userId, groupId),
   );
-  const found = await listEntries(db, owner.organisationId, seen, page);
-  return { status: 'found', page: found, counted: await countedOf(db, owner.attemptId) };
+  return {
+    status: 'found',
+    page: await listEntries(db, owner.organisationId, seen, page),
+    counted: await countedOf(db, owner.attemptId),
+    ...(await groupsFor(db, open, userId)),
+  };
 }
 
 /**

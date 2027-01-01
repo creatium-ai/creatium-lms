@@ -97,6 +97,16 @@ function split({ store, people, query, body }: Call, method: string): Answer {
   return ok(listsOf(store), 201);
 }
 
+/** What an author can choose for a lesson, and how many people are in none of its groups. */
+function choicesOf({ store, people }: Call): Answer {
+  const items = store.sets.map((set) => {
+    const inSet = groupsIn(store, set).flatMap((group) => group.people);
+    const withoutGroup = people.filter(({ userId }) => !inSet.includes(userId)).length;
+    return { id: set.id, name: set.name, withoutGroup };
+  });
+  return ok({ items });
+}
+
 function addSet({ store, body }: Call): Answer {
   const id = randomUUID();
   store.sets.push({ id, ...NewCourseGroupSetBody.parse(body) });
@@ -134,9 +144,10 @@ function answerTo(call: Call, what: string, id: string | undefined, method: stri
     case 'group-split':
       return split(call, method);
     case 'group-sets':
-      return id === undefined
-        ? addSet(call)
-        : onOne(call, store.sets, { id, method, change: changeSet });
+      if (id === undefined) {
+        return method === 'GET' ? choicesOf(call) : addSet(call);
+      }
+      return onOne(call, store.sets, { id, method, change: changeSet });
     default:
       if (id !== undefined) {
         return onOne(call, store.groups, { id, method, change: changeGroup });

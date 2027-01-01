@@ -6,6 +6,7 @@ import { courseItems, courseModules } from '../../schema.js';
 import { type CourseRow } from '../content-values.js';
 import { addDates, comingDatesOf } from '../sessions/copy.js';
 import { itemsIn, modulesIn } from './contents.js';
+import { type CopiedSets } from './groups.js';
 
 type ItemRow = Omit<typeof courseItems.$inferSelect, 'createdAt' | 'updatedAt'>;
 type NewItem = typeof courseItems.$inferInsert;
@@ -68,17 +69,25 @@ async function copyDates(
   }
 }
 
-/** Copies these lessons into a course. `moduleId` and `position` say where each of them goes. */
+/** How groups do a lesson, for the sets of the course it goes to. Without its set it says nothing. */
+function groupsThere({ groupMode, groupSetId }: ItemRow, sets: CopiedSets) {
+  const set = sets.get(groupSetId ?? '');
+  return set === undefined ? { groupMode: null, groupSetId: null } : { groupMode, groupSetId: set };
+}
+
+/** Copies these lessons into a course. `moduleId` and `position` say where each of them goes, and
+ * `sets` which sets of groups came along. */
 export async function copyItems(
   tx: Transaction,
   { id: courseId, organisationId }: Pick<CourseRow, 'id' | 'organisationId'>,
   items: readonly ItemToCopy[],
+  sets: CopiedSets = new Map(),
 ): Promise<CopiedItems> {
   const ids = newIds(items);
   if (items.length > 0) {
     const rows = await withOwnPages(
       tx,
-      items.map(({ skillIds: _skills, ...item }) => item),
+      items.map(({ skillIds: _skills, ...item }) => ({ ...item, ...groupsThere(item, sets) })),
     );
     await tx
       .insert(courseItems)
@@ -98,6 +107,7 @@ export async function copyModules(
   tx: Transaction,
   from: string,
   course: CourseRow,
+  sets: CopiedSets,
 ): Promise<CopiedItems> {
   const modules = await addModules(tx, from, course.id);
   const items = await itemsIn(tx, from, true);
@@ -108,5 +118,6 @@ export async function copyModules(
       ...item,
       moduleId: modules.get(item.moduleId ?? '') ?? null,
     })),
+    sets,
   );
 }

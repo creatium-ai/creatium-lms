@@ -3,7 +3,7 @@
 import type { CollectionEntries, CollectionEntry } from '@open-lms/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useHasLeft } from '../../_ui/useHasLeft';
-import { readEntries, removeEntry } from '../_client/entries';
+import { readEntries, removeEntry, type EntriesAsked } from '../_client/entries';
 import { isTransient } from '../_client/learner-api';
 import type { LivePlayable } from '../_course/use-course';
 
@@ -20,11 +20,11 @@ function useLastAnswer(attemptId: string) {
   const turn = useRef(0);
   const [isReading, setReading] = useState(true);
   const ask = useCallback(
-    async (search: string, cursor?: string) => {
+    async (asked: EntriesAsked) => {
       turn.current += 1;
       const mine = turn.current;
       setReading(true);
-      const answer = await readEntries(attemptId, { search, cursor });
+      const answer = await readEntries(attemptId, asked);
       if (hasLeft.current || mine !== turn.current) {
         return null;
       }
@@ -36,43 +36,65 @@ function useLastAnswer(attemptId: string) {
   return { ask, isReading };
 }
 
-/** The entries somebody may read, as far as they asked for them. */
-export function useEntries(attemptId: string, { fail }: Pick<LivePlayable, 'fail'>) {
+/** Another group can be chosen for them, or for the lesson, while its entries are asked for. */
+const isGroupGone = ({ group }: EntriesAsked, { groups }: CollectionEntries): boolean =>
+  group !== undefined && !groups?.items.some(({ id }) => id === group);
+
+interface Reading extends Pick<LivePlayable, 'fail'> {
+  attemptId: string;
+  asked: EntriesAsked;
+  onGroupGone: () => void;
+}
+
+/** Reads what is asked for, again each time that is something else. */
+function useReading({ attemptId, asked, onGroupGone, fail }: Reading) {
   const [list, setList] = useState<CollectionEntries | null>(null);
   const [isUnread, setUnread] = useState(false);
-  const [search, setSearch] = useState('');
   const { ask, isReading } = useLastAnswer(attemptId);
-  const read = useCallback(
-    async (asked: string, cursor?: string): Promise<void> => {
-      const answer = await ask(asked, cursor);
-      if (answer === null) {
-        return;
-      }
-      setUnread(!answer.ok);
-      if (answer.ok) {
-        setList((now) => (cursor ? joined(now, answer.data) : answer.data));
-      } else if (!isTransient(answer.failure)) {
-        fail(answer.failure);
-      }
-    },
-    [ask, fail],
-  );
-  useEffect(() => void read(''), [read]);
+  const read = async (cursor?: string): Promise<void> => {
+    const answer = await ask({ ...asked, cursor });
+    if (answer === null) {
+      return;
+    }
+    setUnread(!answer.ok);
+    if (!answer.ok) {
+      return isTransient(answer.failure) ? undefined : fail(answer.failure);
+    }
+    if (isGroupGone(asked, answer.data)) {
+      return onGroupGone();
+    }
+    setList((now) => (cursor ? joined(now, answer.data) : answer.data));
+  };
+  // As it is now: a function that changes with each drawing must not read the list again.
+  const latest = useRef(read);
+  useEffect(() => {
+    latest.current = read;
+  });
+  useEffect(() => void latest.current(), [attemptId, asked]);
+  return { list, isUnread, isReading, read };
+}
+
+/** The entries somebody may read, as far as they asked for them. */
+export function useEntries(attemptId: string, { fail }: Pick<LivePlayable, 'fail'>) {
+  const [asked, setAsked] = useState<EntriesAsked>({ search: '' });
+  const { search, group = '' } = asked;
+  const onGroupGone = () => setAsked({ search });
+  const { read, ...reading } = useReading({ attemptId, asked, onGroupGone, fail });
   const find = (term: string): void => {
-    const asked = term.trim();
-    if (asked !== search) {
-      setSearch(asked);
-      void read(asked);
+    const next = term.trim();
+    if (next !== search) {
+      setAsked({ ...asked, search: next });
     }
   };
   return {
-    list,
-    isUnread,
-    isReading,
+    ...reading,
     search,
+    /** Empty for all of them. */
+    group,
     find,
-    again: () => void read(search),
-    more: () => void read(search, list?.nextCursor ?? undefined),
+    showGroup: (id: string) => setAsked({ search, ...(id && { group: id }) }),
+    again: () => void read(),
+    more: () => void read(reading.list?.nextCursor ?? undefined),
   };
 }
 export type Entries = ReturnType<typeof useEntries>;

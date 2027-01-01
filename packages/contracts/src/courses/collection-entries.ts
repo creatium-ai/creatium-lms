@@ -8,6 +8,7 @@ import {
 } from './collection-form.js';
 import { ContentUrl } from './content.js';
 import { CourseParams, MAX_SEARCH_LENGTH, NO_CONTROL, oneLine } from './course.js';
+import { MyLessonGroups } from './lesson-groups.js';
 import { pageOf, PageQuery } from './paging.js';
 import { canBeSeen } from '../seen-name.js';
 
@@ -64,10 +65,16 @@ const Search = z.string().trim().min(1).max(MAX_SEARCH_LENGTH).refine(oneLine, N
 export const EntriesQuery = PageQuery.extend({ search: Search.optional() });
 export type EntriesQuery = z.infer<typeof EntriesQuery>;
 
+/** `group`: only what the people of this group added, of what the caller may read. */
+export const MyEntriesQuery = EntriesQuery.extend({ group: z.guid().toLowerCase().optional() });
+export type MyEntriesQuery = z.infer<typeof MyEntriesQuery>;
+
 /** What the caller may read of one collection, the newest first. */
 export const CollectionEntries = pageOf(CollectionEntry).extend({
   /** How many of the caller's own count toward the lesson now. */
   counted: z.int().min(0),
+  /** Left out where everybody is together, and where nobody reads what others add. */
+  groups: MyLessonGroups.optional(),
 });
 export type CollectionEntries = z.infer<typeof CollectionEntries>;
 

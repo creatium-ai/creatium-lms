@@ -15,6 +15,8 @@ export type Failure =
   /** The page showed a draft, and learners would get what was sent at once by now. */
   | { kind: 'published_meanwhile' }
   | { kind: 'no_such_skill' }
+  /** A lesson is for a set of groups that this course has no more. */
+  | { kind: 'no_such_group_set' }
   | { kind: 'required_lesson' }
   /** The course is published, or would be, and all its lessons are hidden. */
   | { kind: 'nothing_shown' }
@@ -46,6 +48,7 @@ export type Failure =
 type OfOneScreen =
   | 'published_meanwhile'
   | 'no_such_skill'
+  | 'no_such_group_set'
   | 'required_lesson'
   | 'nothing_shown'
   | 'not_in_library'

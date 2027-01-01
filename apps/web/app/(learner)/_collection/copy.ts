@@ -1,4 +1,4 @@
-import type { CollectionContent, EntryFieldType } from '@open-lms/contracts';
+import type { CollectionContent, EntryFieldType, MyLessonGroups } from '@open-lms/contracts';
 
 export const COLLECTION_COPY = {
   add: 'Add an entry',
@@ -23,6 +23,10 @@ export const COLLECTION_COPY = {
   optional: 'optional',
   choose: 'Choose one',
   onlyAuthors: 'Only you and the people who run this course see what you add.',
+  noGroup:
+    'You have no group here yet, so only you and the people who run this course see what you add.',
+  group: 'Group',
+  allGroups: 'All groups',
   approved: 'What you add appears once it is approved.',
   done: 'This lesson is done.',
   saved: 'Your entry is saved.',
@@ -68,10 +72,32 @@ export function progressText(counted: number, needed: number, isDone: boolean): 
     : `You added ${entries(counted)}. ${COLLECTION_COPY.done}`;
 }
 
+export const yourGroup = (name: string): string => `${name} (your group)`;
+
+/** Names after each other, as they are said. */
+const named = (names: readonly string[]): string =>
+  names.length < 2
+    ? names.join('')
+    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+
+/** Which group somebody adds for, and who reads that. */
+function groupText({ mode, items }: MyLessonGroups): string {
+  const mine = items.filter((group) => group.mine).map(({ name }) => name);
+  if (mine.length === 0) {
+    return COLLECTION_COPY.noGroup;
+  }
+  const readers = mode === 'visible' ? 'The other groups can read it.' : 'No other group sees it.';
+  return `You add for ${named(mine)}. ${readers}`;
+}
+
 /** Who reads what is added, where that is not simply everyone at once. */
-export function readersText({ seenBy, approval }: CollectionContent): string | null {
+export function readersText(
+  { seenBy, approval }: CollectionContent,
+  groups?: MyLessonGroups,
+): string | null {
   if (seenBy === 'authors') {
     return COLLECTION_COPY.onlyAuthors;
   }
-  return approval ? COLLECTION_COPY.approved : null;
+  const said = [groups && groupText(groups), approval && COLLECTION_COPY.approved];
+  return said.filter(Boolean).join(' ') || null;
 }

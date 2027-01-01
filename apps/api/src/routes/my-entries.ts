@@ -4,13 +4,15 @@ import {
   ChangeEntryBody,
   CollectionEntries,
   CollectionEntry,
-  EntriesQuery,
+  MyEntriesQuery,
   MyEntryParams,
+  type MyLessonGroups,
 } from '@open-lms/contracts';
 import {
   addEntry,
   changeEntry,
   type Database,
+  type EntryGroups,
   type EntryRefusal,
   type EntryResult,
   listMyEntries,
@@ -45,6 +47,11 @@ const ownerOf = ({ organisationId, id: userId }: Principal, params: { attemptId:
   ...params,
 });
 
+const toMyGroups = ({ mode, items }: EntryGroups): MyLessonGroups => ({
+  mode,
+  items: items.map(({ id, name, mine }) => ({ id, name, ...(mine && { mine }) })),
+});
+
 async function toSaved(db: Database, log: Log, userId: string, result: EntryResult) {
   if (result.status !== 'saved') {
     throw NOT_SAVED[result.status]();
@@ -60,18 +67,20 @@ function registerReading(api: Api, db: () => Database): void {
     path: PATH,
     access: 'signed-in',
     params: AttemptParams,
-    query: EntriesQuery,
+    query: MyEntriesQuery,
     response: CollectionEntries,
     errors: ['not_found', 'conflict'],
-    handler: async ({ principal, params, query: { cursor, ...query } }) => {
+    handler: async ({ principal, params, query: { cursor, group, ...query } }) => {
       const after = decodeCursor(EnrolmentListKey, cursor);
-      const result = await listMyEntries(db(), ownerOf(principal, params), { ...query, after });
+      const page = { ...query, groupId: group, after };
+      const result = await listMyEntries(db(), ownerOf(principal, params), page);
       if (result.status !== 'found') {
         throw NOT_SAVED[result.status]();
       }
-      const { page, counted } = result;
-      const items = page.items.map((found) => toMyEntry(found, principal.id));
-      return { items, nextCursor: encodeCursor(page.next), counted };
+      const { page: found, counted, groups } = result;
+      const items = found.items.map((entry) => toMyEntry(entry, principal.id));
+      const nextCursor = encodeCursor(found.next);
+      return { items, nextCursor, counted, ...(groups && { groups: toMyGroups(groups) }) };
     },
   });
 }

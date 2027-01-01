@@ -7,7 +7,7 @@ import {
   ChangeEntryBody,
   checkAnswers,
   CourseEntriesQuery,
-  EntriesQuery,
+  MyEntriesQuery,
   type CollectionContent,
   type CollectionEntry,
   type CourseEntry,
@@ -26,6 +26,7 @@ import {
   refuse,
   type Answer as LearnerAnswer,
 } from './learning.ts';
+import { GROUP_LESSON, LESSON_GROUPS } from './module-courses.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 import type { Session } from './sessions.ts';
 
@@ -80,6 +81,10 @@ function listOf(attemptId: string, form: CollectionContent): CollectionEntry[] {
   return list;
 }
 
+/** The learner is in the first group, and whoever was here before in the second. */
+const isOfGroup = ({ mine }: CollectionEntry, group?: string): boolean =>
+  group === undefined || group === LESSON_GROUPS[mine ? 0 : 1]?.id;
+
 const countedOf = (list: readonly CollectionEntry[]): number =>
   list.filter(({ mine, waiting }) => mine && !waiting).length;
 
@@ -101,12 +106,17 @@ export function answerMyEntries(
   }
   const list = listOf(attemptId, held.form);
   if ('query' in sent) {
-    const query = EntriesQuery.safeParse(Object.fromEntries(sent.query));
+    const query = MyEntriesQuery.safeParse(Object.fromEntries(sent.query));
     return query.success
       ? told({
-          items: list.filter((entry) => hasWords(entry, query.data.search)),
+          items: list.filter(
+            (entry) => hasWords(entry, query.data.search) && isOfGroup(entry, query.data.group),
+          ),
           nextCursor: null,
           counted: countedOf(list),
+          ...(held.item.course.id === GROUP_LESSON && {
+            groups: { mode: 'visible', items: LESSON_GROUPS },
+          }),
         })
       : NOT_VALID;
   }

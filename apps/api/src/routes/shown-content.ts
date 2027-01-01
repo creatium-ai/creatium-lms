@@ -1,6 +1,7 @@
 import { type CourseContent } from '@open-lms/contracts';
 import {
   type CourseRow,
+  type ItemGroups,
   type LessonFileRow,
   type LinkShown,
   type QuestionSet,
@@ -8,7 +9,7 @@ import {
 } from '@open-lms/db';
 import { toLessonFile } from '../lesson-files/shape.js';
 import { toVideoFile } from '../videos/shape.js';
-import { toCollection } from './collection-values.js';
+import { toCollection, toLessonGroups } from './collection-values.js';
 import { isPageBeside, packageContent, toLinkShown, toolContent } from './link-shown.js';
 import { toQuestionSet } from './question-set-values.js';
 
@@ -24,7 +25,8 @@ type ContentColumns = Pick<
   // An item of a course, or of the library, has none.
   Partial<Pick<CourseRow, 'ltiToolId'>> &
   // Only a link that is an item has these.
-  LinkShown & {
+  LinkShown &
+  ItemGroups & {
     pageId?: string | null;
     fileId?: string | null;
     collection?: string | null;
@@ -69,7 +71,8 @@ function ownContent(course: ContentColumns, file?: LessonFileRow): CourseContent
     return toQuestionSet(course.questionSet);
   }
   if (kind === 'collection') {
-    return toCollection(course.collection);
+    const form = toCollection(course.collection);
+    return form && { ...form, ...toLessonGroups(course) };
   }
   if (kind === 'page') {
     return pageId ? { kind, pageId } : null;

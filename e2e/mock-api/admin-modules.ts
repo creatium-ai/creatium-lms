@@ -63,12 +63,27 @@ function storedVideo(content: Video, before: Course['content']): CourseContent {
   return { ...content, file };
 }
 
+type Collection = Extract<CourseContent, { kind: 'collection' }>;
+
+/** How groups do it stays when a save does not say it, and null makes it for everybody again. */
+function storedCollection(
+  { groups, ...form }: Omit<Collection, 'groups'> & { groups?: Collection['groups'] | null },
+  before: Course['content'],
+): CourseContent {
+  const was = before?.kind === 'collection' ? before.groups : undefined;
+  const kept = groups === undefined ? was : groups;
+  return kept ? { ...form, groups: kept } : form;
+}
+
 export function stored(
   content: Course['content'] | undefined,
   before: Course['content'] = null,
 ): Course['content'] {
   if (content?.kind === 'lti') {
     return withAddress(content);
+  }
+  if (content?.kind === 'collection') {
+    return storedCollection(content, before);
   }
   return content?.kind === 'video' ? storedVideo(content, before) : (content ?? null);
 }

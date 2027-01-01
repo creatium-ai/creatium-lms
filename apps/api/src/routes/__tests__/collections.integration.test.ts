@@ -4,6 +4,7 @@ import {
   CollectionEntries,
   CollectionEntry,
   CourseEntries,
+  CourseGroupMade,
   CourseModules,
   ErrorBody,
   ItemLaunchResponse,
@@ -131,6 +132,67 @@ describe('a collection for the people of a course', () => {
     const { who, mine } = await join(await w.actor());
     const res = await who.call('post', mine.replace('/entries', '/complete'));
     expect(codeOf(res)).toEqual([409, 'conflict']);
+  });
+});
+
+describe('a collection that groups fill', () => {
+  /** A set of two groups, with these people in the first one. */
+  const setOf = async (courseId: string, personIds: string[]) => {
+    const at = `/courses/${courseId}`;
+    const made = async (path: string, body: object) =>
+      CourseGroupMade.parse((await admin.call('post', `${at}/${path}`, body)).body).id;
+    const north = await made('groups', { name: 'North', personIds });
+    const south = await made('groups', { name: 'South', personIds: [] });
+    const set = await made('group-sets', { name: 'Classes', groupIds: [north, south] });
+    return { at, north, set };
+  };
+  const save = async (at: string, groups?: object | null) => {
+    const { revision, modules } = CourseModules.parse(
+      (await admin.call('get', `${at}/modules`)).body,
+    );
+    const content = { kind: 'collection', ...COLLECTION_FORM, groups };
+    const [{ id, title, items }] = modules;
+    const sent = [{ id, title, items: items.map((item) => ({ ...pick(item), content })) }];
+    const res = await admin.call('put', `${at}/modules`, { revision, modules: sent });
+    if (res.status !== 200) {
+      return codeOf(res);
+    }
+    return CourseModules.parse(res.body).modules[0].items[0].content;
+  };
+  const pick = ({ id, title }: { id: string; title: string }) => ({ id, title });
+
+  it('keeps people apart, tells each their group, and the author the set', async () => {
+    const { courseId, itemId, join } = await collection();
+    const [one, two] = [await join(await w.actor()), await join(await w.actor())];
+    await one.who.call('post', one.mine, written('Ours'));
+    const { at, north, set } = await setOf(courseId, [one.who.id]);
+    const choices = await admin.call('get', `${at}/group-sets`);
+    expect(choices.body).toEqual({ items: [{ id: set, name: 'Classes', withoutGroup: 1 }] });
+
+    const groups = { mode: 'apart', setId: set };
+    expect(await save(at, groups)).toMatchObject({ groups });
+    expect((await read(two.who, two.mine)).items).toEqual([]);
+    expect(await read(one.who, one.mine)).toMatchObject({
+      items: [{ mine: true }],
+      groups: { mode: 'apart', items: [{ id: north, name: 'North', mine: true }] },
+    });
+    // What an older page sends says nothing of groups, and a learner is not told of the set.
+    expect(await save(at)).toMatchObject({ groups });
+    const launched = await two.who.call('post', `/me/courses/${courseId}/items/${itemId}/launch`);
+    expect(ItemLaunchResponse.parse(launched.body).content).not.toHaveProperty('groups');
+
+    const used = await admin.call('delete', `${at}/group-sets/${set}`);
+    expect(codeOf(used)).toEqual([409, 'conflict']);
+    expect(await save(at, null)).not.toHaveProperty('groups');
+    expect((await read(two.who, two.mine)).items).toHaveLength(1);
+    expect((await admin.call('delete', `${at}/group-sets/${set}`)).status).toBe(204);
+  });
+
+  it('is only for a set of its own course', async () => {
+    const [one, other] = [await collection(), await collection()];
+    const { set } = await setOf(other.courseId, []);
+    const refused = await save(`/courses/${one.courseId}`, { mode: 'visible', setId: set });
+    expect(refused).toEqual([409, 'conflict']);
   });
 });
 

@@ -14,7 +14,7 @@ import { holdAnyCategory } from '../category-lock.js';
 import { type CourseRow } from '../content-values.js';
 import { copyCourseSkills } from '../course-skills.js';
 import { notDeleted } from '../not-deleted.js';
-import { copyGroups } from './groups.js';
+import { type CopiedSets, copyGroups } from './groups.js';
 import { copyModules } from './modules.js';
 import { copyIdOf, type CopyResult, madeBefore } from './once.js';
 import { copyPackages } from './packages.js';
@@ -97,13 +97,13 @@ async function copyGlossary(tx: Transaction, from: CourseRow, to: CourseRow): Pr
 }
 
 /** What an author decided about the course that is kept in tables of its own. */
-async function copySettings(tx: Transaction, from: CourseRow, to: CourseRow): Promise<void> {
+async function copySettings(tx: Transaction, from: CourseRow, to: CourseRow): Promise<CopiedSets> {
   await copyPicture(tx, from, to);
   await copySurvey(tx, from, to);
   await copyGlossary(tx, from, to);
   await copyCertificateSettings(tx, from, to);
   await copyCourseSkills(tx, from.id, to.id);
-  await copyGroups(tx, from, to);
+  return copyGroups(tx, from, to);
 }
 
 export interface CopyAsked {
@@ -116,7 +116,7 @@ export interface CopyAsked {
  * Makes a draft with everything an author put in a course of the actor's company: all of it, or
  * nothing. Nothing of its learners comes along: no enrolments, rules, due dates, progress or
  * scores. Nor does what it may read about a learner, which is decided for each course. Its groups
- * come by name, without anyone in them.
+ * and sets of them come by name, without anyone in them.
  *
  * Uploaded files are not stored twice: both courses name the same ones, and the sweeps keep a file
  * for as long as any course has it. Undefined when the company has no such course, or has deleted
@@ -157,8 +157,8 @@ export const copyCourse = (
     if (!copy) {
       return copyId === undefined ? undefined : madeBefore(tx, actor, copyId);
     }
-    await copySettings(tx, course, copy);
-    const items = await copyModules(tx, course.id, copy);
+    const sets = await copySettings(tx, course, copy);
+    const items = await copyModules(tx, course.id, copy, sets);
     await copyPackages(tx, actor, { from: course, to: copy, items });
     await recordAudit(tx, actor, {
       action: 'course.created',

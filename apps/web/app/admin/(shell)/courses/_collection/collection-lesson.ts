@@ -5,6 +5,7 @@ import {
   type CollectionContent,
   type EntriesSeenBy,
   type EntryFieldType,
+  type ShownLessonGroups,
 } from '@open-lms/contracts';
 import { newId } from '../../../../_ui/new-id';
 import { textsOf } from '../_feedback/options';
@@ -29,6 +30,8 @@ export interface CollectionValues {
   about: string;
   fields: readonly DraftField[];
   seenBy: EntriesSeenBy;
+  /** Left out where everybody is together. */
+  groups?: ShownLessonGroups;
   approval: boolean;
   entriesNeeded: number;
   /** The course is done without it. */
@@ -80,9 +83,9 @@ export function collectionValuesOf(item: DraftItem): CollectionValues {
   if (content.kind !== 'collection') {
     return { ...emptyCollection(), title, about, optional };
   }
-  const { fields, seenBy, approval, entriesNeeded } = content;
+  const { fields, ...settings } = content;
   const drafts = fields.map((field) => draftField(field, item.id !== null));
-  return { title, about, fields: drafts, seenBy, approval, entriesNeeded, optional };
+  return { ...settings, title, about, fields: drafts, optional };
 }
 
 export const shownOf = (fields: readonly DraftField[]): DraftField[] =>
@@ -186,13 +189,14 @@ export function checkCollection({ values, was, key }: Checking): Checked {
   if (!isTitled || Object.keys(errors).length > 0) {
     return { ok: false, errors: { ...(!isTitled && { title: E.title }), fields: errors } };
   }
-  const { seenBy, approval, entriesNeeded, optional } = values;
+  const { seenBy, groups, approval, entriesNeeded, optional } = values;
   const content: CollectionContent = {
     kind: 'collection',
     fields: good,
     seenBy,
     approval,
     entriesNeeded,
+    ...(groups && { groups }),
   };
   const typed = { optional, title, description: oneLine(values.about) || null, content };
   const item = was ? changedTo(was, typed) : { key, id: null, started: false, ...typed };

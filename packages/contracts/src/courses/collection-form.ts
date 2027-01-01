@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { canBeSeen, NOT_SEEN } from '../seen-name.js';
+import { LessonGroups, ShownLessonGroups } from './lesson-groups.js';
 
 /** What somebody can fill in, in the order the kinds are offered. */
 export const ENTRY_FIELD_TYPES = [
@@ -85,11 +86,16 @@ export const CollectionInput = z.strictObject({
   kind: z.literal('collection'),
   fields: Fields,
   ...settings,
+  /** Left out, it stays as it is. Null: everybody together. */
+  groups: LessonGroups.nullable().optional(),
 });
+export type CollectionInput = z.infer<typeof CollectionInput>;
 
 export const CollectionContent = z.object({
   kind: z.literal('collection'),
   fields: z.array(EntryField),
   ...settings,
+  /** Left out for everybody together, and in what a learner gets. */
+  groups: ShownLessonGroups.optional(),
 });
 export type CollectionContent = z.infer<typeof CollectionContent>;

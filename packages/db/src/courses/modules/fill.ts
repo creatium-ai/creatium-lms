@@ -26,12 +26,19 @@ const ruleKept = (content: ItemContentValues, before?: ReadItem) =>
     ? { completionRule: before.completionRule }
     : {};
 
+/** Content that does not say how groups do it leaves that as it is, while the kind stays too. */
+const groupsKept = (content: ItemContentValues, before?: ReadItem) =>
+  content.groupMode === undefined && before?.kind === content.kind
+    ? { groupMode: before.groupMode, groupSetId: before.groupSetId }
+    : {};
+
 /** The item as it should be, or undefined when it keeps something the course does not have. */
 function filledIn({ content, ...item }: CopiedItem, held: HeldItems): IncomingItem | undefined {
   const before = held.get(item.id ?? '');
   const marks = marksOf(item, before);
   if (content && !keepsFile(content)) {
-    return { ...item, ...marks, ...itemColumns(content), ...ruleKept(content, before) };
+    const kept = { ...ruleKept(content, before), ...groupsKept(content, before) };
+    return { ...item, ...marks, ...itemColumns(content), ...kept };
   }
   if (!before) {
     return undefined;

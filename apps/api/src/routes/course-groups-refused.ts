@@ -18,6 +18,7 @@ const WHY: Readonly<Record<WhyGroupsRefused, () => ApiError>> = {
   people_moved: () => changedMeanwhile('who is in this group', ['people']),
   name_changed: () => changedMeanwhile('this name', ['name']),
   groups_changed: () => changedMeanwhile('this set', ['groupIds']),
+  set_used: conflict('A lesson of this course is for this set of groups', 'set_used'),
   too_many_people: conflict('Split up to 500 people at once', 'too_many_people'),
   too_few_people: conflict('There are fewer people than groups', 'too_few_people'),
 };

@@ -1,11 +1,11 @@
 'use client';
 
 import type { CollectionEntry } from '@open-lms/contracts';
-import { Button, Notice, SearchField } from '@open-lms/maker-ui';
+import { Button, Notice, SearchField, Select } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { EntryValue } from '../../_ui/EntryValue';
 import { LocalDate } from '../_courses/LocalDate';
-import { COLLECTION_COPY as C, TROUBLE } from './copy';
+import { COLLECTION_COPY as C, TROUBLE, yourGroup } from './copy';
 import * as S from './styles';
 import type { Entries } from './use-entries';
 
@@ -76,6 +76,26 @@ function Entry({
   );
 }
 
+/** Whose entries: offered where somebody can read those of more than one group. */
+function WhoseEntries({ list, group, showGroup }: Entries): JSX.Element | null {
+  const groups = list?.groups?.items ?? [];
+  if (groups.length < 2) {
+    return null;
+  }
+  const named = groups.map(({ id, name, mine }) => ({
+    value: id,
+    label: mine ? yourGroup(name) : name,
+  }));
+  return (
+    <Select
+      label={<S.Prompt>{C.group}</S.Prompt>}
+      options={[{ value: '', label: C.allGroups }, ...named]}
+      value={group}
+      onChange={showGroup}
+    />
+  );
+}
+
 function Said({ list, isReading, search }: Entries): JSX.Element {
   const nothing = search === '' ? C.none : C.notFound;
   const isEmpty = list !== null && list.items.length === 0 && !isReading;
@@ -119,6 +139,7 @@ export function EntryList({ entries, ...one }: OneProps & { entries: Entries }):
   const hasMore = typeof list?.nextCursor === 'string';
   return (
     <>
+      <WhoseEntries {...entries} />
       {items.length > 0 || search !== '' ? <Search {...entries} /> : null}
       {isUnread ? <Unread {...entries} /> : null}
       <Said {...entries} />

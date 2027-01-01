@@ -80,6 +80,19 @@ const usedBytes = async () => {
 };
 
 describe('parts of another course', () => {
+  it('leave the groups of that course there, so everybody does the lesson together', async () => {
+    const { organisationId, courseId } = from;
+    const [set] = await t.db
+      .insert(schema.courseGroupSets)
+      .values({ organisationId, courseId, name: 'Classes' })
+      .returning();
+    const groups = { groupMode: 'apart', groupSetId: set.id } as const;
+    const itemId = await seedItem(t.db, from, 0, { title: 'Words', ...groups });
+    expect(await add({ itemIds: [itemId] })).toMatchObject({ status: 'added' });
+    const [copied] = await storedModules.itemsOf(t.db, into.courseId);
+    expect(copied).toMatchObject({ title: 'Words', groupMode: null, groupSetId: null });
+  });
+
   it('open on the same day, and a lesson without its module on that of the module', async () => {
     const at = new Date('2027-03-01T09:00:00Z');
     await t.db.update(courseModules).set({ opensAt: at }).where(eq(courseModules.id, from.id));

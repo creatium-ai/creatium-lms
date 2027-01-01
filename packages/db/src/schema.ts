@@ -31,6 +31,7 @@ export * from './schema/question-set.js';
 export * from './schema/question-tries.js';
 export * from './schema/questions.js';
 export * from './schema/course-modules.js';
+export * from './schema/lesson-groups.js';
 export * from './schema/learner-activity.js';
 export * from './schema/skills.js';
 export * from './schema/assessment-skills.js';

@@ -2,13 +2,14 @@
 
 import { Breadcrumbs, Button, EmptyState, AlertIcon, Notice, PageHeader } from '@open-lms/maker-ui';
 import { useRef, type JSX, type RefObject } from 'react';
-import type { VideoUpload } from '@open-lms/contracts';
+import type { GroupSetChoice, VideoUpload } from '@open-lms/contracts';
 import type { CourseModules } from '../../../../_api/course-shape';
 import { ActionLink, Card, PageStack, ShellLink } from '../../../_ui/parts';
 import type { ListProblem } from '../../../_list/problem';
 import { coursePath } from '../_course/model';
 import { ExitLink } from '../_new/ExitLink';
 import { LeaveUnsaved } from '../_leave/LeaveQuestion';
+import { GroupSets } from '../_collection/GroupSets';
 import { CoursesProblem } from '../_list/CoursesProblem';
 import { COURSES_PATH } from '../_list/list-state';
 import { CONTENT_COPY as C, contentFailure, mergedText } from './content-copy';
@@ -36,6 +37,8 @@ export interface ContentScreenProps {
   view: ContentView;
   /** Videos for its modules and lessons that are not all sent. */
   uploads?: readonly VideoUpload[];
+  /** The sets of groups a lesson can be for. What a lesson has already stays without them. */
+  groupSets?: readonly GroupSetChoice[];
 }
 
 function Header({ course, at }: HeaderProps): JSX.Element {
@@ -119,7 +122,7 @@ function Modules({ courseId, content, uploads, heading }: ModulesProps): JSX.Ele
   );
 }
 
-type EditingProps = Omit<ContentScreenProps, 'view'> & { modules: CourseModules };
+type EditingProps = Omit<ContentScreenProps, 'view' | 'groupSets'> & { modules: CourseModules };
 
 function Editing({ course: drawn, owner, modules, uploads = [] }: EditingProps): JSX.Element {
   const content = useContent({ courseId: drawn.id, owner, modules, isLive: drawn.published });
@@ -156,9 +159,14 @@ function Editing({ course: drawn, owner, modules, uploads = [] }: EditingProps):
 }
 
 /** Changes what a saved course is made of. */
-export function ContentScreen({ course, owner, view, uploads }: ContentScreenProps): JSX.Element {
+export function ContentScreen(props: ContentScreenProps): JSX.Element {
+  const { course, owner, view, uploads, groupSets = [] } = props;
   if (view.kind === 'modules' && view.modules.canChange) {
-    return <Editing {...{ course, owner, uploads }} modules={view.modules} />;
+    return (
+      <GroupSets value={groupSets}>
+        <Editing {...{ course, owner, uploads }} modules={view.modules} />
+      </GroupSets>
+    );
   }
   return (
     <PageStack>

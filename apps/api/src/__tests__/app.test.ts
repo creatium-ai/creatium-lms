@@ -523,6 +523,7 @@ describe('the routes', () => {
       'get /courses/:courseId/group-people': 'enrolments.manage',
       'get /courses/:courseId/group-split': 'enrolments.manage',
       'post /courses/:courseId/group-split': 'enrolments.manage',
+      'get /courses/:courseId/group-sets': 'courses.manage',
       'post /courses/:courseId/group-sets': 'enrolments.manage',
       'patch /courses/:courseId/group-sets/:setId': 'enrolments.manage',
       'delete /courses/:courseId/group-sets/:setId': 'enrolments.manage',

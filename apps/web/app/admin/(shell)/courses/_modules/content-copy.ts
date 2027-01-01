@@ -2,6 +2,7 @@ import { CHOICE_EXPIRED } from '@open-lms/contracts';
 import type { Failure } from '../_actions/outcome';
 import {
   fileGone,
+  GROUP_SET_REMOVED,
   notInLibrary,
   pageChanged,
   PUBLISHED_MEANWHILE,
@@ -91,6 +92,7 @@ const REASONS: Partial<Record<Failure['kind'], string>> = {
   forbidden: 'You can no longer change this course. Your roles may have changed.',
   gone: 'This course is no longer there. Someone may have deleted it.',
   no_such_skill: SKILL_REMOVED,
+  no_such_group_set: GROUP_SET_REMOVED,
   required_lesson: REQUIRED_LESSON,
   nothing_shown: NOTHING_SHOWN,
   published_meanwhile: PUBLISHED_MEANWHILE,

@@ -4,6 +4,7 @@ import { type Database } from '../../sign-in.js';
 import { holdAccess, stillOpen } from '../access.js';
 import { isShown } from '../items/shown.js';
 import { holdAttempt } from '../items/total.js';
+import { type GroupsOfLesson } from '../groups/together.js';
 import { type AttemptOwner, type AttemptRefusal } from '../progress.js';
 import { rowsOf } from '../raw.js';
 import { type CollectionForm, formOf } from './rows.js';
@@ -12,7 +13,7 @@ import { type CollectionForm, formOf } from './rows.js';
 export type CollectionRefusal =
   Exclude<AttemptRefusal, 'superseded' | 'changed' | 'wrong_rule'> | 'not_collection';
 
-interface Standing {
+interface Standing extends GroupsOfLesson {
   enrolmentId: string;
   courseId: string;
   itemId: string;
@@ -27,7 +28,7 @@ interface Standing {
 
 export interface OpenCollection extends Pick<
   Standing,
-  'enrolmentId' | 'courseId' | 'itemId' | 'past'
+  'enrolmentId' | 'courseId' | 'itemId' | 'past' | 'groupMode' | 'groupSetId'
 > {
   form: CollectionForm;
 }
@@ -40,6 +41,7 @@ async function standingOf(db: Database, owner: AttemptOwner): Promise<Standing |
                i.id::text as "itemId", e.removed_at is not null as "removed",
                c.published and c.deleted_at is null as "published", ${stillOpen()} as "open",
                ${isShown()} as "there", i.collection as "written",
+               i.group_mode as "groupMode", i.group_set_id::text as "groupSetId",
                a.past_item_id is not null as "past"
         from attempts a
         join enrolments e on e.id = a.enrolment_id

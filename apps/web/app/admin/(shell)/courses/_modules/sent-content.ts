@@ -1,15 +1,36 @@
-import type { ItemContentInput } from '@open-lms/contracts';
+import type { CollectionContent, ItemContentInput } from '@open-lms/contracts';
 import type { ShownContent } from '../../../../_api/course-shape';
 
-const SENT_WHOLE = ['link', 'page', 'session', 'questions', 'collection'] as const;
+const SENT_WHOLE = ['link', 'page', 'session', 'questions'] as const;
 type Whole = Extract<ShownContent, { kind: (typeof SENT_WHOLE)[number] }>;
 const isSentWhole = (content: ShownContent): content is Whole =>
   SENT_WHOLE.some((kind) => kind === content.kind);
 
-/** What an item opens as it is sent. An upload changes by another one: only its page is sent. */
-export function sentContent(content: ShownContent): ItemContentInput | undefined {
+/** How groups do it is left out while it was never set, and where its set is gone: it stays. */
+function sentCollection(
+  { groups, ...form }: CollectionContent,
+  was?: ShownContent,
+): ItemContentInput {
+  if (groups?.setId) {
+    return { ...form, groups: { mode: groups.mode, setId: groups.setId } };
+  }
+  const isUndone = !groups && was?.kind === 'collection' && was.groups !== undefined;
+  return isUndone ? { ...form, groups: null } : form;
+}
+
+/**
+ * What an item opens as it is sent. An upload changes by another one: only its page is sent. `was`
+ * is what it opens as it is stored.
+ */
+export function sentContent(
+  content: ShownContent,
+  was?: ShownContent,
+): ItemContentInput | undefined {
   if (isSentWhole(content)) {
     return content;
+  }
+  if (content.kind === 'collection') {
+    return sentCollection(content, was);
   }
   if (content.kind === 'file') {
     return { kind: 'file', fileId: content.file.fileId };

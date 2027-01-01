@@ -49,6 +49,8 @@ async function asOneModule(tx: Transaction, course: CourseRow): Promise<SourceMo
       kind: kind as CourseItemKindName,
       ltiParams: item.ltiParams ?? null,
       collection: item.collection ?? null,
+      groupMode: null,
+      groupSetId: null,
       questionSet: item.questionSet ?? null,
       optional: false,
       hidden: false,

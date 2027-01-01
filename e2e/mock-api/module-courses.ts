@@ -357,6 +357,31 @@ export const questionCourses = (): MockEnrolment[] => [
 const field = (place: number): string =>
   `8a8a8a8a-0000-4000-8000-${String(place).padStart(12, '0')}`;
 
+const plants = (): CourseContent => ({
+  kind: 'collection',
+  fields: [
+    { id: field(1), label: 'Plant', type: 'short_text', required: true },
+    { id: field(2), label: 'Where to read more', type: 'link', required: false },
+    {
+      id: field(3),
+      label: 'Season',
+      type: 'choice',
+      required: false,
+      options: ['Spring', 'Summer'],
+    },
+  ],
+  seenBy: 'everyone',
+  approval: false,
+  entriesNeeded: 2,
+});
+
+/** A collection in which groups look at each other's. The learner is in the first of them. */
+export const GROUP_LESSON = itemId('collection', 3);
+export const LESSON_GROUPS = [
+  { id: field(11), name: 'North garden', mine: true as const },
+  { id: field(12), name: 'South garden' },
+];
+
 export const collectionCourses = (): MockEnrolment[] => [
   made('collection', { title: 'Garden basics' }, [
     {
@@ -364,25 +389,10 @@ export const collectionCourses = (): MockEnrolment[] => [
       items: [
         {
           title: 'Plants we know',
-          content: {
-            kind: 'collection',
-            fields: [
-              { id: field(1), label: 'Plant', type: 'short_text', required: true },
-              { id: field(2), label: 'Where to read more', type: 'link', required: false },
-              {
-                id: field(3),
-                label: 'Season',
-                type: 'choice',
-                required: false,
-                options: ['Spring', 'Summer'],
-              },
-            ],
-            seenBy: 'everyone',
-            approval: false,
-            entriesNeeded: 2,
-          },
+          content: plants(),
         },
         { title: 'Before you plant', content: page('before-you-plant') },
+        { title: 'Plants of each garden', content: plants() },
       ],
     },
   ]),
