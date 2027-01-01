@@ -97,6 +97,7 @@ describe('RemoteSearchSelect', () => {
     const previous = screen.getByRole('option', { name: 'Ben 1' });
     // Both events happen before the debounce timer can fire.
     fireEvent.change(search(), { target: { value: 'ava' } });
+    expect(previous).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(previous);
     expect(onChange).not.toHaveBeenCalled();
     expect(search()).toHaveValue('ava');
@@ -105,7 +106,9 @@ describe('RemoteSearchSelect', () => {
     await settle(1, { options: rows('Ava', 1), hasMore: false });
     // Whitespace alone does not change the query.
     fireEvent.change(search(), { target: { value: 'ava ' } });
-    await user.click(screen.getByRole('option', { name: 'Ava 1' }));
+    const found = screen.getByRole('option', { name: 'Ava 1' });
+    expect(found).not.toHaveAttribute('aria-disabled');
+    await user.click(found);
     expect(onChange).toHaveBeenCalledExactlyOnceWith('Ava1', expect.anything());
   });
 

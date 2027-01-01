@@ -19,6 +19,8 @@ export interface RemoteSelectState {
   search: SearchPopover;
   remote: RemoteState;
   view: RemoteView;
+  /** What the list shows. What was found for the words before cannot be chosen any more. */
+  options: readonly SelectOption[];
   page: number;
   pageSize: number;
   /** Highlighted option on the current page; -1 for none. */
@@ -85,7 +87,11 @@ function useChoice(
     }
     core.hide(true);
   };
-  return { choose, known: chosen ? [chosen, ...list] : [...list] };
+  return {
+    choose,
+    known: chosen ? [chosen, ...list] : [...list],
+    options: isCurrent ? list : list.map((one) => ({ ...one, disabled: true })),
+  };
 }
 
 /** Debounced query, query-scoped paging, requests and choice for RemoteSearchSelect. */
@@ -104,7 +110,7 @@ export function useRemoteSelect(props: RemoteSearchSelectProps): RemoteSelectSta
   const view = remoteView(remote);
   const list = view === 'list' ? remote.options : [];
   const active = reconcileActive(list, core.active, core.selected);
-  const { choose, known } = useChoice(props, core, list, paging.isCurrent);
+  const { choose, known, options } = useChoice(props, core, list, paging.isCurrent);
   const restart = (): void => core.setActive(-1);
   const onInputKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     handleListKey(event, {
@@ -116,7 +122,7 @@ export function useRemoteSelect(props: RemoteSearchSelectProps): RemoteSelectSta
     });
   };
   return {
-    ...{ core, search, remote, view, page: paging.page, pageSize, active, retry, choose },
+    ...{ core, search, remote, view, options, page: paging.page, pageSize, active, retry, choose },
     display: displayLabel(props, core.selected, known),
     setPage: (next) => {
       restart();
