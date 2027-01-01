@@ -15,6 +15,8 @@ export interface DateDraft {
   zone: string;
   place: string;
   link: string;
+  /** In the company's meeting room, in place of a link. Undefined: not said, as it was. */
+  meetingRoom?: boolean;
   places: string;
   leader: string;
 }
@@ -44,6 +46,7 @@ export const draftOfDate = (date: SessionDate): DateDraft => ({
   zone: date.timeZone,
   place: date.place ?? '',
   link: date.link ?? '',
+  meetingRoom: date.meetingRoom,
   places: date.places?.toString() ?? '',
   leader: date.leader ?? '',
 });
@@ -77,29 +80,51 @@ function timeErrors(startsAt: string | null, endsAt: string | null, now: number)
   };
 }
 
-function wordErrors(place: string, link: string, leader: string): DateErrors {
+interface Words {
+  place: string;
+  link: string;
+  leader: string;
+  isInRoom: boolean;
+}
+
+function wordErrors({ place, link, leader, isInRoom }: Words): DateErrors {
   return {
-    ...((place === '' && link === '') || place.length > MAX_LINE ? { place: E.place } : {}),
+    ...((place === '' && link === '' && !isInRoom) || place.length > MAX_LINE
+      ? { place: E.place }
+      : {}),
     ...(link !== '' && !isHttps(link) && { link: E.link }),
     ...(leader.length > MAX_LINE && { leader: E.leader }),
   };
 }
 
+/** A link that was typed before the room was chosen is not sent. */
+function wordsOf({ place, leader, link, meetingRoom }: DateDraft): Words {
+  const isInRoom = meetingRoom === true;
+  const typed = isInRoom ? '' : link.trim();
+  return { place: oneLine(place), leader: oneLine(leader), link: typed, isInRoom };
+}
+
+const sentWords = ({ place, link, leader }: Words) => ({
+  place: place || null,
+  link: link || null,
+  leader: leader || null,
+});
+
 /** The date as it is sent, or everything that is wrong with it at once. */
 export function checkDate(draft: DateDraft, now = Date.now()): Checked {
-  const { zone } = draft;
+  const { zone, meetingRoom } = draft;
   const [startsAt, endsAt] = [momentOf(draft.starts, zone), momentOf(draft.ends, zone)];
-  const [place, leader, link] = [oneLine(draft.place), oneLine(draft.leader), draft.link.trim()];
+  const words = wordsOf(draft);
   const places = placesOf(draft.places);
   const errors: DateErrors = {
     ...timeErrors(startsAt, endsAt, now),
-    ...wordErrors(place, link, leader),
+    ...wordErrors(words),
     ...(places === undefined && { places: E.places }),
   };
   const isRight = Object.keys(errors).length === 0;
   if (!isRight || startsAt === null || endsAt === null || places === undefined) {
     return { ok: false, errors };
   }
-  const where = { place: place || null, link: link || null, leader: leader || null };
-  return { ok: true, date: { startsAt, endsAt, timeZone: zone, places, ...where } };
+  const when = { startsAt, endsAt, timeZone: zone };
+  return { ok: true, date: { ...when, places, ...sentWords(words), meetingRoom } };
 }

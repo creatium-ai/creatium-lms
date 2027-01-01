@@ -36,6 +36,7 @@ const ALL_SETTINGS = [
   'creatium',
   'connectors',
   'mcp',
+  'meetings',
   'outside-tools',
 ];
 

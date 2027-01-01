@@ -24,6 +24,7 @@ import * as audit from '../settings/audit-log/page';
 import * as connectors from '../settings/connectors/page';
 import * as creatium from '../settings/creatium/page';
 import * as general from '../settings/general/page';
+import * as meetings from '../settings/meetings/page';
 import * as policies from '../settings/policies/page';
 import * as signIn from '../settings/sign-in/page';
 
@@ -63,6 +64,7 @@ const PAGES: Record<string, PageUnderTest> = {
   ai: { module: ai, title: 'AI provider' },
   'ai-coach': { module: aiCoach, title: 'AI coach' },
   creatium: { module: creatium, title: 'Creatium' },
+  meetings: { module: meetings, title: 'Online meetings' },
   audit: { module: audit, title: 'Audit log' },
 };
 const KEYS = Object.keys(PAGES);

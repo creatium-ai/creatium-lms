@@ -5,6 +5,7 @@ import { fetchAiProviders } from '../../../../_api/ai-provider';
 import { fetchPolicies } from '../../../../_api/company-policies';
 import { fetchConnectorApps } from '../../../../_api/connector-apps';
 import { fetchCreatium } from '../../../../_api/creatium';
+import { fetchMeetingServer } from '../../../../_api/meeting-server';
 import { fetchLtiTools } from '../../../../_api/lti-tools';
 import { loadMailSettings } from '../../../../_api/mail';
 import { fetchMcpSettings } from '../../../../_api/mcp-settings';
@@ -62,6 +63,15 @@ async function creatium(): Promise<string | null> {
   return status === 'ready' && key && !key.unreadable ? 'Key saved' : NOT_SET_UP;
 }
 
+async function meetings(): Promise<string | null> {
+  const answer = await fetchMeetingServer();
+  if (!answer.ok) {
+    return null;
+  }
+  const { status, server } = answer.data;
+  return status === 'ready' && server && !server.unreadable ? 'Connected' : NOT_SET_UP;
+}
+
 async function connectors(): Promise<string | null> {
   const apps = await fetchConnectorApps();
   if (!apps.ok) {
@@ -107,6 +117,7 @@ const READS: Readonly<Partial<Record<string, Read>>> = {
   creatium,
   connectors,
   mcp,
+  meetings,
   'outside-tools': outsideTools,
 };
 

@@ -4,6 +4,7 @@ import {
   ChooseSessionBody,
   MySessionDateParams,
   MySessions,
+  RoomAddress,
 } from '@open-lms/contracts';
 import { callApi, type ApiCallContext, type ApiResult } from './call';
 import { callApiFile } from './call-file';
@@ -44,6 +45,20 @@ export async function chooseMySession(
   return body.success
     ? callApi({ method: 'PUT', path, body: body.data, shape: MySessions }, context)
     : refused('validation_failed', 400);
+}
+
+/** The address of the meeting room, for the signed-in person and this moment. */
+export async function joinMySession(
+  date: { attemptId: string; dateId: string },
+  context?: ApiCallContext,
+): Promise<ApiResult<RoomAddress>> {
+  const params = MySessionDateParams.safeParse(date);
+  if (!params.success) {
+    return refused('not_found', 404);
+  }
+  const { attemptId, dateId } = params.data;
+  const path = `/me/attempts/${attemptId}/sessions/${dateId}/join`;
+  return callApi({ method: 'POST', path, shape: RoomAddress }, context);
 }
 
 /** A date of the signed-in person as a file for a calendar. */

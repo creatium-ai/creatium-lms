@@ -38,6 +38,20 @@ export const Quiet = styled('p')(({ theme }) => ({
   color: theme.maker.text.secondary,
 }));
 
+/** The way into the meeting room, and under it why it did not open. */
+export const Door = styled('div')(({ theme }) => ({
+  ...theme.typography.body,
+  color: theme.maker.text.secondary,
+  '& p': { margin: 0 },
+}));
+
+/** Under a name. */
+export const Hint = styled('small')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  display: 'block',
+  color: theme.maker.text.secondary,
+}));
+
 export const Past = styled('details')(({ theme }) => ({
   minWidth: 0,
   '& > summary': {

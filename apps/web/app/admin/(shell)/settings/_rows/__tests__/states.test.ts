@@ -5,6 +5,7 @@ import { fetchAiProviders } from '../../../../../_api/ai-provider';
 import { fetchPolicies } from '../../../../../_api/company-policies';
 import { fetchConnectorApps } from '../../../../../_api/connector-apps';
 import { fetchCreatium } from '../../../../../_api/creatium';
+import { fetchMeetingServer } from '../../../../../_api/meeting-server';
 import { fetchLtiTools } from '../../../../../_api/lti-tools';
 import { loadMailSettings } from '../../../../../_api/mail';
 import { fetchMcpSettings } from '../../../../../_api/mcp-settings';
@@ -16,6 +17,7 @@ vi.mock('../../../../../_api/ai-provider', () => ({ fetchAiProviders: vi.fn() })
 vi.mock('../../../../../_api/company-policies', () => ({ fetchPolicies: vi.fn() }));
 vi.mock('../../../../../_api/connector-apps', () => ({ fetchConnectorApps: vi.fn() }));
 vi.mock('../../../../../_api/creatium', () => ({ fetchCreatium: vi.fn() }));
+vi.mock('../../../../../_api/meeting-server', () => ({ fetchMeetingServer: vi.fn() }));
 vi.mock('../../../../../_api/lti-tools', () => ({ fetchLtiTools: vi.fn() }));
 vi.mock('../../../../../_api/mail', () => ({ loadMailSettings: vi.fn() }));
 vi.mock('../../../../../_api/mcp-settings', () => ({ fetchMcpSettings: vi.fn() }));
@@ -30,6 +32,7 @@ const READERS: Record<string, unknown> = {
   creatium: fetchCreatium,
   connectors: fetchConnectorApps,
   mcp: fetchMcpSettings,
+  meetings: fetchMeetingServer,
   'outside-tools': fetchLtiTools,
 };
 const KEYS = Object.keys(READERS);
@@ -68,6 +71,9 @@ describe('how a settings page stands', () => {
     ['mcp', { serverEnabled: true, enabled: true }, 'On'],
     ['mcp', { serverEnabled: true, enabled: false }, 'Off'],
     ['mcp', { serverEnabled: false, enabled: true }, 'Off'],
+    ['meetings', { status: 'ready', server: { unreadable: false } }, 'Connected'],
+    ['meetings', { status: 'ready', server: { unreadable: true } }, 'Not set up'],
+    ['meetings', { status: 'ready', server: null }, 'Not set up'],
     ['outside-tools', { items: [] }, 'None'],
     ['outside-tools', { items: [{}] }, '1 tool'],
     ['outside-tools', { items: [{}, {}] }, '2 tools'],

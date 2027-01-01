@@ -3,7 +3,9 @@
 import type { MySessionDate } from '@open-lms/contracts';
 import { Button, ConfirmDialog } from '@open-lms/maker-ui';
 import { useId, useState, type JSX, type ReactNode } from 'react';
+import { RoomDoor } from '../../_ui/RoomDoor';
 import { SessionTime } from '../../_ui/SessionTime';
+import { joinRoom } from '../_client/sessions';
 import { calendarFile } from './calendar-file';
 import { leaderText, roomText, SESSION_COPY as C, stateText } from './copy';
 import * as S from './styles';
@@ -15,10 +17,12 @@ interface AboutProps {
   state?: string;
   /** Where its file for a calendar is, for someone with a place. */
   calendar?: string;
+  /** The attempt of someone with a place, which lets them into the meeting room. */
+  attemptId?: string;
 }
 
 /** When, where and with whom. Only someone with a place gets the link. */
-function About({ date, state, calendar }: AboutProps): JSX.Element {
+function About({ date, state, calendar, attemptId }: AboutProps): JSX.Element {
   const { place, online, link, leader } = date;
   const where = [place, online ? C.online : null].filter(Boolean).join(', ');
   const room = state === undefined ? roomText(date.placesLeft) : null;
@@ -36,6 +40,9 @@ function About({ date, state, calendar }: AboutProps): JSX.Element {
             {C.join}
           </a>
         </p>
+      ) : null}
+      {date.meetingRoom && attemptId ? (
+        <RoomDoor date={date} ask={() => joinRoom(attemptId, date.id)} />
       ) : null}
       {calendar ? (
         <p>
@@ -110,6 +117,7 @@ function Mine({ date, sessions, hasPlace }: DateProps): JSX.Element {
       <About
         date={date}
         state={stateText(date)}
+        attemptId={sessions.attemptId}
         calendar={isOpen && !waits ? calendarFile(sessions.attemptId, date.id) : undefined}
       />
       {isOpen && waits ? <WaitNote hasPlace={hasPlace} /> : null}

@@ -163,6 +163,16 @@ export const SETTINGS_ENTRIES: readonly AdminMenuEntry[] = [
     summary: 'Choose which of them people may connect to this LMS.',
   },
   {
+    key: 'meetings',
+    label: 'Online meetings',
+    path: '/admin/settings/meetings',
+    icon: 'talk',
+    permission: PLATFORM,
+    section: 'settings',
+    tab: 'connections',
+    summary: 'Your own BigBlueButton server, for classroom sessions online.',
+  },
+  {
     key: 'outside-tools',
     label: 'Outside tools',
     path: '/admin/settings/outside-tools',

@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Dialog, Notice, SearchSelect, TextField } from '@open-lms/maker-ui';
+import { Button, Dialog, Notice, SearchSelect, Switch, TextField } from '@open-lms/maker-ui';
 import { useId, useMemo, type FormEvent, type JSX } from 'react';
 import { Form } from '../_form/styles';
 import { FIELD as F, SESSIONS_COPY as C } from './copy';
@@ -12,7 +12,7 @@ import { zoneOptions } from './zones';
 const MAX_LINE = 200;
 
 interface LineProps extends Pick<DateForm, 'draft' | 'errors' | 'set'> {
-  name: Exclude<keyof DateDraft, 'zone'>;
+  name: Exclude<keyof DateDraft, 'zone' | 'meetingRoom'>;
   label: string;
   example?: string;
   hint?: string;
@@ -35,7 +35,34 @@ const Line = ({ draft, errors, set, name, label, example, hint, type }: LineProp
   />
 );
 
-function Fields(form: DateForm): JSX.Element {
+/** In the company's meeting room where it has one, or at a link. */
+function Online({ hasRoom, ...form }: DateForm & { hasRoom: boolean }): JSX.Element {
+  const isInRoom = form.draft.meetingRoom === true;
+  return (
+    <>
+      {hasRoom ? (
+        <Switch
+          label={F.room}
+          description={F.roomHint}
+          checked={isInRoom}
+          onChange={(meetingRoom) => form.set({ meetingRoom })}
+        />
+      ) : null}
+      {isInRoom ? null : (
+        <Line
+          {...form}
+          name="link"
+          label={F.link}
+          example={F.linkExample}
+          hint={F.linkHint}
+          type="url"
+        />
+      )}
+    </>
+  );
+}
+
+function Fields({ hasRoom, ...form }: DateForm & { hasRoom: boolean }): JSX.Element {
   const { zone } = form.draft;
   const zones = useMemo(() => zoneOptions(zone), [zone]);
   return (
@@ -52,14 +79,7 @@ function Fields(form: DateForm): JSX.Element {
         onChange={(chosen) => form.set({ zone: chosen })}
       />
       <Line {...form} name="place" label={F.place} example={F.placeExample} />
-      <Line
-        {...form}
-        name="link"
-        label={F.link}
-        example={F.linkExample}
-        hint={F.linkHint}
-        type="url"
-      />
+      <Online {...form} hasRoom={hasRoom} />
       <S.Pair>
         <Line {...form} name="places" label={F.places} example={F.placesExample} />
         <Line {...form} name="leader" label={F.leader} example={F.leaderExample} />
@@ -68,11 +88,14 @@ function Fields(form: DateForm): JSX.Element {
   );
 }
 
+interface DateDialogProps extends DateFormProps {
+  /** The company has a meeting server, so a date can be in its room. */
+  hasRoom: boolean;
+  onClose: () => void;
+}
+
 /** Adds a date to a classroom session, or changes one that is still to come. */
-export function DateDialog({
-  onClose,
-  ...props
-}: DateFormProps & { onClose: () => void }): JSX.Element {
+export function DateDialog({ onClose, hasRoom, ...props }: DateDialogProps): JSX.Element {
   const formId = useId();
   const form = useDate(props);
   const isNew = props.was === null;
@@ -100,7 +123,8 @@ export function DateDialog({
       }
     >
       <Form id={formId} noValidate data-in-dialog onSubmit={submit}>
-        <Fields {...form} />
+        {/* A date in the room can leave it, also once the server is gone. */}
+        <Fields {...form} hasRoom={hasRoom || !!props.was?.meetingRoom} />
         {isNew ? null : <S.Quiet>{C.tells}</S.Quiet>}
         <div role="alert">
           {form.problem ? <Notice tone="warning">{form.problem}</Notice> : null}

@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ATTEMPT_ID } from '../../../test/learning';
 import type { ApiCallContext } from '../call';
-import { chooseMySession, readMySessions, readSessionCalendar } from '../my-sessions';
+import {
+  chooseMySession,
+  joinMySession,
+  readMySessions,
+  readSessionCalendar,
+} from '../my-sessions';
 
 const PATH = `http://api.test/me/attempts/${ATTEMPT_ID}/sessions`;
 const DATE = '6e6e6e6e-0000-4000-8000-000000000001';
@@ -32,6 +37,21 @@ describe('the classroom sessions of a learner', () => {
     const other = await readSessionCalendar({ ...date, dateId: '../x' }, context);
     expect(other).toMatchObject({ failure: { code: 'not_found' } });
     expect(send).toHaveBeenCalledOnce();
+  });
+
+  it('open the meeting room only at an https address', async () => {
+    const { send, context } = api();
+    const date = { attemptId: ATTEMPT_ID, dateId: DATE };
+    const answers = (url: string) => send.mockResolvedValueOnce(Response.json({ url }));
+    answers('https://meet.example.test/join');
+    expect(await joinMySession(date, context)).toMatchObject({ ok: true });
+    expect(send.mock.calls[0]?.[0]).toBe(`${PATH}/${DATE}/join`);
+    answers('javascript:alert(1)');
+    expect(await joinMySession(date, context)).toMatchObject({ ok: false });
+    expect(await joinMySession({ ...date, dateId: '../x' }, context)).toMatchObject({
+      failure: { code: 'not_found' },
+    });
+    expect(send).toHaveBeenCalledTimes(2);
   });
 
   it('are never asked for with what is no id', async () => {
