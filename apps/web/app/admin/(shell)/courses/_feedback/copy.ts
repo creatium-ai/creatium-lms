@@ -27,7 +27,7 @@ export const FEEDBACK_COPY = {
   named:
     'Only for answers from now on. Learners are told. Names stand beside written answers, for people who can see learner progress.',
   unnamed: `Only for answers from now on. They appear without names, in groups of ${SURVEY_GROUP}.`,
-  dropsWaiting: 'With other questions, answers that are not shown yet are dropped.',
+  dropsWaiting: 'With other questions, answers without a name that are not shown yet are dropped.',
   save: 'Save',
   results: 'Answers',
   more: 'Show more',
@@ -56,7 +56,7 @@ export const CHANGE_COPY = {
   named: 'Names are shown with new answers',
   unnamed: 'Names are hidden on new answers',
   order: 'The questions are in another order',
-  dropped: 'Answers that are not shown yet are dropped',
+  dropped: 'Answers without a name that are not shown yet are dropped',
   added: (text: string): string => `New question: ${text || 'not written yet'}`,
   removed: (text: string): string => `Question removed: ${text}`,
   reworded: (from: string, to: string): string =>
