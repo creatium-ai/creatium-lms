@@ -145,7 +145,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
       loadMayRead(course, me.permissions),
       isPictureComing(course),
     ]);
-  const entries = abilities.manageCourses ? await loadEntries(course.id, content) : undefined;
+  const entries = await loadEntries(course.id, content, abilities);
   return (
     <FullCourse full={joining?.full ?? false}>
       <CourseScreen

@@ -68,13 +68,13 @@ const Fields = z
     'A field is in it twice',
   );
 
-/** `everyone`: all people in the course. `authors`: those who manage courses, and who wrote it. */
+/** `everyone`: all people in the course. `authors`: who wrote it, and those who run courses. */
 export const EntriesSeenBy = z.enum(['everyone', 'authors']);
 export type EntriesSeenBy = z.infer<typeof EntriesSeenBy>;
 
 const settings = {
   seenBy: EntriesSeenBy,
-  /** An entry waits until someone who manages courses lets it in. */
+  /** An entry waits until someone who manages courses and sees progress lets it in. */
   approval: z.boolean(),
   /** How many entries of one person make the lesson done. */
   entriesNeeded: z.int().min(1).max(MAX_ENTRIES_NEEDED),
