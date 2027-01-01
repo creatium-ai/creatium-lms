@@ -148,7 +148,8 @@ describe('parts of another course', () => {
     const { id: enrolmentId, organisationId, courseId } = enrolment;
     const module = await seedModule(t.db, { organisationId, courseId });
     const itemId = await seedItem(t.db, module);
-    await t.db.insert(attempts).values({ enrolmentId, organisationId, itemId, number: 1 });
+    // The first is that of the course itself.
+    await t.db.insert(attempts).values({ enrolmentId, organisationId, itemId, number: 2 });
     const result = await add({ fromCourseId: courseId, moduleIds: [module.id] });
     const copies = await storedModules.itemsOf(t.db, into.courseId);
     expect(result.status).toBe('added');
