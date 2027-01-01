@@ -158,12 +158,14 @@ export class NoteSaver extends SaverBase {
     if (this.sent !== null) {
       return;
     }
-    const draft = this.nextWords();
-    this.sent = draft;
+    // A new note that was tried before can be there already, with the words of that try.
+    const isFirst = this.now.note !== null || this.unanswered.length === 0;
+    const draft = this.takeWords();
     const result = await this.send(draft);
     if (result.ok) {
       this.sent = null;
-      this.kept(result.data);
+      // These words were taken, in whatever form they are kept: they are never sent again.
+      this.kept(isFirst ? { ...result.data, ...draft } : result.data);
       return;
     }
     await this.missed(result.failure, draft);

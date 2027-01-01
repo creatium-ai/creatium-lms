@@ -354,6 +354,80 @@ describe('a field that is left with too much for one note', () => {
   });
 });
 
+describe('no text is sent without an end', () => {
+  const MOST = 6;
+  const wordsIn = (text: string) => text.replace(/\s/g, '');
+  /** A server that keeps a text in its own way. After too many requests it takes no more. */
+  const serverThat = (keeps: (text: string) => string) => {
+    const answer = ({ text, version = 0 }: Partial<LearnerNote>) => {
+      const isTooMany = create.mock.calls.length + change.mock.calls.length > MOST;
+      return Promise.resolve(isTooMany ? no(400) : yes(note(keeps(text ?? ''), version + 1)));
+    };
+    create.mockImplementation(answer);
+    change.mockImplementation((_id: string, body: LearnerNote) => answer(body));
+  };
+  const SERVERS: [string, (text: string) => string][] = [
+    ['keeps it as it is', (text) => text],
+    ['leaves out blanks around it', (text) => text.trim()],
+    ['writes line ends in another way', (text) => text.replaceAll('\n', '\r\n')],
+    ['writes letters in another way', (text) => text.normalize('NFC')],
+  ];
+  const TEXTS: [string, string][] = [
+    ['2,500 blanks and a word', `${' '.repeat(2500)}end`],
+    ['1,500 blanks and 600 letters', ' '.repeat(1500) + 'a'.repeat(600)],
+    ['blanks between two parts', `${'a'.repeat(1990)}${' '.repeat(2600)}end`],
+    ['blanks at the end', `${'a'.repeat(2000)}${' '.repeat(2600)}`],
+    ['only blanks', ' '.repeat(5000)],
+    ['empty lines', `${'\n'.repeat(2500)}one\n\n${'\r\n'.repeat(2500)}two\r`],
+    ['blanks of other kinds', `${'\u00A0\u3000\t\uFEFF\u2028'.repeat(500)}end`],
+    ['a blank nobody sees, which counts as a letter', `${'\u200B'.repeat(2500)}end`],
+    ['letters with marks', `${'e\u0301'.repeat(1500)} end`],
+    ['a short text between blanks', ' \n one \n '],
+  ];
+
+  describe.each(SERVERS)('to a server that %s', (_server, keeps) => {
+    it.each(TEXTS)('%s', async (_text, text) => {
+      serverThat(keeps);
+      for (const [saver, before] of [
+        [fresh(), ''],
+        [saved(), 'First'],
+      ] as const) {
+        create.mockClear();
+        change.mockClear();
+        type(saver, text);
+        saver.leave();
+        await settle(60_000);
+        const sent = [...change.mock.calls.map(([, body]) => body), ...create.mock.calls.flat()]
+          .map(({ text: words }) => words)
+          .filter((words) => words !== undefined);
+        expect(sent.length).toBeLessThanOrEqual(MOST / 2);
+        expect(new Set(sent).size).toBe(sent.length);
+        expect(wordsIn(sent.join(''))).toBe(wordsIn(text));
+        expect(['saved', 'idle', before && 'empty']).toContain(saver.view().status);
+      }
+    });
+  });
+
+  it('sends a note once more when an older try of it was kept', async () => {
+    create.mockResolvedValueOnce(no(0)).mockResolvedValueOnce(yes(note('One')));
+    const saver = fresh();
+    type(saver, 'One');
+    await settle();
+    type(saver, 'One two');
+    await settle(60_000);
+    expect(change.mock.calls.map(([, { text }]) => text)).toEqual(['One two']);
+    expect(saver.view().status).toBe('saved');
+  });
+
+  it('knows that words wait behind a part that is on its way', () => {
+    create.mockReturnValue(new Promise(() => undefined));
+    const saver = fresh();
+    type(saver, 'a'.repeat(2001));
+    saver.leave();
+    expect(saver.view().behind).toBe(true);
+  });
+});
+
 describe('a refusal', () => {
   it.each([
     [409, 'full'],

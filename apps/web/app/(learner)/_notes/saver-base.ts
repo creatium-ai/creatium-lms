@@ -44,9 +44,14 @@ export class SaverBase {
   }
 
   /** All of them, or as many as one note takes once nobody is there to shorten them. */
-  protected nextWords(): Draft {
+  protected takeWords(): Draft {
     const { draft } = this.now;
-    return this.left ? { ...draft, text: cutNote(draft.text)[0] } : draft;
+    const [part, rest] = this.left ? cutNote(draft.text) : [draft.text, ''];
+    const words = { ...draft, text: part };
+    this.sent = words;
+    // Blanks that no note takes leave the draft too, or it would never be the same as what is kept.
+    this.set({ draft: { ...draft, text: part + rest } });
+    return words;
   }
 
   /** An empty field is never sent, so nothing of it is lost. */
