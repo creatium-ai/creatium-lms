@@ -183,6 +183,8 @@ export const AddonUpdate = z.object({
   changes: z.array(AddonChange),
   /** The hosts it opens at that it did not open at before. Left out when there are none. */
   opensAt: z.array(z.string()).optional(),
+  /** How many lessons and library items do not move with it. Left out when all do. */
+  staying: z.int().positive().optional(),
   /** The host its key is at now. Left out when it was at the same one. */
   keyAt: z.string().optional(),
   /** The host its webhook messages go to now. Left out when they went there before. */

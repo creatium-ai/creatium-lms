@@ -120,7 +120,7 @@ still works. Picking fills in the form. Nothing in the course or library changes
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
 | `lti_tools`                                | Optional `deep_link_url`                                                                                  |
 | `lti_choices`                              | Session with start and browser hashes, random data, author, organisation, tool, response nonce and result |
-| `courses`, `course_items`, `library_items` | `lti_params` holds the tool, exact address and selected custom parameters                                 |
+| `courses`, `course_items`, `library_items` | `lti_params` holds the tool, exact address, whether the tool gave none, and selected custom parameters    |
 
 The picker sends the same pairwise subject and follows the same sharing policy as a lesson,
 including `CONTEXT_INSTALL_MODE`. The role, when shared, is Instructor. There is no enrolment,

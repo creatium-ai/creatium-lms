@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { schema } from '@open-lms/db';
-import { openTestDb, seedOrganisation, type OpenTestDb } from '@open-lms/db/testing';
+import { openTestDb, seedCourse, seedOrganisation, type OpenTestDb } from '@open-lms/db/testing';
 import { ADDON, anAddonFile } from '../../__tests__/addon-file.js';
 import { ltiOptions } from '../../__tests__/lti-tool.js';
 import { startSignIn, type Caller, type SignIn } from '../../__tests__/sign-in.js';
@@ -100,6 +100,25 @@ describe('another file of an add-on', () => {
     const moved = fileOf({ target_link_uri: `https://${next}/start` });
     const { update: found } = await read(moved);
     expect(found).toMatchObject({ changes: ['addresses'], opensAt: [next] });
+  });
+
+  it('says how many stay at the address they were chosen with', async () => {
+    const lesson = (url: string, toolAddress?: true) =>
+      seedCourse(t.db, org, {
+        kind: 'lti',
+        completionRule: 'tool_reports',
+        ltiToolId: toolId,
+        contentUrl: url,
+        ltiParams: JSON.stringify({ toolId, url, toolAddress, custom: {} }),
+      });
+    const { targetLinkUri } = await toolNow();
+    await lesson(targetLinkUri, true);
+    expect((await read(MORE)).update).not.toHaveProperty('staying');
+    await lesson(`${HOST}/one`);
+    expect((await read(MORE)).update.staying).toBe(1);
+    // The address it opens at is the same one.
+    const sameAddress = fileOf({ claims: ['name', ROLES] });
+    expect((await read(sameAddress)).update).not.toHaveProperty('staying');
   });
 
   it('names the new host of its key and of its webhook, with a port', async () => {

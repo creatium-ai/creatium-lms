@@ -101,8 +101,9 @@ it('keeps a chosen activity when its author creates a course', async () => {
     if (!choice) {
       throw new Error('Expected an open choice');
     }
-    const result = { outcome: 'chosen' as const, url, nonce: secret(), custom: { item: 'one' } };
-    expect(await finishChoice(t.db, choice, result, () => true)).toBe(true);
+    const custom = { item: 'one' };
+    const result = { outcome: 'chosen' as const, url, toolAddress: true as const, custom };
+    expect(await finishChoice(t.db, choice, { ...result, nonce: secret() }, () => true)).toBe(true);
 
     const actor = unnamed(organisationId);
     const content = {
@@ -117,6 +118,7 @@ it('keeps a chosen activity when its author creates a course', async () => {
     const course = await createCourse(t.db, { ...actor, id: userId }, values);
     expect(JSON.parse(course?.ltiParams ?? 'null')).toMatchObject({
       choiceId,
+      toolAddress: true,
       toolId,
       url,
       custom: result.custom,

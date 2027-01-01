@@ -68,7 +68,8 @@ describe('a course from a file, asked for with a key', () => {
     const custom = Object.fromEntries(
       Array.from({ length: 50 }, (_, i) => [String(i), '课'.repeat(1024)]),
     );
-    const params = JSON.stringify({ toolId: tool.id, url, custom, choiceId: randomUUID() });
+    const choice = { toolId: tool.id, url, toolAddress: true, custom, choiceId: randomUUID() };
+    const params = JSON.stringify(choice);
     const values = { kind: 'lti', completionRule: 'tool_reports', published: false } as const;
     const about = { contentUrl: url, ltiToolId: tool.id };
     const id = await seedCourse(w.db, w.org, { ...values, ...about });

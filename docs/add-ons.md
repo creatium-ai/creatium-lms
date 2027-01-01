@@ -65,7 +65,8 @@ The page says what changes before anything is updated:
 - **It asks for less.** What it no longer asks for goes, also where an admin had allowed it by hand.
 - **Other addresses, another key or another maker.** The page names each new host, also that of the key. Every address has to be on the
   list of the server, as at the first time. With another key, the access it holds ends. Lessons, courses and
-  library items that open at its old address move to the new one. Those that were chosen in the tool keep theirs.
+  library items that open at its old address move to the new one. Of those that were chosen in the tool, the ones it gave an address of
+  their own keep it. So do older ones, for which that is not known. The page says how many stay.
 - **Another address for its webhook.** The page names its host when it is a new one. The webhook is replaced, and its maker needs the new secret, which is shown once.
   Messages that wait for the old one are deleted. With the same address the secret stays.
 

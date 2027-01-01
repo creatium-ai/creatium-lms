@@ -10,7 +10,7 @@ import {
   type AddonChange,
   type AddonUpdate,
 } from '@open-lms/contracts';
-import { type AddonNow, type LtiToolRow } from '@open-lms/db';
+import { type AddonNow, countStaying, type Database, type LtiToolRow } from '@open-lms/db';
 import { inOrder } from '../webhooks/shown.js';
 import { type ReadFile } from './file.js';
 
@@ -90,7 +90,7 @@ function changesOf(read: UsableFile, now: AddonNow): AddonChange[] {
 }
 
 /** What the file would change. Nothing when it says what the one before said. */
-export function addonUpdate(read: UsableFile, now: AddonNow): AddonUpdate | undefined {
+function addonUpdate(read: UsableFile, now: AddonNow): AddonUpdate | undefined {
   const asks = addonAsks(read.file);
   const changes = changesOf(read, now);
   if (changes.length === 0 && isDeepStrictEqual(asks, now.addon.asked)) {
@@ -104,4 +104,18 @@ export function addonUpdate(read: UsableFile, now: AddonNow): AddonUpdate | unde
     ...newHosts(read, now),
     seen: now.seen,
   };
+}
+
+/** The same, with how many of its lessons do not move to its new address. */
+export async function updateShown(
+  db: Database,
+  read: UsableFile,
+  now: AddonNow,
+): Promise<AddonUpdate | undefined> {
+  const update = addonUpdate(read, now);
+  if (!update || addonTool(read.file).targetLinkUri === now.tool.targetLinkUri) {
+    return update;
+  }
+  const staying = await countStaying(db, now.tool);
+  return staying > 0 ? { ...update, staying } : update;
 }

@@ -12,6 +12,7 @@ import { courseItems, courses, libraryItems, ltiAddons, ltiTools, webhooks } fro
 import { changeWebhookEvents } from '../../webhooks/index.js';
 import {
   addonNow,
+  countStaying,
   installAddon,
   setAddonPaused,
   updateAddon,
@@ -111,9 +112,9 @@ async function opens(toolId: string, contentUrl: string, ltiParams?: string) {
   const module = await seedModule(t.db, { organisationId: admin.organisationId, courseId });
   const lesson = await seedItem(t.db, module, 0, { title: 'A lesson', ...content });
   const item = await seedLibraryItem(t.db, admin.organisationId, { title: 'An item', ...content });
-  const { contentUrl: url, modulesRevision: revision } = courses;
+  const { contentUrl: url, modulesRevision: revision, ltiParams: params } = courses;
   const course = async (id: string) =>
-    (await t.db.select({ url, revision }).from(courses).where(eq(courses.id, id)))[0];
+    (await t.db.select({ url, revision, params }).from(courses).where(eq(courses.id, id)))[0];
   return async () => {
     const [asWhole, around] = [await course(whole), await course(courseId)];
     const [its] = await t.db.select().from(courseItems).where(eq(courseItems.id, lesson));
@@ -121,12 +122,17 @@ async function opens(toolId: string, contentUrl: string, ltiParams?: string) {
     return {
       at: [asWhole.url, its.contentUrl, offered.contentUrl],
       revisions: [asWhole.revision, around.revision],
+      params: [asWhole.params, its.ltiParams, offered.ltiParams].map(
+        (kept) => kept && JSON.parse(kept),
+      ),
+      offeredAt: offered.updatedAt,
     };
   };
 }
 
 it('moves what opens at its address, and keeps what was chosen in it', async () => {
   const { id } = now.tool;
+  // Its choice says nothing of where the address came from, as all did at first.
   const params = JSON.stringify({ toolId: id, url: OLD, custom: {} });
   const moved = await opens(id, OLD);
   const chosen = await opens(id, OLD, params);
@@ -137,12 +143,47 @@ it('moves what opens at its address, and keeps what was chosen in it', async () 
 
   await update({ tool: { targetLinkUri: NEXT } });
   // A page that was open before cannot save the old address again.
-  expect(await moved()).toEqual({ at: [NEXT, NEXT, NEXT], revisions: [1, 1] });
+  expect(await moved()).toMatchObject({ at: [NEXT, NEXT, NEXT], revisions: [1, 1] });
+  expect((await moved()).params).toEqual([null, null, null]);
   expect(await Promise.all(kept.map((read) => read()))).toEqual(before);
 
   now = await seenNow();
   await update({ maker: 'Somebody else' });
-  expect(await moved()).toEqual({ at: [NEXT, NEXT, NEXT], revisions: [1, 1] });
+  expect(await moved()).toMatchObject({ at: [NEXT, NEXT, NEXT], revisions: [1, 1] });
+});
+
+it('moves what was chosen in it without an address, with the address in the choice', async () => {
+  const { id } = now.tool;
+  const choice = { toolId: id, url: OLD, toolAddress: true, custom: { activity: 'one' } };
+  const chosen = await opens(id, OLD, JSON.stringify(choice));
+  // An older server changed only the tool or the address since.
+  const ofOther = { ...choice, toolId: crypto.randomUUID() };
+  const other = await opens(id, OLD, JSON.stringify(ofOther));
+  const before = await chosen();
+  await update({ tool: { targetLinkUri: NEXT } });
+  const after = await chosen();
+  const next = { ...choice, url: NEXT };
+  expect(after).toMatchObject({ at: [NEXT, NEXT, NEXT], params: [next, next, next] });
+  expect(after.revisions).toEqual([1, 1]);
+  // Somebody who has it open is told that it changed.
+  expect(after.offeredAt.getTime()).toBeGreaterThan(before.offeredAt.getTime());
+  expect(await other()).toMatchObject({ at: [OLD, OLD, OLD], params: [ofOther, ofOther, ofOther] });
+});
+
+it('counts what stays, without what is in a deleted course', async () => {
+  const { tool } = now;
+  const choice = { toolId: tool.id, url: OLD, custom: {} };
+  await opens(tool.id, OLD);
+  await opens(tool.id, OLD, JSON.stringify({ ...choice, toolAddress: true }));
+  expect(await countStaying(t.db, tool)).toBe(0);
+  await opens(tool.id, OLD, JSON.stringify(choice));
+  const own = `${OLD}?activity=2`;
+  await opens(tool.id, own, JSON.stringify({ ...choice, url: own }));
+  await opens((await seedLtiTool(t.db, admin.organisationId)).id, own);
+  expect(await countStaying(t.db, tool)).toBe(6);
+  const ofCompany = eq(courses.organisationId, admin.organisationId);
+  await t.db.update(courses).set({ published: false, deletedAt: new Date() }).where(ofCompany);
+  expect(await countStaying(t.db, tool)).toBe(2);
 });
 
 it('moves nothing when the update is refused', async () => {
