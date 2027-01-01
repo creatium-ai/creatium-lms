@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
 import { holdCompanyStorage } from '../../company-storage.js';
-import { coursePictures, courses, courseSurveys } from '../../schema.js';
+import { courseCertificateSettings, coursePictures, courses, courseSurveys } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { holdAnyCategory } from '../category-lock.js';
 import { type CourseRow } from '../content-values.js';
@@ -50,6 +50,28 @@ async function copySurvey(tx: Transaction, from: CourseRow, to: CourseRow): Prom
   }
 }
 
+/** Whether it gives a certificate and for how long, without the certificates it gave. */
+async function copyCertificateSettings(
+  tx: Transaction,
+  from: CourseRow,
+  to: CourseRow,
+): Promise<void> {
+  const [settings] = await tx
+    .select()
+    .from(courseCertificateSettings)
+    .where(eq(courseCertificateSettings.courseId, from.id));
+  if (settings) {
+    await tx.insert(courseCertificateSettings).values({ ...settings, courseId: to.id });
+  }
+}
+
+/** What an author decided about the course that is kept in tables of its own. */
+async function copySettings(tx: Transaction, from: CourseRow, to: CourseRow): Promise<void> {
+  await copyPicture(tx, from, to);
+  await copySurvey(tx, from, to);
+  await copyCertificateSettings(tx, from, to);
+}
+
 /**
  * Makes a draft with everything an author put in a course of the actor's company: all of it, or
  * nothing. Nothing of its learners comes along: no enrolments, rules, due dates, progress or
@@ -94,8 +116,7 @@ export const copyCourse = (
     if (!copy) {
       return copyId === undefined ? undefined : madeBefore(tx, actor, copyId);
     }
-    await copyPicture(tx, course, copy);
-    await copySurvey(tx, course, copy);
+    await copySettings(tx, course, copy);
     const items = await copyModules(tx, course.id, copy);
     await copyPackages(tx, actor, { from: course, to: copy, items });
     await recordAudit(tx, actor, {
