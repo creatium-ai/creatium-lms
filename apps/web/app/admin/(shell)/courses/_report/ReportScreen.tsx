@@ -3,7 +3,7 @@
 import type { LessonReport as Report } from '@open-lms/contracts';
 import { Breadcrumbs, PageHeader } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import { Fact, PageStack, ShellLink } from '../../../_ui/parts';
+import { ActionLink, Fact, PageStack, ShellLink } from '../../../_ui/parts';
 import {
   PROGRESS_INTRO_ONE,
   PROGRESS_INTRO_TEAMS,
@@ -13,6 +13,8 @@ import {
 import type { Abilities } from '../_course/abilities';
 import { MissingCourse } from '../_course/CourseScreen';
 import { Wrap } from '../_course/styles';
+import { gradebookPath } from '../_gradebook/address';
+import { GRADEBOOK_COPY } from '../_gradebook/copy';
 import { HandInsSection } from '../_hand-ins/HandInsSection';
 import type { HandInsView } from '../_hand-ins/load';
 import { LearnersSection } from '../_learners/LearnersSection';
@@ -51,6 +53,7 @@ export function ReportScreen({ report, abilities, everyone }: ReportScreenProps)
         title={<Wrap>{title}</Wrap>}
         description={everyone ? PROGRESS_INTRO_ONE : <Fact>{PROGRESS_INTRO_TEAMS}</Fact>}
         breadcrumbs={<Breadcrumbs items={trail} linkComponent={ShellLink} />}
+        actions={<ActionLink href={gradebookPath(id)}>{GRADEBOOK_COPY.title}</ActionLink>}
       />
       <LearnersSection
         course={{ id, title: report.title ?? THIS_COURSE }}

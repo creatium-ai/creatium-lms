@@ -33,6 +33,7 @@ function toLesson(item: CourseItem, revisions: ReadonlyMap<string, number>): Les
     title,
     kind: content.kind,
     ...(item.optional && { optional: true }),
+    ...(item.hidden && { hidden: true }),
     ...(item.package?.prerequisiteNote && { prerequisiteNote: item.package.prerequisiteNote }),
     description,
     ...('url' in content && { url: content.url }),
@@ -59,9 +60,10 @@ function fitting(content: CourseContentForAssistant): CourseContentForAssistant 
 async function lessonsOf(db: Database, organisationId: string, { modules }: CourseModules) {
   const pageIds = modules.flatMap(({ items }) => items.flatMap((item) => pageIdOf(item) ?? []));
   const revisions = await pageRevisions(db, organisationId, pageIds);
-  return modules.map(({ id, title, items }) => ({
+  return modules.map(({ id, title, hidden, items }) => ({
     id,
     title,
+    ...(hidden && { hidden: true as const }),
     lessons: items.map((item) => toLesson(item, revisions)),
   }));
 }

@@ -4,6 +4,7 @@ import { type Database } from '../sign-in.js';
 import { stillOpen } from './access.js';
 import { onlyMarked } from './mark-read.js';
 import { itemCounts, visibleTo, type Learner } from './my-course.js';
+import { renewing } from './renewing.js';
 
 const { activeCourses, courses, enrolments } = schema;
 
@@ -12,9 +13,10 @@ const openTo = (learner: Learner) =>
   and(visibleTo(learner), courses.published, stillOpen(sql`${enrolments}`));
 
 // A finished course that got a new lesson has something to do in it again. One that was only marked
-// as completed has not.
+// as completed has not. One that is taken again to renew the certificate always has.
 const isUnfinished = or(
   isNull(enrolments.completedAt),
+  renewing,
   sql`(${itemCounts} ->> 'completed')::int < (${itemCounts} ->> 'total')::int and not ${onlyMarked}`,
 );
 

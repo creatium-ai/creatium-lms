@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { CatalogEdit, type Course, type CourseCatalog } from '@open-lms/contracts';
+import { CatalogEdit, PageQuery, type Course, type CourseCatalog } from '@open-lms/contracts';
 import { courseNow } from './admin-courses.ts';
 import { failure, type Answer } from './answers.ts';
 import { keyOf } from './brand.ts';
@@ -46,19 +46,26 @@ async function setting(req: IncomingMessage, token: string, id: string): Promise
   return ok({ enabled: listings.has(id) });
 }
 
-function list(session: Session, offers: Course[]): Answer {
-  const courses = offers
+function list(session: Session, offers: Course[], url: URL): Answer {
+  const query = PageQuery.safeParse(Object.fromEntries(url.searchParams));
+  if (!query.success) {
+    return failure('validation_failed');
+  }
+  const { cursor = '0', limit } = query.data;
+  const end = Number(cursor) + limit;
+  const open = offers
     .filter(({ id }) => !session.enrolments.some((row) => row.course.id === id))
-    .map(({ id, title, description, category, coverPhoto }) => ({
-      id,
-      title,
-      description,
-      category,
-      coverPhoto,
-      // As in the list of their own courses: this API serves learners no uploaded picture.
-      coverVersion: null,
-    }));
-  return ok({ available: offers.length > 0, courses } satisfies CourseCatalog);
+    .sort((one, other) => one.title.localeCompare(other.title));
+  const items = open.slice(Number(cursor), end).map(({ id, title, category, coverPhoto }) => ({
+    id,
+    title,
+    category,
+    coverPhoto,
+    // As in the list of their own courses: this API serves learners no uploaded picture.
+    coverVersion: null,
+  }));
+  const nextCursor = open.length > end ? String(end) : null;
+  return ok({ items, nextCursor } satisfies CourseCatalog);
 }
 
 function join(session: Session, course?: Course): Answer {
@@ -94,7 +101,7 @@ export function catalogMenu(token: string) {
   return offersFor(token).length ? { hasCatalog: true as const } : {};
 }
 
-function learner(token: string, id?: string): Answer {
+function learner(token: string, url: URL, id?: string): Answer {
   const stopped = stoppedSession(token);
   if (stopped) {
     return personaFailure(stopped);
@@ -109,7 +116,7 @@ function learner(token: string, id?: string): Answer {
         session,
         offers.find((course) => course.id === id),
       )
-    : list(session, offers);
+    : list(session, offers, url);
 }
 
 export async function answerCatalog(req: IncomingMessage, res: ServerResponse, url: URL) {
@@ -123,5 +130,5 @@ export async function answerCatalog(req: IncomingMessage, res: ServerResponse, u
   }
   const course = mine.exec(url.pathname)?.[1];
   const valid = req.method === (course ? 'PUT' : 'GET');
-  send(res, valid ? learner(who.token, course) : missing());
+  send(res, valid ? learner(who.token, url, course) : missing());
 }

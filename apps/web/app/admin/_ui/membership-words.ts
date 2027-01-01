@@ -18,6 +18,7 @@ export const MEMBERSHIP_DID: Readonly<Record<string, string>> = {
   'enrolment.due_changed': 'changed the due date of',
   'enrolment.marked_complete': 'marked',
   'enrolment.mark_removed': 'undid the completion of',
+  'enrolment.renewed': 'began to renew the certificate of',
   'enrolment.hand_in_reviewed': 'reviewed the assignment of',
   'enrolment.end_changed': 'changed when access ends for',
   'enrolment.exported': 'exported the learners of every course in',
@@ -35,6 +36,7 @@ export const MEMBERSHIP_AFTER: Readonly<Record<string, AfterName>> = {
   'enrolment.due_changed': inCourse,
   'enrolment.marked_complete': (role, place) => `as completed ${inCourse(role, place)}`,
   'enrolment.mark_removed': inCourse,
+  'enrolment.renewed': inCourse,
   'enrolment.hand_in_reviewed': inCourse,
   'enrolment.end_changed': inCourse,
 };

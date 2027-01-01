@@ -8,6 +8,7 @@ import {
 export interface PlacedModule {
   id: string;
   title: string;
+  hidden: boolean;
   position: number;
 }
 
@@ -54,10 +55,11 @@ interface Sent<Row> {
 
 type NewId = () => string;
 
-const MODULE_FIELDS = ['title', 'position'] as const;
+const MODULE_FIELDS = ['title', 'hidden', 'position'] as const;
 const ITEM_FIELDS = [
   'moduleId',
   'optional',
+  'hidden',
   'position',
   'kind',
   'title',
@@ -85,8 +87,8 @@ const itemValues = ({ id: _id, ...values }: StoredItem | (ItemValues & { id?: st
 function placedNow(stored: readonly StoredModule[]) {
   const modules = new Map<string, PlacedModule>();
   const items = new Map<string, PlacedItem>();
-  stored.forEach(({ id, title, items: held }, position) => {
-    modules.set(id, { id, title, position });
+  stored.forEach(({ id, title, hidden = false, items: held }, position) => {
+    modules.set(id, { id, title, hidden, position });
     held.forEach((item, place) => {
       // Where it is stored, not where it comes: the two differ once an API that did not know a kind
       // of lesson put another in its place, and a save then puts them right.
@@ -103,7 +105,7 @@ function placedAs(incoming: readonly IncomingModule[], newId: NewId) {
   incoming.forEach((module, position) => {
     const moduleId = module.id ?? newId();
     modules.push({
-      row: { id: moduleId, title: module.title, position },
+      row: { id: moduleId, title: module.title, hidden: module.hidden ?? false, position },
       kept: module.id !== undefined,
     });
     module.items.forEach((item, place) => {

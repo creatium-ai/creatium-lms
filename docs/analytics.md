@@ -30,6 +30,9 @@ with the enrollments they keep, so its rows can add up to more than the completi
 - **Marked by hand:** a course that somebody marked as completed for a person counts like any other,
   on the day it was marked for. Undoing the completion takes it out of the numbers again, unless the
   person has completed the course themselves.
+- **Renewing a certificate:** someone who takes a course again still counts as completed, on the first
+  date. Their scores are the ones from before until a lesson has a new one. See
+  [the rules](certificate-renewal.md).
 - **Days:** a day is the 24 hours before the moment the page was read, not a calendar day, so time
   zones do not move the numbers. The page and the file say at what time a day ends, in UTC. Two files
   made at different times cut the days at different times, so their days can differ.
@@ -115,7 +118,13 @@ Overdue. Each export is in the audit log, with the filter, the team and how many
 | `GET /progress/courses?unit=<id>`                        | Courses, with learners and how many have completed                            |
 | `GET /progress/courses/<id>/learners?status=late`        | Filter learners by `all`, `finished`, `late`, `not_finished` or `not_started` |
 | `GET /progress/courses/<id>/learners/export?status=late` | The same people as a CSV file                                                 |
+| `GET /progress/courses/<id>/gradebook?search=ada`        | Everyone who has the course now, with their scores and course grade           |
+| `GET /progress/courses/<id>/gradebook/export`            | The whole gradebook as a CSV file                                             |
 | `GET /progress/learners/export?status=late&unit=<id>`    | The people of every course as a CSV file                                      |
+
+The gradebook has the latest score of each lesson. A course grade is final once every lesson that
+counts has reported a percentage, so a new lesson, or one that only says passed or failed, puts it back
+to "so far". Give such a lesson a weight of 0. Optional and hidden lessons never count.
 
 The two addresses for the learners of one course also take `unitId=<id>`, for one team with the
 teams under it, or `groupId=<id>`, for one group. Both at once are refused with a 400. A team the

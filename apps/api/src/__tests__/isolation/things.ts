@@ -18,6 +18,7 @@ import {
 } from '@open-lms/db/testing';
 import { type MultipartStore } from '../../storage/multipart-store.js';
 import { type ObjectStore } from '../../storage/object-store.js';
+import { libraryPackage } from './library-package.js';
 import { keepRealCmi5Records } from './played-package.js';
 
 type Row = Record<string, unknown> & { id: string };
@@ -26,6 +27,8 @@ type Row = Record<string, unknown> & { id: string };
 export interface Things {
   noticeGroup: string;
   notification: string;
+  /** On the page of `course`. */
+  announcement: string;
   scheduled: string;
   iconVersion: string;
   lead: string;
@@ -36,6 +39,7 @@ export interface Things {
   scimGroup: string;
   mapping: string;
   jobRole: string;
+  companyPolicy: string;
   ownField: string;
   /** A choice of that field, which is a list. */
   ownOption: string;
@@ -52,6 +56,8 @@ export interface Things {
   assignment: string;
   certificate: string;
   libraryItem: string;
+  /** A SCORM package in the library, for any course. */
+  libraryPackage: string;
   /** Kept in the library, so nobody is reading it. */
   page: string;
   pagePicture: string;
@@ -91,7 +97,7 @@ export interface Things {
 /** What `seedEveryTable` leaves to be found. */
 type Found = Omit<
   Things,
-  'launch' | 'playedCourse' | 'playedVideo' | 'deletedCourse' | 'removedItem'
+  'launch' | 'playedCourse' | 'playedVideo' | 'deletedCourse' | 'removedItem' | 'libraryPackage'
 >;
 
 export type Db = OpenTestDb['db'];
@@ -126,6 +132,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     noticeGroup: (await first(schema.notificationGroups)).id,
     notification: (await first(schema.notificationReceipts, (row) => row.openedAt === null))
       .notificationId as string,
+    announcement: (await first(schema.courseAnnouncements)).id,
     scheduled: (await first(schema.notifications, (row) => row.sentAt === null)).id,
     iconVersion: (await first(schema.brandIcons)).version as string,
     lead,
@@ -135,6 +142,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     scimGroup: (await first(schema.groups, (row) => row.source === 'scim')).id,
     mapping: (await first(schema.groupRoleMappings)).id,
     jobRole: (await first(schema.jobRoles)).id,
+    companyPolicy: (await first(schema.companyPolicies)).id,
     ownField: (await first(schema.ownFields)).id,
     ownOption: (await first(schema.ownFieldOptions)).id,
     unit: (await first(schema.orgUnits)).id,
@@ -341,6 +349,7 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
     openAttempt: await openAssignment(db, organisationId, things),
     deletedCourse: await deletedCourse(db, organisationId),
     removedItem: await removedItem(db, organisationId, things.dividedCourse),
+    libraryPackage: await libraryPackage(db, organisationId, lead),
   };
 }
 

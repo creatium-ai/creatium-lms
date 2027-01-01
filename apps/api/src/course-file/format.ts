@@ -33,7 +33,9 @@ const VIDEO_LESSON_VERSION = 3;
 const FILE_LESSON_VERSION = 4;
 export const ORDER_VERSION = 5;
 const OPTIONAL_VERSION = 6;
-const ASSIGNMENT_VERSION = 7;
+/** Knows what is hidden. */
+const HIDDEN_VERSION = 7;
+const ASSIGNMENT_VERSION = 8;
 /** The newest that is read here. */
 export const NEWEST_VERSION = ASSIGNMENT_VERSION;
 
@@ -122,11 +124,16 @@ export const isTool = (content: ContentInFile | ItemContentInFile): content is T
 
 const Lesson = z.strictObject({
   optional: z.boolean().optional(),
+  hidden: z.boolean().optional(),
   title: NewTitle,
   description: ItemDescription,
   content: ItemContent,
 });
-const Module = z.strictObject({ title: NewTitle, lessons: z.array(Lesson).max(MAX_MODULE_ITEMS) });
+const Module = z.strictObject({
+  title: NewTitle,
+  hidden: z.boolean().optional(),
+  lessons: z.array(Lesson).max(MAX_MODULE_ITEMS),
+});
 const Modules = z
   .array(Module)
   .max(MAX_COURSE_MODULES)
@@ -190,11 +197,13 @@ function versionOf(content: ItemContentInFile): number {
 /** Says no newer version than it needs, so that an older LMS takes every file it can read. */
 export function headerOf(modules: CourseFile['modules'], own: CourseFile['content'] = null) {
   const lessons = (modules ?? []).flatMap((module) => module.lessons);
+  const hides = [...(modules ?? []), ...lessons].some(({ hidden }) => hidden);
   const versions = lessons.map(({ content, optional }) =>
     Math.max(versionOf(content), optional ? OPTIONAL_VERSION : HEADER.version),
   );
   const ownVersion = hasOrder(own) ? ORDER_VERSION : HEADER.version;
-  return { ...HEADER, version: Math.max(ownVersion, ...versions) };
+  const hiddenVersion = hides ? HIDDEN_VERSION : HEADER.version;
+  return { ...HEADER, version: Math.max(ownVersion, hiddenVersion, ...versions) };
 }
 
 /** Whether it says it is a course file, of whichever version. */

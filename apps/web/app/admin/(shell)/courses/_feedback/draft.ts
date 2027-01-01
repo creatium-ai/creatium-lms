@@ -115,10 +115,13 @@ export const bodyOf = ({ enabled, withNames, questions }: Draft) =>
     questions: (enabled ? questions : questions.flatMap(finished)).map(savedOf),
   }) satisfies SaveSurveyBody;
 
-/** Answers without names wait for their group, and only as long as the questions stay the same. */
+/**
+ * Answers without names wait for their group, and only as long as the questions stay the same. Some
+ * may still wait after names or feedback were switched. The page is not told: a first waiting
+ * answer would say who just wrote one.
+ */
 export const dropsWaiting = (draft: Draft, survey: CourseSurvey): boolean =>
-  survey.enabled &&
-  !survey.withNames &&
+  survey.questions.length > 0 &&
   JSON.stringify(bodyOf(draft).questions) !== JSON.stringify(bodyOf(draftOf(survey)).questions);
 
 /** While feedback is on there is always something to ask, so the last question stays. */

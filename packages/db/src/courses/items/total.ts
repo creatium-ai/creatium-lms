@@ -3,6 +3,8 @@ import { type Transaction } from '../../audit.js';
 import { giveAfterSettling } from '../../enrolment-rules/after-course.js';
 import { type Database } from '../../sign-in.js';
 import { rowsOf } from '../raw.js';
+import { OPEN_RENEWAL } from '../renewing.js';
+import { isRequired } from './shown.js';
 
 /**
  * Copies a first completion of the course's own row to the enrolment. An item's row never does:
@@ -21,8 +23,12 @@ export const FIRST_COMPLETION: SQL = sql`finished as (
 ),
 first_completion as (select id from finished where not is_marked)`;
 
-/** Whose course follows from the lessons still: a mark by hand says nothing about those. */
-const NOT_FINISHED: SQL = sql`(e.completed_at is null or e.completed_reason is not null)`;
+/**
+ * Whose course follows from the lessons still: a mark by hand says nothing about those, and who
+ * renews their certificate does them again.
+ */
+const NOT_FINISHED: SQL = sql`(e.completed_at is null or e.completed_reason is not null
+  or ${OPEN_RENEWAL})`;
 
 /**
  * Locks an attempt, and before it the course's own row when it is an item's. Everything that
@@ -46,6 +52,7 @@ const MOVED_ON: SQL = sql`changed as (
     completed_at = coalesce(attempts.completed_at, t.completed_at)
   from total t
   where attempts.enrolment_id = t.enrolment_id and attempts.item_id is null
+    and attempts.number > 0
   returning attempts.id, attempts.enrolment_id, attempts.item_id, attempts.completed_at
 )`;
 
@@ -62,7 +69,7 @@ interface Finished {
 const AFTER_LOSING_IT = sql`greatest(now(), d.removed_at + interval '1 microsecond')`;
 
 // Written from what the items hold now, so the same call repairs a row that fell behind. A course
-// once finished stays finished, and the time of an item taken out was still spent.
+// once finished stays finished, and the time of an item taken out or hidden was still spent.
 async function addUp(
   db: Database,
   courseId: SQL,
@@ -73,28 +80,27 @@ async function addUp(
     db,
     sql`
     with items as (
-      select count(*) as "count" from course_items
-      where course_id = ${courseId} and removed_at is null and not optional
+      select i.id from course_items i where i.course_id = ${courseId} and ${isRequired()}
     ),
     done as (
       select e.id as enrolment_id, e.removed_at,
         coalesce(sum(case when a.completed_at is not null then 1 else a.progress end)
-          filter (where i.removed_at is null and not i.optional), 0) as shares,
-        count(a.completed_at) filter (where i.removed_at is null and not i.optional) as finished,
+          filter (where items.id is not null), 0) as shares,
+        count(a.completed_at) filter (where items.id is not null) as finished,
         sum(a.time_spent_seconds) as seconds,
         max(a.last_activity_at) as last_activity_at
       from enrolments e
-      join attempts a on a.enrolment_id = e.id
-      join course_items i on i.id = a.item_id
+      join attempts a on a.enrolment_id = e.id and a.item_id is not null
+      left join items on items.id = a.item_id
       where e.course_id = ${courseId} and ${people}
       group by e.id
     ),
     total as (
       select d.enrolment_id, d.seconds, d.last_activity_at,
-        case when items."count" = 0 then 0 else least(1, d.shares / items."count") end as progress,
-        case when items."count" > 0 and d.finished = items."count" then ${finishedAt} end
+        case when n."count" = 0 then 0 else least(1, d.shares / n."count") end as progress,
+        case when n."count" > 0 and d.finished = n."count" then ${finishedAt} end
           as completed_at
-      from done d, items
+      from done d, (select count(*) as "count" from items) n
     ),
     ${MOVED_ON},
     ${FIRST_COMPLETION}
@@ -132,7 +138,8 @@ export async function settleCourse(tx: Transaction, courseId: string): Promise<n
   // Held before they are read: an item finished at this moment has then landed, or waits for this.
   await tx.execute(sql`select count(*) from (
     select 1 from attempts a join enrolments e on e.id = a.enrolment_id
-    where e.course_id = ${courseId} and a.item_id is null and ${NOT_FINISHED}
+    where e.course_id = ${courseId} and a.item_id is null and a.number > 0
+      and ${NOT_FINISHED}
     order by a.id
     for no key update of a) held`);
   const { people } = await addUp(tx, sql`${courseId}::uuid`, NOT_FINISHED, AFTER_LOSING_IT);

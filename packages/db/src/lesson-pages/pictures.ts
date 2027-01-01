@@ -1,6 +1,7 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { holdCompanyStorage } from '../company-storage.js';
 import { opensLater } from '../courses/items/in-order.js';
+import { isShown, THE_ITEM } from '../courses/items/shown.js';
 import { findMyCourse } from '../courses/my-course.js';
 import { courseItems, courses, lessonPages, lessonPictures } from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -76,7 +77,7 @@ export async function findMyLessonPicture(
       and(
         eq(courseItems.id, itemId),
         eq(courseItems.courseId, courseId),
-        isNull(courseItems.removedAt),
+        isShown(THE_ITEM),
         isPicture(organisationId, pictureId),
       ),
     );
