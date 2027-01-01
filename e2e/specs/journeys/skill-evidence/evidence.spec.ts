@@ -16,7 +16,7 @@ test('an author links a course to a skill, and it shows on the page of who finis
   await page.goto(`/admin/courses/${COURSES.crowded}`);
   await page.getByRole('tab', { name: 'Details' }).click();
   const card = page.getByRole('group', { name: 'Skills', exact: true });
-  await card.getByRole('combobox', { name: 'Skills it supports' }).click();
+  await card.getByRole('button', { name: /^Skills it supports/ }).click();
   await page.getByRole('option', { name: 'Negotiation' }).click();
   await card.getByRole('button', { name: 'Save changes' }).click();
   await expect(card.getByText('Skills saved.')).toBeVisible();

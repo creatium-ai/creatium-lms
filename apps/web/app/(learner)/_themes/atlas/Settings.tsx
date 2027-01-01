@@ -98,22 +98,22 @@ function FromCompany({ badges, notices, policies, priorLearning, phone }: Parts)
   return (
     <>
       {badges && (
-        <Disclosure label={MY_BADGES} inline={!phone}>
+        <Disclosure label={MY_BADGES} inline={!phone} titled>
           <MyBadges {...badges} />
         </Disclosure>
       )}
       {notices && (
-        <Disclosure label={NOTICES_COPY.title} inline={!phone}>
+        <Disclosure label={NOTICES_COPY.title} inline={!phone} titled>
           <NoticeSwitches items={notices} />
         </Disclosure>
       )}
       {policies && (
-        <Disclosure label={MINE.title} inline={!phone}>
+        <Disclosure label={MINE.title} inline={!phone} titled>
           <MyPolicies items={policies} />
         </Disclosure>
       )}
       {priorLearning && (
-        <Disclosure label={PRIOR.title} inline={!phone}>
+        <Disclosure label={PRIOR.title} inline={!phone} titled>
           <PriorLearning items={priorLearning} />
         </Disclosure>
       )}
@@ -127,12 +127,12 @@ function Services(parts: Parts): JSX.Element {
   return (
     <div className={styles.services}>
       {showSignIn && (
-        <Disclosure label="Sign-in" inline={!phone}>
+        <Disclosure label="Sign-in" inline={!phone} titled>
           <GoogleSignIn since={google} />
         </Disclosure>
       )}
       {lms && (
-        <Disclosure label={MY_LMS_TITLE} inline={!phone}>
+        <Disclosure label={MY_LMS_TITLE} inline={!phone} titled>
           <MyLms items={lms} />
         </Disclosure>
       )}
