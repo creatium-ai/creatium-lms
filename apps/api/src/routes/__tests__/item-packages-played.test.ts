@@ -12,6 +12,7 @@ import {
 import { schema } from '@open-lms/db';
 import {
   COACH_ITEM,
+  collectionItem,
   FILE_ITEM,
   PAGE_ITEM,
   openRealPostgres,
@@ -365,6 +366,7 @@ describe('a course with one item, for every kind that needs no outside tool', ()
     cmi5: cmi5Zip(),
     page: PAGE_ITEM,
     file: FILE_ITEM,
+    collection: collectionItem(),
   };
 
   /** What a page and a file have in place of an address. */

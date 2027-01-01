@@ -37,6 +37,8 @@ export const MODULE_COURSES = {
   files: course('10'),
   /** A page written as a book. */
   book: course('11'),
+  /** A list everyone adds to, then a page. */
+  collection: course('14'),
 } as const;
 
 const NUMBER = {
@@ -51,6 +53,7 @@ const NUMBER = {
   filmed: 9,
   files: 10,
   book: 11,
+  collection: 14,
 } as const;
 /** The id of an item by its place in the course, counted from 1 over all modules. */
 export const itemId = (key: keyof typeof NUMBER, place: number): string =>
@@ -306,6 +309,40 @@ export const bookCourses = (): MockEnrolment[] => [
     {
       title: 'Reading',
       items: [{ title: 'Trees', content: { kind: 'page', pageId: course('12') } }],
+    },
+  ]),
+];
+
+const field = (place: number): string =>
+  `8a8a8a8a-0000-4000-8000-${String(place).padStart(12, '0')}`;
+
+export const collectionCourses = (): MockEnrolment[] => [
+  made('collection', { title: 'Garden basics' }, [
+    {
+      title: 'What grows here',
+      items: [
+        {
+          title: 'Plants we know',
+          content: {
+            kind: 'collection',
+            fields: [
+              { id: field(1), label: 'Plant', type: 'short_text', required: true },
+              { id: field(2), label: 'Where to read more', type: 'link', required: false },
+              {
+                id: field(3),
+                label: 'Season',
+                type: 'choice',
+                required: false,
+                options: ['Spring', 'Summer'],
+              },
+            ],
+            seenBy: 'everyone',
+            approval: false,
+            entriesNeeded: 2,
+          },
+        },
+        { title: 'Before you plant', content: page('before-you-plant') },
+      ],
     },
   ]),
 ];

@@ -11,7 +11,11 @@ export {
 } from './__tests__/course-item-seeds.js';
 export {
   COACH_ITEM,
+  COLLECTION_FORM,
+  collectionItem,
+  ENTRY_FIELDS,
   ROLEPLAY_ITEM,
+  seedEntry,
   seedItem,
   seedModule,
   toolItem,

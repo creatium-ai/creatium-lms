@@ -2,8 +2,9 @@
 
 import { Button } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import type { AddCollection } from '../../_collection/useCollection';
 import { EDITOR_COPY as C } from '../editor-copy';
-import { ADD_COPY, ADD_LABEL, ADD_TOOL, addChosen } from './add-copy';
+import { ADD_COLLECTION, ADD_COPY, ADD_LABEL, ADD_TOOL, addChosen } from './add-copy';
 import * as S from './add-styles';
 import { isLinked, type Choice } from './choices';
 import { Receipt } from './Receipt';
@@ -22,6 +23,7 @@ export interface ActionsProps {
   direct: DirectState;
   tool: AddTool;
   file: NewFile;
+  collection: AddCollection;
   library: LibraryPackage;
   /** An answer is awaited, so the dialog stays. */
   isBusy: boolean;
@@ -60,6 +62,9 @@ function addLabelOf({
   }
   if (choice === 'file') {
     return ADD_COPY.addFile;
+  }
+  if (choice === 'collection') {
+    return ADD_COLLECTION;
   }
   // A package or a video goes in by itself once it is chosen.
   return isLinked(choice) && !form.isUpload ? ADD_LABEL[choice] : null;

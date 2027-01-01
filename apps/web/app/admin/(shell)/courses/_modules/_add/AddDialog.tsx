@@ -2,6 +2,8 @@
 
 import { type JSX, type RefObject } from 'react';
 import { Form } from '../../_form/styles';
+import { CollectionFields } from '../../_collection/CollectionFields';
+import type { AddCollection } from '../../_collection/useCollection';
 import { FromLibrary } from '../../_library/pick/FromLibrary';
 import type { PackageUpload } from '../../_package/usePackageUpload';
 import { calledIn, placeOf, type Draft, type DraftItem, type DraftModule } from '../draft';
@@ -62,6 +64,7 @@ interface BodyProps extends AddDialogProps {
   upload: PackageUpload;
   video: VideoItem;
   file: NewFile;
+  collection: AddCollection;
   tool: AddTool;
   picking: Picking;
   direct: DirectState;
@@ -93,6 +96,9 @@ function Step(props: BodyProps): JSX.Element | null {
   }
   if (choice === 'file') {
     return <FileStep adding={props.file} into={into} isFull={isFull} />;
+  }
+  if (choice === 'collection') {
+    return <CollectionFields form={props.collection} into={into} />;
   }
   if (choice === 'tool') {
     return <ToolLessonFields lesson={props.tool} into={into} />;

@@ -65,6 +65,14 @@ export function placeOf(outline: MyOutline, itemId: string): Place | null {
   };
 }
 
+/** What is played has its title under it. What is read, or still locked, begins with it. */
+export const isRead = ({ kind, hasPage, opensAfter }: MyItem): boolean =>
+  kind === 'page' || kind === 'collection' || hasPage === true || opensAfter !== undefined;
+
+/** What is said of a lesson under it. A collection says itself what to add, over its form. */
+export const textUnder = ({ kind, description, opensAfter }: MyItem): string | null =>
+  kind === 'collection' && opensAfter === undefined ? null : description;
+
 /** The item as the players take a course: they play either. */
 export const playableOf = (outline: MyOutline, item: MyItem): Playable => ({
   state: item.state,

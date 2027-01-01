@@ -26,6 +26,8 @@ export type ItemContentValues = Omit<PlacedContent, 'kind'> &
     fileId?: string | null;
     /** Only an uploaded video has one, and no address. */
     videoId?: string | null;
+    /** Only a collection has one: its form and settings, as JSON. */
+    collection?: string | null;
   };
 
 /** Content without an address: the item keeps its uploaded file, and the share to watch changes. */
@@ -42,6 +44,7 @@ export function itemColumns({
   pageId = null,
   fileId = null,
   videoId = null,
+  collection = null,
   ...content
 }: ItemContentValues) {
   const skillIds = selected({ kind, ...content });
@@ -52,12 +55,13 @@ export function itemColumns({
     pageId,
     fileId,
     videoId,
+    collection,
     ...(skillIds.length > 0 && { skillIds }),
   };
 }
 
 /** What is not at an address of its own: it was uploaded, or written here. */
-const WITHOUT_ADDRESS: readonly CourseKindName[] = ['scorm', 'cmi5', 'page', 'file'];
+const WITHOUT_ADDRESS: readonly CourseKindName[] = ['scorm', 'cmi5', 'page', 'file', 'collection'];
 
 interface Playing {
   kind: CourseKindName;
@@ -80,7 +84,16 @@ export function canBeItem<T extends Playing>(
  * The kinds a learner can open as an item. A coach or roleplay opens only as a whole course yet,
  * so with one as an item nobody could finish the course.
  */
-export const OPENED_ITEM_KINDS = ['link', 'video', 'scorm', 'cmi5', 'page', 'file', 'lti'] as const;
+export const OPENED_ITEM_KINDS = [
+  'link',
+  'video',
+  'scorm',
+  'cmi5',
+  'page',
+  'file',
+  'lti',
+  'collection',
+] as const;
 
 const canBeOpened = ({ kind }: { kind: CourseKindName }): boolean =>
   (OPENED_ITEM_KINDS as readonly CourseKindName[]).includes(kind);
@@ -136,6 +149,8 @@ export interface ItemValues extends Selection {
   fileId: string | null;
   /** Only an uploaded video has one: its file. */
   videoId: string | null;
+  /** Only a collection has one: its form and settings, as JSON. */
+  collection?: string | null;
 }
 
 export interface StoredItem extends ItemValues {

@@ -1,3 +1,5 @@
+import { SAVED_SECTIONS } from './saved-sections.js';
+
 /** A column of the page: the name in the row, and the words above it. */
 type Column = readonly [name: string, words: string];
 
@@ -132,10 +134,7 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
     title: 'Skill levels',
     columns: [['skill', 'Skill'], ['level', 'Level'], HOW, CHANGED],
   },
-  scorm: { title: 'Saved by SCORM lessons', columns: [] },
-  cmi5: { title: 'Saved by cmi5 lessons', columns: [] },
-  statements: { title: 'Reported by lessons', columns: [] },
-  documents: { title: 'Documents saved by lessons', columns: [] },
+  ...SAVED_SECTIONS,
   connected_services: {
     title: 'Connected services',
     columns: [

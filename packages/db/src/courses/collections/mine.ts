@@ -1,0 +1,202 @@
+import { and, eq, isNotNull, or, sql } from 'drizzle-orm';
+import { type Transaction } from '../../audit.js';
+import {
+  attempts,
+  collectionEntries,
+  courseItems,
+  enrolments,
+  type EntryAnswer,
+} from '../../schema.js';
+import { type Database } from '../../sign-in.js';
+import { type LearningEvent } from '../events.js';
+import { type AttemptOwner } from '../progress.js';
+import {
+  type CheckAnswers,
+  type CollectionForm,
+  type EntriesPage,
+  type EntryRow,
+  findEntry,
+  type FoundEntry,
+  listEntries,
+} from './rows.js';
+import { countedOf, settleAttempt } from './settle.js';
+import {
+  type CollectionRefusal,
+  holdCollection,
+  type OpenCollection,
+  openCollection,
+} from './standing.js';
+
+/** So that one person cannot fill a list that everybody reads. */
+export const MAX_ENTRIES_EACH = 100;
+
+export type MyEntriesResult =
+  | { status: 'found'; page: Awaited<ReturnType<typeof listEntries>>; counted: number }
+  | { status: CollectionRefusal };
+
+/** What the caller may read of a collection: what was let in, and all of their own. */
+export async function listMyEntries(
+  db: Database,
+  owner: AttemptOwner,
+  page: EntriesPage,
+): Promise<MyEntriesResult> {
+  const open = await openCollection(db, owner);
+  if (typeof open === 'string') {
+    return { status: open };
+  }
+  const own = eq(enrolments.id, open.enrolmentId);
+  const shared = isNotNull(collectionEntries.approvedAt);
+  const seen = and(
+    eq(enrolments.courseId, open.courseId),
+    eq(courseItems.id, open.itemId),
+    open.form.seenBy === 'everyone' ? or(own, shared) : own,
+  );
+  const found = await listEntries(db, owner.organisationId, seen, page);
+  return { status: 'found', page: found, counted: await countedOf(db, owner.attemptId) };
+}
+
+/**
+ * `unfit`: the answers do not fit the form, which its author may have changed. `full`: the person
+ * has as many as they can. `changed`: the entry, or the round of the course, is another by now.
+ */
+export type EntryRefusal = CollectionRefusal | 'no_entry' | 'unfit' | 'full' | 'changed';
+export type EntryResult =
+  { status: 'saved'; entry: FoundEntry; events: LearningEvent[] } | { status: EntryRefusal };
+
+export interface NewEntry extends AttemptOwner {
+  id: string;
+  check: CheckAnswers;
+}
+export interface ChangedEntry extends AttemptOwner {
+  entryId: string;
+  /** When it was last changed, as the caller saw it. */
+  was: Date;
+  check: CheckAnswers;
+}
+
+const approvalOf = ({ approval }: CollectionForm) =>
+  approval ? null : sql<Date>`coalesce(${collectionEntries.approvedAt}, now())`;
+
+/** The caller's own entry here, in any round. It is held, so an approval waits. */
+async function ownEntry(
+  tx: Transaction,
+  { enrolmentId, itemId }: OpenCollection,
+  entryId: string,
+): Promise<EntryRow | undefined> {
+  const isOwn = sql`exists (select 1 from ${attempts} where ${attempts.id} = ${collectionEntries.attemptId}
+    and ${attempts.enrolmentId} = ${enrolmentId}
+    and coalesce(${attempts.itemId}, ${attempts.pastItemId}) = ${itemId})`;
+  const [entry] = await tx
+    .select()
+    .from(collectionEntries)
+    .where(and(eq(collectionEntries.id, entryId), isOwn))
+    .for('update');
+  return entry;
+}
+
+async function saved(
+  tx: Transaction,
+  { organisationId, attemptId }: AttemptOwner,
+  { form, past }: OpenCollection,
+  entryId: string,
+): Promise<EntryResult> {
+  const attempt = past ? undefined : await settleAttempt(tx, attemptId, form, 'learner');
+  const entry = await findEntry(tx, organisationId, entryId, undefined);
+  return entry ? { status: 'saved', entry, events: attempt?.events ?? [] } : { status: 'no_entry' };
+}
+
+/** What was filled in. The names of the fields can be others since. */
+const valuesOf = (answers: readonly EntryAnswer[] | null): string =>
+  JSON.stringify(answers?.map(({ fieldId, value }) => [fieldId, value]));
+
+async function add(tx: Transaction, sent: NewEntry, open: OpenCollection): Promise<EntryResult> {
+  const { id, organisationId, attemptId, check } = sent;
+  const answers = check(open.form.fields);
+  const same = await ownEntry(tx, open, id);
+  if (same) {
+    return valuesOf(same.answers) === valuesOf(answers)
+      ? saved(tx, sent, open, id)
+      : { status: 'changed' };
+  }
+  if (open.past) {
+    return { status: 'changed' };
+  }
+  const own = eq(collectionEntries.attemptId, attemptId);
+  if ((await tx.$count(collectionEntries, own)) >= MAX_ENTRIES_EACH) {
+    return { status: 'full' };
+  }
+  if (answers === null) {
+    return { status: 'unfit' };
+  }
+  const approvedAt = open.form.approval ? null : sql`now()`;
+  const [added] = await tx
+    .insert(collectionEntries)
+    .values({ id, organisationId, attemptId, answers, approvedAt })
+    // The id is in use elsewhere, which is not for this caller to know.
+    .onConflictDoNothing()
+    .returning({ id: collectionEntries.id });
+  return added ? saved(tx, sent, open, id) : { status: 'changed' };
+}
+
+/** Adds an entry. Once there are enough that were let in, the lesson is done. */
+export const addEntry = (db: Database, sent: NewEntry): Promise<EntryResult> =>
+  db.transaction(async (tx) => {
+    const open = await holdCollection(tx, sent);
+    return typeof open === 'string' ? { status: open } : add(tx, sent, open);
+  });
+
+async function change(
+  tx: Transaction,
+  { check, entryId, was, ...owner }: ChangedEntry,
+  open: OpenCollection,
+): Promise<EntryResult> {
+  const entry = await ownEntry(tx, open, entryId);
+  if (!entry) {
+    return { status: 'no_entry' };
+  }
+  if (entry.updatedAt.getTime() !== was.getTime()) {
+    return { status: 'changed' };
+  }
+  const { fields } = open.form;
+  const answers = check(fields);
+  if (answers === null) {
+    return { status: 'unfit' };
+  }
+  const shown = new Set(fields.filter(({ hidden }) => !hidden).map(({ id }) => id));
+  // What was written in a field that is gone now stays as it is.
+  const kept = entry.answers.filter(({ fieldId }) => !shown.has(fieldId));
+  await tx
+    .update(collectionEntries)
+    .set({
+      answers: [...answers, ...kept],
+      approvedAt: approvalOf(open.form),
+      updatedAt: sql`now()`,
+    })
+    .where(eq(collectionEntries.id, entryId));
+  return saved(tx, owner, open, entryId);
+}
+
+/** Changes an entry of the caller's own. Where entries are approved, it waits again. */
+export const changeEntry = (db: Database, sent: ChangedEntry): Promise<EntryResult> =>
+  db.transaction(async (tx) => {
+    const open = await holdCollection(tx, sent);
+    return typeof open === 'string' ? { status: open } : change(tx, sent, open);
+  });
+
+/** Removes an entry of the caller's own. A lesson that was done stays done. */
+export const removeMyEntry = (
+  db: Database,
+  { entryId, ...owner }: AttemptOwner & { entryId: string },
+): Promise<{ status: 'removed' | 'no_entry' | CollectionRefusal }> =>
+  db.transaction(async (tx) => {
+    const open = await holdCollection(tx, owner);
+    if (typeof open === 'string') {
+      return { status: open };
+    }
+    const entry = await ownEntry(tx, open, entryId);
+    if (!entry) {
+      return { status: 'no_entry' };
+    }
+    await tx.delete(collectionEntries).where(eq(collectionEntries.id, entryId));
+    return { status: 'removed' };
+  });

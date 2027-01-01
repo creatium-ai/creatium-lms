@@ -53,6 +53,18 @@ export const LISTS: readonly List[] = [
   { route: '/courses/:courseId/announcements', who: 'admin', of: course },
   { route: '/courses/:courseId/enrolment-rules', who: 'admin', of: course },
   {
+    route: '/courses/:courseId/entries',
+    who: 'admin',
+    of: ({ entries }) => entries.course,
+    filters: ['search=zoe'],
+  },
+  {
+    route: '/me/attempts/:attemptId/entries',
+    who: 'learner',
+    of: ({ entries }) => entries.attempt,
+    filters: ['search=zoe'],
+  },
+  {
     route: '/courses/:courseId/removed-items',
     who: 'admin',
     of: ({ removedItemsCourse }) => removedItemsCourse,

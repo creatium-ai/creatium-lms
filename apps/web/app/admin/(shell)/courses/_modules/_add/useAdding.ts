@@ -6,6 +6,7 @@ import { calledIn, type Draft, type DraftItem, type DraftModule } from '../draft
 import { LIMIT_COPY } from '../editor-copy';
 import type { PackageUpload } from '../../_package/usePackageUpload';
 import type { VideoItem } from '../useVideoItem';
+import { useAddCollection, type AddCollection } from '../../_collection/useCollection';
 import { isLinked, type Choice } from './choices';
 import { useDirectLessons, type DirectState } from './useDirectLessons';
 import { useAddForm, type AddForm } from './useAddForm';
@@ -82,12 +83,13 @@ interface SubmitProps {
   direct: DirectState;
   file: NewFile;
   tool: AddTool;
+  collection: AddCollection;
   limit: string | null;
 }
 
 /** Adds what the step that is open has. */
 const submitOf =
-  ({ steps, form, direct, file, tool, limit }: SubmitProps) =>
+  ({ steps, form, direct, file, tool, collection, limit }: SubmitProps) =>
   (event: FormEvent) => {
     event.preventDefault();
     if (direct.review) {
@@ -98,13 +100,14 @@ const submitOf =
       file.submit();
     } else if (steps.choice === 'tool') {
       tool.submit();
+    } else if (steps.choice === 'collection' && limit === null) {
+      collection.submit();
     }
   };
 
 /** Everything the dialog is made of, and what its buttons do. */
 export function useAdding(props: AddDialogProps) {
   const { draft, module, start = null, onWrite } = props;
-  const formId = useId();
   const save = (item: DraftItem) => props.onSave(item, module);
   const form = useAddForm({ draft, start, into: calledIn(draft, module), onSave: save });
   const files = { ...props, wentIn: form.wentIn };
@@ -116,24 +119,26 @@ export function useAdding(props: AddDialogProps) {
   const steps = useSteps(start);
   const library = useLibraryPackage(files, steps.title);
   const tool = useAddTool({ draft, form, isWanted: steps.choice === 'tool', onSave: save });
+  const collection = useAddCollection({ draft, form, onSave: save });
   const limit = limitOf(draft, module);
   const stored = [upload.stage.kind, video.state.stage.kind];
   const state = {
-    formId,
+    formId: useId(),
     upload,
     video,
     file,
     form,
     tool,
+    collection,
     picking,
     direct,
     library,
     steps,
     limit,
-    onSubmit: submitOf({ steps, form, direct, file, tool, limit }),
   };
   return {
     ...state,
+    onSubmit: submitOf(state),
     /** Nothing is on its way, and no package or video is in. */
     isChoosing: !file.isSending && stored.every((kind) => kind === 'choosing'),
     isStored: stored.includes('done'),

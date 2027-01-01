@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import process from 'node:process';
 import { answerCourses, isCoursesPath } from './admin-courses.ts';
 import { answerAiProvider, isAiProviderPath } from './ai-provider.ts';
+import { answerEntries, isEntriesPath } from './entries.ts';
 import { answerCreatium, isCreatiumPath } from './creatium.ts';
 import { answerAnnouncements, isAnnouncementsPath } from './announcements.ts';
 import { answerAudit, isAuditPath } from './audit.ts';
@@ -149,6 +150,7 @@ const AREAS: readonly Area[] = [
   { holds: isPathsPath, answer: answerPaths },
   { holds: isSurveyPath, answer: answerSurvey },
   { holds: isAnnouncementsPath, answer: answerAnnouncements },
+  { holds: isEntriesPath, answer: answerEntries },
   { holds: isCoursePreviewPath, answer: answerCoursePreview },
   { holds: isCatalogPath, answer: answerCatalog },
   { holds: isCoursesPath, answer: answerCourses },

@@ -39,6 +39,11 @@ export function completionOf(content: Addressed | CourseContentInput): string {
   if (content.kind === 'page' || content.kind === 'file') {
     return ON_CONFIRM;
   }
+  if (content.kind === 'collection') {
+    const { entriesNeeded, approval } = content;
+    const entries = entriesNeeded === 1 ? '1 entry' : `${entriesNeeded} entries`;
+    return `Done when ${entries} of the learner ${approval ? 'were approved' : 'are in'}`;
+  }
   if (content.kind !== 'link') {
     return ON_RESULT[content.kind];
   }

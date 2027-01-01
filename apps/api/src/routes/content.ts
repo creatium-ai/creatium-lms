@@ -10,6 +10,7 @@ import { registerCatalogRoutes } from './catalog.js';
 import { registerCmi5PackageRoutes } from './cmi5-packages.js';
 import { registerCourseFileRoutes } from './course-file.js';
 import { registerCourseForAssistants } from './course-for-assistants.js';
+import { registerCourseEntries } from './course-entries.js';
 import { registerCourseModuleRoutes } from './course-modules.js';
 import { registerRemovedItems } from './removed-items.js';
 import { registerCoursePictureRoutes } from './course-pictures.js';
@@ -115,6 +116,7 @@ export function registerContentRoutes(
   registerCourseFileRoutes(api, db, { ...stores, maxVideoBytes, maxLessonFileBytes, settings });
   registerCourseModuleRoutes(api, db, lti);
   registerRemovedItems(api, db, lti);
+  registerCourseEntries(api, db);
   registerFeedbackAndNews(api, db);
   registerCourseForAssistants(api, db, sample.webOrigin);
   registerCoursePreviewRoutes(api, readOnly(db), scorm);

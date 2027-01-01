@@ -9,6 +9,7 @@ import {
   type NewVideoFile,
   type ProbedVideo,
 } from '@open-lms/db';
+import { toCollectionValues } from '../routes/collection-values.js';
 import { toFileValues } from '../routes/file-values.js';
 import { toValues } from '../routes/library.js';
 import { toPageValues } from '../routes/page-values.js';
@@ -64,6 +65,8 @@ class Lessons {
         return this.videoValues(content);
       case 'file':
         return toFileValues({ fileId: placeOf(this.made.places.lessonFiles, content.file).id });
+      case 'collection':
+        return toCollectionValues(content);
       default:
         return toValues(content) as ItemContentValues;
     }

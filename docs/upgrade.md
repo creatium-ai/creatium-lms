@@ -152,6 +152,10 @@ An older API does not know PDFs, Word files and slides as lessons either. It can
 course that has one, and saving them can end in an error. A file lesson that it takes out can keep its file
 in storage until the course is deleted for good.
 
+An older API does not know collections as lessons either. It cannot show the modules of a course that has
+one. **Don't add a collection to a course until no older API is running**, and don't go back to an older
+release once a course has one.
+
 For the release that adds lesson file upload retries, apply the database migration, roll out the new
 API, and drain the old API instances before deploying the new web app. A lost upload response can be
 retried without creating another file only if both requests reach an API that understands the upload

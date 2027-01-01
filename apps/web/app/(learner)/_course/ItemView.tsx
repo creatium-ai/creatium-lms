@@ -19,10 +19,12 @@ import { LessonStage, type StageProps } from './LessonStage';
 import { Under, useLessonFrame, useLessonParts } from './look';
 import {
   isMarkedSingle,
+  isRead,
   isSingle,
   requiredItems,
   placeOf,
   playableOf,
+  textUnder,
   type Place,
 } from './outline-model';
 import { Outcomes } from './Outcomes';
@@ -153,18 +155,17 @@ function OpenItem(props: OpenItemProps): JSX.Element {
   const { item } = place;
   const back = useBack(outline);
   const single = isSingle(outline);
-  const text = about ?? item.description;
-  // What is played has its title under it. What is read, or still locked, begins with it.
-  const isRead = item.kind === 'page' || item.hasPage === true || item.opensAfter !== undefined;
+  const text = about ?? textUnder(item);
+  const isFirst = isRead(item);
   const title = <ItemTitle outline={outline} place={place} />;
   return (
     <Column className={parts.column}>
       <BackLink {...back} lesson={item} outline={outline} />
       <CourseNews />
-      {isRead ? title : null}
+      {isFirst ? title : null}
       <Opened {...props} />
       <TitleRow className={parts.titleRow}>
-        {isRead ? <span /> : title}
+        {isFirst ? <span /> : title}
         {outline.available ? <Steps outline={outline} place={place} /> : null}
       </TitleRow>
       <AfterItem outline={outline} place={place} />

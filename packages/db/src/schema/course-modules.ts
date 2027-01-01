@@ -29,6 +29,7 @@ export const ITEM_KINDS = [
   'page',
   'file',
   'lti',
+  'collection',
 ] as const;
 
 /** The same bounds as the API's shapes. A place is counted from 0, so it also holds the bound. */
@@ -106,6 +107,18 @@ const playedFile = (t: Record<'videoId' | 'kind' | 'organisationId', AnyPgColumn
   check('course_items_video_fits_kind', sql`${t.videoId} is null or ${t.kind} = 'video'`),
 ];
 
+/** A form is an object, and no other kind of item has one. */
+const formOfCollection = (t: Record<'collection' | 'kind', AnyPgColumn>) => [
+  check(
+    'course_items_collection_fits_kind',
+    sql`(${t.collection} is not null) = (${t.kind} = 'collection')`,
+  ),
+  check(
+    'course_items_collection_is_a_form',
+    sql`jsonb_typeof(${t.collection}::jsonb -> 'fields') = 'array'`,
+  ),
+];
+
 /**
  * One thing to do in a module, with the columns a course has for its own content. Its id stays the
  * same for as long as it is kept. One that people have started is not deleted: it leaves its
@@ -144,6 +157,8 @@ export const courseItems = pgTable(
     /** Only a tool lesson has one: the tool its address belongs to. */
     ltiToolId: uuid('lti_tool_id'),
     ltiParams: text('lti_params'),
+    /** Only a collection has one: its form and settings, as JSON the API wrote. */
+    collection: text('collection'),
     ...linkShownColumns(),
     /** Where its content was copied from. A later change there does not reach this item. */
     libraryItemId: uuid('library_item_id'),
@@ -173,7 +188,7 @@ export const courseItems = pgTable(
     check('course_items_description_length', sql`char_length(${t.description}) <= 500`),
     check(
       'course_items_kind_known',
-      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti')`,
+      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti', 'collection')`,
     ),
     index('course_items_removed')
       .on(t.removedAt)
@@ -191,5 +206,6 @@ export const courseItems = pgTable(
     check('course_items_duration_in_range', sql`${t.durationSeconds} between 1 and 86400`),
     ...namedByItem('course_items', t),
     ...contentChecks('course_items', t),
+    ...formOfCollection(t),
   ],
 );

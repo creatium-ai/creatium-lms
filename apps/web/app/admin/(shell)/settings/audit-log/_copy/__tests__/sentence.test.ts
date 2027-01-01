@@ -56,6 +56,14 @@ describe('the sentence', () => {
     expect(row(undone).facts).toEqual([]);
   });
 
+  it('says whose entry was removed, in which course, and not what was in it', () => {
+    const within = { type: 'course', id: 'c1', name: 'Fire safety', status: 'active' } as const;
+    const details = { courseId: 'c1', itemId: 'i1' };
+    const removed = row({ action: 'enrolment.entry_removed', details, within });
+    expect(said(removed)).toBe('Maria Santos removed an entry of Farid Haddad in Fire safety');
+    expect(removed.facts).toEqual(['For one item of the course']);
+  });
+
   it('names the team that Home calls "a team"', () => {
     const given = row({ action: 'unit.role_given', details: { role: 'manager', unitId: 'u1' } });
     expect(said(given)).toBe('Maria Santos gave Farid Haddad the Manager role in Sales');

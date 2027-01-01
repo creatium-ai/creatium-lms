@@ -1,6 +1,7 @@
 import { type CaptionLanguage, type CoverPhoto } from '@open-lms/contracts';
 import { type CourseContents, type PlayedPackage } from '@open-lms/db';
 import { seal } from '../lti/sealing.js';
+import { toCollection, withShownFields } from '../routes/collection-values.js';
 import { toLinkShown } from '../routes/link-shown.js';
 import { type ContentInFile, type CourseFile, headerOf, type ItemContentInFile } from './format.js';
 import {
@@ -91,6 +92,12 @@ function uploadedVideo({ completionPercent }: Row, video: NamedVideo): InFile {
   };
 }
 
+/** The form of a collection. What people added to it stays here. */
+function formOf(row: Row): InFile | null {
+  const form = 'collection' in row ? toCollection(row.collection) : null;
+  return form && withShownFields(form);
+}
+
 /** A video, PDF, Word file or slide deck that someone uploaded. */
 function uploaded(row: Row, names: Names): InFile | undefined {
   const file = 'fileId' in row ? names.files.get(row.fileId ?? '') : undefined;
@@ -133,7 +140,7 @@ function contentOf(row: Row, itemId: string | null, names: Names): InFile | null
   if (upload) {
     return upload;
   }
-  return row.contentUrl === null ? null : addressed(row, row.contentUrl);
+  return row.contentUrl === null ? formOf(row) : addressed(row, row.contentUrl);
 }
 
 function coverOf(course: CourseContents['course'], picture: string | undefined) {

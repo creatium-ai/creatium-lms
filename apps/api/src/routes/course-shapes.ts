@@ -18,8 +18,8 @@ import {
   type VideoRow,
 } from '@open-lms/db';
 import { toAccessDay, toByHand, toPathDay } from './course-days.js';
-import { toLessonFile } from '../lesson-files/shape.js';
 import { toVideoFile } from '../videos/shape.js';
+import { heldContent, isHeld } from './held-content.js';
 import { toLinkShown, toolContent } from './link-shown.js';
 import { ApiError } from '../errors.js';
 
@@ -83,7 +83,12 @@ type ContentColumns = Pick<
   // An item of a course, or of the library, has none.
   Partial<Pick<CourseRow, 'ltiToolId'>> &
   // Only a link that is an item has these.
-  LinkShown & { pageId?: string | null; fileId?: string | null; skillIds?: string[] };
+  LinkShown & {
+    pageId?: string | null;
+    fileId?: string | null;
+    collection?: string | null;
+    skillIds?: string[];
+  };
 
 const launchedContent = (
   kind: 'coach' | 'roleplay',
@@ -111,14 +116,6 @@ function contentAt(
   };
 }
 
-/** What is only there to be read: a page written here, or an uploaded file. */
-function readContent({ kind, pageId }: ContentColumns, file?: LessonFileRow): CourseContent | null {
-  if (kind === 'page') {
-    return pageId ? { kind, pageId } : null;
-  }
-  return file ? { kind: 'file', file: toLessonFile(file) } : null;
-}
-
 /**
  * What a course, or an item of one, plays. `file` is its uploaded video, when it has one, and
  * `lessonFile` the PDF, Word file or slide deck that it is.
@@ -131,8 +128,8 @@ export function toContent(
   if (course.kind === 'scorm' || course.kind === 'cmi5') {
     return { kind: course.kind, ...(course.pageId && { pageId: course.pageId }) };
   }
-  if (course.kind === 'page' || course.kind === 'file') {
-    return readContent(course, lessonFile);
+  if (isHeld(course.kind)) {
+    return heldContent(course, lessonFile);
   }
   if (course.kind === 'video') {
     return {

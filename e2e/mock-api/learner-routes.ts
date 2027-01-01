@@ -24,6 +24,7 @@ import {
   reportProgress,
   type Answer,
 } from './learning.ts';
+import { answerMyEntries, answerMyEntry } from './entries.ts';
 import { answerLearnerFile, LESSON_FILES } from './lesson-files.ts';
 import { searchLessons } from './lesson-search.ts';
 import { answerMedia } from './media.ts';
@@ -92,8 +93,24 @@ const CALENDAR_ROUTES: readonly Route[] = (
   ] as const satisfies readonly [Route['method'], Route['run']][]
 ).map(([method, run]) => ({ method, run, path: /^\/me\/calendar-link$/, name: 'calendarLink' }));
 
+const ENTRIES = `^/me/attempts/${ANY}/entries`;
+const ENTRY_ROUTES: readonly Route[] = (
+  [
+    ['GET', '$', (c) => answerMyEntries(c.session, c.id, { query: c.url.searchParams })],
+    ['POST', '$', (c) => answerMyEntries(c.session, c.id, { body: c.body })],
+    ['PUT', `/${ANY}$`, (c) => answerMyEntry(c.session, c.id, c.itemId, { body: c.body })],
+    ['DELETE', `/${ANY}$`, (c) => answerMyEntry(c.session, c.id, c.itemId)],
+  ] as const satisfies readonly [Route['method'], string, Route['run']][]
+).map(([method, end, run]) => ({
+  method,
+  run: withId(run),
+  path: new RegExp(`${ENTRIES}${end}`),
+  name: 'entries',
+}));
+
 const ROUTES: readonly Route[] = [
   ...CALENDAR_ROUTES,
+  ...ENTRY_ROUTES,
   { method: 'GET', path: /^\/me\/name$/, name: 'readName', run: (c) => readOwnName(c.session) },
   {
     method: 'PUT',

@@ -2,7 +2,8 @@ import { seenKey as assignKey } from '../../assign-file/assignments.js';
 import { type Judged } from '../../assign-file/judge.js';
 import { seenKey } from '../../course-spreadsheet/checked.js';
 import { type Ask } from './two-organisations.js';
-import { DELETION, REMOVAL, type Things } from './things.js';
+import { ENTRY_FIELDS } from '@open-lms/db/testing';
+import { DELETION, ENTRY_SEEN, REMOVAL, type Things } from './things.js';
 
 type With = Ask['with'];
 
@@ -399,6 +400,17 @@ const requests: Record<string, With | With[]> = {
   'GET /courses/:courseId/removed-items': at((a) => `/courses/${a.dividedCourse}/removed-items`),
   'POST /courses/:courseId/removed-items/:itemId/restore': at(
     (a) => `/courses/${a.dividedCourse}/removed-items/${a.removedItem}/restore?removal=${REMOVAL}`,
+  ),
+  'GET /courses/:courseId/entries': [
+    at((a) => `/courses/${a.dividedCourse}/entries`),
+    at((a) => `/courses/${a.dividedCourse}/entries?show=waiting`),
+  ],
+  'POST /courses/:courseId/entries/:entryId/approve': at(
+    (a) => `/courses/${a.dividedCourse}/entries/${a.waitingEntry}/approve`,
+    () => ({ was: ENTRY_SEEN }),
+  ),
+  'DELETE /courses/:courseId/entries/:entryId': at(
+    (a) => `/courses/${a.dividedCourse}/entries/${a.spareEntry}`,
   ),
   'GET /deleted-courses': [
     at(() => '/deleted-courses'),
@@ -810,6 +822,18 @@ const requests: Record<string, With | With[]> = {
   'POST /me/attempts/:attemptId/playback': at(
     (a) => `/me/attempts/${a.attempt}/playback`,
     () => ({ launchId: LAUNCH }),
+  ),
+  'GET /me/attempts/:attemptId/entries': at((a) => `/me/attempts/${a.entryAttempt}/entries`),
+  'POST /me/attempts/:attemptId/entries': at(
+    (a) => `/me/attempts/${a.entryAttempt}/entries`,
+    () => ({ id: LAUNCH, answers: { [ENTRY_FIELDS.name]: 'Added' } }),
+  ),
+  'PUT /me/attempts/:attemptId/entries/:entryId': at(
+    (a) => `/me/attempts/${a.entryAttempt}/entries/${a.entry}`,
+    () => ({ was: ENTRY_SEEN, answers: { [ENTRY_FIELDS.name]: 'Changed' } }),
+  ),
+  'DELETE /me/attempts/:attemptId/entries/:entryId': at(
+    (a) => `/me/attempts/${a.entryAttempt}/entries/${a.oldEntry}`,
   ),
   'POST /courses/:courseId/video-uploads': at(
     (a) => `/courses/${a.videoCourse}/video-uploads`,

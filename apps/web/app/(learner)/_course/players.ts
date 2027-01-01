@@ -2,6 +2,7 @@ import { createElement, useState, type ComponentType, type JSX } from 'react';
 import type { MyItem } from '../../_api/my-outline';
 import type { MyCourseKind } from '../../_api/my-course';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
+import { CollectionPlayer } from '../_collection/CollectionPlayer';
 import { CoachPlayer, RoleplayPlayer } from '../_practice/PracticePlayer';
 import { FilePlayer } from './FilePlayer';
 import { LinkedPlayer } from './LinkedPlayer';
@@ -23,6 +24,7 @@ export const PLAYERS: Readonly<Record<MyCourseKind, ComponentType<PlayerProps>>>
   link: LinkedPlayer,
   page: PagePlayer,
   file: FilePlayer,
+  collection: CollectionPlayer,
   video: VideoPlayer,
   coach: CoachPlayer,
   roleplay: RoleplayPlayer,

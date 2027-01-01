@@ -16,6 +16,7 @@ import {
   type PictureOrdered,
   pictureOrdered,
 } from './audit-course-files.js';
+import { ENTRY_DETAILS, ENTRY_TARGETS, type EntryAudit } from './audit-collections.js';
 import { type SurveyChange, surveyChange } from './audit-course-survey.js';
 import { type ItemRestored, itemRestored } from './audit-course-modules.js';
 import { countsToRecord, type ModulesChanged, modulesChanged } from './audit-module-counts.js';
@@ -133,7 +134,7 @@ const courseChange = ({ changed }: CourseChange): CourseChange => ({
   changed: changed.map((field) => oneOf(AUDITED_COURSE_FIELDS, field, 'a changed field')),
 });
 
-export interface CourseAudit extends CompletionAudit, news.AnnouncementAudit {
+export interface CourseAudit extends CompletionAudit, EntryAudit, news.AnnouncementAudit {
   'course.created': CourseCreated;
   'course.updated': CourseChange;
   'course.published': Record<string, never>;
@@ -182,6 +183,7 @@ export const COURSE_DETAILS = {
   'enrolment.removed': enrolmentTaken,
   'enrolment.due_changed': enrolmentGiven,
   ...COMPLETION_DETAILS,
+  ...ENTRY_DETAILS,
   'enrolment.end_changed': enrolmentEnd,
   'enrolment.exported': allLearnersExported,
   'enrolment_rule.created': ruleOnCourse,
@@ -211,6 +213,7 @@ export const COURSE_TARGETS = {
   'enrolment.removed': 'person',
   'enrolment.due_changed': 'person',
   ...COMPLETION_TARGETS,
+  ...ENTRY_TARGETS,
   'enrolment.end_changed': 'person',
   'enrolment.exported': 'organisation',
   'enrolment_rule.created': 'course',

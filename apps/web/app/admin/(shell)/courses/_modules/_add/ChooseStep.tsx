@@ -44,8 +44,8 @@ const OPTIONS: readonly Option[] = [
   { choice: 'library', name: ROW.library, format: 'Use again', icon: <AddIcon name="library" /> },
 ];
 
-// Each goes in by its link, so the field above takes it too.
-const secondary = ['link', 'assessment', 'simulation'] as const;
+// The first three go in by their link, so the field above takes them too.
+const secondary = ['link', 'assessment', 'simulation', 'collection'] as const;
 
 function CardButton({
   option,
