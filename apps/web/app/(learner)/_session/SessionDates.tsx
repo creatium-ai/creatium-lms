@@ -89,6 +89,11 @@ const hasBegun = ({ startsAt }: MySessionDate): boolean => Date.parse(startsAt) 
 const canLeave = (date: MySessionDate): boolean =>
   date.mine?.mark === null && !date.canceled && !hasBegun(date);
 
+/** What another choice does to this wait. */
+const WaitNote = ({ hasPlace }: Pick<DateProps, 'hasPlace'>): JSX.Element => (
+  <S.Quiet>{hasPlace ? C.keeps : C.ends}</S.Quiet>
+);
+
 /** A date of the learner, and giving it up, which is asked once more. */
 function Mine({ date, sessions, hasPlace }: DateProps): JSX.Element {
   const [asking, setAsking] = useState(false);
@@ -107,7 +112,7 @@ function Mine({ date, sessions, hasPlace }: DateProps): JSX.Element {
         state={stateText(date)}
         calendar={isOpen && !waits ? calendarFile(sessions.attemptId, date.id) : undefined}
       />
-      {isOpen && waits ? <S.Quiet>{hasPlace ? C.keeps : C.ends}</S.Quiet> : null}
+      {isOpen && waits ? <WaitNote hasPlace={hasPlace} /> : null}
       {isOpen ? (
         <Button
           variant="secondary"
@@ -133,17 +138,19 @@ function Open({ date, sessions, hasPlace }: DateProps): JSX.Element {
   return (
     <S.OneDate>
       <About date={date} />
-      {now?.canChoose && isFull && hasPlace ? <S.Quiet>{C.keeps}</S.Quiet> : null}
       {now?.canChoose ? (
-        <Button
-          variant="secondary"
-          loading={isThis}
-          disabled={saving !== null && !isThis}
-          busyLabel={C.saving}
-          onClick={() => void choose({ dateId: date.id, waitlist: isFull })}
-        >
-          {isFull ? C.wait : label}
-        </Button>
+        <>
+          {isFull && hasPlace ? <S.Quiet>{C.keeps}</S.Quiet> : null}
+          <Button
+            variant="secondary"
+            loading={isThis}
+            disabled={saving !== null && !isThis}
+            busyLabel={C.saving}
+            onClick={() => void choose({ dateId: date.id, waitlist: isFull })}
+          >
+            {isFull ? C.wait : label}
+          </Button>
+        </>
       ) : null}
     </S.OneDate>
   );
