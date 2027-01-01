@@ -34,6 +34,7 @@ export const COURSE_KINDS = [
 /**
  * `on_result`: a coach or roleplay runs on its own server, so only what it reports can finish it.
  * `content_reports`: a SCORM or cmi5 package says so itself, through the session it plays in.
+ * A `scorm` one with `on_open` is an IMS content package, where nothing ever reports.
  * `tool_reports`: the same as `on_result` for an LTI tool, through the grade service.
  */
 export const COMPLETION_RULES = [

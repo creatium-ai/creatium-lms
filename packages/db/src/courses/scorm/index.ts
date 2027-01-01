@@ -3,6 +3,7 @@ export * from './launch.js';
 export * from './lessons.js';
 export * from './packages.js';
 export { openScormPage } from './page.js';
+export { ruleOfPackage } from './rule.js';
 export {
   findScormAttemptId,
   findScormFile,

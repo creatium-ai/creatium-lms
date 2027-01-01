@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, isNull, notInArray, or } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import { courseItems, scormPackages } from '../../schema.js';
+import { ruleOfPackage } from '../scorm/rule.js';
 import { type ModulePlan } from './plan.js';
 import { canComeBack } from './removed.js';
 
@@ -27,7 +28,7 @@ function collides(
 /**
  * Whether each item that starts to play SCORM has a package: a save never brings one. One that
  * played it before stays as it is, also a course's from before modules, whose package is not on an
- * item yet.
+ * item yet. One that starts to is done the way its package says.
  */
 export async function packageRefusal(
   tx: Transaction,
@@ -35,9 +36,10 @@ export async function packageRefusal(
   { added, changed }: ModulePlan['items'],
   playedBefore: (id: string) => boolean,
 ) {
-  const ids = [...added, ...changed]
-    .filter(({ id, kind }) => kind === 'scorm' && !playedBefore(id))
-    .map(({ id }) => id);
+  const items = [...added, ...changed].filter(
+    ({ id, kind }) => kind === 'scorm' && !playedBefore(id),
+  );
+  const ids = items.map(({ id }) => id);
   if (ids.length === 0) {
     return;
   }
@@ -45,9 +47,9 @@ export async function packageRefusal(
   // this save, including lessons still reserved for restoration.
   const leaving = changed.filter(({ kind }) => kind !== 'scorm').map(({ id }) => id);
   const { id, kind, removedAt } = courseItems;
-  const { itemId, version, storagePrefix, lessonOrder } = scormPackages;
+  const { itemId, version, scormVersion, storagePrefix, lessonOrder } = scormPackages;
   const rows = await tx
-    .selectDistinctOn([id], { id, storagePrefix, lessonOrder })
+    .selectDistinctOn([id], { id, scormVersion, storagePrefix, lessonOrder })
     .from(courseItems)
     .innerJoin(scormPackages, eq(itemId, id))
     .where(
@@ -61,6 +63,10 @@ export async function packageRefusal(
   const starting = new Set(ids);
   if (rows.filter((row) => starting.has(row.id)).length !== ids.length) {
     return 'no_package' as const;
+  }
+  const versions = new Map(rows.map((row) => [row.id, row.scormVersion]));
+  for (const item of items) {
+    item.completionRule = ruleOfPackage(versions.get(item.id));
   }
   return collides(rows, starting) ? ('ordered_package_already_in_course' as const) : undefined;
 }

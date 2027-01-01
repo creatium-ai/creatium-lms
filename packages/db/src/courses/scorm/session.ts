@@ -1,5 +1,5 @@
 import { openOrganisation } from '../../company-access.js';
-import { and, eq, gt, sql } from 'drizzle-orm';
+import { and, eq, gt, ne, sql } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
@@ -122,7 +122,8 @@ const sessionQuery = (db: Database, address: ScormAddress) =>
     .innerJoin(courses, eq(courses.id, enrolments.courseId))
     .leftJoin(courseItems, itemOfAttempt)
     .innerJoin(users, and(eq(users.id, enrolments.userId), openOrganisation(users.organisationId)))
-    .where(isAt(address));
+    // A content package has no session: nothing its pages send may count as a result.
+    .where(and(isAt(address), ne(scormPackages.scormVersion, 'ims')));
 
 /**
  * Holds the attempt a token is for. Taken before the session is read: a launch or a commit that

@@ -5,6 +5,7 @@ import { type ObjectStore } from '../storage/object-store.js';
 import { contentOff } from './off.js';
 import { type ContentSettings, originFor } from './content/settings.js';
 import { newToken, TOKEN_SECONDS } from './content/token.js';
+import { openingOf } from './opening.js';
 import { carriesOn } from './runtime/replay.js';
 
 /** What SCORM courses need: somewhere to keep packages, and an origin to play them from. */
@@ -44,12 +45,8 @@ export function scormLaunch(scorm: ScormContent | undefined): ScormOpening {
       timeSpentSeconds: attempt.timeSpentSeconds,
       carriesOn,
     });
-    answer = {
-      scormVersion: opened.package.scormVersion,
-      playerUrl: `${originFor(scorm.settings, opened.package.id)}/s/${token}/`,
-      mayRecord: opened.package.mayRecord,
-      expiresAt: opened.expiresAt.toISOString(),
-    };
+    const at = `${originFor(scorm.settings, opened.package.id)}/s/${token}/`;
+    answer = openingOf({ ...opened, at });
   };
   return { open, opened: () => answer };
 }

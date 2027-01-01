@@ -119,7 +119,8 @@ export const contentChecks = (table: string, t: ContentColumns) => [
     or (${t.kind} in ('coach', 'roleplay') and ${t.completionRule} = 'on_result'
       and ${t.contentUrl} is not null and ${t.contentUrl} !~ '[?#]'
       and ${t.durationSeconds} is null and ${t.completionPercent} is null)
-    or (${t.kind} in ('scorm', 'cmi5') and ${t.completionRule} = 'content_reports'
+    or ((${t.kind} in ('scorm', 'cmi5') and ${t.completionRule} = 'content_reports'
+        or ${t.kind} = 'scorm' and ${t.completionRule} = 'on_open')
       and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)
     or (${t.kind} = 'lti' and ${t.completionRule} = 'tool_reports'
       and ${t.contentUrl} is not null and ${t.durationSeconds} is null and ${t.completionPercent} is null)

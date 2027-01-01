@@ -4,7 +4,15 @@ import { isCourseStarted } from './started.js';
 
 export type ContentRefusal = 'kind_in_use' | 'not_launchable' | 'no_file' | 'has_modules';
 
-type CurrentCourse = Pick<CourseRow, 'kind' | 'published' | 'hasModules' | 'videoId'>;
+type CurrentCourse = Pick<
+  CourseRow,
+  'kind' | 'completionRule' | 'published' | 'hasModules' | 'videoId'
+>;
+
+/** SCORM and a content package are one kind, and who started one is not done as the other says. */
+const isOtherKind = (current: CurrentCourse, { kind, completionRule }: CourseContentValues) =>
+  current.kind !== null &&
+  (current.kind !== kind || (kind === 'scorm' && current.completionRule !== completionRule));
 
 /** Why a course cannot have this content now. The caller holds the course. */
 export async function contentRefused(
@@ -22,6 +30,5 @@ export async function contentRefused(
   if (current.published && !isLaunchable(content)) {
     return 'not_launchable';
   }
-  const newKind = current.kind !== null && current.kind !== content.kind;
-  return newKind && (await isCourseStarted(tx, id)) ? 'kind_in_use' : undefined;
+  return isOtherKind(current, content) && (await isCourseStarted(tx, id)) ? 'kind_in_use' : undefined;
 }

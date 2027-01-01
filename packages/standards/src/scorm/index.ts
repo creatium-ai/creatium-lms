@@ -16,6 +16,14 @@ export type {
   ScormType,
 } from './v12/manifest/types.js';
 
+export { readImsManifest } from './ims/read.js';
+export type {
+  ImsItem,
+  ImsManifest,
+  ImsManifestProblem,
+  ImsManifestResult,
+} from './ims/read.js';
+
 export { createScorm12Api } from './v12/runtime/api.js';
 export type {
   Scorm12Api,

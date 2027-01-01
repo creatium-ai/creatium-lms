@@ -111,6 +111,16 @@ function contentAt(
   };
 }
 
+/** A package that is done when it is opened is a content package: nothing in it reports. */
+export const packageContent = (
+  kind: 'scorm' | 'cmi5',
+  { pageId, completionRule }: Pick<ContentColumns, 'pageId' | 'completionRule'>,
+) => ({
+  kind,
+  ...(pageId && { pageId }),
+  ...(kind === 'scorm' && completionRule === 'on_open' && { untracked: true as const }),
+});
+
 /** What is only there to be read: a page written here, or an uploaded file. */
 function readContent({ kind, pageId }: ContentColumns, file?: LessonFileRow): CourseContent | null {
   if (kind === 'page') {
@@ -129,7 +139,7 @@ export function toContent(
   lessonFile?: LessonFileRow,
 ): CourseContent | null {
   if (course.kind === 'scorm' || course.kind === 'cmi5') {
-    return { kind: course.kind, ...(course.pageId && { pageId: course.pageId }) };
+    return packageContent(course.kind, course);
   }
   if (course.kind === 'page' || course.kind === 'file') {
     return readContent(course, lessonFile);

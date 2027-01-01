@@ -197,8 +197,13 @@ export const CourseContent = z.discriminatedUnion('kind', [
   launchedContent('coach'),
   launchedContent('roleplay'),
   z.object({ kind: z.literal('lti'), toolId: z.guid(), url: z.string(), ...ltiAssessment }),
-  /** An item can have a page around its package. */
-  z.object({ kind: z.literal('scorm'), pageId: z.guid().optional() }),
+  z.object({
+    kind: z.literal('scorm'),
+    /** An item can have a page around its package. */
+    pageId: z.guid().optional(),
+    /** A content package: it is done when opened, and never has a score. Left out for SCORM. */
+    untracked: z.literal(true).optional(),
+  }),
   z.object({ kind: z.literal('cmi5') }),
   /** Only an item can be one. What is written in it comes with a launch. */
   z.object({ kind: z.literal('page'), pageId: z.guid() }),

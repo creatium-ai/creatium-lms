@@ -4,6 +4,7 @@ import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
 import { holdCompanyStorage } from '../company-storage.js';
 import { addPackageFiles, type PackageFileRow } from '../courses/package-files.js';
 import { itemTitle } from '../courses/modules/packages.js';
+import { ruleOfPackage } from '../courses/scorm/rule.js';
 import { idOfTry } from '../made-by-try.js';
 import { cmi5Packages, libraryItems, MAX_MODULE_ITEMS, scormPackages } from '../schema.js';
 import type { Database } from '../sign-in.js';
@@ -88,6 +89,9 @@ export async function findLibraryPackageUpload(db: Database, actor: AuditActor, 
   return readUpload(db, actor, libraryPackageUploadId(actor, key));
 }
 
+const ruleOf = ({ entries: [first] }: LibraryUpload) =>
+  ruleOfPackage('scormVersion' in first ? first.scormVersion : undefined);
+
 async function insertUpload(tx: Transaction, actor: AuditActor, upload: LibraryUpload, id: string) {
   const [item] = await tx
     .insert(libraryItems)
@@ -96,7 +100,7 @@ async function insertUpload(tx: Transaction, actor: AuditActor, upload: LibraryU
       kind: upload.kind,
       organisationId: actor.organisationId,
       title: itemTitle(upload.title, upload.kind),
-      completionRule: 'content_reports',
+      completionRule: ruleOf(upload),
       addedBy: addedBy(actor),
     })
     // A concurrent retry can meet either composite unique index before the primary key.
