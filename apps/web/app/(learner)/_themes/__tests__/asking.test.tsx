@@ -37,7 +37,7 @@ describe.each(THEMES)('a course to ask for, in $name', ({ Courses }) => {
     press();
     await says('Requested');
     expect(enroll).toHaveBeenLastCalledWith(ID);
-    expect(document.activeElement).toBe(way());
+    await waitFor(() => expect(document.activeElement).toBe(way()));
     press();
     await says('Take back?');
     expect(enroll).toHaveBeenCalledTimes(1);
