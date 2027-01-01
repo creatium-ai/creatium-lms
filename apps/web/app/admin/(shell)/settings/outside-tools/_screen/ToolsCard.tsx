@@ -20,7 +20,8 @@ import { TestDialog } from './TestDialog';
 import { ToolFormDialog } from './ToolFormDialog';
 import { ToolList, type RowAsk } from './ToolList';
 
-type Asked = { kind: 'add' | 'addon'; tool: null } | { kind: RowAsk; tool: OutsideTool };
+type Asked =
+  { kind: 'add'; tool: null } | { kind: 'addon'; tool: null } | { kind: RowAsk; tool: OutsideTool };
 type ListView = Extract<ToolsView, { kind: 'list' }>;
 
 type DialogsProps = Pick<ListView, 'sharesPersonData'> & { ask: Ask<Asked>; changes: Changes };
