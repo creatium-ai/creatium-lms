@@ -21,6 +21,7 @@ import { seedModules } from './modules-data.ts';
 import { opensForOf, peopleRefusal } from './opens-for.ts';
 import { withPackages } from './packages-played.ts';
 import { findRemoved, rememberRemoved, takeRemoved } from './removed-items.ts';
+import { waitsInCircle } from './waits-in-circle.ts';
 
 interface Divided {
   revision: number;
@@ -321,6 +322,9 @@ export function saveModules(
   const next = storedModules(token, now, modules);
   if (next === null) {
     return bad;
+  }
+  if (waitsInCircle(next)) {
+    return failure('conflict', [{ path: 'opens', message: 'mock: they wait for each other' }]);
   }
   const unseen = shownRefusal(course, next);
   if (unseen) {
