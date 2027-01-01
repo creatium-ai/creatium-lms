@@ -1,51 +1,22 @@
-import express, { type NextFunction, type Request, type Response, type Router } from 'express';
+import express, { type Request, type Response, type Router } from 'express';
 import {
-  findLtiAccess,
   findLtiLineItem,
   recordLtiScore,
   type ScoreRecord,
   type ScoreRecordResult,
-  type ToolAccess,
 } from '@open-lms/db';
 import { lti } from '@open-lms/standards';
 import { requestLog } from '../http/request-context.js';
 import { afterLearning, giveNextIn } from '../next-courses/give.js';
 import { type LtiContext } from './context.js';
-import { bearerOf, hashOf, UUID } from './http.js';
+import { UUID } from './http.js';
 import { lineItemOf, listItems } from './line-item-list.js';
 import { logScoreRefused, logScoreResult } from './log-lines.js';
+import { accessOf, requireScope } from './tool-access.js';
 
 const readScoreBody = express.json({ limit: '64kb', type: lti.MEDIA_TYPES.score });
 // Only a newer score replaces one, so a time far ahead would shut out every later score.
 const MAX_AHEAD_MS = 5 * 60_000;
-
-const accessOf = (res: Response): ToolAccess => res.locals.ltiAccess as ToolAccess;
-
-function refuseToken(res: Response, status: number, error: string): void {
-  res.status(status).set('WWW-Authenticate', `Bearer error="${error}"`).json({ error });
-}
-
-type OnRefused = (req: Request, res: Response, why: 'invalid_token' | 'insufficient_scope') => void;
-
-/** Every grade service request carries a token from `/lti/token` with the scope it needs. */
-const requireScope =
-  (ctx: () => LtiContext, scopes: readonly string[], onRefused?: OnRefused) =>
-  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    const token = bearerOf(req);
-    const access = token && (await findLtiAccess(ctx().db(), hashOf(token)));
-    if (!access) {
-      onRefused?.(req, res, 'invalid_token');
-      refuseToken(res, 401, 'invalid_token');
-      return;
-    }
-    res.locals.ltiAccess = access;
-    if (!scopes.some((scope) => access.scopes.includes(scope))) {
-      onRefused?.(req, res, 'insufficient_scope');
-      refuseToken(res, 403, 'insufficient_scope');
-      return;
-    }
-    next();
-  };
 
 async function oneItem(ctx: LtiContext, req: Request, res: Response): Promise<void> {
   const id = req.params.lineItemId as string;
