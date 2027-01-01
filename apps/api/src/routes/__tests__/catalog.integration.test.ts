@@ -177,7 +177,9 @@ describe('catalog settings', () => {
     const rules = { askFirst: true, places: null, was: { askFirst: false, places: null } };
     await manager().put(`/courses/${course}/join-rules`).send(rules).expect(200);
     expect((await link(learner)).body.items).toMatchObject([{ id: course, join: 'ask' }]);
-    await seedEnrolment(t.db, org, { courseId: course, userId: learner });
+    await t.db
+      .insert(schema.enrolments)
+      .values({ organisationId: org, courseId: course, userId: learner });
     expect((await link(learner)).body).toEqual(hidden);
     await as(learner).get(list).query({ courseId: 'not-an-id' }).expect(400);
   });
