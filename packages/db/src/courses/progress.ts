@@ -173,7 +173,9 @@ async function change(
 }
 
 const isVideo = ({ row }: Content): SQL => sql`${row}.kind = 'video'`;
-const isConfirmed = ({ row }: Content): SQL => sql`${row}.completion_rule = 'on_confirm'`;
+/** Files too: with a second one a lesson is done by opening it, and some began it before that. */
+const isConfirmed = ({ row }: Content): SQL =>
+  sql`(${row}.completion_rule = 'on_confirm' or ${row}.kind = 'file')`;
 
 const isCurrent = ({ launchId }: ProgressReport): SQL =>
   sql`attempts.state->>'launchId' = ${launchId}::text`;
@@ -231,7 +233,7 @@ export async function reportProgress(db: Database, report: ProgressReport): Prom
   });
 }
 
-/** The learner says they are done. Only for content whose rule is the learner's confirmation. */
+/** The learner says they are done. Not for content that says so itself. */
 export async function confirmCompletion(db: Database, owner: AttemptOwner): Promise<AttemptResult> {
   return change(
     db,

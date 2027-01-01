@@ -232,6 +232,11 @@ API servers and update them one after the other, a course with such a lesson fai
 you have not updated yet. Finish the update before authors add files, and don't go back to an older
 release once they have.
 
+Since this release a lesson can have [several files](library.md#several-files-in-one-lesson). An older
+release knows the first one only. Once it has run for a day, its clean-up deletes the other files,
+though lessons still use them. If you have to go back for longer, restore the backup of the file storage
+with that of the database when you upgrade again.
+
 ## If an upgrade fails
 
 Before a completed backup, the script exits without changing the stack. After a completed backup,

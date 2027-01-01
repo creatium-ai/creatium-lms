@@ -140,7 +140,8 @@ day: `{ "kind": "file", "fileId": "..." }`. `GET /lesson-files/{fileId}/file` gi
 
 A lesson of a course can hold up to 20 files. Open the menu of a file lesson and choose **Add more files**.
 Learners see the files in the order you give them, and open or download each one. Such a lesson is done
-as soon as the learner opens it. With one file it is done when the learner says so.
+as soon as the learner opens it. With one file it is done when the learner says so, and so it is for
+somebody who had it open when the second file came.
 
 Over the API the others go in `moreFileIds`: `{ "kind": "file", "fileId": "...", "moreFileIds": ["..."] }`.
 Left out, they stay as they are while `fileId` is the same. An empty list takes them out. An item of the

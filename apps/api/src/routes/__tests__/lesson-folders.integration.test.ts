@@ -1,6 +1,11 @@
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CourseModules, LaunchResponse, LessonFile } from '@open-lms/contracts';
+import {
+  CourseContentForAssistant,
+  CourseModules,
+  LaunchResponse,
+  LessonFile,
+} from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 import { docx, pdf, pptx } from '../../lesson-files/__tests__/file-bytes.js';
@@ -70,6 +75,24 @@ describe('a lesson with several files', () => {
     const { courseId, learner, at } = await readable([files[0]]);
     await learner.call('post', `${at}/launch`);
     expect(await isFinished(courseId, learner)).toBe(false);
+  });
+
+  it('is done when they say so for somebody who began it with one file', async () => {
+    const { courseId, item, learner, at } = await readable([files[0]]);
+    const { attempt } = LaunchResponse.parse((await learner.call('post', `${at}/launch`)).body);
+    const more = { moreFileIds: [files[1].fileId], completionRule: 'on_open' } as const;
+    await w.db.update(courseItems).set(more).where(eq(courseItems.id, item.id));
+    const done = await learner.call('post', `/me/attempts/${attempt.attemptId}/complete`);
+    expect(done.status).toBe(200);
+    expect(await isFinished(courseId, learner)).toBe(true);
+  });
+
+  it('tells an assistant what each file is called', async () => {
+    const { courseId } = await readable(files);
+    const { body } = await author.call('get', `/courses/${courseId}/content`);
+    const [lesson] = CourseContentForAssistant.parse(body).modules[0].lessons;
+    const [fileName, ...moreFileNames] = files.map((file) => file.fileName);
+    expect(lesson).toMatchObject({ fileName, moreFileNames });
   });
 
   it('gives each file to who is enrolled, and to nobody once they are not', async () => {
