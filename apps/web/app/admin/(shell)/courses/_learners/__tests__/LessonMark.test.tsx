@@ -94,6 +94,33 @@ describe('marking a lesson from its history', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('Nothing was saved');
     await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
   });
+
+  it.each([
+    ['no answer came', async () => Promise.reject(new Error('offline'))],
+    [
+      'the server failed',
+      async () => Promise.resolve({ kind: 'failed', requestId: null } as const),
+    ],
+    [
+      'the lesson changed and still has no mark',
+      async () => Promise.resolve({ kind: 'conflict' } as const),
+    ],
+  ])('keeps the reason they typed when %s', async (_why, answer) => {
+    answers({}, {});
+    vi.mocked(markLessonAction).mockImplementationOnce(answer);
+    await show();
+    press(MARK);
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'On site' } });
+    press('Mark as complete');
+    await waitFor(() => expect(screen.getByRole('alert').textContent).not.toBe(''));
+    expect(screen.getByLabelText<HTMLInputElement>('Reason').value).toBe('On site');
+    expect(router.refresh).not.toHaveBeenCalled();
+    answers({ mark });
+    vi.mocked(markLessonAction).mockResolvedValue({ kind: 'done', completed: true });
+    press('Mark as complete');
+    expect(await screen.findByText('“Practice” is marked as complete.')).toBeTruthy();
+    expect(markLessonAction).toHaveBeenLastCalledWith(WHO, 'On site');
+  });
 });
 
 describe('a lesson nobody can mark', () => {

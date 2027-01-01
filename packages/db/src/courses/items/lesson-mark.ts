@@ -8,6 +8,7 @@ import { type Database } from '../../sign-in.js';
 import { type ByHand } from '../enrol-by-hand.js';
 import { type EnrolmentRow } from '../enrolments.js';
 import { holdCourse } from '../launch.js';
+import { isUnopened } from '../unopened.js';
 import { findItem } from './launch.js';
 import { addUpEnrolment } from './total.js';
 
@@ -179,10 +180,8 @@ export const markLesson = (
 /** The course's own attempt goes too where only marks had made it: the person never opened a lesson. */
 const dropUnopened = (tx: Transaction, enrolmentId: string) =>
   tx.execute(sql`delete from attempts own
-    where own.enrolment_id = ${enrolmentId} and own.item_id is null and own.completed_at is null
-      and own.time_spent_seconds = 0 and own.state = '{}'::jsonb
-      and not exists (select 1 from attempts a
-        where a.enrolment_id = own.enrolment_id and a.item_id is not null)
+    where own.enrolment_id = ${enrolmentId} and own.completed_at is null
+      and ${isUnopened(sql`own`)}
       and not exists (select 1 from lesson_marks m where m.enrolment_id = own.enrolment_id)`);
 
 /**

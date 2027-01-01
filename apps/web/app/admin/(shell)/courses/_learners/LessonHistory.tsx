@@ -89,12 +89,9 @@ function useHistory({ courseId, row }: Props) {
 /** What came of a change stays while the lessons are read again. */
 function useMarking({ courseId, row, canMark }: Props, readAgain: () => void) {
   const [said, setSaid] = useState<Said | null>(null);
-  const onAnswer = (answer: Said) => {
-    setSaid(answer);
-    readAgain();
-  };
   const isCourseCompleted = row.completedAt !== null;
-  const marking = { courseId, userId: row.userId, isCourseCompleted, onAnswer };
+  const who = { courseId, userId: row.userId };
+  const marking = { ...who, isCourseCompleted, onAnswer: setSaid, readAgain };
   return { said, marking: canMark && !row.removed ? marking : undefined };
 }
 

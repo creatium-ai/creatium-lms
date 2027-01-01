@@ -6,6 +6,7 @@ import { dueOfEnrolment } from './due.js';
 import { enrolledAtText, progressOf, type EnrolmentProgress } from './enrolment-page.js';
 import { membershipEvents, removalReviewOf } from './removal-review.js';
 import { markedByName } from './mark-read.js';
+import { unopened } from './unopened.js';
 
 const { attempts, courses, enrolments, users } = schema;
 
@@ -92,6 +93,7 @@ export function learnerRows(
       email: sql<string | null>`case when ${users.displayName} is null then ${users.email} end`,
       status: users.status,
       attempt: attempts,
+      unopened,
       due: dueOfEnrolment,
       markedByName,
       at: enrolledAtText,
