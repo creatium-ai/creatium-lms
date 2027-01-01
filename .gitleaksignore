@@ -23,3 +23,6 @@ b7283bfee9ed55c74c9437681b17d4b0f0689c73:packages/contracts/src/__tests__/compan
 # Made-up webhook secrets of the browser tests. Decoded they say so.
 a4d6f94dd08c27dd3d674cc5e8bc86ecb43d532c:e2e/mock-api/webhooks.ts:generic-api-key:13
 ac6485d5ab5626c4c32c7b46ef627ff738d63015:e2e/mock-api/webhooks.ts:generic-api-key:15
+
+# A made-up webhook secret: it says in base64 what it is for, the browser tests.
+c214a85e57310df8080e5eb83f0faa5f3870a9f3:e2e/mock-api/lti-addons.ts:generic-api-key:16

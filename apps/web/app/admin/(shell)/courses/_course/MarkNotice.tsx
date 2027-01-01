@@ -18,6 +18,17 @@ const DONE = { ...MARK_COPY, again: START_AGAIN.again, offered: START_AGAIN.offe
 const doneText = (mark: keyof typeof DONE, published: boolean): string =>
   published && (mark === 'copied' || mark === 'again') ? DONE.copiedLive : DONE[mark];
 
+/** Who would get the copy by its category. Not once it is published: they have it by then. */
+function categoryText(mark: Mark, { category, published }: Course): string {
+  if (published) {
+    return '';
+  }
+  if (category) {
+    return ` ${COPY_COURSE.inCategory(category)}`;
+  }
+  return mark === 'copied' ? '' : ` ${START_AGAIN.noCategory}`;
+}
+
 interface MarkNoticeProps {
   mark: Mark;
   course: Course;
@@ -43,6 +54,7 @@ export function MarkNotice({ mark, course, content }: MarkNoticeProps): JSX.Elem
   return (
     <Notice tone={mark === 'offered' ? 'warning' : 'info'}>
       {doneText(mark, course.published)}
+      {isCopy ? categoryText(mark, course) : null}
       {isCopy && hasFixedDays(content) ? ` ${COPY_COURSE.sameDays}` : null}
       {isCopy && isAi(course) ? ` ${COPY_COURSE.readsNothing}` : null}
     </Notice>

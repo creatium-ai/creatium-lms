@@ -1,6 +1,6 @@
 {
-  "id": "9121b460-9258-4916-b39b-4f951a605e0c",
-  "prevId": "2d5317ad-b7a9-42d0-9b23-4f55335c77b1",
+  "id": "9cc35bb2-3f59-40e1-9106-3fd69f12ec9d",
+  "prevId": "1081f022-ec3f-447a-9009-155659bdd5c6",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -18985,12 +18985,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "icon": {
-          "name": "icon",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "asked": {
           "name": "asked",
           "type": "jsonb",
@@ -19057,12 +19051,92 @@
         "lti_addons_hosts_some": {
           "name": "lti_addons_hosts_some",
           "value": "cardinality(\"lti_addons\".\"hosts\") between 1 and 50"
-        },
-        "lti_addons_icon_png": {
-          "name": "lti_addons_icon_png",
-          "value": "\"lti_addons\".\"icon\" like 'data:image/png;base64,%' and char_length(\"lti_addons\".\"icon\") <= 65536"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.pending_import_codes": {
+      "name": "pending_import_codes",
+      "schema": "",
+      "columns": {
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "pending_import_codes_overdue": {
+          "name": "pending_import_codes_overdue",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pending_import_codes_person_organisation_fk": {
+          "name": "pending_import_codes_person_organisation_fk",
+          "tableFrom": "pending_import_codes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "person_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pending_import_codes_organisation_id_person_id_pk": {
+          "name": "pending_import_codes_organisation_id_person_id_pk",
+          "columns": [
+            "organisation_id",
+            "person_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

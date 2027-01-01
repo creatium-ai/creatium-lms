@@ -1,6 +1,6 @@
 {
-  "id": "c44dfa9d-d2f7-45ab-bb3d-4793012775a8",
-  "prevId": "29dd5dc0-fe71-4f10-bff9-1797042ca599",
+  "id": "9c636a85-822d-4750-bad0-ea487e5ecf3d",
+  "prevId": "d8eb05c8-ea71-49af-a01d-5b92c5d361e4",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -18945,43 +18945,19 @@
       },
       "isRLSEnabled": false
     },
-    "public.lti_addons": {
-      "name": "lti_addons",
+    "public.pending_import_codes": {
+      "name": "pending_import_codes",
       "schema": "",
       "columns": {
-        "tool_id": {
-          "name": "tool_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
         "organisation_id": {
           "name": "organisation_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "domain": {
-          "name": "domain",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "maker": {
-          "name": "maker",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "description": {
-          "name": "description",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "asked": {
-          "name": "asked",
-          "type": "jsonb",
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
@@ -18993,14 +18969,42 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "pending_import_codes_overdue": {
+          "name": "pending_import_codes_overdue",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
-        "lti_addons_tool_fk": {
-          "name": "lti_addons_tool_fk",
-          "tableFrom": "lti_addons",
-          "tableTo": "lti_tools",
+        "pending_import_codes_person_organisation_fk": {
+          "name": "pending_import_codes_person_organisation_fk",
+          "tableFrom": "pending_import_codes",
+          "tableTo": "users",
           "columnsFrom": [
-            "tool_id",
+            "person_id",
             "organisation_id"
           ],
           "columnsTo": [
@@ -19011,32 +19015,18 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "lti_addons_domain": {
-          "name": "lti_addons_domain",
-          "nullsNotDistinct": false,
+      "compositePrimaryKeys": {
+        "pending_import_codes_organisation_id_person_id_pk": {
+          "name": "pending_import_codes_organisation_id_person_id_pk",
           "columns": [
             "organisation_id",
-            "domain"
+            "person_id"
           ]
         }
       },
+      "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "lti_addons_domain_length": {
-          "name": "lti_addons_domain_length",
-          "value": "char_length(\"lti_addons\".\"domain\") between 1 and 253"
-        },
-        "lti_addons_maker_length": {
-          "name": "lti_addons_maker_length",
-          "value": "char_length(\"lti_addons\".\"maker\") between 1 and 200"
-        },
-        "lti_addons_asked_object": {
-          "name": "lti_addons_asked_object",
-          "value": "jsonb_typeof(\"lti_addons\".\"asked\") = 'object'"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

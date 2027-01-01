@@ -1,6 +1,6 @@
 {
-  "id": "49f39d2a-6eb6-4b05-b53a-e87803c5f4cc",
-  "prevId": "1667cdfe-b182-40d7-a6f2-4ec05d6148c4",
+  "id": "e0d16a53-e6e1-4acc-89c3-69e5cd4f22fb",
+  "prevId": "52134f0a-7527-40d9-9e23-ad726ad9eb2b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -18397,34 +18397,21 @@
       },
       "isRLSEnabled": false
     },
-    "public.webhook_subjects": {
-      "name": "webhook_subjects",
+    "public.pending_import_codes": {
+      "name": "pending_import_codes",
       "schema": "",
       "columns": {
-        "webhook_id": {
-          "name": "webhook_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
         "organisation_id": {
           "name": "organisation_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "subject": {
-          "name": "subject",
+        "person_id": {
+          "name": "person_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true,
-          "default": "gen_random_uuid()"
+          "notNull": true
         },
         "created_at": {
           "name": "created_at",
@@ -18435,32 +18422,23 @@
         }
       },
       "indexes": {
-        "webhook_subjects_webhook_subject": {
-          "name": "webhook_subjects_webhook_subject",
+        "pending_import_codes_overdue": {
+          "name": "pending_import_codes_overdue",
           "columns": [
             {
-              "expression": "webhook_id",
+              "expression": "organisation_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "subject",
+              "expression": "created_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "webhook_subjects_user": {
-          "name": "webhook_subjects_user",
-          "columns": [
+            },
             {
-              "expression": "user_id",
+              "expression": "person_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -18473,27 +18451,12 @@
         }
       },
       "foreignKeys": {
-        "webhook_subjects_webhook_fk": {
-          "name": "webhook_subjects_webhook_fk",
-          "tableFrom": "webhook_subjects",
-          "tableTo": "webhooks",
-          "columnsFrom": [
-            "webhook_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "webhook_subjects_user_fk": {
-          "name": "webhook_subjects_user_fk",
-          "tableFrom": "webhook_subjects",
+        "pending_import_codes_person_organisation_fk": {
+          "name": "pending_import_codes_person_organisation_fk",
+          "tableFrom": "pending_import_codes",
           "tableTo": "users",
           "columnsFrom": [
-            "user_id",
+            "person_id",
             "organisation_id"
           ],
           "columnsTo": [
@@ -18505,433 +18468,17 @@
         }
       },
       "compositePrimaryKeys": {
-        "webhook_subjects_pk": {
-          "name": "webhook_subjects_pk",
+        "pending_import_codes_organisation_id_person_id_pk": {
+          "name": "pending_import_codes_organisation_id_person_id_pk",
           "columns": [
-            "webhook_id",
-            "user_id"
+            "organisation_id",
+            "person_id"
           ]
         }
       },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.webhooks": {
-      "name": "webhooks",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tool_id": {
-          "name": "tool_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "directory_ids": {
-          "name": "directory_ids",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "url": {
-          "name": "url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "events": {
-          "name": "events",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sealed_secret": {
-          "name": "sealed_secret",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sealed_with": {
-          "name": "sealed_with",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "old_sealed_secret": {
-          "name": "old_sealed_secret",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "old_sealed_with": {
-          "name": "old_sealed_with",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "old_secret_until": {
-          "name": "old_secret_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "revision": {
-          "name": "revision",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "webhooks_organisation_id_organisations_id_fk": {
-          "name": "webhooks_organisation_id_organisations_id_fk",
-          "tableFrom": "webhooks",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "webhooks_tool_fk": {
-          "name": "webhooks_tool_fk",
-          "tableFrom": "webhooks",
-          "tableTo": "lti_tools",
-          "columnsFrom": [
-            "tool_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "webhooks_id_organisation": {
-          "name": "webhooks_id_organisation",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "organisation_id"
-          ]
-        },
-        "webhooks_url": {
-          "name": "webhooks_url",
-          "nullsNotDistinct": false,
-          "columns": [
-            "organisation_id",
-            "url"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "webhooks_one_kind_of_ids": {
-          "name": "webhooks_one_kind_of_ids",
-          "value": "not \"webhooks\".\"directory_ids\" or \"webhooks\".\"tool_id\" is null"
-        },
-        "webhooks_https": {
-          "name": "webhooks_https",
-          "value": "\"webhooks\".\"url\" like 'https://%'"
-        },
-        "webhooks_old_secret": {
-          "name": "webhooks_old_secret",
-          "value": "num_nonnulls(\"webhooks\".\"old_sealed_secret\", \"webhooks\".\"old_sealed_with\", \"webhooks\".\"old_secret_until\") in (0, 3)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.webhook_deliveries": {
-      "name": "webhook_deliveries",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "webhook_id": {
-          "name": "webhook_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "event": {
-          "name": "event",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "course_id": {
-          "name": "course_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "course_title": {
-          "name": "course_title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "certificate_id": {
-          "name": "certificate_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "happened_at": {
-          "name": "happened_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'waiting'"
-        },
-        "tries": {
-          "name": "tries",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "send_at": {
-          "name": "send_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "http_status": {
-          "name": "http_status",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "failure": {
-          "name": "failure",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "ended_at": {
-          "name": "ended_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "webhook_deliveries_newest": {
-          "name": "webhook_deliveries_newest",
-          "columns": [
-            {
-              "expression": "webhook_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "webhook_deliveries_open": {
-          "name": "webhook_deliveries_open",
-          "columns": [
-            {
-              "expression": "webhook_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "send_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"webhook_deliveries\".\"ended_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "webhook_deliveries_ended": {
-          "name": "webhook_deliveries_ended",
-          "columns": [
-            {
-              "expression": "ended_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "webhook_deliveries_user": {
-          "name": "webhook_deliveries_user",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "webhook_deliveries_course": {
-          "name": "webhook_deliveries_course",
-          "columns": [
-            {
-              "expression": "course_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "webhook_deliveries_webhook_fk": {
-          "name": "webhook_deliveries_webhook_fk",
-          "tableFrom": "webhook_deliveries",
-          "tableTo": "webhooks",
-          "columnsFrom": [
-            "webhook_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "webhook_deliveries_user_fk": {
-          "name": "webhook_deliveries_user_fk",
-          "tableFrom": "webhook_deliveries",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "webhook_deliveries_course_fk": {
-          "name": "webhook_deliveries_course_fk",
-          "tableFrom": "webhook_deliveries",
-          "tableTo": "courses",
-          "columnsFrom": [
-            "course_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "webhook_deliveries_state": {
-          "name": "webhook_deliveries_state",
-          "value": "\"webhook_deliveries\".\"state\" in ('waiting', 'sent', 'failed')"
-        },
-        "webhook_deliveries_ended_with_date": {
-          "name": "webhook_deliveries_ended_with_date",
-          "value": "(\"webhook_deliveries\".\"state\" = 'waiting') = (\"webhook_deliveries\".\"ended_at\" is null)"
-        },
-        "webhook_deliveries_failure_code": {
-          "name": "webhook_deliveries_failure_code",
-          "value": "\"webhook_deliveries\".\"failure\" ~ '^[A-Z_]{1,40}$'"
-        }
-      },
       "isRLSEnabled": false
     }
   },

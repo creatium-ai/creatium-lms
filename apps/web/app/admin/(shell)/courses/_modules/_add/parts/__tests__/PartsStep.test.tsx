@@ -1,3 +1,4 @@
+import { MAX_MODULE_ITEMS } from '@open-lms/contracts';
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -62,8 +63,8 @@ const packages = {
   refresh: vi.fn(),
 };
 
-function Held() {
-  const [draft, setDraft] = useState<Draft>(draftOf(BEFORE));
+function Held({ before = BEFORE }: { before?: typeof BEFORE }) {
+  const [draft, setDraft] = useState<Draft>(draftOf(before));
   const apply = (change: Parameters<typeof applyChange>[1]) =>
     setDraft((now) => applyChange(now, change));
   return <ModulesEditor draft={draft} apply={apply} packages={packages} busy={false} />;
@@ -73,8 +74,8 @@ const press = (name: string | RegExp) => userEvent.click(screen.getByRole('butto
 const box = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name });
 const add = () => screen.getByRole<HTMLButtonElement>('button', { name: /^Add( \d+)? lessons?$/ });
 
-async function openStep(): Promise<void> {
-  renderInTheme(<Held />);
+async function openStep(before = BEFORE): Promise<void> {
+  renderInTheme(<Held before={before} />);
   await press(EDITOR_COPY.addItemTo('Practice'));
   await press(ROW.course);
   await press('Pick');
@@ -121,6 +122,16 @@ describe('adding from another course', () => {
       },
     );
     expect(packages.take).toHaveBeenCalledExactlyOnceWith(AFTER);
+  });
+
+  it('takes whole modules next to a full one, but no single lesson into it', async () => {
+    const items = Array.from({ length: MAX_MODULE_ITEMS }, (_, at) => anItem(200 + at, 'Full'));
+    await openStep(theModules({ modules: [{ ...BEFORE.modules[1]!, items }] }));
+    await screen.findByRole('checkbox', { name: 'Ladders' });
+    await userEvent.click(box('Ladders'));
+    expect(add().disabled).toBe(false);
+    await userEvent.click(box('Find the exits'));
+    expect(add().disabled).toBe(true);
   });
 
   it('shows the other course anew when it changed, with nothing chosen', async () => {

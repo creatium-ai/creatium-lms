@@ -1,6 +1,6 @@
 {
-  "id": "2d5317ad-b7a9-42d0-9b23-4f55335c77b1",
-  "prevId": "c44dfa9d-d2f7-45ab-bb3d-4793012775a8",
+  "id": "1081f022-ec3f-447a-9009-155659bdd5c6",
+  "prevId": "9c636a85-822d-4750-bad0-ea487e5ecf3d",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -18967,12 +18967,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "hosts": {
-          "name": "hosts",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true
-        },
         "maker": {
           "name": "maker",
           "type": "text",
@@ -18990,12 +18984,6 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
-        },
-        "paused_at": {
-          "name": "paused_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -19047,12 +19035,92 @@
         "lti_addons_asked_object": {
           "name": "lti_addons_asked_object",
           "value": "jsonb_typeof(\"lti_addons\".\"asked\") = 'object'"
-        },
-        "lti_addons_hosts_some": {
-          "name": "lti_addons_hosts_some",
-          "value": "cardinality(\"lti_addons\".\"hosts\") between 1 and 50"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.pending_import_codes": {
+      "name": "pending_import_codes",
+      "schema": "",
+      "columns": {
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "pending_import_codes_overdue": {
+          "name": "pending_import_codes_overdue",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pending_import_codes_person_organisation_fk": {
+          "name": "pending_import_codes_person_organisation_fk",
+          "tableFrom": "pending_import_codes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "person_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pending_import_codes_organisation_id_person_id_pk": {
+          "name": "pending_import_codes_organisation_id_person_id_pk",
+          "columns": [
+            "organisation_id",
+            "person_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

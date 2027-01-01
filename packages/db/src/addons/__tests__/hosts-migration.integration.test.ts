@@ -9,7 +9,7 @@ import { ltiAddons, webhooks } from '../../schema.js';
 afterAll(removeMigrationFolders);
 
 it('gives an add-on that was there every host of its addresses', async () => {
-  const { db, close } = await openTestDb(migrationsUpTo('0138_lti_addons'));
+  const { db, close } = await openTestDb(migrationsUpTo('0139_lti_addons'));
   try {
     const organisationId = await seedOrganisation(db);
     const { id: toolId } = await seedLtiTool(db, organisationId, {

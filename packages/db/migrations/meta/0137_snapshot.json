@@ -1,6 +1,6 @@
 {
-  "id": "29dd5dc0-fe71-4f10-bff9-1797042ca599",
-  "prevId": "49f39d2a-6eb6-4b05-b53a-e87803c5f4cc",
+  "id": "d8eb05c8-ea71-49af-a01d-5b92c5d361e4",
+  "prevId": "e0d16a53-e6e1-4acc-89c3-69e5cd4f22fb",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -11427,13 +11427,6 @@
           "notNull": true,
           "default": "'{}'"
         },
-        "roster": {
-          "name": "roster",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'off'"
-        },
         "removed_at": {
           "name": "removed_at",
           "type": "timestamp with time zone",
@@ -11554,10 +11547,6 @@
         "lti_tools_allowed_fields": {
           "name": "lti_tools_allowed_fields",
           "value": "\"lti_tools\".\"allowed_fields\" <@ array['name', 'email', 'roles']::text[] and cardinality(array_positions(\"allowed_fields\", 'name')) <= 1 and cardinality(array_positions(\"allowed_fields\", 'email')) <= 1 and cardinality(array_positions(\"allowed_fields\", 'roles')) <= 1"
-        },
-        "lti_tools_roster_known": {
-          "name": "lti_tools_roster_known",
-          "value": "\"lti_tools\".\"roster\" in ('off', 'names', 'emails')"
         },
         "lti_tools_custom_object": {
           "name": "lti_tools_custom_object",
@@ -18943,6 +18932,90 @@
           "value": "\"webhook_deliveries\".\"failure\" ~ '^[A-Z_]{1,40}$'"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.pending_import_codes": {
+      "name": "pending_import_codes",
+      "schema": "",
+      "columns": {
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "pending_import_codes_overdue": {
+          "name": "pending_import_codes_overdue",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pending_import_codes_person_organisation_fk": {
+          "name": "pending_import_codes_person_organisation_fk",
+          "tableFrom": "pending_import_codes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "person_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pending_import_codes_organisation_id_person_id_pk": {
+          "name": "pending_import_codes_organisation_id_person_id_pk",
+          "columns": [
+            "organisation_id",
+            "person_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

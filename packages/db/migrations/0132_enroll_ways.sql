@@ -125,7 +125,8 @@ CREATE TRIGGER "enrolments_apply_rules_changed" AFTER UPDATE ON "enrolments"
 REFERENCING OLD TABLE AS "old_rows" NEW TABLE AS "new_rows"
 FOR EACH STATEMENT EXECUTE FUNCTION "enrolment_rules_after_enrolments_changed"();--> statement-breakpoint
 -- Gives each published course of a category the rules of that category, and takes them from a course
--- that is in another one now. A course that is a draft again keeps what it has, as with any rule.
+-- that is in another one now. A course that is a draft again keeps what it has, as with any rule,
+-- and one that moves while it is a draft gets the rules of its new category for those it loses.
 -- NULL stands for all courses. What is missing comes first: who is covered before and after a move
 -- never loses the course in between.
 CREATE FUNCTION "enrolment_rules_by_category"("p_organisation" uuid, "p_courses" uuid[]) RETURNS void
@@ -139,7 +140,10 @@ BEGIN
   FROM "public"."category_rules" k
   JOIN "public"."courses" c ON c."organisation_id" = k."organisation_id"
     AND lower(c."category") = lower(k."category")
-  WHERE k."organisation_id" = "p_organisation" AND c."published" AND c."deleted_at" IS NULL
+  WHERE k."organisation_id" = "p_organisation" AND c."deleted_at" IS NULL
+    AND (c."published" OR EXISTS (SELECT 1 FROM "public"."enrolment_rules" r
+      JOIN "public"."category_rules" "old" ON "old"."id" = r."category_rule_id"
+      WHERE r."course_id" = c."id" AND lower("old"."category") <> lower(c."category")))
     AND ("p_courses" IS NULL OR c."id" = ANY ("p_courses"))
     AND NOT EXISTS (SELECT 1 FROM "public"."enrolment_rules" r
       WHERE r."category_rule_id" = k."id" AND r."course_id" = c."id")

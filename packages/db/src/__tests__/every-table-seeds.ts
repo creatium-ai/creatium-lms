@@ -396,6 +396,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     .insert(schema.mailQueue)
     .values({ organisationId: org, userId: lead, kind: 'news', courseId: course.id, key: 'one' });
   await seedWebhook(db, org, { userId: lead, courseId: course.id });
+  await db.insert(schema.pendingImportCodes).values({ organisationId: org, personId: lead });
   const picture = {
     organisationId: org,
     contentType: 'image/png',

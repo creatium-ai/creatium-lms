@@ -30,6 +30,7 @@ test('an admin starts a course again, and nobody can join the first one', async 
 
   await expect(courses.heading(`Copy of ${TITLE}`)).toBeVisible();
   await expect(page.getByText(/This is the course for your new people/)).toBeVisible();
+  await expect(page.getByText(/It has no category/)).toBeVisible();
   await expectSound(page);
 
   // The first course is there as it was, and only its joining has ended.
