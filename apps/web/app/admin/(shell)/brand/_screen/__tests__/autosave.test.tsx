@@ -191,12 +191,39 @@ it('leaves colors that a website suggested for Publish', async () => {
   expect(changeLookAction).toHaveBeenCalledExactlyOnceWith({ mainColor: RED }, gold);
 });
 
+it('guards a mixed Publish with the main color saved while it waited', async () => {
+  const brand = start();
+  const answer = later();
+  pick(brand, RED);
+  await pass();
+  act(() => brand.current.suggestLook({ accentColor: GREEN }, []));
+  const pair = { mainColor: RED, accentColor: GREEN };
+  vi.mocked(changeLookAction).mockResolvedValueOnce({
+    kind: 'done',
+    brand: { ...NONE, look: pair },
+  });
+  let publishing: Promise<boolean>;
+  act(() => {
+    publishing = brand.current.publish();
+  });
+  expect(changeLookAction).toHaveBeenCalledTimes(1);
+  await answer(done(RED));
+  await act(() => publishing);
+  expect(changeLookAction).toHaveBeenLastCalledWith(pair, undefined, [
+    { mainColor: RED, accentColor: gold },
+  ]);
+  expect(brand.current.toPublish).toEqual([]);
+});
+
 it('saves nothing by itself in setup', async () => {
   const brand = start(false);
   pick(brand, RED);
   await pass(60_000);
   expect(sent()).toEqual([]);
   expect([brand.current.saving, brand.current.toPublish]).toEqual([null, ['look']]);
+  act(() => brand.current.suggestLook({ accentColor: GREEN }, []));
+  await act(() => brand.current.publish());
+  expect(changeLookAction).toHaveBeenCalledExactlyOnceWith({ mainColor: RED, accentColor: GREEN });
 });
 
 const suggest = (brand: Brand, mainColor: string) =>
