@@ -8,7 +8,8 @@ import { PROBLEMS, troubleOf, UNREADABLE } from './copy';
 interface EmailsCardProps {
   title: string;
   note: string;
-  current: Pick<CourseEmails, 'problem' | 'notSent' | 'unsure'>;
+  /** Whether emails can go out. Left out for a switch that is not about email. */
+  current?: Pick<CourseEmails, 'problem' | 'notSent' | 'unsure'>;
   isOn: boolean;
   /** Whether they are on cannot be told, because an answer was lost. */
   isUnknown: boolean;
@@ -31,6 +32,9 @@ function said({ current, failure }: Said) {
       </Notice>
     );
   }
+  if (!current) {
+    return null;
+  }
   if (current.problem) {
     return <Notice>{PROBLEMS[current.problem]}</Notice>;
   }
@@ -38,12 +42,12 @@ function said({ current, failure }: Said) {
   return trouble ? <Notice tone="warning">{trouble}</Notice> : null;
 }
 
-/** One kind of emails to learners, with its switch. */
+/** One kind of emails to learners, or another setting of the company, with its switch. */
 export function EmailsCard(props: EmailsCardProps): JSX.Element {
   const { title, note, current, isOn, isUnknown, isSaving, onTurn, children } = props;
   const noteId = useId();
   // Even without email delivery, keep the switch focused until turning it off is confirmed.
-  const isOffered = !isUnknown && (!current.problem || isOn || isSaving);
+  const isOffered = !isUnknown && (!current?.problem || isOn || isSaving);
   return (
     <SectionCard
       title={title}

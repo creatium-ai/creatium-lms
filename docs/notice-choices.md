@@ -38,4 +38,7 @@ shown at sign-in, not sent.
 3. Add it to `packages/contracts/src/notice-choices.ts`, and its words to
    `_themes/_shared/notice-copy.ts` and the audit log's `email-details.ts` in the web app.
 
+A direct manager who is told of a [course request](manager-requests.md) gets it as a message, so **New
+messages, on the phone** counts for it too.
+
 A company message that everybody must see gets no line, so nobody can turn it off.

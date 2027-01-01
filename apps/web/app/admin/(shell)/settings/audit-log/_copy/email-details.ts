@@ -6,8 +6,9 @@ const NOTICES: Readonly<Record<string, string>> = {
   message: 'Messages',
 };
 
-/** The email settings recorded in the audit log. */
+/** The email settings and who answers requests, as recorded in the audit log. */
 export const EMAIL_DETAILS: Readonly<Record<string, (value: string[]) => string>> = {
+  managersAnswer: ([stands]) => `Direct managers answer course requests: ${stands}`,
   courseEmails: ([stands]) => `Course emails: ${stands}`,
   reminders: ([stands]) => `Reminders: ${stands}`,
   managerEmails: ([stands]) => `Weekly emails to team managers about who is late: ${stands}`,

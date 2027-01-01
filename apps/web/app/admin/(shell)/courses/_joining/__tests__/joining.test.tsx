@@ -110,6 +110,12 @@ describe('requests', () => {
   const region = (name: string) => within(screen.getByRole('region', { name }));
   const done = { enrolled: 0, waitlisted: 0, declined: 0, gone: 0 };
 
+  it('say which direct manager was asked', async () => {
+    const asked = { ...person(1, 'Ada'), manager: 'Nia Cole' };
+    await show({ askFirst: true, requests: list(asked, person(2, null)) });
+    expect(screen.getByText('person1@example.test · Waits for Nia Cole')).toBeTruthy();
+  });
+
   it('has buttons for the only one right away, and says what came of it', async () => {
     await show({ requests: list(person(1, 'Ada')) });
     expect(region('Requests (1)').getByText('Ada')).toBeTruthy();

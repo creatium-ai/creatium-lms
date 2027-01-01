@@ -6,6 +6,9 @@ import { oneOf } from './audit-roles.js';
 export const SETUP_FIELDS = ['name', 'signIn', 'people', 'content'] as const;
 type SetupChange = { changed: (typeof SETUP_FIELDS)[number][] };
 
+const ON_OFF = ['on', 'off'] as const;
+type RequestsChange = { managersAnswer: (typeof ON_OFF)[number] };
+
 /** The id of the account on the sign-in server. */
 type Released = { account?: string };
 const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
@@ -31,6 +34,8 @@ export interface OrganisationAudit
   /** The operator let an account of the company's own sign-in service open other LMSs again. */
   'organisation.account_released': Released;
   'organisation.setup_completed': SetupChange;
+  /** Whether direct managers answer course requests, as it is after the change. */
+  'organisation.course_requests_changed': RequestsChange;
 }
 
 const none = (): Record<string, never> => ({});
@@ -59,6 +64,9 @@ export const ORGANISATION_DETAILS = {
   'organisation.setup_completed': ({ changed }: SetupChange): SetupChange => ({
     changed: changed.map((field) => oneOf(SETUP_FIELDS, field, 'a changed field')),
   }),
+  'organisation.course_requests_changed': ({ managersAnswer }: RequestsChange): RequestsChange => ({
+    managersAnswer: oneOf(ON_OFF, managersAnswer, 'on or off'),
+  }),
 };
 
 export const ORGANISATION_TARGETS = {
@@ -81,4 +89,5 @@ export const ORGANISATION_TARGETS = {
   'organisation.sign_in_service_removed': 'organisation',
   'organisation.account_released': 'organisation',
   'organisation.setup_completed': 'organisation',
+  'organisation.course_requests_changed': 'organisation',
 } as const satisfies Record<keyof OrganisationAudit, string>;

@@ -18,6 +18,7 @@ import { type MultipartStore } from '../../storage/multipart-store.js';
 import { type ObjectStore } from '../../storage/object-store.js';
 import { libraryPackage } from './library-package.js';
 import { keepRealCmi5Records } from './played-package.js';
+import { teamRequest } from './team-request.js';
 
 /** The same in both organisations: it opens a course of the caller's own only. */
 export const JOIN_CODE = 'HJKM2345';
@@ -56,6 +57,8 @@ export interface Things {
   /** The lead asked for this one, and nobody answered yet. */
   askedCourse: string;
   courseRequest: string;
+  /** Of somebody who reports to the lead. */
+  teamRequest: string;
   videoCourse: string;
   ltiCourse: string;
   module: string;
@@ -110,6 +113,7 @@ type Found = Omit<
   | 'removedItem'
   | 'libraryPackage'
   | 'otherCourseGroup'
+  | 'teamRequest'
 >;
 
 export type Db = OpenTestDb['db'];
@@ -369,6 +373,7 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
     removedItem: await removedItem(db, organisationId, things.dividedCourse),
     libraryPackage: await libraryPackage(db, organisationId, lead),
     otherCourseGroup: await otherCourseGroup(db, organisationId, things.course),
+    teamRequest: await teamRequest(db, organisationId, lead),
   };
 }
 

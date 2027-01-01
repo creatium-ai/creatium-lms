@@ -2,7 +2,7 @@
 
 import type { LearnerNotification } from '@open-lms/contracts';
 import { ChevronLeftIcon } from '@open-lms/maker-ui';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
 import { LEARNER_HOME } from '../../_ui/routes';
 import { useInbox, type InboxPage } from './useInbox';
@@ -106,7 +106,13 @@ function Tools({ actions }: { actions: Actions }) {
   );
 }
 
-export function Inbox({ first }: { first: InboxPage }) {
+interface InboxProps {
+  first: InboxPage;
+  /** What waits for an answer, above the messages. */
+  children?: ReactNode;
+}
+
+export function Inbox({ first, children }: InboxProps) {
   const actions = useInbox(first);
   const now = useClock();
   const { page, status, pending, more } = actions;
@@ -118,6 +124,7 @@ export function Inbox({ first }: { first: InboxPage }) {
         {pending ? 'Updating notifications' : status.message}
       </VisuallyHidden>
       {status.error && <p role="alert">{status.error}</p>}
+      {children}
       {items.length === 0 ? (
         <p className={styles.card}>Nothing new</p>
       ) : (

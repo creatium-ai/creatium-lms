@@ -939,6 +939,13 @@
       "when": 1798791137442,
       "tag": "0135_work_details",
       "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "7",
+      "when": 1798791737442,
+      "tag": "0136_manager_requests",
+      "breakpoints": true
     }
   ]
 }
