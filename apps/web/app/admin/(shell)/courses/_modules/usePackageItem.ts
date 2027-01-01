@@ -68,10 +68,13 @@ function packageTarget(
   id: string,
   wasPublished: boolean,
 ) {
-  const target = { courseId, place: { kind: place, id }, seen: shownId(itemWith(saved, id)) };
-  return place === 'module'
-    ? { ...target, revision: saved?.revision ?? revision, wasPublished }
-    : target;
+  const target = {
+    courseId,
+    place: { kind: place, id },
+    seen: shownId(itemWith(saved, id)),
+    wasPublished,
+  };
+  return place === 'module' ? { ...target, revision: saved?.revision ?? revision } : target;
 }
 
 /** Uploads a package into a place of the course, after saving what was changed. */

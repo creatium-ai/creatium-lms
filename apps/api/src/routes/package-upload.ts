@@ -6,6 +6,7 @@ import {
   ItemParams,
   ModuleParams,
   PackageSeen,
+  ReplaceItemPackageQuery,
 } from '@open-lms/contracts';
 import { type Database } from '@open-lms/db';
 import { type Api, type RouteInput } from '../http/route.js';
@@ -72,9 +73,9 @@ const inModule = (
   target: { moduleId: lower(moduleId), wasPublished: query.wasPublished },
   revisionSeen: query.revision,
 });
-const atItem = ({ courseId, itemId }: ItemParams, seen: PackageSeen): Place => ({
+const atItem = ({ courseId, itemId }: ItemParams, seen: ReplaceItemPackageQuery): Place => ({
   courseId: lower(courseId),
-  target: { itemId: lower(itemId) },
+  target: { itemId: lower(itemId), wasPublished: seen.wasPublished },
   packageSeen: seenOf(seen),
 });
 
@@ -148,7 +149,7 @@ export function registerPackageUpload<L extends Launchable, R extends PackageRow
     method: 'put',
     path: '/courses/:courseId/items/:itemId',
     params: ItemParams,
-    query: PackageSeen,
+    query: ReplaceItemPackageQuery,
     errors: ERRORS,
     placeOf: atItem,
   });

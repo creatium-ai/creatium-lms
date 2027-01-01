@@ -5,6 +5,7 @@ import type { JSX, RefObject } from 'react';
 import { shownId } from '../_package/found';
 import { PACKAGE_COPY as P } from '../_package/package-copy';
 import { pageOf, type DraftItem } from './draft';
+import { ADD_COPY } from './_add/add-copy';
 import { EDITOR_COPY as C } from './editor-copy';
 import { usePackageClosing } from './PackagePart';
 import { ReplacingPart } from './ReplacingPart';
@@ -33,9 +34,10 @@ export function ReplaceDialog(props: ReplaceDialogProps): JSX.Element {
   });
   const { close, question, isIdle, isSaving } = usePackageClosing(upload, onClose);
   const isDone = upload.stage.kind === 'done';
+  const closeLabel = upload.refused?.requiresReview ? ADD_COPY.reviewCourse : C.cancel;
   const button = (
     <Button variant={isDone ? 'primary' : 'tertiary'} onClick={close}>
-      {isDone ? C.done : C.cancel}
+      {isDone ? C.done : closeLabel}
     </Button>
   );
   return (

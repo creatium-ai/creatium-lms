@@ -48,6 +48,36 @@ async function divided() {
   return { courseId, moduleId: module.id, itemId: module.items[0].id };
 }
 
+/** Publish while storage is in progress so an early check before unpacking cannot pass. */
+async function checkPublicationRace(
+  courseId: string,
+  send: (wasPublished: boolean) => Promise<{ status: number; body: unknown }>,
+) {
+  const path = `/courses/${courseId}/modules`;
+  const before = await w.author.call('get', path);
+  const original = keysOf(courseId);
+  const publisher = await w.actor(['author']);
+  const put = w.store.put.bind(w.store);
+  const store = vi.spyOn(w.store, 'put').mockImplementationOnce(async (...args) => {
+    expect((await publisher.call('post', `/courses/${courseId}/publish`)).status).toBe(200);
+    return put(...args);
+  });
+  try {
+    const refused = await send(false);
+    expect(store).toHaveBeenCalled();
+    expect(refused.status).toBe(409);
+    expect(ErrorBody.parse(refused.body).error).toMatchObject({
+      code: 'conflict',
+      details: [{ path: 'wasPublished' }],
+    });
+    expect((await w.author.call('get', path)).body).toEqual(before.body);
+    expect(keysOf(courseId)).toEqual(original);
+    expect((await send(true)).status).toBe(201);
+  } finally {
+    store.mockRestore();
+  }
+}
+
 describe('a package sent to a module', () => {
   it.each([
     ['scorm', () => packageZip()],
@@ -72,26 +102,7 @@ describe('a package sent to a module', () => {
           undefined,
           'post',
         );
-      const before = await w.author.call('get', path);
-      const put = w.store.put.bind(w.store);
-      const store = vi.spyOn(w.store, 'put').mockImplementationOnce(async (...args) => {
-        expect((await w.author.call('post', `/courses/${courseId}/publish`)).status).toBe(200);
-        return put(...args);
-      });
-      try {
-        const refused = await send(false);
-        expect(store).toHaveBeenCalled();
-        expect(refused.status).toBe(409);
-        expect(ErrorBody.parse(refused.body).error).toMatchObject({
-          code: 'conflict',
-          details: [{ path: 'wasPublished' }],
-        });
-        expect((await w.author.call('get', path)).body).toEqual(before.body);
-        expect(keysOf(courseId)).toEqual([]);
-        expect((await send(true)).status).toBe(201);
-      } finally {
-        store.mockRestore();
-      }
+      await checkPublicationRace(courseId, send);
     },
   );
 
@@ -270,6 +281,24 @@ describe('a package in a page', () => {
 });
 
 describe('a package sent to an item', () => {
+  it.each(['scorm', 'cmi5'] as const)(
+    'requires review when publishing overlaps a %s replacement',
+    async (kind) => {
+      const { courseId, itemId } = await divided();
+      const path = `/courses/${courseId}/items/${itemId}/${kind}-package`;
+      const zip = kind === 'scorm' ? packageZip() : cmi5Zip();
+      const first = await w.author.upload(path, zip);
+      const shape = kind === 'scorm' ? UploadedScormItem : UploadedCmi5Item;
+      const { course } = shape.parse(first.body);
+      const seen = course.modules[0].items[0].package?.id;
+      expect(seen).toBeDefined();
+      expect(keysOf(courseId).length).toBeGreaterThan(0);
+      await checkPublicationRace(courseId, (wasPublished) =>
+        w.author.upload(`${path}?seenPackage=${seen}&wasPublished=${wasPublished}`, zip),
+      );
+    },
+  );
+
   it('replaces what the item was', async () => {
     const { courseId, itemId } = await divided();
     const uploaded = UploadedScormItem.parse((await replace(courseId, itemId)).body);

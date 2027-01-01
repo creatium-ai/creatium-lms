@@ -30,7 +30,7 @@ export const isUnseen = ({ modulesRevision }: CourseRow, seen: number | undefine
   seen !== undefined && seen !== modulesRevision;
 
 /** Publishing can leave the module revision unchanged. Check both under the course lock. */
-export function appendRefusal(course: CourseRow, revision?: number, wasPublished?: boolean) {
+export function packageRefusal(course: CourseRow, revision?: number, wasPublished?: boolean) {
   if (isUnseen(course, revision)) {
     return { status: 'modules_changed' } as const;
   }
