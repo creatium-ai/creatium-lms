@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowRightIcon, Notice } from '@open-lms/maker-ui';
-import { useEffect, useRef, type JSX } from 'react';
+import { useEffect, useRef, type JSX, type ReactNode } from 'react';
 import type { ImportedCourse } from '../../../../_api/course-file-answer';
 import { ActionLink } from '../../../_ui/parts';
 import { holdsText } from '../_copy/courses';
@@ -32,8 +32,13 @@ function ToolsLeftOut({ toolsLeftOut }: Pick<ImportedCourse, 'toolsLeftOut'>): J
   );
 }
 
+interface MadeCourseProps extends Pick<ImportedCourse, 'course'> {
+  /** What of the file is not in the course. */
+  children: ReactNode;
+}
+
 /** The course is there: what is in it, what is not, and the way to it. */
-export function Made({ course, toolsLeftOut }: ImportedCourse): JSX.Element {
+export function MadeCourse({ course, children }: MadeCourseProps): JSX.Element {
   const title = useRef<HTMLHeadingElement>(null);
   // The button that had focus is gone.
   useEffect(() => title.current?.focus(), []);
@@ -45,7 +50,7 @@ export function Made({ course, toolsLeftOut }: ImportedCourse): JSX.Element {
       <U.FileName>{course.title}</U.FileName>
       {course.moduleCounts ? <U.Soft>{holdsText(course.moduleCounts)}</U.Soft> : null}
       {course.published ? null : <U.Soft>{C.review}</U.Soft>}
-      <ToolsLeftOut toolsLeftOut={toolsLeftOut} />
+      {children}
       <div>
         <ActionLink href={coursePath(course.id)}>
           {PACKAGE_COPY.toCourse}
@@ -55,3 +60,10 @@ export function Made({ course, toolsLeftOut }: ImportedCourse): JSX.Element {
     </U.Body>
   );
 }
+
+/** What a course file became. */
+export const Made = ({ course, toolsLeftOut }: ImportedCourse): JSX.Element => (
+  <MadeCourse course={course}>
+    <ToolsLeftOut toolsLeftOut={toolsLeftOut} />
+  </MadeCourse>
+);
