@@ -35,6 +35,8 @@ test('an admin adds a pass grade, categories and a level, and reads them in the 
   await expect(card.getByText('Grade settings saved.')).toBeVisible();
   await expect(card.getByText(/Pass at 70%, 2 categories, 1 level/)).toBeVisible();
 
+  // A phone lists the people instead of the table.
+  await page.setViewportSize({ width: 1280, height: 800 });
   await courses.open(`${REPORT_PATH}/${COURSES.crowded}/gradebook`);
   const table = courses.main.getByRole('table', { name: 'Scores by person and lesson' });
   await expect(table.getByRole('columnheader', { name: 'Exams' })).toBeVisible();
