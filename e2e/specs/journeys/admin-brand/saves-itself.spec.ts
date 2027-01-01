@@ -62,6 +62,12 @@ test('a color that could not be saved stays, and is saved with Try again', async
   await expect(page.getByText('No answer came back, so it may not be saved.')).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Navy and orange' })).toBeChecked();
   await expectSound(page);
+  await page.getByRole('radio', { name: 'Navy and orange' }).hover();
+  const name = await page.getByText('Navy and orange', { exact: true }).boundingBox();
+  const button = await page.getByRole('button', { name: 'Try again' }).boundingBox();
+  expect(name?.y, 'the name of the color leaves the button free').toBeGreaterThanOrEqual(
+    (button?.y ?? Infinity) + (button?.height ?? 0),
+  );
   await page.unroute('**/admin/brand');
   await page.getByRole('button', { name: 'Try again' }).click();
   await expectSaved(page, 'colors');

@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { pageOfText } from '@open-lms/contracts';
 import { sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { findCompanyPolicy } from '../company-policies/read.js';
+import { pageOfPolicyText } from '../company-policies/same-words.js';
 import { companyPolicies, companyPolicyVersions } from '../schema.js';
 import { migrationsUpTo, removeMigrationFolders, seedLegacyPerson } from './migrations-up-to.js';
 import {
@@ -17,7 +17,7 @@ import {
 
 const WORDS = '<b>Always.</b>';
 const ADDRESS = 'https://example.test/rules';
-const PAGE = pageOfText('Be kind.');
+const PAGE = pageOfPolicyText('Be kind.');
 
 // Found by name, not by number: the number changes when another migration lands first.
 function lastBeforePages(): string {

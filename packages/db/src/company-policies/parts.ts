@@ -1,5 +1,5 @@
-import { isSamePolicy } from '@open-lms/contracts';
 import { type CompanyPolicyPart } from '../audit-company-policies.js';
+import { isSamePolicyContent } from './same-words.js';
 import { type NewCompanyPolicy, type PolicyContent } from './types.js';
 
 /** The columns that hold these words. The ones that do not are emptied. */
@@ -16,7 +16,7 @@ export function partsChanged(
 ): CompanyPolicyPart[] {
   return [
     ...(before.title === given.title ? [] : (['title'] as const)),
-    ...(isSamePolicy(before.content, given.content) ? [] : (['content'] as const)),
+    ...(isSamePolicyContent(before.content, given.content) ? [] : (['content'] as const)),
     ...(before.mustAccept === given.mustAccept ? [] : (['mustAccept'] as const)),
   ];
 }
