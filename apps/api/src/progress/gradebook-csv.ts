@@ -1,5 +1,6 @@
 import {
   scorePercent,
+  spreadsheetText,
   type CourseGradeResult,
   type GradebookRow,
   type GradedLesson,
@@ -22,19 +23,29 @@ function gradeWords(grade: CourseGradeResult): string | null {
     : `${scorePercent(grade.soFar)}% so far`;
 }
 
-/** Two lessons can have one name, and a column has to be told from another. */
-function columnNames(lessons: readonly GradedLesson[]): string[] {
-  const seen = new Map<string, number>();
-  return lessons.map(({ title }) => {
-    const count = (seen.get(title) ?? 0) + 1;
-    seen.set(title, count);
+/** Reserve literal labels before numbering duplicates, including titles like "Quiz (2)". */
+function columnNames(titles: readonly string[], fixed: readonly string[]): string[] {
+  const labels = titles.map((title) => ({ title, key: spreadsheetText(title) }));
+  const reserved = new Set([...fixed, ...labels.map(({ key }) => key)]);
+  const seen = new Map<string, number>(fixed.map((name) => [name, 1]));
+  return labels.map(({ title, key }) => {
+    let count = (seen.get(key) ?? 0) + 1;
+    while (count > 1 && reserved.has(`${key} (${count})`)) {
+      count++;
+    }
+    seen.set(key, count);
     return count === 1 ? title : `${title} (${count})`;
   });
 }
 
 /** The gradebook as a CSV file. A lesson without a score is an empty cell. */
 export function gradebookCsv({ enabled, lessons, people }: GradebookFile): string {
-  const header = ['Name', ...columnNames(lessons), ...(enabled ? ['Course grade'] : [])];
+  const totals = enabled ? ['Course grade'] : [];
+  const names = columnNames(
+    lessons.map(({ title }) => title),
+    ['Name', ...totals],
+  );
+  const header = ['Name', ...names, ...totals];
   const rows = people.map(({ displayName, email, scores, grade }) => {
     const byLesson = new Map(scores.map((score) => [score.lessonId, score]));
     const cells = lessons.map(({ id }) => {
