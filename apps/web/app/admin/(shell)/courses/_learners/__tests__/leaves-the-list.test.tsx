@@ -98,6 +98,16 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+it('keeps details closed when a learner leaves the list and returns', async () => {
+  renderInTheme(<Page />);
+  await press('Grace Mbeki');
+  expect(screen.getByRole('dialog', { name: 'Grace Mbeki' })).toBeTruthy();
+  act(() => show([]));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  act(() => show([{ ...grace }]));
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
 describe('the words about a removed learner', () => {
   const REMOVED = 'Grace Mbeki was removed. What they did is kept.';
 
