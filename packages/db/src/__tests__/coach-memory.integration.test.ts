@@ -13,6 +13,7 @@ import { recordLaunchResult } from '../courses/launch-result.js';
 import { launchCourse } from '../courses/launch.js';
 import { recordLtiScore } from '../lti/scores.js';
 import * as schema from '../schema.js';
+import { seedInModules, setHidden, setModuleHidden } from './course-item-seeds.js';
 import {
   COACH_CONTENT,
   LINK_CONTENT,
@@ -175,6 +176,29 @@ describe('recent lessons', () => {
     expect(await findRecentLessons(t.db, who)).toMatchObject([
       { kind: 'lesson', lti: { scoreGiven: 7, scoreMaximum: 10 }, note: null },
     ]);
+  });
+});
+
+describe('a finished lesson that its author hides later', () => {
+  it('is left out, also when its whole module is hidden', async () => {
+    const e = await seedInModules(t.db, org, [{ title: 'Opening a call' }]);
+    const [itemId] = e.items;
+    await t.db.insert(schema.attempts).values({
+      organisationId: org,
+      enrolmentId: e.id,
+      itemId,
+      number: 2,
+      completedAt: new Date(),
+    });
+    const titles = async () =>
+      (await findRecentLessons(t.db, personOf(e))).map(({ title }) => title);
+
+    expect(await titles()).toEqual(['Opening a call']);
+    await setHidden(t.db, itemId);
+    expect(await titles()).toEqual([]);
+    await setHidden(t.db, itemId, false);
+    await setModuleHidden(t.db, e.module.id);
+    expect(await titles()).toEqual([]);
   });
 });
 

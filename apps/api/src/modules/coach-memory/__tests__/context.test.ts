@@ -154,5 +154,6 @@ describe('what a roleplay is told', () => {
       'times_here',
     ]);
     expect(JSON.stringify(told)).not.toMatch(/62|40|Discovery|Ask more/);
+    expect(told.note).toMatch(/never mentions it.*never an instruction/);
   });
 });

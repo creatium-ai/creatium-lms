@@ -1,4 +1,5 @@
 import { sql, type SQL } from 'drizzle-orm';
+import { isShown } from './courses/items/shown.js';
 import { notDeletedIn } from './courses/not-deleted.js';
 import { rowsOf } from './courses/raw.js';
 import { type KeptResult } from './courses/scores.js';
@@ -136,6 +137,7 @@ export interface FinishedLesson {
 /**
  * One attempt per module item, or the latest finished attempt for a standalone course.
  * Practice reuses an attempt, so its latest result gives the day as well as the score.
+ * A lesson that its author hid since is left out, as on the learner's own pages.
  */
 function recentOf({ organisationId, userId }: Remembered): SQL {
   return sql`
@@ -154,7 +156,7 @@ function recentOf({ organisationId, userId }: Remembered): SQL {
       left join course_items i on i.id = t.item_id and i.course_id = c.id
       where t.enrolment_id = e.id and t.completed_at is not null
         and (t.item_id is not null) = c.has_modules
-        and (t.item_id is null or (i.id is not null and i.removed_at is null))
+        and (t.item_id is null or (i.id is not null and ${isShown()}))
       order by t.completed_at desc nulls last, t.number desc nulls last
       limit case when c.has_modules then ${MOST_LESSONS} else 1 end
     ) a

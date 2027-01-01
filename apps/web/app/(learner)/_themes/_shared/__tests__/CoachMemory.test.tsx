@@ -41,6 +41,8 @@ describe.each([
     await press(button('Turn off'));
     expect(switchCoachMemory).not.toHaveBeenCalled();
     await confirm('Turn off');
+    // While the question closes, it must not turn into the other one.
+    expect(screen.queryByText('Delete your session notes?')).toBeNull();
     expect(switchCoachMemory).toHaveBeenLastCalledWith(false);
     expect(screen.getByRole('status').textContent).toMatch(/deleted/);
     await press(button('Turn on'));

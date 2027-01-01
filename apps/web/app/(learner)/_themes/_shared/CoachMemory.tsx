@@ -85,14 +85,25 @@ function description({ available, isOn, hasNotes }: Memory): string {
   return isOn ? COPY.on : COPY.off;
 }
 
+/** Keeps the question after it closes, so its words do not change while it fades out. */
+function useQuestion() {
+  const [open, setOpen] = useState(false);
+  const [question, setQuestion] = useState<Question>('forget');
+  const ask: Ask = (next) => {
+    setQuestion(next);
+    setOpen(true);
+  };
+  return { open, question, ask, close: () => setOpen(false) };
+}
+
 /** Lets a learner turn off memory or delete saved notes. */
 export function CoachMemory({ current }: { current: Memory }): JSX.Element {
   const { myLms: card } = useLook();
   const memory = useMemory(current);
-  const [asked, setAsked] = useState<Question | null>(null);
-  const answer = async (question: Question): Promise<void> => {
+  const { open, question, ask, close } = useQuestion();
+  const answer = async (): Promise<void> => {
     await memory[question]();
-    setAsked(null);
+    close();
   };
   return (
     <section className={card.panel} aria-label={COPY.title}>
@@ -108,16 +119,16 @@ export function CoachMemory({ current }: { current: Memory }): JSX.Element {
           {memory.news.failed}
         </p>
       </div>
-      <Buttons memory={memory} onAsk={setAsked} />
+      <Buttons memory={memory} onAsk={ask} />
       <ConfirmDialog
-        open={asked !== null}
+        open={open}
         tone="danger"
-        title={QUESTIONS[asked ?? 'forget'].title}
-        message={QUESTIONS[asked ?? 'forget'].message}
-        confirmLabel={asked === 'turnOff' ? COPY.turnOff : COPY.forget}
+        title={QUESTIONS[question].title}
+        message={QUESTIONS[question].message}
+        confirmLabel={question === 'turnOff' ? COPY.turnOff : COPY.forget}
         loading={memory.busy}
-        onConfirm={() => (asked === null ? undefined : void answer(asked))}
-        onClose={() => setAsked(null)}
+        onConfirm={() => void answer()}
+        onClose={close}
       />
     </section>
   );
