@@ -5,6 +5,7 @@ import process from 'node:process';
 import { answerCourses, isCoursesPath } from './admin-courses.ts';
 import { answerAiProvider, isAiProviderPath } from './ai-provider.ts';
 import { answerCreatium, isCreatiumPath } from './creatium.ts';
+import { answerMeetingServer, isMeetingServerPath } from './meeting-server.ts';
 import { answerAnnouncements, isAnnouncementsPath } from './announcements.ts';
 import { answerAudit, isAuditPath } from './audit.ts';
 import { answerAiCoach, isAiCoachPath } from './ai-coach.ts';
@@ -153,6 +154,7 @@ const AREAS: readonly Area[] = [
   { holds: isCoursesPath, answer: answerCourses },
   { holds: isAiProviderPath, answer: answerAiProvider },
   { holds: isCreatiumPath, answer: answerCreatium },
+  { holds: isMeetingServerPath, answer: answerMeetingServer },
   { holds: isConnectorAppsPath, answer: answerConnectorApps },
   { holds: isContextPolicyPath, answer: answerContextPolicy },
   { holds: isLessonPagesPath, answer: answerLessonPages },

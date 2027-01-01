@@ -23,11 +23,13 @@ import {
   refuse,
   type Answer as LearnerAnswer,
 } from './learning.ts';
+import { hasMeetingServer, ROOM_URL } from './meeting-server.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 import type { Session } from './sessions.ts';
 
 const LESSONS = /^\/courses\/([^/]+)\/sessions(?:\/([^/]+)\/dates)?$/;
-const ONE_DATE = /^\/courses\/([^/]+)\/session-dates\/([^/]+)(?:\/(people|cancel|attendance))?$/;
+const ONE_DATE =
+  /^\/courses\/([^/]+)\/session-dates\/([^/]+)(?:\/(people|cancel|attendance|join))?$/;
 const CONTROL_PATH = '/__classroom/control';
 const HOUR = 60 * 60_000;
 const DAY = 24 * HOUR;
@@ -145,6 +147,32 @@ export function answerMySessions(
   return choose(sent.body, attemptId) ?? told(mine(item, attemptId));
 }
 
+/** The first date is in the meeting room, and goes on now. */
+export function openRoom(session: Session, itemId: string): void {
+  const item = withItems(session.enrolments).find(({ course }) => course.id === itemId);
+  const attemptId = item?.attempt?.attemptId;
+  if (attemptId === undefined) {
+    throw new Error('mock: this lesson was not opened');
+  }
+  const now = Date.now();
+  const times = {
+    startsAt: new Date(now - HOUR).toISOString(),
+    endsAt: new Date(now + HOUR).toISOString(),
+  };
+  const mine = { state: 'going', mark: null } as const;
+  const [first, ...others] = datesOf(attemptId);
+  held.set(attemptId, [
+    { ...first, ...times, place: null, online: true, meetingRoom: true, mine },
+    ...others,
+  ]);
+}
+
+/** The way into the room of a date, for who has a place on it. */
+export function joinRoom(attemptId: string, dateId: string): LearnerAnswer {
+  const date = datesOf(attemptId).find((one) => one.id === dateId);
+  return date?.meetingRoom ? told({ url: ROOM_URL }) : NOT_FOUND;
+}
+
 /** A trainer says the learner was there, from somewhere the test does not look. */
 export function markPresent(session: Session, itemId: string): void {
   const item = withItems(session.enrolments).find(({ course }) => course.id === itemId);
@@ -248,6 +276,8 @@ async function onDate(room: Classroom, req: IncomingMessage, path: string[]): Pr
       return { status: 200, body: { items: date.going > 0 ? room.people : [], nextCursor: null } };
     case 'attendance':
       return mark(room, await readJson(req));
+    case 'join':
+      return date.meetingRoom ? { status: 200, body: { url: ROOM_URL } } : failure('not_found');
     case 'cancel':
       date.canceled = true;
       return done(date.id);
@@ -279,7 +309,8 @@ async function inCourse(
   const room = roomOf(token, ofLesson?.[1]);
   if (ofLesson?.[2] === undefined) {
     const lessons = room ? [room.lesson] : [];
-    return { status: 200, body: { lessons, ...may, canMark: may.canSeePeople } };
+    const hasMeetingRoom = hasMeetingServer(token);
+    return { status: 200, body: { lessons, ...may, canMark: may.canSeePeople, hasMeetingRoom } };
   }
   return room ? addDate(room, await readJson(req)) : failure('not_found');
 }
