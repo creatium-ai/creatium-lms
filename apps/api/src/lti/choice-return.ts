@@ -76,6 +76,9 @@ async function accept(ctx: LtiContext, launchId: string, jwt: string) {
     if (!url.success || !mayOpenAt(() => ctx)(url.data)) {
       return false;
     }
+    if (await isStopped(ctx, tool.id, 'choice', { opensAt: url.data })) {
+      return false;
+    }
     result.url = url.data;
   }
   return finishChoice(ctx.db(), seen, result, mayAct);

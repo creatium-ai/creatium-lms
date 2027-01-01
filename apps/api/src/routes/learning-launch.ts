@@ -40,8 +40,9 @@ async function refuseStopped(
   { course, item }: Pick<Launched, 'course' | 'item'>,
   tx: Transaction,
 ): Promise<void> {
-  const { ltiToolId } = item ?? course;
-  if (ltiToolId && (await isStopped(ctx, ltiToolId, 'launch', tx))) {
+  const { ltiToolId, contentUrl } = item ?? course;
+  const opensAt = contentUrl ?? undefined;
+  if (ltiToolId && (await isStopped(ctx, ltiToolId, 'launch', { tx, opensAt }))) {
     throw new ApiError('lti_unavailable', 'This tool is stopped for now');
   }
 }

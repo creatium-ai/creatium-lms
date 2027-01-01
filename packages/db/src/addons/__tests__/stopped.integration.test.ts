@@ -42,7 +42,19 @@ it('is stopped while it is paused, and says first what no admin can change', asy
   expect(await addonStop(t.db, toolId, [])).toBe('not_listed');
 });
 
+it.each([
+  ['https://quiz.example.test/one', undefined],
+  ['https://EU.quiz.example.test:8443/one?a=b', undefined],
+  ['https://elsewhere.example.test/quiz.example.test', 'not_listed'],
+  ['https://quiz.example.test@elsewhere.example.test/', 'not_listed'],
+  ['no address', 'not_listed'],
+])('opens only at an address on the list: %s', async (opensAt, why) => {
+  const { toolId } = await addonWith(['quiz.example.test']);
+  expect(await addonStop(t.db, toolId, ['quiz.example.test'], opensAt)).toBe(why);
+});
+
 it('never stops a tool that was added by hand', async () => {
   const { id } = await seedLtiTool(t.db, await seedOrganisation(t.db));
   expect(await addonStop(t.db, id, [])).toBeUndefined();
+  expect(await addonStop(t.db, id, [], 'https://elsewhere.example.test/')).toBeUndefined();
 });

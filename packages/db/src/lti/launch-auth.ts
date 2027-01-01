@@ -16,6 +16,8 @@ export interface PendingLaunch {
   redirectUris: string[];
   subject: string;
   bindHash: string | null;
+  /** Of the lesson or the course. Left out for a choice, which opens at the address of the tool. */
+  opensAt?: string;
 }
 
 /** A launch that was started and not yet authenticated or expired, with its tool's addresses. */
@@ -27,7 +29,7 @@ export async function findPendingLtiLaunch(
     db,
     sql`select l.id::text as "launchId", t.id::text as "toolId", t.client_id::text as "clientId",
           t.redirect_uris as "redirectUris", s.subject::text as "subject",
-          l.bind_hash as "bindHash"
+          l.bind_hash as "bindHash", l.target_link_uri as "opensAt"
         from lti_launches l
         join lti_tools t on t.id = l.tool_id and t.removed_at is null
         join lti_subjects s on s.tool_id = l.tool_id and s.user_id = l.user_id

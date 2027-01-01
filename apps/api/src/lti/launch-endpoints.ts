@@ -96,7 +96,7 @@ async function start(ctx: LtiContext, req: Request, res: Response): Promise<void
     page(ctx, res, 400);
     return;
   }
-  if (await isStopped(ctx, tool.id, 'launch')) {
+  if (await isStopped(ctx, tool.id, 'launch', { opensAt: started.targetLinkUri })) {
     return answerPage(res, 409, STOPPED, ctx.settings.frameAncestors);
   }
   if (refusedAddress(ctx, res, started, tool.loginUrl)) {

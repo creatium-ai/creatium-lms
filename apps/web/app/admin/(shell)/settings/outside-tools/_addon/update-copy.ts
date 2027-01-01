@@ -44,15 +44,20 @@ export const wantsMore = ({ wants }: AddonUpdate): string | null =>
     ? null
     : `It now asks for more: ${named(wants)}. It gets none of it unless you tick it.`;
 
+const changeLine = (change: AddonChange, { opensAt }: AddonUpdate): string =>
+  change === 'addresses' && opensAt
+    ? `It opens at other addresses: ${opensAt.join(', ')}.`
+    : CHANGES[change];
+
 /** `lost`: what it has and no longer asks for. `keepsPeople`: it still asks who is in a course. */
 export function changeLines(
-  { changes }: AddonUpdate,
+  update: AddonUpdate,
   lost: AddonAccess,
   keepsPeople: boolean,
 ): string[] {
   const people = lost.roster !== 'off' && keepsPeople ? ONLY_EMAILS : PEOPLE[lost.roster];
   return [
-    ...changes.map((change) => CHANGES[change]),
+    ...update.changes.map((change) => changeLine(change, update)),
     ...(asksNothing(lost)
       ? []
       : [`It no longer asks for this, and loses it: ${named(lost, people)}.`]),

@@ -9,9 +9,10 @@ import {
   type AddonChange,
   type AddonUpdate,
 } from '@open-lms/contracts';
-import { type AddonNow } from '@open-lms/db';
+import { type AddonNow, type LtiToolRow } from '@open-lms/db';
 import { inOrder } from '../webhooks/shown.js';
 import { type ReadFile } from './file.js';
+import { hostsIn } from './hosts.js';
 
 export type UsableFile = Extract<ReadFile, { kind: 'file' }>;
 
@@ -33,6 +34,18 @@ export function accessNow(read: UsableFile, now: AddonNow): AddonAccess {
   const { allowedFields: fields, roster } = now.tool;
   const events = (own ? [own] : old).flatMap((webhook) => webhook.events);
   return { fields, roster, events: inOrder(events) };
+}
+
+type Opens = Pick<LtiToolRow, 'loginUrl' | 'redirectUris' | 'targetLinkUri'> & {
+  deepLinkUrl?: string | null;
+};
+const opensAt = ({ loginUrl, redirectUris, targetLinkUri, deepLinkUrl }: Opens): string[] =>
+  hostsIn([loginUrl, ...redirectUris, targetLinkUri, deepLinkUrl]);
+
+/** Where it opens from now on and did not before. */
+function newHosts(read: UsableFile, { tool }: AddonNow): string[] {
+  const before = opensAt(tool);
+  return opensAt(addonTool(read.file)).filter((host) => !before.includes(host));
 }
 
 function changesOf(read: UsableFile, now: AddonNow): AddonChange[] {
@@ -69,11 +82,13 @@ export function addonUpdate(read: UsableFile, now: AddonNow): AddonUpdate | unde
   if (changes.length === 0 && isDeepStrictEqual(asks, now.addon.asked)) {
     return undefined;
   }
+  const opens = newHosts(read, now);
   return {
     name: now.tool.name,
     has: accessNow(read, now),
     wants: addedTo(now.addon.asked, asks),
     changes,
+    ...(opens.length > 0 && { opensAt: opens }),
     seen: now.seen,
   };
 }

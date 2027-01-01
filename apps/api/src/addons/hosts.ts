@@ -23,6 +23,11 @@ export function addonHosts(env: Env): AddonHosts {
     : { hosts: [], problem: `${ADDON_HOSTS_VAR} must be host names separated by commas` };
 }
 
+/** The hosts of these addresses, each once. */
+export const hostsIn = (addresses: readonly (string | null | undefined)[]): string[] => [
+  ...new Set(addresses.flatMap((address) => (address ? new URL(address).hostname : []))),
+];
+
 /** The host itself, or one below it. */
 export const isListed = (host: string, listed: readonly string[]): boolean =>
   listed.some((one) => host === one || host.endsWith(`.${one}`));

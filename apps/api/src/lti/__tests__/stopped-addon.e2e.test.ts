@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { schema } from '@open-lms/db';
 import {
@@ -85,6 +86,31 @@ describe.each([
     expect(answer.text).toContain('This tool is stopped for now');
     expect(answer.text).not.toContain('id_token');
   });
+});
+
+it('a lesson opens only at an address on the list', async () => {
+  const ELSEWHERE = 'https://elsewhere.example.test/one';
+  const opensAt = (courseId: string, contentUrl: string) =>
+    w.db.update(schema.courses).set({ contentUrl }).where(eq(schema.courses.id, courseId));
+
+  const addon = await asAddon(await launchedLearner(w));
+  await opensAt(addon.courseId, ELSEWHERE);
+  expect(await launch(addon)).toBe(503);
+
+  hosts.push('elsewhere.example.test');
+  const open = async () => {
+    const { body } = await addon.learner.call('post', `/me/courses/${addon.courseId}/launch`);
+    return (body as { lti: { launchId: string; startKey: string } }).lti;
+  };
+  const login = await w.tool.start(await open());
+  const next = await open();
+  hosts.splice(1);
+  expect((await w.tool.authenticate(login).sent).status).toBe(409);
+  await expect(w.tool.start(next)).rejects.toThrow('start answered 409');
+
+  const byHand = await launchedLearner(w);
+  await opensAt(byHand.courseId, ELSEWHERE);
+  expect(await launch(byHand)).toBe(200);
 });
 
 it('a tool that was added by hand goes on without the list', async () => {

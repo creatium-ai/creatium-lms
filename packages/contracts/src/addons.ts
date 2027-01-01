@@ -180,6 +180,8 @@ export const AddonUpdate = z.object({
   /** What it did not ask for before. */
   wants: AddonAccess,
   changes: z.array(AddonChange),
+  /** The hosts it opens at that it did not open at before. Left out when there are none. */
+  opensAt: z.array(z.string()).optional(),
   /** Stands for all of this. Sent back with the update, which is refused if any of it changed. */
   seen: z.string(),
 });

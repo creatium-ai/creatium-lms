@@ -20,7 +20,7 @@ let admin: Actor;
 
 beforeAll(async () => {
   tool = await testTool(() => world.server);
-  world = await openWorld({ lti: ltiOptions({ fetch: tool.fetch }) });
+  world = await openWorld({ lti: ltiOptions({ fetch: tool.fetch, addonHosts: [HOST] }) });
   admin = await world.actor(['it_admin']);
 });
 
@@ -28,6 +28,7 @@ afterAll(async () => {
   await world.close();
 });
 
+const HOST = new URL(TOOL).hostname;
 const { DL, CLAIMS } = lti;
 const url = TOOL + '/lesson';
 const item = { type: 'ltiResourceLink', url, title: '<i>Maps</i>', custom: { activity: 'one' } };
@@ -76,6 +77,21 @@ async function picker(author = admin) {
   const content = { kind: 'lti', toolId: id, url, choiceId: start.launchId };
   return { post, sign, read, content, id };
 }
+
+it('a lesson opens only at an address on the list', async () => {
+  const elsewhere = { ...item, url: 'https://elsewhere.example.test/lesson' };
+  const given = { [DL + 'content_items']: [elsewhere] };
+  const byHand = await picker();
+  expect((await byHand.post(await byHand.sign(given))).status).toBe(200);
+
+  const { post, sign, id } = await picker();
+  await world.db.insert(schema.ltiAddons).values({
+    ...{ toolId: id, organisationId: world.org, domain: HOST, hosts: [HOST], maker: 'A maker' },
+    asked: { fields: [], roster: 'off', events: [] },
+  });
+  expect((await post(await sign(given))).status).toBe(400);
+  expect((await post(await sign())).status).toBe(200);
+});
 
 it('returns only to the author and launches with the verified parameters', async () => {
   const { post, sign, read, content } = await picker();
