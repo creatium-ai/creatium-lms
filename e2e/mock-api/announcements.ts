@@ -56,6 +56,14 @@ function pageOf<T>(items: readonly T[], url: URL): Answer {
   return { status: 200, body: { items: items.slice(from, to), nextCursor } };
 }
 
+/** A second try with the same id: the saved one when it asks for the same, else a conflict. */
+function again(saved: CourseAnnouncement, asked: CreateAnnouncementBody): Answer {
+  const sameWords = saved.title === asked.title && saved.text === asked.text;
+  return sameWords && (saved.sent !== null) === asked.notify
+    ? { status: 201, body: saved }
+    : failure('conflict', [{ path: 'body.id', message: 'Already used' }]);
+}
+
 function add(token: string, courseId: string, raw: unknown): Answer {
   const body = CreateAnnouncementBody.safeParse(raw);
   if (!body.success) {
@@ -69,10 +77,7 @@ function add(token: string, courseId: string, raw: unknown): Answer {
   const before = listOf(token, courseId);
   const same = before.find((item) => item.id === id);
   if (same) {
-    const asAsked = same.title === title && same.text === text && (same.sent !== null) === notify;
-    return asAsked
-      ? { status: 201, body: same }
-      : failure('conflict', [{ path: 'body.id', message: 'Already used' }]);
+    return again(same, body.data);
   }
   if (notify && !courseNow(token, courseId)?.published) {
     return failure('conflict');
