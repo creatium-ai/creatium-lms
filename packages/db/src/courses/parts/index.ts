@@ -109,6 +109,8 @@ async function chosenFrom(
   return chosenOf(source, await partsOf(tx, source), asked) ?? 'source_changed';
 }
 
+// `holdForItems` takes the lock of the company before any course. So two authors who copy in opposite
+// directions go one after the other, and the order of the two courses does not matter.
 async function add(tx: Transaction, actor: AuditActor, asked: CourseParts): Promise<PartsResult> {
   const course = await holdForItems(tx, actor.organisationId, asked.courseId);
   if (!course) {
