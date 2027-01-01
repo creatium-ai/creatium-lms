@@ -160,6 +160,18 @@ async function giveCourses(db: TestDb, { organisationId, person }: Around, group
 
 type Attempted = Awaited<ReturnType<typeof giveCourses>>;
 
+/** A group of the course itself, which is not one of the company's. */
+async function joinCourseGroup(db: TestDb, around: Around, courseId: string) {
+  const place = { organisationId: around.organisationId, courseId };
+  const [group] = await db
+    .insert(schema.courseGroups)
+    .values({ ...place, name: `Morning class ${counter}` })
+    .returning();
+  await db
+    .insert(schema.courseGroupMembers)
+    .values({ ...place, groupId: group.id, userId: around.person.id });
+}
+
 async function openTools(db: TestDb, around: Around, { courseId, attemptId }: Attempted) {
   const { organisationId, person, admin, mentor } = around;
   const place = { organisationId, userId: person.id };
@@ -296,6 +308,7 @@ export async function seedPersonData(
   const around = { organisationId, person, admin, mentor };
   const { unit, group } = await placeInCompany(db, around);
   const attempted = await giveCourses(db, around, group);
+  await joinCourseGroup(db, around, attempted.courseId);
   await seedInbox(db, organisationId, person.id, attempted.courseId);
   const opened = await openTools(db, around, attempted);
   const { scormAttemptId, secrets } = await playPackages(db, around);
