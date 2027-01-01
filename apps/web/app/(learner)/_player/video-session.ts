@@ -1,9 +1,9 @@
-import type { LaunchResponse } from '@open-lms/contracts';
+import type { AttemptProgress, LaunchResponse } from '@open-lms/contracts';
 import type { PlayerReading } from './report-figures';
-import { createReporter, type Reporter, type ReporterWorld } from './reporter';
+import { createReporter, type Reporter } from './reporter';
 import { typedLength } from './resume-at';
 import { reportSender } from './send-report';
-import type { SessionFlags, SessionHooks, VideoSession } from './session-types';
+import type { ReporterWorld, SessionFlags, SessionHooks, VideoSession } from './session-types';
 import { later, VideoLoader } from './video-loader';
 import { createWatchMeter, type PlaySample, type WatchMeter } from './watch-meter';
 
@@ -41,6 +41,10 @@ class Session implements VideoSession {
     if (video.readyState > 0) {
       this.loader.loaded();
     }
+  }
+
+  confirm(attempt: AttemptProgress): void {
+    this.reporter.confirm(attempt);
   }
 
   async resume(): Promise<void> {

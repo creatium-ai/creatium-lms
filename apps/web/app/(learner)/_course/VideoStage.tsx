@@ -108,7 +108,7 @@ function useStage(video: VideoRef, props: VideoStageProps) {
   const [flags, flag] = useSessionFlags();
   const [view, setView, latest] = useAnswers(video, props, refused, flags.refused);
   const takenOver = useEffectEvent(onTakenOver);
-  const { total, denied } = useVideoReturn(live.read, session, latest, flag);
+  const { total, denied } = useVideoReturn(live, session, latest, flag);
   useInViewOnTurn(video);
   // Once the last stretch is saved, My courses and the pages kept for Back are fetched anew.
   // A refusal clears the saved pages on leaving the course so its notice stays visible.
