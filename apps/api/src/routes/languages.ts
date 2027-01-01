@@ -10,26 +10,25 @@ const MY_LANGUAGE_PATH = '/me/language';
 const access = 'platform.manage';
 const policy = peoplePolicy(access);
 
-/** The language of the pages: what each person chose, else what their company did. */
-export function registerLanguageRoutes(api: Api, db: () => Database): void {
-  const answer = async (principal: Principal): Promise<MyLanguage> => {
-    const found = await findLanguages(db(), principal);
-    if (!found) {
-      throw new ApiError('not_found', NO_SUCH_PERSON);
-    }
-    return MyLanguage.parse(found);
-  };
+async function answer(db: Database, principal: Principal): Promise<MyLanguage> {
+  const found = await findLanguages(db, principal);
+  if (!found) {
+    throw new ApiError('not_found', NO_SUCH_PERSON);
+  }
+  return MyLanguage.parse(found);
+}
 
+/** The caller's own. Whose language it is comes from the token. */
+function registerMine(api: Api, db: () => Database): void {
   api.route({
     method: 'get',
     path: MY_LANGUAGE_PATH,
     access: 'signed-in',
     response: MyLanguage,
     errors: ['not_found'],
-    handler: ({ principal }) => answer(principal),
+    handler: ({ principal }) => answer(db(), principal),
   });
 
-  /** Acts on the caller only: whose language it is comes from the token. */
   api.route({
     method: 'put',
     path: MY_LANGUAGE_PATH,
@@ -40,9 +39,14 @@ export function registerLanguageRoutes(api: Api, db: () => Database): void {
     handler: async ({ principal, body, log }) => {
       await saveOwnLanguage(db(), principal, body.language);
       log({ level: 'info', msg: 'own language saved' });
-      return answer(principal);
+      return answer(db(), principal);
     },
   });
+}
+
+/** The language of the pages: what each person chose, else what their company did. */
+export function registerLanguageRoutes(api: Api, db: () => Database): void {
+  registerMine(api, db);
 
   api.route({
     method: 'put',
@@ -57,7 +61,7 @@ export function registerLanguageRoutes(api: Api, db: () => Database): void {
         throw refusalOf('not_allowed');
       }
       log({ level: 'info', msg: 'company language saved' });
-      return answer(principal);
+      return answer(db(), principal);
     },
   });
 }
