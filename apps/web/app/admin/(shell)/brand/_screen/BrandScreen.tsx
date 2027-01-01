@@ -58,6 +58,7 @@ export function BrandScreen({
         brand={brand}
         themes={themes}
         logo={logo}
+        layout={current.layout}
         ownAddress={ownAddress}
         previewFonts={previewFonts}
       />

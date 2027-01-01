@@ -272,6 +272,7 @@ describe('the routes', () => {
       'put /admin/brand/look': 'org.manage',
       'put /admin/desktop-app': 'platform.manage',
       'put /admin/brand/theme': 'org.manage',
+      'put /admin/brand/layout': 'org.manage',
       'post /admin/brand/website': 'org.manage',
       'post /admin/brand/website/pictures': 'org.manage',
       'put /admin/brand/logo': 'org.manage',

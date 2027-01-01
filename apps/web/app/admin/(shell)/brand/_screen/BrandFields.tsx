@@ -1,10 +1,12 @@
 'use client';
 
+import type { LearnerLayout } from '@open-lms/contracts';
 import type { StaticImageData } from 'next/image';
 import type { JSX } from 'react';
 import { SIGN_IN_PHOTO } from '../../../_entry/photo';
 import adminHome from '../../../_ui/photos/home.webp';
 import { Colors } from './Colors';
+import { LayoutField } from './LayoutField';
 import { CompanyFontCard } from '../_font/CompanyFontCard';
 import { useTabLogo } from '../../../../_brand/tab-logo';
 import { useInstallIcon } from '../../../../_brand/TabIcon';
@@ -25,6 +27,7 @@ export interface BrandFieldsProps {
   site: Website;
   themes: readonly ThemeChoice[];
   logo: string;
+  layout?: LearnerLayout;
   ownAddress?: boolean;
   previewFonts?: boolean;
 }
@@ -46,15 +49,15 @@ function Logo({ brand, site, logo }: Pick<BrandFieldsProps, 'brand' | 'site' | '
   );
 }
 
+const themePicture = ({ themes, brand }: Pick<BrandFieldsProps, 'themes' | 'brand'>) =>
+  themes.find(({ id }) => id === brand.theme)?.picture ?? null;
+
 function Pictures({ themes, brand, site, ownAddress }: BrandFieldsProps) {
   const originals = {
     signIn: SIGN_IN_PHOTO,
     adminHome: (adminHome as StaticImageData).src,
     // Paper and Atlas share a texture, not a home photo.
-    background:
-      brand.theme === 'studio'
-        ? (themes.find(({ id }) => id === brand.theme)?.picture ?? null)
-        : null,
+    background: brand.theme === 'studio' ? themePicture({ themes, brand }) : null,
   };
   const kinds = ownAddress ? (['signIn', ...PICTURES] as const) : PICTURES;
   return (
@@ -94,6 +97,12 @@ export function BrandFields(props: BrandFieldsProps): JSX.Element {
         </S.Card>
         <S.Groups>
           <ThemeField {...themeProps} />
+          <LayoutField
+            saved={props.layout}
+            theme={brand.theme}
+            look={brand.look}
+            picture={brand.pictures.background ?? themePicture(props)}
+          />
           <Pictures {...props} />
         </S.Groups>
       </S.Columns>

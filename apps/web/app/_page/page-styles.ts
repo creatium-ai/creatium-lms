@@ -3,10 +3,12 @@
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
 import { beside } from './beside';
 import { lineLooks } from './line-look';
-import { CORNER, fold, lead, note, table } from './part-styles';
+import { CORNER, fold, lead, note, sized, table } from './part-styles';
 import { wordMarks } from './word-colors';
 
 const BORDER_BOX = 'border-box';
+/** Under a paragraph. A company can choose more of it, and larger words: see `LearnerLayoutScope`. */
+const UNDER = '0 0 var(--lesson-gap, 1em)';
 
 const media: CSSObject = {
   display: 'block',
@@ -18,7 +20,7 @@ const media: CSSObject = {
 };
 
 const lists: CSSObject = {
-  '& ul, & ol': { margin: '0 0 1em', paddingInlineStart: '1.5em' },
+  '& ul, & ol': { margin: UNDER, paddingInlineStart: '1.5em' },
   '& li': { margin: '0 0 0.35em' },
   '& li > p': { margin: 0 },
   '& li > :is(ul, ol)': { margin: '0.35em 0 0' },
@@ -39,20 +41,20 @@ const headings = (theme: Theme): CSSObject => ({
     scrollMarginTop: 96,
     textWrap: 'balance',
   },
-  '& h2': { fontSize: 26, [theme.breakpoints.down('sm')]: { fontSize: 23 } },
-  '& h3': { fontSize: 20, [theme.breakpoints.down('sm')]: { fontSize: 19 } },
+  '& h2': { fontSize: sized(26), [theme.breakpoints.down('sm')]: { fontSize: sized(23) } },
+  '& h3': { fontSize: sized(20), [theme.breakpoints.down('sm')]: { fontSize: sized(19) } },
 });
 
 /** How a page reads, for its learner and while it is written. */
 export const pageText = (theme: Theme): CSSObject => ({
   ...theme.typography.body,
-  fontSize: 17,
-  lineHeight: 1.65,
+  fontSize: sized(17),
+  lineHeight: 'calc(1.65 * var(--lesson-room, 1))',
   color: theme.maker.text.primary,
   overflowWrap: 'anywhere',
   ...lists,
   ...headings(theme),
-  '& p': { margin: '0 0 1em' },
+  '& p': { margin: UNDER },
   '& math': { fontSize: '1.15em', maxWidth: '100%', overflowX: 'auto', overflowY: 'hidden' },
   '& mtable[columnalign="right left"] mtd:first-child': { textAlign: 'right' },
   '& mtable[columnalign="right left"] mtd:last-child': { textAlign: 'left' },

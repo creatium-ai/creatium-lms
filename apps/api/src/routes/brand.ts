@@ -5,7 +5,9 @@ import {
   BrandLookChange,
   BrandPicture,
   DesktopChoice,
+  LearnerLayoutChange,
   LearnerThemeChoice,
+  STANDARD_LAYOUT,
   type BrandPictureKind,
   type Permission,
   isUnnamedOrganisation,
@@ -19,6 +21,7 @@ import {
   saveBrandPicture,
   SAMPLE_ORGANISATION_ID,
   showDesktopApp,
+  saveLearnerLayout,
   saveLearnerTheme,
   type Database,
 } from '@open-lms/db';
@@ -133,7 +136,7 @@ function registerPictureRoutes(
   });
 }
 
-function registerThemeRoute(api: Api, db: () => Database): void {
+function registerThemeRoutes(api: Api, db: () => Database): void {
   /** Picks the one theme that every learner of the caller's organization sees. */
   api.route({
     method: 'put',
@@ -147,6 +150,18 @@ function registerThemeRoute(api: Api, db: () => Database): void {
       return brandOf(db(), principal.organisationId);
     },
   });
+  /** Adjusts the background, text size and spacing of the learner screens, in any theme. */
+  api.route({
+    method: 'put',
+    path: '/admin/brand/layout',
+    access: CHANGE,
+    body: LearnerLayoutChange,
+    response: Brand,
+    handler: async ({ principal, requestId, body }) => {
+      await saveLearnerLayout(db(), actorOf(principal, requestId), body, STANDARD_LAYOUT);
+      return brandOf(db(), principal.organisationId);
+    },
+  });
 }
 
 export function registerBrandRoutes(api: Api, db: () => Database): void {
@@ -154,7 +169,7 @@ export function registerBrandRoutes(api: Api, db: () => Database): void {
     registerBrandFontRoutes(api, db);
   }
   registerReadRoutes(api, db);
-  registerThemeRoute(api, db);
+  registerThemeRoutes(api, db);
   api.route({
     method: 'put',
     path: '/admin/desktop-app',

@@ -119,6 +119,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'brand.admin_home_picture_removed': ['organisation', {}],
   'brand.desktop_changed': ['organisation', {}],
   'brand.theme_changed': ['organisation', {}],
+  'brand.layout_changed': ['organisation', {}],
   'course.created': ['course', { copiedFrom: ID }],
   'course.updated': [
     'course',

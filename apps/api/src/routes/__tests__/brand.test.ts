@@ -392,6 +392,32 @@ describe('the learner theme', () => {
   });
 });
 
+describe('the background, text size and spacing of the learner screens', () => {
+  const LAYOUT = '/admin/brand/layout';
+  const put = (principal: Principal, body: object) => as(principal).put(LAYOUT).send(body);
+
+  it('changes only what is sent, for that company alone, and records a real change', async () => {
+    expect(await brandOf(learner)).not.toHaveProperty('layout');
+    expect((await put(admin, { text: 'large' })).status).toBe(200);
+    await put(admin, { ground: 'plain' });
+    const chosen = { ground: 'plain', text: 'large', spacing: 'standard' };
+    expect((await brandOf(learner)).layout).toEqual(chosen);
+    expect(await brandOf(otherAdmin)).not.toHaveProperty('layout');
+    const changes = async () =>
+      (await auditAbout(t, org)).filter(({ action }) => action === 'brand.layout_changed').length;
+    expect(await changes()).toBe(2);
+    await put(admin, { ground: 'plain' });
+    expect(await changes()).toBe(2);
+  });
+
+  it('is refused from a learner, and when it is not one of the choices', async () => {
+    expect((await put(learner, { text: 'large' })).status).toBe(403);
+    for (const body of [{}, { text: 'huge' }, { color: '#FF0000' }]) {
+      expect((await put(admin, body)).status).toBe(400);
+    }
+  });
+});
+
 describe('what is refused', () => {
   it('a learner who tries to change or remove it', async () => {
     expect((await put(learner, bodyOf(PNG))).status).toBe(403);

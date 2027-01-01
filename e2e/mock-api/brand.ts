@@ -1,7 +1,12 @@
 // The organization's theme, logo and pictures. Each test keeps its own.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { BRAND_PICTURES, BRAND_PICTURE_KINDS, type BrandPictureKind } from '@open-lms/contracts';
+import {
+  BRAND_PICTURES,
+  BRAND_PICTURE_KINDS,
+  STANDARD_LAYOUT,
+  type BrandPictureKind,
+} from '@open-lms/contracts';
 import { BROKEN_REQUEST_ID, PEOPLE } from './personas.ts';
 
 interface Picture {
@@ -10,7 +15,7 @@ interface Picture {
   data: string;
 }
 
-type Kept = { look: object | null; theme: string | null } & Record<
+type Kept = { look: object | null; theme: string | null; layout?: object } & Record<
   BrandPictureKind,
   Picture | null
 >;
@@ -19,7 +24,7 @@ type Part = keyof Kept;
 const kept = new Map<string, Kept>();
 const brandPath = (path: string) => (path === '/admin/brand/v2/icon' ? '/admin/brand/icon' : path);
 const PATH =
-  /^\/(me|admin)\/brand(?:\/(look|logo|icon|background|sign-in|admin-home|theme|website(?:\/pictures)?))?$/;
+  /^\/(me|admin)\/brand(?:\/(look|logo|icon|background|sign-in|admin-home|theme|layout|website(?:\/pictures)?))?$/;
 const PLAIN: Kept = {
   look: null,
   theme: null,
@@ -59,13 +64,15 @@ function sendBrand(res: ServerResponse, token: string): void {
     const picture = brand[kind];
     return [kind, picture && { version: picture.version }];
   });
-  send(res, 200, { look: brand.look, theme: brand.theme, ...Object.fromEntries(pictures) });
+  const { look, theme, layout } = brand;
+  send(res, 200, { look, theme, layout, ...Object.fromEntries(pictures) });
 }
 
 /** The end of an address says which part it is about. */
 const partOf = (end: string): Part =>
   BRAND_PICTURE_KINDS.find((kind) => BRAND_PICTURES[kind] === end) ??
-  (end === 'theme' ? 'theme' : 'look');
+  (['theme', 'layout'] as const).find((part) => part === end) ??
+  'look';
 
 async function change(
   req: IncomingMessage,
@@ -74,13 +81,16 @@ async function change(
   part: Part,
 ): Promise<void> {
   const body = req.method === 'PUT' ? await bodyOf(req) : null;
-  const isPicture = part !== 'look' && part !== 'theme';
+  const isPicture = !['look', 'theme', 'layout'].includes(part);
   const value = body && isPicture ? { version: randomUUID(), ...body } : body;
   const change = part === 'theme' ? body : { [part]: value };
   const current = brandOf(token);
   const next = { ...current, ...change };
   if (part === 'look' && body) {
     next.look = { mainColor: '#10515A', accentColor: '#D9A73E', ...current.look, ...body };
+  }
+  if (part === 'layout') {
+    next.layout = { ...STANDARD_LAYOUT, ...current.layout, ...body };
   }
   kept.set(keyOf(token), next);
   sendBrand(res, token);
