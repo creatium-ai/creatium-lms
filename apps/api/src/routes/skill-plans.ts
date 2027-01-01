@@ -7,6 +7,7 @@ import {
   SkillPlanAnswer,
   SkillPlanParams,
   SkillPlanStep,
+  type SkillPlanSummary,
 } from '@open-lms/contracts';
 import {
   changeSkillPlan,
@@ -48,7 +49,8 @@ const refuseUnlessSaved = (result: SkillPlanResult): void => {
   }
 };
 
-const sideOf = (isLearner: boolean) => (isLearner ? 'learner' : 'reviewer');
+const sideOf = (isLearner: boolean): SkillPlanSummary['offeredBy'] =>
+  isLearner ? 'learner' : 'reviewer';
 const toSummary = ({
   skill,
   targetLevel,
