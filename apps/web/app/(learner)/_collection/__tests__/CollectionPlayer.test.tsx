@@ -147,6 +147,8 @@ describe('a collection for a learner', () => {
     vi.mocked(readEntries).mockResolvedValue(list([], { counted }));
     await show();
     expect(screen.getByText(words)).toBeTruthy();
+    // On a phone, Atlas fills the button of such a sheet and not the next lesson.
+    expect(screen.getByRole('article').hasAttribute('data-task')).toBe(!isDone);
   });
 
   it('says what is wrong beside its field, and sends nothing', async () => {

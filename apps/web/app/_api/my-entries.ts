@@ -5,7 +5,7 @@ import {
   ChangeEntryBody,
   CollectionEntries,
   CollectionEntry,
-  EntriesQuery,
+  MyEntriesQuery,
   MyEntryParams,
 } from '@open-lms/contracts';
 import { z } from 'zod';
@@ -32,7 +32,7 @@ function entryPath(at: EntryAt): string | null {
   return params.success ? `/me/attempts/${attemptId}/entries/${entryId}` : null;
 }
 
-const Asked = EntriesQuery.pick({ cursor: true, search: true });
+const Asked = MyEntriesQuery.pick({ cursor: true, search: true, group: true });
 
 /** What the signed-in person may read of one collection. */
 export async function readMyEntries(

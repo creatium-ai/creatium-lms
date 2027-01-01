@@ -10,12 +10,15 @@ export interface OpensFor {
 }
 
 // A group, a field or a choice that is gone gives no row: it asks for nothing, so that nobody is
-// kept out by it. So does a field of a kind that cannot be asked about.
+// kept out by it. So does a field of a kind that cannot be asked about. What a rule does not name is
+// not looked for, and the id of a group is read once and not for every group: this is asked for each
+// learner of a course.
 const asked = (enrolment: SQL): SQL => sql`
   select exists (select 1 from group_members member
     where member.group_id = named.id and member.user_id = ${enrolment}.user_id) as met
   from groups named
-  where named.id = (rule->>'group')::uuid and named.organisation_id = ${enrolment}.organisation_id
+  where rule->>'group' is not null and named.id = (select (rule->>'group')::uuid)
+    and named.organisation_id = ${enrolment}.organisation_id
   union all
   select exists (select 1 from person_field_values own
     where own.field_id = named.id and own.user_id = ${enrolment}.user_id
@@ -23,7 +26,8 @@ const asked = (enrolment: SQL): SQL => sql`
   from own_fields named
   left join own_field_options choice on choice.field_id = named.id
     and choice.id::text = lower(rule->>'is')
-  where named.id = (rule->>'field')::uuid and named.about = 'person'
+  where rule->>'field' is not null and named.id = (rule->>'field')::uuid
+    and named.about = 'person'
     and named.organisation_id = ${enrolment}.organisation_id
     and (named.kind = 'text' or choice.id is not null)`;
 
@@ -34,6 +38,15 @@ const isMet = (enrolment: SQL): SQL => sql`coalesce((
   from jsonb_array_elements(held.rules->'conditions') listed(rule)
   cross join lateral (${asked(enrolment)}) each_one), true)`;
 
+/** Whether a lesson with these rules, its own and its module's, is meant for this learner. */
+export const isMeantFor = (rules: SQL, enrolment: SQL): SQL => sql`not exists (
+  select 1 from unnest(${rules}) held(rules)
+  where held.rules is not null and not ${isMet(enrolment)})`;
+
+/** The rules of a lesson, as `isMeantFor` takes them. */
+export const rulesOn = (item: SQL): SQL => sql`array[${item}.opens_for, (select holding.opens_for
+  from course_modules holding where holding.id = ${item}.module_id)]`;
+
 /**
  * Whether a lesson is for a learner: its own people and those of its module include them, or they
  * have started it. Who leaves a group keeps what they began. Without an enrolment somebody looks at
@@ -43,10 +56,7 @@ const isMet = (enrolment: SQL): SQL => sql`coalesce((
  * to plan it than to run it, and a launch asks this of every lesson three times.
  */
 export const isForThem = (item: SQL, enrolment: SQL): SQL => sql`(${enrolment}.id is null
-  or not exists (
-    select 1 from unnest(array[${item}.opens_for, (select holding.opens_for
-      from course_modules holding where holding.id = ${item}.module_id)]) held(rules)
-    where held.rules is not null and not ${isMet(enrolment)})
+  or ${isMeantFor(rulesOn(item), enrolment)}
   or exists (select 1 from attempts kept
     where kept.enrolment_id = ${enrolment}.id and kept.item_id = ${item}.id))`;
 
