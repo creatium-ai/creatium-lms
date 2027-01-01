@@ -10,6 +10,7 @@ import { type Principal } from '../../auth/principal.js';
 import { testAccess } from '../../mcp/__tests__/access-fixture.js';
 import { secretBox as connectorBox } from '../../modules/connectors/secret-box.js';
 import { NO_CREATIUM } from '../../modules/creatium/settings.js';
+import { NO_MEETINGS } from '../../modules/meetings/settings.js';
 import { secretBox } from '../../modules/secrets/secret-box.js';
 import { memoryMediaStore } from '../../storage/memory-multipart.js';
 import { memoryStore } from '../../storage/memory-store.js';
@@ -123,6 +124,7 @@ export async function serverWith(
       },
     },
     creatium: { ...NO_CREATIUM, status: 'ready', box: secretBox(INSTALL_KEY) },
+    meetings: { ...NO_MEETINGS, status: 'ready', box: secretBox(INSTALL_KEY) },
     aiProviders: {
       status: 'ready',
       box: secretBox(INSTALL_KEY),

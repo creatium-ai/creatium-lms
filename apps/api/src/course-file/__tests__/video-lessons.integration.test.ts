@@ -6,7 +6,8 @@ import { type Actor, openWorld } from '../../__tests__/world.js';
 import { buildZip } from '../../scorm/package/__tests__/zip-builder.js';
 import { videoLimits } from '../../videos/settings.js';
 import { Files as FilesOfUpload } from '../files.js';
-import { type CourseFile, headerOf } from '../format.js';
+import { type CourseFile } from '../format.js';
+import { headerOf } from '../version.js';
 import { checkSize } from '../size.js';
 import { type CourseWorld, EMPTY, filesIn, jsonIn, openCourseWorld, VTT } from './course-world.js';
 
@@ -98,7 +99,7 @@ describe('lessons that play uploaded videos', () => {
     }
   });
 
-  it('say version 3 beside a package inside a written lesson, which alone says 2, 4 beside a file, 5 with an order and 10 with a classroom session', () => {
+  it('say version 3 beside a package inside a written lesson, which alone says 2, 4 beside a file, 5 with an order, 10 with a classroom session and 11 with one in the meeting room', () => {
     const lesson = (content: Json) => ({ title: 'One', description: null, content });
     const wrapped = {
       kind: 'scorm',
@@ -118,6 +119,7 @@ describe('lessons that play uploaded videos', () => {
     const { page: _, ...alone } = ordered;
     expect(headerOf(null, alone as CourseFile['content']).version).toBe(5);
     expect(versionWith({ kind: 'session', dates: [] }, ordered)).toBe(10);
+    expect(versionWith({ kind: 'session', dates: [{ meetingRoom: true }] })).toBe(11);
   });
 
   it('are refused where uploaded videos are not set up', async () => {

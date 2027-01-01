@@ -56,6 +56,7 @@ const PROVIDER = '/admin/ai-provider/openai';
 const devices = '/me/devices';
 const phone = { token: 'test-phone' };
 const CREATIUM = '/admin/creatium';
+const MEETINGS = '/admin/meeting-server';
 const notifications = '/admin/notifications';
 const noticeGroups = notifications + '/groups';
 const savedNotice = (a: Things) => noticeGroups + '/' + a.noticeGroup;
@@ -1095,6 +1096,12 @@ const requests: Record<string, With | With[]> = {
     () => ({ key: 'sk_live_made-up-0002' }),
   ),
   'DELETE /admin/creatium': at(() => CREATIUM),
+  'GET /admin/meeting-server': at(() => MEETINGS),
+  'PUT /admin/meeting-server': at(
+    () => MEETINGS,
+    () => ({ address: 'https://rooms.example.test', secret: 'made-up-secret' }),
+  ),
+  'DELETE /admin/meeting-server': at(() => MEETINGS),
   'GET /creatium/courses': at(() => '/creatium/courses'),
   'POST /creatium/courses': at(
     () => '/creatium/courses',
@@ -1169,6 +1176,11 @@ export const leftOut: Record<string, string> = {
   'POST /admin/lti/keys/rotate': 'the keys of the install',
   'POST /admin/ai-provider/:provider/check': 'calls the provider with the key it is given',
   'POST /admin/creatium/check': 'calls Creatium with the key it is given',
+  'POST /admin/meeting-server/check': 'calls the meeting server it is given',
+  'POST /courses/:courseId/session-dates/:dateId/join':
+    'calls the meeting server of the organization; session-room.integration.test.ts asks it',
+  'POST /me/attempts/:attemptId/sessions/:dateId/join':
+    'calls the meeting server of the organization; session-room.integration.test.ts asks it',
   'GET /creatium/cost': 'asks Creatium with the key of the caller’s organization',
   'GET /creatium/options': 'asks Creatium with the key of the caller’s organization',
   'POST /me/connectors/:provider/sign-in': 'sends the caller to the provider',

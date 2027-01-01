@@ -35,17 +35,24 @@ const written = ({ timeZone, place, link, places, leader }: Written): Written =>
   leader,
 });
 
+/** Said only where it is so. */
+const inRoom = ({ inMeetingRoom }: Pick<SessionDateValues, 'inMeetingRoom'>) =>
+  inMeetingRoom ? { meetingRoom: true } : {};
+
 /** What an author sent, or a course file says. */
 export const toDateValues = (sent: SessionDateInFile): SessionDateValues => ({
   startsAt: new Date(sent.startsAt),
   endsAt: new Date(sent.endsAt),
   ...written(sent),
+  // A page from before the meeting room gives a link and does not speak of the room it replaces.
+  inMeetingRoom: sent.link === null ? sent.meetingRoom : false,
 });
 
 export const toDateInFile = (date: SessionDateValues): SessionDateInFile => ({
   startsAt: iso(date.startsAt),
   endsAt: iso(date.endsAt),
   ...written(date),
+  ...inRoom(date),
 });
 
 const shown = ({ id, startsAt, endsAt, timeZone, place, leader, canceledAt }: SessionDateRow) => ({
@@ -60,7 +67,7 @@ const shown = ({ id, startsAt, endsAt, timeZone, place, leader, canceledAt }: Se
 
 const toSessionDate = ({ date, going, waiting }: CountedDate): SessionDate => {
   const { link, places, revision } = date;
-  return { ...shown(date), link, places, revision, going, waiting };
+  return { ...shown(date), ...inRoom(date), link, places, revision, going, waiting };
 };
 
 export const toSessionLesson = ({ coming, past, ...lesson }: SessionLessonRow): SessionLesson => ({
@@ -78,6 +85,7 @@ export const toSessionPerson = (
   learner: { ...learner, email: learner.name ? null : learner.email },
   state: signUp.state,
   mark: signUp.mark,
+  ...(signUp.joinedAt && { joined: true }),
   canMark: mayMark && canMark && learner.id !== callerId,
 });
 
@@ -94,8 +102,9 @@ const toMyDate = (mine: MyDate): MySessionDate => {
   const hasPlace = mine.mine?.state === 'going' && date.canceledAt === null;
   return {
     ...shown(date),
-    online: date.link !== null,
+    online: date.link !== null || date.inMeetingRoom,
     link: hasPlace ? date.link : null,
+    ...(hasPlace && inRoom(date)),
     placesLeft: placesLeft(mine),
     mine: mine.mine && { state: mine.mine.state, mark: mine.mine.mark },
   };

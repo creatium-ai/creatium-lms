@@ -20,6 +20,7 @@ import {
   listSessionPeople,
   markAttendance,
   type MarkingResult,
+  meetingServerSummary,
   type PlanResult,
   type UnitScope,
   wholeOrganisation,
@@ -38,15 +39,15 @@ import { toDateValues, toSessionLesson, toSessionPerson } from './session-shapes
 // Whoever works on the course plans its dates and reads how many people are on each. Who they are,
 // and who was there, is for those who see how these people are doing, as in the gradebook. Someone
 // who only audits marks nobody.
-const PLANS = 'courses.manage';
+export const PLANS = 'courses.manage';
 const FOLLOWS = 'progress.read';
 const SEES = overUnits(FOLLOWS);
-const MARKS = changesOverUnits(FOLLOWS);
+export const MARKS = changesOverUnits(FOLLOWS);
 const PATH = '/courses/:courseId/sessions';
 const DATE = '/courses/:courseId/session-dates/:dateId';
 
 /** Every course for an author, and for anyone else those of the people they see. */
-function reachOf(principal: Principal, scopes: Scopes): UnitScope {
+export function reachOf(principal: Principal, scopes: Scopes): UnitScope {
   return principal.permissions.includes(PLANS)
     ? wholeOrganisation(principal.organisationId)
     : (scopes[FOLLOWS] ?? { organisationId: principal.organisationId, units: [] });
@@ -61,6 +62,7 @@ const NOT_PLANNED: Record<Exclude<PlanResult['status'], 'saved'>, () => ApiError
   taken: () => new ApiError('conflict', 'This date was added already, with something else in it'),
   changed: () => new ApiError('conflict', 'Someone else changed this date'),
   canceled: () => new ApiError('conflict', 'This date was canceled'),
+  no_room: () => new ApiError('conflict', 'Your organization has no meeting server connected'),
 };
 
 const NOT_MARKED: Record<Exclude<MarkingResult['status'], 'saved'>, () => ApiError> = {
@@ -125,6 +127,12 @@ function registerChanging(api: Api, db: () => Database): void {
   });
 }
 
+const mayOf = (principal: Principal) => ({
+  canPlan: allows(PLANS, principal),
+  canSeePeople: allows(SEES, principal),
+  canMark: allows(MARKS, principal),
+});
+
 const LineCursor = z.object({ waits: z.boolean(), at: z.string(), id: z.guid() });
 
 function registerReading(api: Api, db: () => Database): void {
@@ -141,11 +149,11 @@ function registerReading(api: Api, db: () => Database): void {
       if (!lessons) {
         throw noSuchCourse();
       }
+      const server = await meetingServerSummary(db(), principal.organisationId);
       return {
         lessons: lessons.map(toSessionLesson),
-        canPlan: allows(PLANS, principal),
-        canSeePeople: allows(SEES, principal),
-        canMark: allows(MARKS, principal),
+        ...mayOf(principal),
+        hasMeetingRoom: !!server,
       };
     },
   });

@@ -28,6 +28,7 @@ export const LESSON_SECTIONS: Readonly<Record<string, Section>> = {
       ['starts_at', 'Start'],
       ['place', 'Place'],
       ['state', 'Sign-up'],
+      ['joined_at', 'Joined online'],
       ['mark', 'Attendance'],
     ],
   },
