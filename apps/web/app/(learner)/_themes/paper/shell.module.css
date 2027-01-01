@@ -180,6 +180,15 @@
 
     scroll-padding-bottom: var(--covered-bottom);
   }
+
+  .shell[data-contained][data-menu='on'] [data-practice-stage] {
+    gap: 8px;
+  }
+
+  /* On Paper leave room for the header, back link, two lines of feedback and Close. */
+  .shell[data-contained][data-menu='on'] [data-practice-stage] > iframe {
+    height: max(240px, 100svh - 15.5rem - var(--covered-bottom) - env(safe-area-inset-top));
+  }
 }
 
 /* A lesson has its own way on at the bottom of a phone: the menu leaves it the place. */
