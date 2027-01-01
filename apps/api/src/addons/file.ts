@@ -1,9 +1,11 @@
 import { addonAbout, AddonFile, addonTool, type AddonRead } from '@open-lms/contracts';
 import { halfCharacterAt, hasTooManyValues } from '../http/json-values.js';
 import { isListed } from './hosts.js';
+import { addonIcon } from './icon.js';
 
 export type WrongFile = Extract<AddonRead, { kind: 'wrong' | 'not_listed' }>;
-export type ReadFile = { kind: 'file'; file: AddonFile; hosts: string[] } | WrongFile;
+export type ReadFile =
+  { kind: 'file'; file: AddonFile; hosts: string[]; icon?: string } | WrongFile;
 
 const MOST_PARTS = 10;
 const wrong = (parts: string[] = []): WrongFile => ({
@@ -29,11 +31,21 @@ function hostsOf(file: AddonFile): string[] {
   return [...new Set([addonAbout(file).domain, ...named])];
 }
 
+/** Reads its icon last: an add-on that is not allowed costs no work on pictures. */
+async function withIcon(file: AddonFile, hosts: string[]): Promise<ReadFile> {
+  const given = file.open_lms_addon.icon;
+  if (given === undefined) {
+    return { kind: 'file', file, hosts };
+  }
+  const icon = await addonIcon(given);
+  return icon ? { kind: 'file', file, hosts, icon } : wrong(['open_lms_addon.icon']);
+}
+
 /**
  * What the file says, when it is an add-on and each of its addresses is on the list of the server.
  * The list is about hosts and not about names, so another file cannot pass for a listed one.
  */
-export function readAddonFile(text: string, listed: readonly string[]): ReadFile {
+export async function readAddonFile(text: string, listed: readonly string[]): Promise<ReadFile> {
   const json = jsonOf(text);
   if (json === undefined || hasTooManyValues(json)) {
     return wrong();
@@ -48,7 +60,5 @@ export function readAddonFile(text: string, listed: readonly string[]): ReadFile
   }
   const hosts = hostsOf(read.data);
   const missing = hosts.filter((host) => !isListed(host, listed));
-  return missing.length > 0
-    ? { kind: 'not_listed', hosts: missing }
-    : { kind: 'file', file: read.data, hosts };
+  return missing.length > 0 ? { kind: 'not_listed', hosts: missing } : withIcon(read.data, hosts);
 }

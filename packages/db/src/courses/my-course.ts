@@ -1,4 +1,5 @@
 import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { seenAddon, type SeenAddon } from '../addons/seen.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { accessOf, toAccess, type AccessJson, type CourseAccess } from './access.js';
@@ -95,6 +96,8 @@ export interface MyCourse extends OwnMark, CourseAccess {
     durationSeconds: number | null;
     /** The site a link or LTI tool opens, for the page to name before the click. Null for other kinds. */
     linkHost: string | null;
+    /** Left out unless it opens an add-on. */
+    addon?: SeenAddon;
     completion: LearnerCompletion | null;
     video?: VideoBefore;
   };
@@ -112,6 +115,8 @@ interface MyCourseRow {
   access?: AccessJson;
   countedAs: CountedAs;
   pathDay?: string | null;
+  /** Left out where it was not looked up. */
+  addon?: SeenAddon | null;
 }
 
 type Played<Kind> = Pick<CourseRecord, 'completionPercent' | 'completionRule' | 'contentUrl'> & {
@@ -173,7 +178,7 @@ export function toMyCourse(row: MyCourseRow): MyCourse {
     ...stateOf(enrolment.completedAt, row.countedAs, attempt !== null),
     countedAs: row.countedAs,
     available: course.published && !access.ended,
-    course: toSeenCourse(course, attempt),
+    course: { ...toSeenCourse(course, attempt), ...(row.addon ? { addon: row.addon } : {}) },
     attempt: attemptStateOf(attempt),
     ...(counts ? { itemCounts: counts } : {}),
   };
@@ -198,6 +203,7 @@ export async function findMyCourse(db: Database, request: LaunchRequest): Promis
       access: accessOfEnrolment,
       countedAs,
       pathDay: pathDayOfEnrolment,
+      addon: seenAddon(courses.ltiToolId),
     })
     .from(courses)
     .leftJoin(

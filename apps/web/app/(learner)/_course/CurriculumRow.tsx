@@ -15,7 +15,7 @@ const CHECK = 18;
 
 export type Lesson = Pick<MyItem, 'title' | 'kind' | 'state' | 'attempt' | 'durationSeconds'> &
   Pick<LinkShown, 'activity'> &
-  Pick<MyItem, 'opensAfter' | 'optional'>;
+  Pick<MyItem, 'opensAfter' | 'optional' | 'addon'>;
 
 const kindOf = (lesson: Lesson, between: string): string =>
   [itemLabel(lesson), durationText(lesson.durationSeconds), lesson.optional && 'Optional']

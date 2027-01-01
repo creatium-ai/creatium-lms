@@ -134,6 +134,7 @@ export function Consent(props: ConsentProps): JSX.Element {
   return (
     <Said ref={start} tabIndex={-1} role="group" aria-label={askTitle(addon)}>
       <Stack>
+        {addon.icon ? <img src={addon.icon} alt="" width={32} height={32} /> : null}
         <S.Soft>{madeBy(addon)}</S.Soft>
         {addon.description ? <S.Soft>{addon.description}</S.Soft> : null}
         <S.Soft>{ASK.always}</S.Soft>

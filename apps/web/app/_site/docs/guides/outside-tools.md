@@ -40,7 +40,7 @@ To stop it for a while, choose **Pause** in its menu. Nobody can open it then, a
 
 ## Use it in a course
 
-1. In the course's content, choose **Add lesson**, then **Outside tool**.
+1. In the course's content, choose **Add lesson**, then **Outside tool**. An add-on has a card of its own there, with its name.
 2. Choose the tool. A name and a link in the tool are optional.
 3. Choose **Add tool**, then save the course.
 

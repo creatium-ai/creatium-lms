@@ -5,10 +5,12 @@ import * as Card from '../../_library/pick/styles';
 import { Thumbnail } from '../../_library/pick/Thumbnail';
 import { KindIcon } from '../../_outline/KindIcon';
 import { useTakesPackages } from '../../_package/PackagesStatus';
-import { ROW, TILE } from './add-copy';
+import { AddonIcon } from '../../_addons/AddonIcon';
+import { useLessonAddons, type LessonAddon } from '../../_addons/LessonAddons';
+import { ADDON, ROW, TILE } from './add-copy';
 import * as S from './add-styles';
 import { Chooser, MoreChoices } from './choose-styles';
-import type { Choice, Tiled } from './choices';
+import { addonChoice, type Choice, type Tiled } from './choices';
 import { AddIcon } from './icons';
 
 export interface ChooseStepProps {
@@ -44,6 +46,14 @@ const OPTIONS: readonly Option[] = [
   { choice: 'library', name: ROW.library, format: 'Use again', icon: <AddIcon name="library" /> },
 ];
 
+/** Each add-on is a kind of its own, after ours. */
+const ofAddon = (addon: LessonAddon): Option => ({
+  choice: addonChoice(addon.toolId),
+  name: addon.name,
+  format: ADDON.by(addon.maker),
+  icon: <AddonIcon addon={addon} size={32} />,
+});
+
 // Each goes in by its link, so the field above takes it too.
 const secondary = ['link', 'assessment', 'simulation'] as const;
 
@@ -74,6 +84,8 @@ function CardButton({
 /** The same cards and breakpoints as the library, with an icon for each way to add. */
 export function ChooseStep(props: ChooseStepProps): JSX.Element {
   const takesPackages = useTakesPackages();
+  const ours = OPTIONS.filter(({ choice }) => takesPackages || choice !== 'package');
+  const addons = useLessonAddons().filter(({ isStopped }) => !isStopped);
   return (
     <Chooser>
       {props.limit ? <S.Note>{props.limit}</S.Note> : null}
@@ -91,7 +103,7 @@ export function ChooseStep(props: ChooseStepProps): JSX.Element {
         ))}
       </MoreChoices>
       <Card.Items>
-        {OPTIONS.filter(({ choice }) => takesPackages || choice !== 'package').map((option) => (
+        {[...ours, ...addons.map(ofAddon)].map((option) => (
           <CardButton key={option.choice} {...props} option={option} />
         ))}
       </Card.Items>

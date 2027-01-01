@@ -2,6 +2,7 @@ import 'server-only';
 import {
   AddonRead,
   InstalledAddon,
+  LessonAddons,
   type AddonPausedBody,
   type InstallAddonBody,
 } from '@open-lms/contracts';
@@ -9,6 +10,10 @@ import { z } from 'zod';
 import { callAdminApi, type ApiResult, type ApiSession } from './admin-call';
 
 const ADDONS = '/admin/lti/addons';
+
+/** The kinds of lesson that add-ons bring, for who makes courses. */
+export const fetchLessonAddons = (session?: ApiSession): Promise<ApiResult<LessonAddons>> =>
+  callAdminApi({ path: '/lesson-addons', shape: LessonAddons }, session);
 
 /** What is in the file of an add-on. Nothing is added. */
 export const readAddon = (

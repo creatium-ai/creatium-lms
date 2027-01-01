@@ -883,6 +883,13 @@
       "when": 1798790001047,
       "tag": "0127_addon_pause",
       "breakpoints": true
+    },
+    {
+      "idx": 128,
+      "version": "7",
+      "when": 1798790002047,
+      "tag": "0128_addon_icon",
+      "breakpoints": true
     }
   ]
 }

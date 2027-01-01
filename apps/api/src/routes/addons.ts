@@ -33,6 +33,7 @@ import { peoplePolicy } from '../people/policy.js';
 import { newWebhookSecret, webhookSecretOwner } from '../webhooks/message.js';
 import { checkedWebhookUrl, webhookBox, type Webhooks } from '../webhooks/settings.js';
 import { inOrder } from '../webhooks/shown.js';
+import { registerLessonAddons } from './lesson-addons.js';
 import { forbidden, noSuchTool } from './lti-tool-refusals.js';
 import { toLtiTool, toToolValues } from './lti-tool-shapes.js';
 
@@ -115,7 +116,7 @@ function registerRead(api: Api, { db, lti, webhooks }: Around): void {
     errors: ['not_found', 'lti_unavailable'],
     handler: async ({ principal, body }) => {
       const { addonHosts, installMode } = contextOf(lti);
-      const read = readAddonFile(body.file, addonHosts);
+      const read = await readAddonFile(body.file, addonHosts);
       if (read.kind !== 'file') {
         return read;
       }
@@ -128,6 +129,7 @@ function registerRead(api: Api, { db, lti, webhooks }: Around): void {
         kind: 'addon' as const,
         name: addonTool(read.file).name,
         ...about,
+        ...(read.icon && { icon: read.icon }),
         asks: addonAsks(read.file),
         ...addonCustom(read.file),
         ...(installMode !== 'connected' && { nothingShared: true as const }),
@@ -150,7 +152,7 @@ function registerInstall(api: Api, { db, lti, webhooks }: Around): void {
     cacheControl: 'no-store',
     handler: async ({ principal, requestId, body: { file: text, allow } }) => {
       const { settings, addonHosts, installMode } = contextOf(lti);
-      const read = readAddonFile(text, addonHosts);
+      const read = await readAddonFile(text, addonHosts);
       if (read.kind !== 'file') {
         throw refusedFile(read);
       }
@@ -160,7 +162,7 @@ function registerInstall(api: Api, { db, lti, webhooks }: Around): void {
       const tool = await toToolValues({ ...addonTool(file), ...allowed }, settings);
       const webhook = await webhookOf(file, allow, principal.organisationId, webhooks);
       const added = await installAddon(db(), actorOf(principal, requestId), policy, {
-        ...{ ...addonAbout(file), hosts: read.hosts, asked: addonAsks(file) },
+        ...{ ...addonAbout(file), hosts: read.hosts, icon: read.icon, asked: addonAsks(file) },
         ...{ tool: tool as LtiToolValues, webhook: webhook?.kept },
       });
       if (typeof added === 'string') {
@@ -198,4 +200,5 @@ export function registerAddonRoutes(api: Api, around: Around): void {
   registerRead(api, around);
   registerInstall(api, around);
   registerPause(api, around);
+  registerLessonAddons(api, around.db, around.lti);
 }

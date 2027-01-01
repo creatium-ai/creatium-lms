@@ -15,6 +15,7 @@ import { findAddonByDomain, type AddonRow } from './read.js';
 
 export type NewAddon = Pick<AddonRow, 'domain' | 'hosts' | 'maker' | 'asked'> & {
   description?: string;
+  icon?: string;
   /** With only what the admin allowed of what was asked. */
   tool: LtiToolValues;
   /** Left out when no event was allowed. */

@@ -49,6 +49,15 @@ If the secret was lost on its way, remove the tool and add the file again.
 What the admin allowed is in the audit log (`addon.installed`). The addresses and the key of an add-on cannot be
 changed by hand. Its name, its custom parameters and what it may know can.
 
+## Use it in a course
+
+An add-on has a card of its own in **Add content**, with its name, its icon and who makes it. The lesson is a
+lesson in an [outside tool](architecture/lti.md) like any other: **Choose content** is there if its file offers it,
+and it can count as an assessment. In the course and for learners it goes by the name of the add-on, and before it
+opens learners read who makes it. The name is that of the tool, which an admin can change.
+
+A card shows up once the course pages are opened anew. A stopped add-on has none; its lessons keep their name.
+
 ## Pause or remove one
 
 Both are in the menu of the add-on on **Outside tools**. The page names what stops and what stays before anything
@@ -110,6 +119,7 @@ It is a JSON file of at most 64 KB, in the format LTI has for the registration o
   },
   "open_lms_addon": {
     "maker": "Example Learning",
+    "icon": "data:image/png;base64,iVBORw0KGgo...",
     "webhook": {
       "url": "https://quiz.example.com/lms",
       "events": ["course.completed"]
@@ -117,6 +127,9 @@ It is a JSON file of at most 64 KB, in the format LTI has for the registration o
   }
 }
 ```
+
+`icon` is optional: a square PNG of at most 256 pixels and about 24 KB, in the file itself. The LMS draws it anew and
+keeps only its pixels. The address of a picture is refused, as it would tell its site who looks at it.
 
 It holds no secrets. The page shows the maker's part of them, the addresses and the secret of the webhook, once the
 add-on is there. Anything else in the file is left out and not kept.

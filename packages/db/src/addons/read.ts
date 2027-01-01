@@ -1,4 +1,4 @@
-import { and, eq, getTableColumns, sql } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { ltiAddons, ltiTools } from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -18,6 +18,29 @@ export const addonsOf = (
     .select({ ...getTableColumns(ltiAddons), stopped: stopOf(sql`${ltiAddons}`, listed) })
     .from(ltiAddons)
     .where(eq(ltiAddons.organisationId, organisationId));
+
+export type LessonAddonRow = Pick<ShownAddon, 'toolId' | 'maker' | 'icon' | 'stopped'> & {
+  name: string;
+};
+
+/** The same for who makes lessons: by name, and with its icon. */
+export const lessonAddons = (
+  db: Database,
+  organisationId: string,
+  listed: readonly string[],
+): Promise<LessonAddonRow[]> =>
+  db
+    .select({
+      toolId: ltiAddons.toolId,
+      name: ltiTools.name,
+      maker: ltiAddons.maker,
+      icon: ltiAddons.icon,
+      stopped: stopOf(sql`${ltiAddons}`, listed),
+    })
+    .from(ltiAddons)
+    .innerJoin(ltiTools, eq(ltiTools.id, ltiAddons.toolId))
+    .where(eq(ltiAddons.organisationId, organisationId))
+    .orderBy(asc(ltiTools.name), asc(ltiTools.id));
 
 /** The one of this domain, with the name its tool has now. */
 export async function findAddonByDomain(

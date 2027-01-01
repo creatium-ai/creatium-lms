@@ -3,7 +3,7 @@ import { browser, browserPath, picker, pickerPath } from './tool-picker.ts';
 // real ones. Each access token has its own tools. It calls no address.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddLtiToolBody, LtiTool, LtiToolChange, LtiToolInput } from '@open-lms/contracts';
-import { isAddonsPath, onAddons } from './lti-addons.ts';
+import { isAddonsPath, lessonAddonsOf, onAddons } from './lti-addons.ts';
 import { failure, withId, type Answer } from './answers.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 import { movedFields } from './lti-tool-seen.ts';
@@ -18,6 +18,7 @@ const PLATFORM = {
 /** A course opens this one, so it cannot be removed. */
 const USED_TOOL_ID = '3f0a6f52-8a43-4c1c-9d0f-5d8c1b0f7a11';
 const CHOICES_PATH = '/lti-tools';
+const LESSONS_PATH = '/lesson-addons';
 const TOOL_PATH = /^\/admin\/lti\/tools(?:\/([^/]+))?(\/test)?$/;
 
 const CONTROL_PATH = '/__lti-tools/control';
@@ -140,6 +141,11 @@ function choices(token: string): Answer {
   return { status: 200, body: { items, isOff: toolsAreOff(token) } };
 }
 
+const lessons = (token: string): Answer =>
+  permissionsNow(token).includes('courses.manage')
+    ? { status: 200, body: lessonAddonsOf(toolsOf(token)) }
+    : failure('forbidden');
+
 async function answerAdmin(
   req: IncomingMessage,
   url: URL,
@@ -181,6 +187,9 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
   if (url.pathname === CHOICES_PATH) {
     return choices(caller.token);
   }
+  if (url.pathname === LESSONS_PATH) {
+    return lessons(caller.token);
+  }
   if (!permissionsNow(caller.token).includes('platform.manage')) {
     return failure('forbidden');
   }
@@ -193,6 +202,7 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
 export const isLtiToolsPath = (pathname: string): boolean =>
   pickerPath(pathname) ||
   pathname === CHOICES_PATH ||
+  pathname === LESSONS_PATH ||
   pathname === CONTROL_PATH ||
   isAddonsPath(pathname) ||
   TOOL_PATH.test(pathname);

@@ -33,6 +33,8 @@ export const ltiAddons = pgTable(
     hosts: text('hosts').array().notNull(),
     maker: text('maker').notNull(),
     description: text('description'),
+    /** A small PNG as a data address. */
+    icon: text('icon'),
     asked: jsonb('asked').$type<AddonAccessRow>().notNull(),
     /** Set while an admin has stopped it. */
     pausedAt: timestamp('paused_at', { withTimezone: true }),
@@ -49,6 +51,10 @@ export const ltiAddons = pgTable(
     check('lti_addons_domain_length', sql`char_length(${t.domain}) between 1 and 253`),
     check('lti_addons_maker_length', sql`char_length(${t.maker}) between 1 and 200`),
     check('lti_addons_hosts_some', sql`cardinality(${t.hosts}) between 1 and 50`),
+    check(
+      'lti_addons_icon_png',
+      sql`${t.icon} like 'data:image/png;base64,%' and char_length(${t.icon}) <= 65536`,
+    ),
     check('lti_addons_asked_object', sql`jsonb_typeof(${t.asked}) = 'object'`),
   ],
 );

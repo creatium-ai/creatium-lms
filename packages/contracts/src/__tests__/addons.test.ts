@@ -36,6 +36,20 @@ describe('the file of an add-on', () => {
     expect(addonAsks(fileWith({ claims: ['name'] }, more)).roster).toBe('names');
   });
 
+  it('takes only a small PNG that is in the file itself as its icon', () => {
+    const withIcon = (icon: string) => () =>
+      fileWith({}, { open_lms_addon: { maker: 'Example', icon } });
+    expect(withIcon('data:image/png;base64,AAAA')).not.toThrow();
+    for (const icon of [
+      'https://quiz.example.test/icon.png',
+      'data:image/svg+xml;base64,AAAA',
+      'data:image/png;base64,A"B',
+      `data:image/png;base64,${'A'.repeat(40_000)}`,
+    ]) {
+      expect(withIcon(icon)).toThrow();
+    }
+  });
+
   it('keeps nothing we do not know of', () => {
     const file = fileWith({ secret_parameters: { a: 'b' } }, { client_secret: 'made-up' });
     expect(JSON.stringify(file)).not.toContain('secret');

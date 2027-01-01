@@ -5,7 +5,7 @@ import { LtiField, LtiRoster, LtiTool, LtiToolInput } from './lti.js';
 import { canBeSeen, NOT_SEEN } from './seen-name.js';
 import { WEBHOOK_EVENTS, WebhookEvent, WebhookUrl } from './webhooks.js';
 
-export const ADDON_LIMITS = { file: 65_536, name: 200, description: 500 } as const;
+export const ADDON_LIMITS = { file: 65_536, name: 200, description: 500, icon: 32_768 } as const;
 
 const TOOL_PART = 'https://purl.imsglobal.org/spec/lti-tool-configuration';
 const ROSTER_SCOPE = 'https://purl.imsglobal.org/spec/lti-nrps/scope/contextmembership.readonly';
@@ -19,6 +19,11 @@ const Name = z
   .max(ADDON_LIMITS.name)
   .refine(oneLine, NO_CONTROL)
   .refine(canBeSeen, NOT_SEEN);
+/** A PNG in the file itself. An address would tell another site who looks at it. */
+const Icon = z
+  .string()
+  .max(ADDON_LIMITS.icon)
+  .regex(/^data:image\/png;base64,[A-Za-z\d+/]+={0,2}$/);
 const Word = z.string().max(2048);
 const ONCE = 'Each once';
 const each = <T>(values: readonly T[]): boolean => new Set(values).size === values.length;
@@ -60,6 +65,8 @@ export const AddonFile = z.object({
   open_lms_addon: z.object({
     /** Who makes it. Learners see this. */
     maker: Name,
+    /** Shown where a lesson of it is added. */
+    icon: Icon.optional(),
     webhook: z
       .object({
         url: WebhookUrl,
@@ -146,6 +153,8 @@ export const AddonRead = z.discriminatedUnion('kind', [
     domain: z.string(),
     maker: z.string(),
     description: z.string().optional(),
+    /** As it will be shown: drawn anew, and small. */
+    icon: z.string().optional(),
     asks: AddonAccess,
     /** What its file wants sent back each time it opens. Left out when there is nothing. */
     custom: z.record(z.string(), z.string()).optional(),
@@ -177,3 +186,18 @@ export type AddonPausedBody = z.infer<typeof AddonPausedBody>;
 /** `secret`: of its webhook, when it has one. This is the only answer that holds it. */
 export const InstalledAddon = z.object({ tool: LtiTool, secret: z.string().min(1).optional() });
 export type InstalledAddon = z.infer<typeof InstalledAddon>;
+
+/** The kinds of lesson that add-ons bring, for a course author. Those that are stopped only have a name. */
+export const LessonAddons = z.object({
+  items: z.array(
+    z.object({
+      toolId: z.guid(),
+      name: z.string(),
+      maker: z.string(),
+      icon: z.string().optional(),
+      /** Nobody can open it now, so no new lesson of it is offered. */
+      isStopped: z.literal(true).optional(),
+    }),
+  ),
+});
+export type LessonAddons = z.infer<typeof LessonAddons>;

@@ -22,9 +22,9 @@ vi.mock('../../_player/takeover', async () => ({
   openTabChannel: vi.fn(),
 }));
 
-const toolCourse = () => {
+const toolCourse = (own: object = {}) => {
   const { course } = packageCourse('scorm');
-  return packageCourse('scorm', { course: { ...course, kind: 'lti' } });
+  return packageCourse('scorm', { course: { ...course, kind: 'lti', ...own } });
 };
 const pass = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
 
@@ -48,6 +48,16 @@ afterEach(() => {
 });
 
 describe('a lesson in an outside tool', () => {
+  it('says whose add-on it opens before it does, and nothing like it of another tool', () => {
+    const addon = { name: 'Made-up quiz', maker: 'Example Learning' };
+    const paths = { signInPath: null, signOutPath: null };
+    renderInTheme(<CourseView course={toolCourse({ addon })} paths={paths} />);
+    expect(screen.getByText('It opens Made-up quiz, made by Example Learning.')).toBeTruthy();
+    cleanup();
+    renderInTheme(<CourseView course={toolCourse()} paths={paths} />);
+    expect(screen.queryByText(/made by/)).toBeNull();
+  });
+
   it('says only that it is not done, when the attempt moved on: maybe from another device', async () => {
     vi.mocked(launch).mockResolvedValue({ ok: true, data: ltiAnswer() });
     const attempt = attemptProgress({ lastActivityAt: '2026-12-02T09:00:00.000Z' });

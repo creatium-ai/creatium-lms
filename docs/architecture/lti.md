@@ -41,7 +41,8 @@ again, takes only what the file asks for and the admin allows, and adds the tool
 All addresses in the file must be on listed hosts, and cannot be changed by hand afterwards.
 `PUT /admin/lti/addons/:toolId/paused` stops one or lets it go on. Whether it is stopped, by an admin or
 because a host left the list, is asked at each launch, sign-in, token, service call, choice and webhook
-message (`addonStop` in `packages/db/src/addons/stopped.ts`).
+message (`addonStop` in `packages/db/src/addons/stopped.ts`). `GET /lesson-addons` gives a course author the
+kinds of lesson they bring: name, maker and icon. Such a lesson is stored as any other lesson in an outside tool.
 
 `POST /admin/lti/tools/:id/test` calls a saved tool's login address and key set and says whether
 they answer and whether a key there is usable. It says no more than that, for ten calls a minute:

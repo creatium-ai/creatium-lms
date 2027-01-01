@@ -13,6 +13,7 @@ import {
   DONE_BY_TOOL,
   HOW_IT_COUNTS,
   LAUNCH_PROBLEM,
+  opensAddon,
   START_LABEL,
   type CoverNote,
 } from './package-copy';
@@ -56,9 +57,11 @@ interface CoverHere {
 /** What says how it counts, until it is done. */
 function Counts({ course }: { course: Playable }): JSX.Element | null {
   const say = useWords();
+  const { kind, addon } = course.course;
   return course.state === 'completed' ? null : (
     <Lines>
-      <p>{say(course.course.kind === 'lti' ? DONE_BY_TOOL : HOW_IT_COUNTS)}</p>
+      {addon ? <p>{opensAddon(addon)}</p> : null}
+      <p>{say(kind === 'lti' ? DONE_BY_TOOL : HOW_IT_COUNTS)}</p>
     </Lines>
   );
 }

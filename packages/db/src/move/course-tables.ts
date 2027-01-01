@@ -21,7 +21,7 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     // With its pause and its hosts, so the list of the new server decides whether it works there.
     table: schema.ltiAddons,
     moves: columns(
-      'tool_id organisation_id domain hosts maker description asked paused_at created_at',
+      'tool_id organisation_id domain hosts maker description icon asked paused_at created_at',
     ),
   },
   {

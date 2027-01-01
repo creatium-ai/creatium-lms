@@ -3,22 +3,30 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { personWith } from '../../../../../test/me';
 import { renderInTheme } from '../../../../../test/render';
 import { loadMe, type Me } from '../../../../_api/me';
+import { fetchLessonAddons } from '../../../../_api/lti-addons';
 import { fetchPackagesStatus } from '../../../../_api/packages-status';
+import { useLessonAddons } from '../_addons/LessonAddons';
 import { useTakesPackages } from '../_package/PackagesStatus';
 import CoursesLayout from '../layout';
 
 vi.mock('../../../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../../../_api/packages-status', () => ({ fetchPackagesStatus: vi.fn() }));
+vi.mock('../../../../_api/lti-addons', () => ({ fetchLessonAddons: vi.fn() }));
 
+const QUIZ = { toolId: crypto.randomUUID(), name: 'Quiz', maker: 'Example Learning' };
 const status = vi.mocked(fetchPackagesStatus);
 const Told = () => <p>{useTakesPackages() ? 'offered' : 'left out'}</p>;
+const Named = () => <p>{useLessonAddons().map(({ name }) => name)}</p>;
 
-async function open(me: Me): Promise<void> {
+async function open(me: Me, children = <Told />): Promise<void> {
   vi.mocked(loadMe).mockResolvedValue({ kind: 'ok', me });
-  renderInTheme(await CoursesLayout({ children: <Told /> }));
+  renderInTheme(await CoursesLayout({ children }));
 }
 
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(fetchLessonAddons).mockResolvedValue({ ok: true, data: { items: [QUIZ] } });
+});
 afterEach(cleanup);
 
 describe('what the course pages know about packages', () => {
@@ -35,6 +43,25 @@ describe('what the course pages know about packages', () => {
   it('is not asked for a person who may not make courses', async () => {
     await open(personWith('auditor'));
     expect(status).not.toHaveBeenCalled();
+    expect(fetchLessonAddons).not.toHaveBeenCalled();
     expect(screen.getByText('offered')).toBeTruthy();
+  });
+});
+
+describe('what the course pages know about add-ons', () => {
+  beforeEach(() => {
+    status.mockResolvedValue({ ok: true, data: { configured: true } });
+  });
+
+  it('is which kinds of lesson they bring', async () => {
+    await open(personWith('author'), <Named />);
+    expect(screen.getByText('Quiz')).toBeTruthy();
+  });
+
+  it('is nothing where that cannot be asked', async () => {
+    const failed = { ok: false, kind: 'unavailable', reason: 'network' } as const;
+    vi.mocked(fetchLessonAddons).mockResolvedValue(failed);
+    await open(personWith('author'), <Named />);
+    expect(screen.queryByText('Quiz')).toBeNull();
   });
 });

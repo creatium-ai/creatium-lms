@@ -5,6 +5,8 @@ import type { ComponentProps, JSX } from 'react';
 import { fileShownOf } from '../../../../_api/lesson-file';
 import { FILE_COPY } from '../_lesson-file/file-copy';
 import { openFile } from '../_lesson-file/open-file';
+import { AddonIcon } from '../_addons/AddonIcon';
+import { useAddonOf } from '../_addons/LessonAddons';
 import { itemLabel } from '../_copy/courses';
 import { readableTime } from '../_course/facts';
 import { LIBRARY_COPY } from '../_library/copy';
@@ -62,6 +64,10 @@ const aboutItem = (item: DraftItem): string =>
 /** The sign of a link that is more than a page, or of the type itself. */
 const signOf = ({ content }: DraftItem): ComponentProps<typeof KindIcon>['kind'] =>
   ('activity' in content && content.activity) || content.kind;
+
+/** The tool it opens. One checked as an assessment is called that, whoever made the tool. */
+const toolOf = ({ content }: DraftItem): string | undefined =>
+  content.kind === 'lti' && !content.activity ? content.toolId : undefined;
 
 const typeOf = ({ content }: DraftItem): string =>
   isUploadedVideo(content)
@@ -160,12 +166,13 @@ export function ItemRow(props: ItemRowProps): JSX.Element {
   const { item, module, start, drag, mark, busy } = props;
   const entries = entriesOf(props, useTakesPackages());
   const about = aboutItem(item);
-  const type = typeOf(item);
+  const addon = useAddonOf(toolOf(item));
+  const type = addon?.name ?? typeOf(item);
   return (
     <S.Item data-item={item.key} {...liftOf(drag, item.key)} {...dropOf(mark, item.key)}>
       <Grip of="item" onGrab={(event) => start(event, { of: 'item', key: item.key })} />
       <KindTile>
-        <KindIcon kind={signOf(item)} />
+        <AddonIcon addon={addon} kind={signOf(item)} />
       </KindTile>
       <S.ItemText>
         <S.ItemName data-quiet={item.hidden || module.hidden || undefined}>{item.title}</S.ItemName>

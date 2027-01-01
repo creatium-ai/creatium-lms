@@ -9,6 +9,7 @@ import {
   InstallAddonBody,
   isWithinAsks,
   type AddonRead,
+  type LessonAddons,
   type LtiTool,
   type LtiToolInput,
 } from '@open-lms/contracts';
@@ -18,6 +19,21 @@ const LISTED = 'quiz.example.org';
 const SECRET = 'whsec_bWFkZSB1cCBmb3IgdGhlIGJyb3dzZXIgdGVzdHM=';
 const PATH = /^\/admin\/lti\/addons(?:\/read|\/([^/]+)\/paused)?$/;
 export const isAddonsPath = (pathname: string): boolean => PATH.test(pathname);
+
+/** By the id of its tool. The real API draws an icon anew first. */
+const icons = new Map<string, string | undefined>();
+
+/** The kinds of lesson that add-ons bring, for a course author. */
+export const lessonAddonsOf = (tools: readonly LtiTool[]): LessonAddons => ({
+  items: tools.flatMap(({ id, name, addon }) =>
+    addon
+      ? {
+          ...{ toolId: id, name, maker: addon.maker, icon: icons.get(id) },
+          ...(addon.stopped && { isStopped: true as const }),
+        }
+      : [],
+  ),
+});
 
 function fileOf(text: string): AddonFile | undefined {
   try {
@@ -40,7 +56,7 @@ function read(file: AddonFile | undefined, tools: readonly LtiTool[]): AddonRead
     ? { kind: 'there', name: there.name }
     : {
         ...{ kind: 'addon', name: addonTool(file).name, ...about },
-        ...{ asks: addonAsks(file), ...addonCustom(file) },
+        ...{ icon: file.open_lms_addon.icon, asks: addonAsks(file), ...addonCustom(file) },
       };
 }
 
@@ -88,5 +104,6 @@ function onFile(
   const tool = make({ ...addonTool(file), allowedFields, roster });
   const { maker, domain } = addonAbout(file);
   tools.push({ ...tool, addon: { maker, domain } });
+  icons.set(tool.id, file.open_lms_addon.icon);
   return { status: 201, body: { tool, ...(events.length > 0 && { secret: SECRET }) } };
 }

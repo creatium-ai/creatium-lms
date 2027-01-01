@@ -37,7 +37,10 @@ export interface CourseViewProps {
 const TO_COURSES: LessonFrameProps['back'] = { title: MY_COURSES_TITLE, href: MY_COURSES_PATH };
 
 const facts = ({ course }: Playable): string =>
-  [course.kind === null ? null : KIND_LABEL[course.kind], durationText(course.durationSeconds)]
+  [
+    course.addon?.name ?? (course.kind && KIND_LABEL[course.kind]),
+    durationText(course.durationSeconds),
+  ]
     .filter(Boolean)
     .join(' · ');
 
@@ -72,9 +75,12 @@ function Completed({ course }: { course: Playable }): JSX.Element {
 
 /** Not for a course that was completed before it had any content: there is no lesson to name. */
 function Beside({ course: { course, state, attempt } }: { course: Playable }): JSX.Element | null {
-  const { id, title, kind, durationSeconds } = course;
+  const { id, title, kind, durationSeconds, addon } = course;
   return kind === null ? null : (
-    <OneLesson lesson={{ title, kind, durationSeconds, state, attempt }} href={coursePath(id)} />
+    <OneLesson
+      lesson={{ title, kind, durationSeconds, addon, state, attempt }}
+      href={coursePath(id)}
+    />
   );
 }
 

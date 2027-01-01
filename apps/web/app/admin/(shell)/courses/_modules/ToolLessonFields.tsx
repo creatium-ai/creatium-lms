@@ -1,16 +1,18 @@
 'use client';
 
 import { MAX_TITLE_LENGTH } from '@open-lms/contracts';
-import { Switch, TextField } from '@open-lms/maker-ui';
+import { Notice, Switch, TextField } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
 import { OFF } from '../../settings/outside-tools/_copy/screen';
 import { AssessmentSkills } from '../_form/AssessmentSkills';
+import { useAddonOf } from '../_addons/LessonAddons';
 import { fieldId } from '../_form/useCourseForm';
 import { NoTools } from '../_tool/NoTools';
 import { TOOL_COPY } from '../_tool/tool-copy';
 import { ChooseContent } from '../_tool/ChooseContent';
+import type { ToolChoice } from '../_tool/load';
 import { ToolField } from '../_tool/ToolField';
-import { ADD_COPY, SETTINGS_TEXT } from './_add/add-copy';
+import { ADD_COPY, ADDON, SETTINGS_TEXT } from './_add/add-copy';
 import * as S from './_add/add-styles';
 import { EDITOR_COPY as C } from './editor-copy';
 import { NoResultYet } from './NoResultYet';
@@ -22,6 +24,8 @@ export interface ToolLessonFieldsProps {
   isStarted?: boolean;
   /** Which module it goes to, where that can be chosen. */
   into?: ReactNode;
+  /** Only for a new lesson of this add-on: which tool it opens is not asked. */
+  addonId?: string;
   /** It is no part of a course there, so it cannot be optional. */
   inLibrary?: boolean;
 }
@@ -75,6 +79,38 @@ function Assessment({ lesson, disabled }: { lesson: ToolLesson; disabled: boolea
   );
 }
 
+/** Who makes the add-on, or why a lesson of it is of no use now. */
+function AddonSaid({ id, tools }: { id: string; tools: readonly ToolChoice[] }): JSX.Element {
+  const addon = useAddonOf(id);
+  const tool = tools.find((one) => one.id === id);
+  if (!tool || tool.isStopped) {
+    return <Notice tone="warning">{tool ? ADDON.isStopped : ADDON.isGone}</Notice>;
+  }
+  return <S.Note>{addon ? ADDON.madeBy(addon.maker) : null}</S.Note>;
+}
+
+interface WhichProps extends Pick<ToolLessonFieldsProps, 'lesson' | 'addonId'> {
+  tools: readonly ToolChoice[];
+  /** Why another one cannot be chosen now. */
+  fixed?: string;
+}
+
+/** The tool it opens: chosen from the list, or the add-on whose card was pressed. */
+function Which({ lesson, addonId, tools, fixed }: WhichProps): JSX.Element {
+  return addonId ? (
+    <AddonSaid id={addonId} tools={tools} />
+  ) : (
+    <ToolField
+      tools={tools}
+      value={lesson.values.toolId}
+      isMissing={lesson.errors.tool === true}
+      disabled={fixed !== undefined}
+      hint={fixed}
+      onChange={lesson.choose}
+    />
+  );
+}
+
 /** A lesson in an outside tool: which one, what it is called, and where in the tool it starts. */
 export function ToolLessonFields({ lesson, into, ...where }: ToolLessonFieldsProps): JSX.Element {
   const { view, values, errors, set } = lesson;
@@ -85,14 +121,7 @@ export function ToolLessonFields({ lesson, into, ...where }: ToolLessonFieldsPro
   const fixed = whyFixed(isOff, where.isStarted);
   return (
     <S.Steps>
-      <ToolField
-        tools={view.tools}
-        value={values.toolId}
-        isMissing={errors.tool === true}
-        disabled={fixed !== undefined}
-        hint={fixed}
-        onChange={lesson.choose}
-      />
+      <Which lesson={lesson} addonId={where.addonId} tools={view.tools} fixed={fixed} />
       {!isOff && (
         <ChooseContent
           tools={view.tools}
