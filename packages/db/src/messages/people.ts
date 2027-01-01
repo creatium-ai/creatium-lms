@@ -7,6 +7,7 @@ import { shownName, type Me } from './names.js';
 import {
   canGetFrom,
   type CourseRoles,
+  findsLearners,
   hasCourse,
   manages,
   mayWriteTo,
@@ -46,7 +47,7 @@ export async function messagePlaces(
           order by lower(dc.title), dc.id), '[]'::jsonb)
         from courses dc where dc.organisation_id = ${me.organisationId} and ${notDeletedIn('dc')}
           and dc.published and (${hasCourse(me.organisationId, personOf(me), course)}
-            or ${runsCourse(me.organisationId, personOf(me), { course, roles })})) as courses,
+            or ${findsLearners(me, { course, roles })})) as courses,
       exists (select 1 from users u where ${canGetFrom(me)} and ${ofTeam(me)}) as team`,
   );
   return places;
@@ -54,10 +55,10 @@ export async function messagePlaces(
 
 interface Part {
   learns: boolean;
-  runs: boolean;
+  finds: boolean;
 }
 
-/** What I am to a course: one of its learners, somebody who runs it, or neither. */
+/** What I am to a course: one of its learners, somebody who may find them, or neither. */
 async function partIn(
   db: Database,
   me: Me,
@@ -67,7 +68,7 @@ async function partIn(
   const [part] = await rowsOf<Part>(
     db,
     sql`select ${hasCourse(me.organisationId, personOf(me), course)} as learns,
-      ${runsCourse(me.organisationId, personOf(me), { course, roles })} as runs`,
+      ${findsLearners(me, { course, roles })} as finds`,
   );
   return part;
 }
@@ -86,21 +87,21 @@ const teamGroup = (me: Me): Group => ({
 
 /**
  * The people of a course. Two people who only run it do not share it, so whoever does not have the
- * course finds its learners alone. Undefined when it is no course of mine.
+ * course finds its learners alone. Undefined when I may not look in it.
  */
 async function courseGroup(
   db: Database,
   me: Me,
   asked: { roles: CourseRoles; courseId: string },
 ): Promise<Group | undefined> {
-  const { learns, runs } = await partIn(db, me, asked);
+  const { learns, finds } = await partIn(db, me, asked);
   const course = sql`${asked.courseId}::uuid`;
   const has = hasCourse(me.organisationId, sql`u.id`, course);
   const leads = runsCourse(me.organisationId, sql`u.id`, { course, roles: asked.roles });
   if (learns) {
     return { here: sql`(${has} or ${leads})`, leads };
   }
-  return runs ? { here: has, leads } : undefined;
+  return finds ? { here: has, leads } : undefined;
 }
 
 export interface PeopleAsked {
