@@ -60,9 +60,9 @@ async function begun() {
   };
   const handInWith = (files: string[], id: string = randomUUID()) =>
     handInWork(t.db, { ...a.mine, id, format: 'text', body: 'My plan', files });
-  const mine = (id: string) => readMyHandInFile(t.db, { ...a.mine, id });
+  const myFile = (id: string) => readMyHandInFile(t.db, { ...a.mine, id });
   const rows = () => t.db.select().from(handInFiles).where(eq(handInFiles.organisationId, org));
-  return { ...a, keep, kept, handInWith, mine, rows };
+  return { ...a, keep, kept, handInWith, myFile, rows };
 }
 
 describe('a file for the next version', () => {
@@ -104,7 +104,7 @@ describe('a file for the next version', () => {
     const [left, sent] = [await a.kept(), await a.kept('Notes.pdf')];
     await a.handInWith([sent]);
     expect((await a.rows()).map(({ id }) => id)).toEqual([sent]);
-    expect(await a.mine(left)).toEqual({ status: 'not_found' });
+    expect(await a.myFile(left)).toEqual({ status: 'not_found' });
   });
 
   it('stays with its own version when the work is handed in again', async () => {
@@ -118,7 +118,7 @@ describe('a file for the next version', () => {
     expect(await a.read()).toMatchObject({
       versions: [{ files: [{ name: 'Second.pdf' }] }, { files: [{ name: 'First.pdf' }] }],
     });
-    expect(await a.mine(first)).toMatchObject({ status: 'found' });
+    expect(await a.myFile(first)).toMatchObject({ status: 'found' });
   });
 
   it('is refused where files are not asked for, and while work waits', async () => {
@@ -168,7 +168,7 @@ describe('who can have a file', () => {
     const a = await begun();
     const file = await a.kept();
     await setEnd(t.db, a, ENDED);
-    expect(await a.mine(file)).toEqual({ status: 'access_ended' });
+    expect(await a.myFile(file)).toEqual({ status: 'access_ended' });
     expect(await a.keep()).toEqual({ status: 'access_ended' });
     expect(await a.rows()).toHaveLength(1);
   });
