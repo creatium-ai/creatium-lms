@@ -145,6 +145,25 @@ describe("one person's data", () => {
     expect(data.corrected_scores[0]).not.toHaveProperty('reason');
   });
 
+  it('gives what they wrote in a survey without the address of anybody else', async () => {
+    const organisationId = await seedOrganisation(t.db);
+    const { person } = await seedPersonData(t.db, organisationId);
+    const own = eq(schema.surveyAnswers.userId, person.id);
+    const note = { text: `Ask otto@corp.test or ${person.email}` };
+    await t.db
+      .update(schema.surveyAnswers)
+      .set({ answers: { note, rating: { stars: 4 } } })
+      .where(own);
+    const { data } = await readAs({ id: person.id, organisationId, requestId: 'req-2' });
+    const kept = { text: `Ask [left out] or ${person.email}` };
+    expect(data.named_survey_answers).toEqual([
+      expect.objectContaining({ answers: { note: kept, rating: { stars: 4 } } }),
+    ]);
+    // Only the file is cleaned. What they sent stays as it is.
+    const [stored] = await t.db.select().from(schema.surveyAnswers).where(own);
+    expect(stored?.answers.note).toEqual(note);
+  });
+
   it('has every field of the company with its value as text, also those hidden from managers', async () => {
     const { data } = await readAs({ ...admin, id: seeded.person.id });
     const own = data.own_fields.map(({ field, value }) => [field, value]);

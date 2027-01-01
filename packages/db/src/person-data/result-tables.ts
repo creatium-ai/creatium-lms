@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { columns } from '../move/types.js';
 import * as schema from '../schema.js';
-import { cleanColumns } from './clean.js';
+import { cleanAnswers, cleanColumns } from './clean.js';
 import { itemTitle } from './names.js';
 import { ofAttempt, own, PLACE } from './person-tables.js';
 import { type GivenTable, type PersonKey } from './types.js';
@@ -100,7 +100,7 @@ export const RESULT_TABLES: readonly GivenTable[] = [
       lesson: itemTitle(sql`(select coalesce(a.item_id, a.past_item_id) from attempts a
         where a.id = reviewer_attempt_id)`),
     },
-    clean: cleanColumns('answers'),
+    clean: cleanAnswers,
     whose: ({ userId }) => sql`reviewer_attempt_id in (select a.id from attempts a
       join enrolments e on e.id = a.enrolment_id where e.user_id = ${userId})`,
   },

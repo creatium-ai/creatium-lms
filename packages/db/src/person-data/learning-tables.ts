@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { dueAtOfEnrolment } from '../courses/due.js';
 import { columns } from '../move/types.js';
 import * as schema from '../schema.js';
-import { cleanState } from './clean.js';
+import { cleanAnswers, cleanState } from './clean.js';
 import { LEARNING_PATH_TABLES } from './learning-path-tables.js';
 import { courseTitle, groupName, itemTitle, teamName } from './names.js';
 import { ofAttempt, own, PLACE } from './person-tables.js';
@@ -95,6 +95,8 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     leaves: [...IN_COURSE, 'id', 'shown', 'waiting_for'],
     reads: COURSE,
     whose: own,
+    // People can write about others here.
+    clean: cleanAnswers,
     large: 10,
   },
   {
