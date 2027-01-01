@@ -12,7 +12,7 @@ import { type Log } from '../http/request-context.js';
 import { uploadRules } from '../routes/package-import.js';
 import { PackageRefused } from '../scorm/package/problems.js';
 import { receiveUpload } from '../scorm/package/receive.js';
-import { listZip } from '../scorm/package/zip.js';
+import { listZip, type ZipListing } from '../scorm/package/zip.js';
 import { addCourse } from './add-course.js';
 import { checkFile, type CheckedFile } from './check-file.js';
 import { type TakenHere } from './check-videos.js';
@@ -58,9 +58,16 @@ export interface MadeFromFile {
   isNew: boolean;
 }
 
-async function readFile(context: ImportContext, path: string): Promise<CheckedFile> {
-  const files = new Files(await listZip(path, COURSE_FILE_LIMITS));
-  const checked = await checkFile(files, context.here);
+/** What is in an upload, as the files of a course file. */
+type ListUpload = (path: string) => Promise<ZipListing>;
+const listCourseFile: ListUpload = (path) => listZip(path, COURSE_FILE_LIMITS);
+
+async function readFile(
+  context: ImportContext,
+  path: string,
+  list: ListUpload,
+): Promise<CheckedFile> {
+  const checked = await checkFile(new Files(await list(path)), context.here);
   checked.tools = await restoreChoices(context, checked.course);
   return checked;
 }
@@ -83,10 +90,9 @@ async function checkFits(
 
 async function fromFile(
   context: ImportContext,
-  path: string,
+  checked: CheckedFile,
   { id, before }: Awaited<ReturnType<typeof idOfTry>>,
 ): Promise<MadeFromFile> {
-  const checked = await readFile(context, path);
   const toolsLeftOut = toolsIn(checked.course, checked.tools);
   if (before) {
     return { course: before, toolsLeftOut, isNew: false };
@@ -128,7 +134,7 @@ export async function checkCourseFile(
     await checkCompanyStorage(db, actor.organisationId, raw.length ?? 1);
   }
   return withUpload(context, raw, async (path) => {
-    const checked = await readFile(context, path);
+    const checked = await readFile(context, path, listCourseFile);
     if (isMade) {
       return previewOf(checked);
     }
@@ -141,16 +147,20 @@ export async function checkCourseFile(
 /**
  * Makes a new draft from the file of a course. Whatever is wrong with the file, nothing stays.
  * `key` stands for one press: asked again with it, the answer is the course that was made.
+ * `list` can read a file of another LMS as one of ours: every check of ours then holds for it.
  */
 export async function importCourse(
   context: ImportContext,
   raw: RawBody,
   key?: string,
+  list = listCourseFile,
 ): Promise<MadeFromFile> {
   const { db, actor } = context;
   const asked = await idOfTry(db, actor, key);
   if (!asked.before) {
     await checkCompanyStorage(db, actor.organisationId, raw.length ?? 1);
   }
-  return withUpload(context, raw, (path) => fromFile(context, path, asked));
+  return withUpload(context, raw, async (path) =>
+    fromFile(context, await readFile(context, path, list), asked),
+  );
 }

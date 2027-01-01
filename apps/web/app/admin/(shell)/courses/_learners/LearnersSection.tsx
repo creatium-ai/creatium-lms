@@ -1,7 +1,8 @@
 'use client';
 
 import { ConfirmDialog } from '@open-lms/maker-ui';
-import { useState, type JSX, type ReactNode } from 'react';
+import type { JSX, ReactNode } from 'react';
+import { useOpenRow } from '../../../_list/use-open-row';
 import type { Abilities } from '../_course/abilities';
 import { ChangeMessage, SectionProblem, useLast } from '../_course/section-parts';
 import { changeDatesAction, changeOwnDueAction } from '../_actions/actions';
@@ -37,10 +38,8 @@ interface LearnersProps {
 function Learners({ courseId, view, list, actions }: LearnersProps): JSX.Element {
   const { pending, list: rows, go } = list.pages;
   const none = view.rows.length === 0;
-  const [seen, setSeen] = useState<string | null>(null);
+  const [open, setSeen] = useOpenRow(view.rows);
   const onClose = () => setSeen(null);
-  // By its key, so the dialog shows what a change made of it.
-  const open = view.rows.find(({ key }) => key === seen);
   return (
     <S.Stack ref={rows} tabIndex={-1} role="group" aria-label={C.table}>
       {none ? (

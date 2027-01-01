@@ -3,7 +3,12 @@ import { createServer, type RequestListener, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { aCourse, COURSE_ID } from '../../../test/courses';
-import { forwardCourseFile, forwardFileToCheck, openCourseFile } from '../course-file';
+import {
+  forwardCourseFile,
+  forwardFileToCheck,
+  forwardMoodleFile,
+  openCourseFile,
+} from '../course-file';
 
 let server: Server | undefined;
 afterEach(() => server?.close());
@@ -98,5 +103,35 @@ describe('the file of a course', () => {
     expect(await forwardCourseFile(sent(), context)).toMatchObject({
       failure: { code: 'package_refused', paths: ['pages/1.json'] },
     });
+  });
+});
+
+describe('the backup of a course in Moodle', () => {
+  const send = (address: string) =>
+    new Request(`https://lms.example.test/admin-api/courses/from-moodle${address}`, {
+      ...{ method: 'PUT', headers: { 'content-length': '6' }, body: 'backup' },
+    });
+
+  it('goes to the API as what it is, and the answer says what was left out', async () => {
+    const seen: unknown[] = [];
+    const leftOut = { count: 0, first: [] };
+    const context = await api((req, res) => {
+      seen.push(req.method, req.url, req.headers['content-type']);
+      req.resume().on('end', () => {
+        res.statusCode = 201;
+        res.end(JSON.stringify({ course: aCourse(), leftOut }));
+      });
+    });
+    const answer = await forwardMoodleFile(send(`?key=${COURSE_ID}`), context);
+    expect(answer).toMatchObject({ ok: true, data: { leftOut } });
+    expect(seen).toEqual([
+      ...['POST', `/courses/import/moodle?key=${COURSE_ID}`, 'application/vnd.moodle.backup'],
+    ]);
+  });
+
+  it('is not sent with a key that is none', async () => {
+    const context = { token: 'abc.def', baseUrl: 'http://127.0.0.1:1' };
+    const answer = await forwardMoodleFile(send('?key=1'), context);
+    expect(answer).toMatchObject({ ok: false, failure: { code: 'validation_failed' } });
   });
 });

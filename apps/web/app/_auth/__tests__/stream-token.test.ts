@@ -78,6 +78,7 @@ describe('what the proxy runs before', () => {
     '/admin-api/courses/c1/package/scorm',
     '/admin-api/courses/from-file',
     '/admin-api/courses/from-file/check',
+    '/admin-api/courses/from-moodle',
     '/auth/callback',
     '/health',
   ])('leaves out %s', (path) => expect(runs(path)).toBe(false));

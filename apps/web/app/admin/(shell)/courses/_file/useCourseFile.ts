@@ -1,14 +1,26 @@
 'use client';
 
 import { useState } from 'react';
+import type { ImportedCourse } from '../../../../_api/course-file-answer';
 import { FILE_COPY as C } from '../_copy/course-file';
 import { PACKAGE_COPY } from '../_package/package-copy';
 import { useUpload } from '../_package/useUpload';
 import { runCheck, type FileReady } from './check';
 import { fileKeys } from './keys';
-import { runCourseFile, type FileDone } from './run';
+import { lookAtFile } from './look';
+import { lookText, refusalText } from './refusals';
+import { runFile, type FileDone, type FileWay } from './run';
 import { checkCourseFile, sendCourseFile } from './send';
 
+const WAY: FileWay<ImportedCourse> = {
+  look: async (file) => {
+    const problem = await lookAtFile(file);
+    return problem && lookText(problem);
+  },
+  send: sendCourseFile,
+  refusal: (end) => refusalText(end),
+  unclear: C.unclear,
+};
 const CHECK_WORDS = {
   checking: C.looking,
   leaving: { ...C.leaving, checking: C.stopLooking },
@@ -23,7 +35,7 @@ export function useCourseFile() {
     ...PACKAGE_COPY,
     next: C.next,
   });
-  const make = useUpload<FileDone>((run) => runCourseFile({ ...run, send: sendCourseFile, keys }));
+  const make = useUpload<FileDone<ImportedCourse>>((run) => runFile({ ...run, ...WAY, keys }));
   return {
     ...(isMaking ? make : check),
     words: isMaking ? MAKE_WORDS : CHECK_WORDS,

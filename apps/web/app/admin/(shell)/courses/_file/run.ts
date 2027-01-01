@@ -1,20 +1,27 @@
-import type { ImportedCourse } from '../../../../_api/course-file-answer';
-import { FILE_COPY } from '../_copy/course-file';
 import { follow, teller, type UploadRun } from '../_package/follow';
 import type { FileKeys } from './keys';
-import { lookAtFile } from './look';
 import { notStored } from '../_package/refusal-of';
-import { isUnclear, lookText, refusalText } from './refusals';
-import type { SendCourseFile } from './send';
+import { isUnclear, type End } from './refusals';
+import type { SendFile } from './send';
 
-export interface FileDone {
+export interface FileDone<Made> {
   kind: 'done';
-  made: ImportedCourse;
+  made: Made;
 }
-export type FileRun = UploadRun<FileDone> & { send: SendCourseFile; keys: FileKeys };
+/** How a course is made from one kind of file. */
+export interface FileWay<Made> {
+  /** Why the file cannot be one, in words, before any of it is sent. */
+  look: (file: File) => Promise<string | null>;
+  send: SendFile<Made>;
+  /** Why the LMS made no course of it. */
+  refusal: (end: End) => string;
+  /** The title for when nobody knows whether it did. */
+  unclear: (fileName: string) => string;
+}
+export type FileRun<Made> = UploadRun<FileDone<Made>> & FileWay<Made> & { keys: FileKeys };
 
 /** Whatever breaks on the way, the page gets an end to show. */
-async function sent(run: FileRun, key: string, onSent: (bytes: number) => void) {
+async function sent<Made>(run: FileRun<Made>, key: string, onSent: (bytes: number) => void) {
   try {
     return await run.send({ file: run.file, key }, onSent, run.signal);
   } catch {
@@ -23,13 +30,13 @@ async function sent(run: FileRun, key: string, onSent: (bytes: number) => void) 
 }
 
 /** Looks inside the file, sends it, and says what came of it. */
-export async function runCourseFile(run: FileRun): Promise<void> {
+export async function runFile<Made>(run: FileRun<Made>): Promise<void> {
   const { file, keys } = run;
   const { show, refuse } = teller(run);
   show({ kind: 'looking', fileName: file.name });
-  const problem = await lookAtFile(file);
+  const problem = await run.look(file);
   if (problem) {
-    refuse([lookText(problem)]);
+    refuse([problem]);
     return;
   }
   const key = await keys.of(file);
@@ -44,6 +51,6 @@ export async function runCourseFile(run: FileRun): Promise<void> {
     show({ kind: 'done', made: end.made });
   } else {
     const how = { ...end, allSent: progress.allSent() };
-    refuse([refusalText(how)], isUnclear(how) ? FILE_COPY.unclear(file.name) : undefined);
+    refuse([run.refusal(how)], isUnclear(how) ? run.unclear(file.name) : undefined);
   }
 }
