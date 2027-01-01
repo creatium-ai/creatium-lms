@@ -422,7 +422,7 @@ describe('a new course with nothing in it', () => {
     await userEvent.click(inDialog(ADD_COPY.back));
     expect(asks(ADD_COPY.ask)).toBeTruthy();
     expect(document.activeElement).toBe(inDialog(new RegExp(`^${name}`)));
-    expect(document.querySelectorAll('[data-choice]')).toHaveLength(12);
+    expect(document.querySelectorAll('[data-choice]')).toHaveLength(15);
   });
 
   it('opens the library, and nothing changes when it is closed again', async () => {
