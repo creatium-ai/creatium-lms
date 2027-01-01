@@ -57,6 +57,7 @@ type NewId = () => string;
 const MODULE_FIELDS = ['title', 'position'] as const;
 const ITEM_FIELDS = [
   'moduleId',
+  'optional',
   'position',
   'kind',
   'title',

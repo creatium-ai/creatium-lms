@@ -76,6 +76,22 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+it('edits the optional mark and sends false when the author switches back', async () => {
+  const start = draftOf(theModules());
+  show(start);
+  const toggle = async () => {
+    await fromMenu(C.itemActions('Why price comes up'), C.change);
+    await userEvent.click(screen.getByRole('switch', { name: 'Optional' }));
+    await press(C.save);
+  };
+  await toggle();
+  expect(screen.getByText('Optional')).toBeTruthy();
+  expect(savedOf(latest, start)[0]?.items[0]?.optional).toBe(true);
+  const marked = latest;
+  await toggle();
+  expect(savedOf(latest, marked)[0]?.items[0]?.optional).toBe(false);
+});
+
 describe('the page as the server draws it, where nothing would hear a press', () => {
   const pressable = (html: string) => {
     const drawn = document.createElement('div');

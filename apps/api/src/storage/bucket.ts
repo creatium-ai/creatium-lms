@@ -7,6 +7,12 @@ import { s3Client, type S3Settings } from './s3-store.js';
 const statusOf = (err: unknown) =>
   err instanceof S3ServiceException ? err.$metadata.httpStatusCode : undefined;
 
+interface Waiting {
+  tries?: number;
+  everyMs?: number;
+  signal?: AbortSignal;
+}
+
 /** Makes the bucket when it is missing, as on a new Compose install. An existing one is kept. */
 export async function ensureBucket(settings: S3Settings): Promise<void> {
   const client = s3Client(settings);
@@ -28,11 +34,18 @@ export async function ensureBucket(settings: S3Settings): Promise<void> {
   }
 }
 
-/** Keeps trying for ten minutes, because the file store may start after the API. */
+/** Says whether to go on: a stop cuts it short. */
+const pause = (ms: number, signal?: AbortSignal): Promise<boolean> =>
+  sleep(ms, undefined, { signal }).then(
+    () => true,
+    () => false,
+  );
+
+/** Keeps trying for ten minutes, because the file store may start after the API. A stop ends it. */
 export async function prepareBucket(
   ensure: () => Promise<void>,
   log: Log,
-  { tries = 60, everyMs = 10_000 } = {},
+  { tries = 60, everyMs = 10_000, signal }: Waiting = {},
 ): Promise<void> {
   for (let attempt = 1; attempt <= tries; attempt++) {
     try {
@@ -43,6 +56,8 @@ export async function prepareBucket(
         log({ level: 'warn', msg: 'the storage bucket is not ready', error: reasonOf(err) });
       }
     }
-    await sleep(attempt < tries ? everyMs : 0);
+    if (!(await pause(attempt < tries ? everyMs : 0, signal))) {
+      return;
+    }
   }
 }

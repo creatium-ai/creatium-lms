@@ -142,7 +142,9 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
   },
   '/company-policies/:id/people': {
     ...PEOPLE,
-    remove: (id) => sql`update users set status = 'deactivated' where id = ${id}`,
+    startsAgain: true,
+    remove: (id) =>
+      sql`update users set status = 'deactivated', deactivated_at = now() where id = ${id}`,
     ...addNamed('users', 'display_name', person),
   },
   '/deleted-courses': {

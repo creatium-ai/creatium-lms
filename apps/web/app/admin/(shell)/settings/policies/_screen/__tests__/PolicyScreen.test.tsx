@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { navigation, resetNavigation } from '../../../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../../../test/render';
+import type { ShellEntry } from '../../../../../_ui/shell-model';
 import { deleteDraftAction, savePolicyAction } from '../../_actions';
 import type { PeopleView } from '../../_state/people';
 import { PoliciesScreen } from '../PoliciesScreen';
@@ -37,6 +38,7 @@ const PEOPLE: PeopleView = {
   ],
   next: null,
   total: 2,
+  recovered: false,
 };
 const actor = userEvent.setup();
 const show = (policy: CompanyPolicy | null, people: PeopleView | null = null) =>
@@ -201,10 +203,13 @@ describe('who accepted it', () => {
 });
 
 describe('the list of policies', () => {
-  const ENTRY = {
-    ...{ key: 'policies', label: 'Policies', path: '/admin/settings/policies' },
-    ...{ icon: 'shieldCheck', summary: '' },
-  } as const;
+  const ENTRY: ShellEntry = {
+    key: 'policies',
+    label: 'Policies',
+    path: '/admin/settings/policies',
+    icon: 'shieldCheck',
+    summary: '',
+  };
 
   it('says how each stands', () => {
     const optional = { ...POLICY, id: ID.replace('1', '3'), mustAccept: false };
