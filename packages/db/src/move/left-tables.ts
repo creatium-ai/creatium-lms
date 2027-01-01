@@ -34,6 +34,13 @@ export const LEFT_TABLES: readonly LeftTable[] = [
   { table: schema.ltiLaunches, is: 'stays', why: OPENS },
   { table: schema.ltiAccessTokens, is: 'stays', why: OPENS },
   { table: schema.ltiAssertions, is: 'stays', why: OPENS },
+  {
+    table: schema.ltiSharedCourses,
+    is: 'stays',
+    why: 'the other LMS knows the address of this server, and needs the new one',
+  },
+  { table: schema.ltiSharedPeople, is: 'stays', why: 'belongs to a course shared from here' },
+  { table: schema.ltiSharedVisits, is: 'stays', why: OPENS },
   { table: schema.scormLaunches, is: 'stays', why: OPENS },
   { table: schema.cmi5Launches, is: 'stays', why: OPENS },
   { table: schema.videoPlaybackGrants, is: 'stays', why: OPENS },

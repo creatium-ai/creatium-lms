@@ -15,6 +15,12 @@ export const KEPT_BACK_TABLES: readonly KeptBackTable[] = [
   { table: schema.connectorSignIns, is: 'sign_in', why: 'somebody on their way to a service' },
   { table: schema.ltiChoices, is: 'short_lived', why: OPENS },
   { table: schema.ltiLaunches, is: 'short_lived', why: OPENS },
+  {
+    table: schema.ltiSharedPeople,
+    is: 'sign_in',
+    why: 'the id of somebody who comes from another LMS, which lets them in',
+  },
+  { table: schema.ltiSharedVisits, is: 'sign_in', why: 'the hashes that let them in for a while' },
   { table: schema.scormLaunches, is: 'short_lived', why: OPENS },
   { table: schema.cmi5Launches, is: 'short_lived', why: OPENS },
   { table: schema.videoPlaybackGrants, is: 'short_lived', why: OPENS },

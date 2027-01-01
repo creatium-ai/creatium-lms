@@ -263,6 +263,9 @@ describe('loading', () => {
       lti_earlier_results: 0,
       lti_access_tokens: 0,
       lti_subjects: 0,
+      lti_shared_courses: 0,
+      lti_shared_people: 0,
+      lti_shared_visits: 0,
       // None: the sample sends nobody an email.
       course_email_settings: 0,
       due_reminder_settings: 0,

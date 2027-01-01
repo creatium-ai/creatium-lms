@@ -4,6 +4,7 @@ import { type Transaction } from './audit.js';
 import { holdOpenCompany } from './company-access.js';
 import { acceptLiveInvite, isLive } from './invites/end.js';
 import { personInvites, users } from './schema.js';
+import { notFromOtherLms } from './lti/from-other-lms.js';
 import { type Database } from './sign-in.js';
 
 export interface FirstSignIn {
@@ -87,6 +88,7 @@ async function linkWaitingPerson(db: Transaction, signIn: FirstSignIn) {
         // Asked again of the row itself: when two requests link at once, or an admin corrects
         // the email meanwhile, this one waits, and Postgres re-checks only these before writing.
         isNull(users.externalId),
+        notFromOtherLms,
         ne(users.status, 'deactivated'),
         eq(users.email, sql`lower(${signIn.email})`),
         sql`(${matchCount}) = 1`,
@@ -181,6 +183,7 @@ async function tieInvited(tx: Transaction, signIn: FirstSignIn, invite: Invited)
       and(
         eq(users.id, invite.userId),
         isNull(users.externalId),
+        notFromOtherLms,
         eq(users.status, 'invited'),
         eq(users.email, sql`lower(${signIn.email})`),
       ),
