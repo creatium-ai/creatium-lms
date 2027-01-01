@@ -200,7 +200,7 @@ describe('whoever leads', () => {
 
     const unit = { organisationId: w.org };
     const [theirs, others] = [await seedUnit(w.db, w.org), await seedUnit(w.db, w.org)];
-    await w.db.insert(schema.orgMemberships).values({ ...unit, orgUnitId: theirs, userId: who.id });
+    await w.db.insert(schema.orgUnitMembers).values({ ...unit, orgUnitId: theirs, userId: who.id });
     const leadOf = async (orgUnitId: string) => {
       const lead = await w.actor();
       const role = { ...unit, userId: lead.id, orgUnitId, role: 'manager' as const };

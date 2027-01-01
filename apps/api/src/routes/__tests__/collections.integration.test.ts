@@ -222,7 +222,7 @@ describe('the author side of a collection', () => {
     const { revision, modules } = CourseModules.parse((await admin.call('get', path)).body);
     const content = { kind: 'collection', ...COLLECTION_FORM, entriesNeeded: 1 };
     const items = [{ id: itemId, title: 'Words', content }];
-    const sent = { revision, modules: [{ id: modules[0].id, title: null, items }] };
+    const sent = { revision, modules: [{ id: modules[0].id, title: modules[0].title, items }] };
     expect((await admin.call('put', path, sent)).status).toBe(200);
     const outline = await one.who.call('get', `/me/courses/${courseId}/outline`);
     expect(MyOutline.parse(outline.body).state).toBe('completed');
@@ -238,7 +238,7 @@ describe('the author side of a collection', () => {
     const items = [{ id: itemId, title: 'Words', content }];
     const saved = await admin.call('put', path, {
       revision,
-      modules: [{ id: modules[0].id, title: null, items }],
+      modules: [{ id: modules[0].id, title: modules[0].title, items }],
     });
     expect(CourseModules.parse(saved.body).modules[0].items[0].content).toEqual(content);
   });
