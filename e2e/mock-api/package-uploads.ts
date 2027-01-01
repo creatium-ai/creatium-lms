@@ -38,6 +38,8 @@ export type PackagesControl =
   | { op: 'warn'; warnings: string[] }
   /** The next SCORM packages for a module hold these lessons. */
   | { op: 'pack'; groups: PackedGroup[] }
+  /** The next SCORM packages are content packages: pages with a menu, in which nothing reports. */
+  | { op: 'pages'; on: boolean }
   /** The server keeps packages in the library too (LIBRARY_PACKAGES). */
   | { op: 'library'; on: boolean }
   /** Another admin replaces the package of a lesson, or of a course that is one part. */
@@ -61,6 +63,7 @@ interface State {
   refuse: { code: Refused; problems: string[] } | null;
   warnings: string[];
   groups: PackedGroup[];
+  pages: boolean;
   library: boolean;
   versions: Map<string, number>;
   seen: PackageSeen[];
@@ -89,6 +92,7 @@ function stateFor(token: string): State {
     refuse: null,
     warnings: [],
     groups: [],
+    pages: false,
     library: false,
     versions: new Map(),
     seen: [],
@@ -140,6 +144,7 @@ function added(
 ): ScormPackage | Cmi5Package {
   const version = (state.versions.get(owner) ?? 0) + 1;
   state.versions.set(owner, version);
+  const scormVersion: ScormPackage['scormVersion'] = state.pages ? 'ims' : '2004';
   return {
     id: randomUUID(),
     courseId,
@@ -149,7 +154,7 @@ function added(
     totalBytes: 12 * 1024 * 1024,
     warnings: state.warnings,
     createdAt: new Date().toISOString(),
-    ...(kind === 'scorm' ? { scormVersion: '2004' as const } : {}),
+    ...(kind === 'scorm' ? { scormVersion } : {}),
   };
 }
 
@@ -162,10 +167,14 @@ function putIn(state: State, token: string, course: Course, { kind, place }: Upl
     putPlayed(token, course.id, whole);
     return whole;
   }
+  const untracked = kind === 'scorm' && state.pages;
   const isPacked = place.kind === 'modules' && kind === 'scorm' && state.groups.length > 0;
   const put: { itemId: string; itemIds?: string[] } = isPacked
     ? putLessons(token, course, place.id, state.groups)
-    : putPackage(token, course, place, { content: { kind }, title: TITLE });
+    : putPackage(token, course, place, {
+        content: untracked ? { kind, untracked } : { kind },
+        title: TITLE,
+      });
   const uploaded = added(state, course.id, kind, put.itemId);
   for (const id of put.itemIds ?? [put.itemId]) {
     putPlayed(token, id, uploaded);
@@ -242,6 +251,8 @@ function control(token: string, state: State, command: PackagesControl): void {
     state.warnings = command.warnings;
   } else if (command.op === 'pack') {
     state.groups = command.groups;
+  } else if (command.op === 'pages') {
+    state.pages = command.on;
   } else if (command.op === 'library') {
     state.library = command.on;
   } else if (command.op === 'replace') {
