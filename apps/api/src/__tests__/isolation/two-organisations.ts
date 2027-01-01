@@ -136,7 +136,8 @@ export async function serverWith(
     },
     lti: ltiOptions({
       fetch: () => Promise.reject(new Error('no network in this test')),
-      addonHosts: ['addon.example.test'],
+      // Also that of the tool in every organisation, which is an add-on: unlisted, it does nothing.
+      addonHosts: ['addon.example.test', 'tool.example.test'],
     }),
     mcp: testAccess(authenticate),
     media,
