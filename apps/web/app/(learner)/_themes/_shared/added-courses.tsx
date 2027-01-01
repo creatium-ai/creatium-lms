@@ -11,6 +11,12 @@ function focus(target: HTMLElement | null): void {
   target?.focus();
 }
 
+/** A last page removes Show more, leaving focus on the body unless the learner moved on. */
+function movedOn(root: HTMLElement | null): boolean {
+  const active = document.activeElement;
+  return active !== document.body && active !== root?.querySelector('[data-more-courses]');
+}
+
 /** Moves focus to the first course a new page added that is on screen, or itself when it is no link. */
 function useFocusAdded<T>(
   root: RefObject<HTMLElement | null>,
@@ -23,6 +29,9 @@ function useFocusAdded<T>(
       if (focusAfterEmptyLast && document.activeElement === document.body) {
         focus(root.current);
       }
+      return;
+    }
+    if (movedOn(root.current)) {
       return;
     }
     const added = new Set(items.slice(firstAdded).map(keyOf));

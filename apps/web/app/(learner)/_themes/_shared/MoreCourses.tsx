@@ -20,6 +20,7 @@ export function MoreCourses({ pages, more }: MoreCoursesProps): JSX.Element | nu
       {failed ? <p>More courses could not load.</p> : null}
       <button
         type="button"
+        data-more-courses=""
         className={ui.button}
         aria-busy={failed ? undefined : pages.status === 'loading'}
         onClick={(event) => more(event.currentTarget)}
