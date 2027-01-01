@@ -1,6 +1,7 @@
 'use client';
 
 import type { CommunityReply } from '@open-lms/contracts';
+import { Avatar } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
 import { LinkedText } from '../../_ui/LinkedText';
 import { textParts } from '../../_ui/text-parts';
@@ -55,21 +56,24 @@ export function Written({ item, ...rest }: WrittenProps): JSX.Element {
   const { author, at, edited, text } = item;
   return (
     <article className={styles.written}>
-      <header>
-        <p className={styles.facts}>
-          <strong>{nameOf(author)}</strong>
-          <LocalDate iso={at} short />
-          {edited ? <span>Edited</span> : null}
-        </p>
-        <WrittenMenu item={item} {...rest} onEdit={() => setEdits(true)} />
-      </header>
-      {edits ? (
-        <Edit item={item} onClose={() => setEdits(false)} />
-      ) : (
-        <p className={styles.text}>
-          <LinkedText parts={textParts(text)} />
-        </p>
-      )}
+      <Avatar name={nameOf(author)} />
+      <div className={styles.words}>
+        <header>
+          <p className={styles.facts}>
+            <strong>{nameOf(author)}</strong>
+            <LocalDate iso={at} short />
+            {edited ? <span>Edited</span> : null}
+          </p>
+          <WrittenMenu item={item} {...rest} onEdit={() => setEdits(true)} />
+        </header>
+        {edits ? (
+          <Edit item={item} onClose={() => setEdits(false)} />
+        ) : (
+          <p className={styles.text}>
+            <LinkedText parts={textParts(text)} />
+          </p>
+        )}
+      </div>
     </article>
   );
 }

@@ -28,6 +28,12 @@ export async function expectFine(page: Page, part = 'main'): Promise<void> {
   expect(found, 'names without the words on the control').toEqual([]);
 }
 
+/** While a page streams in there is a hidden copy beside it, so only what is in the page counts. */
+export async function expectEmpty(page: Page): Promise<void> {
+  await expect(page.getByRole('main').getByText('Nothing here yet')).toHaveCount(1);
+  await expect(page.getByRole('main').getByText('Nothing here yet')).toBeVisible();
+}
+
 /** An admin turns Community on for everybody in this test. */
 export async function turnOn(page: Page): Promise<void> {
   await page.goto('/admin/settings/community');

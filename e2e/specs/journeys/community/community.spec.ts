@@ -3,6 +3,7 @@ import { expect, test } from '../../../fixtures/test';
 import {
   button,
   COMMUNITY,
+  expectEmpty,
   expectFine,
   press,
   reply,
@@ -37,7 +38,7 @@ test('people ask and answer, and an admin removes what was reported', async ({
   await signInAs('learner');
   await page.goto('/learner');
   await page.getByRole('link', { name: 'Community' }).click();
-  await expect(page.getByText(/Nothing here yet/)).toBeVisible();
+  await expectEmpty(page);
   await expectFine(page);
   await write(page, QUESTION, 'I read https://example.test/shifts already.');
   const address = page.getByRole('link', { name: 'https://example.test/shifts' });
@@ -92,7 +93,7 @@ test('a course has a discussion, until an author turns it off', async ({ page, s
   await page.getByRole('link', { name: 'Back to Discussion' }).click();
   await expect(page.getByRole('link', { name: QUESTION })).toBeVisible();
   await page.goto(COMMUNITY);
-  await expect(page.getByText(/Nothing here yet/)).toBeVisible();
+  await expectEmpty(page);
 
   await signInAs('author');
   const courses = new CoursesPage(page);

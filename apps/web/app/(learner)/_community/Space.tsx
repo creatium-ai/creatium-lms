@@ -1,14 +1,15 @@
 'use client';
 
 import type { CommunityPostRow, CommunityPosts, CommunityReport } from '@open-lms/contracts';
-import { Button, SearchField } from '@open-lms/maker-ui';
+import { Avatar, Button, SearchField } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useState, type JSX } from 'react';
 import { coursePath as managedPath } from '../../admin/(shell)/courses/_course/model';
 import { ShellLink } from '../../admin/_ui/parts';
 import { LocalDate } from '../_courses/LocalDate';
-import { coursePath, LEARNER_HOME, postPath } from '../_ui/routes';
+import { coursePath, postPath } from '../_ui/routes';
 import styles from './community.module.css';
+import { Empty } from './Empty';
 import { NewPost } from './NewPost';
 import { Page } from './Page';
 import { type Asked, spacePath } from './place';
@@ -24,36 +25,32 @@ function Row({ post }: { post: CommunityPostRow }): JSX.Element {
   return (
     <li>
       <ShellLink className={styles.row} href={postPath(id)}>
-        <strong>{title}</strong>
-        <span className={styles.facts}>
-          <span>{nameOf(author)}</span>
-          <LocalDate iso={activeAt} short />
-          <span>{repliesText(replies)}</span>
-          {pinned ? <span>Pinned</span> : null}
-          {closed ? <span>Closed</span> : null}
+        <Avatar name={nameOf(author)} />
+        <span className={styles.words}>
+          <strong>{title}</strong>
+          <span className={styles.facts}>
+            <span>{nameOf(author)}</span>
+            <LocalDate iso={activeAt} short />
+            <span>{repliesText(replies)}</span>
+            {pinned ? <span>Pinned</span> : null}
+            {closed ? <span>Closed</span> : null}
+          </span>
         </span>
       </ShellLink>
     </li>
   );
 }
 
+/** The pinned ones first, in the same card. */
 const Rows = ({ posts }: { posts: readonly CommunityPostRow[] }): JSX.Element => (
-  <ul className={styles.rows}>
-    {posts.map((post) => (
-      <Row key={post.id} post={post} />
-    ))}
-  </ul>
+  <div className={styles.card}>
+    <ul className={styles.rows}>
+      {posts.map((post) => (
+        <Row key={post.id} post={post} />
+      ))}
+    </ul>
+  </div>
 );
-
-function Empty({ asked }: { asked: Asked }): JSX.Element {
-  return (
-    <p className={styles.soft} role="status">
-      {asked.search === undefined
-        ? 'Nothing here yet. Ask a question or share something useful.'
-        : 'No post has these words. Try fewer or other words.'}
-    </p>
-  );
-}
 
 /** Older posts are a page with an address of its own, so Back leads to where one was. */
 const Paging = ({ asked, next }: { asked: Asked; next: string | null }): JSX.Element | null =>
@@ -72,14 +69,26 @@ const Paging = ({ asked, next }: { asked: Asked; next: string | null }): JSX.Ele
     </nav>
   );
 
-/** Whoever runs a course may not be in it, so for them it is the page where they change it. */
+/** Community itself is in the menu. Whoever runs a course may not be in it, so for them it is the page where they change it. */
 function backOf({ course, moderates }: CommunityPosts) {
   if (course === undefined) {
-    return { href: LEARNER_HOME, label: 'Back to Home' };
+    return undefined;
   }
   const href = moderates ? managedPath(course.id) : coursePath(course.id);
   return { href, label: 'Back to the course' };
 }
+
+const Search = ({ text = '', onFind }: { text?: string; onFind: (text: string) => void }) => (
+  <SearchField
+    aria-label="Search posts"
+    placeholder="Search posts"
+    size="md"
+    defaultValue={text}
+    maxLength={LONGEST}
+    debounceMs={TYPING_MS}
+    onChange={onFind}
+  />
+);
 
 interface SpaceProps {
   asked: Asked;
@@ -96,28 +105,28 @@ export function Space({ asked, page, reports }: SpaceProps): JSX.Element {
   const { courseId } = asked;
   const find = (text: string) =>
     router.replace(spacePath({ courseId, search: text.trim() }), { scroll: false });
+  const posts = [...pinned, ...items];
+  const isSearch = asked.search !== undefined;
   const write = writes ? null : (
     <Button size="md" onClick={() => setWrites(true)}>
       {NEW}
     </Button>
   );
   return (
-    <Page title={course ? DISCUSSION : TITLE} back={backOf(page)} actions={write}>
-      {course ? <p className={styles.soft}>{course.title}</p> : null}
-      {writes ? <NewPost courseId={courseId} onClose={() => setWrites(false)} /> : null}
+    <Page
+      title={course ? DISCUSSION : TITLE}
+      note={course?.title}
+      back={backOf(page)}
+      actions={write}
+    >
+      {writes ? (
+        <div className={styles.card}>
+          <NewPost courseId={courseId} onClose={() => setWrites(false)} />
+        </div>
+      ) : null}
       <Reports reports={reports} />
-      <SearchField
-        aria-label="Search posts"
-        placeholder="Search posts"
-        size="md"
-        defaultValue={asked.search ?? ''}
-        maxLength={LONGEST}
-        debounceMs={TYPING_MS}
-        onChange={find}
-      />
-      {pinned.length > 0 ? <Rows posts={pinned} /> : null}
-      {items.length > 0 ? <Rows posts={items} /> : null}
-      {pinned.length + items.length === 0 ? <Empty asked={asked} /> : null}
+      {posts.length > 0 || isSearch ? <Search text={asked.search} onFind={find} /> : null}
+      {posts.length > 0 ? <Rows posts={posts} /> : <Empty isSearch={isSearch} />}
       <Paging asked={asked} next={nextCursor} />
     </Page>
   );

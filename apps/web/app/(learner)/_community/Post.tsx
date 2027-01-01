@@ -32,15 +32,17 @@ function Reply({ postId, hasMore }: { postId: string; hasMore: boolean }): JSX.E
       <p role="status" className={styles.soft}>
         {said}
       </p>
-      <WriteForm
-        writing={writing}
-        text={TEXT}
-        hasTitle={false}
-        button="Reply"
-        busy={busy}
-        error={error}
-        onSubmit={() => void submit()}
-      />
+      <div className={styles.card}>
+        <WriteForm
+          writing={writing}
+          text={TEXT}
+          hasTitle={false}
+          button="Reply"
+          busy={busy}
+          error={error}
+          onSubmit={() => void submit()}
+        />
+      </div>
     </>
   );
 }
@@ -75,16 +77,20 @@ export function Post(props: PostProps): JSX.Element {
   const label = `Back to ${course ? DISCUSSION : TITLE}`;
   return (
     <Page title={title} back={{ href: space, label }}>
-      <Written item={{ ...post, post: { title, pinned, closed } }} {...{ moderates, space }} />
-      <h2>{repliesText(replies)}</h2>
+      <div className={styles.card}>
+        <Written item={{ ...post, post: { title, pinned, closed } }} {...{ moderates, space }} />
+      </div>
+      <h2 className={styles.heading}>{repliesText(replies)}</h2>
       {items.length > 0 ? (
-        <ol className={styles.rows}>
-          {items.map((item) => (
-            <li key={item.id}>
-              <Written item={item} {...{ moderates, space }} />
-            </li>
-          ))}
-        </ol>
+        <div className={styles.card}>
+          <ol className={styles.rows}>
+            {items.map((item) => (
+              <li key={item.id}>
+                <Written item={item} {...{ moderates, space }} />
+              </li>
+            ))}
+          </ol>
+        </div>
       ) : null}
       <Paging {...props} />
       {closed ? (

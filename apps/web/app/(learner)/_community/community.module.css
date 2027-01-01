@@ -1,28 +1,84 @@
-/* Rows of text between thin lines, in the colors of the look around them. */
+/* White cards with rows of text in them, in the colors of the look around them. */
 .page {
+  min-width: 0;
   color: var(--ink);
+  overflow-wrap: anywhere;
 }
 
-.page h2 {
+.head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+
+.head > div {
+  min-width: 0;
+}
+
+.heading {
   font-size: 18px;
   line-height: 26px;
   font-weight: 500;
   color: var(--teal, var(--ink));
 }
 
-.rows > li {
-  border-top: 1px solid var(--line);
+.card {
+  min-width: 0;
+  padding: 4px 16px;
+  background: var(--glass-solid);
+  border: 1px solid var(--glass-edge);
+  border-radius: 16px;
 }
 
-.rows[class] {
-  gap: 0;
+.card > .heading {
+  padding-top: 12px;
+}
+
+.empty {
+  display: grid;
+}
+
+.rows > li {
+  position: relative;
+}
+
+/* The line starts where the words do, beside the picture of who wrote them. */
+.rows > li + li::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 48px;
+  height: 1px;
+  content: '';
+  background: var(--line);
+}
+
+.row,
+.written,
+.report {
+  display: flex;
+  gap: 12px;
+  padding-block: 14px;
+}
+
+.face {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+
+.words {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  min-width: 0;
 }
 
 .row {
-  display: grid;
-  gap: 4px;
-  min-height: 44px;
-  padding: 12px 4px;
   font-size: 16px;
   line-height: 24px;
 }
@@ -78,14 +134,8 @@
   justify-content: end;
 }
 
-.written {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-  padding-block: 12px;
-}
-
 .written header {
+  min-height: 36px;
   display: flex;
   gap: 8px;
   align-items: center;
@@ -103,6 +153,8 @@
 .text {
   font-size: 16px;
   line-height: 24px;
+  /* Longer lines are hard to read. */
+  max-width: 75ch;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -117,17 +169,15 @@
 .write {
   display: grid;
   gap: 12px;
-}
-
-.reports {
-  display: grid;
-  gap: 8px;
+  padding-block: 12px;
 }
 
 .report {
-  display: grid;
-  gap: 8px;
-  padding-block: 8px 12px;
+  flex-wrap: wrap;
+}
+
+.report .buttons {
+  flex: 1 0 100%;
 }
 
 /* A long text is cut here: the post itself shows all of it. */
@@ -136,6 +186,12 @@
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
+}
+
+/* On Room's dark glass a card is a lighter part of it. */
+:global([data-learner-theme='studio']) .card {
+  background: var(--row);
+  border-color: var(--line);
 }
 
 /* The three dots beside a text, light on Room's dark glass. */
@@ -160,7 +216,28 @@
   color: var(--ink);
 }
 
+@media (width >= 700px) {
+  .card {
+    padding-inline: 20px;
+  }
+
+  /* On the line of the report. */
+  .report {
+    flex-wrap: nowrap;
+  }
+
+  .report .buttons {
+    flex: none;
+    flex-wrap: nowrap;
+    align-items: start;
+  }
+}
+
 @media (hover: hover) {
+  .report .link {
+    min-height: 24px;
+  }
+
   .link:hover,
   .row:hover strong {
     text-decoration: underline;

@@ -80,10 +80,18 @@ describe('the list', () => {
   it('says what to do when it is empty, or when no post has the words', () => {
     const empty = list({ items: [] });
     showList(empty);
-    expect(screen.getByText(/Ask a question/)).toBeTruthy();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.getByText('Nothing here yet')).toBeTruthy();
     cleanup();
     showList(empty, [], { search: 'xyz' });
     expect(screen.getByText(/No post has these words/)).toBeTruthy();
+    expect(screen.getByRole('searchbox', { name: 'Search posts' })).toBeTruthy();
+  });
+
+  it('is a page of the menu, so it has no way back, and the initials of each writer', () => {
+    showList();
+    expect(screen.queryByRole('link', { name: /^Back/ })).toBeNull();
+    expect(screen.getByText('AR').getAttribute('aria-hidden')).toBe('true');
   });
 
   it('keeps the search in the address of the next page', () => {

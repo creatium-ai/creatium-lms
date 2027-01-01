@@ -8,8 +8,7 @@ import { Failed } from './Failed';
 import { useAsked } from './useAsked';
 
 const NAME = 'Community';
-const WHO =
-  'People ask questions, share what helps, and reply to each other. It is in the top menu.';
+const WHO = 'People can post and reply to each other.';
 const TURN_ON = {
   title: 'Turn on Community?',
   message:
