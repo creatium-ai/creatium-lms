@@ -10,7 +10,7 @@ import { PageBody, type PageBodyProps } from '../../_page/PageBody';
 import { useCalls } from './calls';
 import { Explanation } from './Explanation';
 import { FinishNotice } from './FinishNotice';
-import { useFinish } from './LinkPlayer';
+import { useFinish } from './use-finish';
 import { Under, useLessonFrame } from './look';
 import { NotOpen } from './NotOpen';
 import { Finish, FrameTitle, Sheet } from './PagePlayer.styles';
