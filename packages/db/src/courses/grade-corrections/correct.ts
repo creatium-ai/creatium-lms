@@ -7,7 +7,7 @@ import { type LearningEvent } from '../events.js';
 import { holdAttempt } from '../items/total.js';
 import {
   findLessonToCorrect,
-  type LessonOfPerson,
+  type ScoreOfPerson,
   type LessonToCorrect,
   type NotYet,
 } from './rows.js';
@@ -35,27 +35,29 @@ async function hold(tx: Transaction, { attemptId, enrolmentId }: LessonToCorrect
   await tx.execute(sql`select 1 from enrolments where id = ${enrolmentId} for no key update`);
 }
 
+type Held =
+  | (LessonToCorrect & { attemptId: string })
+  | { status: 'not_found' | 'changed_meanwhile' | NotYet };
+
 /** The score as it is once nobody else can change it, or why it cannot be corrected. */
-async function findHeld(tx: Transaction, of: LessonOfPerson) {
+async function findHeld(tx: Transaction, of: ScoreOfPerson): Promise<Held> {
   const early = await findLessonToCorrect(tx, of);
   if (!early) {
-    return { status: 'not_found' as const };
+    return { status: 'not_found' };
   }
   if (early.attemptId !== null) {
     await hold(tx, early);
   }
   const held = await findLessonToCorrect(tx, of);
   if (!held) {
-    return { status: 'not_found' as const };
+    return { status: 'not_found' };
   }
   const { attemptId, notYet } = held;
   if (notYet !== null || attemptId === null) {
-    return { status: notYet ?? ('not_started' as const) };
+    return { status: notYet ?? 'not_started' };
   }
   // They opened it, or began a renewal, between the two reads: nothing of this attempt is held.
-  return attemptId === early.attemptId
-    ? { ...held, attemptId }
-    : { status: 'changed_meanwhile' as const };
+  return attemptId === early.attemptId ? { ...held, attemptId } : { status: 'changed_meanwhile' };
 }
 
 /** What was asked for is there already: a retry, or nothing to take back. */
@@ -75,7 +77,7 @@ function isSaid({ corrections: [last] }: LessonToCorrect, by: string | null, ask
 export const correctGrade = (
   db: Database,
   actor: AuditActor,
-  { score, reason, seen, ...of }: LessonOfPerson & Correction,
+  { score, reason, seen, ...of }: ScoreOfPerson & Correction,
 ): Promise<CorrectionResult> =>
   db.transaction(async (tx) => {
     const { courseId, userId } = of;

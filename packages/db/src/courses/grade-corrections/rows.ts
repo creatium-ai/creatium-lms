@@ -10,7 +10,7 @@ import { countedInReports } from '../progress-counts.js';
 const { attempts, enrolments, gradeCorrections, handIns, users } = schema;
 
 /** One person's score in one lesson. The course's own id is the lesson of one without lessons. */
-export interface LessonOfPerson {
+export interface ScoreOfPerson {
   scope: UnitScope;
   courseId: string;
   userId: string;
@@ -87,7 +87,7 @@ const correctionsOf = (db: Database, organisationId: string, attemptId: string) 
  */
 export async function findLessonToCorrect(
   db: Database,
-  { scope, courseId, userId, lessonId }: LessonOfPerson,
+  { scope, courseId, userId, lessonId }: ScoreOfPerson,
 ): Promise<LessonToCorrect | undefined> {
   const course = await findGradedCourse(db, scope, courseId);
   const [enrolment] = await db

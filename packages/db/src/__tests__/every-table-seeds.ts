@@ -249,12 +249,12 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   // One file that an item of a course and one of the library share.
   const fileId = await seedLessonFile(db, org, { uploadedBy: lead });
   await seedItem(db, module, 2, { ...FILE_ITEM, fileId });
-  const itemId = await seedItem(db, module, 3, ASSIGNMENT_ITEM);
+  const taskId = await seedItem(db, module, 3, ASSIGNMENT_ITEM);
   const [dividedFor] = await db
     .insert(schema.enrolments)
     .values({ organisationId: org, userId: lead, courseId: divided.id })
     .returning();
-  await seedHandIn(db, { organisationId: org, enrolmentId: dividedFor.id, itemId });
+  await seedHandIn(db, { organisationId: org, enrolmentId: dividedFor.id, itemId: taskId });
   await db.insert(schema.libraryItems).values({ ...FILE_ITEM, organisationId: org, fileId });
   await seedAnsweredPoll(db, enrolment, pollOf({ withNames: true }));
   await db

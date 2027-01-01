@@ -5,7 +5,7 @@ import {
   type GradeFileOutcome,
   type GradeFileReason,
 } from '@open-lms/contracts';
-import { sameText, type LessonPlace, type PersonHere } from '@open-lms/db';
+import { sameText, type ScorePlace, type PersonHere } from '@open-lms/db';
 import { type GradeLine } from './lines.js';
 
 interface LessonName {
@@ -24,7 +24,7 @@ export interface Judged {
   reason?: GradeFileReason;
   otherLine?: number;
   /** What is saved. Left out for a line that is refused. */
-  correction?: { place: LessonPlace; score: number; reason: string };
+  correction?: { place: ScorePlace; score: number; reason: string };
 }
 
 /** What the lines are held against. */
@@ -34,7 +34,7 @@ export interface Known {
   lessons: readonly LessonName[];
   /** By the email in small letters. */
   people: ReadonlyMap<string, { person: PersonHere; enrolmentId: string }>;
-  placeOf: (enrolmentId: string, lessonId: string) => LessonPlace | undefined;
+  placeOf: (enrolmentId: string, lessonId: string) => ScorePlace | undefined;
 }
 
 /** As people write it: `85`, `85%`, and `85.0` from a spreadsheet. */
@@ -91,7 +91,7 @@ function askedOf({ typed }: GradeLine): { score: number; reason: string } | Grad
   return reason === null ? 'bad_reason' : { score, reason };
 }
 
-const placeIn = ({ enrolmentId, lesson }: Found, { placeOf }: Known): LessonPlace | undefined =>
+const placeIn = ({ enrolmentId, lesson }: Found, { placeOf }: Known): ScorePlace | undefined =>
   enrolmentId && lesson ? placeOf(enrolmentId, lesson.id) : undefined;
 
 /** One line by itself. The first thing that is wrong with it is enough to say. */

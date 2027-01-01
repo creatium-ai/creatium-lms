@@ -4,7 +4,7 @@ export * from './places.js';
 export {
   findLessonToCorrect,
   type CorrectionRow,
-  type LessonOfPerson,
+  type ScoreOfPerson,
   type LessonToCorrect,
   type NotYet,
 } from './rows.js';

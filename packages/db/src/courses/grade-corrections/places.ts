@@ -14,7 +14,7 @@ export interface PersonInBook {
 }
 
 /** Where one person is in one lesson they opened, as `findLessonToCorrect` says it of one. */
-export interface LessonPlace {
+export interface ScorePlace {
   enrolmentId: string;
   /** The course's own id for one without lessons. */
   lessonId: string;
@@ -52,8 +52,8 @@ export const placesOf = (
   db: Database,
   organisationId: string,
   enrolmentIds: readonly string[],
-): Promise<LessonPlace[]> =>
-  rowsOf<LessonPlace>(
+): Promise<ScorePlace[]> =>
+  rowsOf<ScorePlace>(
     db,
     sql`select distinct on (a.enrolment_id, coalesce(a.item_id, a.past_item_id))
           a.enrolment_id::text as "enrolmentId", a.id::text as "attemptId",
