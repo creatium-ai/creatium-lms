@@ -46,10 +46,10 @@ export const answerMyHandInFiles = (
   req: IncomingMessage,
   res: ServerResponse,
   url: URL,
-  session: Session | undefined,
+  session: Session | null,
 ): boolean =>
   answerHandInFiles(req, res, url, {
-    isTheirs: (attemptId) => session !== undefined && itemOf(session, attemptId) !== undefined,
+    isTheirs: (attemptId) => session !== null && itemOf(session, attemptId) !== undefined,
     mine,
     send: ({ status, body }) => {
       res.writeHead(status, { 'content-type': 'application/json' });

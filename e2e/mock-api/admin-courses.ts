@@ -947,7 +947,7 @@ function manyOf(call: Call, course: Course, { who }: BulkDueCheckBody): Enrolled
     return rows.filter(({ userId }) => who.people.includes(userId));
   }
   const query = new URLSearchParams(Object.entries(who));
-  const isAmong = amongAsked(call.token, query);
+  const isAmong = amongAsked(call.token, query, course.id);
   return isAmong === null
     ? failure('not_found')
     : standing(
