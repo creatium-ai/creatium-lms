@@ -27,7 +27,7 @@ export interface PersonEdit {
   directManagerId?: string | null;
   startDate?: string | null;
   /** What the page showed of them. */
-  was?: Omit<PersonEdit, 'displayName' | 'was'>;
+  was?: Omit<PersonEdit, 'displayName' | 'was'> & { displayName?: string | null };
 }
 
 export type PersonAction =
@@ -58,6 +58,7 @@ export type Reason =
   | 'email_fixed'
   /** Someone else changed it since the page showed it. */
   | 'email_moved'
+  | 'name_moved'
   | 'own_moved'
   /** Somebody has the same, in a field where no two people can. */
   | 'own_taken'

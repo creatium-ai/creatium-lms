@@ -58,7 +58,7 @@ export const partsOf = (person: Person, fields: readonly OwnField[]): Part<Value
   ...fields.map(ownPart),
 ];
 
-/** The change as the API takes it. Of the name it does not ask what was seen. */
+/** Only send the values seen for the fields being changed. */
 export function editOf(
   { was, ...change }: Change<Values>,
   fields: readonly OwnField[],
@@ -67,6 +67,7 @@ export function editOf(
   const from = (values: Partial<Values>) =>
     own.map(({ id, kind }) => ({ id, value: valueOf(kind, values[ownKey(id)] ?? '') }));
   const seen = {
+    ...(was.displayName === undefined ? {} : { displayName: was.displayName || null }),
     ...(was.email === undefined ? {} : { email: was.email }),
     ...workEdit(was),
     ...(own.length > 0 ? { ownFields: from(was) } : {}),
