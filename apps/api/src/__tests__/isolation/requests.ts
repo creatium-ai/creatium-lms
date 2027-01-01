@@ -51,6 +51,16 @@ const notifications = '/admin/notifications';
 const noticeGroups = notifications + '/groups';
 const savedNotice = (a: Things) => noticeGroups + '/' + a.noticeGroup;
 const notice = { title: 'Notice', message: 'Hello' };
+const savedReports = '/saved-reports';
+const REPORT = {
+  name: 'Overdue',
+  status: 'late',
+  unitId: null,
+  groupId: null,
+  courseId: null,
+  fields: ['name', 'course'],
+  shared: false,
+};
 const policies = '/company-policies';
 const POLICY = {
   title: 'Travel',
@@ -220,6 +230,19 @@ const requests: Record<string, With | With[]> = {
     () => ({ name: 'Updated title', expectedName: 'Real job' }),
   ),
   'DELETE /job-roles/:id': at((a) => `/job-roles/${a.jobRole}`),
+  'GET /saved-reports': at(() => savedReports),
+  'POST /me/saved-reports': at(
+    () => `/me${savedReports}`,
+    () => ({ ...REPORT, key: LAUNCH }),
+  ),
+  'GET /saved-reports/:id': at((a) => `${savedReports}/${a.savedReport}`),
+  'PUT /me/saved-reports/:id': at(
+    (a) => `/me${savedReports}/${a.savedReport}`,
+    () => ({ ...REPORT, revision: 0 }),
+  ),
+  'DELETE /me/saved-reports/:id': at((a) => `/me${savedReports}/${a.savedReport}?revision=0`),
+  'GET /saved-reports/:id/rows': at((a) => `${savedReports}/${a.savedReport}/rows`),
+  'GET /saved-reports/:id/export': at((a) => `${savedReports}/${a.savedReport}/export`),
   'GET /company-policies': at(() => policies),
   'POST /company-policies': at(
     () => policies,

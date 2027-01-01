@@ -66,6 +66,13 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
     moves: columns('user_id policy_id version organisation_id accepted_at'),
   },
   {
+    table: schema.savedReports,
+    moves: columns(
+      `id organisation_id owner_id name status unit_id group_id course_id fields shared revision
+       created_at updated_at`,
+    ),
+  },
+  {
     table: schema.learnerActivity,
     moves: columns('user_id organisation_id last_active_at'),
   },

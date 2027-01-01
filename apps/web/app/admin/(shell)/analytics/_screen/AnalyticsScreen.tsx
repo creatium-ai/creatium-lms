@@ -4,7 +4,8 @@ import { Notice, PageHeader } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
 import { useListNavigation } from '../../../_list/navigation';
 import { useCleanAddress } from '../../../_list/paging';
-import { Fact, PageStack } from '../../../_ui/parts';
+import { ActionLink, Fact, PageStack } from '../../../_ui/parts';
+import { REPORTS, REPORTS_PATH } from '../reports/_copy';
 import { analyticsHref } from './address';
 import { Controls } from './Controls';
 import * as C from './copy';
@@ -90,7 +91,11 @@ export function AnalyticsScreen({
   }
   return (
     <PageStack>
-      <PageHeader title={C.TITLE} description={intro} />
+      <PageHeader
+        title={C.TITLE}
+        description={intro}
+        actions={<ActionLink href={REPORTS_PATH}>{REPORTS}</ActionLink>}
+      />
       {nothing ? null : (
         <Controls {...{ state, everyone }} team={chosen.team} teams={chosen.hasTeams} go={nav.go} />
       )}

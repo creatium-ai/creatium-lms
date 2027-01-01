@@ -23,6 +23,7 @@ import { registerPageDraft } from './routes/page-draft.js';
 import { startMail } from './mail/start.js';
 import { registerJobRoutes } from './routes/jobs.js';
 import { registerMailRoutes } from './routes/mail.js';
+import { registerSavedReportRoutes } from './routes/saved-reports.js';
 import { registerCompanyPolicyRoutes } from './routes/company-policies.js';
 import { registerMyCompanyPolicyRoutes } from './routes/my-company-policies.js';
 import { registerNotificationRoutes } from './routes/notifications.js';
@@ -111,6 +112,7 @@ function registerDataRoutes(
   registerNotificationRoutes(api, db, options.pushEnabled);
   registerCompanyPolicyRoutes(api, db);
   registerMyCompanyPolicyRoutes(api, db);
+  registerSavedReportRoutes(api, db);
 }
 
 /** The launch routes exist only on an install that holds a launch key. */

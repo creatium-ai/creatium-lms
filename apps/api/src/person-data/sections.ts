@@ -1,11 +1,5 @@
-/** A column of the page: the name in the row, and the words above it. */
-type Column = readonly [name: string, words: string];
-
-export interface Section {
-  title: string;
-  /** What the page shows. A section without any says how many there are, and where. */
-  columns: readonly Column[];
-}
+import { REPORT_SECTIONS } from './report-sections.js';
+import { type Column, type Section } from './section.js';
 
 const SINCE: Column = ['created_at', 'Since'];
 const HOW: Column = ['source', 'How'];
@@ -166,6 +160,7 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['accepted_at', 'Accepted'],
     ],
   },
+  ...REPORT_SECTIONS,
   notification_groups: { title: 'Notification groups', columns: [['group', 'Group'], SINCE] },
   notification_people: { title: 'Chosen for notifications', columns: [['created_at', 'Chosen']] },
   devices: {

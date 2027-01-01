@@ -11,6 +11,7 @@ import { MODULE_COUNTS, moduleLines } from './module-details';
 import { OWN_FIELD_PARTS } from './own-field-parts';
 import { PACKAGE_DETAILS } from './package-details';
 import { POLICY_DETAILS, POLICY_FIELDS } from './policy-details';
+import { REPORT_FIELDS } from './report-details';
 import { TOOL_FIELDS } from './tool-fields';
 import { TOOL_GROUP_DETAILS } from './tool-group-details';
 import { UNIT_FIELDS } from './unit-fields';
@@ -67,6 +68,7 @@ const FIELDS_OF: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   organisation: ORGANISATION_FIELDS,
   own_field: OWN_FIELD_PARTS,
   company_policy: POLICY_FIELDS,
+  saved_report: REPORT_FIELDS,
   ai_provider: { endpoint: 'address' },
 };
 const LEARNER_FIELDS: Readonly<Record<string, string>> = {

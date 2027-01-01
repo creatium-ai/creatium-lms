@@ -269,6 +269,7 @@ describe('loading', () => {
       company_policies: 0,
       company_policy_versions: 0,
       company_policy_acceptances: 0,
+      saved_reports: 0,
       notifications: 0,
       notification_group_members: 0,
       notification_groups: 0,

@@ -59,6 +59,7 @@ const RECORDED = new Set([
   'GET /progress/courses/:courseId/learners/export',
   'GET /progress/courses/:courseId/gradebook/export',
   'GET /company-policies/:id/people/export',
+  'GET /saved-reports/:id/export',
   'GET /people/:id/data-export',
   'GET /me/data-export',
   'GET /progress/learners/export',

@@ -31,6 +31,7 @@ import { answerMyLms, enterOpenLms, isMyLmsPath, personIn } from './my-lms.ts';
 import { answerMySignIn } from './my-sign-in.ts';
 import { answerLearner } from './learner-routes.ts';
 import { answerPaths, isPathsPath } from './learning-paths.ts';
+import { answerSavedReports, isSavedReportsPath } from './saved-reports.ts';
 import { answerCompanyPolicies, isCompanyPoliciesPath } from './company-policies.ts';
 import { answerNotifications, isNotificationsPath } from './notifications.ts';
 import { answerOrgTree, isOrgTreePath } from './org-tree.ts';
@@ -139,6 +140,7 @@ const AREAS: readonly Area[] = [
   { holds: isPackagesPath, answer: answerPackages },
   { holds: isLessonFilesPath, answer: answerLessonFiles },
   { holds: isAuditPath, answer: answerAudit },
+  { holds: isSavedReportsPath, answer: answerSavedReports },
   { holds: isCompanyPoliciesPath, answer: answerCompanyPolicies },
   { holds: isNotificationsPath, answer: answerNotifications },
   { holds: isCourseFilePath, answer: answerCourseFile },
