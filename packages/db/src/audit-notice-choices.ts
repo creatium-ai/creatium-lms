@@ -3,7 +3,7 @@ import { NOTICE_CHANNELS, NOTICES } from './schema/muted-notices.js';
 
 const ON_OFF = ['on', 'off'] as const;
 
-interface NoticeChoiceDetails {
+export interface NoticeChoiceDetails {
   notice: (typeof NOTICES)[number];
   channel: (typeof NOTICE_CHANNELS)[number];
   choice: (typeof ON_OFF)[number];
