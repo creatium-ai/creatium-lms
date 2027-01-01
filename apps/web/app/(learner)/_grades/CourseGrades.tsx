@@ -10,10 +10,10 @@ import { TEAL } from '../_course/tones';
 const FROM_TABLET = '@media (width >= 700px)';
 const EDGE = '1px solid var(--line)';
 
-/** Glass of the theme, as its other cards. */
+/** Glass of the theme, as its other cards, and as wide as the course it stands under. */
 export const Root = styled('section')({
   boxSizing: 'border-box',
-  width: 'min(100%, 1200px)',
+  width: 'min(100%, var(--course-width, 1200px))',
   minWidth: 0,
   marginTop: 28,
   padding: 18,

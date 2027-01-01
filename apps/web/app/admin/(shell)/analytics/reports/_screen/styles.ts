@@ -23,6 +23,14 @@ export const Line = styled('span')({ display: 'block' });
 /** One choice, no wider than its words need. */
 export const Narrow = styled('div')({ width: '100%', maxWidth: 320 });
 
+/** What to know about the choice over it, with the way to change that. */
+export const Fewer = styled('div')(({ theme }) => ({
+  display: 'grid',
+  justifyItems: 'start',
+  gap: theme.maker.space.xs,
+  marginTop: theme.maker.space.sm,
+}));
+
 export const Wrong = styled('p')(({ theme }) => ({
   ...theme.typography.bodySm,
   margin: 0,

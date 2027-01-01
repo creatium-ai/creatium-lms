@@ -84,7 +84,7 @@ for (const { look, theme } of LOOKS) {
     const learner = new LearnerPage(page);
     await pickTheme(request, await signInAs('it-admin'), theme);
     await giveWiki(request, await signInAs('modules-learner'), { courseId, doc: docOf(NOW) });
-    await learner.openCourse(courseId);
+    await learner.openFinishedCourse(courseId);
     const link = learner.main.getByRole('link', { name: 'Read the course wiki' });
     await expect(link).toBeVisible();
     await takePicture(page, `wiki-4-link-${look}`, link);

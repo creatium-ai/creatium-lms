@@ -141,6 +141,16 @@ describe('a report', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/up to 10 reports by email/);
   });
 
+  it('offers to widen emails that cover fewer people than the page', async () => {
+    open({ emailEvery: 'week' });
+    expect(screen.queryByRole('button', { name: 'Include everyone' })).toBeNull();
+    cleanup();
+    open({ emailEvery: 'week', emailsFewer: true });
+    expect(screen.getByText('These emails cover fewer people than you see here.')).toBeTruthy();
+    await press('Include everyone');
+    expect(email).toHaveBeenCalledWith(ID, 'week');
+  });
+
   it('is deleted after one question', async () => {
     open();
     await press('Delete');

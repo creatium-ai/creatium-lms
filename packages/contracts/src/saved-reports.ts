@@ -151,6 +151,8 @@ export const SavedReport = SavedReportSummary.extend({
    * auditor, and by an API from before there were any.
    */
   emailEvery: ReportEvery.nullable().optional(),
+  /** The emails cover fewer people than this sign-in shows. Asking for them again widens them. */
+  emailsFewer: z.literal(true).optional(),
 });
 export type SavedReport = z.infer<typeof SavedReport>;
 

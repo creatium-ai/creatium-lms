@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { expectWhiteReads } from '../../../helpers/contrast';
@@ -29,7 +30,7 @@ for (const theme of ['atlas', 'paper', 'studio'] as const) {
     const learner = new LearnerPage(page);
     await pickTheme(request, await signInAs('it-admin'), theme);
     await giveWiki(request, await signInAs('modules-learner'), { courseId, doc });
-    await learner.openCourse(courseId);
+    await learner.openFinishedCourse(courseId);
     await learner.main.getByRole('link', { name: 'Read the course wiki' }).click();
 
     await expect(learner.main.getByRole('heading', { level: 1 })).toHaveText('Course wiki');
@@ -49,7 +50,7 @@ for (const theme of ['atlas', 'paper', 'studio'] as const) {
   });
 }
 
-test('the card under a course in Room is dark enough for its white words', async ({
+test('the card under a course in Room is as wide as the course, and dark enough to read', async ({
   page,
   signInAs,
   request,
@@ -57,8 +58,16 @@ test('the card under a course in Room is dark enough for its white words', async
   const learner = new LearnerPage(page);
   await pickTheme(request, await signInAs('it-admin'), 'studio');
   await giveWiki(request, await signInAs('modules-learner'), { courseId, doc });
-  await learner.openCourse(courseId);
-  await expectWhiteReads(learner.main.getByRole('region', { name: 'Course wiki' }));
+  await learner.openFinishedCourse(courseId);
+  const card = learner.main.getByRole('region', { name: 'Course wiki' });
+  const course = learner.main.locator('div:has(> header h1)');
+  const edgesOf = async (part: Locator) => {
+    const box = await part.boundingBox();
+    return box && { left: Math.round(box.x), right: Math.round(box.x + box.width) };
+  };
+  await expect(course).toBeVisible();
+  expect(await edgesOf(card)).toEqual(await edgesOf(course));
+  await expectWhiteReads(card);
 });
 
 test('a course without a wiki says nothing about one', async ({ page, signInAs }) => {

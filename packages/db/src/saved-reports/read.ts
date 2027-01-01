@@ -28,6 +28,7 @@ const COLUMNS = {
   groupName: groups.name,
   courseTitle: courses.title,
   emailEvery: reportSchedules.every,
+  emailCodeRoles: reportSchedules.codeRoles,
 };
 
 const courseSeen = (scope: UnitScope): SQL | undefined =>

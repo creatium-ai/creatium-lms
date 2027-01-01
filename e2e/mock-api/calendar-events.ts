@@ -6,17 +6,15 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   ChangeCalendarEventBody,
   NewCalendarEventBody,
-  type CalendarAudience,
   type CalendarEvent,
   type MyCalendarEntry,
 } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import { keyOf } from './brand.ts';
 import { answerCalendarImport, isCalendarImport } from './calendar-import.ts';
+import { audienceOf, type Kept } from './calendar-kept.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 import { sessionFor } from './sessions.ts';
-
-export type Kept = CalendarEvent & { sent: string };
 
 const EVENTS = '/calendar-events';
 const MINE = '/me/calendar';
@@ -31,20 +29,6 @@ function listOf(token: string): Kept[] {
   const list = lists.get(key) ?? [];
   lists.set(key, list);
   return list;
-}
-
-const named = (id: string) => ({ id, name: 'Chosen here' });
-export function audienceOf(audience: CalendarAudience): CalendarEvent['audience'] {
-  if (audience.kind === 'everyone') {
-    return audience;
-  }
-  return audience.kind === 'course'
-    ? { kind: audience.kind, course: named(audience.courseId) }
-    : {
-        kind: audience.kind,
-        groups: audience.groupIds.map(named),
-        units: audience.unitIds.map(named),
-      };
 }
 
 function create(list: Kept[], forAll: boolean, body: unknown): Answer {
@@ -102,7 +86,7 @@ async function answerPlanner(req: IncomingMessage, token: string, url: URL): Pro
       : ok({
           items: mine
             .filter((event) => isOver(event) === past)
-            .toSorted(byStart)
+            .sort(byStart)
             .map(shown),
         });
   }

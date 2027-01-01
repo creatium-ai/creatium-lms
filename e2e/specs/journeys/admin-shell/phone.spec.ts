@@ -26,7 +26,7 @@ test.describe('the admin shell on a phone', () => {
       await shell.openMenuButton.tap();
       await expect(shell.drawer).toBeVisible();
       await expect(shell.menuLink('Home')).toBeFocused();
-      await expect(shell.menu.getByRole('link')).toHaveCount(9);
+      await expect(shell.menu.getByRole('link')).toHaveCount(10);
       await expectNoA11yViolations(page);
     });
 

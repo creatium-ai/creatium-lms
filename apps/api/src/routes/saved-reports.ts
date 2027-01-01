@@ -30,7 +30,13 @@ import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { refusalOf, reportOr, toReport, toSummary } from '../saved-reports/answer.js';
 import { reportPlaceOf } from '../saved-reports/cursor.js';
-import { givesCodeRoles, mayKeepReports, readerFrom, readerHere } from '../saved-reports/reader.js';
+import {
+  emailsFewer,
+  givesCodeRoles,
+  mayKeepReports,
+  readerFrom,
+  readerHere,
+} from '../saved-reports/reader.js';
 import { reportFile, reportPage } from '../saved-reports/rows.js';
 
 const REPORTS = '/saved-reports';
@@ -88,8 +94,13 @@ function registerReport(api: Api, db: () => Database): void {
     access,
     params: SavedReportParams,
     response: SavedReport,
-    handler: async ({ principal, scope, params }) =>
-      toReport(await found(db(), { principal, scope }, params.id), mayKeepReports(principal)),
+    handler: async ({ principal, scope, params }) => {
+      const report = await found(db(), { principal, scope }, params.id);
+      return {
+        ...toReport(report, mayKeepReports(principal)),
+        ...(emailsFewer(principal, report) && { emailsFewer: true as const }),
+      };
+    },
   });
 
   /** Only who made it. */

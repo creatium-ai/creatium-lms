@@ -38,6 +38,8 @@ export interface SavedReportRow extends ReportSettings {
   courseTitle: string | null;
   /** How often the reader gets it by email. Null: not at all. */
   emailEvery: ReportEvery | null;
+  /** Whether those emails count the roles that need a one-time code. Null without emails. */
+  emailCodeRoles: boolean | null;
 }
 
 /**

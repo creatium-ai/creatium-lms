@@ -1,5 +1,5 @@
 import { ReportEvery, type SavedReport } from '@open-lms/contracts';
-import { Select } from '@open-lms/maker-ui';
+import { Button, Select } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { useChanges, type Changes } from '../../../settings/sign-in/_screen/useChanges';
 import { emailReportAction, type EmailResult } from '../_actions';
@@ -50,6 +50,19 @@ export function EmailChoice({ report, changes, choose }: EmailChoiceProps): JSX.
         disabled={changes.pending}
         onChange={choose}
       />
+      {report.emailsFewer && report.emailEvery ? (
+        <S.Fewer>
+          <S.Soft>{EMAIL.fewer}</S.Soft>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={changes.pending}
+            onClick={() => choose(report.emailEvery ?? NEVER)}
+          >
+            {EMAIL.widen}
+          </Button>
+        </S.Fewer>
+      ) : null}
     </S.Narrow>
   );
 }

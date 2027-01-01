@@ -85,8 +85,10 @@ describe('asking for a report by email', () => {
     const [before] = await schedules();
     expect(before.codeRoles).toBe(false);
     const again = { id, every: 'week', limit: LIMIT, codeRoles: true } as const;
-    expect(await emailSavedReport(t.db, reader, readerOf, again)).toMatchObject({ ok: true });
-    expect(await emailSavedReport(t.db, reader, readerOf, again)).toMatchObject({ ok: true });
+    for (const _ of [1, 2]) {
+      const answer = await emailSavedReport(t.db, reader, readerOf, again);
+      expect(answer).toMatchObject({ ok: true, report: { emailCodeRoles: true } });
+    }
     expect(await schedules()).toEqual([{ ...before, codeRoles: true }]);
     const said = (await auditAbout(t.db, id)).slice(1);
     expect(said.map(({ details }) => details)).toEqual([{ every: 'week' }, { every: 'week' }]);

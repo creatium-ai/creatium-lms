@@ -1,5 +1,5 @@
 import type { CheckedCourseFile } from '@open-lms/contracts';
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aCourse, COURSE_ID } from '../../../../../../test/courses';
 import { renderInTheme } from '../../../../../../test/render';
@@ -69,9 +69,12 @@ const makeIt = () =>
   });
 /** Chooses a file, and makes the draft when it is a good one. */
 async function choose(container: HTMLElement, file = FILE): Promise<void> {
-  const before = vi.mocked(checkCourseFile).mock.calls.length;
   await look(container, file);
-  if (vi.mocked(checkCourseFile).mock.calls.length > before) {
+  // Two files of one name are compared byte by byte, which takes longer than the change itself.
+  const next = await waitFor(() =>
+    screen.getByRole('button', { name: /^(Make a draft|Choose a file)$/ }),
+  );
+  if (next.textContent === 'Make a draft') {
     await makeIt();
   }
 }

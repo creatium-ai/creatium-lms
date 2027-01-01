@@ -5,7 +5,7 @@ import { EDGE_SIZES, SIZES } from '../../helpers/sizes';
 import { expectTouchTarget } from '../../helpers/targets';
 import { AdminShellPage, HOME_HEADING } from '../../pages/admin-shell-page';
 
-const PLACES = 9;
+const PLACES = 10;
 // A list that scrolls stops on a whole pixel, which can leave a fraction of one hidden.
 const WHOLE = 0.98;
 
