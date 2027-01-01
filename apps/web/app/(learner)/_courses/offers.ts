@@ -1,5 +1,8 @@
+import type { CourseCatalog } from '@open-lms/contracts';
 import { coursePath } from '../_ui/routes';
 import type { CourseRow } from './course-row';
+import { coverOf } from './cover';
+import type { ListPage } from './use-list-pages';
 
 /** A course the company offers and the person is not enrolled in. */
 export interface CourseOffer {
@@ -8,6 +11,15 @@ export interface CourseOffer {
   /** The address of its picture. */
   cover: string;
 }
+
+export type OfferList = ListPage<CourseOffer>;
+
+export const NO_OFFERS: OfferList = { items: [], nextCursor: null };
+
+export const offersOf = ({ items, nextCursor }: CourseCatalog): OfferList => ({
+  items: items.map((course) => ({ id: course.id, title: course.title, cover: coverOf(course) })),
+  nextCursor,
+});
 
 /** A row carries an existing enrollment. A refusal means the account needs attention. */
 export type EnrollAnswer = CourseRow | 'enrolled' | 'unavailable' | 'failed' | 'refused';

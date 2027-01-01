@@ -20,9 +20,11 @@ interface LessonRequest extends Among {
   status?: LearnerStatus;
 }
 
-// What people did, and the lessons marked as completed by hand for them. Someone with both counts once.
+// What people did, and the lessons marked as completed by hand for them. Someone with both counts
+// once. What was reached before a renewal still counts.
 const REACHED = sql`(
-  select enrolment_id, item_id, completed_at is not null as is_done from attempts
+  select enrolment_id, coalesce(item_id, past_item_id) as item_id,
+    completed_at is not null as is_done from attempts
   union all
   select enrolment_id, item_id, true from lesson_marks) reached`;
 const REACHED_ITEM = sql<string | null>`reached.item_id`;

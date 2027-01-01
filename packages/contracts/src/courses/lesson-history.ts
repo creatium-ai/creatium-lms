@@ -14,6 +14,11 @@ const Lesson = z.object({
   }).nullable(),
   /** Null, or missing from an older API, when nobody marked it as completed by hand. */
   mark: LessonMark.nullable().optional(),
+  /**
+   * All of this is from before they renewed their certificate. The lesson is to do again: it can be
+   * marked, and that mark can no longer be undone.
+   */
+  earlier: z.literal(true).optional(),
 });
 
 export const LessonHistory = z.object({ items: z.array(Lesson).max(MAX_COURSE_ITEMS) });

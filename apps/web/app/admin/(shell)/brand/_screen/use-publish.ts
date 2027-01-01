@@ -1,36 +1,62 @@
 import { useRef, useState } from 'react';
 import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
-import { sendAll, type OnSaved, type Part } from './brand-parts';
+import type { Part } from './brand-parts';
+import type { BrandFailure } from './change';
 import { COPY, messageOf } from './copy';
 import type { Message } from './Outcome';
+import { sendAll, type OnSaved } from './send-parts';
+import { inTurn, type Turn } from './turn';
 import type { PartOf } from './unpublished';
 import type { Say as SetMessage, usePictures } from './use-pictures';
 
 type ReadFiles = ReturnType<typeof usePictures>['pendingReads'];
 interface Options {
   setMessage: SetMessage;
+  /** That no answer came, until a later one says what is live. */
+  unsure: [Message, SetMessage];
+  turn: Turn;
   partsNow: () => readonly Part[];
   onSaved: OnSaved;
   onIconChanged?: () => void;
+  /** Lets what saves itself go first. */
+  onStart?: () => void;
   beforeSend: ((parts: readonly Part[]) => Promise<boolean> | undefined) | undefined;
 }
 
-/** Publishes a snapshot and preserves later edits. Font uploads cannot confirm what is live. */
-export function usePublish({ setMessage, partsNow, onSaved, beforeSend, onIconChanged }: Options) {
+/** Says why it did not work. */
+function useFailure({ setMessage, unsure: [, setUnsure], onIconChanged }: Options) {
   const leaveStale = useFreshAfterLeaving();
+  return (failure: BrandFailure, someSaved: boolean): void => {
+    if (failure.kind === 'icon_changed') {
+      onIconChanged?.();
+    }
+    const failed = messageOf(failure, someSaved);
+    setMessage(failed);
+    if (failed.unsure) {
+      setUnsure(failed);
+      leaveStale();
+    }
+  };
+}
+
+/** Publishes a snapshot and preserves later edits. Font uploads cannot confirm what is live. */
+export function usePublish(options: Options) {
+  const { setMessage, turn, partsNow, onSaved, beforeSend } = options;
+  const [unsure, setUnsure] = options.unsure;
+  const fail = useFailure(options);
   const [onWay, setOnWay] = useState<readonly PartOf[]>([]);
-  const [unsure, setUnsure] = useState<Message>(null);
   const send = async (parts: readonly Part[]): Promise<boolean> => {
     setOnWay(parts.map(({ of }) => of));
     let someSaved = false;
-    const result = await sendAll(parts, (part, brand, sent) => {
+    const saved: OnSaved = (part, brand, sent) => {
       someSaved = true;
       if (part.of !== 'font') {
         setUnsure(null);
       }
       setOnWay((before) => before.filter((of) => of !== part.of));
       onSaved(part, brand, sent);
-    });
+    };
+    const result = await inTurn(turn, () => sendAll(parts, saved));
     if (result?.kind === 'done') {
       if (unsure && parts.every(({ of }) => of === 'font')) {
         return false;
@@ -39,21 +65,16 @@ export function usePublish({ setMessage, partsNow, onSaved, beforeSend, onIconCh
       return partsNow().length === 0;
     }
     if (result) {
-      if (result.kind === 'icon_changed') {
-        onIconChanged?.();
-      }
-      const failed = messageOf(result, someSaved);
-      setMessage(failed);
-      if (failed.unsure) {
-        setUnsure(failed);
-        leaveStale();
-      }
+      fail(result, someSaved);
     }
     return result === null;
   };
-  const start = () => setMessage(null);
+  const start = () => {
+    setMessage(null);
+    options.onStart?.();
+  };
   const finish = () => setOnWay([]);
-  return { onWay, unsure, ...useSubmission(partsNow, send, beforeSend, start, finish) };
+  return { onWay, ...useSubmission(partsNow, send, beforeSend, start, finish) };
 }
 
 function useSubmission(

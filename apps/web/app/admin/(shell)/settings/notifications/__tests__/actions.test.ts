@@ -4,7 +4,7 @@ import { callApi } from '../../../../../_api/call';
 import { cancelAction, listAction, sendAction } from '../actions';
 import { remindAction } from '../audience-actions';
 import { blank, prepare, schedule, course } from '../draft';
-import { path } from '../copy';
+import { momentOf, path } from '../copy';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../../../_api/call', () => ({ callApi: vi.fn() }));
@@ -27,7 +27,7 @@ it('uses the local wall clock and separates course recipients from the linked co
   const sendAt = new Date(2026, 11, 31, 14, 30).toISOString();
   const values = { ...blank, title, message, later: true, local, course: selected };
   expect(prepare({ ...values, kind: course })).toEqual({
-    question: 'Schedule for people on Fire safety?',
+    question: `Schedule for people on Fire safety: ${momentOf(sendAt)}?`,
     body: { title, message, audience: { kind: course, id }, sendAt },
   });
   expect(prepare({ ...values, later: false })).toMatchObject({ body: draft });

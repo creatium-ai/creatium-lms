@@ -51,7 +51,10 @@ export async function sweepPackages(db: Database, store: ObjectStore, log: Log) 
         storagePrefix,
         error: reasonOf(err),
       });
-      await postponePackageLeftover(db, storagePrefix);
+      // Postponing only changes the queue order. The row is still there for another round.
+      await postponePackageLeftover(db, storagePrefix).catch(() => {
+        log({ level: 'error', msg: 'package cleanup not postponed' });
+      });
     }
   }
   if (removed > 0) {

@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { schema } from '@open-lms/db';
-import { LINK_CONTENT, seedCourse } from '@open-lms/db/testing';
+import { LINK_CONTENT, seedCompanyPolicy, seedCourse } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../world.js';
 import { ALIKE, at, each, idOf, idsOf, KEPT, nameOf, skillNameOf, uniqueNameOf } from './alike.js';
 import { enrol, giveCourse, givePaths, seedCourses, seedPaths } from './course-rows.js';
@@ -36,6 +36,8 @@ export interface ListedCompany {
   removedItemsCourse: string;
   /** Asked after that course. Everybody wrote something. */
   question: string;
+  /** Published, and accepted by every second person. */
+  policy: string;
   path: string;
   group: string;
   unit: string;
@@ -137,6 +139,19 @@ async function seedSurvey(db: Db, company: ListedCompany, people: string[]) {
   await db.insert(s.surveyAnswers).values(rows);
 }
 
+async function seedAnnouncements(db: Db, { organisationId, course: courseId }: ListedCompany) {
+  await db.insert(s.courseAnnouncements).values(
+    each((i) => ({
+      id: crypto.randomUUID(),
+      organisationId,
+      courseId,
+      title: nameOf(i).slice(0, 80),
+      text: 'A new lesson is here',
+      createdAt: at(i),
+    })),
+  );
+}
+
 async function seedUnitPeople(db: Db, { organisationId, unit }: ListedCompany, people: string[]) {
   const places = people.map((userId) => ({ organisationId, orgUnitId: unit, userId }));
   await db.insert(s.orgUnitMembers).values(places);
@@ -193,8 +208,17 @@ export async function openListedCompany(): Promise<ListedCompany> {
   const job = await seedJobTitlesAndSkills(db, organisationId, [learner.id, ...people]);
   const { items, events } = await seedLibraryAndLog(db, organisationId);
   const rows = { people, groups, courses, deleted, enrolled, paths, items, events };
+  const acceptedBy = people.filter((_, i) => i % 2 === 0);
+  const policy = await seedCompanyPolicy(db, organisationId, { acceptedBy });
   const question = crypto.randomUUID();
-  const about = { course: courses[KEPT], path: paths[KEPT], group: groups[KEPT], unit, question };
+  const about = {
+    course: courses[KEPT],
+    path: paths[KEPT],
+    group: groups[KEPT],
+    unit,
+    question,
+    policy,
+  };
   const company = {
     world,
     organisationId,
@@ -206,6 +230,7 @@ export async function openListedCompany(): Promise<ListedCompany> {
     ...about,
   };
   await seedSurvey(db, company, people);
+  await seedAnnouncements(db, company);
   await seedNotifications(db, company);
   await seedUnitPeople(db, company, people);
   await givePaths(db, company, paths, groups);

@@ -600,6 +600,12 @@ describe('publishing', () => {
     expect(await publishCourse(COURSE_ID, true, 4)).toEqual({ kind });
   });
 
+  it('says that learners would see no lesson', async () => {
+    const paths = ['hidden'];
+    vi.mocked(setCoursePublished).mockResolvedValue({ ok: false, kind: 'conflict', paths });
+    expect(await publishCourse(COURSE_ID, true, 4)).toEqual({ kind: 'nothing_shown' });
+  });
+
   it('refuses anything but yes or no, and a revision that is none', async () => {
     expect(await publishCourse(COURSE_ID, 'yes')).toMatchObject({ kind: 'failed' });
     expect(await publishCourse(COURSE_ID, true, 'latest')).toMatchObject({ kind: 'failed' });

@@ -15,6 +15,12 @@ const PATH: Column = ['path', 'Learning path'];
 const CHANGED: Column = ['updated_at', 'Last changed'];
 const SERVICE: Column = ['source', 'Service'];
 const ANSWER: Column = ['granted', 'Agreed'];
+const STARTED: Column = ['started_at', 'Started'];
+const TOOL_SCORE: readonly Column[] = [
+  ['score_given', 'Score'],
+  ['score_maximum', 'Out of'],
+  ['scored_at', 'Scored'],
+];
 
 /** The parts of the page, by the names their rows have in the JSON files. */
 export const SECTIONS: Readonly<Record<string, Section>> = {
@@ -69,6 +75,10 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['withdrawn_at', 'Withdrawn'],
     ],
   },
+  certificate_renewals: {
+    title: 'Certificate renewals',
+    columns: [STARTED, ['finished_at', 'Finished']],
+  },
   automatic_enrollments: {
     title: 'Automatic enrollments',
     columns: [COURSE, ['because_of', 'For'], ['since', 'Since'], ['ended_at', 'Until']],
@@ -94,7 +104,7 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['number', 'Attempt'],
       ['progress', 'Progress (0 to 1)'],
       ['time_spent_seconds', 'Time spent (seconds)'],
-      ['started_at', 'Started'],
+      STARTED,
       ['completed_at', 'Completed'],
     ],
   },
@@ -111,11 +121,11 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
   },
   outside_tool_scores: {
     title: 'Scores in outside tools',
-    columns: [
-      ['score_given', 'Score'],
-      ['score_maximum', 'Out of'],
-      ['scored_at', 'Scored'],
-    ],
+    columns: TOOL_SCORE,
+  },
+  earlier_outside_tool_scores: {
+    title: 'Scores in outside tools before a renewal',
+    columns: TOOL_SCORE,
   },
   skill_levels: {
     title: 'Skill levels',
@@ -146,6 +156,14 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
   consent_history: {
     title: 'Consent answers',
     columns: [SERVICE, ANSWER, ['by', 'By'], ['recorded_at', 'When']],
+  },
+  accepted_policies: {
+    title: 'Accepted policies',
+    columns: [
+      ['policy', 'Policy'],
+      ['version', 'Version'],
+      ['accepted_at', 'Accepted'],
+    ],
   },
   notification_groups: { title: 'Notification groups', columns: [['group', 'Group'], SINCE] },
   notification_people: { title: 'Chosen for notifications', columns: [['created_at', 'Chosen']] },

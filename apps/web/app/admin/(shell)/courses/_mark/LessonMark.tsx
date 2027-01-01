@@ -118,25 +118,31 @@ function Undoing({ lesson, marking, markId }: UndoingProps): JSX.Element {
 
 /**
  * Nobody marks what the person finished themselves, and a course that is one lesson has only its
- * own mark. An API from before marks sends none at all, and could not save one.
+ * own mark. What they did before a renewal of their certificate is to do again. An API from before marks sends none at all, and could not save one.
  */
-const canBeMarked = ({ id, mark, attempt }: HistoryLesson, courseId: string): boolean =>
-  mark === null && !attempt?.completedAt && id !== courseId;
+function canBeMarked({ id, mark, attempt, earlier }: HistoryLesson, courseId: string): boolean {
+  const isOpen = earlier ?? (mark === null && !attempt?.completedAt);
+  return isOpen && id !== courseId;
+}
+
+/** The one change there is to make: to mark it, or to undo the mark that counts. */
+function Change({ lesson, marking }: Required<LessonMarkProps>): JSX.Element | null {
+  const { mark } = lesson;
+  if (canBeMarked(lesson, marking.courseId)) {
+    return <Marking {...{ lesson, marking }} />;
+  }
+  return mark ? <Undoing key={mark.id} {...{ lesson, marking }} markId={mark.id} /> : null;
+}
 
 /** Who marked a lesson as completed, and the way to do so or to undo it. */
 export function LessonMark({ lesson, marking }: LessonMarkProps): JSX.Element | null {
-  const { mark } = lesson;
-  if (mark) {
-    return (
-      <S.Block>
-        <Marked mark={mark} />
-        {marking ? <Undoing key={mark.id} {...{ lesson, marking }} markId={mark.id} /> : null}
-      </S.Block>
-    );
-  }
-  return marking && canBeMarked(lesson, marking.courseId) ? (
+  const { mark, earlier } = lesson;
+  const isOpen = marking && canBeMarked(lesson, marking.courseId);
+  return mark || earlier || isOpen ? (
     <S.Block>
-      <Marking {...{ lesson, marking }} />
+      {mark ? <Marked mark={mark} /> : null}
+      {earlier ? <span>{C.earlier}</span> : null}
+      {marking ? <Change {...{ lesson, marking }} /> : null}
     </S.Block>
   ) : null;
 }

@@ -3,6 +3,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { readPolicy, savePolicy } from './certificates.ts';
+import { gradebookFile, gradebookOf, readGrading, saveGrading } from './grades.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   endOfDay,
@@ -894,6 +895,24 @@ const onePage =
     );
   };
 
+/** The people of a course by name, each with their scores. */
+function gradebook(call: Call, course: Course): Answer {
+  const typed = call.query.get('search')?.toLowerCase() ?? '';
+  return learnersOf(call, course, (rows) => {
+    const { people, ...book } = gradebookOf(call.token, course.id, rows);
+    const found = people
+      .filter(({ displayName, email }) =>
+        (displayName ?? email ?? '').toLowerCase().includes(typed),
+      )
+      .sort((one, two) => (one.displayName ?? '').localeCompare(two.displayName ?? ''));
+    const { status, body } = pageOf(found, call.query);
+    const { id, title } = course;
+    return status === 200
+      ? ok({ ...(body as object), ...book, course: { id, title } })
+      : { status, body };
+  });
+}
+
 /** Those of the unit the query names, or all of them. */
 function inUnitAsked({ token, mine, query }: Call, rows: Enrolled[]): Enrolled[] {
   const unit = query.get('unit');
@@ -1077,6 +1096,18 @@ const ROUTES: readonly Route[] = [
     run: (call, [id]) => withCourse(call, id, () => savePolicy(call.token, id, call.body)),
   },
   {
+    method: 'GET',
+    pattern: at(`${ONE}/grade-settings`),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, () => readGrading(call.token, id)),
+  },
+  {
+    method: 'PUT',
+    pattern: at(`${ONE}/grade-settings`),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, () => saveGrading(call.token, id, call.body)),
+  },
+  {
     method: 'POST',
     pattern: at(`${ONE}\\/copy`),
     access: MANAGE,
@@ -1201,6 +1232,23 @@ const ROUTES: readonly Route[] = [
     access: REPORT,
     overUnits: true,
     run: (call, [id]) => withCourse(call, id, (course) => learnersOf(call, course, onePage(call))),
+  },
+  {
+    method: 'GET',
+    pattern: at(`/progress${ONE}/gradebook`),
+    access: REPORT,
+    overUnits: true,
+    run: (call, [id]) => withCourse(call, id, (course) => gradebook(call, course)),
+  },
+  {
+    method: 'GET',
+    pattern: at(`/progress${ONE}/gradebook/export`),
+    access: REPORT,
+    overUnits: true,
+    run: (call, [id]) =>
+      withCourse(call, id, (course) =>
+        learnersOf(call, course, (rows) => gradebookFile(call.token, id, rows)),
+      ),
   },
   {
     method: 'GET',

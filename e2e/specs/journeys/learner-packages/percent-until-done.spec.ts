@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
+import { expectSaved } from '../../../helpers/brand';
 import { stored } from '../../../helpers/learning';
 import { expectSound } from '../../../helpers/sound';
 import { COURSE_IDS } from '../../../mock-api/courses';
@@ -10,11 +11,10 @@ const PAGES_LEFT = 10;
 /** Where a learner reads how far they are: the start page, My courses and their progress. */
 const SCREENS = ['/learner', '/courses', '/analytics'];
 
-async function publishTheme(page: Page, name: string): Promise<void> {
+async function saveTheme(page: Page, name: string): Promise<void> {
   await page.goto('/admin/brand');
   await page.getByRole('radio', { name }).click();
-  await page.getByRole('button', { name: 'Publish', exact: true }).click();
-  await expect(page.getByText('Published. People see it')).toBeVisible();
+  await expectSaved(page, 'theme');
 }
 
 /** Paper draws a bar with its figure, the Room says it in one line. */
@@ -32,7 +32,7 @@ for (const { look, soFar } of LOOKS) {
     const learner = new PackagePage(page);
     if (look === 'Room') {
       await signInAs('it-admin');
-      await publishTheme(page, look);
+      await saveTheme(page, look);
     }
     const token = await signInAs('package-learner');
     await learner.openCourse(COURSE_IDS.chemicals);

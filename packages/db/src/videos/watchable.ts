@@ -1,6 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { stillOpen } from '../courses/access.js';
 import { markedLesson } from '../courses/items/marked.js';
+import { isRequired, isShown } from '../courses/items/shown.js';
 
 // Written once for granting, for every range request and for the captions. A finished attempt may
 // watch again: rewatching is allowed, only reports stop counting.
@@ -20,7 +21,7 @@ const WAITS = sql`(c.in_order
   and exists (select 1 from course_items b
     join course_modules bm on bm.id = b.module_id
     join course_modules im on im.id = i.module_id
-    where b.course_id = c.id and b.removed_at is null and not b.optional
+    where b.course_id = c.id and ${isRequired(sql`b`)}
       and (bm.position, b.position) < (im.position, i.position)
       and not exists (select 1 from attempts done where done.enrolment_id = e.id
         and done.item_id = b.id and done.completed_at is not null)
@@ -32,7 +33,7 @@ const WAITS = sql`(c.in_order
  */
 export const FILE_OF_ATTEMPT = sql`(case when a.item_id is null then c.video_id
   else (select i.video_id from course_items i
-    where i.id = a.item_id and i.course_id = c.id and i.removed_at is null) end)`;
+    where i.id = a.item_id and i.course_id = c.id and ${isShown()}) end)`;
 
 /** Who may watch video `v` by their attempt. */
 export const WATCHABLE_IN_ATTEMPT = sql`${MAY_LEARN} and v.id = ${FILE_OF_ATTEMPT}`;
@@ -46,12 +47,12 @@ export const WATCHABLE_IN_COURSE = sql`${MAY_LEARN} and v.id = c.video_id`;
  */
 export const watchableInItem = (itemId: SQL): SQL => sql`${MAY_LEARN}
   and v.id = (case when c.has_modules then (select i.video_id from course_items i
-      where i.id = ${itemId} and i.course_id = c.id and i.removed_at is null)
+      where i.id = ${itemId} and i.course_id = c.id and ${isShown()})
     when c.id = ${itemId} then c.video_id end)`;
 
 /** A null item is open. Package rules can lift a wait, so check those items with opensLater. */
 export const WATCHABLE = sql`select c.id as "courseId",
     case when c.video_id is distinct from v.id and ${WAITS} then i.id end as "itemId"
   from courses c
-  left join course_items i on i.course_id = c.id and i.video_id = v.id and i.removed_at is null
+  left join course_items i on i.course_id = c.id and i.video_id = v.id and ${isShown()}
   where ${MAY_LEARN} and (v.id = c.video_id or i.id is not null)`;

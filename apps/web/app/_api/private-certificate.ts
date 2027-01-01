@@ -1,5 +1,10 @@
 import 'server-only';
-import { CertificateParams, CourseParams, MyCourseCertificate } from '@open-lms/contracts';
+import {
+  CertificateParams,
+  CertificateRenewal,
+  CourseParams,
+  MyCourseCertificate,
+} from '@open-lms/contracts';
 import { z } from 'zod';
 import { askApi, callApi, readAnswer, type ApiCallContext, type ApiResult } from './call';
 
@@ -23,6 +28,19 @@ export async function readEarnedCertificate(
     return { ok: true, data: null };
   }
   return result;
+}
+
+/** The person takes the course again, for a new certificate. */
+export async function renewCertificate(
+  courseId: string,
+  context?: ApiCallContext,
+): Promise<ApiResult<CertificateRenewal>> {
+  const course = CourseParams.safeParse({ courseId });
+  if (!course.success) {
+    return absent;
+  }
+  const path = `/me/courses/${course.data.courseId}/certificate/renewal`;
+  return callApi({ method: 'POST', path, shape: CertificateRenewal }, context);
 }
 
 const invalid = { ok: false, failure: { code: 'unexpected', status: 0, requestId: null } } as const;

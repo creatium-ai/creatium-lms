@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
@@ -24,6 +24,7 @@ import { notDeleted } from '../not-deleted.js';
 import { rowsOf } from '../raw.js';
 import { unopened } from '../unopened.js';
 import { opensLater } from './in-order.js';
+import { isShown, THE_ITEM } from './shown.js';
 
 const { courseItems, courses } = schema;
 
@@ -33,7 +34,8 @@ export interface ItemLaunchRequest extends LaunchRequest {
   openIn?: CourseItemRow['openIn'];
 }
 
-// The course is held for sharing, so an item found here is not taken out before the launch ends.
+// The course is held for sharing, so an item found here is not taken out or hidden before the
+// launch ends.
 export async function findItem(
   tx: Transaction,
   { courseId, itemId }: Pick<ItemLaunchRequest, 'courseId' | 'itemId'>,
@@ -41,13 +43,7 @@ export async function findItem(
   const [item] = await tx
     .select()
     .from(courseItems)
-    .where(
-      and(
-        eq(courseItems.id, itemId),
-        eq(courseItems.courseId, courseId),
-        isNull(courseItems.removedAt),
-      ),
-    );
+    .where(and(eq(courseItems.id, itemId), eq(courseItems.courseId, courseId), isShown(THE_ITEM)));
   return item;
 }
 

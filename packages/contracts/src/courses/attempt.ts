@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AUDIT_LIMITS } from '../audit.js';
 import { PersonStatus } from '../people.js';
+import { Renewing } from './certificate-renewal.js';
 import { Cmi5Launch } from './cmi5.js';
 import { CompletedDay, CompletionMark } from './completion-mark.js';
 import { CourseContent, CourseKind, MAX_VIDEO_SECONDS } from './content.js';
@@ -137,7 +138,9 @@ export const MyCourse = z.object({
   endsAt: Timestamp.optional(),
   /** True once `endsAt` has passed, by the server's clock. */
   ended: z.boolean().optional(),
+  /** `in_progress` while the certificate is renewed, though `completedAt` is set. */
   state: z.enum(['not_started', 'in_progress', 'completed']),
+  renewing: Renewing,
   /**
    * Which figure of `MyLearningSummary` and `MyProgress` counts it, and so which filter of a list
    * shows it: `ended` for a course whose access ended before it was completed. An API from before
@@ -311,6 +314,7 @@ export const LearnerProgress = z.object({
   completedAt: Timestamp.nullable(),
   /** Left out unless somebody marked them as completed by hand. */
   completionMark: CompletionMark.optional(),
+  renewing: Renewing,
   /** The earliest due date of what gives them the course. Null for a removed enrolment. */
   dueAt: Timestamp.nullable(),
   /** Past `dueAt` and not completed, in a published course. */

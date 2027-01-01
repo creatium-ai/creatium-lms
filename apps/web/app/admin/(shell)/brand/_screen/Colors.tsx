@@ -7,17 +7,15 @@ import type { BrandDraft } from './use-brand';
 import type { Website } from './use-website';
 import { FieldRow } from './FieldRow';
 import { NotLiveYet } from './LiveState';
-import { palettesFor, type ColorEdits } from './palettes';
+import { palettesFor, previewLook, type ColorEdits } from './palettes';
 import { PickColors } from './PickColors';
+import { SaveNote } from './SaveNote';
 import * as S from './color-styles';
 
 type Field = keyof BrandLook;
 interface Props {
   brand: BrandDraft;
   site: Website;
-  look: BrandLook;
-  preview: ColorEdits;
-  setPreview: (preview: ColorEdits) => void;
 }
 
 const OWN = 'Your own colors';
@@ -37,9 +35,9 @@ function Custom({ selected, open }: { selected: boolean; open: () => void }) {
   );
 }
 
-function Palettes({ brand, site, look, open, id }: Props & { open: () => void; id: string }) {
+function Palettes({ brand, site, open, id }: Props & { open: () => void; id: string }) {
   const choices = palettesFor(site.found?.look);
-  const selected = choices.find((choice) => sameLook(choice.look, look));
+  const selected = choices.find((choice) => sameLook(choice.look, brand.look));
   return (
     <S.Palettes>
       <div role="radiogroup" aria-labelledby={id}>
@@ -94,32 +92,53 @@ function Rows({ look, open }: { look: BrandLook; open: (field: Field) => void })
   );
 }
 
-export function Colors(props: Props) {
-  const { brand, look, site, preview, setPreview } = props;
-  const id = useId();
-  const anchor = useRef<HTMLDivElement>(null);
+/** The color picker. Each step in it shows on the page at once. */
+function usePicker(brand: BrandDraft) {
   const [field, setField] = useState<Field>();
-  const close = () => {
-    setPreview({});
-    setField(undefined);
+  const visit = useRef<ReturnType<BrandDraft['keepColors']>>(undefined);
+  const touched = useRef(false);
+  const open = (which: Field) => {
+    visit.current = brand.keepColors();
+    touched.current = false;
+    setField(which);
   };
-  const done = () => {
-    if (Object.keys(preview).length) {
-      brand.setLook(look, preview);
+  const change = (patch: ColorEdits) => {
+    touched.current = true;
+    brand.setLook(previewLook(brand.look, patch, brand.explicitGold), patch);
+  };
+  const close = () => {
+    setField(undefined);
+    if (touched.current) {
+      void brand.saveNow();
+    }
+  };
+  const cancel = () => {
+    if (touched.current) {
+      visit.current?.();
     }
     close();
   };
+  return { field, setField, open, change, close, cancel };
+}
+
+export function Colors({ brand, site }: Props) {
+  const id = useId();
+  const anchor = useRef<HTMLDivElement>(null);
+  const { field, open, ...picker } = usePicker(brand);
   return (
     <S.Colors ref={anchor}>
-      <span id={id}>Colors</span>
-      <NotLiveYet unless={!brand.changes.includes('look')} />
-      <Palettes {...props} id={id} open={() => setField('mainColor')} />
-      <Rows look={look} open={setField} />
+      <S.Head>
+        <span id={id}>Colors</span>
+        <SaveNote brand={brand} of="look" />
+      </S.Head>
+      <NotLiveYet unless={!brand.toPublish.includes('look')} />
+      <Palettes {...{ brand, site, id }} open={() => open('mainColor')} />
+      <Rows look={brand.look} open={open} />
       {field && (
         <PickColors
-          {...{ anchor, field, setField, look, close, done }}
+          {...{ anchor, field, ...picker }}
+          look={brand.look}
           colors={site.found?.colors ?? []}
-          change={(patch) => setPreview({ ...preview, ...patch })}
         />
       )}
     </S.Colors>

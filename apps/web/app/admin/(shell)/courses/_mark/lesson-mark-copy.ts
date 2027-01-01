@@ -8,6 +8,7 @@ export const LESSON_MARK_COPY = {
   undoing: 'Undoing',
   undoBody:
     'This takes back only the completion by hand. If they finished the lesson themselves, it stays complete.',
+  earlier: 'This is from before they renewed their certificate.',
   courseStays: 'The course is already complete and stays complete.',
 } as const;
 

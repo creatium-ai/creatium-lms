@@ -8,7 +8,7 @@ import {
 } from '@open-lms/contracts';
 import { toCsv } from '../http/csv.js';
 
-const NO_NAME = 'Name not given';
+export const NO_NAME = 'Name not given';
 const DECIMALS = 2;
 const DAY_LENGTH = 'YYYY-MM-DD'.length;
 
@@ -37,7 +37,9 @@ function statusOf({ removedAt, status, completedAt, attempt }: LearnerOfFile): s
   return attempt === null ? 'Not started' : 'In progress';
 }
 
-function amountOf({ scaled, raw }: ReportedScore): string | null {
+type SaidScore = Omit<ReportedScore, 'item'>;
+
+function amountOf({ scaled, raw }: SaidScore): string | null {
   if (scaled !== null) {
     return `${scorePercent(scaled)}%`;
   }
@@ -45,12 +47,15 @@ function amountOf({ scaled, raw }: ReportedScore): string | null {
   return raw === null ? null : `${Number(raw.toFixed(DECIMALS))} ${raw === 1 ? 'point' : 'points'}`;
 }
 
-/** "85%, passed", or "Fire drill: 40% so far" in a course made of lessons. */
-function scoreOf(score: ReportedScore): string {
-  const { item, verdict, final } = score;
-  const said = [amountOf(score), verdict].filter(Boolean).join(', ');
-  return `${item === null ? '' : `${item.title}: `}${said}${final ? '' : ' so far'}`;
+/** "85%, passed" or "40% so far". */
+export function scoreWords(score: SaidScore): string {
+  const said = [amountOf(score), score.verdict].filter(Boolean).join(', ');
+  return `${said}${score.final ? '' : ' so far'}`;
 }
+
+/** The same, or "Fire drill: 40% so far" in a course made of lessons. */
+const scoreOf = (score: ReportedScore): string =>
+  `${score.item === null ? '' : `${score.item.title}: `}${scoreWords(score)}`;
 
 type Column<T> = readonly [name: string, cell: (learner: T) => string | null];
 

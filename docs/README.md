@@ -98,6 +98,7 @@ The long versions, with every setting and command.
 **Features**
 
 - [The library](library.md) and [due dates](course-due-dates.md)
+- [Renewing a certificate](certificate-renewal.md)
 - [Assign courses from a spreadsheet](assign-from-a-spreadsheet.md)
 - [Write a book with chapters](books.md)
 - [A course as a file](course-file.md)

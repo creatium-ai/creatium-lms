@@ -251,6 +251,16 @@ describe('finishing an item', () => {
     expect(navigation.refresh).toHaveBeenCalledTimes(1);
   });
 
+  it('reads the course anew in an old tab, once the course was begun again', async () => {
+    const source = started(ITEMS.pricing);
+    vi.mocked(confirmFinished).mockResolvedValue(refused('launch_superseded', 409));
+    vi.mocked(readOutline).mockResolvedValue({ ok: true, data: source });
+    show(ITEMS.pricing, source);
+    await press('I have finished');
+    expect(readOutline).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/went wrong/)).toBeNull();
+  });
+
   it('points to what is left once the last item is done', async () => {
     await finish(changed(started(ITEMS.pricing), (item) => (item.id === ITEMS.game ? null : item)));
     expect(goesTo('See the lesson still to do')).toBe(COURSE);

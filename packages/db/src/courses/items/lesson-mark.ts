@@ -1,22 +1,26 @@
-import { and, asc, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
 import { giveAfterMarking } from '../../enrolment-rules/after-course.js';
 import { lockRules } from '../../enrolment-rules/due.js';
-import { attempts, enrolments, lessonMarks } from '../../schema.js';
+import { enrolments, lessonMarks } from '../../schema.js';
 import { requireSeen } from '../../seen-name.js';
 import { type Database } from '../../sign-in.js';
 import { type ByHand } from '../enrol-by-hand.js';
 import { type EnrolmentRow } from '../enrolments.js';
 import { holdCourse } from '../launch.js';
 import { isUnopened } from '../unopened.js';
-import { findItem } from './launch.js';
+import {
+  beginCourse,
+  findLesson,
+  holdLesson,
+  markOf,
+  type LessonMarkRow,
+} from './lesson-mark-rows.js';
 import { addUpEnrolment } from './total.js';
 
 export interface LessonOfPerson extends ByHand {
   itemId: string;
 }
-
-export type LessonMarkRow = typeof lessonMarks.$inferSelect;
 
 /** How the lesson and its course stand after the change. */
 export interface LessonStanding {
@@ -39,9 +43,6 @@ export type UnmarkLessonResult =
   | ({ status: 'taken_back' } & LessonStanding)
   | { status: 'not_enrolled' | 'lesson_not_found' | 'mark_changed' };
 
-type Attempt = typeof attempts.$inferSelect;
-const HOLD = 'no key update';
-
 /**
  * The person's enrollment while it stands. The caller holds the lock of the rules, which every
  * removal takes first, so it stands until the end of the transaction.
@@ -60,37 +61,6 @@ async function standing(tx: Transaction, actor: AuditActor, { courseId, userId }
     );
   return row as EnrolmentRow | undefined;
 }
-
-/**
- * Holds the attempt at the course and then the one at the lesson, in the order of every writer, and
- * gives the second. What was being saved has landed by then, or waits for this.
- */
-async function holdLesson(
-  tx: Transaction,
-  enrolmentId: string,
-  itemId: string,
-): Promise<Attempt | undefined> {
-  const rows = await tx
-    .select()
-    .from(attempts)
-    .where(
-      and(
-        eq(attempts.enrolmentId, enrolmentId),
-        or(isNull(attempts.itemId), eq(attempts.itemId, itemId)),
-      ),
-    )
-    .orderBy(asc(attempts.number))
-    .for(HOLD);
-  return rows.find((row) => row.itemId !== null);
-}
-
-const markOf = async (tx: Transaction, enrolmentId: string, itemId: string) => {
-  const [mark] = await tx
-    .select()
-    .from(lessonMarks)
-    .where(and(eq(lessonMarks.enrolmentId, enrolmentId), eq(lessonMarks.itemId, itemId)));
-  return mark as LessonMarkRow | undefined;
-};
 
 const completedAtOf = async (tx: Transaction, enrolmentId: string): Promise<Date | null> => {
   const [row] = await tx
@@ -153,14 +123,15 @@ export const markLesson = (
     if (!enrolment) {
       return { status: 'not_enrolled' };
     }
-    const item = await findItem(tx, lesson);
+    const item = await findLesson(tx, lesson);
     if (!item) {
       return { status: 'lesson_not_found' };
     }
-    // How far the course is stands in its own attempt, which nobody may have begun yet.
     const enrolmentId = enrolment.id;
-    await tx.insert(attempts).values({ organisationId, enrolmentId }).onConflictDoNothing();
+    await beginCourse(tx, enrolment);
     const attempt = await holdLesson(tx, enrolmentId, itemId);
+    // A renewal this waited for has set that attempt aside, and this is the first of the new round.
+    await beginCourse(tx, enrolment);
     const there = await markOf(tx, enrolmentId, itemId);
     if (there) {
       // The same again is a retry.
@@ -180,9 +151,10 @@ export const markLesson = (
 /** The course's own attempt goes too where only marks had made it: the person never opened a lesson. */
 const dropUnopened = (tx: Transaction, enrolmentId: string) =>
   tx.execute(sql`delete from attempts own
-    where own.enrolment_id = ${enrolmentId} and own.completed_at is null
+    where own.enrolment_id = ${enrolmentId} and own.number > 0 and own.completed_at is null
       and ${isUnopened(sql`own`)}
-      and not exists (select 1 from lesson_marks m where m.enrolment_id = own.enrolment_id)`);
+      and not exists (select 1 from lesson_marks m where m.enrolment_id = own.enrolment_id
+        and m.set_aside_at is null)`);
 
 /**
  * Takes back the mark the sender saw, and nothing else. A lesson the person finished themselves
@@ -201,7 +173,7 @@ export const unmarkLesson = (
     if (!enrolment) {
       return { status: 'not_enrolled' };
     }
-    const item = await findItem(tx, lesson);
+    const item = await findLesson(tx, lesson);
     if (!item) {
       return { status: 'lesson_not_found' };
     }
