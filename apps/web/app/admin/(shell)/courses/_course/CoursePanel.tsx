@@ -9,6 +9,8 @@ import { Curriculum } from '../_outline/Curriculum';
 import { EditLink } from '../_outline/details-styles';
 import { useTakesPackages } from '../_package/PackagesStatus';
 import type { ConnectOffer } from '../../../../_mcp/offer';
+import type { RemovedView } from '../_removed/load';
+import { RemovedLessons } from '../_removed/RemovedLessons';
 import { EditWithAssistant } from './EditWithAssistant';
 import { contentPath, type CourseState } from './model';
 import * as S from './panel-styles';
@@ -62,17 +64,28 @@ export interface CoursePanelProps {
   objectives?: readonly string[];
   /** Those that can change the course too. Null or left out where there are none. */
   assistants?: ConnectOffer | null;
+  /** What was taken out of it and can come back. Null or left out where that is not known. */
+  removed?: RemovedView | null;
 }
 
 /** The ways to change what the course is made of. */
-function Ways({ course, content, assistants }: CoursePanelProps): JSX.Element {
+function Ways(props: CoursePanelProps): JSX.Element | null {
+  const { course, state, content, assistants, removed } = props;
   const lessons = contentsOf(content)?.length ?? 0;
+  // An empty course already has "Add content" at the top, which goes to the same page.
+  const isEmpty = state === 'no_content';
+  if (isEmpty && !removed?.lessons.length) {
+    return null;
+  }
   return (
     <S.Ways>
-      {assistants ? (
+      {assistants && !isEmpty ? (
         <EditWithAssistant {...assistants} title={course.title} lessons={lessons} />
       ) : null}
-      <EditLink href={contentPath(course.id)}>Edit content</EditLink>
+      {removed ? (
+        <RemovedLessons courseId={course.id} isLive={course.published} view={removed} />
+      ) : null}
+      {isEmpty ? null : <EditLink href={contentPath(course.id)}>Edit content</EditLink>}
     </S.Ways>
   );
 }
@@ -82,13 +95,11 @@ function Ways({ course, content, assistants }: CoursePanelProps): JSX.Element {
  * right of the second. Nothing in it can have the focus there, so that goes down the page either way.
  */
 export function CoursePanel(props: CoursePanelProps): JSX.Element {
-  const { course, state, content, objectives = [] } = props;
+  const { course, content, objectives = [] } = props;
   const id = useId();
   const { modules, problem } = partsOf(course, content);
   const files = fileWays(course, useTakesPackages());
-  // An empty course already has "Add content" at the top, which goes to the same page.
-  const canChange =
-    content.kind === 'modules' && content.modules.canChange && state !== 'no_content';
+  const canChange = content.kind === 'modules' && content.modules.canChange;
   return (
     <S.Columns data-outcomes={objectives.length > 0 || undefined}>
       {objectives.length > 0 ? <Outcomes objectives={objectives} /> : null}
