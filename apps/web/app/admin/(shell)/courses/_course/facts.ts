@@ -39,6 +39,9 @@ export function completionOf(content: Addressed | CourseContentInput): string {
   if (content.kind === 'page' || content.kind === 'file') {
     return ON_CONFIRM;
   }
+  if (content.kind === 'session') {
+    return 'Done when a trainer marks the learner present';
+  }
   if (content.kind !== 'link') {
     return ON_RESULT[content.kind];
   }

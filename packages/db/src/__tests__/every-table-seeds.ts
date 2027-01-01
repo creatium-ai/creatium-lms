@@ -10,10 +10,11 @@ import { launchCmi5, seedCmi5Package } from './cmi5-seeds.js';
 import { LINK_CONTENT, seedEnrolment } from './course-seeds.js';
 import { FILE_ITEM, seedLessonFile } from './file-seeds.js';
 import { seedEveryLtiTable } from './lti-seeds.js';
-import { LINK_ITEM, seedItem, seedModule, toolItem } from './module-seeds.js';
+import { LINK_ITEM, seedItem, seedModule, SESSION_ITEM, toolItem } from './module-seeds.js';
 import { seedInbox } from './notification-seeds.js';
 import { PAGE_ITEM, pageDoc, seedPage } from './page-seeds.js';
 import { launchScorm, seedScormPackage } from './scorm-seeds.js';
+import { seedSessionDate, seedSignUp } from './session-seeds.js';
 import { seedOrganisation, seedPerson, seedUnit, type TestDb } from './test-db.js';
 import { fileItem, READY, seedCaptions, seedFileEnrolment, seedVideo } from './video-seeds.js';
 
@@ -32,6 +33,12 @@ export const tokenFor = (label: string) => ({
   tokenHash: createHash('sha256').update(label).digest('hex'),
   label,
 });
+
+const JOIN_CODE = {
+  joinCode: 'ABCD2345',
+  joinCodeUntil: new Date('2999-01-14T23:59:59Z'),
+  joinCodeListed: false,
+};
 
 // Someone watching an uploaded file: a course that plays it, and an address it loads from.
 async function someoneWatching(db: TestDb, org: string): Promise<void> {
@@ -168,7 +175,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await seedCoursePicture(db, org, course.id);
   await db
     .insert(schema.courseCatalogSettings)
-    .values({ organisationId: org, courseId: course.id });
+    .values({ organisationId: org, courseId: course.id, ...JOIN_CODE });
   await db.insert(schema.courseAnnouncements).values({
     id: randomUUID(),
     organisationId: org,
@@ -197,6 +204,9 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   const played = await seedEnrolment(db, org);
   await seedScormPackage(db, org, played.courseId);
   await launchScorm(db, played);
+  await db
+    .insert(schema.courseRequests)
+    .values({ organisationId: org, userId: lead, courseId: played.courseId });
   const told = await seedEnrolment(db, org);
   await seedCmi5Package(db, org, told.courseId);
   await launchCmi5(db, told);
@@ -229,6 +239,13 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   // One file that an item of a course and one of the library share.
   const fileId = await seedLessonFile(db, org, { uploadedBy: lead });
   await seedItem(db, module, 2, { ...FILE_ITEM, fileId });
+  const itemId = await seedItem(db, module, 3, SESSION_ITEM);
+  const [dividedFor] = await db
+    .insert(schema.enrolments)
+    .values({ organisationId: org, userId: lead, courseId: divided.id })
+    .returning();
+  const dateId = await seedSessionDate(db, { organisationId: org, itemId });
+  await seedSignUp(db, { organisationId: org, enrolmentId: dividedFor.id, itemId, dateId });
   await db.insert(schema.libraryItems).values({ ...FILE_ITEM, organisationId: org, fileId });
   await db
     .insert(schema.activeCourses)

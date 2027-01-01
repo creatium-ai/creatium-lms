@@ -2,7 +2,7 @@ import { seenKey as assignKey } from '../../assign-file/assignments.js';
 import { type Judged } from '../../assign-file/judge.js';
 import { seenKey } from '../../course-spreadsheet/checked.js';
 import { type Ask } from './two-organisations.js';
-import { DELETION, REMOVAL, type Things } from './things.js';
+import { DELETION, JOIN_CODE, REMOVAL, type Things } from './things.js';
 
 type With = Ask['with'];
 
@@ -40,6 +40,15 @@ const TOOL = {
   redirectUris: ['https://tool.example.test/launch'],
   targetLinkUri: 'https://tool.example.test/launch',
   key: { kind: 'jwks_url', url: 'https://tool.example.test/jwks' },
+};
+const SESSION_DATE = {
+  startsAt: '2090-05-04T08:00:00Z',
+  endsAt: '2090-05-04T10:00:00Z',
+  timeZone: 'Europe/Berlin',
+  place: 'Room 5',
+  link: null,
+  places: 8,
+  leader: null,
 };
 // Only ever compared with the one on the attempt.
 const LAUNCH = '7d6f5c1e-3f0a-4c8e-9a51-0c2b4e8f1a90';
@@ -231,6 +240,10 @@ const requests: Record<string, With | With[]> = {
     () => ({ ...POLICY, revision: 0, acceptAgain: true }),
   ),
   'DELETE /company-policies/:id': at((a) => `${policies}/${a.companyPolicy}?revision=0`),
+  'POST /company-policies/:id/stop': at(
+    (a) => `${policies}/${a.companyPolicy}/stop`,
+    () => ({ revision: 0 }),
+  ),
   'GET /company-policies/:id/people': at((a) => `${policies}/${a.companyPolicy}/people`),
   'GET /company-policies/:id/people/export': at(
     (a) => `${policies}/${a.companyPolicy}/people/export`,
@@ -480,8 +493,27 @@ const requests: Record<string, With | With[]> = {
     (a) => `/courses/${a.course}/catalog`,
     () => ({ enabled: false, was: true }),
   ),
+  'POST /courses/:courseId/catalog/code': at(
+    (a) => `/courses/${a.dividedCourse}/catalog/code`,
+    () => ({ was: JOIN_CODE }),
+  ),
+  'POST /me/catalog/code': at(
+    () => '/me/catalog/code',
+    () => ({ code: JOIN_CODE }),
+  ),
   'GET /me/catalog': at(() => '/me/catalog'),
   'PUT /me/catalog/:courseId': at((a) => `/me/catalog/${a.course}`),
+  'DELETE /me/catalog/:courseId': at((a) => `/me/catalog/${a.course}`),
+  'GET /courses/:courseId/join-rules': at((a) => `/courses/${a.course}/join-rules`),
+  'PUT /courses/:courseId/join-rules': at(
+    (a) => `/courses/${a.course}/join-rules`,
+    () => ({ askFirst: true, places: 20, was: { askFirst: false, places: null } }),
+  ),
+  'GET /courses/:courseId/join-requests': at((a) => `/courses/${a.askedCourse}/join-requests`),
+  'POST /courses/:courseId/join-requests/answer': at(
+    (a) => `/courses/${a.askedCourse}/join-requests/answer`,
+    (a) => ({ ids: [a.courseRequest], from: 'requests', approve: true }),
+  ),
   'GET /courses/:courseId/certificate-settings': at(
     (a) => `/courses/${a.course}/certificate-settings`,
   ),
@@ -811,6 +843,45 @@ const requests: Record<string, With | With[]> = {
     (a) => `/me/attempts/${a.attempt}/playback`,
     () => ({ launchId: LAUNCH }),
   ),
+  'GET /me/attempts/:attemptId/sessions': at((a) => `/me/attempts/${a.sessionAttempt}/sessions`),
+  'GET /me/attempts/:attemptId/sessions/:dateId/calendar': at(
+    (a) => `/me/attempts/${a.sessionAttempt}/sessions/${a.sessionDate}/calendar`,
+  ),
+  'PUT /me/attempts/:attemptId/sessions': [
+    at(
+      (a) => `/me/attempts/${a.sessionAttempt}/sessions`,
+      (a) => ({ dateId: a.sessionDate }),
+    ),
+    at(
+      (a) => `/me/attempts/${a.sessionAttempt}/sessions`,
+      () => ({ dateId: null }),
+    ),
+  ],
+  'GET /courses/:courseId/sessions': at((a) => `/courses/${a.dividedCourse}/sessions`),
+  'POST /courses/:courseId/sessions/:itemId/dates': at(
+    (a) => `/courses/${a.dividedCourse}/sessions/${a.sessionItem}/dates`,
+    () => ({ id: LAUNCH, ...SESSION_DATE }),
+  ),
+  'PUT /courses/:courseId/session-dates/:dateId': at(
+    (a) => `/courses/${a.dividedCourse}/session-dates/${a.sessionDate}`,
+    () => ({ revision: 0, ...SESSION_DATE }),
+  ),
+  'POST /courses/:courseId/session-dates/:dateId/cancel': at(
+    (a) => `/courses/${a.dividedCourse}/session-dates/${a.sessionDate}/cancel`,
+  ),
+  'GET /courses/:courseId/session-dates/:dateId/people': at(
+    (a) => `/courses/${a.dividedCourse}/session-dates/${a.sessionDate}/people`,
+  ),
+  'POST /courses/:courseId/session-dates/:dateId/attendance': [
+    at(
+      (a) => `/courses/${a.dividedCourse}/session-dates/${a.sessionDate}/attendance`,
+      () => ({ mark: 'present' }),
+    ),
+    at(
+      (a) => `/courses/${a.dividedCourse}/session-dates/${a.sessionDate}/attendance`,
+      (a) => ({ signUpId: a.signUp, mark: 'absent' }),
+    ),
+  ],
   'POST /courses/:courseId/video-uploads': at(
     (a) => `/courses/${a.videoCourse}/video-uploads`,
     () => ({ fileName: 'a.mp4', byteSize: 100 }),

@@ -4,31 +4,21 @@ import {
   ConfirmDialog,
   SectionCard,
   Switch,
-  TextArea,
   TextField,
   ToggleGroup,
 } from '@open-lms/maker-ui';
 import type { FormEvent, JSX } from 'react';
 import { Form } from '../../sign-in/_screen/styles';
-import { FORM, REMOVE } from '../_copy';
+import { FORM } from '../_copy';
+import { PolicyText } from './PolicyText';
 import { PublishDialog } from './PublishDialog';
 import * as S from './styles';
 import type { PolicyFormState } from './usePolicyForm';
 
-const TEXT_ROWS = 14;
-
 function Words({ form }: { form: PolicyFormState }): JSX.Element {
   const { draft, errors, set } = form;
-  return draft.kind === 'text' ? (
-    <TextArea
-      label={FORM.text}
-      placeholder={FORM.textHint}
-      hint={FORM.textNote}
-      rows={TEXT_ROWS}
-      value={draft.text}
-      error={errors.text}
-      onChange={(event) => set({ text: event.target.value })}
-    />
+  return draft.kind === 'page' ? (
+    <PolicyText form={form} />
   ) : (
     <TextField
       label={FORM.link}
@@ -44,7 +34,7 @@ function Words({ form }: { form: PolicyFormState }): JSX.Element {
 }
 
 function Buttons({ form }: { form: PolicyFormState }): JSX.Element {
-  const { isPublished, deleting, changes, publish, saveDraft } = form;
+  const { isPublished, ending, changes, publish, saveDraft } = form;
   const { pending } = changes;
   return (
     <S.Buttons>
@@ -57,19 +47,19 @@ function Buttons({ form }: { form: PolicyFormState }): JSX.Element {
           {FORM.draft}
         </Button>
       )}
-      {deleting ? (
+      {ending ? (
         <>
-          <Button variant="tertiary" disabled={pending} onClick={deleting.ask}>
-            {REMOVE.button}
+          <Button variant="tertiary" disabled={pending} onClick={ending.ask}>
+            {ending.words.button}
           </Button>
           <ConfirmDialog
-            open={deleting.asking}
+            open={ending.asking}
             tone="danger"
-            title={REMOVE.title}
-            message={REMOVE.message}
-            confirmLabel={REMOVE.button}
-            onClose={deleting.close}
-            onConfirm={deleting.confirm}
+            title={ending.words.title}
+            message={ending.words.message}
+            confirmLabel={ending.words.button}
+            onClose={ending.close}
+            onConfirm={ending.confirm}
           />
         </>
       ) : null}
@@ -84,6 +74,7 @@ export function PolicyForm({ form }: { form: PolicyFormState }): JSX.Element {
     <SectionCard title={FORM.policy}>
       <Form
         noValidate
+        data-policy
         aria-label={FORM.policy}
         onSubmit={(event: FormEvent) => event.preventDefault()}
       >
@@ -102,7 +93,7 @@ export function PolicyForm({ form }: { form: PolicyFormState }): JSX.Element {
             aria-label={FORM.what}
             options={FORM.kinds}
             value={draft.kind}
-            onChange={(kind) => set({ kind: kind === 'link' ? 'link' : 'text' })}
+            onChange={(kind) => set({ kind: kind === 'link' ? 'link' : 'page' })}
           />
         </S.Group>
         <Words form={form} />

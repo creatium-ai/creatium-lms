@@ -1,37 +1,37 @@
 'use client';
 
-import { ConfirmDialog } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import { useTakesPackages } from '../_package/PackagesStatus';
 import { AddDialog } from './_add/AddDialog';
-import { itemAt, placeOf } from './changes';
+import { itemAt } from './changes';
 import {
-  calledIn,
   changedTo,
   hasPage,
-  isPackage,
   isUploadedVideo,
-  needsUpload,
   pageOf,
   type Draft,
   type DraftItem,
   type DraftModule,
 } from './draft';
+import { AskHideItem, AskHideModule } from './AskHide';
+import { AskRemoveItem, AskRemoveModule } from './AskRemove';
 import { EDITOR_COPY as C } from './editor-copy';
 import { ItemDialog } from './ItemDialog';
 import { ReplaceFileDialog } from '../_lesson-file/ReplaceFileDialog';
+import { ModuleSettings } from './ModuleSettings';
+import { askedAbout } from './module-asked';
 import { MoveDialog } from './MoveDialog';
-import { PackInPage } from './PackInPage';
 import { ReplaceDialog } from './ReplaceDialog';
-import type { PackageAsk, Packing } from '../_write/packing';
 import { ToolItemDialog } from './ToolItemDialog';
 import { VideoDialog } from './VideoDialog';
 import { Writer } from '../_write/Writer';
 import type { Editor } from './useEditor';
+import { usePacking } from './usePacking';
 import { useWritingEnd } from './useWritingEnd';
 import { atItem, type PackageHost } from './usePackageItem';
 
 export interface AskedProps {
+  /** Of the stored course. Left out while there is none yet. */
+  courseId?: string;
   draft: Draft;
   /** The modules as they are stored. */
   stored?: Draft;
@@ -43,17 +43,6 @@ interface WriteProps extends AskedProps {
   module: DraftModule;
   /** Of the lesson, which is there once it has words. */
   itemKey: string;
-}
-
-/** One that people opened as a page alone stays one. */
-function usePacking({ draft, editor, packages, itemKey }: WriteProps): Packing {
-  const takesPackages = useTakesPackages();
-  const item = itemAt(draft, itemKey);
-  const has = item?.content.kind === 'scorm';
-  const canAdd = takesPackages && (has || item?.started !== true);
-  const ask = (asked: PackageAsk) =>
-    item ? <PackInPage {...{ draft, item, editor, packages }} {...asked} /> : null;
-  return { has, ...(canAdd ? { ask } : {}) };
 }
 
 function WritePage(props: WriteProps): JSX.Element {
@@ -80,55 +69,7 @@ function WritePage(props: WriteProps): JSX.Element {
 }
 
 type ItemProps = AskedProps & { item: DraftItem; module: DraftModule };
-
-const inOneLine = (sentences: readonly (string | false)[]): string =>
-  sentences.filter(Boolean).join(' ');
-
-function removeWarning(item: DraftItem, takesPackages: boolean): string | false {
-  if (item.id !== null) {
-    return C.comesBack;
-  }
-  if (!needsUpload(item)) {
-    return false;
-  }
-  return isPackage(item.content) ? C.removePackage(takesPackages) : C.removeVideo;
-}
-
-function AskRemoveItem({ editor, item }: ItemProps): JSX.Element {
-  const takesPackages = useTakesPackages();
-  return (
-    <ConfirmDialog
-      open
-      tone="danger"
-      title={C.removeItemTitle(item.title)}
-      message={inOneLine([item.started && C.openedItem, removeWarning(item, takesPackages)])}
-      confirmLabel={C.remove}
-      onClose={editor.close}
-      onConfirm={() => editor.removeItem(item)}
-    />
-  );
-}
-
 type ModuleProps = AskedProps & { module: DraftModule };
-
-function AskRemoveModule({ draft, editor, module }: ModuleProps): JSX.Element {
-  const { items } = module;
-  return (
-    <ConfirmDialog
-      open
-      tone="danger"
-      title={C.removeModuleTitle(calledIn(draft, module))}
-      message={inOneLine([
-        C.removeModule(items.length),
-        items.some(({ started }) => started) && C.openedModule,
-        items.some(({ id }) => id !== null) && C.comeBack,
-      ])}
-      confirmLabel={C.remove}
-      onClose={editor.close}
-      onConfirm={() => editor.removeModule(module)}
-    />
-  );
-}
 
 /** Puts another package, video or file in the place of the one the lesson has. */
 function Replace({ editor, item, module, packages }: ItemProps): JSX.Element {
@@ -170,6 +111,8 @@ function AboutItem(props: ItemProps): JSX.Element {
       );
     case 'remove_item':
       return <AskRemoveItem {...props} />;
+    case 'hide_item':
+      return <AskHideItem {...props} />;
     default:
       return <Replace {...props} />;
   }
@@ -195,6 +138,17 @@ function AboutModule(props: ModuleProps): JSX.Element {
           returnFocus={back}
         />
       );
+    case 'module_settings':
+      return (
+        <ModuleSettings
+          module={module}
+          onSave={(opens) => editor.openModule(module, opens)}
+          onClose={close}
+          returnFocus={back}
+        />
+      );
+    case 'hide_module':
+      return <AskHideModule {...props} />;
     default:
       return <AskRemoveModule {...props} />;
   }
@@ -207,12 +161,13 @@ export function dialogFor(props: AskedProps): JSX.Element | null {
   if (asking === null) {
     return null;
   }
-  if (asking.kind === 'write' || asking.kind === 'add' || asking.kind === 'remove_module') {
-    const key = asking.kind === 'remove_module' ? asking.key : asking.moduleKey;
-    const about = draft.find((one) => one.key === key);
-    return about ? <AboutModule {...props} module={about} /> : null;
+  const { module, item, isGone } = askedAbout(draft, asking);
+  if (!module || isGone) {
+    return null;
   }
-  const item = itemAt(draft, asking.key);
-  const module = draft.find(({ key }) => key === placeOf(draft, asking.key)?.moduleKey);
-  return item && module ? <AboutItem {...props} item={item} module={module} /> : null;
+  return item ? (
+    <AboutItem {...props} item={item} module={module} />
+  ) : (
+    <AboutModule {...props} module={module} />
+  );
 }

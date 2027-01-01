@@ -28,17 +28,21 @@ export interface CourseActionsProps {
   publishing: Publishing;
   tools?: ToolChoicesView;
   learners: Learners;
+  /** It has a classroom session, where people may be signed up for a date. */
+  hasSessions?: boolean;
   onLeaving: (leaving: boolean) => void;
 }
 
 type Question = 'unpublish' | DeleteRequest | null;
 
-function useCourseQuestion(title: string, published: boolean) {
+function useCourseQuestion({ course, hasSessions }: CourseActionsProps, published: boolean) {
+  const { id, title } = course;
+  const sessionsOf = hasSessions ? id : undefined;
   const [question, ask] = useState<Question>(null);
   const close = () => ask(null);
   // Keep what was shown when the question opened, even if the course is read again.
   return {
-    unpublishDialog: { open: question === 'unpublish', close },
+    unpublishDialog: { open: question === 'unpublish', close, sessionsOf },
     deleting: question === 'unpublish' ? null : question,
     close,
     unpublish: () => ask('unpublish'),
@@ -51,7 +55,7 @@ export function CourseActions(props: CourseActionsProps & { children: ReactNode 
   const manage = abilities.manageCourses;
   const router = useRouter();
   const deleting = useDeleteCourse(course, props.onLeaving);
-  const question = useCourseQuestion(course.title, deleting.published);
+  const question = useCourseQuestion(props, deleting.published);
   const copying = useCopyCourse(course);
   const downloading = useDownloadCourse(course.id);
   // A changed tool needs a fresh copy. Publishing alone does not change what is copied.

@@ -56,6 +56,22 @@ describe('the sentence', () => {
     expect(row(undone).facts).toEqual([]);
   });
 
+  it('says whose attendance was marked, and when a classroom date starts', () => {
+    const within = { type: 'course', id: 'c1', name: 'Fire safety', status: 'active' } as const;
+    const details = { courseId: 'c1', mark: 'absent' };
+    const marked = row({ action: 'enrolment.attendance_marked', details, within });
+    expect(said(marked)).toBe('Maria Santos marked the attendance of Farid Haddad in Fire safety');
+    expect(marked.facts).toEqual(['Absent']);
+
+    const canceled = row({
+      action: 'course.session_date_canceled',
+      details: { itemId: 'i1', startsAt: '2027-05-04T08:00:00.000Z' },
+      subject: party('course', 'Fire safety'),
+    });
+    expect(said(canceled)).toBe('Maria Santos canceled a classroom date of Fire safety');
+    expect(canceled.facts).toContain('Starts on 4 May 2027 at 08:00 UTC');
+  });
+
   it('names the team that Home calls "a team"', () => {
     const given = row({ action: 'unit.role_given', details: { role: 'manager', unitId: 'u1' } });
     expect(said(given)).toBe('Maria Santos gave Farid Haddad the Manager role in Sales');

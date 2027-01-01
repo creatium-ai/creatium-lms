@@ -1,4 +1,9 @@
-import { MAX_COURSE_ITEMS, MAX_MODULE_ITEMS, REMOVED_ITEM_DAYS } from '@open-lms/contracts';
+import {
+  MAX_COURSE_ITEMS,
+  MAX_MODULE_ITEMS,
+  REMOVED_ITEM_DAYS,
+  type RemovedItem,
+} from '@open-lms/contracts';
 import type { Failure } from '../_actions/outcome';
 import { failureText } from '../_copy/reasons';
 import type { InTheWay, RestoreLessonResult } from './change';
@@ -12,11 +17,13 @@ export const REMOVED_COPY = {
   lead: `A lesson you remove is kept for ${REMOVED_ITEM_DAYS} days. Restored, it goes to the end of the last module.`,
   restore: 'Restore',
   restorePublished: 'Restore to published course',
-  published: 'Restored lessons are visible to learners right away.',
+  published: 'Learners see a restored lesson right away, unless it is hidden.',
   removed: 'Removed',
   keptUntil: 'Kept until',
   started: 'What people did in it comes back too.',
   none: 'There is nothing to restore in this course now.',
+  session:
+    'Dates it had to come were canceled, and its people were told. Add new dates under Classroom sessions.',
   more: 'Show more',
   again: 'Try again',
   done: 'Done',
@@ -56,14 +63,20 @@ const listNow = (list: PageResult): string =>
   list.kind === 'read' ? 'The list is up to date now.' : listFailed(list, 'removed lessons');
 
 /** What came of it, in a few sentences. */
-export function answerText(lesson: string, result: RestoreLessonResult): string {
+export function answerText(
+  lesson: string,
+  result: RestoreLessonResult,
+  kind?: RemovedItem['kind'],
+): string {
   switch (result.kind) {
     case 'restored':
-      return isBack(lesson, result.module);
+      return kind === 'session'
+        ? `${isBack(lesson, result.module)} ${REMOVED_COPY.session}`
+        : isBack(lesson, result.module);
     case 'in_the_way':
       return `“${lesson}” was not restored. ${IN_THE_WAY[result.why]}`;
     case 'restore_needs_confirmation':
-      return `“${lesson}” was not restored. This course was published. Choose Restore to published course to make the lesson visible to learners. ${listNow(result.list)}`;
+      return `“${lesson}” was not restored. This course was published. Choose Restore to published course to bring the lesson back there. ${listNow(result.list)}`;
     case 'removed_again':
       return `“${lesson}” was not restored. It was restored and removed again since you opened this list, so it may have changed. ${listNow(result.list)}`;
     case 'gone':

@@ -16,5 +16,5 @@ it('asks this site for more courses to join, each with its picture', async () =>
     ok: true,
     data: { items: [{ id, title: 'Closing', cover }], nextCursor: 'later' },
   });
-  expect(send.mock.calls[0]?.[0]).toBe('/learner-api/me/catalog?cursor=next+page');
+  expect(send.mock.calls[0]?.[0]).toBe('/learner-api/me/catalog?cursor=next+page&codes=true');
 });

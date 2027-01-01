@@ -7,6 +7,7 @@ import { CAN_JOIN, SEE_COURSES } from '../../_courses/no-courses';
 import type { Coach } from '../../_home/model';
 import { MY_COURSES_PATH } from '../../_ui/routes';
 import { useCoach } from '../_shared/CoachTalk';
+import { HaveCode } from '../_shared/JoinCode';
 import { EmptyPlaces, useAdminAction, useWelcome } from '../paper/NoCourses';
 import { Shape, TalkButton } from '../paper/parts';
 import ui from '../paper/ui.module.css';
@@ -43,6 +44,7 @@ function Actions({ talk, hasOffers }: { talk: Coach | null; hasOffers?: boolean 
         </ShellLink>
       ) : null}
       {talk?.href ? <TalkButton coach={talk} className={ui.button} /> : null}
+      <HaveCode className={ui.button} />
     </>
   );
 }

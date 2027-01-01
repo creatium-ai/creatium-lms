@@ -1,3 +1,4 @@
+import { openingOf } from '../items/opening.js';
 import type { CopiedItem, CopiedModule } from './library.js';
 import type { ReadItem, ReadModule } from './read.js';
 import {
@@ -11,11 +12,12 @@ import {
 /** The items that are there, by id. */
 export type HeldItems = ReadonlyMap<string, ReadItem>;
 
-type Marked = Pick<CopiedItem, 'optional' | 'hidden'>;
+type Marked = Pick<CopiedItem, 'optional' | 'hidden' | 'opensAt' | 'opensAfterDays'>;
 
 const marksOf = (sent: Marked, before: Marked = {}) => ({
   optional: sent.optional ?? before.optional ?? false,
   hidden: sent.hidden ?? before.hidden ?? false,
+  ...openingOf(sent, before),
 });
 
 /** A save never says how a package is done, as only its upload knows: that stays as it is. */
@@ -25,12 +27,9 @@ const ruleKept = (content: ItemContentValues, before?: ReadItem) =>
     : {};
 
 /** The item as it should be, or undefined when it keeps something the course does not have. */
-function filledIn(
-  { content, optional, hidden, ...item }: CopiedItem,
-  held: HeldItems,
-): IncomingItem | undefined {
+function filledIn({ content, ...item }: CopiedItem, held: HeldItems): IncomingItem | undefined {
   const before = held.get(item.id ?? '');
-  const marks = marksOf({ optional, hidden }, before);
+  const marks = marksOf(item, before);
   if (content && !keepsFile(content)) {
     return { ...item, ...marks, ...itemColumns(content), ...ruleKept(content, before) };
   }
@@ -50,17 +49,17 @@ function filledIn(
 export function allFilledIn(
   sent: readonly CopiedModule[],
   held: HeldItems,
-  current: readonly Pick<ReadModule, 'id' | 'hidden'>[],
+  current: readonly Omit<ReadModule, 'title' | 'items'>[],
 ): IncomingModule[] | undefined {
-  const hiddenNow = new Set(current.filter((module) => module.hidden).map(({ id }) => id));
+  const now = new Map(current.map((module) => [module.id, module]));
   const modules: IncomingModule[] = [];
   for (const module of sent) {
     const items = module.items.map((item) => filledIn(item, held));
     if (items.includes(undefined)) {
       return undefined;
     }
-    const hidden = module.hidden ?? hiddenNow.has(module.id ?? '');
-    modules.push({ ...module, hidden, items: items as IncomingItem[] });
+    const { hidden, ...opening } = marksOf(module, now.get(module.id ?? ''));
+    modules.push({ ...module, hidden, ...opening, items: items as IncomingItem[] });
   }
   return modules;
 }

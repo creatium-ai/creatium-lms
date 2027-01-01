@@ -7,7 +7,7 @@ import { captureLogs } from '@open-lms/logger/testing';
 import { PERSON, signedInAs } from '../../__tests__/test-app.js';
 import { openWorld, type World } from '../../__tests__/world.js';
 import { createApp } from '../../app.js';
-import { overUnits, type RouteInfo } from '../../http/route.js';
+import { anyOf, changesOverUnits, overUnits, type RouteInfo } from '../../http/route.js';
 
 const ID = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01';
 
@@ -17,8 +17,15 @@ const OVER_UNITS = overUnits('progress.read');
 const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['get', '/courses/:courseId/catalog', 'enrolments.manage'],
   ['put', '/courses/:courseId/catalog', 'enrolments.manage'],
+  ['post', '/courses/:courseId/catalog/code', 'enrolments.manage'],
+  ['post', '/me/catalog/code', 'signed-in'],
   ['get', '/me/catalog', 'signed-in'],
   ['put', '/me/catalog/:courseId', 'signed-in'],
+  ['delete', '/me/catalog/:courseId', 'signed-in'],
+  ['get', '/courses/:courseId/join-rules', 'enrolments.manage'],
+  ['put', '/courses/:courseId/join-rules', 'enrolments.manage'],
+  ['get', '/courses/:courseId/join-requests', 'enrolments.manage'],
+  ['post', '/courses/:courseId/join-requests/answer', 'enrolments.manage'],
   ['post', '/courses/sample', 'courses.manage'],
   ['post', '/courses', 'courses.manage'],
   ['post', '/courses/spreadsheet/check', 'courses.manage'],
@@ -85,6 +92,19 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/me/courses/:courseId/items/:itemId/launch', 'signed-in'],
   ['post', '/me/attempts/:attemptId/progress', 'signed-in'],
   ['post', '/me/attempts/:attemptId/complete', 'signed-in'],
+  ['get', '/me/attempts/:attemptId/sessions', 'signed-in'],
+  ['put', '/me/attempts/:attemptId/sessions', 'signed-in'],
+  ['get', '/me/attempts/:attemptId/sessions/:dateId/calendar', 'signed-in'],
+  ['get', '/courses/:courseId/sessions', anyOf('courses.manage', OVER_UNITS)],
+  ['post', '/courses/:courseId/sessions/:itemId/dates', 'courses.manage'],
+  ['put', '/courses/:courseId/session-dates/:dateId', 'courses.manage'],
+  ['post', '/courses/:courseId/session-dates/:dateId/cancel', 'courses.manage'],
+  ['get', '/courses/:courseId/session-dates/:dateId/people', OVER_UNITS],
+  [
+    'post',
+    '/courses/:courseId/session-dates/:dateId/attendance',
+    changesOverUnits('progress.read'),
+  ],
   ['get', '/progress/courses', OVER_UNITS],
   ['get', '/progress/courses/:courseId/learners', OVER_UNITS],
   ['get', '/progress/courses/:courseId/learners/:userId/lessons', OVER_UNITS],

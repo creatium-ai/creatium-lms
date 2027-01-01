@@ -49,10 +49,11 @@ async function toolCourse() {
   });
 }
 
-// A page and an uploaded file are only ever a lesson of a course: see
-// `lesson-pages.integration.test.ts` and `lesson-files.integration.test.ts`.
-type WholeKind = Exclude<CourseKind, 'page' | 'file'>;
-const isWhole = (kind: CourseKind): kind is WholeKind => kind !== 'page' && kind !== 'file';
+// These are only ever a lesson of a course: see `lesson-pages.integration.test.ts`,
+// `lesson-files.integration.test.ts` and `sessions.integration.test.ts`.
+const LESSON_ONLY = ['page', 'file', 'session'] as const satisfies CourseKind[];
+type WholeKind = Exclude<CourseKind, (typeof LESSON_ONLY)[number]>;
+const isWhole = (kind: CourseKind): kind is WholeKind => !LESSON_ONLY.some((only) => only === kind);
 
 // Every kind is named here: a new one fails this file until someone says how it is launched.
 const KINDS: Record<

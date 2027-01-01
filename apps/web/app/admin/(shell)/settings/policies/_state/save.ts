@@ -4,6 +4,7 @@ import {
   CompanyPolicyParams,
   CompanyPolicySeen,
   NewCompanyPolicyBody,
+  StopPolicyBody,
   type CompanyPolicy,
 } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
@@ -12,6 +13,7 @@ import {
   changePolicy,
   createPolicy,
   deletePolicyDraft,
+  stopPolicy as sendStop,
 } from '../../../../../_api/company-policies';
 import { forgetClear } from '../../../../../_policies/open-policy';
 import { POLICIES_PATH } from '../_copy';
@@ -48,6 +50,7 @@ const CONFLICTS: Readonly<Record<string, PolicyReason>> = {
   'body.revision': 'moved',
   'body.key': 'made_otherwise',
   version: 'published',
+  stoppedAt: 'stopped',
 };
 
 function whyNot(failure: ApiFailure): Refused {
@@ -101,4 +104,22 @@ export async function deleteDraft(
   }
   revalidatePath(POLICIES_PATH);
   return { kind: 'deleted' };
+}
+
+/** Stops using a published policy as it was shown. Doing it twice does it once. */
+export async function stopPolicy(
+  id: unknown,
+  revision: unknown,
+): Promise<{ kind: 'stopped'; policy: CompanyPolicy } | Refused> {
+  const params = CompanyPolicyParams.safeParse({ id });
+  const seen = StopPolicyBody.safeParse({ revision });
+  if (!params.success || !seen.success) {
+    return refused('failed');
+  }
+  const answer = await sendStop(params.data.id, seen.data.revision);
+  if (!answer.ok) {
+    return whyNot(answer);
+  }
+  revalidatePath(POLICIES_PATH);
+  return { kind: 'stopped', policy: answer.data };
 }

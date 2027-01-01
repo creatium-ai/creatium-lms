@@ -15,6 +15,7 @@ import { registerRemovedItems } from './removed-items.js';
 import { registerCoursePictureRoutes } from './course-pictures.js';
 import { registerCoursePreviewRoutes } from './course-preview.js';
 import { registerCourseAnnouncementRoutes } from './course-announcements.js';
+import { registerCourseSessions } from './course-sessions.js';
 import { registerCourseSurveyRoutes } from './course-survey.js';
 import { registerAssignFile } from './assign-file.js';
 import { registerCourseRoutes } from './courses.js';
@@ -22,6 +23,7 @@ import { registerDraftCourses } from './draft-courses.js';
 import { registerEnrolmentRuleRoutes } from './enrolment-rules.js';
 import { registerCompletionMark } from './completion-mark.js';
 import { registerEnrolmentRoutes } from './enrolments.js';
+import { registerJoinRequestRoutes } from './join-requests.js';
 import { registerLearningPathRoutes } from './learning-paths.js';
 import { registerLearningRoutes } from './learning.js';
 import { registerLessonPageMarkdown } from './lesson-page-markdown.js';
@@ -103,6 +105,7 @@ export function registerContentRoutes(
 ): void {
   const { media, maker, scorm, videoLimits = defaultLimits(), ...sample } = options;
   registerCatalogRoutes(api, db);
+  registerJoinRequestRoutes(api, db);
   registerSampleCourseRoute(api, db, sample);
   registerCourseRoutes(api, db, lti, sample.webOrigin, pictureForNewCourse(db, maker));
   registerDraftCourses(api, db);
@@ -127,6 +130,7 @@ export function registerContentRoutes(
   registerPackages(api, db, options);
   registerLearningRoutes(api, db, lti, scorm);
   registerProgressReportRoutes(api, db);
+  registerCourseSessions(api, db);
   registerLessonReport(api, db);
   registerProgressSummaryRoutes(api, db);
   registerEnrolmentRuleRoutes(api, db);

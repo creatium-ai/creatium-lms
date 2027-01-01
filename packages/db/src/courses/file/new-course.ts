@@ -3,7 +3,9 @@ import { type ProbedVideo } from '../../videos/attach.js';
 import { type CourseContentValues, type CourseRow } from '../content-values.js';
 import { type FileOfLesson } from './lesson-files.js';
 import { type NewCoursePicture } from '../cover.js';
+import { type Opening } from '../items/opening.js';
 import { type ItemContentValues } from '../modules/values.js';
+import { type SessionDateValues } from '../sessions/rows.js';
 import { type PackageFileRow } from '../package-files.js';
 import type { ScormOrder } from '../scorm/order.js';
 import { type ScormVersionName } from '../scorm/packages.js';
@@ -46,17 +48,25 @@ export interface NewVideoFile extends ProbedVideo {
   captions: { language: string; read: () => Promise<string> }[];
 }
 
-export interface NewCourseItem {
+export interface NewCourseItem extends Partial<Opening> {
   optional?: boolean;
   hidden?: boolean;
   id: string;
   title: string;
   description: string | null;
   content: ItemContentValues;
+  /** Only a classroom session has them. Those that have begun by now are left out. */
+  dates?: readonly SessionDateValues[];
 }
 
 /** Only an uploaded video has `videoId`, and no address. */
 type OwnContent = CourseContentValues & { videoId?: string | null };
+
+interface NewCourseModule extends Partial<Opening> {
+  title: string;
+  hidden?: boolean;
+  items: NewCourseItem[];
+}
 
 /** A whole course that is not there yet. Its files are stored already. */
 export interface CourseFromFile {
@@ -71,7 +81,7 @@ export interface CourseFromFile {
   cover?: Later<NewCoursePicture>;
   /** What a course without modules plays. */
   content: OwnContent | null;
-  modules: { title: string; hidden?: boolean; items: NewCourseItem[] }[] | null;
+  modules: NewCourseModule[] | null;
   pictures: Later<NewCoursePicture>[];
   pages: Later<WrittenPage>[];
   packages: NewPackageRow[];

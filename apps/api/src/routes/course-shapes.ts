@@ -20,7 +20,7 @@ import {
 import { toAccessDay, toByHand, toPathDay } from './course-days.js';
 import { toLessonFile } from '../lesson-files/shape.js';
 import { toVideoFile } from '../videos/shape.js';
-import { toLinkShown, toolContent } from './link-shown.js';
+import { isPageBeside, toLinkShown, toolContent } from './link-shown.js';
 import { ApiError } from '../errors.js';
 
 export const noSuchCourse = (): ApiError => new ApiError('not_found', 'There is no such course');
@@ -112,8 +112,8 @@ function contentAt(
 }
 
 /** A package that is done when it is opened is a content package: nothing in it reports. */
-export const packageContent = (
-  kind: 'scorm' | 'cmi5',
+export const packageContent = <Kind extends 'scorm' | 'cmi5' | 'session'>(
+  kind: Kind,
   { pageId, completionRule }: Pick<ContentColumns, 'pageId' | 'completionRule'>,
 ) => ({
   kind,
@@ -138,7 +138,7 @@ export function toContent(
   file?: VideoRow,
   lessonFile?: LessonFileRow,
 ): CourseContent | null {
-  if (course.kind === 'scorm' || course.kind === 'cmi5') {
+  if (isPageBeside(course.kind)) {
     return packageContent(course.kind, course);
   }
   if (course.kind === 'page' || course.kind === 'file') {

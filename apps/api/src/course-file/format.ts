@@ -8,12 +8,15 @@ import {
   CreateVideoUploadBody,
   Description,
   ItemDescription,
+  LessonOpening,
   LibraryContentInput,
   MAX_CAPTION_LANGUAGES,
   MAX_COURSE_ITEMS,
   MAX_COURSE_MODULES,
   MAX_MODULE_ITEMS,
+  MAX_SESSION_DATES,
   NewTitle,
+  SessionDateInFile,
   UploadLessonFileQuery,
 } from '@open-lms/contracts';
 import { z } from 'zod';
@@ -32,8 +35,11 @@ const VIDEO_LESSON_VERSION = 3;
 const FILE_LESSON_VERSION = 4;
 export const ORDER_VERSION = 5;
 const OPTIONAL_VERSION = 6;
-/** The newest that is read here. It knows what is hidden. */
-export const NEWEST_VERSION = 7;
+const HIDDEN_VERSION = 7;
+const OPENING_VERSION = 8;
+const SESSION_VERSION = 10;
+/** The newest that is read here. */
+export const NEWEST_VERSION = SESSION_VERSION;
 
 const inFolder = (pattern: RegExp) => z.string().regex(pattern, 'Not a file of a course file');
 
@@ -92,6 +98,12 @@ const Tool = z.strictObject({
   choice: z.string().max(MAX_COURSE_JSON).optional(),
 });
 
+/** A classroom session with the dates that were to come. Nobody who signed up is in the file. */
+const Session = z.strictObject({
+  kind: z.literal('session'),
+  dates: z.array(SessionDateInFile).max(MAX_SESSION_DATES),
+});
+
 const CourseContent = z.discriminatedUnion('kind', [
   Link,
   Video,
@@ -107,7 +119,7 @@ export type ContentInFile = z.infer<typeof CourseContent>;
 /** What a module can have. A coach or roleplay only opens as a whole course. */
 const ItemContent = z.discriminatedUnion(
   'kind',
-  [ItemLink, Video, UploadedVideo, UploadedFile, ItemScorm, Cmi5, Page, Tool],
+  [ItemLink, Video, UploadedVideo, UploadedFile, ItemScorm, Cmi5, Page, Tool, Session],
   { error: 'A module has no lessons of this kind' },
 );
 export type ItemContentInFile = z.infer<typeof ItemContent>;
@@ -121,6 +133,7 @@ export const isTool = (content: ContentInFile | ItemContentInFile): content is T
 const Lesson = z.strictObject({
   optional: z.boolean().optional(),
   hidden: z.boolean().optional(),
+  opens: LessonOpening.optional(),
   title: NewTitle,
   description: ItemDescription,
   content: ItemContent,
@@ -128,6 +141,7 @@ const Lesson = z.strictObject({
 const Module = z.strictObject({
   title: NewTitle,
   hidden: z.boolean().optional(),
+  opens: LessonOpening.optional(),
   lessons: z.array(Lesson).max(MAX_MODULE_ITEMS),
 });
 const Modules = z
@@ -178,6 +192,9 @@ function versionOf(content: ItemContentInFile): number {
   if (hasOrder(content)) {
     return ORDER_VERSION;
   }
+  if (content.kind === 'session') {
+    return SESSION_VERSION;
+  }
   if (content.kind === 'file') {
     return FILE_LESSON_VERSION;
   }
@@ -187,18 +204,26 @@ function versionOf(content: ItemContentInFile): number {
   return content.kind === 'scorm' && content.page ? WRAPPED_SCORM_VERSION : HEADER.version;
 }
 
+type Marks = Partial<Pick<z.infer<typeof Lesson>, 'optional' | 'hidden' | 'opens'>>;
+
+/** The first version that knows what the author set on these lessons and modules. */
+function markedVersion(all: readonly Marks[]): number {
+  if (all.some(({ opens }) => opens)) {
+    return OPENING_VERSION;
+  }
+  if (all.some(({ hidden }) => hidden)) {
+    return HIDDEN_VERSION;
+  }
+  return all.some(({ optional }) => optional) ? OPTIONAL_VERSION : HEADER.version;
+}
+
 /** Says no newer version than it needs, so that an older LMS takes every file it can read. */
 export function headerOf(modules: CourseFile['modules'], own: CourseFile['content'] = null) {
   const lessons = (modules ?? []).flatMap((module) => module.lessons);
-  if ([...(modules ?? []), ...lessons].some(({ hidden }) => hidden)) {
-    return { ...HEADER, version: NEWEST_VERSION };
-  }
-  if (lessons.some((lesson) => lesson.optional)) {
-    return { ...HEADER, version: OPTIONAL_VERSION };
-  }
-  const versions = lessons.map(({ content }) => versionOf(content));
+  const marked = markedVersion([...(modules ?? []), ...lessons]);
   const ownVersion = hasOrder(own) ? ORDER_VERSION : HEADER.version;
-  return { ...HEADER, version: Math.max(ownVersion, ...versions) };
+  const versions = lessons.map(({ content }) => versionOf(content));
+  return { ...HEADER, version: Math.max(marked, ownVersion, ...versions) };
 }
 
 /** Whether it says it is a course file, of whichever version. */

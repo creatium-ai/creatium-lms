@@ -26,7 +26,8 @@ When certificates are switched off before the person finishes, the renewal ends 
 The course **was** completed, and stays so with its first date: in every count, report and file, for
 rules and learning paths, and for reminders. Finishing it again does not move that date.
 
-- **The learner** sees the course as in progress, with their lessons to do again.
+- **The learner** sees the course as in progress, with their lessons to do again. A place or a wait for
+  a classroom date to come ends, and a message asks them to choose a date again.
 - **Admins** see it as completed. `renewing: true` beside it says that the person takes it again.
   The API leaves that out for everyone else.
 - **Scores, and the history of each lesson,** are those from before until the lesson has a new final

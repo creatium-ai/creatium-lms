@@ -1,7 +1,9 @@
 import { type CaptionLanguage, type CoverPhoto } from '@open-lms/contracts';
-import { type CourseContents, type PlayedPackage } from '@open-lms/db';
+import { type CourseContents, type Opening, type PlayedPackage } from '@open-lms/db';
 import { seal } from '../lti/sealing.js';
+import { shownOpening } from '../routes/lesson-opening.js';
 import { toLinkShown } from '../routes/link-shown.js';
+import { toDateInFile } from '../routes/session-shapes.js';
 import { type ContentInFile, type CourseFile, headerOf, type ItemContentInFile } from './format.js';
 import {
   foldersOf,
@@ -27,6 +29,7 @@ interface Names {
   /** By the id of the file. */
   files: ReadonlyMap<string, NamedFile>;
   identifiers: Identifiers;
+  dates: CourseContents['sessionDates'];
 }
 
 function packageContent(
@@ -122,6 +125,10 @@ function contentOf(row: Row, itemId: string | null, names: Names): InFile | null
     const choice = sealedChoice(row, names.toolKey);
     return { kind: 'tool', ...(choice && { choice }) };
   }
+  if (row.kind === 'session') {
+    const dates = names.dates.filter((date) => date.itemId === itemId);
+    return { kind: 'session', dates: dates.map(toDateInFile) };
+  }
   const page = pageOf(row, names);
   if (row.kind === 'scorm' || row.kind === 'cmi5') {
     return packageContent(names, row.kind, itemId, page);
@@ -162,20 +169,18 @@ interface FoundOut {
 
 type Marked = { title: string; optional?: boolean; hidden?: boolean };
 
-const marked = ({ title, optional, hidden }: Marked): Marked => ({
+const marked = ({ title, optional, hidden, ...opening }: Marked & Partial<Opening>) => ({
   title,
   ...(optional && { optional }),
   ...(hidden && { hidden }),
+  ...shownOpening(opening),
 });
 
-/** What `course.json` says. */
-export function describe(
-  contents: CourseContents,
-  { cover, toolKey, identifiers = new Map() }: FoundOut = {},
-): CourseFile {
-  const { course, modules, items, played, uploads, videos, lessonFiles } = contents;
-  const { title, description, objectives, category, inOrder } = course;
-  const names: Names = {
+function namesOf(
+  { items, played, uploads, videos, lessonFiles, sessionDates }: CourseContents,
+  { toolKey, identifiers }: Pick<Names, 'toolKey' | 'identifiers'>,
+): Names {
+  return {
     toolKey,
     pages: pagesOf(items),
     folders: foldersOf(uploads),
@@ -183,7 +188,18 @@ export function describe(
     videos: new Map(namedVideos(videos).map((video) => [video.id, video])),
     files: new Map(namedFiles(lessonFiles).map((file) => [file.id, file])),
     identifiers,
+    dates: sessionDates,
   };
+}
+
+/** What `course.json` says. */
+export function describe(
+  contents: CourseContents,
+  { cover, toolKey, identifiers = new Map() }: FoundOut = {},
+): CourseFile {
+  const { course, modules, items } = contents;
+  const { title, description, objectives, category, inOrder } = course;
+  const names = namesOf(contents, { toolKey, identifiers });
   const lessonsIn = (moduleId: string) =>
     items
       .filter((item) => item.moduleId === moduleId)
@@ -193,10 +209,7 @@ export function describe(
         content: required(contentOf(item, item.id, names), item.id) as ItemContentInFile,
       }));
   const inModules = course.hasModules
-    ? modules.map(({ id, title, hidden }) => ({
-        ...marked({ title, hidden }),
-        lessons: lessonsIn(id),
-      }))
+    ? modules.map((module) => ({ ...marked(module), lessons: lessonsIn(module.id) }))
     : null;
   const content = course.hasModules
     ? null

@@ -11,6 +11,7 @@ import {
   moduleCourses,
   pathModuleCourses,
   sampleCourses,
+  sessionCourses,
 } from './module-courses.ts';
 import { MOCK_API_PORT, type PersonKey } from './personas.ts';
 import type { MockCertificate } from './renewals.ts';
@@ -34,6 +35,8 @@ export interface MockCourse {
   ownWindow?: boolean;
   /** Left out: a course's lessons open at any time. */
   inOrder?: boolean;
+  /** When a lesson opens. Left out: it always was open. */
+  opensAt?: string;
   prerequisite?: boolean;
 }
 
@@ -395,6 +398,7 @@ const STARTS: Partial<Record<PersonKey, () => MockEnrolment[]>> = {
   'video-learner': () => [enrolled(1, COURSES.stepladder), ...filmedCourses()],
   'package-learner': packages,
   'book-learner': bookCourses,
+  'session-learner': sessionCourses,
   'modules-learner': moduleCourses,
   'sample-learner': sampleCourses,
   'linked-learner': linkedCourses,

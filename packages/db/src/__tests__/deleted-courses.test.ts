@@ -31,6 +31,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/modules/write.ts divide',
     'courses/modules/write.ts removeItems',
     'courses/modules/write.ts writePlan',
+    'courses/sessions/gone.ts cancelDatesOf',
     'courses/cmi5/packages.ts nextVersion',
     'courses/scorm/insert.ts nextVersion',
     'lesson-files/page-since.ts isWrittenSince',
@@ -75,7 +76,6 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/items/launch.ts writeAttempt',
     'courses/scorm/launch.ts keptData',
     'courses/scorm/launch.ts newestPackage',
-    'lti/launches.ts spendLtiStart',
   ],
   'the preview, once it found the lesson in a course with the condition': [
     'courses/preview/course.ts lessonsAtCreatium',
@@ -96,13 +96,19 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-search/search.ts found',
   ],
   'part of a condition on a lesson, in a statement that finds its course itself': [
+    'courses/items/opening.ts opensAt',
     'courses/items/shown.ts THE_ITEM',
     'courses/items/shown.ts isShown',
   ],
   'the join to the newest package, `currentPackage`, has the condition': [
     'lesson-search/searched.ts withRules',
   ],
+  'the condition comes with `ofLesson`, which finds a classroom session': [
+    'courses/sessions/for-trainers.ts courseSessions',
+    'courses/sessions/plan.ts holdLesson',
+  ],
   'only published courses, and the database lets no deleted one be published': [
+    'courses/sessions/remind.ts dueDates',
     'learning-paths/mine.ts NEXT_COURSE',
     'learning-paths/mine.ts findMyPath',
     'learning-paths/standing.ts PROGRESS',

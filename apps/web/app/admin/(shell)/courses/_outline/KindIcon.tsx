@@ -19,6 +19,8 @@ const PATH: Readonly<Record<IconKind, string>> = {
   lti: 'M10 5H5v14h14v-5M14 4h6v6M20 4l-9 9',
   scorm: PACKAGE,
   cmi5: PACKAGE,
+  // A page of a calendar.
+  session: 'M4 6h16v14.500H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4',
   assessment: 'M6 4.5h12v16H6zM9 3.5h6v2.5H9zM9 13l2 2 4-4',
   simulation: 'M3.5 5h17v11h-17zM9 20h6M12 16v4M10 8l5 2.5-5 2.5z',
   other: 'M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17z',

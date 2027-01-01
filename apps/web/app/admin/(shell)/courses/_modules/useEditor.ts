@@ -1,59 +1,31 @@
 'use client';
 
 import { useState } from 'react';
-import type { Choice } from './_add/choices';
-import {
-  homeOf,
-  isModuleFull,
-  itemAt,
-  placeOf,
-  type Change,
-  type Home,
-  type Place,
-} from './changes';
+import type { Asking } from './asking';
+import { homeOf, isModuleFull, itemAt, placeOf, type Change, type Place } from './changes';
 import {
   calledIn,
   emptyModule,
-  isPackage,
-  needsUpload,
   nextKey,
   type Draft,
   type DraftItem,
   type DraftModule,
 } from './draft';
+import { menuOf, type Desk } from './desk';
 import { markOf, type Drag } from './drop';
 import { LIMIT_COPY, SAID } from './editor-copy';
 import type { Written } from '../_write/useWriting';
+import { hideActions } from './hide-actions';
+import { asksFirst } from './module-asked';
 import { pageItem } from './page-item';
 import { REASON, useFocusAfter } from './useFocusAfter';
 
-/** What is being asked, in a dialog over the list. */
-export type Asking =
-  /** `as`: what is added, where the page asked that already. */
-  | { kind: 'add'; moduleKey: string; as?: Choice }
-  /** `key`: of the page to go on with, or the one a new page gets. */
-  | { kind: 'write'; moduleKey: string; key: string }
-  | { kind: 'change' | 'move' | 'remove_item' | 'replace'; key: string }
-  | { kind: 'remove_module'; key: string };
-
-const menuOf = (key: string): string => `[data-menu="${key}"] button`;
 const fieldOf = (key: string): string => `[data-name="${key}"]`;
 
 /** Who has the focus once a row is gone: the one after it, else the one before it, else the head. */
 function neighbour(rows: readonly { key: string }[], key: string, otherwise: string): string {
   const at = rows.findIndex((row) => row.key === key);
   return (rows[at + 1] ?? rows[at - 1])?.key ?? otherwise;
-}
-
-interface Desk {
-  draft: Draft;
-  apply: (change: Change) => void;
-  /** Makes a change, says it, and names what gets the focus. */
-  act: (change: Change, message: string, focus: string) => void;
-  /** Says what was done outside the draft, and names what gets the focus. */
-  tell: (message: string, focus: string) => void;
-  ask: (asking: Asking) => void;
-  close: () => void;
 }
 
 function moduleActions({ draft, apply, act, ask, close }: Desk) {
@@ -80,6 +52,11 @@ function moduleActions({ draft, apply, act, ask, close }: Desk) {
       const { key } = module;
       const message = SAID.moduleMoved(calledIn(draft, module), index + 1, draft.length);
       act({ do: 'move_module', key, index }, message, menuOf(key));
+    },
+    openModule: (module: DraftModule, opens: DraftModule['opens']) => {
+      const { key } = module;
+      act({ do: 'open_module', key, opens }, SAID.changed(calledIn(draft, module)), menuOf(key));
+      close();
     },
     removeModule,
     /** Asks first when something is in it. */
@@ -126,22 +103,9 @@ function itemActions({ draft, apply, act, tell, ask, close }: Desk) {
       close();
     },
     removeItem,
-    /** Confirms uploads, saved packages, and lessons that learners opened. */
+    /** Confirms uploads, saved packages and sessions, and lessons that learners opened. */
     startRemoveItem: (item: DraftItem) =>
-      needsUpload(item) || (isPackage(item.content) && item.id !== null) || item.started
-        ? ask({ kind: 'remove_item', key: item.key })
-        : removeItem(item),
-  };
-}
-
-/** Out of sight for learners, or back in it. */
-function hideActions({ draft, act }: Desk) {
-  const hide = (of: 'module' | 'item', hidden: boolean, { key, title }: Home) =>
-    act({ do: 'hide', of, key, hidden }, (hidden ? SAID.hidden : SAID.shown)(title), menuOf(key));
-  return {
-    hideModule: (module: DraftModule, hidden: boolean) =>
-      hide('module', hidden, { key: module.key, title: calledIn(draft, module) }),
-    hideItem: (item: DraftItem, hidden: boolean) => hide('item', hidden, item),
+      asksFirst(item) ? ask({ kind: 'remove_item', key: item.key }) : removeItem(item),
   };
 }
 

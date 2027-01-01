@@ -1,5 +1,6 @@
 import { type Selection, selected } from '../../assessment-skills.js';
 import * as schema from '../../schema.js';
+import { type Opening } from '../items/opening.js';
 import { shownIn } from '../items/shown.js';
 import {
   linkColumns,
@@ -57,7 +58,7 @@ export function itemColumns({
 }
 
 /** What is not at an address of its own: it was uploaded, or written here. */
-const WITHOUT_ADDRESS: readonly CourseKindName[] = ['scorm', 'cmi5', 'page', 'file'];
+const WITHOUT_ADDRESS: readonly CourseKindName[] = ['scorm', 'cmi5', 'page', 'file', 'session'];
 
 interface Playing {
   kind: CourseKindName;
@@ -80,7 +81,16 @@ export function canBeItem<T extends Playing>(
  * The kinds a learner can open as an item. A coach or roleplay opens only as a whole course yet,
  * so with one as an item nobody could finish the course.
  */
-export const OPENED_ITEM_KINDS = ['link', 'video', 'scorm', 'cmi5', 'page', 'file', 'lti'] as const;
+export const OPENED_ITEM_KINDS = [
+  'link',
+  'video',
+  'scorm',
+  'cmi5',
+  'page',
+  'file',
+  'lti',
+  'session',
+] as const;
 
 const canBeOpened = ({ kind }: { kind: CourseKindName }): boolean =>
   (OPENED_ITEM_KINDS as readonly CourseKindName[]).includes(kind);
@@ -107,7 +117,7 @@ export function closedItem(
 }
 
 /** What an author sets on an item. */
-export interface ItemValues extends Selection {
+export interface ItemValues extends Selection, Partial<Opening> {
   optional?: boolean;
   hidden?: boolean;
   kind: CourseItemKindName;
@@ -145,7 +155,7 @@ export interface StoredItem extends ItemValues {
 }
 
 /** A module as it is kept, with its items in order. */
-export interface StoredModule {
+export interface StoredModule extends Partial<Opening> {
   id: string;
   title: string;
   hidden?: boolean;
@@ -159,7 +169,7 @@ export interface IncomingItem extends ItemValues {
   libraryItemId?: string;
 }
 
-export interface IncomingModule {
+export interface IncomingModule extends Partial<Opening> {
   id?: string;
   title: string;
   hidden?: boolean;

@@ -4,6 +4,7 @@ import { type Transaction } from '../../audit.js';
 import { copyPages } from '../../lesson-pages/copy.js';
 import { courseItems, courseModules } from '../../schema.js';
 import { type CourseRow } from '../content-values.js';
+import { addDates, comingDatesOf } from '../sessions/copy.js';
 import { itemsIn, modulesIn } from './contents.js';
 
 type ItemRow = typeof courseItems.$inferSelect;
@@ -24,13 +25,10 @@ async function addModules(
   const ids = newIds(rows);
   if (rows.length > 0) {
     await tx.insert(courseModules).values(
-      rows.map(({ id, organisationId, title, hidden, position }) => ({
-        id: ids.get(id),
-        organisationId,
+      rows.map(({ createdAt: _createdAt, updatedAt: _updatedAt, ...module }) => ({
+        ...module,
+        id: ids.get(module.id),
         courseId,
-        title,
-        hidden,
-        position,
       })),
     );
   }
@@ -50,6 +48,24 @@ async function withOwnPages(tx: Transaction, items: readonly ItemRow[]): Promise
     ...item,
     pageId: copyFor.get(item.id) ?? null,
   }));
+}
+
+/** The dates to come of its classroom sessions. Who signed up for them stays with the course. */
+async function copyDates(
+  tx: Transaction,
+  organisationId: string,
+  items: readonly ItemRow[],
+  ids: ReadonlyMap<string, string>,
+): Promise<void> {
+  const sessions = items.filter(({ kind }) => kind === 'session').map(({ id }) => id);
+  if (sessions.length > 0) {
+    const dates = await comingDatesOf(tx, sessions);
+    await addDates(
+      tx,
+      organisationId,
+      dates.map((date) => ({ ...date, itemId: ids.get(date.itemId) ?? '' })),
+    );
+  }
 }
 
 /** Copies the modules of a course and what is in them now, without what was taken out. */
@@ -79,6 +95,7 @@ export async function copyModules(
       organisationId,
       items.map((item) => ({ ...item, id: ids.get(item.id) ?? '' })),
     );
+    await copyDates(tx, organisationId, items, ids);
   }
   return new Map(items.map(({ id, kind }) => [id, { id: ids.get(id) ?? '', kind }]));
 }

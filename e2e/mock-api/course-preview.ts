@@ -7,6 +7,7 @@ import {
   type Course,
   type CourseContent,
   type CourseItem,
+  type CourseModule,
   type CourseModules,
   type ItemLaunchResponse,
   type MyItem,
@@ -27,8 +28,21 @@ const MOCK = `http://localhost:${MOCK_API_PORT}`;
 const lessonsOf = ({ modules }: CourseModules): CourseItem[] =>
   shownModules(modules).flatMap(({ items }) => items);
 
+const HOUR_MS = 60 * 60 * 1000;
+
+/** The later of the dates of a lesson and its module, for who starts now. Null when it has come. */
+function opensAtOf(item: CourseItem, module: CourseModule): string | null {
+  const now = Date.now();
+  const times = [item.opens, module.opens].flatMap((opens) =>
+    opens ? ['at' in opens ? Date.parse(opens.at) : now + opens.afterDays * 24 * HOUR_MS] : [],
+  );
+  const latest = Math.max(...times, now);
+  return latest > now ? new Date(latest).toISOString() : null;
+}
+
 /** Nobody has begun here. The page works out which ones wait when they open in order. */
-function toItem(item: CourseItem): MyItem {
+function toItem(item: CourseItem, module: CourseModule): MyItem {
+  const opensAt = opensAtOf(item, module);
   const { id, title, description, content } = item;
   const completion = completionOf(content);
   if (completion === null) {
@@ -46,6 +60,7 @@ function toItem(item: CourseItem): MyItem {
     ...(content.kind === 'video' && {
       video: { uploaded: content.file !== null, resumeAtSeconds: 0 },
     }),
+    ...(opensAt && { opensAt }),
     state: 'not_started',
     attempt: null,
   };
@@ -66,15 +81,15 @@ function outlineOf(course: Course, held: CourseModules): MyOutline {
     itemCounts: { total: lessons.filter((lesson) => !lesson.optional).length, completed: 0 },
     attempt: null,
     ...(course.inOrder && { inOrder: true }),
-    modules: shownModules(held.modules).map(({ id, title, items }) => ({
-      id,
-      title,
-      items: items.map((item) => toItem(item)),
+    modules: shownModules(held.modules).map((module) => ({
+      id: module.id,
+      title: module.title,
+      items: module.items.map((item) => toItem(item, module)),
     })),
   };
 }
 
-const PREVIEW_MS = 2 * 60 * 60 * 1000;
+const PREVIEW_MS = 2 * HOUR_MS;
 
 /** The package of a lesson, as a launch says where it plays. */
 function packageOf({ title, content }: CourseItem): Pick<ItemLaunchResponse, 'scorm' | 'cmi5'> {
