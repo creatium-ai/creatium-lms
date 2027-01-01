@@ -146,6 +146,39 @@ describe.each([
     expect(screen.getByText(NOTHING)).toBeTruthy();
   });
 
+  it('rechecks the same words when the course list changes without becoming empty', async () => {
+    const open = myCourse();
+    const first = { items: [open], nextCursor: null };
+    const late = Promise.withResolvers<Answer>();
+    answers(page([lesson({ courseId: open.course.id })], 'next'));
+    vi.mocked(findLessons).mockReturnValueOnce(late.promise);
+    answers(page([]));
+    const { rerender } = renderInTheme(<Courses first={first} />);
+    type('box');
+    await wait();
+    fireEvent.click(screen.getByRole('button', { name: 'Show more lessons' }));
+    expect(findLessons).toHaveBeenLastCalledWith('box', 'next');
+
+    const closed = { ...open, available: false, ended: true };
+    const updated = { items: [closed], nextCursor: null };
+    const input = screen.getByRole<HTMLInputElement>('searchbox');
+    input.focus();
+    rerender(<Courses first={updated} />);
+    expect(group()).toBeNull();
+    expect(input.value).toBe('box');
+    expect(document.activeElement).toBe(input);
+    await wait();
+    expect(findLessons).toHaveBeenLastCalledWith('box', null);
+    expect(screen.getByText(NOTHING)).toBeTruthy();
+
+    await act(async () => late.resolve(DEACTIVATED));
+    rerender(<Courses first={updated} />);
+    await wait();
+    expect(navigation.refresh).not.toHaveBeenCalled();
+    expect(findLessons).toHaveBeenCalledTimes(3);
+    expect(screen.getByRole('searchbox')).toBe(input);
+  });
+
   const replacement = lesson({ itemId: COURSE, title: 'Box cutters' });
   it.each([
     ['a new first match', page([replacement, lesson()]), '2 lessons found.'],

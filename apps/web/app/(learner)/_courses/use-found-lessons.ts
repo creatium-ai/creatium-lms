@@ -1,7 +1,8 @@
 'use client';
 
 import { type FoundLesson, MAX_SEARCH_LENGTH, MIN_LESSON_SEARCH_LENGTH } from '@open-lms/contracts';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import type { MyCourseList } from '../../_api/my-course';
 import { notYetIn } from '../../_ui/not-yet-in';
 import { findLessons } from '../_client/lesson-search';
 import type { ClientFailure } from '../_client/learner-api';
@@ -81,10 +82,10 @@ function withPage(now: Found, words: string, cursor: string | null, page: Page):
   };
 }
 
-/** Lessons with the typed words in them, once the person stops typing. */
-export function useFoundLessons(filter: CourseFilter): LessonsFound {
-  const words = wordsOf(filter);
+/** Requests belong to the current list and words, including when reading the next page. */
+function useLessonPages(words: string, first: MyCourseList) {
   const [found, setFound] = useState(NONE);
+  const source = useRef(first);
   const generation = useRef(0);
   const ask = async (cursor: string | null): Promise<void> => {
     const requested = generation.current;
@@ -99,8 +100,11 @@ export function useFoundLessons(filter: CourseFilter): LessonsFound {
       setFound((now) => withPage(now, words, cursor, page));
     }
   };
-  useEffect(() => {
-    setFound((old) => (words === '' ? NONE : { ...NONE, items: old.items }));
+  useLayoutEffect(() => {
+    // Keep matches while typing, but a fresh list may no longer grant access to those lessons.
+    const keep = words !== '' && source.current === first;
+    source.current = first;
+    setFound((old) => (keep ? { ...NONE, items: old.items } : NONE));
     if (words === '') {
       return undefined;
     }
@@ -109,14 +113,20 @@ export function useFoundLessons(filter: CourseFilter): LessonsFound {
       clearTimeout(pause);
       generation.current += 1;
     };
-    // Only other words are another search.
-  }, [words]);
+  }, [first, words]);
   const more = (): void => {
     if (found.status !== 'loading' && found.words === words) {
       setFound((now) => ({ ...now, status: 'loading' }));
       void ask(found.cursor);
     }
   };
+  return { found, more };
+}
+
+/** Lessons with the typed words in them, once the person stops typing. */
+export function useFoundLessons(filter: CourseFilter, first: MyCourseList): LessonsFound {
+  const words = wordsOf(filter);
+  const { found, more } = useLessonPages(words, first);
   return {
     ...(words === '' ? NONE : found),
     isSearching: words !== '' && (found.words !== words || found.status === 'loading'),
