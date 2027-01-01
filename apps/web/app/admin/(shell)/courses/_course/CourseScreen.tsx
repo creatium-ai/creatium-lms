@@ -1,12 +1,11 @@
 'use client';
 
-import { AlertIcon, EmptyState, PageHeader, SectionCard } from '@open-lms/maker-ui';
+import { PageHeader, SectionCard } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
 import type { Course } from '../../../../_api/course-shape';
-import { ActionLink, Card, PageStack } from '../../../_ui/parts';
+import { PageStack } from '../../../_ui/parts';
 import { AssignedSection } from '../_assigned/AssignedSection';
 import type { AssignedView } from '../_assigned/load';
-import { MISSING_COPY } from '../_copy/courses';
 import { DELETE_COPY } from '../_copy/delete';
 import { FeedbackSection } from '../_feedback/FeedbackSection';
 import type { FeedbackView } from '../_feedback/load';
@@ -16,7 +15,6 @@ import { LEARNERS_COPY } from '../_learners/learners-copy';
 import { LearnersSection } from '../_learners/LearnersSection';
 import type { LearnersView } from '../_learners/load';
 import { CoursesProblem } from '../_list/CoursesProblem';
-import { COURSES_PATH } from '../_list/list-state';
 import type { MayReadView } from '../_mayread/load';
 import { MayReadSection } from '../_mayread/MayReadSection';
 import type { ModulesView } from '../_modules/load';
@@ -37,6 +35,7 @@ import { CoursePanel } from './CoursePanel';
 import { CourseTabs, type CourseTab } from './CourseTabs';
 import { DetailsPanel, type DetailsPanelProps } from './DetailsPanel';
 import type { CourseView } from './load';
+import { MissingCourse } from './MissingCourse';
 import { coursePath, stateOf, type LearnerCounts } from './model';
 import { contentsOf, knownOf, WHOLE } from './SavedOutline';
 import * as S from './styles';
@@ -45,28 +44,7 @@ import { useMarkOnce } from './useMarkOnce';
 import { usePublish } from './usePublish';
 
 export type { Mark } from './CourseNotices';
-
-/** Said by the page for a course that is not there, whoever asks. */
-export function MissingCourse({
-  back = COURSES_PATH,
-  title = MISSING_COPY.title,
-}: {
-  back?: string;
-  title?: string;
-}): JSX.Element {
-  return (
-    <PageStack>
-      <PageHeader title={title} />
-      <Card>
-        <EmptyState
-          icon={<AlertIcon />}
-          title={MISSING_COPY.body}
-          action={<ActionLink href={back}>{MISSING_COPY.back}</ActionLink>}
-        />
-      </Card>
-    </PageStack>
-  );
-}
+export { MissingCourse } from './MissingCourse';
 
 export interface CourseScreenProps extends Pick<DetailsPanelProps, 'catalog' | 'announcements'> {
   view: CourseView;

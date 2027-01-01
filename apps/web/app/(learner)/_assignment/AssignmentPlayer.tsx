@@ -33,7 +33,10 @@ interface MineProps extends Pick<PlayerProps, 'live'> {
   readTask: () => void;
 }
 
-/** What the learner handed in, and the next version where one is asked for. */
+/**
+ * What the learner handed in, and the next version where one is asked for: under what the trainer
+ * said of the last one, so that is read first.
+ */
 function Mine({ live, attemptId, task: { accepts }, readTask }: MineProps): JSX.Element {
   const work = useHandIns(attemptId, live, { accepts, readTask });
   const { mine, read, trouble } = work;
@@ -52,11 +55,14 @@ function Mine({ live, attemptId, task: { accepts }, readTask }: MineProps): JSX.
       </Notice>
     );
   }
+  const form = mine.canHandIn ? <HandInForm work={work} accepts={accepts} /> : null;
+  const asksForChanges = mine.items.at(0)?.review?.decision === 'revise';
   return (
     <>
       <Trouble trouble={trouble} />
-      {mine.canHandIn ? <HandInForm work={work} accepts={accepts} /> : null}
+      {asksForChanges ? null : form}
       <HandedIn versions={mine.items} />
+      {asksForChanges ? form : null}
     </>
   );
 }

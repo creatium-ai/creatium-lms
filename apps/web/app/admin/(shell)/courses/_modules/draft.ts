@@ -1,7 +1,7 @@
-import type { ItemContentInput, ItemPackage, SavedItem, SavedModule } from '@open-lms/contracts';
+import type { ItemPackage, SavedItem, SavedModule } from '@open-lms/contracts';
 import type { CourseModules, ShownContent } from '../../../../_api/course-shape';
 import { moduleName, NO_NAME, ownName } from '../../../../_api/module-name';
-import { isSentWhole } from './sent-whole';
+import { sentContent } from './sent-content';
 
 /** An item while the course is being put together. */
 export interface DraftItem {
@@ -207,31 +207,6 @@ export function changedTo(
     content,
     ...(isCopy ? { libraryItemId } : {}),
   };
-}
-
-/** What an item opens as it is sent. An upload changes by another one: only its page is sent. */
-function sentContent(content: ShownContent): ItemContentInput | undefined {
-  if (isSentWhole(content)) {
-    return content;
-  }
-  if (content.kind === 'file') {
-    return { kind: 'file', fileId: content.file.fileId };
-  }
-  if (content.kind === 'scorm' && content.pageId) {
-    return { kind: content.kind, pageId: content.pageId };
-  }
-  if (content.kind === 'lti') {
-    const { url, ...tool } = content;
-    return url === '' ? tool : content;
-  }
-  if (content.kind !== 'video') {
-    return undefined;
-  }
-  const { file: _file, url, ...video } = content;
-  // Without an address the file stays, and its length was read from it.
-  return url === null
-    ? { kind: 'video', completionPercent: content.completionPercent, durationSeconds: null }
-    : { ...video, url };
 }
 
 /** Left out while they never were set, as the API keeps what it is not told. */

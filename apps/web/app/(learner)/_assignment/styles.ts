@@ -1,7 +1,7 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
-import { GLASS_EDGE, TEAL } from '../_course/tones';
+import { FILL, GLASS_EDGE, ON_FILL, TEAL } from '../_course/tones';
 
 const LINE = '1px solid color-mix(in srgb, currentColor 14%, transparent)';
 
@@ -59,6 +59,16 @@ export const Form = styled('form')(({ theme }) => ({
   paddingTop: theme.maker.space.lg,
   borderTop: LINE,
   '& > button': { justifySelf: 'start' },
+  // Room is dark: the chosen way stands out there too.
+  '& [role="radio"]:not([aria-disabled="true"]) > [aria-hidden="true"]': {
+    background: 'transparent',
+    boxShadow: `inset 0 0 0 1px ${TEAL}`,
+  },
+  '& [role="radio"][aria-checked="true"]:not([aria-disabled="true"]) > [aria-hidden="true"]': {
+    background: FILL,
+    boxShadow: 'none',
+    '&::after': { background: ON_FILL },
+  },
   [theme.breakpoints.down('sm')]: { '& > button': { justifySelf: 'stretch' } },
 }));
 
