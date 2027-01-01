@@ -1,3 +1,5 @@
+'use client';
+
 import { ChevronLeftIcon } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
