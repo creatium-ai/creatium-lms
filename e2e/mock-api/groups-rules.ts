@@ -36,18 +36,27 @@ export interface GroupsFilter {
 export interface GroupFields {
   name?: string;
   description?: string | null;
+  directoryPath?: string | null;
 }
-export type GroupRefusal = 'not_found' | 'name_taken' | 'not_manual' | 'in_use';
+export type GroupRefusal =
+  'not_found' | 'name_taken' | 'directory_path_taken' | 'not_manual' | 'in_use';
 
 export type GroupOutcome = { ok: true; group: Group } | { ok: false; refused: GroupRefusal };
 
 const refused = (reason: GroupRefusal): GroupOutcome => ({ ok: false, refused: reason });
 const groupPosition = ({ id, name }: MockGroup): Position => ({ sortName: name.toLowerCase(), id });
 
-export const toGroup = ({ members, inUse: _inUse, key: _key, ...group }: MockGroup): Group => ({
-  ...group,
-  memberCount: members.length,
-});
+export const toGroup = ({
+  members,
+  inUse: _inUse,
+  key: _key,
+  directoryPath: _path,
+  ...group
+}: MockGroup): Group => ({ ...group, memberCount: members.length });
+
+/** Only for who may change it, and only on a group made by hand. */
+const pathOf = ({ source, directoryPath }: MockGroup) =>
+  source === BY_HAND ? { directoryPath: directoryPath ?? null } : {};
 
 const membersHashOf = ({ members }: MockGroup): string =>
   createHash('sha256')
@@ -59,9 +68,10 @@ const membersHashOf = ({ members }: MockGroup): string =>
     )
     .digest('hex');
 
-/** One group on its own also has what stands for its people. */
-export const toOneGroup = (group: MockGroup): Group => ({
+/** One group on its own also has what stands for its people, and its directory group. */
+export const toOneGroup = (group: MockGroup, canManage: boolean): Group => ({
   ...toGroup(group),
+  ...(canManage ? pathOf(group) : {}),
   membersHash: membersHashOf(group),
 });
 
@@ -156,10 +166,15 @@ export function updateGroup(
   if (given.name !== undefined && nameTaken(groups, given.name, id)) {
     return refused('name_taken');
   }
+  const path = given.directoryPath;
+  if (path && groups.some((other) => other.id !== id && other.directoryPath === path)) {
+    return refused('directory_path_taken');
+  }
+  group.directoryPath = path === undefined ? group.directoryPath : path;
   group.name = given.name ?? group.name;
   group.description = given.description === undefined ? group.description : given.description;
   group.updatedAt = now;
-  return { ok: true, group: toGroup(group) };
+  return { ok: true, group: { ...toGroup(group), ...pathOf(group) } };
 }
 
 export function deleteGroup(

@@ -16,6 +16,9 @@ function messageOf(outcome: GroupMembersRemoved, name: string): Message {
   if (outcome.removed.length > 0) {
     return { place, tone: 'done', text: REMOVE_COPY.removed(name) };
   }
+  if (outcome.stillMembers[0]?.sources.includes('directory')) {
+    return { place, tone: 'problem', text: REMOVE_COPY.directory(name) };
+  }
   return outcome.stillMembers.length > 0
     ? { place, tone: 'problem', text: REMOVE_COPY.still(name) }
     : { place, tone: 'done', text: REMOVE_COPY.absent(name) };

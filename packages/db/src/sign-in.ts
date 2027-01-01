@@ -21,6 +21,8 @@ export interface SignedInPerson {
   unitRoles?: UnitRoleRow[];
   /** Set when the same account may use another organisation too. */
   elsewhere?: true;
+  /** Set when a group of the organisation is linked to a directory group. */
+  followsDirectory?: true;
   /** For an assistant: a role from a sign-in group is left out until they open this LMS again. */
   rolesNeedSignIn?: true;
 }
@@ -60,6 +62,8 @@ export async function signInRows(db: Database, subject: string) {
       orgUnitId: roleAssignments.orgUnitId,
       source: roleAssignments.source,
       signedInAt: roleAssignments.signedInAt,
+      linked: sql<boolean>`exists (select 1 from groups g
+        where g.organisation_id = ${users.organisationId} and g.directory_path is not null)`,
     })
     .from(users)
     .innerJoin(organisations, eq(organisations.id, users.organisationId))
@@ -133,6 +137,7 @@ export function personIn(all: Rows, rows: Rows): SignedInPerson | undefined {
     orgUnitId: _orgUnitId,
     source: _source,
     signedInAt: _signedInAt,
+    linked,
     ...person
   } = rows[0];
   const wide = rows.flatMap((row) =>
@@ -145,6 +150,7 @@ export function personIn(all: Rows, rows: Rows): SignedInPerson | undefined {
     roles: [...new Set(wide)],
     ...(unitRoles.length > 0 ? { unitRoles } : {}),
     ...(another ? { elsewhere: true as const } : {}),
+    ...(linked ? { followsDirectory: true as const } : {}),
   };
 }
 

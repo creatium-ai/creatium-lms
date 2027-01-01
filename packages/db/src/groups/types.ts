@@ -10,6 +10,8 @@ export interface GroupRecord {
   memberCount: number;
   /** Stands for exactly these people, whoever holds them there. Only read for one group. */
   membersHash?: string;
+  /** Only for one group. A null path means no link. */
+  directoryPath?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -46,13 +48,15 @@ export interface NewGroupByHand extends NewGroup {
 export interface GroupChanges {
   name?: string;
   description?: string | null;
+  directoryPath?: string | null;
 }
 
 /**
  * `name_taken`: another group of the organisation has the name. `not_manual`: a sync or rule owns
  * the group. `in_use`: something else still points at it.
  */
-export type GroupRefusal = 'not_found' | 'name_taken' | 'not_manual' | 'in_use';
+export type GroupRefusal =
+  'not_found' | 'name_taken' | 'directory_path_taken' | 'not_manual' | 'in_use';
 
 export type GroupOutcome = { ok: true; group: GroupRecord } | { ok: false; refused: GroupRefusal };
 
@@ -64,7 +68,8 @@ export type GroupEditOutcome =
   GroupOutcome | { ok: false; refused: 'changed_meanwhile'; fields: (keyof GroupChanges)[] };
 
 /** `members_moved`: other people are in the group than the caller saw. */
-export type GroupDeletion = 'deleted' | 'members_moved' | Exclude<GroupRefusal, 'name_taken'>;
+export type GroupDeletion =
+  'deleted' | 'members_moved' | Exclude<GroupRefusal, 'name_taken' | 'directory_path_taken'>;
 
 export interface GroupMemberRecord {
   id: string;

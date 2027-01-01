@@ -30,8 +30,12 @@ const NAME_TAKEN: ErrorDetail[] = [{ path: 'body.name', message: 'Another group 
 const ok = (body: unknown, status = 200): Answer => ({ status, body });
 const now = (): string => new Date().toISOString();
 
+const PATH_TAKEN: ErrorDetail[] = [
+  { path: 'body.directoryPath', message: 'Another group uses this path' },
+];
 const DETAILS: Partial<Record<GroupRefusal | 'members_moved', ErrorDetail[]>> = {
   name_taken: NAME_TAKEN,
+  directory_path_taken: PATH_TAKEN,
   members_moved: [{ path: 'seenMembersHash', message: 'mock: other people are in it' }],
 };
 const refusalOf = (refused: GroupRefusal | 'members_moved'): Answer =>
@@ -59,7 +63,8 @@ const LISTS: Route[] = [
     method: 'GET',
     pattern: ONE,
     access: READ,
-    run: (call, parts) => withGroup(call, parts, (group) => ok(toOneGroup(group))),
+    run: (call, parts) =>
+      withGroup(call, parts, (group) => ok(toOneGroup(group, call.permissions.includes(MANAGE)))),
   },
   {
     method: 'GET',

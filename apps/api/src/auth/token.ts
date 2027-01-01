@@ -7,13 +7,13 @@ import {
   type JWTPayload,
 } from 'jose';
 import { NewPersonBody } from '@open-lms/contracts';
-import { groupClaims } from './group-claims.js';
+import { groupClaims, type GroupClaims } from './group-claims.js';
 import { acceptsGrant, assistantOf } from './assistant-grant.js';
 import { ApiError } from '../errors.js';
 import { limitedFetch, SIGN_IN_ANSWER_BYTES } from '../http/limited-fetch.js';
 import { type VerifierSettings } from './settings.js';
 
-export interface TokenClaims {
+export interface TokenClaims extends GroupClaims {
   /** Set only by the assistant verifier from a signed, registered azp. */
   assistantClient?: 'claude' | 'chatgpt';
   /** The person also agreed that this assistant may make changes for them. */
@@ -22,8 +22,6 @@ export interface TokenClaims {
   email?: string;
   /** The person's name, only when it is one the LMS could store. */
   name?: string;
-  /** Full Keycloak paths and provider-qualified SAML names. Absent means no memberships. */
-  groups?: string[];
   /** True only when the identity provider says so; an unverified email never links a person. */
   emailVerified: boolean;
   /** The realm records the OTP form's successful execution in the access token. */
@@ -38,6 +36,8 @@ export interface TokenClaims {
   session?: string;
   /** When the person last proved who they are, in seconds. A renewed token keeps it. */
   authTime?: number;
+  /** When this token was made, in seconds. */
+  issuedAt?: number;
 }
 
 export type VerifyToken = (token: string) => Promise<TokenClaims>;
@@ -118,12 +118,14 @@ const nameIn = ({ name }: JWTPayload): string | undefined => {
 const serviceReported = (payload: JWTPayload): Pick<TokenClaims, 'serviceReported'> =>
   payload.sign_in_service_reported === true ? { serviceReported: true } : {};
 
-/** When the person last typed a password or code. Left out when the token does not say. */
+/** When the person last typed a password or code, and when the token was made, if it says so. */
 const signedInAt = ({
   auth_time: authTime,
+  iat: issuedAt,
   sid: session,
-}: JWTPayload): Pick<TokenClaims, 'authTime' | 'session'> => ({
+}: JWTPayload): Pick<TokenClaims, 'authTime' | 'issuedAt' | 'session'> => ({
   ...(typeof authTime === 'number' ? { authTime } : {}),
+  ...(typeof issuedAt === 'number' ? { issuedAt } : {}),
   ...(typeof session === 'string' && session !== '' ? { session } : {}),
 });
 
@@ -135,12 +137,11 @@ function readClaims(payload: JWTPayload, { audience, assistant }: VerifierSettin
     throw refused(new Error('the token has no subject'));
   }
   const { email, email_verified: verified } = payload;
-  const groups = groupClaims(payload);
   const name = nameIn(payload);
   return {
     subject: payload.sub,
     ...(assistant && assistantOf(payload)),
-    ...(groups && { groups }),
+    ...groupClaims(payload),
     ...(name && { name }),
     email: typeof email === 'string' && email !== '' ? email : undefined,
     emailVerified: verified === true,

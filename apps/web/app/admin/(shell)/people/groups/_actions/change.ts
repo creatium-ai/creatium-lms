@@ -65,7 +65,7 @@ export async function makeGroup(input: unknown): Promise<CreateResult> {
 
 const isMoved = (failure: ApiFailure): boolean =>
   failure.kind === 'conflict' &&
-  GROUP_FIELDS.some((field) => failure.paths?.includes(field) === true);
+  [...GROUP_FIELDS, 'directoryPath'].some((field) => failure.paths?.includes(field) === true);
 
 async function movedGroup(id: string): Promise<EditResult> {
   forgetShownGroups();
@@ -76,7 +76,7 @@ async function movedGroup(id: string): Promise<EditResult> {
   return { kind: 'moved', group: now.ok ? now.data : null };
 }
 
-/** Renames a group made by hand, or changes its description; `''` clears the description. */
+/** Changes a group's details or its directory link. */
 export async function changeGroup(id: unknown, changes: unknown): Promise<EditResult> {
   const params = GroupParams.safeParse({ id });
   if (!params.success) {
@@ -88,6 +88,9 @@ export async function changeGroup(id: unknown, changes: unknown): Promise<EditRe
   }
   const answer = await updateGroup(params.data.id, body.data);
   if (!answer.ok) {
+    if (answer.kind === 'conflict' && answer.paths?.includes('body.directoryPath')) {
+      return refused('path_taken');
+    }
     return isMoved(answer) ? movedGroup(params.data.id) : refusal(answer, 'synced');
   }
   forgetShownGroups();

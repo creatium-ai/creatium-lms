@@ -2,6 +2,8 @@
 
 Give everyone in a group the same LMS role. When someone joins the group, they get the role the next time they sign in.
 
+To give courses instead, [link the directory group](ldap.md#give-courses-to-a-directory-group) under **People → Groups**. No role is needed for learners.
+
 ## Steps
 
 1. Open **Admin**, then **Settings** and **Sign-in**.

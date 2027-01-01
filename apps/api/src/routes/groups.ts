@@ -17,7 +17,14 @@ import {
   updateGroupByHand,
   type Database,
 } from '@open-lms/db';
-import { foundOr, groupOr, NO_SUCH_GROUP, refusalOf, toGroup } from '../groups/answer.js';
+import {
+  foundOr,
+  groupDetail,
+  groupOr,
+  NO_SUCH_GROUP,
+  refusalOf,
+  toGroup,
+} from '../groups/answer.js';
 import { decodeCursor, encodeCursor } from '../groups/cursor.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
@@ -55,9 +62,11 @@ function registerReading(api: Api, db: () => Database): void {
     access: READ_PEOPLE,
     params: GroupParams,
     response: Group,
+    errors: ['not_found'],
     handler: async ({ principal, params }) =>
-      toGroup(
+      groupDetail(
         foundOr(await findGroupToChange(db(), principal.organisationId, params.id), NO_SUCH_GROUP),
+        principal.permissions.includes(MANAGE_PEOPLE),
       ),
   });
 }
@@ -74,7 +83,7 @@ function registerChanging(api: Api, db: () => Database): void {
       groupOr(await createGroupByHand(db(), actorOf(principal, requestId), body)),
   });
 
-  /** Renames a group or changes its description. Only a group made by hand. */
+  /** Changes the details or directory link of a group made by hand. */
   api.route({
     method: 'patch',
     path: GROUP_PATH,
@@ -82,6 +91,7 @@ function registerChanging(api: Api, db: () => Database): void {
     params: GroupParams,
     body: GroupChangesBody,
     response: Group,
+    errors: ['not_found', 'conflict'],
     handler: async ({ principal, params, body, requestId }) =>
       groupOr(await updateGroupByHand(db(), actorOf(principal, requestId), params.id, body)),
   });

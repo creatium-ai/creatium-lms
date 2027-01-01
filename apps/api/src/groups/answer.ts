@@ -29,6 +29,10 @@ export function refusalOf(refused: GroupRefusal | Exclude<GroupDeletion, 'delete
       return new ApiError('conflict', 'A group with this name already exists', [
         { path: 'body.name', message: 'Another group has this name' },
       ]);
+    case 'directory_path_taken':
+      return new ApiError('conflict', 'This directory group is already linked', [
+        { path: 'body.directoryPath', message: 'Another group uses this path' },
+      ]);
     case 'not_manual':
       return new ApiError(
         'conflict',
@@ -57,13 +61,22 @@ export const toGroup = (group: GroupRecord): Group => ({
   updatedAt: group.updatedAt.toISOString(),
 });
 
+/** Only a person who can change the link may see the directory path. */
+export function groupDetail(group: GroupRecord, canManage: boolean): Group {
+  const answer = toGroup(group);
+  if (canManage && group.source === 'manual') {
+    answer.directoryPath = group.directoryPath;
+  }
+  return answer;
+}
+
 export function groupOr(outcome: GroupEditOutcome): Group {
   if (!outcome.ok) {
     throw outcome.refused === 'changed_meanwhile'
       ? changedMeanwhile('this group', outcome.fields)
       : refusalOf(outcome.refused);
   }
-  return toGroup(outcome.group);
+  return groupDetail(outcome.group, true);
 }
 
 export const toMember = (member: GroupMemberRecord): GroupMember => ({

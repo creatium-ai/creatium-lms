@@ -27,6 +27,8 @@ https://lms.example.org/scim/v2
 
 Names, work email, whether the account is on, and groups with their members. Groups inside groups are not supported.
 
+Give a course to a group made by SCIM to reach people before they sign in. If SCIM adds people to a group made by hand, it controls only the members it added. Removing them through SCIM leaves any membership added by hand or through a [directory link](ldap.md#give-courses-to-a-directory-group).
+
 ## Change the token
 
 Create a second token, switch the directory to it, then remove the first. Remove a leaked token at once.

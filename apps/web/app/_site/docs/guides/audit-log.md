@@ -13,7 +13,7 @@ If a search takes too long, choose a shorter time.
 
 - People, roles, teams and divisions
 - Every download of [a person's data](people.md)
-- Changes your directory made, also to groups
+- Changes to groups and their directory links, by hand, by account sync or at sign-in
 - Course modules, packages, videos and enrollment rules
 - Library items
 - Outside tools, keys and assistant settings
@@ -22,7 +22,6 @@ A record names the fields that changed, never what was in them.
 
 ## Not in it yet
 
-- Groups changed by hand, and who is in them
 - Courses created, renamed, published or deleted
 - People enrolled by hand
 

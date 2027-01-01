@@ -16,6 +16,7 @@ import { AddPeople } from './AddPeople';
 import { PageMessage } from './ChangeMessage';
 import { DeleteSection } from './DeleteSection';
 import { DetailsSection } from './DetailsSection';
+import { DirectorySection } from './DirectorySection';
 import type { GroupView, MembersView } from './load';
 import { MembersList } from './MembersList';
 import { groupAbilities, keptBy } from './rules';
@@ -63,6 +64,11 @@ function GroupHead({ group, canAdd, canGiveCourse, changes }: GroupHeadProps): J
           <L.HeadLine>
             {memberCount(group.memberCount)} · {KEEPER_COPY[keptBy(group.source)].label}
           </L.HeadLine>
+          {canAdd && group.directoryPath ? (
+            <L.HeadLine>
+              Directory group · <bdi style={{ whiteSpace: 'pre-wrap' }}>{group.directoryPath}</bdi>
+            </L.HeadLine>
+          ) : null}
           {group.description === null ? null : (
             <L.HeadLine style={{ whiteSpace: 'pre-line' }}>{group.description}</L.HeadLine>
           )}
@@ -108,6 +114,9 @@ function OneGroup(props: OneGroupProps): JSX.Element {
       </section>
       <S.QuietActions>
         <DetailsSection group={group} canEdit={abilities.edit} changes={changes} />
+        {abilities.edit && group.directoryPath !== undefined ? (
+          <DirectorySection id={group.id} path={group.directoryPath} changes={changes} />
+        ) : null}
         {abilities.delete ? (
           <DeleteSection group={group} changes={changes} onLeaving={onLeaving} />
         ) : null}

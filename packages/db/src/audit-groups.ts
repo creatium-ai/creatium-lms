@@ -2,7 +2,7 @@ import { type Deleted, deleted } from './audit-names.js';
 import { count } from './audit-people.js';
 import { id, oneOf } from './audit-roles.js';
 
-const GROUP_FIELDS = ['name', 'description', 'externalId'] as const;
+const GROUP_FIELDS = ['name', 'description', 'externalId', 'directoryPath'] as const;
 export type GroupField = (typeof GROUP_FIELDS)[number];
 type InGroup = { groupId: string };
 

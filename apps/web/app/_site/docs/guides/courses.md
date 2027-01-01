@@ -40,6 +40,8 @@ Open the course and choose one of these.
 - **Enroll people** adds the people you pick.
 - **Assign** gives it to a team, a group or everyone. People who join later get it too. It can also give the course to people who finish another course, now and later.
 
+To use LDAP or Active Directory, [link the directory group](ldap.md#give-courses-to-a-directory-group) and assign the course to the linked LMS group.
+
 Open **Details**, turn on **Let people enroll themselves**, and choose **Save changes**. Once you publish the course, only people who have never been enrolled in it can join from **Courses**. People you removed or whose access ended cannot rejoin on their own.
 
 ## Change a published course

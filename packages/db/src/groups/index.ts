@@ -1,5 +1,6 @@
 export { createGroup, updateGroup, deleteGroup } from './change.js';
 export * from './by-hand.js';
+export { followDirectory, type DirectoryList } from './directory.js';
 export { addGroupMembers, removeGroupMembers } from './member-changes.js';
 export * from './member-lists.js';
 export { findGroupToChange } from './people-seen.js';

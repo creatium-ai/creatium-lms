@@ -33,9 +33,22 @@ unset KEYCLOAK_ADMIN_TOKEN LDAP_BIND_CREDENTIAL
 3. Compare the counts it prints with your directory.
 4. Open the LMS and sign in as one person from the directory.
 
+## Give courses to a directory group
+
+1. Check that Keycloak sends the full group paths in the access token. See the mapper in `docs/group-role-mappings.md`.
+2. In **People → Groups**, open a group made by hand or make one. Everyone in this LMS group gets the courses.
+3. Choose **Link directory group**. Enter the exact path, such as `/Support`, and choose **Save link**. Each directory group can link to one LMS group in your company.
+4. Choose **Give a course**. Have a member sign in and check for **From the directory** beside their name.
+
+People join or leave when they use the LMS with an updated group list. A parent group does not include its subgroups. The LMS keeps the last list if Keycloak sends none. An empty list means the person has left all linked groups.
+
+People added by hand or through [account sync](account-sync.md) stay. So do courses given by hand and progress on courses they lose. For people who have yet to sign in, send group members through account sync or add them by hand.
+
+If the directory group is renamed or removed, choose **Edit directory link**. Save the new path or choose **Unlink**. Both remove memberships from the old link right away. Renaming the LMS group keeps the link.
+
 ## After that
 
-- Changes come in every hour, and everything is checked once a day.
+- Keycloak checks for changed accounts each hour and all accounts daily. This does not update LMS groups on its own.
 - Someone disabled in Active Directory can no longer sign in.
 - Passwords are changed in the directory, not in the LMS.
 

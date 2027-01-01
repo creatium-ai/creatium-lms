@@ -39,8 +39,15 @@ function readDescription(value: unknown): string | null | undefined {
   return text === '' ? null : text;
 }
 
+/** Null is no link; undefined is a path the API refuses. */
+function readPath(value: unknown): string | null | undefined {
+  const fits =
+    typeof value === 'string' && value.length <= 512 && /^(\/\s*[^/\s][^/]*)+$/u.test(value);
+  return value === null || fits ? value : undefined;
+}
+
 export function readGroupChanges(body: unknown): Read<GroupFields> {
-  const fields = fieldsOf(body, ['name', 'description']);
+  const fields = fieldsOf(body, ['name', 'description', 'directoryPath']);
   if (!fields || Object.keys(fields).length === 0) {
     return failed(bad('body'));
   }
@@ -53,6 +60,10 @@ export function readGroupChanges(body: unknown): Read<GroupFields> {
   if (fields.description !== undefined) {
     value.description = readDescription(fields.description);
     details.push(...(value.description === undefined ? [bad('body.description')] : []));
+  }
+  if (fields.directoryPath !== undefined) {
+    value.directoryPath = readPath(fields.directoryPath);
+    details.push(...(value.directoryPath === undefined ? [bad('body.directoryPath')] : []));
   }
   return details.length > 0 ? failed(...details) : { ok: true, value };
 }

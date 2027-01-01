@@ -8,6 +8,10 @@ People need an LMS account first. You can add them by hand or [provision them wi
 Only the groups in the verified OIDC access token drive these mappings. Adding someone to an
 LMS or SCIM group alone has no effect on their roles.
 
+For courses, [link the directory path to an LMS group](sign-in-ldap.md#give-courses-to-a-directory-group).
+This uses the same Keycloak mapper. A missing group claim withdraws mapped roles but
+leaves course group membership unchanged.
+
 ## Configure Keycloak
 
 The [shipped realm](../deploy/keycloak/lms-realm.json) includes a **Group Membership** mapper

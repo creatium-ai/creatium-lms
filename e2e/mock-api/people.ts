@@ -127,6 +127,7 @@ export interface Call {
   /** Set when the people are only those of the caller's teams: the role over them is the access. */
   overUnits?: true;
   actorId: string;
+  permissions: string[];
   query: URLSearchParams;
   body: unknown;
 }
@@ -512,7 +513,7 @@ async function run(
   if (me?.status === 'deactivated') {
     return failure('deactivated');
   }
-  if (!permissionsNow(call.token).includes(route.access) && !call.overUnits) {
+  if (!call.permissions.includes(route.access) && !call.overUnits) {
     return failure('forbidden');
   }
   try {
@@ -553,7 +554,8 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer | null> {
   for (const route of ROUTES) {
     const parts = route.method === req.method ? route.pattern.exec(url.pathname) : null;
     if (parts) {
-      const call: Call = { state, ...caller, query: url.searchParams, body: {} };
+      const permissions = permissionsNow(caller.token);
+      const call: Call = { state, ...caller, permissions, query: url.searchParams, body: {} };
       const result = await run(route, overUnits(route, call), parts.slice(1), req);
       return state.importUnanswered && url.pathname === '/people/import' ? null : result;
     }

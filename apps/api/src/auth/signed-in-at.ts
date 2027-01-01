@@ -32,6 +32,10 @@ export function keepSignIn(principal: Principal, claims: TokenClaims, every: boo
 
 export const signInOf = (principal: Principal): SignInMoment | undefined => moments.get(principal);
 
+/** Never in the future: the sign-in server's clock may be ahead of ours. */
+export const pastTime = (seconds: number | undefined): Date | undefined =>
+  seconds === undefined ? undefined : new Date(Math.min(seconds * 1000, Date.now()));
+
 // The same leeway as for a token's own times: the two servers' clocks differ a little.
 const CLOCK_MS = 5000;
 

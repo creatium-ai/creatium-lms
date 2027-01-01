@@ -6,7 +6,7 @@ import { useFreshAfterLeaving } from '../../../../../_ui/useFreshAfterLeaving';
 import type { Refused } from '../_actions/outcome';
 
 /** Where on the page a change was made, so its answer is shown next to it. */
-export type Place = 'details' | 'add' | 'members' | 'delete' | 'page';
+export type Place = 'details' | 'directory' | 'add' | 'members' | 'delete' | 'page';
 
 export interface Message {
   place: Place;

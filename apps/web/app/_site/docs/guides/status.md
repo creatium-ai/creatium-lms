@@ -10,7 +10,7 @@ The LMS is in active development. This page says what works today, so nothing su
 - People, teams, groups, roles and invites
 - A Brand page for your logo, colors and pictures
 - Sign-in with a password, an emailed code, Google, Microsoft Entra, Okta, SAML or LDAP
-- Account sync with SCIM, and roles from sign-in groups
+- Account sync with SCIM, roles from sign-in groups and [courses from directory groups](ldap.md#give-courses-to-a-directory-group)
 - Analytics with a CSV export, and the audit log
 - Claude and ChatGPT for learners. The steps are written, but still need a check in a real workspace
 

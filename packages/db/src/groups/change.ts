@@ -15,6 +15,10 @@ const { enrolmentRules, groups, learningPathAssignments } = schema;
 
 const MANUAL = 'manual';
 const NAME_INDEX = 'groups_org_name';
+const TAKEN = new Map<unknown, GroupRefusal>([
+  [NAME_INDEX, 'name_taken'],
+  ['groups_org_directory_path', 'directory_path_taken'],
+]);
 
 const refused = (reason: GroupRefusal): GroupOutcome => ({ ok: false, refused: reason });
 
@@ -83,6 +87,7 @@ async function whyNotDeleted(db: Database, organisationId: string, id: string) {
 const onItsOwn = <T>(db: Database, write: (tx: Database) => Promise<T>): Promise<T> =>
   db.transaction(write);
 
+/** Another `directoryPath` also takes the old link's people out: see `updateGroupByHand`. */
 export async function updateGroup(
   db: Database,
   organisationId: string,
@@ -94,14 +99,24 @@ export async function updateGroup(
     const [group] = await onItsOwn(db, (tx) =>
       tx
         .update(groups)
-        .set({ name: changes.name, description: changes.description, updatedAt: sql`now()` })
+        .set({
+          name: changes.name,
+          description: changes.description,
+          directoryPath: changes.directoryPath,
+          updatedAt: sql`now()`,
+        })
         .where(ownedBy(organisationId, id, MANUAL))
-        .returning({ ...groupColumns, memberCount: memberCountOf(ownId) }),
+        .returning({
+          ...groupColumns,
+          directoryPath: groups.directoryPath,
+          memberCount: memberCountOf(ownId),
+        }),
     );
     return group ? { ok: true, group } : refused(await whyUntouched(db, organisationId, id));
   } catch (err) {
-    if (sqlStateOf(err) === SQLSTATE.unique && constraintOf(err) === NAME_INDEX) {
-      return refused('name_taken');
+    const taken = sqlStateOf(err) === SQLSTATE.unique ? TAKEN.get(constraintOf(err)) : undefined;
+    if (taken) {
+      return refused(taken);
     }
     throw err;
   }

@@ -44,6 +44,8 @@ export const users = pgTable(
     scimName: jsonb('scim_name').$type<ScimName>(),
     /** DELETE withdraws the resource from SCIM but keeps the learner's history. */
     scimDeletedAt: timestamp('scim_deleted_at', { withTimezone: true }),
+    /** When the sign-in token was made whose directory groups were applied last. */
+    directoryGroupsAt: timestamp('directory_groups_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()

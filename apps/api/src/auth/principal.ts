@@ -22,11 +22,13 @@ import { ApiError } from '../errors.js';
 import { silentLog, type Log } from '../http/request-context.js';
 import { actingAs, type ActingAssistant } from './assistant-grant.js';
 import { checkInvite, checkPage, whichOrganisation, type Asked } from './asked.js';
+import { applyDirectoryGroups } from './directory-groups.js';
 import { forAssistant, reachOf, tiesOf, type Reach } from './reach.js';
 import { adminMfaRequired } from './settings.js';
-import { keepSignIn } from './signed-in-at.js';
+import { keepSignIn, pastTime } from './signed-in-at.js';
 import { cannotTell, type TiedTo } from './tied-to.js';
 import { type TokenClaims } from './token.js';
+import { turnedAway } from './turned-away.js';
 
 /** The person behind a request, with what they may do across their organisation. */
 export interface Principal {
@@ -42,6 +44,8 @@ export interface Principal {
   adminNeedsCode?: AdminNeedsCode;
   /** Set when the same sign-in account is a person in another organisation they may open. Never answered. */
   elsewhere?: true;
+  /** Set when a group of the organisation is linked to a directory group. Never answered. */
+  followsDirectory?: true;
   /**
    * For an AI assistant: a role from a sign-in group is left out, as the person did not sign in and
    * open this LMS in a browser in the last day, or nobody can tell.
@@ -101,32 +105,6 @@ async function findOrLink(
   return linked;
 }
 
-const NO_ACCOUNT = 'No account matches this sign-in. Ask an administrator to add you.';
-
-// The caller hears little; the log line says which of the reasons it was, by subject, never email.
-function turnedAway(claims: TokenClaims): ApiError {
-  const why = (reason: string): ErrorOptions => ({
-    cause: new Error(`no account for subject ${claims.subject}: ${reason}`),
-  });
-  if (!claims.email) {
-    return new ApiError('not_registered', NO_ACCOUNT, undefined, why('the token has no email'));
-  }
-  if (!claims.emailVerified) {
-    return new ApiError(
-      'email_not_verified',
-      'Your email address is not verified yet. Verify it, then sign in again.',
-      undefined,
-      why('the email in the token is not verified'),
-    );
-  }
-  return new ApiError(
-    'not_registered',
-    NO_ACCOUNT,
-    undefined,
-    why('nobody this sign-in may open an LMS as, and no single person waiting with the email'),
-  );
-}
-
 async function principalFor(
   db: Database,
   claims: TokenClaims,
@@ -165,10 +143,6 @@ function principalOf(person: SignedInPerson, claims: TokenClaims): Principal {
   };
 }
 
-/** Never in the future: the sign-in server's clock may be ahead of ours. */
-const signInTime = (authTime: number | undefined): Date | undefined =>
-  authTime === undefined ? undefined : new Date(Math.min(authTime * 1000, Date.now()));
-
 /** Nobody is linked, invited or changed on the way: whoever is not in the company yet stays out. */
 async function pausedPrincipal(
   db: Database,
@@ -187,8 +161,8 @@ async function pausedPrincipal(
 }
 
 /**
- * For a web token: the person's mapped roles are brought in line with the token's groups. `asked`
- * says which of the account's LMSs was meant.
+ * For a web token: the person's mapped roles and directory groups are brought in line with the
+ * token's groups. `asked` says which of the account's LMSs was meant.
  */
 export async function loadPrincipal(
   db: Database,
@@ -203,10 +177,11 @@ export async function loadPrincipal(
   }
   const which = await whichOrganisation(db, claims, reach, { asked, log });
   const find: FindPerson = (store, { subject, groups, authTime }) =>
-    findPersonForSignIn(store, subject, groups, which, signInTime(authTime));
+    findPersonForSignIn(store, subject, groups, which, pastTime(authTime));
   const principal = await principalFor(db, claims, { reach, find }, log);
   await checkInvite(db, principal, asked);
   checkPage(principal, asked);
+  await applyDirectoryGroups(db, principal, claims, log);
   return principal;
 }
 

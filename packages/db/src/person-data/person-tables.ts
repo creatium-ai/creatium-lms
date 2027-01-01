@@ -19,8 +19,8 @@ export const PERSON_TABLES: readonly GivenTable[] = [
       `id email display_name status deactivated_at source source_id scim_user_name scim_name
        scim_deleted_at created_at updated_at`,
     ),
-    // The id of their sign-in account, and when it was tied to them.
-    leaves: columns('organisation_id external_id linked_at'),
+    // The id of their sign-in account, when it was tied to them, and which token was read last.
+    leaves: columns('organisation_id external_id linked_at directory_groups_at'),
     reads: {
       organization: sql`(select o.name from organisations o where o.id = users.organisation_id)`,
     },
