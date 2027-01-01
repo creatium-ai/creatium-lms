@@ -3,7 +3,7 @@ import { hasUsualYear, USUAL_YEARS } from '../due-date.js';
 import { Cmi5Package } from './cmi5.js';
 import { canBeSeen, NOT_SEEN } from '../seen-name.js';
 import { CourseContent, ItemContentInput } from './content.js';
-import { Course, CourseParams, manyLines, NO_CONTROL, oneLine, Title } from './course.js';
+import { Course, CourseParams, manyLines, NO_CONTROL, oneLine, Title, YesOrNo } from './course.js';
 import { ItemPackage } from './item-package.js';
 import { ScormPackage } from './scorm.js';
 
@@ -37,9 +37,10 @@ export const OutlineText = z
 
 const Revision = z.int().min(0);
 
-/** The module revision reviewed before appending a ZIP. Older clients may omit it. */
+/** What the author reviewed before appending a ZIP. Older clients may omit either field. */
 export const AppendModulePackageQuery = z.object({
   revision: z.string().regex(/^\d+$/).transform(Number).pipe(Revision).optional(),
+  wasPublished: YesOrNo.optional(),
 });
 export type AppendModulePackageQuery = z.infer<typeof AppendModulePackageQuery>;
 
