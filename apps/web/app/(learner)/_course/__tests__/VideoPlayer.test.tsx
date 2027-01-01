@@ -352,6 +352,31 @@ describe('reading a video transcript', () => {
     });
   }
 
+  it('refreshes changed captions in place without replacing the active cue or the other language', async () => {
+    const { german, english } = await captioned();
+    await toggleTranscript();
+    german.load('Original');
+    const cue = screen.getByRole('button', { name: /Original/ });
+    cue.focus();
+    const sibling = english.element.src;
+    const data = playback({
+      url: '/media/videos/renewed',
+      captions: ['de', 'en'],
+      captionSavedAt: { de: DONE },
+    });
+    vi.mocked(renewPlayback).mockResolvedValueOnce({ ok: true, data });
+    await act(async () => {
+      fireEvent.error(video());
+    });
+    expect(new URL(german.element.src).searchParams.get('v')).toBe(DONE);
+    expect(english.element.src).toBe(sibling);
+    german.load('Updated');
+    expect(screen.getByRole('button', { name: /Updated/ })).toBe(cue);
+    expect(document.activeElement).toBe(cue);
+    await userEvent.keyboard('{Enter}');
+    expect(video().currentTime).toBe(65.75);
+  });
+
   it('falls back to a remaining language when renewal drops the selected track', async () => {
     const { german, english } = await captioned();
     const player = video();
