@@ -44,7 +44,7 @@ describe('the grades of a learner', () => {
     await show({ ok: true, data: marked });
     const part = screen.getByRole('region', { name: 'Grades' });
     expect(part.textContent).toContain('Course grade: 80%Quiz');
-    expect(screen.getAllByRole('listitem')[1].textContent).toBe('ExamCounts 75%Marked complete');
+    expect(screen.getAllByRole('listitem')[1]?.textContent).toBe('ExamCounts 75%Marked complete');
   });
 
   it('say that no grade will come when every lesson was only marked', async () => {

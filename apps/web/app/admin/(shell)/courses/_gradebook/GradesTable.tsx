@@ -52,7 +52,10 @@ const columnsFor = (lessons: Lessons, enabled: boolean): TableColumn<PersonGrade
     key: id,
     header: <Heading>{title}</Heading>,
     width: LESSON_WIDTH,
-    cell: ({ lines }: PersonGrades) => <LessonCell {...lines[index]} />,
+    cell: ({ lines }: PersonGrades) => {
+      const line = lines[index];
+      return line ? <LessonCell {...line} /> : <None />;
+    },
   })),
   ...(enabled
     ? [{ key: 'grade', header: GRADES_COPY.grade, width: LESSON_WIDTH, cell: GradeCell }]
