@@ -1,4 +1,4 @@
-/* The modules of a course, each with its lessons. On a phone they stand on the page itself. */
+/* The modules of a course: a card each, as in the admin area. A phone has them on the page itself. */
 .sheet {
   min-width: 0;
 }
@@ -29,21 +29,19 @@
 }
 
 .number {
-  display: grid;
   flex: none;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
-  color: var(--teal);
-  background: var(--gold-tint);
-  border-radius: 50%;
+  color: var(--number);
 }
 
-.number[data-done='true'] {
-  color: var(--on-teal);
-  background: var(--teal);
+.number b {
+  font-weight: inherit;
+}
+
+.number i {
+  display: none;
+  font-style: normal;
 }
 
 .title {
@@ -111,27 +109,23 @@
   gap: 14px;
   align-items: center;
   min-height: 62px;
-  padding: 8px 14px 8px 8px;
-  border-radius: 18px;
+  padding: 10px 0;
 }
 
-.lesson:has(a):hover {
-  background: var(--hover);
-}
-
-.lesson[data-next='true'] {
-  background: color-mix(in srgb, var(--gold-tint) 60%, transparent);
+.lesson:has(a):hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .kind {
   display: grid;
   flex: none;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  color: var(--teal);
-  background: var(--gold-tint);
-  border-radius: 14px;
+  width: 40px;
+  height: 40px;
+  color: var(--number);
+  background: color-mix(in srgb, var(--gold-tint) 50%, transparent);
+  border-radius: 12px;
 }
 
 .kind svg {
@@ -154,7 +148,18 @@
   font-weight: 500;
   line-height: 22px;
   letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.lesson[data-next='true'] b {
+  font-weight: 600;
   color: var(--teal);
+}
+
+.type {
+  flex: none;
+  max-width: 34%;
+  text-align: end;
 }
 
 /* The whole line is the link. */
@@ -185,21 +190,40 @@
 
 @media (width >= 700px) {
   .sheet {
-    padding: 24px 28px 12px;
-    background: var(--glass);
-    backdrop-filter: blur(22px) saturate(1.35);
-    border: 1px solid var(--glass-edge);
-    border-radius: 32px;
+    display: grid;
+    gap: 14px;
   }
 
   .sheet h2 {
-    margin-bottom: 8px;
-    font-size: 24px;
+    margin-bottom: 4px;
+    font-size: 22px;
+    line-height: 28px;
+  }
+
+  .module {
+    padding: 4px 24px;
+    background: var(--course-card);
+    border: 1px solid var(--glass-edge);
+    border-radius: 20px;
   }
 
   .module button,
   .module [data-head] {
-    min-height: 66px;
+    min-height: 58px;
+  }
+
+  .title {
+    font-size: 18px;
+    line-height: 24px;
+  }
+
+  .module ul {
+    gap: 0;
+    padding-bottom: 0;
+  }
+
+  .lesson {
+    border-top: 1px solid var(--line);
   }
 }
 
@@ -226,16 +250,23 @@
   }
 
   .number {
-    width: auto;
+    display: grid;
+    place-items: center;
     min-width: 18px;
     height: 24px;
-    color: var(--number);
-    background: none;
+    font-size: 14px;
+  }
+
+  .number b {
+    display: none;
+  }
+
+  .number i {
+    display: grid;
   }
 
   .number[data-done='true'] {
     color: var(--teal-mid);
-    background: none;
   }
 
   .title,
@@ -261,27 +292,17 @@
     border-radius: 0;
   }
 
-  .lesson[data-next='true'] {
-    background: none;
-  }
-
   .lesson[data-next='true'] b,
   .lesson[data-next='true'] .kind {
     font-weight: 600;
     color: var(--number);
   }
 
-  /* What a locked lesson waits for is said on a phone too: the picture alone does not tell. */
-  .name small:not(.waits, [data-optional]) {
+  .type {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
-  }
-
-  /* It stands alone there. */
-  .name [data-optional] span {
-    display: none;
   }
 }

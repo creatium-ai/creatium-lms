@@ -49,12 +49,7 @@ function Lesson(props: LessonProps): JSX.Element {
       </span>
       <span className={styles.name}>
         <LessonName {...props} />
-        <small>{item.kind}</small>
-        {item.optional && (
-          <small data-optional>
-            <span> · </span>Optional
-          </small>
-        )}
+        {item.optional && <small>Optional</small>}
         {item.opensAfter ? (
           <small className={styles.waits}>
             <VisuallyHidden>Locked. </VisuallyHidden>
@@ -62,6 +57,7 @@ function Lesson(props: LessonProps): JSX.Element {
           </small>
         ) : null}
       </span>
+      <small className={styles.type}>{item.kind}</small>
       {item.done ? (
         <span className={styles.done}>
           <CheckIcon size={CHECK} />
@@ -115,7 +111,8 @@ function Module({ module, number, nextId, alone, isClosed }: ModuleProps): JSX.E
           onClick={() => setOpen(!open)}
         >
           <span className={styles.number} data-done={isDone} aria-hidden="true">
-            {isDone ? <CheckIcon size={CHECK} /> : number}
+            <b>Module {number}</b>
+            <i>{isDone ? <CheckIcon size={CHECK} /> : number}</i>
           </span>
           <span className={styles.title}>{module.title}</span>{' '}
           <small data-count={isCount || undefined}>{standing}</small>
