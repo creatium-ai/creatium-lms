@@ -42,6 +42,10 @@ const playedAttempt = and(
   or(isNotNull(attempts.itemId), currentAttempt, lt(attempts.number, 0)),
 );
 
+/** What a tool gave in this attempt, for the line item it has now. */
+const ofLine = (table: typeof ltiResults | typeof ltiEarlierResults): SQL | undefined =>
+  and(eq(table.attemptId, attempts.id), eq(table.lineItemId, ltiLineItems.id));
+
 const plays = (kind: 'scorm' | 'cmi5' | 'lti' | 'assignment'): SQL => eq(reportedKind, kind);
 
 const saidByTool = <T extends typeof ltiResults | typeof ltiEarlierResults>(table: T) => ({
@@ -108,17 +112,8 @@ export async function listKeptResults(
     .leftJoin(scormAttempts, and(eq(scormAttempts.attemptId, attempts.id), plays('scorm')))
     .leftJoin(cmi5Registrations, and(eq(cmi5Registrations.attemptId, attempts.id), plays('cmi5')))
     .leftJoin(ltiLineItems, currentLineItem)
-    .leftJoin(
-      ltiResults,
-      and(eq(ltiResults.attemptId, attempts.id), eq(ltiResults.lineItemId, ltiLineItems.id)),
-    )
-    .leftJoin(
-      ltiEarlierResults,
-      and(
-        eq(ltiEarlierResults.attemptId, attempts.id),
-        eq(ltiEarlierResults.lineItemId, ltiLineItems.id),
-      ),
-    )
+    .leftJoin(ltiResults, ofLine(ltiResults))
+    .leftJoin(ltiEarlierResults, ofLine(ltiEarlierResults))
     .leftJoin(
       handIns,
       and(eq(handIns.attemptId, attempts.id), isNewestAnswer(attempts.id), plays('assignment')),
