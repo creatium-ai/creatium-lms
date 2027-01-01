@@ -123,6 +123,21 @@ function registerPackages(
   }
 }
 
+/** Pages that are written here, and how they were before. */
+function registerPages(api: Api, db: () => Database): void {
+  registerLessonPageRoutes(api, db);
+  registerPageVersions(api, db);
+  registerLessonPageMarkdown(api, db);
+}
+
+/** Who has a course, and who is done without opening it. */
+function registerEnrolments(api: Api, db: () => Database): void {
+  registerEnrolmentRoutes(api, db);
+  registerAssignFile(api, db);
+  registerEnrolmentList(api, db);
+  registerCompletionMark(api, db);
+}
+
 /** Courses, enrolments, learning, progress and learning paths. */
 export function registerContentRoutes(
   api: Api,
@@ -152,13 +167,8 @@ export function registerContentRoutes(
   registerFeedbackAndNews(api, db);
   registerCourseForAssistants(api, db, sample.webOrigin);
   registerCoursePreviewRoutes(api, readOnly(db), scorm);
-  registerLessonPageRoutes(api, db);
-  registerPageVersions(api, db);
-  registerLessonPageMarkdown(api, db);
-  registerEnrolmentRoutes(api, db);
-  registerAssignFile(api, db);
-  registerEnrolmentList(api, db);
-  registerCompletionMark(api, db);
+  registerPages(api, db);
+  registerEnrolments(api, db);
   registerPackages(api, db, options);
   registerLearningRoutes(api, db, lti, scorm);
   registerReports(api, db, options.meetings);
