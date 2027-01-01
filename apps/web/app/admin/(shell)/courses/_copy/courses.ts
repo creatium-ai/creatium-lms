@@ -202,7 +202,7 @@ export const PUBLISH_COPY = {
   unpublish: 'Unpublish',
   unpublishTitle: 'Unpublish this course?',
   unpublishBody:
-    'Learners can no longer open it. What they did so far is kept, and comes back when you publish it again.',
+    'Learners can no longer open it. What they did so far is kept, and comes back when you publish it again. Anyone who asked to join or waits for a place is taken off the list.',
   unpublished: 'Unpublished. Learners can no longer open it.',
 } as const;
 

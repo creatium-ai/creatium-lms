@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { ENROLL } from '../../_themes/_shared/Enroll';
+import { ENROLL } from '../../_courses/offers';
 
 /**
  * "Try again" goes away once the courses to join are read, so the focus moves to the first of

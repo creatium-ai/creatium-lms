@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { stillOpen } from '../courses/access.js';
+import { isOpen } from '../courses/items/opening.js';
 import { isShown } from '../courses/items/shown.js';
 import { type LtiField } from '../schema/lti-tools.js';
 import { type Database } from '../sign-in.js';
@@ -90,7 +91,7 @@ export async function spendLtiAuth(
           and li.tool_id = l.tool_id and li.course_id = c.id
           and li.item_id is not distinct from l.item_id
           and (l.item_id is null or exists (
-            select 1 from course_items i where i.id = l.item_id and ${isShown()}))
+            select 1 from course_items i where i.id = l.item_id and ${isShown()} and ${isOpen()}))
         returning l.id::text as "launchId", l.organisation_id::text as "organisationId",
           l.tool_id::text as "toolId", l.user_id::text as "userId",
           l.attempt_id::text as "attemptId",

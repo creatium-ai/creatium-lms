@@ -2,7 +2,7 @@ import { seenKey as assignKey } from '../../assign-file/assignments.js';
 import { type Judged } from '../../assign-file/judge.js';
 import { seenKey } from '../../course-spreadsheet/checked.js';
 import { type Ask } from './two-organisations.js';
-import { DELETION, REMOVAL, type Things } from './things.js';
+import { DELETION, JOIN_CODE, REMOVAL, type Things } from './things.js';
 
 type With = Ask['with'];
 
@@ -231,6 +231,10 @@ const requests: Record<string, With | With[]> = {
     () => ({ ...POLICY, revision: 0, acceptAgain: true }),
   ),
   'DELETE /company-policies/:id': at((a) => `${policies}/${a.companyPolicy}?revision=0`),
+  'POST /company-policies/:id/stop': at(
+    (a) => `${policies}/${a.companyPolicy}/stop`,
+    () => ({ revision: 0 }),
+  ),
   'GET /company-policies/:id/people': at((a) => `${policies}/${a.companyPolicy}/people`),
   'GET /company-policies/:id/people/export': at(
     (a) => `${policies}/${a.companyPolicy}/people/export`,
@@ -480,8 +484,27 @@ const requests: Record<string, With | With[]> = {
     (a) => `/courses/${a.course}/catalog`,
     () => ({ enabled: false, was: true }),
   ),
+  'POST /courses/:courseId/catalog/code': at(
+    (a) => `/courses/${a.dividedCourse}/catalog/code`,
+    () => ({ was: JOIN_CODE }),
+  ),
+  'POST /me/catalog/code': at(
+    () => '/me/catalog/code',
+    () => ({ code: JOIN_CODE }),
+  ),
   'GET /me/catalog': at(() => '/me/catalog'),
   'PUT /me/catalog/:courseId': at((a) => `/me/catalog/${a.course}`),
+  'DELETE /me/catalog/:courseId': at((a) => `/me/catalog/${a.course}`),
+  'GET /courses/:courseId/join-rules': at((a) => `/courses/${a.course}/join-rules`),
+  'PUT /courses/:courseId/join-rules': at(
+    (a) => `/courses/${a.course}/join-rules`,
+    () => ({ askFirst: true, places: 20, was: { askFirst: false, places: null } }),
+  ),
+  'GET /courses/:courseId/join-requests': at((a) => `/courses/${a.askedCourse}/join-requests`),
+  'POST /courses/:courseId/join-requests/answer': at(
+    (a) => `/courses/${a.askedCourse}/join-requests/answer`,
+    (a) => ({ ids: [a.courseRequest], from: 'requests', approve: true }),
+  ),
   'GET /courses/:courseId/certificate-settings': at(
     (a) => `/courses/${a.course}/certificate-settings`,
   ),
