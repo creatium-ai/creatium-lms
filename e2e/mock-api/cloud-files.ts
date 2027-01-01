@@ -80,11 +80,10 @@ async function answer(req: IncomingMessage, path: string, token: string): Promis
 /** The provider, where the person says yes at once. Google's own picker adds the file. */
 function goBack(res: ServerResponse, { searchParams }: URL): void {
   const state = searchParams.get('state') ?? '';
-  const picked =
-    searchParams.get('provider') === 'google_drive'
-      ? { picked_file_ids: CLOUD_FILES.picked.id }
-      : {};
-  const query = new URLSearchParams({ state, code: 'allowed', ...picked });
+  const query = new URLSearchParams({ state, code: 'allowed' });
+  if (searchParams.get('provider') === 'google_drive') {
+    query.set('picked_file_ids', CLOUD_FILES.picked.id);
+  }
   res.writeHead(302, { location: `${WEB_URL}/connections/return?${query}` });
   res.end();
 }

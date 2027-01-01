@@ -13,6 +13,7 @@ import { syncDue } from '../sync.js';
 vi.mock('@open-lms/db', () => ({
   claimDueConnection: vi.fn(),
   isStillClaimed: vi.fn(),
+  removeLateSignIns: vi.fn(),
   saveSync: vi.fn(),
   SYNC_LEASE_MINUTES: 30,
 }));
