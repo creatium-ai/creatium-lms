@@ -148,6 +148,7 @@ function packagesOf(
 ) {
   const { courseId, edit } = course;
   const packages: PackageHost = {
+    courseId,
     note: noteOf(course, isLive),
     onPublished,
     isDraft: !isLive,

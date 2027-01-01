@@ -8,6 +8,7 @@ import { limitStreams } from '../../storage/stream-limits.js';
 import { collisionKey } from '../package/entry-name.js';
 import { addressOf } from './address.js';
 import { filePolicy } from './headers.js';
+import { type noteOpened } from './opened.js';
 import { rangeOf } from './range.js';
 import { type ContentSettings } from './settings.js';
 
@@ -66,7 +67,7 @@ function describe(res: Response, file: ScormFile, range?: ByteRange): void {
   });
 }
 
-type Find = (req: Request, pathKey: string) => Promise<ScormFile | undefined>;
+type Find = (req: Request, pathKey: string, res: Response) => Promise<ScormFile | undefined>;
 
 /** One file of a package, when `find` has one for the request. */
 export function sendFound(
@@ -76,7 +77,7 @@ export function sendFound(
   const policy = filePolicy(settings);
   return async (req, res) => {
     const pathKey = pathKeyOf(req.params.path);
-    const file = isServable(req, pathKey) ? await find(req, pathKey) : undefined;
+    const file = isServable(req, pathKey) ? await find(req, pathKey, res) : undefined;
     if (!file) {
       throw nothingHere();
     }
@@ -106,8 +107,16 @@ export function sendFound(
 }
 
 /** One file of the package, for as long as the launch's owner may learn. */
-export const serveFile = (options: FilesOptions, find: FindFile): RequestHandler =>
-  sendFound(options, async (req, pathKey) => {
+export const serveFile = (
+  options: FilesOptions,
+  find: FindFile,
+  onOpened?: ReturnType<typeof noteOpened>,
+): RequestHandler =>
+  sendFound(options, async (req, pathKey, res) => {
     const address = addressOf(options.settings, req);
-    return address && find(options.db, address, pathKey);
+    const file = address && (await find(options.db, address, pathKey));
+    if (address && file?.completes) {
+      await onOpened?.(req, res, { address, pathKey });
+    }
+    return file;
   });

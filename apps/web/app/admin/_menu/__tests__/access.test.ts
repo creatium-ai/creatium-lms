@@ -28,6 +28,7 @@ const ALL = [
   'people-fields',
   'policies',
   'email',
+  'course-files',
   'jobs',
   'notifications',
   'audit',
@@ -37,6 +38,7 @@ const ALL = [
   'creatium',
   'connectors',
   'mcp',
+  'meetings',
   'outside-tools',
 ];
 

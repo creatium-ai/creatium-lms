@@ -18,6 +18,7 @@ import { hasText } from '../search-text.js';
 import { notDeletedIn } from '../courses/not-deleted.js';
 import { toPage, type Page } from '../courses/paging.js';
 import { timeText } from '../courses/raw.js';
+import { isH5p } from '../courses/scorm/rule.js';
 import { lessonFiles, libraryItems } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type LibraryItemRecord, type LibraryKindName } from './types.js';
@@ -50,7 +51,16 @@ const usedInCourses = sql<number>`(
   join courses c on c.id = used.course_id and ${notDeletedIn('c')}
   where used.library_item_id = library_items.id and used.removed_at is null)`;
 
-const record = { ...getTableColumns(libraryItems), usedInCourses, skillIds: librarySkillIds };
+const madeWithH5p = sql<boolean>`exists (
+  select 1 from scorm_packages p
+  where p.library_item_id = library_items.id and ${isH5p(sql`p.scorm_version`)})`;
+
+const record = {
+  ...getTableColumns(libraryItems),
+  usedInCourses,
+  skillIds: librarySkillIds,
+  isH5p: madeWithH5p,
+};
 const itsFile = eq(lessonFiles.id, libraryItems.fileId);
 
 const LABELLED = ['video', 'coach', 'roleplay'] as const;

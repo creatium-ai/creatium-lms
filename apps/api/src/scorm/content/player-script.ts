@@ -10,15 +10,26 @@ export interface PlayerScript {
   source: string;
 }
 
-const BUILT = 'scorm-player.js';
-
 /** Where the standards library's build put it. */
 const libraryRoot = (): string =>
   dirname(createRequire(import.meta.url).resolve('@open-lms/standards'));
 
-/** Reads the player page's script once, at start. */
-export async function loadPlayerScript(root = libraryRoot()): Promise<PlayerScript> {
-  const source = await readFile(join(root, BUILT), 'utf8');
-  const version = createHash('sha256').update(source).digest('hex').slice(0, 16);
-  return { path: `/_lms/${version}/player.js`, source };
+/** The part of an address that changes with what is behind it. */
+export const versionOf = (...parts: (string | Buffer)[]): string => {
+  const hash = createHash('sha256');
+  parts.forEach((part) => hash.update(part));
+  return hash.digest('hex').slice(0, 16);
+};
+
+/** Reads a script of ours once, at start. */
+export async function loadPlayerScript(
+  root = libraryRoot(),
+  built = 'scorm-player.js',
+): Promise<PlayerScript> {
+  const source = await readFile(join(root, built), 'utf8');
+  return { path: `/_lms/${versionOf(source)}/player.js`, source };
 }
+
+/** The script that tells the LMS what H5P content reports. */
+export const loadH5pScript = (root?: string): Promise<PlayerScript> =>
+  loadPlayerScript(root, 'h5p-results.js');

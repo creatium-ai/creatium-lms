@@ -10,7 +10,8 @@ import {
 } from '@open-lms/contracts';
 import { type ZipListing } from '../../scorm/package/zip.js';
 import { type TakenHere } from '../check-videos.js';
-import { type CourseFile, headerOf } from '../format.js';
+import { type CourseFile } from '../format.js';
+import { headerOf } from '../version.js';
 import { Archive } from './archive.js';
 import { DraftFiles } from './draft.js';
 import { linesOf } from './html/page.js';

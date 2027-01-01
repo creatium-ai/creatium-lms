@@ -33,6 +33,8 @@ interface Requested {
   key: string;
   actor: AuditActor;
   log: Log;
+  /** Whether this server plays H5P content. */
+  playsH5p?: boolean;
 }
 
 /** Throw across keepPackage so the losing upload's reservation and files are cleaned up. */
@@ -80,8 +82,8 @@ function destination(store: ObjectStore, { actor, key, kind, log }: Requested): 
 }
 
 async function storeOnce(db: Database, wanted: Requested, into: PackageDestination, raw: RawBody) {
-  const { actor, key, kind } = wanted;
-  const upload = await unpackLibraryPackage(db, into, kind, raw);
+  const { actor, key } = wanted;
+  const upload = await unpackLibraryPackage(db, into, wanted, raw);
   return keepPackage(db, into, async (tx) => {
     const result = await storeLibraryPackage(tx, actor, upload, key);
     if (result.kind === 'replayed') {
@@ -128,6 +130,7 @@ export function registerLibraryPackageUploadRoute(
   api: Api,
   db: () => Database,
   store?: ObjectStore,
+  playsH5p = false,
 ) {
   api.route({
     method: 'post',
@@ -152,7 +155,7 @@ export function registerLibraryPackageUploadRoute(
         throw contentOff(kind === 'scorm' ? 'SCORM' : kind);
       }
       const actor = actorOf(principal, requestId);
-      return takeLibraryPackage(db(), store, { actor, kind, key, log }, raw);
+      return takeLibraryPackage(db(), store, { actor, kind, key, log, playsH5p }, raw);
     },
   });
 }

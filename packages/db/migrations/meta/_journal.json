@@ -897,6 +897,118 @@
       "when": 1798797859579,
       "tag": "0129_pending_import_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1798797919579,
+      "tag": "0130_completion_emails",
+      "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1798797979579,
+      "tag": "0131_muted_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1798798039579,
+      "tag": "0132_enroll_ways",
+      "breakpoints": true
+    },
+    {
+      "idx": 133,
+      "version": "7",
+      "when": 1798798099579,
+      "tag": "0133_learner_notes",
+      "breakpoints": true
+    },
+    {
+      "idx": 134,
+      "version": "7",
+      "when": 1798798159579,
+      "tag": "0134_course_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1798798219579,
+      "tag": "0135_course_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "7",
+      "when": 1798798279579,
+      "tag": "0136_work_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 137,
+      "version": "7",
+      "when": 1798798339579,
+      "tag": "0137_classroom_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 138,
+      "version": "7",
+      "when": 1798798399579,
+      "tag": "0138_online_meetings",
+      "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1798798459579,
+      "tag": "0139_content_packages",
+      "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1798798519579,
+      "tag": "0140_questions",
+      "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1798798579579,
+      "tag": "0141_question_tries",
+      "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1798798639579,
+      "tag": "0142_course_glossary",
+      "breakpoints": true
+    },
+    {
+      "idx": 143,
+      "version": "7",
+      "when": 1798798699579,
+      "tag": "0143_collection",
+      "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1798798759579,
+      "tag": "0144_course_backups",
+      "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1798798819579,
+      "tag": "0145_h5p",
+      "breakpoints": true
     }
   ]
 }

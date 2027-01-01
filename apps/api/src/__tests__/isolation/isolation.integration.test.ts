@@ -45,6 +45,12 @@ it('asks for every route of the API, or says why not', () => {
   expect(listed.toSorted()).toEqual(routes.toSorted());
 });
 
+it('starts with no id that is in the rows of both organisations', () => {
+  expect(two.sharedAtFirst).toEqual([]);
+  // A row of theirs is found, so a row that names one of their things is too.
+  expect(two.pointingAtThem(two.theirRows)).toEqual(two.theirRows);
+});
+
 it.each(mailRequests)('refuses $route on a shared install', async (one) => {
   const { reply, theirs } = await two.ask(one);
   expect(reply.status).toBe(403);

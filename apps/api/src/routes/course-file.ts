@@ -76,9 +76,9 @@ function registerCourseExport(
 function registerCourseImport(
   api: Api,
   db: () => Database,
-  { maxVideoBytes, maxLessonFileBytes, settings, ...stores }: CourseFileOptions,
+  { maxVideoBytes, maxLessonFileBytes, playsH5p, settings, ...stores }: CourseFileOptions,
 ): void {
-  const here = { maxVideoBytes, maxLessonFileBytes };
+  const here = { maxVideoBytes, maxLessonFileBytes, playsH5p };
   api.route({
     method: 'post',
     path: '/courses/import',
@@ -91,11 +91,11 @@ function registerCourseImport(
     handler: async ({ principal, requestId, query, raw, log }) => {
       const actor = actorOf(principal, requestId);
       const context = { db: db(), stores, actor, log, here, settings };
-      const { course, toolsLeftOut, isNew } = await importCourse(context, raw, query.key);
+      const { course, isNew, ...leftOut } = await importCourse(context, raw, query.key);
       if (isNew) {
         log({ level: 'info', msg: 'course made from a file', courseId: course.id });
       }
-      return { course: await describeCourse(db(), course), toolsLeftOut };
+      return { course: await describeCourse(db(), course), ...leftOut };
     },
   });
 }
@@ -104,9 +104,9 @@ function registerCourseImport(
 function registerMoodleImport(
   api: Api,
   db: () => Database,
-  { maxVideoBytes, maxLessonFileBytes, settings, ...stores }: CourseFileOptions,
+  { maxVideoBytes, maxLessonFileBytes, playsH5p, settings, ...stores }: CourseFileOptions,
 ): void {
-  const here = { maxVideoBytes, maxLessonFileBytes };
+  const here = { maxVideoBytes, maxLessonFileBytes, playsH5p };
   api.route({
     method: 'post',
     path: '/courses/import/moodle',

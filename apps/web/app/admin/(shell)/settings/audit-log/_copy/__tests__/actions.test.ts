@@ -13,6 +13,8 @@ describe('what the log calls each change', () => {
       'course.announcement_added',
       'course.announcement_changed',
       'course.announcement_deleted',
+      'course.backup_deleted',
+      'course.backup_downloaded',
       'course.category_renamed',
       'course.cmi5_package_added',
       'course.created',
@@ -31,9 +33,36 @@ describe('what the log calls each change', () => {
       'course.updated',
       'course.video_attached',
       'course.video_detached',
+      'course_backups.changed',
       'video_upload.cancelled',
       'video_upload.refused',
       'video_upload.started',
+    ]);
+  });
+
+  it('has the groups inside courses on their own, apart from the groups of people', () => {
+    expect(GROUP_LABELS.courseGroups).toBe('Groups in courses');
+    expect([...ACTION_GROUPS.courseGroups].sort()).toEqual([
+      'course.group_added',
+      'course.group_changed',
+      'course.group_deleted',
+      'course.group_set_added',
+      'course.group_set_changed',
+      'course.group_set_deleted',
+    ]);
+  });
+
+  it('has the dates of classroom sessions, and the words of glossaries, on their own', () => {
+    expect([...ACTION_GROUPS.sessions].sort()).toEqual([
+      'course.session_date_added',
+      'course.session_date_canceled',
+      'course.session_date_changed',
+    ]);
+    expect([...ACTION_GROUPS.glossaries].sort()).toEqual([
+      'course.term_added',
+      'course.term_changed',
+      'course.term_declined',
+      'course.term_deleted',
     ]);
   });
 
@@ -44,6 +73,10 @@ describe('what the log calls each change', () => {
       'library_item.created',
       'library_item.restored',
       'library_item.updated',
+      'question.archived',
+      'question.created',
+      'question.restored',
+      'question.updated',
     ]);
   });
 
@@ -68,15 +101,21 @@ describe('what the log calls each change', () => {
     const enrolling = ACTION_GROUPS.enrolment.filter((action) => action.startsWith('enrolment'));
     expect(enrolling.sort()).toEqual([
       'enrolment.added',
+      'enrolment.attendance_marked',
       'enrolment.declined',
       'enrolment.due_changed',
       'enrolment.end_changed',
+      'enrolment.entry_approved',
+      'enrolment.entry_removed',
       'enrolment.exported',
       'enrolment.mark_removed',
       'enrolment.marked_complete',
       'enrolment.removed',
       'enrolment.renewed',
+      'enrolment.several_added',
       'enrolment.waitlisted',
+      'enrolment_rule.category_added',
+      'enrolment_rule.category_removed',
       'enrolment_rule.created',
       'enrolment_rule.deleted',
       'enrolment_rule.due_changed',

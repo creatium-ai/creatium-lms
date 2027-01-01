@@ -5,6 +5,13 @@ import { type Database } from '../sign-in.js';
 import { isFromDirectory } from './own-name.js';
 import { type PersonStatus } from './types.js';
 
+/** What they have before a file changes it. */
+export interface WorkHere {
+  /** With the name they are shown by: their email when they have none. */
+  manager: { id: string; name: string } | null;
+  startDate: string | null;
+}
+
 /** Someone who is here already, as far as a file of people can be about them. */
 export interface PersonHere {
   id: string;
@@ -19,6 +26,8 @@ export interface PersonHere {
   unitIds: string[];
   /** Those of them that somebody other than a person by hand placed them in. */
   syncedUnitIds: string[];
+  /** Null when nothing was ever kept about it. */
+  work?: WorkHere | null;
 }
 
 // One parameter whatever the number of rows: Postgres takes at most 65,535 in a statement. And an
@@ -56,9 +65,16 @@ const unitIds = sql<string[]>`(select coalesce(json_agg(distinct held.org_unit_i
 const syncedUnitIds = sql<string[]>`(select coalesce(json_agg(distinct held.org_unit_id), '[]')
   from ${orgUnitMembers} held where held.user_id = ${personId} and held.source <> ${MANUAL})`;
 
+const work = sql<WorkHere | null>`(select json_build_object(
+    'manager', case when boss.id is not null then json_build_object(
+      'id', boss.id, 'name', coalesce(boss.display_name, boss.email)) end,
+    'startDate', held.start_date)
+  from work_details held left join users boss on boss.id = held.direct_manager_id
+  where held.user_id = ${personId})`;
+
 async function readHere(db: Database, organisationId: string, which: SQL | undefined) {
   const rows = await db
-    .select({ row: users, syncName, roles, unitIds, syncedUnitIds })
+    .select({ row: users, syncName, roles, unitIds, syncedUnitIds, work })
     .from(users)
     .where(and(eq(users.organisationId, organisationId), which));
   return rows.map(({ row, ...rest }) => ({
@@ -72,6 +88,7 @@ async function readHere(db: Database, organisationId: string, which: SQL | undef
       roles: rest.roles,
       unitIds: rest.unitIds,
       syncedUnitIds: rest.syncedUnitIds,
+      work: rest.work,
     } satisfies PersonHere,
   }));
 }

@@ -1,4 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
+import { type PgColumn } from 'drizzle-orm/pg-core';
 import { recordAudit, type Transaction } from '../audit.js';
 import { dropWaiting } from '../mail-queue/index.js';
 import { openScene } from '../people/change.js';
@@ -6,15 +7,18 @@ import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { dueReminderSettings } from '../schema.js';
 import { type Database } from '../sign-in.js';
 
-/** The two kinds of reminder in the mail queue. */
+/** The kinds of email in the mail queue: one to learners, and two to managers once a week. */
 export const COURSE_DUE = 'course_due';
 export const TEAM_LATE = 'team_late';
+export const TEAM_FINISHED = 'team_finished';
 
 /** When a company reminds learners and managers about due dates. */
 export interface ReminderSettings {
   enabled: boolean;
   /** Also tell managers about overdue courses while reminders are on. */
   managers: boolean;
+  /** Also tell managers who finished a course last week, while reminders are on. */
+  completions: boolean;
   /** So many days before the due date, the first reminder first. */
   daysBefore: number[];
   /** So many days after it, the first reminder first. */
@@ -24,15 +28,17 @@ export interface ReminderSettings {
 const AT_FIRST: ReminderSettings = {
   enabled: false,
   managers: false,
+  completions: false,
   daysBefore: [7, 1],
   daysAfter: [1, 7],
 };
 
 const settingsOf = (db: Database, organisationId: string) => {
-  const { enabled, managersSince, daysBefore, daysAfter } = dueReminderSettings;
+  const { enabled, managersSince, completionsSince, daysBefore, daysAfter } = dueReminderSettings;
   const managers = sql<boolean>`${managersSince} is not null`;
+  const completions = sql<boolean>`${completionsSince} is not null`;
   return db
-    .select({ enabled, managers, daysBefore, daysAfter })
+    .select({ enabled, managers, completions, daysBefore, daysAfter })
     .from(dueReminderSettings)
     .where(eq(dueReminderSettings.organisationId, organisationId));
 };
@@ -47,14 +53,21 @@ export async function findReminderSettings(
 const inOrder = ({
   enabled,
   managers,
+  completions,
   daysBefore,
   daysAfter,
 }: ReminderSettings): ReminderSettings => ({
   enabled,
   managers,
+  completions,
   daysBefore: [...daysBefore].sort((one, other) => other - one),
   daysAfter: [...daysAfter].sort((one, other) => one - other),
 });
+
+const startOf = (isOn: boolean) => (isOn ? sql`now()` : null);
+/** Start again only when either switch comes on. A change of days keeps the same start. */
+const sinceOf = (isOn: boolean, turningOn: boolean, since: PgColumn) =>
+  isOn && !turningOn ? sql`coalesce(${since}, now())` : startOf(isOn);
 
 async function write(
   tx: Transaction,
@@ -62,20 +75,21 @@ async function write(
   to: ReminderSettings,
   turningOn: boolean,
 ) {
-  const { managers, ...settings } = to;
-  const managersSince = managers ? sql`now()` : null;
+  const { managers, completions, ...settings } = to;
+  const columns = dueReminderSettings;
   await tx
     .insert(dueReminderSettings)
-    .values({ organisationId, ...settings, managersSince })
+    .values({
+      ...{ organisationId, ...settings },
+      managersSince: startOf(managers),
+      completionsSince: startOf(completions),
+    })
     .onConflictDoUpdate({
       target: dueReminderSettings.organisationId,
       set: {
         ...settings,
-        // Start again only when either switch comes on. A change of days keeps the same start.
-        managersSince:
-          managers && !turningOn
-            ? sql`coalesce(${dueReminderSettings.managersSince}, now())`
-            : managersSince,
+        managersSince: sinceOf(managers, turningOn, columns.managersSince),
+        completionsSince: sinceOf(completions, turningOn, columns.completionsSince),
         // After a backup was put back it is tomorrow, and stays that.
         ...(turningOn && { lookedAt: sql`greatest(${dueReminderSettings.lookedAt}, now())` }),
       },
@@ -86,6 +100,9 @@ async function write(
   }
   if (!to.enabled || !managers) {
     await dropWaiting(tx, organisationId, TEAM_LATE);
+  }
+  if (!to.enabled || !completions) {
+    await dropWaiting(tx, organisationId, TEAM_FINISHED);
   }
 }
 
@@ -149,6 +166,7 @@ export function saveReminderSettings(
       details: {
         reminders: to.enabled ? 'on' : 'off',
         managerEmails: to.managers ? 'on' : 'off',
+        completionEmails: to.completions ? 'on' : 'off',
         daysBefore: to.daysBefore.map(String),
         daysAfter: to.daysAfter.map(String),
       },

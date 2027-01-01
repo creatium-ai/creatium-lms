@@ -37,7 +37,7 @@ A file no lesson uses is removed after a day.
 
 ## SCORM and cmi5
 
-Upload a zip for SCORM 1.2, SCORM 2004 or cmi5, up to 512 MB. These work on your own computer right away. On a real domain, set up their own address first.
+Upload a zip for SCORM 1.2, SCORM 2004, cmi5 or IMS content, or an `.h5p` file, up to 512 MB. These work on your own computer right away. On a real domain, set up their own address first.
 
 1. Pick a separate domain, not a part of your LMS address. A package is a web page with scripts, and this keeps it away from the LMS.
 2. Point `*.lms-content.example.net` at the API, with a wildcard certificate.
@@ -61,6 +61,24 @@ A SCORM package can hold a whole course. Add it to a module, and every lesson in
 - Rules about the order of lessons are not followed. Learners can open them in any order.
 - A module holds up to 100 lessons, and a course up to 200 lessons and 50 modules.
 - A cmi5 package can hold one lesson.
+
+### Content packages
+
+An IMS content package holds pages and a menu, and nothing in it reports. Upload it the same way. It becomes one lesson that opens with its menu. The lesson is done when a learner opens it, and it never has a score.
+
+- Files of SCORM stay SCORM: the LMS looks at what the package says it is.
+- Common Cartridge files and tests inside a package are not supported.
+
+### Interactive content (H5P)
+
+An `.h5p` file holds one piece of interactive content, such as a quiz or an interactive video. Upload it the same way. It becomes one lesson.
+
+- The lesson is done when the content says it is completed. Content that never says so, such as plain text or an image, is done when a learner opens it.
+- A score is kept like the score of any other lesson. It never changes a skill level.
+- Each time a learner opens the lesson, the content starts from the beginning. What was completed stays completed.
+- Download the `.h5p` file with its libraries in it. A file without them is refused.
+- Keep pictures, sound and video inside the file. The player loads nothing from other sites, so a YouTube video in an interactive video does not play.
+- You can't make or change H5P content in the LMS. Do that in your H5P tool, then replace the package.
 
 ## Replace a package
 

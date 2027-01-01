@@ -5,7 +5,9 @@ import type { DraftItem } from './draft';
 function contentOf(was: DraftItem | undefined, written: Written): DraftItem['content'] {
   const isKept = was?.started === true && was.content.kind === 'scorm';
   const kind = written.hasPackage || isKept ? 'scorm' : 'page';
-  return { kind, pageId: written.pageId };
+  return kind === 'scorm' && was?.content.kind === 'scorm'
+    ? { ...was.content, pageId: written.pageId }
+    : { kind, pageId: written.pageId };
 }
 
 /** What the author set beside the page. A copy from the library is one no more. */

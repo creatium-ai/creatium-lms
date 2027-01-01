@@ -38,7 +38,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   admin: PERMISSIONS,
   author: ['courses.manage'],
   manager: [PEOPLE_READ, PROGRESS_READ],
-  // Reads and changes nothing: only permissions no route that writes asks for may go here.
+  // Reads and changes nothing. A route that writes and asks for one of these says that it changes
+  // something, and then this role does not count.
   auditor: [PEOPLE_READ, PROGRESS_READ, AUDIT_READ],
 };
 

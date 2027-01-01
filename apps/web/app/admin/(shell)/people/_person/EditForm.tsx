@@ -6,6 +6,7 @@ import { TouchButton } from '../../../_ui/TouchButton';
 import { EMAIL_FIXED_HINT } from '../_copy/reasons';
 import { OwnInputs } from './OwnInputs';
 import * as S from './styles';
+import { WorkInputs } from './WorkInputs';
 import { useEditForm, type EditForm as Form, type EditFormProps } from './useEditForm';
 
 function EditButtons({ saving, onClose }: { saving: boolean; onClose: () => void }): JSX.Element {
@@ -54,7 +55,7 @@ function NameAndEmail({ form, isEmailFixed }: NameAndEmailProps): JSX.Element {
   );
 }
 
-/** A person's name, their email and the company's own fields, saved together. */
+/** A person's name, email, work and the company's own fields, saved together. */
 export function EditForm(props: EditFormProps): JSX.Element {
   const { person, changes, onClose } = props;
   const form = useEditForm(props);
@@ -63,12 +64,13 @@ export function EditForm(props: EditFormProps): JSX.Element {
   useEffect(() => document.getElementById(first)?.focus(), [first]);
   return (
     <S.Form
-      data-wide={form.fields.length > 0 || undefined}
+      data-wide={person.work !== undefined || form.fields.length > 0 || undefined}
       onSubmit={(event) => void form.submit(event)}
       noValidate
       aria-label="Edit details"
     >
       <NameAndEmail form={form} isEmailFixed={person.hasSignedIn} />
+      {person.work ? <WorkInputs form={form} personId={person.id} /> : null}
       <OwnInputs form={form} />
       <SavedByOthers what="person" theirs={form.theirs} />
       <EditButtons saving={saving} onClose={onClose} />

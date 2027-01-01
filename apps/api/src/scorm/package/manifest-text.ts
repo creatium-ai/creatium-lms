@@ -51,19 +51,6 @@ export function manifestTooLarge(name: string, maxLength: number): never {
   );
 }
 
-/** The file part of a package href: without parameters or fragment, percent-decoded. */
-export function fileOfHref(href: string): string {
-  const path = href.split(/[?#]/u, 1)[0];
-  const decoded = path.split('/').map((segment) => {
-    try {
-      return decodeURIComponent(segment);
-    } catch {
-      return segment;
-    }
-  });
-  return decoded.join('/').normalize('NFC');
-}
-
 /** One thing a manifest's reader found wrong, whichever standard it reads. */
 interface ReaderProblem {
   code: string;

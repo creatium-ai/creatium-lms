@@ -44,6 +44,12 @@ describe('why a package was not added', () => {
     expect(said[0]).not.toContain('_');
   });
 
+  it('names the library that is missing from an H5P file', () => {
+    const missing = (folder: string) => about({ problems: [`h5p_library_missing/${folder}`] })[0];
+    expect(missing('H5P.Question-1.5')).toMatch(/^It does not hold H5P\.Question 1\.5, which/);
+    expect(missing('<b>')).toMatch(/^It does not hold everything it needs to play\./);
+  });
+
   it('says a reason once, however many places it was found in', () => {
     const said = about({ problems: ['manifest_invalid', 'manifest_invalid', 'no_sco'] });
     expect(said).toHaveLength(2);

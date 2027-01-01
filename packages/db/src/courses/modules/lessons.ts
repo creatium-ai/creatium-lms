@@ -25,6 +25,8 @@ export interface LessonsPlace extends DeletionSeen {
   revisionSeen?: number;
   wasPublished?: boolean;
   kind?: PackagePlace['kind'];
+  /** Left out for cmi5, and for SCORM that reports. */
+  scormVersion?: PackagePlace['scormVersion'];
   /** Only the first can be without a title; each of the others becomes a module after it. */
   groups: readonly LessonGroup<{ title: string }>[];
 }
@@ -94,13 +96,13 @@ async function addItems(
   module: Module,
   held: number,
 ): Promise<string[]> {
-  const { organisationId, courseId, groups, kind = 'scorm' } = place;
+  const { organisationId, courseId, groups, kind = 'scorm', scormVersion } = place;
   const titles = groups.flatMap(({ title }) => (title === null ? [] : [title]));
   const added = await addModules(tx, place, module, titles);
   const moduleIds = titles.length < groups.length ? [module.id, ...added] : added;
   const items = groups.flatMap(({ title: named, lessons }, group) =>
     lessons.map(({ title }, at) => ({
-      ...uploaded(kind),
+      ...uploaded({ kind, scormVersion }),
       id: randomUUID(),
       organisationId,
       courseId,

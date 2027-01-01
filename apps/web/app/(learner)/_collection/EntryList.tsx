@@ -1,0 +1,141 @@
+'use client';
+
+import { MAX_SEARCH_LENGTH, type CollectionEntry } from '@open-lms/contracts';
+import { Button, Notice, SearchField } from '@open-lms/maker-ui';
+import type { JSX } from 'react';
+import { EntryValue } from '../../_ui/EntryValue';
+import { LocalDate } from '../_courses/LocalDate';
+import { COLLECTION_COPY as C, TROUBLE } from './copy';
+import * as S from './styles';
+import type { Entries } from './use-entries';
+
+const SEARCH_WAIT_MS = 300;
+
+interface OneProps {
+  /** While a form is open nothing here can take its place, with what is typed in it. */
+  isTyping: boolean;
+  onChange: (entry: CollectionEntry) => void;
+  onRemove: (entry: CollectionEntry) => void;
+}
+
+const nameOf = ({ mine, person }: CollectionEntry): string => (mine ? C.you : (person ?? C.noName));
+
+/** What a screen reader says after "Change" and "Remove", as each entry has both. */
+const aboutOf = ({ answers }: CollectionEntry): string => answers[0]?.value ?? '';
+
+const Answers = ({ answers }: Pick<CollectionEntry, 'answers'>): JSX.Element => (
+  <S.Answers>
+    {answers.map((answer) => (
+      <div key={answer.fieldId}>
+        <dt>{answer.label}</dt>
+        <dd>
+          <EntryValue answer={answer} />
+        </dd>
+      </div>
+    ))}
+  </S.Answers>
+);
+
+function Entry({
+  entry,
+  isTyping,
+  onChange,
+  onRemove,
+}: OneProps & { entry: CollectionEntry }): JSX.Element {
+  const own = [
+    [C.change, onChange],
+    [C.remove, onRemove],
+  ] as const;
+  return (
+    <S.Entry>
+      <S.Who>
+        {nameOf(entry)}
+        <span>
+          <LocalDate iso={entry.addedAt} short />
+        </span>
+        {entry.waiting ? <span>{C.waiting}</span> : null}
+        {entry.onlyAuthors ? <span>{C.private}</span> : null}
+      </S.Who>
+      <Answers answers={entry.answers} />
+      {entry.mine && !isTyping ? (
+        <S.Buttons>
+          {own.map(([words, press]) => (
+            <Button
+              key={words}
+              size="sm"
+              variant="secondary"
+              aria-label={`${words}: ${aboutOf(entry)}`}
+              onClick={() => press(entry)}
+            >
+              {words}
+            </Button>
+          ))}
+        </S.Buttons>
+      ) : null}
+    </S.Entry>
+  );
+}
+
+function Said({ list, isReading, search }: Entries): JSX.Element {
+  const nothing = search === '' ? C.none : C.notFound;
+  const isEmpty = list !== null && list.items.length === 0 && !isReading;
+  return (
+    <S.Quiet role="status" hidden={!isEmpty && list !== null}>
+      {list === null && isReading ? C.loading : null}
+      {isEmpty ? nothing : null}
+    </S.Quiet>
+  );
+}
+
+const Search = ({ search, find }: Entries): JSX.Element => (
+  <SearchField
+    aria-label={C.search}
+    placeholder={C.search}
+    size="md"
+    maxLength={MAX_SEARCH_LENGTH}
+    debounceMs={SEARCH_WAIT_MS}
+    defaultValue={search}
+    onChange={find}
+  />
+);
+
+function Unread({ again }: Entries): JSX.Element {
+  const action = (
+    <Button size="sm" variant="secondary" onClick={again}>
+      {C.again}
+    </Button>
+  );
+  return (
+    <Notice role="alert" tone="warning" action={action}>
+      {TROUBLE.unread}
+    </Notice>
+  );
+}
+
+/** Everything that may be read, the newest first. The search is there once there is something. */
+export function EntryList({ entries, ...one }: OneProps & { entries: Entries }): JSX.Element {
+  const { list, isUnread, isReading, search, more } = entries;
+  const items = list?.items ?? [];
+  const hasMore = typeof list?.nextCursor === 'string';
+  return (
+    <>
+      {items.length > 0 || search !== '' ? <Search {...entries} /> : null}
+      {isUnread ? <Unread {...entries} /> : null}
+      <Said {...entries} />
+      {items.length > 0 ? (
+        <S.List>
+          {items.map((entry) => (
+            <Entry key={entry.id} entry={entry} {...one} />
+          ))}
+        </S.List>
+      ) : null}
+      {hasMore ? (
+        <S.Buttons>
+          <Button variant="secondary" loading={isReading} onClick={more}>
+            {C.more}
+          </Button>
+        </S.Buttons>
+      ) : null}
+    </>
+  );
+}

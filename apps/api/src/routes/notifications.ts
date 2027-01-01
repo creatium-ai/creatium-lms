@@ -1,6 +1,7 @@
 import {
   AdminNotification,
   AdminNotifications,
+  AdminNotificationsQuery,
   CreateNotificationBody,
   isCursorTime,
   LearnerNotifications,
@@ -40,7 +41,8 @@ const get = 'get';
 const none = { response: z.undefined(), status: 204 };
 type UseDb = () => Database;
 
-const page = ({ limit, cursor: text }: NotificationsQuery) => ({
+const page = ({ limit, cursor: text, search }: NotificationsQuery) => ({
+  search,
   limit: limit + 1,
   after: decodeCursor(cursor, text),
 });
@@ -57,10 +59,13 @@ function registerLists(api: Api, db: UseDb) {
     method: get,
     path: admin,
     access,
-    query: NotificationsQuery,
+    query: AdminNotificationsQuery,
     response: AdminNotifications,
     handler: async ({ principal, query }) => {
-      const rows = await listNotifications(db(), principal.organisationId, page(query));
+      const rows = await listNotifications(db(), principal.organisationId, {
+        ...page(query),
+        id: query.id,
+      });
       return answer(rows, query.limit, (item) => item.sendAt);
     },
   });

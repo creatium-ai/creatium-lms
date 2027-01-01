@@ -48,6 +48,17 @@ function listOf(token: string): Kept[] {
 
 const isSent = ({ at }: Kept): boolean => Date.parse(at) <= Date.now();
 
+/** The ones with the words, and the one that was asked for. */
+function wanted(list: Kept[], { searchParams }: URL): Kept[] {
+  const search = searchParams.get('search')?.toLowerCase() ?? '';
+  const id = searchParams.get('id');
+  return list.filter(
+    (item) =>
+      (id === null || item.id === id) &&
+      `${item.title}\n${item.message}`.toLowerCase().includes(search),
+  );
+}
+
 const forAdmin = (item: Kept): AdminNotification => ({
   id: item.id,
   title: item.title,
@@ -183,7 +194,7 @@ async function answerAdmin(
   }
   return req.method === 'DELETE'
     ? cancel(list, id)
-    : ok({ items: list.map(forAdmin), nextCursor: null });
+    : ok({ items: wanted(list, url).map(forAdmin), nextCursor: null });
 }
 
 function open(items: Kept[], person: string, id?: string): Answer {
@@ -195,8 +206,9 @@ function open(items: Kept[], person: string, id?: string): Answer {
   return NOTHING;
 }
 
-function answerMine(req: IncomingMessage, token: string, person: string, rest: string[]): Answer {
-  const items = listOf(token).filter(
+function answerMine(req: IncomingMessage, url: URL, token: string, person: string): Answer {
+  const rest = url.pathname.split('/').slice(3);
+  const items = wanted(listOf(token), url).filter(
     (item) => isSent(item) && (!item.ids || item.ids.includes(person)),
   );
   if (req.method === 'PUT') {
@@ -223,6 +235,6 @@ export async function answerNotifications(
   const rest = url.pathname.split('/').slice(3);
   const answer = url.pathname.startsWith(ADMIN)
     ? await answerAdmin(req, who.token, rest, url)
-    : answerMine(req, who.token, who.actorId, rest);
+    : answerMine(req, url, who.token, who.actorId);
   send(res, answer);
 }

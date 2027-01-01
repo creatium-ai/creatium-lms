@@ -1,6 +1,7 @@
 import type { LibraryContent, LibraryKind } from '@open-lms/contracts';
 import { FILE_LABEL, type FileShown } from '../../../../_api/lesson-file';
 import { ACTIVITY_LABEL, type LinkShown } from '../../../../_api/link-activity';
+import { packageLabel, type PackageShown } from '../_copy/kinds';
 import { LINK_COPY } from '../_form/link-shown';
 import type { ShownLibraryKind } from './load';
 
@@ -26,14 +27,14 @@ const KIND_LABEL: Readonly<Record<ShownLibraryKind, string>> = {
   ...LINKED_LABEL,
 };
 
-type Labelled = { kind: ShownLibraryKind } & LinkShown & FileShown;
+type Labelled = { kind: ShownLibraryKind } & PackageShown & LinkShown & FileShown;
 
 /** What an item is. A link that is more than a page says what it is, and a file its type. */
-export function libraryLabel({ kind, activity, fileType }: Labelled): string {
+export function libraryLabel({ kind, activity, fileType, ...shown }: Labelled): string {
   if (activity) {
     return ACTIVITY_LABEL[activity];
   }
-  return fileType ? FILE_LABEL[fileType] : KIND_LABEL[kind];
+  return fileType ? FILE_LABEL[fileType] : (packageLabel(shown) ?? KIND_LABEL[kind]);
 }
 
 export const KIND_CHOICES = (Object.keys(LINKED_LABEL) as LinkedKind[]).map((value) => ({
@@ -74,6 +75,7 @@ export const LIBRARY_COPY = {
   title: 'Library',
   intro: 'Videos, pages, files, coaches and roleplays for your courses.',
   add: 'Add to library',
+  questions: 'Question bank',
   /** Under an uploaded video, which is a course by itself. */
   uploaded: 'Uploaded video',
   own: 'On their own',
@@ -119,8 +121,8 @@ export const ADD_COPY = {
   tool: 'Assessment',
   video: 'Upload a video',
   package: 'Upload a package',
-  libraryPackage: 'SCORM or cmi5 package',
-  libraryPackageNote: 'A zip for many courses',
+  libraryPackage: 'SCORM, cmi5 or H5P package',
+  libraryPackageNote: 'One file for many courses',
 } as const;
 
 export const ADD_PACKAGE_COPY = {

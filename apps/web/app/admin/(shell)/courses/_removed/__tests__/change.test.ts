@@ -6,7 +6,7 @@ import { itemId, theModules } from '../../../../../../test/modules';
 import type { ApiFailure } from '../../../../../_api/admin-call';
 import { fetchRemovedItems, restoreRemovedItem } from '../../../../../_api/removed-items';
 import { restoreLesson } from '../change';
-import { answerText } from '../copy';
+import { answerText, REMOVED_COPY } from '../copy';
 import { loadOlder, loadRemoved } from '../load';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -65,6 +65,13 @@ describe('a lesson that is restored', () => {
     expect(told).toMatch(text);
     expect(told).toContain('“Ladders” was not restored.');
     expect(drawnAgain()).toEqual([]);
+  });
+
+  it('says of a classroom session that its dates were canceled', () => {
+    const back = { kind: 'restored', module: 'Practice' } as const;
+    expect(answerText('Ladders', back, 'session')).toBe(
+      `${answerText('Ladders', back, 'page')} ${REMOVED_COPY.session}`,
+    );
   });
 
   it('sends the exact removal and publication confirmation', async () => {

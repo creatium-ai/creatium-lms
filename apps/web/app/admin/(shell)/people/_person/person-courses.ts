@@ -36,12 +36,12 @@ const PAGE_SIZE = 50;
 /** How many pages are read at most to find that many. */
 const MOST_PAGES = 10;
 
-interface CoursesViewer {
+export interface CoursesViewer {
   permissions: readonly Permission[];
   unitRoles?: readonly { permissions: readonly Permission[] }[];
 }
 
-const readsProgress = ({ permissions, unitRoles = [] }: CoursesViewer): boolean =>
+export const readsProgress = ({ permissions, unitRoles = [] }: CoursesViewer): boolean =>
   permissions.includes(READ_PROGRESS) ||
   unitRoles.some((held) => held.permissions.includes(READ_PROGRESS));
 

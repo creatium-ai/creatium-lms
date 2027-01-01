@@ -27,6 +27,7 @@ const ALL_SETTINGS = [
   'people-fields',
   'policies',
   'email',
+  'course-files',
   'jobs',
   'notifications',
   'audit',
@@ -36,6 +37,7 @@ const ALL_SETTINGS = [
   'creatium',
   'connectors',
   'mcp',
+  'meetings',
   'outside-tools',
 ];
 

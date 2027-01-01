@@ -32,7 +32,7 @@ for (const { name, isOffered } of INSTALLS) {
       await courses.startCourse('Working safely at height');
       await courses.askForItem();
       await expect(courses.tile('Video')).toBeVisible();
-      await expect(courses.tile('SCORM or cmi5')).toHaveCount(count);
+      await expect(courses.tile('SCORM, cmi5 or H5P')).toHaveCount(count);
       await expectSound(page);
     });
 

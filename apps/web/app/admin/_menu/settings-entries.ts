@@ -72,6 +72,16 @@ export const SETTINGS_ENTRIES: readonly AdminMenuEntry[] = [
     summary: 'How email is sent, and emails about courses.',
   },
   {
+    key: 'course-files',
+    label: 'Course backups',
+    path: '/admin/settings/course-files',
+    icon: 'books',
+    permission: PLATFORM,
+    section: 'settings',
+    tab: 'company',
+    summary: 'Keep a file of each course, made by the LMS itself.',
+  },
+  {
     key: 'jobs',
     label: 'Background jobs',
     path: '/admin/settings/jobs',
@@ -161,6 +171,16 @@ export const SETTINGS_ENTRIES: readonly AdminMenuEntry[] = [
     section: 'settings',
     tab: 'connections',
     summary: 'Choose which of them people may connect to this LMS.',
+  },
+  {
+    key: 'meetings',
+    label: 'Online meetings',
+    path: '/admin/settings/meetings',
+    icon: 'talk',
+    permission: PLATFORM,
+    section: 'settings',
+    tab: 'connections',
+    summary: 'Your own BigBlueButton server, for classroom sessions online.',
   },
   {
     key: 'outside-tools',

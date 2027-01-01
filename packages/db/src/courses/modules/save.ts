@@ -2,7 +2,9 @@ import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
 import { countsToRecord } from '../../audit-courses.js';
 import { type Database } from '../../sign-in.js';
 import { type CourseRow } from '../authoring.js';
+import { settleNewForms } from '../collections/new-form.js';
 import { settleCourse } from '../items/total.js';
+import { cancelDatesOf } from '../sessions/gone.js';
 import { recordLetGo, withoutFile } from './files.js';
 import { copiedIn, type CopiedModule, type ItemAt } from './library.js';
 import { countsOf, isUnchanged, type ModuleCounts, type ModulePlan, planModules } from './plan.js';
@@ -12,6 +14,7 @@ import { type ReadItem, type ReadModule, readModules, type ReadModules } from '.
 import { withOwnPages } from './own-pages.js';
 import { refusalOfItems, refusalOfPackages, refusalOfParts, refusalOfSkills } from './refusals.js';
 import { overHttps, withLiveTools } from './tools.js';
+import { refusalOfQuestions } from './questions.js';
 import { nextRevision } from './revision.js';
 import { requireSeenTitles } from './seen-titles.js';
 import { canBeFirstItem, canBeItem, type IncomingModule } from './values.js';
@@ -81,6 +84,7 @@ async function write(
     await divide(tx, course, held.get(course.id));
   }
   await writePlan(tx, course, plan);
+  await settleNewForms(tx, plan.items.changed, held);
   const finished = course.published ? await settleCourse(tx, course.id) : 0;
   const saved = await readModules(tx, await nextRevision(tx, course.id));
   return { course: saved, ...(finished > 0 && { finished }) };
@@ -112,6 +116,7 @@ async function completed(
 const playable = async (tx: Transaction, course: CourseRow, ready: Ready, held: HeldItems) =>
   refusalOfItems(course, ready) ??
   (await refusalOfSkills(tx, course, ready)) ??
+  (await refusalOfQuestions(tx, course, ready, held)) ??
   (await refusalOfPackages(tx, course, ready, held)) ??
   (await refusalOfParts(tx, course, ready, held)) ??
   // The pages last: they are copied there, and a refusal after that would leave a copy behind.
@@ -148,6 +153,7 @@ async function saveInto(
   const written = await write(tx, course, plan, held);
   const counts = countsOf(plan);
   await recordChange(tx, actor, course.id, counts);
+  await cancelDatesOf(tx, actor, { ...course, courseId: course.id }, plan.items.removed);
   await recordLetGo(tx, actor, course.id, plan, held);
   return { status: 'saved', ...written, counts };
 }

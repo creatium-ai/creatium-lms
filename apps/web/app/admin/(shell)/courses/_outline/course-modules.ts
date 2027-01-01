@@ -4,9 +4,10 @@ import type { LinkShown } from '../../../../_api/link-activity';
 import { isPackageKind } from '../../../../_api/package-kind';
 import type { DraftOpening } from '../_modules/opening';
 import { kindLabel } from '../_copy/courses';
-import { completionOf, readableTime } from '../_course/facts';
+import { packageLabel, type PackageShown } from '../_copy/kinds';
+import { completionOf, ON_OPEN, readableTime } from '../_course/facts';
 
-export interface CurriculumItem {
+export interface CurriculumItem extends PackageShown {
   optional?: boolean;
   hidden?: boolean;
   opens?: DraftOpening;
@@ -53,6 +54,15 @@ const UNKNOWN = 'Something this page has no details for';
 // A tool's address only works when the LMS opens it for a learner, so it is not a link here.
 const canFollow = (kind: ShownKind, url: string): boolean => kind !== 'lti' && WEB.test(url);
 
+/** What a package is, when its kind does not say it. */
+const packageShown = (content: ShownContent): PackageShown =>
+  content.kind === 'scorm'
+    ? {
+        ...(content.untracked && { untracked: true }),
+        ...(content.format && { format: content.format }),
+      }
+    : {};
+
 /** What a course's own name already says is left to its file, its address or its type. */
 function nameOf(content: ShownContent): string {
   if ((content.kind === 'video' || content.kind === 'file') && content.file) {
@@ -60,10 +70,13 @@ function nameOf(content: ShownContent): string {
   }
   return 'url' in content && content.url !== null
     ? content.url.replace(WEB, '').replace(/\/$/, '')
-    : kindLabel(content.kind);
+    : (packageLabel(packageShown(content)) ?? kindLabel(content.kind));
 }
 
-type Facts = Pick<CurriculumItem, 'kind' | 'activity' | 'fileType' | 'about' | 'href' | 'preview'>;
+type Facts = Pick<
+  CurriculumItem,
+  'kind' | 'activity' | keyof PackageShown | 'fileType' | 'about' | 'href' | 'preview'
+>;
 
 /** What only a link has: what it is, when it is more than a page, and whether it shows here. */
 const linkFacts = (content: ShownContent): Pick<Facts, 'activity' | 'preview'> =>
@@ -74,14 +87,25 @@ const linkFacts = (content: ShownContent): Pick<Facts, 'activity' | 'preview'> =
       }
     : {};
 
+const HERE = ['page', 'session', 'questions', 'collection'] as const;
+/** Written or filled in here, so only when it is done is worth saying. */
+const isHere = (
+  content: ShownContent,
+): content is Extract<ShownContent, { kind: (typeof HERE)[number] }> =>
+  HERE.some((kind) => kind === content.kind);
+
 function factsOf(content: ShownContent): Facts {
   const { kind } = content;
-  if (content.kind === 'page') {
+  if (isHere(content)) {
     return { kind, about: completionOf(content) };
   }
   if (content.kind === 'file') {
     const href = authorFilePath(content.file.fileId);
     return { kind, ...fileShownOf(content), about: completionOf(content), href };
+  }
+  if (content.kind === 'scorm') {
+    const shown = packageShown(content);
+    return { kind, ...shown, about: shown.untracked ? ON_OPEN : ON_REPORT };
   }
   if (!('url' in content)) {
     return { kind, about: isPackageKind(kind) ? ON_REPORT : UNKNOWN };

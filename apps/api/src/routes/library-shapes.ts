@@ -12,7 +12,7 @@ import {
 import { ApiError } from '../errors.js';
 import { iso, isoOrNull, toContent, toContentValues } from './course-shapes.js';
 import { toFileValues } from './file-values.js';
-import { linkShown } from './link-shown.js';
+import { linkShown, madeWith, packageContent } from './link-shown.js';
 import { toPageValues } from './page-values.js';
 
 export function libraryValues(content: LibraryContentInput): LibraryContentValues {
@@ -37,7 +37,8 @@ export function libraryValues(content: LibraryContentInput): LibraryContentValue
 
 function libraryContentOf(item: LibraryItemRecord): LibraryItem['content'] {
   if (item.kind === 'scorm' || item.kind === 'cmi5') {
-    return { kind: item.kind };
+    const content = packageContent(item.kind, { completionRule: item.completionRule });
+    return madeWith(content, item.isH5p ? 'h5p' : undefined);
   }
   return LibraryContent.parse(toContent(item, undefined, item.file ?? undefined));
 }

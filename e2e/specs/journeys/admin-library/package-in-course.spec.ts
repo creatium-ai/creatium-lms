@@ -54,7 +54,7 @@ test('a package of the other kind goes in a course that is there', async ({ page
   const { courses } = modules;
   await modules.open(COURSES.empty);
   await courses.askForItem();
-  await courses.tile('SCORM or cmi5').click();
+  await courses.tile('SCORM, cmi5 or H5P').click();
   await courses.dialogButton(FROM_LIBRARY).click();
   await courses.dialog.getByRole('combobox', { name: 'Package type' }).click();
   await page.getByRole('option', { name: 'cmi5', exact: true }).click();

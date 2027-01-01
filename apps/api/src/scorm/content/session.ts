@@ -14,8 +14,9 @@ import { ApiError } from '../../errors.js';
 import { type Log, requestLog } from '../../http/request-context.js';
 import { readBody } from '../../http/body.js';
 import { afterLearning, giveNextIn } from '../../next-courses/give.js';
-import { replay, type ReplayOptions, settingsOf } from '../runtime/replay.js';
+import { isH5pVersion, replay, type ReplayOptions, settingsOf } from '../runtime/replay.js';
 import { type SetCall } from '../runtime/types.js';
+import { H5P_HREF } from '../h5p/page.js';
 import { addressOf } from './address.js';
 import { askAgain, type AtOnce } from './at-once.js';
 import { type ContentSettings } from './settings.js';
@@ -73,7 +74,14 @@ async function attemptOf(db: Database, address: ScormAddress): Promise<string> {
 
 type Paged = Pick<
   ScormSession,
-  'base' | 'settings' | 'learner' | 'launchHref' | 'mayRecord' | 'page' | 'finished'
+  | 'base'
+  | 'settings'
+  | 'learner'
+  | 'launchHref'
+  | 'mayRecord'
+  | 'page'
+  | 'finished'
+  | 'scormVersion'
 >;
 
 /** A session as its page reads it. */
@@ -81,7 +89,7 @@ export const toPage = (session: Paged, { maxStateBytes }: ContentSettings) => ({
   stored: session.base,
   settings: settingsOf(session),
   learner: session.learner,
-  launchHref: session.launchHref,
+  launchHref: isH5pVersion(session.scormVersion) ? H5P_HREF : session.launchHref,
   mayRecord: session.mayRecord,
   page: session.page,
   finished: session.finished,

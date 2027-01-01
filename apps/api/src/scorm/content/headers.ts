@@ -30,3 +30,17 @@ export const pagePolicy = ({ webOrigin }: ContentSettings): string =>
 /** Content may do what it needs, but only where the player page put it. */
 export const filePolicy = ({ webOrigin }: ContentSettings): string =>
   `frame-ancestors 'self' ${webOrigin}`;
+
+/**
+ * H5P content is put together in the page of its player, and all of it comes from the package. Its
+ * libraries write scripts and styles into the page, and some run text as code.
+ */
+export const h5pPolicy = (settings: ContentSettings): string =>
+  [
+    "default-src 'self' data: blob:",
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:",
+    "style-src 'self' 'unsafe-inline'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    filePolicy(settings),
+  ].join('; ');

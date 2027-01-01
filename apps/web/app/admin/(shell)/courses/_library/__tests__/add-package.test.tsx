@@ -22,7 +22,7 @@ vi.mock(
   async () => (await import('../../../../../../test/next-navigation')).navigationMock,
 );
 
-const TILE = /^SCORM or cmi5/;
+const TILE = /^SCORM, cmi5 or H5P/;
 const STATE = { q: null, type: null, after: null, all: false, archived: false };
 const ADDED: PutEnd = {
   kind: 'answered',

@@ -1,4 +1,4 @@
-import { type Express, type RequestHandler } from 'express';
+import { type Express, type Request, type RequestHandler } from 'express';
 import { previewerName, previewScormFile, previewScormPackage } from '@open-lms/db';
 import { ApiError } from '../../errors.js';
 import { readBody } from '../../http/body.js';
@@ -41,13 +41,19 @@ const takeCommit =
     res.json({ applied: from + calls.length, finished: end === 'finish', completed: false });
   };
 
+/** Whether a request's address is that of a preview that is not over. */
+export const isPreviewOpen =
+  (server: PreviewServer) =>
+  async (req: Request): Promise<boolean> =>
+    Boolean(await lookFor(server, 'scorm', req, previewScormPackage));
+
 /** Packages as their author sees them in the preview of a course, at addresses of their own. */
 export function mountPreview(app: Express, server: PreviewOptions): void {
   const { settings, html, logSaves } = server;
   app.get('/p/:token/', async (req, res, next) => {
     // Without the slash every relative address on the page would miss the token.
     const isPage = req.path.endsWith('/');
-    if (!isPage || !(await lookFor(server, 'scorm', req, previewScormPackage))) {
+    if (!isPage || !(await isPreviewOpen(server)(req))) {
       next();
       return;
     }

@@ -13,17 +13,26 @@ import { type Judged } from './judge.js';
 import { columnsKey, readPeople } from './own-columns.js';
 import { capacityRefusals, howMany, weighLines, type Weighed } from './weigh.js';
 
-type ShownOf = (change: ImportedChange) => Pick<ImportRow, 'changes' | 'ownChanges'>;
+type ShownOf = (
+  change: ImportedChange,
+  manager?: string,
+) => Pick<ImportRow, 'changes' | 'ownChanges'>;
 
 const shownWith =
   (teamName: Weighed['teamName'], fields: readonly OwnFieldRow[]): ShownOf =>
-  (change) => {
+  (change, manager) => {
     const ownChanges = ownChangesShown(change, fields);
     return {
-      changes: changesShown(change, teamName),
+      changes: changesShown(change, teamName, manager),
       ...(ownChanges.length > 0 && { ownChanges }),
     };
   };
+
+/** What a line that is refused says of the work, so that it can be fixed and used again. */
+const workOf = ({ work }: Judged['line']): Pick<ImportRow, 'directManager' | 'startDate'> => ({
+  ...(work?.manager && { directManager: work.manager }),
+  ...(work?.startDate && { startDate: work.startDate }),
+});
 
 // A full file has 20,000 lines of 20 own fields, so what nobody reads is not in the answer.
 const rowOf =
@@ -38,7 +47,8 @@ const rowOf =
     ...(reason ? { reason } : {}),
     ...(reasonField ? { reasonField } : {}),
     ...(outcome === 'refused' && line.own.length > 0 && { ownFields: line.own }),
-    ...(change ? changesOf(change) : {}),
+    ...(outcome === 'refused' && workOf(line)),
+    ...(change ? changesOf(change, line.work?.manager) : {}),
   });
 
 // Nobody is changed unseen: a line that is refused or changes someone is never left out.

@@ -17,9 +17,9 @@
   overflow-y: auto;
 }
 
-/* The questions are taller than the room left under the panel. The panel keeps its height, and the
-   whole screen scrolls. */
-.lesson:has([data-survey]) {
+/* The questions, and open notes, are taller than the room left under the panel. The panel keeps its
+   height, and the whole screen scrolls. */
+.lesson:has([data-survey], [data-notes][open]) {
   grid-template-rows: minmax(0, 1fr) var(--tall) auto;
   padding-block: 16px;
 }
@@ -117,6 +117,35 @@
   min-height: 0;
 }
 
+/* A content package: the page takes what its menu leaves. The panel scrolls where that is too little. */
+.player [data-package]:has(nav) {
+  height: auto;
+  min-height: 100%;
+}
+
+.player [data-package] > :has(> nav) {
+  grid-template-rows: auto minmax(240px, 1fr);
+  min-height: auto;
+}
+
+/* The menu is beside the page here. */
+@media (width >= 1000px) {
+  .player [data-package]:has(nav) {
+    height: 100%;
+  }
+
+  .player [data-package] > :has(> nav) {
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .player [data-package] > :has(> nav) > nav {
+    align-self: start;
+    max-height: 100%;
+  }
+}
+
 /* Between the words of a page, a package has a height of its own. */
 .player [data-framed] [data-package] {
   height: auto;
@@ -125,6 +154,20 @@
 .player [data-framed] [data-package] iframe {
   height: calc(var(--tall) - 160px);
   min-height: 240px;
+}
+
+/* Only what is chosen is filled, also while it is sent. The others are rings. */
+.window .player [role='radio'] > :first-child,
+.window .player [data-checkbox-box] {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 70%);
+}
+
+.window .player [role='radio'][aria-checked='true'] > :first-child,
+.window .player :checked + [data-checkbox-box] {
+  color: var(--on-solid, var(--night));
+  background: var(--solid, #fff);
+  box-shadow: none;
 }
 
 .leave {
@@ -205,6 +248,30 @@
   font-size: 14px;
   font-weight: 600;
   border-radius: 40px;
+}
+
+/* One more quiet word beside the line, and as high as it: a finger finds more than is drawn. */
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  align-items: center;
+  justify-content: center;
+  justify-self: stretch;
+}
+
+.line [data-notes] > summary {
+  margin-block: -12px;
+  font-size: 13px;
+  color: #cfcfcf;
+}
+
+.line [data-notes][open] {
+  flex: 1 0 100%;
+}
+
+.line [data-notes] > div {
+  margin-inline: auto;
 }
 
 .standing p {

@@ -36,10 +36,15 @@ export const COLUMNS: readonly { name: string; about: string }[] = [
     name: 'role',
     about: 'Learner, Manager, Creator or Admin. New people without one are learners.',
   },
+  {
+    name: 'direct manager',
+    about: 'The email of who they report to, here or in this file. It gives no access.',
+  },
+  { name: 'start date', about: 'Their first day at work, such as 2026-12-28.' },
 ];
 export const UPDATE_LABEL = 'Also update people who are already here';
 export const UPDATE_ABOUT =
-  'They are found by email. Their name and team are replaced, and a role is added. An empty cell changes nothing.';
+  'They are found by email. Their name, team, direct manager and start date are replaced, and a role is added. An empty cell changes nothing.';
 export const GET_EXAMPLE = 'Download an example file';
 
 export const checkingFile = (file: string): string => `Checking ${file}`;
@@ -92,6 +97,11 @@ export const noneShown = (count: number): string => `${lines(count)}, not shown 
 export const EMPTY_LINE = 'No email';
 
 export const REASONS: Readonly<Record<ImportReason, string>> = {
+  unknown_manager:
+    'Nobody here or in this file has the email of the direct manager, or they are left out or deactivated.',
+  own_manager: 'Nobody can be their own direct manager.',
+  manager_loop:
+    'This would make people report to each other in a circle. Check the direct managers.',
   people_limit: 'This person would take the organization over its people limit.',
   extra_cells: 'It has more cells than there are columns. Put quotes around a cell with a comma.',
   no_email: 'It has no email.',
@@ -199,11 +209,12 @@ export const CHECK_AGAIN = 'Check the file again';
 
 export const LEFT_OUT_FILE = 'lines-left-out.csv';
 export const EXAMPLE_FILE = 'people-example.csv';
+const ANNA = 'anna.kowalski@example.com';
 export const EXAMPLE_ROWS: readonly (readonly string[])[] = [
-  ['name', 'email', 'team', 'role'],
-  ['Priya Raman', 'priya.raman@example.com', '', 'Learner'],
-  ['Kowalski, Anna', 'anna.kowalski@example.com', '', 'Manager'],
-  ['Sam Okafor', 'sam.okafor@example.com', '', ''],
+  ['name', 'email', 'team', 'role', 'direct manager', 'start date'],
+  ['Priya Raman', 'priya.raman@example.com', '', 'Learner', ANNA, '2026-12-28'],
+  ['Kowalski, Anna', ANNA, '', 'Manager', '', ''],
+  ['Sam Okafor', 'sam.okafor@example.com', '', '', ANNA, ''],
   // As for someone who is here already: only what is filled in changes.
-  ['', 'maya.lind@example.com', '', 'Creator'],
+  ['', 'maya.lind@example.com', '', 'Creator', '', ''],
 ];

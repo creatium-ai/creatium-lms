@@ -37,6 +37,12 @@ export const MODULE_COURSES = {
   files: course('10'),
   /** A page written as a book. */
   book: course('11'),
+  /** A classroom session, then a page. */
+  session: course('14'),
+  /** Questions to answer, then a page. */
+  questions: course('15'),
+  /** A list everyone adds to, then a page. */
+  collection: course('16'),
 } as const;
 
 const NUMBER = {
@@ -51,6 +57,9 @@ const NUMBER = {
   filmed: 9,
   files: 10,
   book: 11,
+  session: 14,
+  questions: 15,
+  collection: 16,
 } as const;
 /** The id of an item by its place in the course, counted from 1 over all modules. */
 export const itemId = (key: keyof typeof NUMBER, place: number): string =>
@@ -306,6 +315,75 @@ export const bookCourses = (): MockEnrolment[] => [
     {
       title: 'Reading',
       items: [{ title: 'Trees', content: { kind: 'page', pageId: course('12') } }],
+    },
+  ]),
+];
+
+export const sessionCourses = (): MockEnrolment[] => [
+  made('session', { title: 'Speaking with confidence' }, [
+    {
+      title: 'Practice',
+      items: [
+        { title: 'Practice day', content: { kind: 'session' } },
+        { title: 'After the day', content: page('after-the-day') },
+      ],
+    },
+  ]),
+];
+
+export const questionCourses = (): MockEnrolment[] => [
+  made('questions', { title: 'Talking about price' }, [
+    {
+      title: 'What you know',
+      items: [
+        {
+          title: 'Check what you know',
+          content: {
+            kind: 'questions',
+            questionIds: [],
+            category: 'Sales',
+            count: 3,
+            passPercent: 60,
+            tries: 2,
+            showAnswers: true,
+          },
+        },
+        { title: 'Before you go on', content: page('before-you-go-on') },
+      ],
+    },
+  ]),
+];
+
+const field = (place: number): string =>
+  `8a8a8a8a-0000-4000-8000-${String(place).padStart(12, '0')}`;
+
+export const collectionCourses = (): MockEnrolment[] => [
+  made('collection', { title: 'Garden basics' }, [
+    {
+      title: 'What grows here',
+      items: [
+        {
+          title: 'Plants we know',
+          content: {
+            kind: 'collection',
+            fields: [
+              { id: field(1), label: 'Plant', type: 'short_text', required: true },
+              { id: field(2), label: 'Where to read more', type: 'link', required: false },
+              {
+                id: field(3),
+                label: 'Season',
+                type: 'choice',
+                required: false,
+                options: ['Spring', 'Summer'],
+              },
+            ],
+            seenBy: 'everyone',
+            approval: false,
+            entriesNeeded: 2,
+          },
+        },
+        { title: 'Before you plant', content: page('before-you-plant') },
+      ],
     },
   ]),
 ];
