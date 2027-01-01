@@ -15,7 +15,8 @@ const sentFor = (course: ReturnType<typeof aCourse>) => {
   return checked.ok ? checked.body : undefined;
 };
 const GROUP = { name: 'How learners see the lessons' };
-const choice = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
+const choice = (name: string) => screen.getByRole('radio', { name });
+const chosen = () => screen.getByRole('radio', { checked: true });
 
 function show(course: ReturnType<typeof aCourse>) {
   const set = vi.fn();
@@ -30,7 +31,7 @@ describe('how learners see the lessons of a course', () => {
   it('starts as the list of modules, and says where it changes nothing', async () => {
     const set = show(ofModules());
     expect(screen.getByRole('radiogroup', GROUP)).toBeTruthy();
-    expect(choice('List of modules').checked).toBe(true);
+    expect(chosen()).toBe(choice('List of modules'));
     expect(screen.getByText('The Room look keeps its own list and does not change.')).toBeTruthy();
     await userEvent.click(choice('One module at a time'));
     expect(set).toHaveBeenCalledWith({ outlineLayout: 'one_module' });
@@ -38,7 +39,7 @@ describe('how learners see the lessons of a course', () => {
 
   it('shows and sends what is saved', () => {
     show(ofModules('lessons'));
-    expect(choice('All lessons in one list').checked).toBe(true);
+    expect(chosen()).toBe(choice('All lessons in one list'));
     expect(sentFor(ofModules('lessons'))?.outlineLayout).toBe('lessons');
   });
 

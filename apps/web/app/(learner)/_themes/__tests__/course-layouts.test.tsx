@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { changed, done, inOrder, ITEMS, outline } from '../../../../test/outline';
 import { renderInTheme } from '../../../../test/render';
-import type { MyOutline } from '../../../_api/my-outline';
+import type { MyItem, MyOutline } from '../../../_api/my-outline';
 import { toCourse } from '../../_learning/from-outline';
 import { Modules } from '../atlas/Modules';
 import { Curriculum } from '../paper/Curriculum';
@@ -65,14 +65,15 @@ describe.each([
   });
 
   it('start at what is left while all of it waits for a day', () => {
-    const waiting = { id: ITEMS.objections, title: 'Price objections', opensAt: LATER };
     const left: string[] = [ITEMS.pricing, ITEMS.game];
+    // As the server says it: one that waits for a day names itself, and no lesson that opens it.
+    const ownDay = ({ id, title }: MyItem) => ({ id, title, alternatives: [], opensAt: LATER });
     const data = changed(outline({ outlineLayout: 'one_module' }), (item) =>
-      left.includes(item.id) ? { ...item, opensAfter: waiting } : done(item),
+      left.includes(item.id) ? { ...item, opensAfter: ownDay(item) } : done(item),
     );
     renderInTheme(<Outline course={toCourse(data, null)} />);
     expect(screen.getByRole('status').textContent).toBe('Module 2 of 2');
-    expect(screen.getAllByText(/Opens after/)).toHaveLength(2);
+    expect(screen.getAllByText(/Opens/)).toHaveLength(2);
     expect(screen.queryByRole('link')).toBeNull();
   });
 
