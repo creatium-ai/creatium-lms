@@ -4,6 +4,7 @@ import { codeHash, matchesCode, newCode } from '../code.js';
 
 it('makes a six-digit code and binds the stored digest to this request', async () => {
   expect(newCode()).toMatch(/^[0-9]{6}$/);
+  expect(newCode(10)).toMatch(/^[0-9]{10}$/);
   const id = randomUUID();
   const hash = await codeHash(id, '003210');
   expect(hash).not.toBe('003210');

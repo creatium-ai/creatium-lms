@@ -48,9 +48,15 @@ These need no sign-in. A test compares this list with the routes themselves.
 - `/calendar/{key}`, a person's due dates for their calendar app: the key in the address is the
   credential
 
-With [company addresses](deploy.md#company-addresses) turned on, two more public routes
-serve the sign-in page. `/companies/{slug}` gives the name, colours and logo version.
-`/companies/{slug}/logo` gives the logo itself.
+With [company addresses](deploy.md#company-addresses) turned on, `/companies/{slug}` gives the
+name, colors, picture versions and whether to show the join link. The public pictures are at
+`/companies/{slug}/logo`, `/companies/{slug}/icon` and `/companies/{slug}/sign-in`.
+
+With [work email joining](deploy.md#join-with-a-work-email) set up, anyone can post an email to
+`/companies/{slug}/join`. The answer gives only a request ID. Post that ID and the emailed code
+to `/companies/{slug}/join/confirm`. Both responses use `no-store`. Only an admin with
+`platform.manage` can read or change the switch and domain list with `GET` or `PATCH` at
+`/admin/domain-join`. The API chooses the company from the admin's session.
 
 ## Reading it
 

@@ -83,7 +83,31 @@ function wordsFor(input: SignUpMail): CodeWords {
 }
 
 export function companySignUpMessage(input: SignUpMail): MailMessage {
-  const words = wordsFor(input);
+  return codeMessage(input.email, wordsFor(input));
+}
+
+export function domainJoinMessage({
+  email,
+  code,
+  name,
+  minutes,
+}: Pick<SignUpMail, 'email' | 'code' | 'name' | 'minutes'>): MailMessage {
+  return codeMessage(email, {
+    title: 'Your code to join a learning platform',
+    preheader: 'Enter this code where you asked to join.',
+    purpose: {
+      before: 'Use this code to confirm your work email for ',
+      strong: companyInSignUp(name),
+      after: '.',
+    },
+    code: `${code.slice(0, 5)} ${code.slice(5)}`,
+    label: 'is your code',
+    expiry: expiry(minutes),
+    footer: footer('someone asked to join with this address'),
+  });
+}
+
+function codeMessage(email: string, words: CodeWords): MailMessage {
   const text = [
     sentenceText(words.purpose),
     `${words.code}\n${words.label}`,
@@ -91,7 +115,7 @@ export function companySignUpMessage(input: SignUpMail): MailMessage {
     words.footer.join('\n'),
   ].join('\n\n');
   return {
-    to: oneLine(input.email),
+    to: oneLine(email),
     subject: oneLine(words.title),
     html: codeHtml(words, inviteColours(undefined)),
     text,

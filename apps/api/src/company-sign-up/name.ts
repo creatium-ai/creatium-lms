@@ -7,9 +7,12 @@ export interface AccountName {
  * The sign-up form does not ask for a name, but the sign-in server stops a first sign-in until
  * it has both parts of one. They come from the address: "asha.rao@…" gives "Asha Rao".
  */
-export function nameFrom(email: string): { displayName: string; account: AccountName } {
+export function nameFrom(
+  email: string,
+  fallback = 'admin',
+): { displayName: string; account: AccountName } {
   const [mailbox] = email.split(/[@+]/, 1);
-  const words = mailbox.match(/\p{L}[\p{L}\p{M}]*/gu) ?? ['admin'];
+  const words = mailbox.match(/\p{L}[\p{L}\p{M}]*/gu) ?? [fallback];
   const [firstName, ...rest] = words.map((word) => word.charAt(0).toUpperCase() + word.slice(1));
   return {
     displayName: [firstName, ...rest].join(' '),

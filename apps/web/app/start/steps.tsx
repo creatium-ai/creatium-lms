@@ -15,10 +15,10 @@ import { ERROR, type Problem } from './problems';
 import * as S from './start-styles';
 import type { SignUpForm } from './useSignUp';
 
-const wordsFor = (form: SignUpForm, ...of: Problem[]): string | undefined =>
+const wordsFor = (form: Pick<SignUpForm, 'problem'>, ...of: Problem[]): string | undefined =>
   form.problem && of.includes(form.problem) ? ERROR[form.problem] : undefined;
 
-const said = (form: SignUpForm, ...of: Problem[]): ReactNode => {
+const said = (form: Pick<SignUpForm, 'problem'>, ...of: Problem[]): ReactNode => {
   const words = wordsFor(form, ...of);
   return words ? <span role="alert">{words}</span> : undefined;
 };
@@ -115,15 +115,29 @@ export function Details({ form, origin, companyOnly, google }: DetailsProps): JS
   );
 }
 
+interface CodeProps {
+  form: Pick<SignUpForm, 'busy' | 'problem' | 'again' | 'code' | 'typeCode'> & {
+    run: (job: 'send') => Promise<void>;
+  };
+  label?: string;
+  example?: string;
+  sentAgain?: string;
+}
+
 /** One field and not six: a phone fills it in by itself, and a screen reader reads it as one. */
-export function Code({ form }: { form: SignUpForm }): JSX.Element {
+export function Code({
+  form,
+  label = START.continue,
+  example = CODE.example,
+  sentAgain = CODE.sentAgain,
+}: CodeProps): JSX.Element {
   const busy = form.busy !== undefined;
   return (
     <>
       <S.Code>
         <TextField
           label={CODE.label}
-          placeholder={CODE.example}
+          placeholder={example}
           size="lg"
           inputMode="numeric"
           autoComplete="one-time-code"
@@ -135,13 +149,13 @@ export function Code({ form }: { form: SignUpForm }): JSX.Element {
         />
       </S.Code>
       <Button type="submit" size="lg" loading={form.busy === 'check'} busyLabel={CODE.checking}>
-        {START.continue}
+        {label}
       </Button>
       <S.Foot>
         <S.TextButton type="button" disabled={busy} onClick={() => void form.run('send')}>
           {CODE.again}
         </S.TextButton>
-        <span role="status">{form.again ? CODE.sentAgain : ''}</span>
+        <span role="status">{form.again ? sentAgain : ''}</span>
       </S.Foot>
     </>
   );

@@ -113,6 +113,13 @@ describe('what the log calls each change', () => {
     expect(GROUP_LABELS.email).toBe('Email');
   });
 
+  it('shows work email settings and who joined in one filter', () => {
+    expect(ACTION_GROUPS.joining).toEqual([
+      'person.joined_by_domain',
+      'organisation.domain_join_changed',
+    ]);
+  });
+
   it('lists setup under Organization', () => {
     expect(GROUP_LABELS.organisation).toBe('Organization');
     expect(ACTION_GROUPS.organisation).toContain('organisation.setup_completed');

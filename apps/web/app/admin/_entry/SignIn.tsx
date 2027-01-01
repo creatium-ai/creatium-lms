@@ -70,6 +70,7 @@ export interface SignInProps extends Offered {
   path: string;
   /** A learner has no setup to start, and gets the learner's words. */
   learner?: boolean;
+  joinPath?: string;
   /** Companies sign up by themselves here, so a phone says so too. */
   companies?: boolean;
   /** The install's own heading and line, in place of the usual ones. */
@@ -125,6 +126,13 @@ const SetupInstead = ({ companies }: Pick<SignInProps, 'companies'>): JSX.Elemen
   </>
 );
 
+function Footer({ learner, companies, joinPath }: SignInProps): JSX.Element {
+  if (learner && joinPath) {
+    return <S.FootLink href={joinPath}>{C.join}</S.FootLink>;
+  }
+  return learner ? <>{C.learnerNoAccount}</> : <SetupInstead companies={companies} />;
+}
+
 /** Only what is no email at all is stopped. An empty one is asked for on the next page. */
 function useEmailCheck() {
   const input = useRef<HTMLInputElement>(null);
@@ -146,7 +154,7 @@ function useEmailCheck() {
  * address. Keycloak asks for the password or the emailed code, so neither is typed here.
  */
 export function SignIn(props: SignInProps): JSX.Element {
-  const { brand, path, learner = false, companies, own = {}, ways, google } = props;
+  const { brand, path, learner = false, own = {}, ways, google } = props;
   const returnTo = usePathname();
   const { input, isWrong, onSubmit, forget } = useEmailCheck();
   const words = { ...(learner && { lead: C.learnerLead }), ...own };
@@ -176,7 +184,9 @@ export function SignIn(props: SignInProps): JSX.Element {
       <Suspense fallback={null}>
         <OtherWays path={path} returnTo={returnTo} ways={ways} google={google} />
       </Suspense>
-      <S.Foot>{learner ? C.learnerNoAccount : <SetupInstead companies={companies} />}</S.Foot>
+      <S.Foot>
+        <Footer {...props} />
+      </S.Foot>
     </EntryPage>
   );
 }

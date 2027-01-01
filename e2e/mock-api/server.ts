@@ -26,6 +26,7 @@ import { answerLessonPages, isLessonPagesPath } from './lesson-pages.ts';
 import { answerLibrary, isLibraryPath } from './library.ts';
 import { answerLtiTools, isLtiToolsPath } from './lti-tools.ts';
 import { answerMcp, answerMcpConnection, controlMcp } from './mcp.ts';
+import { answerDomainJoin, answerJoin, isJoinPath } from './domain-join.ts';
 import { answerMyLms, enterOpenLms, isMyLmsPath, personIn } from './my-lms.ts';
 import { answerMySignIn } from './my-sign-in.ts';
 import { answerLearner } from './learner-routes.ts';
@@ -58,6 +59,7 @@ const NONCE = /~.*$/;
 type Handler = (req: IncomingMessage, res: ServerResponse, url: URL) => unknown;
 // Routes that live at one exact address.
 const FIXED_ROUTES = new Map<string, Handler>([
+  ['/admin/domain-join', answerDomainJoin],
   ['/admin/mcp', answerMcp],
   ['/__mcp/control', controlMcp],
   ['/me/google', answerMySignIn],
@@ -132,6 +134,7 @@ const AREAS: readonly Area[] = [
   { holds: isPeoplePath, answer: answerPeople },
   { holds: isAiCoachPath, answer: answerAiCoach },
   { holds: isBrandPath, answer: answerBrand },
+  { holds: isJoinPath, answer: answerJoin },
   { holds: isCompanyPath, answer: answerCompany },
   { holds: isUploadsPath, answer: answerUploads },
   { holds: isPackagesPath, answer: answerPackages },

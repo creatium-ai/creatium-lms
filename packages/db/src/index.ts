@@ -39,6 +39,8 @@ export * from './videos/index.js';
 export * from './first-admin.js';
 export { nextCompanySlug } from './company-slug.js';
 export * from './company-sign-up.js';
+export * from './domain-join.js';
+export * from './domain-join-settings.js';
 export * from './company-count.js';
 export * from './company-limits.js';
 export { companyStorageBytes, checkCompanyStorage, localCompanyFonts } from './company-storage.js';

@@ -43,6 +43,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.removed': ['person', {}],
   'person.restored': ['person', {}],
   'person.created': ['person', {}],
+  'person.joined_by_domain': ['person', {}],
+  'organisation.domain_join_changed': ['organisation', { enabled: 'yes', domains: '2' }],
   'person.imported': ['person', { added: '2', updated: '3', existing: '1' }],
   'person.updated': [
     'person',

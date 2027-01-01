@@ -827,6 +827,13 @@
       "when": 1798751094256,
       "tag": "0119_hidden_lessons",
       "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1798768357275,
+      "tag": "0120_domain_join",
+      "breakpoints": true
     }
   ]
 }

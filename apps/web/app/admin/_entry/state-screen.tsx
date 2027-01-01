@@ -41,7 +41,7 @@ export async function firstAdminScreen(): Promise<ReactNode> {
 export async function signInPage(
   learner: boolean,
   brand = entryBrand(),
-  { ownSignIn = false }: { ownSignIn?: boolean } = {},
+  { ownSignIn = false, joinPath }: { ownSignIn?: boolean; joinPath?: string } = {},
 ): Promise<ReactNode> {
   const first = await firstAdminScreen();
   if (first !== null) {
@@ -62,6 +62,7 @@ export async function signInPage(
         brand={brand}
         path={SIGN_IN_PATH}
         learner={learner}
+        joinPath={joinPath}
         companies={companySignUp()}
         own={signInWords()}
         ways={ways}
