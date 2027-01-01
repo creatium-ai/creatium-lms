@@ -307,6 +307,84 @@ describe('adding a person', () => {
     await userEvent.click(await screen.findByRole('option', { name: /Asha Rao/ }));
   };
   const ASHA = { id: LENA.id, name: 'Asha Rao', email: 'asha.rao@example.org', status: 'active' };
+  const inactive = { ...ASHA, status: 'deactivated' };
+  const other = { id: TOMAS.id, name: 'Eli Park', email: 'eli@example.org', status: 'active' };
+  const reopen = () => userEvent.click(screen.getByRole('button', { name: /^Add a person/ }));
+
+  it('clears a deactivated choice on reopening and lets another person be added', async () => {
+    find
+      .mockImplementationOnce(() => found({ kind: 'found', people: [ASHA], next: null }))
+      .mockImplementation(() => found({ kind: 'found', people: [inactive, other], next: null }));
+    actions.addMembersAction.mockResolvedValue({ kind: 'added', outcome: { added: [other.id] } });
+    show();
+    await pick();
+    await reopen();
+    const option = await screen.findByRole('option', { name: /Asha Rao/ });
+    expect(option.getAttribute('aria-disabled')).toBe('true');
+    await userEvent.keyboard('{Escape}');
+    const reason = 'Asha Rao is deactivated, so they cannot be added.';
+    expect(screen.getByText(reason)).toBeTruthy();
+    await click('Add to group');
+    expect(actions.addMembersAction).not.toHaveBeenCalled();
+    expect(screen.getByText(reason)).toBeTruthy();
+    await reopen();
+    await userEvent.click(await screen.findByRole('option', { name: /Eli Park/ }));
+    expect(screen.queryByText(reason)).toBeNull();
+    await click('Add to group');
+    expect(actions.addMembersAction).toHaveBeenCalledExactlyOnceWith(GROUP_ID, [other.id]);
+  });
+
+  it('keeps an off-page choice and locks the picker during the add', async () => {
+    const reply = Promise.withResolvers<unknown>();
+    find
+      .mockImplementationOnce(() => found({ kind: 'found', people: [ASHA], next: null }))
+      .mockImplementation(() =>
+        found({ kind: 'found', people: [{ ...other, status: 'deactivated' }], next: null }),
+      );
+    actions.addMembersAction.mockReturnValueOnce(reply.promise);
+    show();
+    await pick();
+    await reopen();
+    await screen.findByRole('option', { name: /Eli Park/ });
+    await userEvent.keyboard('{Escape}');
+    await click('Add to group');
+    expect(actions.addMembersAction).toHaveBeenCalledExactlyOnceWith(GROUP_ID, [ASHA.id]);
+    const picker = screen.getByRole<HTMLButtonElement>('button', { name: /^Add a person/ });
+    expect(picker.disabled).toBe(true);
+    await act(async () => reply.resolve({ kind: 'added', outcome: { added: [ASHA.id] } }));
+    expect(screen.getByText('Asha Rao was added.')).toBeTruthy();
+    expect(picker.disabled).toBe(false);
+  });
+
+  it('ignores a canceled search for the same choice and keeps the newer page cursor', async () => {
+    const old = Promise.withResolvers<Response>();
+    find
+      .mockImplementationOnce(() => found({ kind: 'found', people: [ASHA], next: null }))
+      .mockReturnValueOnce(old.promise)
+      .mockImplementationOnce(() => found({ kind: 'found', people: [other], next: 'new' }))
+      .mockImplementation(() => found({ kind: 'found', people: [ASHA], next: null }));
+    actions.addMembersAction.mockResolvedValue({ kind: 'added', outcome: { added: [ASHA.id] } });
+    show();
+    await pick();
+    await reopen();
+    await waitFor(() => expect(find).toHaveBeenCalledTimes(2));
+    await userEvent.keyboard('{Escape}');
+    await reopen();
+    await screen.findByRole('option', { name: /Eli Park/ });
+    await act(async () =>
+      old.resolve(Response.json({ kind: 'found', people: [inactive], next: 'old' })),
+    );
+    await userEvent.click(
+      within(screen.getByRole('navigation', { name: 'Result pages' })).getByRole('button', {
+        name: /Next/,
+      }),
+    );
+    await screen.findByRole('option', { name: /Asha Rao/ });
+    expect(find).toHaveBeenLastCalledWith(expect.stringContaining('after=new'), expect.anything());
+    await userEvent.keyboard('{Escape}');
+    await click('Add to group');
+    expect(actions.addMembersAction).toHaveBeenCalledExactlyOnceWith(GROUP_ID, [ASHA.id]);
+  });
 
   it('does not call someone added who is only waiting to sign in', async () => {
     const people = [{ ...ASHA, status: 'invited' }];

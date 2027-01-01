@@ -28,13 +28,22 @@ function messageOf({ added, alreadyMembers, notAdded }: GroupMembersAdded, name:
 function useAddPerson(groupId: string, changes: GroupChanges) {
   const [picked, setPicked] = useState<SelectOption | null>(null);
   const [error, setError] = useState<string>();
+  const loadPage = usePeoplePages((people) => {
+    if (
+      picked &&
+      people.some(({ id, status }) => id === picked.value && status === 'deactivated')
+    ) {
+      setPicked(null);
+      setError(ADD_COPY.deactivated(picked.label));
+    }
+  });
   const pick = (option: SelectOption): void => {
     setError(undefined);
     setPicked(option);
   };
   const add = async (): Promise<void> => {
     if (picked === null) {
-      setError(PICK_FIRST);
+      setError(error ?? PICK_FIRST);
       return;
     }
     const result = await changes.run('add', () => addMembersAction(groupId, [picked.value]));
@@ -49,7 +58,7 @@ function useAddPerson(groupId: string, changes: GroupChanges) {
     event.preventDefault();
     void add();
   };
-  return { picked, pick, error, submit };
+  return { picked, pick, error, submit, loadPage };
 }
 
 interface AddFormProps {
@@ -60,8 +69,7 @@ interface AddFormProps {
 
 /** Finds one person in the organization and adds them by hand. */
 function AddForm({ id, groupId, changes }: AddFormProps): JSX.Element {
-  const loadPage = usePeoplePages();
-  const { picked, pick, error, submit } = useAddPerson(groupId, changes);
+  const { picked, pick, error, submit, loadPage } = useAddPerson(groupId, changes);
   return (
     <S.Stack>
       <S.Form id={id} aria-label="Add a person to this group" onSubmit={submit}>
@@ -71,6 +79,7 @@ function AddForm({ id, groupId, changes }: AddFormProps): JSX.Element {
           hint={ADD_HINT}
           searchLabel="Search people by name or email"
           loadPage={loadPage}
+          disabled={changes.pending === 'add'}
           pageSize={FIND_PAGE_SIZE}
           value={picked?.value ?? null}
           valueLabel={picked?.label}
