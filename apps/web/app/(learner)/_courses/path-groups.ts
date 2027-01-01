@@ -79,11 +79,15 @@ export function groupCourses(
   };
 }
 
-/** Courses of finished paths that have lessons added since: something to do again. Each once. */
+/** Whether a finished course is to do again: a lesson was added, or its certificate is renewed. */
+const isReopened = (row: CourseRow | null): row is CourseRow =>
+  row !== null && (row.added > 0 || row.state === 'in_progress');
+
+/** Courses of finished paths with something to do again. Each once. */
 export function reopenedIn(groups: readonly PathGroup[]): CourseRow[] {
   const rows = groups
     .filter(({ isDone }) => isDone)
-    .flatMap(({ steps }) => steps.flatMap(({ row }) => (row !== null && row.added > 0 ? row : [])));
+    .flatMap(({ steps }) => steps.map(({ row }) => row).filter(isReopened));
   return [...new Set(rows)];
 }
 
@@ -96,11 +100,12 @@ export const ownDue = (dueAt: string | null, isFinished: boolean): PathDue | nul
 
 /** The same for a course read by itself, which says what its learning paths ask for too. */
 export const dueOfCourse = (
-  { ended, ...days }: Pick<MyCourse, 'dueAt' | 'pathDueAt' | 'ended'>,
+  { ended, renewing, ...days }: Pick<MyCourse, 'dueAt' | 'pathDueAt' | 'ended' | 'renewing'>,
   isFinished: boolean,
 ): PathDue | null =>
-  // Nothing can be done in a course that has closed, so nothing in it is due.
-  ended ? null : ownDue(soonestDueAt(days), isFinished);
+  // Nothing can be done in a course that has closed, so nothing in it is due. One that is taken
+  // again to renew a certificate was done in time.
+  ended || renewing ? null : ownDue(soonestDueAt(days), isFinished);
 
 /** When the course has to be done: its own date or that of a path that holds it, the soonest. */
 export function dueOfRow(groups: readonly PathGroup[], row: CourseRow): PathDue | undefined {

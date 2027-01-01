@@ -157,6 +157,11 @@ API, and drain the old API instances before deploying the new web app. A lost up
 retried without creating another file only if both requests reach an API that understands the upload
 key. If either request reaches an older API, the retry can keep a second file and use quota again.
 
+An older API does not know that somebody renews a certificate. A late score from an outside tool, or
+taking back a completion that was marked by hand, can then finish the renewal without the work, and the
+person gets a certificate. So renew no certificate, and take back no mark for people who renew, until no
+older API is running.
+
 For uploads that add a SCORM or cmi5 ZIP to a module, drain older API instances before relying on the
 revision check. An older API accepts the request without checking `revision`. After the rollout, a
 request that supplies a stale revision receives `409 modules_changed`. If an upload response was

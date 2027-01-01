@@ -73,7 +73,7 @@ describe.skipIf(!POSTGRES_URL)(
       await real?.close();
     });
 
-    it('writes the person, team and audit once and asks for setup once', async () => {
+    async function prepareImport() {
       const fixture: OpenTestDb = { db: real.db as unknown as OpenTestDb['db'], close: real.close };
       const organisationId = await seedOrganisation(fixture.db);
       const unit = await seedUnit(fixture.db, organisationId, { name: 'Support' });
@@ -96,6 +96,40 @@ describe.skipIf(!POSTGRES_URL)(
           .type('text/csv')
           .send(`email,name,team,role\n${email},Imported person,Support,Admin`);
       };
+      return { organisationId, unit, callers, turnOn, ensureFor, send };
+    }
+
+    it('rolls back a failed audit before setup and lets the caller retry', async () => {
+      const { organisationId, unit, callers, turnOn, ensureFor, send } = await prepareImport();
+      const retry = send(callers[0], EMAIL);
+      const counts = () =>
+        Promise.all(
+          [users, orgUnitMembers, roleAssignments, auditEvents].map((table) =>
+            real.db.$count(table, eq(table.organisationId, organisationId)),
+          ),
+        );
+      const before = await counts();
+      // Fail the last write, allowing imports already recorded by other cases.
+      await real.pool.query(
+        "ALTER TABLE audit_events ADD CONSTRAINT fail_import CHECK (action <> 'person.imported') NOT VALID",
+      );
+      try {
+        await retry().expect(500);
+        expect(await counts()).toEqual(before);
+        expect(turnOn).not.toHaveBeenCalled();
+        expect(ensureFor).not.toHaveBeenCalled();
+      } finally {
+        await real.pool.query('ALTER TABLE audit_events DROP CONSTRAINT fail_import');
+      }
+
+      await retry().expect(200);
+      const personId = await expectImported(real.db, organisationId, unit, callers[0].id);
+      expect(turnOn).toHaveBeenCalledExactlyOnceWith({ personId, email: EMAIL, signInId: null });
+      expect(ensureFor).not.toHaveBeenCalled();
+    });
+
+    it('writes the person, team and audit once and asks for setup once', async () => {
+      const { organisationId, unit, callers, turnOn, ensureFor, send } = await prepareImport();
       const answers = await meetAt(real, 'users', [
         send(callers[0], EMAIL.toUpperCase()),
         send(callers[1], EMAIL),

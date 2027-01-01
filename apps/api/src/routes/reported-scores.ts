@@ -48,6 +48,22 @@ function oncePerItem(): (item: KeptResult['item']) => KeptResult['item'] {
   };
 }
 
+/**
+ * Someone who renewed a certificate has a score for each round of a lesson, the newest first. The
+ * newest final one counts, so the one from before stands until the lesson has a new one.
+ */
+function onePerLesson(scores: readonly ReportedScore[]): ReportedScore[] {
+  const chosen = new Map<string | null, ReportedScore>();
+  for (const score of scores) {
+    const key = score.item && score.item.id;
+    const before = chosen.get(key);
+    if (!before || (!before.final && score.final)) {
+      chosen.set(key, score);
+    }
+  }
+  return [...chosen.values()];
+}
+
 type Scored<T> = T & { scores: ReportedScore[] };
 
 async function scoredAtOnce<T extends { enrolmentId: string }>(
@@ -61,7 +77,10 @@ async function scoredAtOnce<T extends { enrolmentId: string }>(
   for (const kept of await listKeptResults(db, organisationId, ids)) {
     scores.get(kept.enrolmentId)?.push(...toScore({ ...kept, item: itemOf(kept.item) }));
   }
-  return items.map((item) => ({ ...item, scores: scores.get(item.enrolmentId) ?? [] }));
+  return items.map((item) => ({
+    ...item,
+    scores: onePerLesson(scores.get(item.enrolmentId) ?? []),
+  }));
 }
 
 // What is kept of a lesson is far larger than its score, and a file holds thousands of people.

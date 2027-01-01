@@ -15,9 +15,8 @@ import {
   sessionOf,
   upload,
 } from '../../scorm/__tests__/player-world.js';
-import { manifest12, SECOND_SCO } from '../../scorm/package/__tests__/packages.js';
+import { FOLDER, manifest12, SECOND_SCO } from '../../scorm/package/__tests__/packages.js';
 
-const FOLDER = `<item identifier="f"><title>Tools</title>${SECOND_SCO}</item>`;
 const zipOf = (second: string, files = 0) =>
   packageZip(
     [

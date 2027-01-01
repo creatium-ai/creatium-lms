@@ -10,6 +10,7 @@ import { notDeleted } from '../not-deleted.js';
 import { A_RUN, allOf, isAfter, oneByOne, type OnFailed } from '../one-by-one.js';
 import { type Page, toPage } from '../paging.js';
 import { timeText } from '../raw.js';
+import { isAt } from '../played.js';
 import { type CourseItemRow } from './values.js';
 
 const { attempts, courseItems, courses } = schema;
@@ -25,7 +26,7 @@ export const canComeBack = sql`${courseItems.removedAt} >= ${keptSince}
     or ${courseItems.contentUrl} is not null)`;
 
 const startedBy = (db: Database | Transaction) =>
-  db.select({ id: attempts.id }).from(attempts).where(eq(attempts.itemId, courseItems.id));
+  db.select({ id: attempts.id }).from(attempts).where(isAt(courseItems.id));
 
 export interface RemovedItemRow extends Pick<CourseItemRow, 'id' | 'title' | 'kind'> {
   /** Someone has opened it: what they did comes back with it. */
