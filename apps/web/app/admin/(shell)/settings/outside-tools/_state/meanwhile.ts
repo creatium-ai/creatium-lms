@@ -49,6 +49,11 @@ const PARTS: readonly Part<ToolValues>[] = [
     say: (values) => inWords(linesOf(values.custom)),
     isSame: (one, other) => sortedCustom(one) === sortedCustom(other),
   },
+  {
+    label: C.ROSTER.label,
+    fields: ['roster'],
+    say: ({ roster }) => C.ROSTER_SAID[roster],
+  },
 ];
 
 /** What the form knew of the tool when it sent the change. */

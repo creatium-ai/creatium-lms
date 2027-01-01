@@ -10,15 +10,16 @@ import {
   type TestTool,
 } from '../../__tests__/lti-tool.js';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
+import { type LtiOptions } from '../context.js';
 
 export interface ToolWorld extends World {
   tool: TestTool;
   admin: Actor;
 }
 
-export async function openToolWorld(): Promise<ToolWorld> {
+export async function openToolWorld(options: Partial<LtiOptions> = {}): Promise<ToolWorld> {
   const tool = await testTool(() => world.server);
-  const world: World = await openWorld({ lti: ltiOptions({ fetch: tool.fetch }) });
+  const world: World = await openWorld({ lti: ltiOptions({ fetch: tool.fetch, ...options }) });
   return { ...world, tool, admin: await world.actor(['it_admin']) };
 }
 
@@ -49,8 +50,8 @@ async function courseOf(
 }
 
 /** An enrolled learner whose browser went to the tool, which has not asked who it is yet. */
-export async function startedLearner(w: ToolWorld): Promise<Started> {
-  const registered = await w.admin.call('post', '/admin/lti/tools', w.tool.registration());
+export async function startedLearner(w: ToolWorld, tool: object = {}): Promise<Started> {
+  const registered = await w.admin.call('post', '/admin/lti/tools', w.tool.registration(tool));
   const { id: toolId, platform } = registered.body as {
     id: string;
     platform: { clientId: string };
@@ -68,8 +69,8 @@ export async function startedLearner(w: ToolWorld): Promise<Started> {
 }
 
 /** The same once the tool knows who came: what its id_token says of them and of the score. */
-export async function launchedLearner(w: ToolWorld) {
-  const started = await startedLearner(w);
+export async function launchedLearner(w: ToolWorld, tool: object = {}) {
+  const started = await startedLearner(w, tool);
   const { nonce, sent } = w.tool.authenticate(started.login);
   const { id_token: idToken } = formOf((await sent).text).fields;
   const claims = await w.tool.verifyIdToken(idToken, started.clientId, nonce);

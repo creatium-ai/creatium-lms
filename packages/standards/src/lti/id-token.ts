@@ -40,6 +40,8 @@ export interface ResourceLinkLaunch {
   documentTarget: 'iframe' | 'window';
   returnUrl?: string;
   grades?: GradeEndpoints;
+  /** Where the tool reads who is in the course. Left out when it may not. */
+  roster?: string;
 }
 
 const DEFAULT_LIFETIME_SECONDS = 300;
@@ -94,6 +96,9 @@ function optionalClaims(launch: ResourceLinkLaunch): JWTPayload {
         lineitems: launch.grades.lineItems,
         lineitem: launch.grades.lineItem,
       },
+    }),
+    ...(launch.roster && {
+      [CLAIMS.roster]: { context_memberships_url: launch.roster, service_versions: ['2.0'] },
     }),
   };
 }

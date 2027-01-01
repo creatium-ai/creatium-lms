@@ -1,4 +1,10 @@
-import { LTI_FIELDS, LtiToolChange, LtiToolInput, type LtiField } from '@open-lms/contracts';
+import {
+  LTI_FIELDS,
+  LtiToolChange,
+  LtiToolInput,
+  type LtiField,
+  type LtiRoster,
+} from '@open-lms/contracts';
 import { fieldsToSend } from '../../../../_form/fields-to-send';
 import { fitsLines, linesOf as customLines, readCustom } from './custom';
 import type { OutsideTool } from './tool';
@@ -19,6 +25,7 @@ export interface ToolValues {
   /** One name=value on each line. */
   custom: string;
   allowedFields: readonly LtiField[];
+  roster: LtiRoster;
 }
 
 /** The fields something can be wrong with, in the order they are on the page. */
@@ -47,6 +54,7 @@ const EMPTY: ToolValues = {
   keyText: '',
   custom: '',
   allowedFields: [],
+  roster: 'off',
 };
 
 const customIsEditable = (tool: OutsideTool | null): boolean => !tool || fitsLines(tool.custom);
@@ -68,6 +76,7 @@ export function valuesOf(tool: OutsideTool | null): ToolValues {
     keyText: '',
     custom: shownCustom(tool),
     allowedFields: tool.allowedFields,
+    roster: tool.roster,
   };
 }
 
@@ -104,10 +113,14 @@ function bodyOf(values: ToolValues) {
     redirectUris: redirects.length > 0 ? redirects : [launch],
     // In one order, so that ticking a box twice is no change.
     allowedFields: LTI_FIELDS.filter((field) => values.allowedFields.includes(field)),
+    roster: values.roster === 'off' ? undefined : values.roster,
     key: keyOf(values),
     ...(custom.ok ? { custom: custom.custom } : {}),
   };
 }
+
+/** What the API is sent for a field that the form leaves out when it is empty. */
+const EMPTIED: Readonly<Record<string, unknown>> = { deepLinkUrl: null, roster: 'off' };
 
 /**
  * Only what this form changed, so nobody else's change is undone, and what the box of the custom
@@ -126,9 +139,7 @@ function changedOf(
   const fields = fieldsToSend(body, bodyOf(valuesOf(tool)), tried.map(bodyOf)).filter(
     (field) => !(field === 'key' && keepsKey(values, tool)),
   );
-  const change = Object.fromEntries(
-    fields.map((field) => [field, field === 'deepLinkUrl' ? (body[field] ?? null) : body[field]]),
-  );
+  const change = Object.fromEntries(fields.map((field) => [field, body[field] ?? EMPTIED[field]]));
   const was = seenOf(tool, fields);
   return was ? { ...change, was } : change;
 }
@@ -139,6 +150,7 @@ export const SEEN_TOOL_FIELDS = [
   'loginUrl',
   'targetLinkUri',
   'deepLinkUrl',
+  'roster',
 ] as const;
 
 /** The API gets the prior value of each guarded field this form sends. */

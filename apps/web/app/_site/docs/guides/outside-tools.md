@@ -38,4 +38,8 @@ To assign a tool on its own, open **Library**, choose **Add to library**, then *
 
 ## What a tool learns about people
 
-Nothing, until you allow it. Set `CONTEXT_INSTALL_MODE=connected`, then tick name, email or role for each tool. A course that opens a coach or a roleplay has **What it may read** on its page. There you choose what it may read about a learner.
+Nothing, until you allow it. Set `CONTEXT_INSTALL_MODE=connected`, then tick name, email or role for each tool.
+
+A tool can also read who is in a course it is used in, when you tick **Read who is in a course**. It gets names, and email addresses only with a second tick.
+
+A course that opens a coach or a roleplay has **What it may read** on its page. There you choose what it may read about a learner.
