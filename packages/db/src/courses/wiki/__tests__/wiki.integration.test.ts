@@ -4,7 +4,13 @@ import { seedCourse, stored, unnamed } from '../../../__tests__/course-seeds.js'
 import { pageDoc, seedPicture } from '../../../__tests__/page-seeds.js';
 import { auditAbout, seedActor } from '../../../__tests__/people.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../../__tests__/test-db.js';
-import { findPage, savePage, sweepPages } from '../../../lesson-pages/index.js';
+import {
+  findPage,
+  findPageVersion,
+  pageVersions,
+  savePage,
+  sweepPages,
+} from '../../../lesson-pages/index.js';
 import { courseWikis, enrolments, lessonPages, organisations } from '../../../schema.js';
 import { deleteCourse } from '../../delete.js';
 import { deleteCourseForGood } from '../../delete-for-good.js';
@@ -58,6 +64,38 @@ describe('writing it together', () => {
     // Once they saw it, theirs can go over it.
     expect(await w.write(pageId, 2, 'Refunds take 14 days', w.second)).toBe('saved');
     expect((await w.readBy(w.userId))?.doc).toEqual(pageDoc('Refunds take 14 days'));
+  });
+});
+
+describe('its earlier versions', () => {
+  it('come back as a new revision, and the ones in between stay', async () => {
+    const w = await wikiWorld(t.db);
+    const { pageId: id } = await w.start();
+    // Two people in turn, so each save is a version of its own.
+    await w.write(id, 1, 'One');
+    await w.write(id, 2, 'Two', w.second);
+    await w.write(id, 3, 'Three');
+    const org = w.organisationId;
+    const before = (await pageVersions(t.db, org, id)) ?? [];
+    const wordsOf = (version: string) => findPageVersion(t.db, org, id, version);
+    const first = before[1].id;
+    expect(await wordsOf(first)).toEqual(pageDoc('One'));
+
+    const restoreAt = (revision: number) =>
+      savePage(
+        t.db,
+        org,
+        { id, revision },
+        { versionId: first, read: (doc) => ({ doc, pictureIds: [] }) },
+        w.second.id,
+      );
+    expect((await restoreAt(3)).status).toBe('changed');
+    expect(await restoreAt(4)).toEqual({ status: 'saved', page: { id, revision: 5 } });
+    expect((await w.readBy(w.userId))?.doc).toEqual(pageDoc('One'));
+
+    const after = (await pageVersions(t.db, org, id)) ?? [];
+    expect(after.slice(1)).toEqual(before);
+    expect(await wordsOf(after[0].id)).toEqual(pageDoc('Three'));
   });
 });
 

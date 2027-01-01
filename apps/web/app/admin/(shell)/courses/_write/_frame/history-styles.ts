@@ -63,6 +63,27 @@ export const List = styled(Outline)(({ theme }) => ({
   },
 }));
 
+/** It keeps its size while the page is zoomed. */
+export const Choice = styled('div')({
+  zoom: 'calc(1 / var(--sheet-zoom))',
+  display: 'flex',
+  justifyContent: 'flex-end',
+  paddingBlockEnd: t.space.xxs,
+});
+
+/** What one of two versions has. The line differs, so the color does not tell it alone. */
+export const Only = styled('div')(({ theme }) => ({
+  marginBlock: t.space.sm,
+  paddingInlineStart: t.space.sm,
+  borderInlineStart: `4px solid ${theme.maker.border.focused}`,
+  '&[data-from="version"]': { borderInlineStartStyle: 'dotted' },
+  '& > strong': {
+    ...theme.typography.label,
+    display: 'block',
+    color: theme.maker.text.secondary,
+  },
+}));
+
 export const Preview = styled(Sheet)({
   cursor: 'auto',
   overflowWrap: 'anywhere',
