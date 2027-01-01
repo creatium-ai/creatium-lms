@@ -316,6 +316,52 @@ describe('the colors', () => {
   const putLook = (principal: Principal, body: object) =>
     as(principal).put('/admin/brand/look').send(body);
 
+  it('refuses the whole pair when another admin changes a color after the last read', async () => {
+    const id = await seedOrganisation(t.db);
+    const first = await seedPrincipal(t, id, 'admin');
+    const second = await seedPrincipal(t, id, 'admin');
+    const viewer = await seedPrincipal(t, id);
+    await putLook(first, LOOK).expect(200);
+    const seen = await brandOf(first);
+    const query = { seenMainColor: seen.look?.mainColor, seenAccentColor: seen.look?.accentColor };
+    const newer = { accentColor: '#123456' };
+    await putLook(second, newer).expect(200);
+    const recorded = await brandChanges(id);
+    const refused = await putLook(first, { mainColor: '#111111', accentColor: '#222222' })
+      .query(query)
+      .expect(409);
+    expect(refused.body.error.code).toBe('conflict');
+    expect((await brandOf(viewer)).look).toEqual({ ...LOOK, ...newer });
+    await putLook(first, newer).query(query).expect(200);
+    expect(await brandChanges(id)).toEqual(recorded);
+
+    const changed = { mainColor: '#111111' };
+    await putLook(first, changed).query(query).expect(200);
+    expect((await brandOf(viewer)).look).toEqual({ ...changed, ...newer });
+    expect(await brandChanges(id)).toEqual([
+      ...recorded,
+      { action: 'brand.look_changed', actorId: first.id, details: {} },
+    ]);
+  });
+
+  it('accepts only one of two competing first saves from the default color', async () => {
+    const id = await seedOrganisation(t.db);
+    const first = await seedPrincipal(t, id, 'admin');
+    const second = await seedPrincipal(t, id, 'admin');
+    await putLook(first, LOOK).query({ seenMainColor: 'red' }).expect(400);
+    await putLook(first, LOOK).query({ seenMainColor: '#333333' }).expect(409);
+    expect((await brandOf(first)).look).toBeNull();
+    const query = { seenMainColor: '#10515a' };
+    const results = await Promise.all([
+      putLook(first, { mainColor: '#111111' }).query(query),
+      putLook(second, { mainColor: '#222222' }).query(query),
+    ]);
+    expect(results.map(({ status }) => status).sort()).toEqual([200, 409]);
+    const winner = results.find(({ status }) => status === 200);
+    expect((await brandOf(first)).look).toEqual(winner?.body.look);
+    expect(await brandChanges(id)).toHaveLength(1);
+  });
+
   it('records the first look even at defaults, then only colors that change', async () => {
     const id = await seedOrganisation(t.db);
     const editor = await seedPrincipal(t, id, 'admin');

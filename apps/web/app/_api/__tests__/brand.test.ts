@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it, vi } from 'vitest';
-import { removePicture, savePicture } from '../brand';
+import { removePicture, saveLook, savePicture } from '../brand';
 
 const version = '7d3f8f0e-5a55-4a1e-9f0c-1f1f8a4f0b11';
 const picture = { contentType: 'image/png', data: 'AA==' } as const;
@@ -23,6 +23,26 @@ it('keeps the original session argument and reads answers from before tab icons'
   expect(send.mock.calls.map(([url, options]) => [url, options?.method])).toEqual([
     [baseUrl + '/admin/brand/logo', 'PUT'],
     [baseUrl + '/admin/brand/logo', 'DELETE'],
+  ]);
+});
+
+it('conditions only the colors being saved without changing the request body', async () => {
+  const send = vi.fn<typeof fetch>().mockImplementation(async () => Response.json(brand));
+  const session = { token: 'test', baseUrl, fetch: send };
+  const seen = { mainColor: '#123456', accentColor: '#ABCDEF' };
+  const main = { mainColor: '#111111' };
+  const accent = { accentColor: '#222222' };
+  const both = { ...main, ...accent };
+  await saveLook(main, session);
+  await saveLook(main, session, seen);
+  await saveLook(accent, session, seen);
+  await saveLook(both, session, seen);
+  const path = baseUrl + '/admin/brand/look';
+  expect(send.mock.calls.map(([url, init]) => [url, init?.method, init?.body])).toEqual([
+    [path, 'PUT', JSON.stringify(main)],
+    [path + '?seenMainColor=%23123456', 'PUT', JSON.stringify(main)],
+    [path + '?seenAccentColor=%23ABCDEF', 'PUT', JSON.stringify(accent)],
+    [path + '?seenMainColor=%23123456&seenAccentColor=%23ABCDEF', 'PUT', JSON.stringify(both)],
   ]);
 });
 

@@ -170,13 +170,60 @@ describe('changing the brand', () => {
       vi.mocked(saveLook).mockResolvedValue({ ok: true, data: { ...NONE, look } });
       const result = await changeLook({ mainColor: LOOK.mainColor }, undefined, [SEEN]);
       expect(result).toMatchObject({ kind: 'done', brand: { look } });
-      expect(saveLook).toHaveBeenCalledExactlyOnceWith({ mainColor: LOOK.mainColor });
+      expect(saveLook).toHaveBeenCalledExactlyOnceWith({ mainColor: LOOK.mainColor }, undefined, {
+        ...SEEN,
+        accentColor: '#111111',
+      });
+    });
+
+    it('stops on a conflict after the read without trying to send both colors', async () => {
+      reads({ look: SEEN });
+      vi.mocked(saveLook).mockResolvedValue({ ok: false, kind: 'conflict' });
+      const accent = { accentColor: LOOK.accentColor };
+      expect(await changeLook(accent, SEEN.mainColor, [SEEN])).toEqual({ kind: 'brand_changed' });
+      expect(saveLook).toHaveBeenCalledExactlyOnceWith(accent, undefined, SEEN);
+      expect(revalidatePath).not.toHaveBeenCalled();
+    });
+
+    it('checks the edited color again before retrying a pair on an older API', async () => {
+      reads({ look: { ...SEEN, mainColor: '#AABBCC' } });
+      vi.mocked(readBrandToEdit).mockResolvedValueOnce({ ok: true, data: { ...NONE, look: SEEN } });
+      vi.mocked(saveLook).mockResolvedValue(INVALID);
+      const main = { mainColor: LOOK.mainColor };
+      expect(await changeLook(main, SEEN.accentColor, [SEEN])).toEqual({ kind: 'brand_changed' });
+      expect(saveLook).toHaveBeenCalledTimes(1);
+    });
+
+    it('accepts the requested color already saved before the older API retry', async () => {
+      reads({ look: LOOK });
+      vi.mocked(readBrandToEdit).mockResolvedValueOnce({ ok: true, data: { ...NONE, look: SEEN } });
+      vi.mocked(saveLook).mockResolvedValue(INVALID);
+      const accent = { accentColor: LOOK.accentColor };
+      expect(await changeLook(accent, SEEN.mainColor, [SEEN])).toEqual({
+        kind: 'done',
+        brand: { ...NONE, look: LOOK },
+      });
+      expect(saveLook).toHaveBeenCalledExactlyOnceWith(accent, undefined, SEEN);
+    });
+
+    it('guards both colors on the older API fallback and stops on a conflict', async () => {
+      reads({ look: SEEN });
+      vi.mocked(saveLook)
+        .mockResolvedValueOnce(INVALID)
+        .mockResolvedValueOnce({ ok: false, kind: 'conflict' });
+      const main = { mainColor: LOOK.mainColor };
+      expect(await changeLook(main, SEEN.accentColor, [SEEN])).toEqual({ kind: 'brand_changed' });
+      expect(vi.mocked(saveLook).mock.calls).toEqual([
+        [main, undefined, SEEN],
+        [{ ...SEEN, ...main }, undefined, SEEN],
+      ]);
     });
 
     it('takes the standard colors for a company that has none', async () => {
       reads({});
       vi.mocked(saveLook).mockResolvedValue({ ok: true, data: { ...NONE, look: LOOK } });
       expect(await changeLook(LOOK, undefined, [STANDARD_LOOK])).toMatchObject({ kind: 'done' });
+      expect(saveLook).toHaveBeenCalledExactlyOnceWith(LOOK, undefined, STANDARD_LOOK);
     });
 
     it('never saves over the color or theme of someone else', async () => {
@@ -194,6 +241,7 @@ describe('changing the brand', () => {
       vi.mocked(saveTheme).mockResolvedValue({ ok: true, data: { ...NONE, theme: 'paper' } });
       const sent = { mainColor: '#111111' };
       expect(await changeLook(LOOK, undefined, [SEEN, sent])).toMatchObject({ kind: 'done' });
+      expect(saveLook).toHaveBeenCalledExactlyOnceWith(LOOK, undefined, { ...SEEN, ...sent });
       expect(await changeTheme('paper', ['atlas', 'studio'])).toMatchObject({ kind: 'done' });
     });
 

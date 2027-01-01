@@ -2,6 +2,7 @@ import {
   Brand,
   BRAND_PICTURE_KINDS,
   BRAND_PICTURES,
+  BrandColor,
   BrandLookChange,
   BrandPicture,
   DesktopChoice,
@@ -30,6 +31,10 @@ import { registerBrandFontRoutes } from './brand-fonts.js';
 import { checkIcon, pictureOf, pictureUpload } from './picture.js';
 
 const CHANGE: Permission = 'org.manage';
+const LookQuery = z.strictObject({
+  seenMainColor: BrandColor.optional(),
+  seenAccentColor: BrandColor.optional(),
+});
 const IconQuery = z.strictObject({
   version: z
     .union([z.uuid(), z.literal('none')])
@@ -171,15 +176,22 @@ export function registerBrandRoutes(api: Api, db: () => Database): void {
   // Older servers ignore the version on the original route.
   registerPictureRoutes(api, db, 'icon', '/admin/brand/v2/icon');
 
-  /** Sets the theme, colors and font. */
+  /** Changes only the supplied colors, optionally checking what the editor saw. */
   api.route({
     method: 'put',
     path: '/admin/brand/look',
     access: CHANGE,
+    query: LookQuery,
     body: BrandLookChange,
     response: Brand,
-    handler: async ({ principal, requestId, body, log }) => {
-      await saveBrandLook(db(), actorOf(principal, requestId), body);
+    handler: async ({ principal, requestId, body, query, log }) => {
+      const saved = await saveBrandLook(db(), actorOf(principal, requestId), body, {
+        mainColor: query.seenMainColor,
+        accentColor: query.seenAccentColor,
+      });
+      if (!saved) {
+        throw new ApiError('conflict', 'The colors changed. Reload the page before trying again.');
+      }
       log({ level: 'info', msg: 'brand look saved' });
       return brandOf(db(), principal.organisationId);
     },
