@@ -29,7 +29,7 @@ test('pictures of giving several courses', async ({ page, signInAs }) => {
 
   await bar.getByRole('button', { name: 'Give courses' }).click();
   const dialog = new GiveCoursesDialog(page);
-  await dialog.choose('A hard renewal call', 'Joining the team');
+  await dialog.choose('A hard renewal call', 'Handling price objections');
   await expect(dialog.self).toContainText('2 of 20 chosen');
   await takePicture(page, 'several-courses-2-courses-chosen');
 

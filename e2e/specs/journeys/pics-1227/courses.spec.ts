@@ -1,4 +1,5 @@
 import { expect, test } from '../../../fixtures/learner';
+import { controlCourses } from '../../../helpers/courses-api';
 import { noMockApi } from '../../../helpers/mock-api';
 import { CLASS, COURSES, CROWD } from '../../../mock-api/courses-data';
 import { DIVIDED as D } from '../../../mock-api/modules-data';
@@ -15,9 +16,9 @@ const FILM = 'Watch how it is done';
 
 test.skip(noMockApi, 'signs in through the mock API');
 
-test('pictures of giving a whole category', async ({ page, signInAs }) => {
+test('pictures of giving a whole category', async ({ page, signInAs, request }) => {
   const courses = new CoursesPage(page);
-  await signInAs('admin');
+  await controlCourses(request, await signInAs('admin'), { op: 'file' });
   await courses.open('/admin/courses/categories?category=Sales');
   await courses.chooseAudience('Book club');
   await expect(courses.dialog.getByText(/^\d+ courses? for \d+ (person|people)\.$/)).toBeVisible();
@@ -95,7 +96,7 @@ test('pictures of the skills a course supports', async ({ page, signInAs }) => {
   await courses.openCourse(COURSES.crowded);
   await courses.openTab('Details');
   const card = page.getByRole('group', { name: 'Skills', exact: true });
-  await card.getByRole('combobox', { name: 'Skills it supports' }).click();
+  await card.getByRole('button', { name: /^Skills it supports/ }).click();
   await page.getByRole('option', { name: 'Negotiation' }).click();
   await card.getByRole('button', { name: 'Save changes' }).click();
   await expect(card.getByText('Skills saved.')).toBeVisible();

@@ -52,6 +52,8 @@ for (const { look, theme } of LOOKS) {
       await field(page).fill(FIRST);
       await saved(page);
       await page.getByRole('button', { name: 'New note' }).click();
+      // The field of the first note gives way to an empty one.
+      await expect(field(page)).toHaveValue('');
       await field(page).fill(SECOND);
       await saved(page);
       await expect(page.getByText(FIRST)).toBeVisible();
