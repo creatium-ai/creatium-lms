@@ -14,6 +14,7 @@ import {
   type EntryAnswers,
   type ShownAnswer,
 } from '@open-lms/contracts';
+import { courseNow } from './admin-courses.ts';
 import { failure, type Answer } from './answers.ts';
 import { withItems, type MockEnrolment } from './courses.ts';
 import {
@@ -222,6 +223,10 @@ async function answerCourse(req: IncomingMessage, url: URL): Promise<Answer> {
     return failure('not_found');
   }
   if (approves) {
+    // A draft lets nothing in, as nobody would see it.
+    if (!courseNow(caller.token, courseId)?.published) {
+      return failure('course_not_published');
+    }
     return approve(entry, await readJson(req));
   }
   entries.splice(entries.indexOf(entry), 1);

@@ -55,7 +55,9 @@ test('the list and its form fit every size', async ({ page, signInAs, isMobile }
   test.setTimeout(240_000);
   await signInAs('author');
   await page.goto(QUESTIONS);
-  await atEverySize(page, () => expect(page.getByRole('listitem').first()).toBeVisible());
+  // The menu around the page has rows of its own.
+  const rows = page.getByRole('region', { name: 'Questions' }).getByRole('listitem');
+  await atEverySize(page, () => expect(rows.first()).toBeVisible());
   await page.getByRole('button', { name: 'New question' }).click();
   await atEverySize(page, () =>
     expect(page.getByRole('dialog', { name: 'New question' })).toBeVisible(),

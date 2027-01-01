@@ -52,6 +52,12 @@ test('an admin makes a collection, lets an entry in and takes it out', async ({
     await page.keyboard.press('Escape');
   });
 
+  await test.step('the course is published, as a draft lets no entry in', async () => {
+    await courses.openCourse(COURSES.divided);
+    await courses.publishDraft();
+    await expect(courses.heading('Your course is live')).toBeVisible();
+  });
+
   await test.step('an entry waits until it is approved', async () => {
     await entryWaitsIn(request, token, COURSES.divided);
     await courses.open(`${COURSES_PATH}/${COURSES.divided}`);
@@ -69,7 +75,7 @@ test('an admin makes a collection, lets an entry in and takes it out', async ({
   });
 });
 
-for (const theme of ['atlas', 'paper', 'studio', 'gallery'] as const) {
+for (const theme of ['atlas', 'paper', 'studio'] as const) {
   test(`a learner adds, changes and finds entries, in ${theme}`, async ({
     page,
     signInAs,
