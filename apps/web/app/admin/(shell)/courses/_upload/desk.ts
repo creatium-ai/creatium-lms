@@ -101,7 +101,9 @@ export class UploadDesk extends Store<DeskState> {
       return;
     }
     if (!started.ok) {
-      this.#refuse(this.#why(started), started.canRetry);
+      const noOpenUpload = started.code === 'conflict' && !started.canRetry && open.length === 0;
+      const conflict = this.tools.words?.startConflict ?? C.startConflict;
+      this.#refuse(noOpenUpload ? conflict : this.#why(started), started.canRetry);
       return;
     }
     const { uploadId } = started.data;
