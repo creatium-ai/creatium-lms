@@ -69,7 +69,7 @@ for (const theme of ['atlas', 'paper', 'studio'] as const) {
 
     await change(request, token, { action: 'review-hand-in', itemId: lesson });
     await learner.open(LESSON);
-    await expect(learner.main.getByText('Accepted', { exact: true })).toBeVisible();
+    await expect(learner.main.getByRole('heading', { name: /^Accepted/ })).toBeVisible();
     await expect(learner.main.getByRole('textbox')).toHaveCount(0);
   });
 }

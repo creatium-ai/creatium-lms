@@ -135,7 +135,9 @@ describe('an assignment for a learner', () => {
     vi.mocked(readHandIns).mockResolvedValue(ok({ items, canHandIn: true }));
     await show();
     expect(await screen.findByText('Changes asked')).toBeTruthy();
-    expect(screen.getByText('Say how it ends.')).toBeTruthy();
+    const said = screen.getByText('Say how it ends.');
+    const field = screen.getByLabelText(C.text);
+    expect(said.compareDocumentPosition(field)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(screen.getByText('Score: 40 of 100')).toBeTruthy();
     expect(screen.getByRole('button', { name: C.sendAgain })).toBeTruthy();
   });
