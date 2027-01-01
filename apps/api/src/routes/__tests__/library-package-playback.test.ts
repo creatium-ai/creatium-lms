@@ -385,6 +385,61 @@ it('replaces one shared SCORM lesson only for new attempts on that course', asyn
   }
 });
 
+async function replaceWithReading(courseId: string) {
+  const path = `/courses/${courseId}/modules`;
+  const { revision, modules } = CourseModules.parse((await world.author.call('get', path)).body);
+  const [{ id, title }] = modules;
+  const reading = {
+    title: 'Follow-up reading',
+    content: { kind: 'link', url: 'https://example.test/reading', completionRule: 'on_confirm' },
+  };
+  const saved = await world.author.call('put', path, {
+    revision,
+    wasPublished: true,
+    modules: [{ id, title, items: [reading] }],
+  });
+  expect(saved.status).toBe(200);
+  expect(CourseModules.parse(saved.body).modules[0].items).toMatchObject([
+    { title: reading.title },
+  ]);
+}
+
+it.each(['scorm', 'cmi5'] as const)(
+  'resumes the same %s attempt after a shared lesson is removed from another live course',
+  async (kind) => {
+    const source = await uploadShared(kind);
+    const changed = await copyForCourse(source);
+    const retained = await copyForCourse(source);
+    const learner = await world.actor();
+    const left = await playing(kind, changed, learner);
+    const right = await playing(kind, retained, learner);
+    expect((await left.finish()).status).toBe(200);
+    const completed = await left.result(1);
+    const pending = await right.result(0);
+    expect(pending.id).not.toBe(completed.id);
+
+    await replaceWithReading(changed.courseId);
+    const items = schema.courseItems;
+    const link = (id: string) =>
+      world.db
+        .select({ removedAt: items.removedAt, libraryItemId: items.libraryItemId })
+        .from(items)
+        .where(eq(items.id, id));
+    expect(await link(changed.itemId)).toMatchObject([{ removedAt: expect.any(Date) }]);
+    expect(await link(retained.itemId)).toEqual([{ removedAt: null, libraryItemId: source }]);
+    expect(await right.result(0)).toEqual(pending);
+    const resumed = await beginEnrolled(kind, retained, learner);
+    expect((await resumed.file()).status).toBe(200);
+    expect((await resumed.finish()).status).toBe(200);
+    expect(await right.result(1)).toMatchObject({
+      id: pending.id,
+      enrolmentId: pending.enrolmentId,
+      completedAt: expect.any(Date),
+    });
+    expect(await stored.attempt(world.db, completed.id)).toMatchObject(completed);
+  },
+);
+
 async function mixedSharedCourse(scormId: string, cmi5Id: string, publish = true) {
   const { courseId, itemId: scormItem } = await copyForCourse(scormId);
   const path = '/courses/' + courseId + '/modules';
