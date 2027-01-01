@@ -16,6 +16,7 @@ import {
   packageZip,
   type PlayerWorld,
 } from '../../scorm/__tests__/player-world.js';
+import { FOLDER, manifest12 } from '../../scorm/package/__tests__/packages.js';
 import { libraryPackagesOn } from '../library-packages.js';
 
 const ZIPS = { scorm: packageZip, cmi5: cmi5Zip };
@@ -31,10 +32,10 @@ async function open(libraryPackages?: boolean): Promise<PlayerWorld> {
   return opened;
 }
 
-const uploadTo = ({ author }: PlayerWorld, kind: Kind) =>
+const uploadTo = ({ author }: PlayerWorld, kind: Kind, zip = ZIPS[kind]()) =>
   author.upload(
     `/library-items/packages/${kind}?key=${crypto.randomUUID()}`,
-    ZIPS[kind](),
+    zip,
     undefined,
     'post',
   );
@@ -44,7 +45,7 @@ async function attach(w: PlayerWorld, libraryItemId: string) {
   const { id } = await seedModule(w.db, { courseId, organisationId: w.org });
   const path = `/courses/${courseId}/modules/${id}/library-package`;
   const body = { libraryItemId, revision: 0, wasPublished: false };
-  return { courseId, answer: await w.author.call('post', path, body) };
+  return { courseId, moduleId: id, answer: await w.author.call('post', path, body) };
 }
 
 async function openLesson(w: PlayerWorld, courseId: string, itemId: string) {
@@ -84,6 +85,31 @@ it('takes no package for the library until the server turns it on', async () => 
 it('does not offer it on a server that cannot play packages', async () => {
   world = await openWorld({ libraryPackages: true });
   expect(await statusOf(world)).toEqual({ configured: false, library: false });
+});
+
+it('keeps a library SCORM folder and loose lesson together in the selected module', async () => {
+  const on = await open(true);
+  const zip = packageZip(
+    [{ name: 'two.html', data: 'Lesson two' }],
+    manifest12('index.html', FOLDER),
+  );
+  const uploaded = await uploadTo(on, 'scorm', zip);
+  expect(uploaded.status).toBe(201);
+  const { id } = UploadedLibraryPackage.parse(uploaded.body);
+  const { courseId, moduleId, answer } = await attach(on, id);
+  expect(answer.status).toBe(200);
+
+  const saved = await on.author.call('get', `/courses/${courseId}/modules`);
+  expect(saved.status).toBe(200);
+  expect(CourseModules.parse(saved.body).modules).toMatchObject([
+    {
+      id: moduleId,
+      items: [
+        { title: 'Fire safety basics', content: { kind: 'scorm' } },
+        { title: 'Two', content: { kind: 'scorm' } },
+      ],
+    },
+  ]);
 });
 
 it.each(KINDS)('uploads one %s package, adds it to two courses and opens both', async (kind) => {
