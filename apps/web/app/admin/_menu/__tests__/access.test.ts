@@ -28,6 +28,7 @@ const ALL = [
   'people-fields',
   'policies',
   'email',
+  'course-files',
   'jobs',
   'notifications',
   'audit',

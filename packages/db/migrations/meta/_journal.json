@@ -988,6 +988,13 @@
       "when": 1798791557442,
       "tag": "0142_collection",
       "breakpoints": true
+    },
+    {
+      "idx": 143,
+      "version": "7",
+      "when": 1798791617442,
+      "tag": "0143_course_backups",
+      "breakpoints": true
     }
   ]
 }

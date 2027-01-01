@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { readAiCoachToEdit } from '../../../../../_api/ai-coach';
 import { fetchAiProviders } from '../../../../../_api/ai-provider';
 import { fetchPolicies } from '../../../../../_api/company-policies';
+import { fetchBackupSettings } from '../../../../../_api/course-backups';
 import { fetchConnectorApps } from '../../../../../_api/connector-apps';
 import { fetchCreatium } from '../../../../../_api/creatium';
 import { fetchMeetingServer } from '../../../../../_api/meeting-server';
@@ -15,6 +16,7 @@ import { rowStatesOf } from '../states';
 vi.mock('../../../../../_api/ai-coach', () => ({ readAiCoachToEdit: vi.fn() }));
 vi.mock('../../../../../_api/ai-provider', () => ({ fetchAiProviders: vi.fn() }));
 vi.mock('../../../../../_api/company-policies', () => ({ fetchPolicies: vi.fn() }));
+vi.mock('../../../../../_api/course-backups', () => ({ fetchBackupSettings: vi.fn() }));
 vi.mock('../../../../../_api/connector-apps', () => ({ fetchConnectorApps: vi.fn() }));
 vi.mock('../../../../../_api/creatium', () => ({ fetchCreatium: vi.fn() }));
 vi.mock('../../../../../_api/meeting-server', () => ({ fetchMeetingServer: vi.fn() }));
@@ -27,6 +29,7 @@ const READERS: Record<string, unknown> = {
   general: fetchSetup,
   policies: fetchPolicies,
   email: loadMailSettings,
+  'course-files': fetchBackupSettings,
   ai: fetchAiProviders,
   'ai-coach': readAiCoachToEdit,
   creatium: fetchCreatium,
@@ -58,6 +61,9 @@ describe('how a settings page stands', () => {
       { source: 'saved', settings: { fromAddress: SENDER, passwordLost: true } },
       'Needs its password again',
     ],
+    ['course-files', { every: null }, 'Off'],
+    ['course-files', { every: 'weekly' }, 'Weekly'],
+    ['course-files', { every: 'monthly' }, 'Monthly'],
     ['ai', { status: 'ready', inUse: 'openai' }, 'OpenAI'],
     ['ai', { status: 'ready', inUse: null }, 'Not set up'],
     ['ai', { status: 'no_secrets_key', inUse: null }, 'Not set up'],

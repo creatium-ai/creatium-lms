@@ -61,6 +61,7 @@ describe('the Settings address', () => {
         ['Name', '/admin/settings/general'],
         ['Policies', '/admin/settings/policies'],
         [email, '/admin/settings/email'],
+        ['Course backups', '/admin/settings/course-files'],
         [jobs, '/admin/settings/jobs'],
         ['Notifications', '/admin/settings/notifications'],
         ['Audit log', '/admin/settings/audit-log'],

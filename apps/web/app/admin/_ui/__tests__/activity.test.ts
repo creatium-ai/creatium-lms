@@ -255,6 +255,8 @@ describe('an audit record as a sentence', () => {
     ['course.term_added', 'Asha Rao added a glossary term to Safety basics'],
     ['course.term_declined', 'Asha Rao declined a suggested glossary term in Safety basics'],
     ['course.exported', 'Asha Rao exported Safety basics'],
+    ['course.backup_downloaded', 'Asha Rao downloaded an automatic file of Safety basics'],
+    ['course.backup_deleted', 'Asha Rao deleted an automatic file of Safety basics'],
     ['course.learners_exported', 'Asha Rao exported the learners of Safety basics'],
     ['course.group_added', 'Asha Rao added a group to Safety basics'],
     ['course.group_set_changed', 'Asha Rao changed a set of groups of Safety basics'],

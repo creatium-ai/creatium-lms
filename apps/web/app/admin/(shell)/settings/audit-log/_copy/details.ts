@@ -142,6 +142,8 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   pathIds: (paths) => `Taken out of learning paths: ${paths.join(', ')}`,
   ...CATEGORY_DETAILS,
   ...EMAIL_DETAILS,
+  courseFiles: ([every]) => `Automatic course files: ${every}`,
+  filesKept: ([kept]) => `Files kept of each course: ${kept}`,
   ...POLICY_DETAILS,
   asked: ([asked]) => (asked === 'new_course' ? 'Made for a new course' : 'Asked for by hand'),
   pictures: ([pictures]) => `Pictures for new courses: ${pictures}`,

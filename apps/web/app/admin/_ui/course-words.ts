@@ -20,6 +20,8 @@ export const COURSE_DID: Readonly<Record<string, string>> = {
   'course.session_date_changed': 'changed a classroom date of',
   'course.session_date_canceled': 'canceled a classroom date of',
   'course.exported': 'exported',
+  'course.backup_downloaded': 'downloaded an automatic file of',
+  'course.backup_deleted': 'deleted an automatic file of',
   'course.learners_exported': 'exported the learners of',
   'course.group_added': 'added a group to',
   'course.group_changed': 'changed a group of',

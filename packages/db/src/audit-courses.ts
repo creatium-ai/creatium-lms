@@ -1,4 +1,5 @@
 import * as news from './audit-course-announcements.js';
+import * as backups from './audit-course-backups.js';
 import * as glossary from './audit-course-glossary.js';
 import {
   COMPLETION_DETAILS,
@@ -114,6 +115,7 @@ export interface CourseAudit
     news.AnnouncementAudit,
     glossary.TermAudit,
     groups.CourseGroupsAudit,
+    backups.CourseBackupsAudit,
     SessionAudit {
   'course.created': CourseCreated;
   'course.updated': CourseChange;
@@ -127,6 +129,8 @@ export interface CourseAudit
   'course.modules_changed': ModulesChanged;
   'course.item_restored': ItemRestored;
   'course.exported': FileCounts;
+  /** Someone took one of the files that the LMS makes by itself. */
+  'course.backup_downloaded': Record<string, never>;
   'course.learners_exported': LearnersExported;
   'course.category_renamed': CategoryRenamed;
   'course.survey_changed': SurveyChange;
@@ -147,6 +151,7 @@ export interface CourseAudit
 }
 
 export const COURSE_DETAILS = {
+  ...backups.COURSE_BACKUPS_DETAILS,
   ...SESSION_DETAILS,
   ...news.ANNOUNCEMENT_DETAILS,
   ...groups.COURSE_GROUP_DETAILS,
@@ -163,6 +168,7 @@ export const COURSE_DETAILS = {
   'course.modules_changed': modulesChanged,
   'course.item_restored': itemRestored,
   'course.exported': fileCounts,
+  'course.backup_downloaded': none,
   'course.learners_exported': learnersExported,
   'course.category_renamed': categoryRenamed,
   'course.survey_changed': surveyChange,
@@ -185,6 +191,7 @@ export const COURSE_DETAILS = {
 };
 
 export const COURSE_TARGETS = {
+  ...backups.COURSE_BACKUPS_TARGETS,
   ...SESSION_TARGETS,
   ...news.ANNOUNCEMENT_TARGETS,
   ...groups.COURSE_GROUP_TARGETS,
@@ -201,6 +208,7 @@ export const COURSE_TARGETS = {
   'course.modules_changed': 'course',
   'course.item_restored': 'course',
   'course.exported': 'course',
+  'course.backup_downloaded': 'course',
   'course.learners_exported': 'course',
   'course.category_renamed': 'organisation',
   'course.survey_changed': 'course',

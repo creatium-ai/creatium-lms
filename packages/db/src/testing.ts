@@ -24,6 +24,7 @@ export {
   VIDEO_ITEM,
   removalOf,
 } from './__tests__/module-seeds.js';
+export { aCourseBackup, seedCourseBackup } from './__tests__/course-backup-seeds.js';
 export { seedEveryTable } from './__tests__/every-table-seeds.js';
 export { DAYS_AGO, FILE_ITEM, seedLessonFile } from './__tests__/file-seeds.js';
 export { seedPersonData, type SeededPersonData } from './__tests__/person-data-seeds.js';

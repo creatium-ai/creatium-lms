@@ -1,4 +1,4 @@
-import { type MovedFileName } from '@open-lms/db';
+import { COURSE_BACKUP_PLACE, type MovedFileName } from '@open-lms/db';
 import { type MediaStore } from '../storage/media-store.js';
 
 /** Where a company keeps each kind of file. */
@@ -18,7 +18,7 @@ export async function clearFiles(
   organisationId: string,
   mayGoOn?: () => Promise<void>,
 ): Promise<void> {
-  for (const kind of Object.values(PLACES)) {
+  for (const kind of [...Object.values(PLACES), COURSE_BACKUP_PLACE]) {
     await store.deletePrefix(`${kind}/${organisationId}/`, mayGoOn);
   }
 }

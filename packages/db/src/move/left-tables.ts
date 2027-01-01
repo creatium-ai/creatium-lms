@@ -23,6 +23,9 @@ export const LEFT_TABLES: readonly LeftTable[] = [
   // So nobody is told of all their courses again when a company moves in.
   { table: schema.courseEmailSettings, is: 'stays', why: 'the new server may have no email' },
   { table: schema.dueReminderSettings, is: 'stays', why: 'the new server may have no email' },
+  { table: schema.courseBackupSettings, is: 'stays', why: 'the new server may have no storage' },
+  { table: schema.courseBackups, is: 'stays', why: 'names copies in the old storage' },
+  { table: schema.courseBackupChecks, is: 'stays', why: 'says when this server made a copy' },
   { table: schema.mailQueue, is: 'stays', why: 'is sent, or was, by this server' },
   { table: schema.mailQueueTurn, is: 'stays', why: 'whose turn it is on this server' },
   { table: schema.mailQueueLook, is: 'stays', why: 'when this server last sent emails' },

@@ -7,6 +7,7 @@ import * as schema from '../schema.js';
 import { createScimToken } from '../scim-tokens.js';
 import { seedCompanyPolicy } from './company-policy-seeds.js';
 import { launchCmi5, seedCmi5Package } from './cmi5-seeds.js';
+import { seedCourseBackup } from './course-backup-seeds.js';
 import { LINK_CONTENT, seedEnrolment } from './course-seeds.js';
 import { FILE_ITEM, seedLessonFile } from './file-seeds.js';
 import { seedEveryLtiTable } from './lti-seeds.js';
@@ -417,6 +418,13 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   });
   await seedInbox(db, org, lead, course.id);
   await db.insert(schema.courseEmailSettings).values({ organisationId: org });
+  await db
+    .insert(schema.courseBackupSettings)
+    .values({ organisationId: org, every: 'weekly', keep: 3 });
+  await seedCourseBackup(db, { organisationId: org, courseId: course.id });
+  await db
+    .insert(schema.courseBackupChecks)
+    .values({ organisationId: org, courseId: course.id, outcome: 'made' });
   await db
     .insert(schema.dueReminderSettings)
     .values({ organisationId: org, enabled: true, daysBefore: [7, 1], daysAfter: [1, 7] });

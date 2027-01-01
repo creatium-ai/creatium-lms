@@ -3,6 +3,7 @@ import { AI_PROVIDER_NAMES } from '@open-lms/contracts';
 import { readAiCoachToEdit } from '../../../../_api/ai-coach';
 import { fetchAiProviders } from '../../../../_api/ai-provider';
 import { fetchPolicies } from '../../../../_api/company-policies';
+import { fetchBackupSettings } from '../../../../_api/course-backups';
 import { fetchConnectorApps } from '../../../../_api/connector-apps';
 import { fetchCreatium } from '../../../../_api/creatium';
 import { fetchMeetingServer } from '../../../../_api/meeting-server';
@@ -107,11 +108,18 @@ async function policies(): Promise<string | null> {
   return count === 0 ? NONE : `${count} published`;
 }
 
+const HOW_OFTEN = { off: 'Off', weekly: 'Weekly', monthly: 'Monthly' } as const;
+async function courseFiles(): Promise<string | null> {
+  const answer = await fetchBackupSettings();
+  return answer.ok ? HOW_OFTEN[answer.data.every ?? 'off'] : null;
+}
+
 /** By the page's key in the menu. A page without a line here is a row without a value. */
 const READS: Readonly<Partial<Record<string, Read>>> = {
   general: company,
   policies,
   email,
+  'course-files': courseFiles,
   ai: aiProvider,
   'ai-coach': aiCoach,
   creatium,

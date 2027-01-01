@@ -67,6 +67,36 @@ the chapter it goes to. Use an LMS version that supports books to open or import
 - A company can have up to 200 course categories. A file that would bring another one is refused with `409` and
   `company_categories_limit`. The categories of deleted courses count until those are gone for good.
 
+## Files the LMS makes by itself
+
+Off until someone with `platform.manage` turns it on in **Settings > Course backups**: weekly or monthly,
+with 1 to 12 files to keep of each course.
+
+- Each one is the same file as the download, so learners and their records are never in it.
+- They are in the video storage of the LMS, under `course-backups/<organisation>/<file>`, and count
+  towards what the company may store. They are never public.
+- When a course has as many as are kept, its next file replaces the oldest automatic one of that course.
+  Nothing else is ever removed by itself. A lower number counts from the next new file of each course.
+- A course that did not change gets no second file. What a lesson opens in an outside tool is sealed anew
+  for each file, so it is compared as it is before that.
+- A full company still gets a new file when it takes the place of an old one and is no larger.
+- A course made after a round began gets its first file in the next round.
+- Turning it off keeps the files. So does deleting a course, for good too: the list then says so.
+- An admin can delete one file, after a question. It is in the audit log. Storage has it until the next
+  run of the job, within 15 minutes.
+- **Restore** makes a new draft by the rules of [Bringing it in](#bringing-it-in), once per `key`.
+  It never changes the course that is there. Downloading and restoring need `courses.manage`, and a
+  download is in the audit log.
+- The choice and the files stay behind when a company moves to another server.
+
+| Route                                                                   | Access            |
+| ----------------------------------------------------------------------- | ----------------- |
+| `GET`, `PUT /course-backups/settings`                                   | `platform.manage` |
+| `GET /course-backups`, `DELETE /course-backups/:id`                     | `platform.manage` |
+| `GET /course-backups/:id/file`, `POST /course-backups/:id/restore?key=` | `courses.manage`  |
+
+See [background jobs](background-jobs.md) for how it runs.
+
 ## Limits
 
 - **512 MiB** for one file, with 20,000 files and 20,000 folders in it. A course that would be larger is

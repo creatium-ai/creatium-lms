@@ -121,6 +121,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
       completionEmails: 'on',
     },
   ],
+  'course_backups.changed': ['organisation', { courseFiles: 'weekly', filesKept: '4' }],
   'ai_coach.changed': [
     'organisation',
     { changed: ['coachOn', 'coachName', 'coachLink', 'coachPicture'] },
@@ -172,6 +173,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
       itemsRemoved: '3',
     },
   ],
+  'course.backup_downloaded': ['course', {}],
+  'course.backup_deleted': ['course', { name: 'Fire safety' }],
   'course.exported': ['course', { modules: '2', lessons: '12' }],
   'course.learners_exported': ['course', { filter: 'late', rows: '3' }],
   'course.group_added': ['course', { courseGroup: 'Morning class', people: '3' }],
@@ -545,6 +548,15 @@ describe('the details of a record', () => {
     expect(linesOf(details, {}, 'lti_tool')).toEqual([
       'Changed: name, return addresses, key address, what it may know about learners',
     ]);
+  });
+
+  it('says how often course files are made, and how many of each course stay', () => {
+    const said = (details: AuditEvent['details']) => linesOf(details, {}, 'organisation');
+    expect(said({ courseFiles: 'monthly', filesKept: '4' })).toEqual([
+      'Automatic course files: monthly',
+      'Files kept of each course: 4',
+    ]);
+    expect(said({ courseFiles: 'off' })).toEqual(['Automatic course files: off']);
   });
 
   it.each(['on', 'off'])('says when weekly emails to team managers are %s', (stands) => {

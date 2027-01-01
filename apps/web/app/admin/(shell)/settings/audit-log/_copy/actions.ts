@@ -21,7 +21,7 @@ export const ACTION_GROUPS = {
   roles: startingWith('role.', 'unit.role_', 'group_role_mapping.'),
   units: startingWith('unit.created', 'unit.updated', 'unit.deleted', 'unit.member_', 'job_role.'),
   groups: startingWith('group.'),
-  courses: startingWith('course.', 'video_upload.'),
+  courses: startingWith('course.', 'course_backups.', 'video_upload.'),
   library: startingWith('library_item.', 'question.'),
   captions: startingWith('video_captions.'),
   files: startingWith('lesson_file.'),

@@ -47,6 +47,13 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['delete', '/courses/:courseId/picture', 'courses.manage'],
   ['get', '/courses/:courseId/export', 'courses.manage'],
   ['post', '/courses/import', 'courses.manage'],
+  ['get', '/course-backups/settings', 'platform.manage'],
+  ['put', '/course-backups/settings', 'platform.manage'],
+  ['get', '/course-backups', 'platform.manage'],
+  // What is in a course is for who manages courses, also in a file of it.
+  ['delete', '/course-backups/:id', 'platform.manage'],
+  ['get', '/course-backups/:id/file', 'courses.manage'],
+  ['post', '/course-backups/:id/restore', 'courses.manage'],
   ['get', '/courses/:courseId/modules', 'courses.manage'],
   ['put', '/courses/:courseId/modules', 'courses.manage'],
   ['post', '/courses/:courseId/modules/:moduleId/parts', 'courses.manage'],

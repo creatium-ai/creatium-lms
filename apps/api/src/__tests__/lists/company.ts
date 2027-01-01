@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { schema } from '@open-lms/db';
 import {
+  aCourseBackup,
   collectionItem,
   ENTRY_FIELDS,
   LINK_CONTENT,
@@ -34,6 +35,8 @@ export interface SeededRows {
   questions: string[];
   events: string[];
   notifications: string[];
+  /** Course files that the LMS made by itself. */
+  backups: string[];
 }
 
 /** What the lists of the company are about: each has hundreds of rows with nothing to tell apart. */
@@ -278,6 +281,14 @@ async function seedLibraryAndLog(db: Db, organisationId: string) {
   };
 }
 
+async function seedBackups(db: Db, organisationId: string): Promise<string[]> {
+  const rows = each((i) => ({
+    ...aCourseBackup({ organisationId, title: nameOf(i) }),
+    createdAt: at(i),
+  }));
+  return idsOf(await db.insert(s.courseBackups).values(rows).returning({ id: s.courseBackups.id }));
+}
+
 /**
  * One company where every list has hundreds of rows, many with one name and one time. Its people
  * stay signed in for as long as all lists take on a slow machine.
@@ -297,8 +308,9 @@ export async function openListedCompany(): Promise<ListedCompany> {
   const job = await seedJobTitlesAndSkills(db, organisationId, [learner.id, ...people]);
   const { items, events } = await seedLibraryAndLog(db, organisationId);
   const questions = await seedQuestions(db, organisationId);
+  const backups = await seedBackups(db, organisationId);
   const rows: SeededRows = {
-    ...{ people, groups, courses, deleted, enrolled, paths, items, questions, events },
+    ...{ people, groups, courses, deleted, enrolled, paths, items, questions, events, backups },
     notifications: [],
   };
   const acceptedBy = people.filter((_, i) => i % 2 === 0);
