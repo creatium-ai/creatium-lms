@@ -111,7 +111,7 @@ describe('the form of a person', () => {
     ['manager_self', /^Nobody can be their own direct manager/],
     ['manager_loop', /^They already report to this person/],
     ['manager_gone', /^This person was deactivated or removed/],
-  ])('says once, at the manager, why it was refused: %s', async (reason, said) => {
+  ] as const)('says once, at the manager, why it was refused: %s', async (reason, said) => {
     action.mockResolvedValue({
       ...{ kind: 'refused', reason, person: personOf(NONE) },
       keys: ['directManagerId'],
