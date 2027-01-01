@@ -15,22 +15,27 @@ export type WithFiles<T> = T & { files: HandInFile[] };
 
 export const fileSize = sql<number>`octet_length(${handInFiles.bytes})`.mapWith(Number);
 
-/** These versions, each with its files, and the files that wait to be handed in at an attempt. */
+/** These versions, each with its files, and the files that wait to be handed in at this attempt. */
 export async function withFiles<T extends HandInRow>(
   db: Database,
   { organisationId, attemptId }: Pick<HandInRow, 'organisationId' | 'attemptId'>,
   versions: readonly T[],
 ): Promise<{ versions: WithFiles<T>[]; files: HandInFile[] }> {
-  const { id, name, contentType, handInId } = handInFiles;
+  const { id, name, contentType, handInId, attemptId: at } = handInFiles;
   const attempts = [...new Set([attemptId, ...versions.map((version) => version.attemptId)])];
   const rows = await db
-    .select({ id, name, contentType, handInId, size: fileSize })
+    .select({ id, name, contentType, handInId, at, size: fileSize })
     .from(handInFiles)
     .where(
       and(eq(handInFiles.organisationId, organisationId), inArray(handInFiles.attemptId, attempts)),
     )
     .orderBy(asc(handInFiles.createdAt), asc(id));
-  const of = (version: string | null) =>
-    rows.filter((row) => row.handInId === version).map(({ handInId: _with, ...file }) => file);
-  return { versions: versions.map((each) => ({ ...each, files: of(each.id) })), files: of(null) };
+  const of = (version: string | null, attempt: string) =>
+    rows
+      .filter((row) => row.handInId === version && row.at === attempt)
+      .map(({ handInId: _with, at: _at, ...file }) => file);
+  return {
+    versions: versions.map((each) => ({ ...each, files: of(each.id, each.attemptId) })),
+    files: of(null, attemptId),
+  };
 }

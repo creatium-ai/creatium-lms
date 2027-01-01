@@ -41,7 +41,7 @@ rules and learning paths, and for reminders. Finishing it again does not move th
 
 ## What is kept
 
-Nothing is deleted. What the person did before is set aside: each attempt keeps its id, result, score
+No result is deleted. What the person did before is set aside: each attempt keeps its id, result, score
 and times. Only its number goes below zero, and its lesson moves from `item_id` to `past_item_id`.
 The database refuses every later change to it, so a player that is still open cannot write into it.
 
@@ -53,5 +53,8 @@ renewal began, a score from before the person opened the lesson again is ignored
 before the renewal. Work that still waits can be reviewed. That answer and its score belong to the
 earlier round: they complete nothing in the new one, and its own final score goes first. Where other
 learners review it, work of an earlier round is given to nobody any more.
+
+A file that was added and never handed in is the one thing that goes: nobody could hand it in or take
+it away any more. Files that were handed in stay with their work.
 
 All of it is in the file of a person's data, and moves with the company to another server.
