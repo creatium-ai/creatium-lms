@@ -61,9 +61,20 @@ export interface Chosen {
   lessons: SourceModule['items'];
 }
 
-/** A lesson taken without its module opens as it did: on its own day, or else on that of the module. */
-const openingIn = (module: Opening, item: Opening): Opening =>
-  openingOf(item.opensAt !== null || item.opensAfterDays !== null ? item : module);
+const isLater = (one: Opening, other: Opening): boolean =>
+  (one.opensAt !== null && other.opensAt !== null && one.opensAt > other.opensAt) ||
+  (one.opensAfterDays !== null &&
+    other.opensAfterDays !== null &&
+    one.opensAfterDays > other.opensAfterDays);
+
+/**
+ * A lesson taken without its module opens as it did: on the later of the two days. A day and a
+ * number of days cannot be compared, and then its own counts.
+ */
+const openingIn = (module: Opening, item: Opening): Opening => {
+  const hasOwn = item.opensAt !== null || item.opensAfterDays !== null;
+  return openingOf(hasOwn && !isLater(module, item) ? item : module);
+};
 
 /** Undefined when something chosen is not in the course. */
 function chosenOf(

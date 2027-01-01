@@ -13,7 +13,8 @@ import { useCloseWarning } from '../../_ui/useCloseWarning';
 import { changeNote, createNote, readNote } from '../_client/notes';
 import { useMoments } from './moments';
 import type { SaveStatus } from './note-draft';
-import { NoteSaver, type SaverView } from './note-saver';
+import { NoteSaver } from './note-saver';
+import type { SaverView } from './saver-calls';
 
 export interface EditorProps {
   /** Where a new note goes. */
@@ -46,8 +47,9 @@ function useSaver({ place, note, onKept }: EditorProps): [SaverView, NoteSaver] 
       saver.leave();
     };
   }, [saver]);
-  // What is only waiting for its turn is sent while the page closes.
-  useCloseWarning(!SETTLED.has(view.status) && view.status !== 'saving');
+  // What only waits for its time is sent while the page closes, but not words behind a request.
+  const isLost = !SETTLED.has(view.status) && view.status !== 'saving';
+  useCloseWarning(view.behind || isLost);
   return [view, saver];
 }
 

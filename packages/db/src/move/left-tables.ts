@@ -23,6 +23,7 @@ export const LEFT_TABLES: readonly LeftTable[] = [
   { table: schema.courseEmailSettings, is: 'stays', why: 'the new server may have no email' },
   { table: schema.dueReminderSettings, is: 'stays', why: 'the new server may have no email' },
   { table: schema.mailQueue, is: 'stays', why: 'is sent, or was, by this server' },
+  { table: schema.pendingImportCodes, is: 'stays', why: 'sign-in setup for this server' },
   { table: schema.mailQueueTurn, is: 'stays', why: 'whose turn it is on this server' },
   { table: schema.mailQueueLook, is: 'stays', why: 'when this server last sent emails' },
   { table: schema.connectorConnections, is: 'stays', why: SEALED },

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { CourseModules } from '../../../../../_api/course-shape';
+import type { PackageReview } from '../../_library/package-pick/attach-copy';
 import { reviewedTarget, type ReviewedPackageTarget } from '../../_library/package-pick/target';
 import { calledIn, draftOf } from '../draft';
 import { inModule, type Ready } from '../usePackageItem';
@@ -82,11 +83,13 @@ export function useLibraryPackage(options: NewFilesOptions, title: RefObject<HTM
       wentIn(added.map(({ item }) => item.title));
     }
   };
-  const onReview = async (modules: CourseModules | null) => {
-    const courseId = target?.courseId ?? '';
-    const now = modules ?? (await packages.read(courseId));
+  const onReview = async ({ modules, published }: PackageReview) => {
+    const now = modules ?? (await packages.read(target?.courseId ?? ''));
     if (now) {
       packages.take(now);
+      if (published) {
+        packages.onPublished?.();
+      }
     }
     onClose();
   };

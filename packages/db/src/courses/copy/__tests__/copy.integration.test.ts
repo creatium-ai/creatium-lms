@@ -99,6 +99,20 @@ describe('the copy of a course', () => {
     expect(await stored.course(t.db, id)).toMatchObject({ ...about, published: true });
   });
 
+  it('is in no category when it is for new people, so nobody gets it through one', async () => {
+    const key = crypto.randomUUID();
+    const id = await seedCourse(t.db, org, { category: 'Safety' });
+    const plain = await copyCourse(t.db, unnamed(org), id, { key });
+    const again = await copyCourse(t.db, unnamed(org), id, { key, forNewPeople: true });
+    expect(plain).toMatchObject({ isNew: true, course: { category: 'Safety' } });
+    expect(again).toMatchObject({ isNew: true, course: { category: null } });
+    expect(await copyCourse(t.db, unnamed(org), id, { key, forNewPeople: true })).toMatchObject({
+      isNew: false,
+      course: { category: null },
+    });
+    expect(await stored.course(t.db, id)).toMatchObject({ category: 'Safety' });
+  });
+
   it('has none of its learners', async () => {
     const { courseId } = await seedEnrolment(t.db, org);
     const copy = await copied(courseId);
