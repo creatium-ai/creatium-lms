@@ -96,7 +96,7 @@ export function LessonWeights({ state }: { state: GradesState }): JSX.Element {
   return (
     <List data-grouped={draft.categories.length > 0 || undefined}>
       {lessons.map((lesson, index) => (
-        <Lesson key={lesson.id} state={state} lesson={lesson} share={shares[index]} />
+        <Lesson key={lesson.id} state={state} lesson={lesson} share={shares[index] ?? ''} />
       ))}
     </List>
   );

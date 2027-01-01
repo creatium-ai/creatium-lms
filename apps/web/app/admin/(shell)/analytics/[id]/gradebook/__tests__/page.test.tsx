@@ -1,4 +1,4 @@
-import type { Gradebook } from '@open-lms/contracts';
+import type { Gradebook, GradebookRow } from '@open-lms/contracts';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COURSE_ID } from '../../../../../../../test/courses';
@@ -17,6 +17,14 @@ vi.mock('../../../../../../_api/course-grades', () => ({ fetchGradebook: vi.fn()
 
 const [quiz, exam] = ['quiz', 'exam'];
 const score = { lessonId: quiz, scaled: 0.8, raw: null, verdict: 'passed', final: true } as const;
+const ada: GradebookRow = {
+  enrolmentId: 'e1',
+  userId: 'u1',
+  displayName: 'Ada',
+  email: null,
+  scores: [score],
+  grade: { status: 'pending', missing: [exam], soFar: 0.8 },
+};
 const book = (changes: Partial<Gradebook> = {}): Gradebook => ({
   course: { id: COURSE_ID, title: 'Fire safety' },
   enabled: true,
@@ -25,14 +33,7 @@ const book = (changes: Partial<Gradebook> = {}): Gradebook => ({
     { id: exam, title: 'Exam', weight: 1 },
   ],
   items: [
-    {
-      enrolmentId: 'e1',
-      userId: 'u1',
-      displayName: 'Ada',
-      email: null,
-      scores: [score],
-      grade: { status: 'pending', missing: [exam], soFar: 0.8 },
-    },
+    ada,
     {
       enrolmentId: 'e2',
       userId: 'u2',
@@ -92,7 +93,6 @@ describe('the gradebook page', () => {
   });
 
   it('has the grade in each category before the course grade, and its level', async () => {
-    const [ada] = book().items;
     const totals = [{ id: 'practice', score: 0.8, final: false }];
     const levels = [{ name: 'Developing', from: 0 }];
     answer(

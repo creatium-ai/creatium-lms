@@ -162,7 +162,7 @@ export function broughtUpToDate(draft: Draft, saved: CourseGrading, fresh: Cours
   return {
     enabled: newest(draft.enabled, before.enabled, now.enabled),
     weights: Object.fromEntries(
-      ids.map((id) => [id, newest(draft.weights[id], before.weights[id], now.weights[id])]),
+      ids.map((id) => [id, newest(draft.weights[id], before.weights[id], now.weights[id]) ?? '']),
     ),
     places: Object.fromEntries(ids.map((id) => [id, placeOf(id)])),
     pass: newest(draft.pass, before.pass, now.pass),
