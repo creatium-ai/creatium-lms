@@ -16,7 +16,7 @@ import type { Answer } from './answers.ts';
 import { isReplaced, putPlayed, replaceBehind } from './packages-played.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 
-const MANIFEST = { scorm: 'imsmanifest.xml', cmi5: 'cmi5.xml' } as const;
+export const MANIFEST = { scorm: 'imsmanifest.xml', cmi5: 'cmi5.xml' } as const;
 type Kind = keyof typeof MANIFEST;
 
 const STATUS = {
@@ -38,6 +38,8 @@ export type PackagesControl =
   | { op: 'warn'; warnings: string[] }
   /** The next SCORM packages for a module hold these lessons. */
   | { op: 'pack'; groups: PackedGroup[] }
+  /** The server keeps packages in the library too (LIBRARY_PACKAGES). */
+  | { op: 'library'; on: boolean }
   /** Another admin replaces the package of a lesson, or of a course that is one part. */
   | { op: 'replace'; id: string; title: string };
 
@@ -59,6 +61,7 @@ interface State {
   refuse: { code: Refused; problems: string[] } | null;
   warnings: string[];
   groups: PackedGroup[];
+  library: boolean;
   versions: Map<string, number>;
   seen: PackageSeen[];
   /** Uploads whose sender went away before the answer. */
@@ -86,6 +89,7 @@ function stateFor(token: string): State {
     refuse: null,
     warnings: [],
     groups: [],
+    library: false,
     versions: new Map(),
     seen: [],
     cut: 0,
@@ -94,7 +98,7 @@ function stateFor(token: string): State {
   return fresh;
 }
 
-function no(code: Refused, problems: readonly string[] = []): Answer {
+export function no(code: Refused, problems: readonly string[] = []): Answer {
   const message = `mock ${code}: this text must never reach the page`;
   const details = problems.map((path) => ({ path, message }));
   const body: ErrorBody = {
@@ -114,7 +118,10 @@ async function released(req: IncomingMessage, state: State, step: State['hold'])
   return !req.socket.destroyed;
 }
 
-async function read(req: IncomingMessage): Promise<{ bytes: number; tail: string }> {
+export const libraryTakesPackages = (token: string): boolean => stateFor(token).library;
+
+/** Reads a whole package. The end of it names what is inside. */
+export async function readPackage(req: IncomingMessage): Promise<{ bytes: number; tail: string }> {
   let bytes = 0;
   let tail = Buffer.alloc(0);
   for await (const chunk of req) {
@@ -196,7 +203,7 @@ async function take(req: IncomingMessage, token: string, upload: Upload): Promis
   if (!(await released(req, state, 'sending'))) {
     return null;
   }
-  const { bytes, tail } = await read(req);
+  const { bytes, tail } = await readPackage(req);
   state.seen.push({ kind, bytes, type: req.headers['content-type'] });
   if (!(await released(req, state, 'checking'))) {
     return null;
@@ -220,7 +227,10 @@ function statusFor(token: string): Answer {
   return permissionsNow(token).includes('courses.manage')
     ? {
         status: 200,
-        body: { configured: stateFor(token).refuse?.code !== 'content_unavailable' },
+        body: {
+          configured: stateFor(token).refuse?.code !== 'content_unavailable',
+          library: libraryTakesPackages(token),
+        },
       }
     : no('forbidden');
 }
@@ -232,6 +242,8 @@ function control(token: string, state: State, command: PackagesControl): void {
     state.warnings = command.warnings;
   } else if (command.op === 'pack') {
     state.groups = command.groups;
+  } else if (command.op === 'library') {
+    state.library = command.on;
   } else if (command.op === 'replace') {
     replaceBehind(token, command.id, command.title);
   } else {

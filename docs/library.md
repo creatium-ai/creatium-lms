@@ -71,10 +71,14 @@ add it to another course, as a lesson in a module. Both then play the same store
 up room once and stays until nothing plays it. Replacing the file in one of them does not change the
 other.
 
-SCORM and cmi5 packages are not in the library. You upload them to the course that uses them. A SCORM
-package with several lessons goes into a module: each lesson is added on its own, and each folder at
-the top of the package becomes a module. Lessons the package marks as hidden are left out, and you are
-told so. Uploading the course again adds new lessons and leaves the old ones as they are.
+You upload SCORM and cmi5 packages to the course that uses them. The library can keep them too, once
+the person who runs the server turns that on (`LIBRARY_PACKAGES`). **Add to library** then offers
+**SCORM or cmi5 package**, and in a course you choose **SCORM or cmi5**, then **Choose from the
+library**. The library keeps the package once. Each course has lessons of its own that play it.
+
+A SCORM package with several lessons goes into a module: each lesson is added on its own, and each
+folder at the top of the package becomes a module. Lessons the package marks as hidden are left out,
+and you are told so. Uploading the course again adds new lessons and leaves the old ones as they are.
 
 A link in a lesson can open another site in place of the lesson, if that site allows it. Many do not,
 so a link that opens a new tab is the safer choice.

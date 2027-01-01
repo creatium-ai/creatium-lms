@@ -1,6 +1,7 @@
 import { UploadedLibraryPackage } from '@open-lms/contracts';
 import { follow, teller, type UploadRun, type UploadState } from '../_package/follow';
 import { lookAt } from '../_package/look';
+import { PACKAGE_COPY } from '../_package/package-copy';
 import { refusalOf, type NotStored } from '../_package/refusal-of';
 import { libraryRefusalTexts, lookText } from '../_package/refusals';
 import { putFile, type PutEnd } from '../_upload/put-file';
@@ -19,6 +20,8 @@ interface LibraryPackageRun extends UploadRun<Done | Uncertain> {
   recovering: boolean;
 }
 
+/** Over a file that an earlier try may have added after all. */
+export const UNCONFIRMED = PACKAGE_COPY.unconfirmed;
 const KNOWN_UNAVAILABLE = new Set([
   'auth_unavailable',
   'content_unavailable',
@@ -56,7 +59,7 @@ function showRefusal(run: LibraryPackageRun, { code, problems, limit }: NotStore
   const blocked = recoveryStopped(code, status);
   if (blocked) {
     run.finished(blocked);
-    teller(run).refuse(blocked);
+    teller(run).refuse(blocked, UNCONFIRMED);
     return;
   }
   showUncertain(run, [`${CHECK_LIBRARY} ${RECOVERY_COPY.get(code) ?? reasons.join(' ')}`]);
