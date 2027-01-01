@@ -62,6 +62,8 @@ export interface Things {
   /** An uploaded file that is in storage, and the item of the divided course that it is. */
   file: string;
   fileItem: string;
+  /** A course file the LMS made by itself. It is in storage. */
+  backup: string;
   pageVersion: string;
   /** A page in the divided course, and the picture in it. */
   pageItem: string;
@@ -147,6 +149,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     item: (await first(schema.courseItems, ({ kind }) => kind === 'link')).id,
     file: fileItem.fileId as string,
     fileItem: fileItem.id,
+    backup: (await first(schema.courseBackups)).id,
     pageItem: pageItem.id,
     itemPicture: ((await pageOf(pageItem)).pictureIds as string[])[0],
     videoItem: (await first(schema.courseItems, ({ videoId }) => videoId !== null)).id,
@@ -260,16 +263,26 @@ export async function storeVideo(
   }
 }
 
-/** Puts the bytes of `file` in storage. */
-export async function storeFile(db: Db, media: ObjectStore, { file }: Things): Promise<void> {
+/** Puts the bytes of `file` and of `backup` in storage. */
+export async function storeFile(
+  db: Db,
+  media: ObjectStore,
+  { file, backup }: Things,
+): Promise<void> {
   const bytes = Buffer.from('%PDF-1.7 %%EOF');
   const [{ storageKey }] = await db
     .update(schema.lessonFiles)
     .set({ byteSize: bytes.length })
     .where(eq(schema.lessonFiles.id, file))
     .returning();
-  const contentType = 'application/octet-stream';
-  await media.put(storageKey, Readable.from([bytes]), { length: bytes.length, contentType });
+  const [made] = await db
+    .select()
+    .from(schema.courseBackups)
+    .where(eq(schema.courseBackups.id, backup));
+  const options = { length: bytes.length, contentType: 'application/octet-stream' };
+  for (const key of [storageKey, made.storageKey]) {
+    await media.put(key, Readable.from([bytes]), options);
+  }
 }
 
 /** Which deletion that is, for a request that has to say so. */
@@ -354,6 +367,10 @@ export async function setApart(db: Db, organisationId: string): Promise<void> {
   await db.update(signInPictures).set({ bytes }).where(own(signInPictures));
   await db.update(adminHomePictures).set({ bytes }).where(own(adminHomePictures));
   await db.update(brandLooks).set({ mainColor: '#000001' }).where(own(brandLooks));
+  await db
+    .update(schema.courseBackupSettings)
+    .set({ keep: 9 })
+    .where(own(schema.courseBackupSettings));
   const theirs = eq(schema.organisations.id, organisationId);
   await db.update(schema.organisations).set({ learnerTheme: 'studio' }).where(theirs);
   await db.update(connectorApps).set({ clientId: 'theirs' }).where(own(connectorApps));

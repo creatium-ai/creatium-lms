@@ -71,6 +71,16 @@ const addRemovedItems = ({ removedItemsCourse }: ListedCompany) =>
     ),
   );
 
+/** Each is kept at a place of its own, which has its id. */
+const addBackups = ({ organisationId }: ListedCompany) =>
+  [0, ROWS - 1].map((index) => {
+    const id = crypto.randomUUID();
+    return sql`insert into course_backups
+      (id, organisation_id, course_id, title, storage_key, byte_size, digest, created_at, ready_at)
+      values (${id}, ${organisationId}, gen_random_uuid(), 'New',
+        ${`course-backups/${organisationId}/${id}`}, 1, 'new', ${momentOf(index)}, now())`;
+  });
+
 const ANNOUNCEMENTS = {
   remove: removeFrom('course_announcements'),
   ...addTimed('course_announcements'),
@@ -157,6 +167,11 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
     remove: (id) =>
       sql`update users set status = 'deactivated', deactivated_at = now() where id = ${id}`,
     ...addNamed('users', 'display_name', person),
+  },
+  // A newer file takes the place of an old one.
+  '/course-backups': {
+    remove: (id) => sql`update course_backups set replaced_at = now() where id = ${id}`,
+    add: addBackups,
   },
   '/deleted-courses': {
     remove: (id) => sql`update courses set deleted_at = null where id = ${id}`,

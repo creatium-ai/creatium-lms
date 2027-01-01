@@ -63,6 +63,8 @@ export interface CourseLimits {
   /** The package of each lesson as it is stored, before its files and the next one are read. */
   take: (row: ScormPackageRow | Cmi5PackageRow) => void;
   check: (contents: CourseContents) => void;
+  /** The LMS reads it for its own copy. Nobody takes it, so there is nothing to record. */
+  unrecorded?: boolean;
 }
 
 const FILES = { scorm: scormPackageFiles, cmi5: cmi5PackageFiles } as const;
@@ -146,13 +148,13 @@ const countsOf = ({ course, modules, items }: CourseContents) => ({
 
 /**
  * Reads what goes in the file of a course, as it is at one moment, and records that someone took
- * it. Undefined when the company has no such course, or has deleted it.
+ * it, unless nobody did. Undefined when the company has no such course, or has deleted it.
  */
 export const readCourseContents = (
   db: Database,
   actor: AuditActor,
   courseId: string,
-  { take, check }: CourseLimits,
+  { take, check, unrecorded }: CourseLimits,
 ): Promise<CourseContents | undefined> =>
   db.transaction(async (tx) => {
     const { organisationId } = actor;
@@ -179,10 +181,12 @@ export const readCourseContents = (
       written: await writtenIn(tx, course, items),
     };
     check(contents);
-    await recordAudit(tx, actor, {
-      action: 'course.exported',
-      targetId: courseId,
-      details: countsOf(contents),
-    });
+    if (!unrecorded) {
+      await recordAudit(tx, actor, {
+        action: 'course.exported',
+        targetId: courseId,
+        details: countsOf(contents),
+      });
+    }
     return contents;
   });

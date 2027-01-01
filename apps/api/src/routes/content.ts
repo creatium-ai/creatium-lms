@@ -8,6 +8,7 @@ import { type MediaStore } from '../storage/media-store.js';
 import { videoLimits as defaultLimits } from '../videos/settings.js';
 import { registerCatalogRoutes } from './catalog.js';
 import { registerCmi5PackageRoutes } from './cmi5-packages.js';
+import { registerCourseBackupRoutes } from './course-backups.js';
 import { registerCourseFileRoutes } from './course-file.js';
 import { registerCourseForAssistants } from './course-for-assistants.js';
 import { registerCourseModuleRoutes } from './course-modules.js';
@@ -112,7 +113,9 @@ export function registerContentRoutes(
   const { lessonFileMaxBytes: maxLessonFileBytes = lessonFileMaxBytes() } = options;
   const settings = toolsAreOff(lti) ? undefined : lti().settings;
   const stores = { packages: scorm?.store, videos: media };
-  registerCourseFileRoutes(api, db, { ...stores, maxVideoBytes, maxLessonFileBytes, settings });
+  const fileOptions = { ...stores, maxVideoBytes, maxLessonFileBytes, settings };
+  registerCourseFileRoutes(api, db, fileOptions);
+  registerCourseBackupRoutes(api, db, fileOptions);
   registerCourseModuleRoutes(api, db, lti);
   registerRemovedItems(api, db, lti);
   registerFeedbackAndNews(api, db);

@@ -27,6 +27,7 @@ const ALL_SETTINGS = [
   'people-fields',
   'policies',
   'email',
+  'course-files',
   'jobs',
   'notifications',
   'audit',

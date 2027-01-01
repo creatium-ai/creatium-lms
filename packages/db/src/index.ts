@@ -14,6 +14,8 @@ export * from './creatium-courses.js';
 export * from './creatium-drafts.js';
 export * from './creatium-courses-made.js';
 export * from './audit.js';
+export { nobodyIn } from './audit-actor.js';
+export * from './course-backups/index.js';
 export * from './course-emails/index.js';
 export * from './due-reminders/index.js';
 export * from './notifications/index.js';

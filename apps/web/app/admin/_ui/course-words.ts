@@ -12,6 +12,7 @@ export const COURSE_DID: Readonly<Record<string, string>> = {
   'course.modules_changed': 'changed the modules of',
   'course.item_restored': 'brought a lesson back into',
   'course.exported': 'exported',
+  'course.backup_downloaded': 'downloaded an automatic file of',
   'course.learners_exported': 'exported the learners of',
   'course.category_renamed': 'renamed a course category of',
 };

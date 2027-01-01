@@ -17,8 +17,17 @@ export const JOB_NAMES = [
   'old-mail',
   'notifications',
   'lesson-pages',
+  'course-backups',
 ] as const;
 export type JobName = (typeof JOB_NAMES)[number];
+
+/** Long work on stored files: one server at a time. */
+const ONE_AT_A_TIME: readonly JobName[] = [
+  'package-files',
+  'video-files',
+  'lesson-files',
+  'course-backups',
+];
 
 export interface JobResult {
   outcome: 'worked' | 'partly' | 'failed';
@@ -74,10 +83,9 @@ export async function startJob(db: Database, name: JobName, retryOnly = false) {
         ...started,
         retryRunId: sql`case when ${requested} and ${retryEligible} then ${jobs.runId} end`,
       },
-      setWhere:
-        name === 'package-files' || name === 'video-files' || name === 'lesson-files'
-          ? and(noRetryRunning, canStartFileSweep)
-          : noRetryRunning,
+      setWhere: ONE_AT_A_TIME.includes(name)
+        ? and(noRetryRunning, canStartFileSweep)
+        : noRetryRunning,
     })
     .returning({ runId: jobs.runId });
   return record?.runId ?? null;

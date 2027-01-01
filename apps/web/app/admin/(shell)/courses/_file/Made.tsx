@@ -12,7 +12,9 @@ import { Reasons } from '../_package/styles';
 import * as U from '../_upload/styles';
 
 /** The lessons that opened a tool, by name, so that someone can add them again. */
-function ToolsLeftOut({ toolsLeftOut }: Pick<ImportedCourse, 'toolsLeftOut'>): JSX.Element | null {
+export function ToolsLeftOut({
+  toolsLeftOut,
+}: Pick<ImportedCourse, 'toolsLeftOut'>): JSX.Element | null {
   const [first] = toolsLeftOut;
   if (!first) {
     return null;

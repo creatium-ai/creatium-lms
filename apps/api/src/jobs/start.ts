@@ -3,7 +3,9 @@ import type { AppOptions } from '../app-options.js';
 import type { Log } from '../http/request-context.js';
 import type { queueMail } from '../mail-queue/writers.js';
 import type { PushSettings } from '../notifications/settings.js';
+import type { ObjectStore } from '../storage/object-store.js';
 import type { S3Settings } from '../storage/s3-store.js';
+import { startCourseBackups } from '../course-backups/sweep.js';
 import { startConnectorSync } from '../modules/connectors/sync.js';
 import { startMoveLimit } from '../move/overdue.js';
 import { startMailQueue } from '../mail-queue/start.js';
@@ -29,11 +31,14 @@ interface Options extends Pick<AppOptions, 'connectors' | 'moveIn' | 'sampleCour
   mail: ReturnType<typeof queueMail>;
   pauseHours: number;
   storage?: S3Settings;
+  /** What the automatic course files need beside `media`. */
+  packages?: ObjectStore;
+  toolKey?: Buffer;
 }
 
 export function startJobs(workers: Set<JobName>, options: Options) {
   const { db, log, connectors, moveIn, push, mail } = options;
-  const { sampleCourses, pauseHours, storage, media } = options;
+  const { sampleCourses, pauseHours, storage, media, packages, toolKey } = options;
   function started<T>(name: JobName, stop: T): T {
     workers.add(name);
     return stop;
@@ -59,12 +64,14 @@ export function startJobs(workers: Set<JobName>, options: Options) {
   }
 
   if (storage && media) {
+    const stores = { packages, videos: media };
     const prepare = (signal: AbortSignal) =>
       prepareBucket(() => ensureBucket(storage, signal), log, { signal });
     const stopStorage = startStorageSweeps(prepare, () => [
       started('video-files', startVideoSweep(db, media, log)),
       started('lesson-files', startLessonFileSweep(db, media, log)),
       started('package-files', startPackageSweep(db, media, log)),
+      started('course-backups', startCourseBackups({ db, log, media, stores, toolKey })),
     ]);
     sweeps.push(stopStorage);
   }

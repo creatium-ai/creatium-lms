@@ -292,7 +292,8 @@ describe('a whole move from one LMS to another', () => {
   it('clears up after a cancel, once the server that copies writes nothing any more', async () => {
     const { to, ownId, id } = lmses;
     const others = ['videos/of-somebody-else/a', `videos/${ownId}/a`];
-    const its = ['videos', 'scorm', 'cmi5', 'lesson-files'].map((kind) => `${kind}/${id}/early`);
+    const kinds = ['videos', 'scorm', 'cmi5', 'lesson-files', 'course-backups'];
+    const its = kinds.map((kind) => `${kind}/${id}/early`);
     for (const key of [...others, ...its]) {
       await put(key);
     }

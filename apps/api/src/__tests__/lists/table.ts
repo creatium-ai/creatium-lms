@@ -70,6 +70,7 @@ export const LISTS: readonly List[] = [
     of: ({ policy }) => policy,
     filters: ['accepted=no', 'accepted=yes'],
   },
+  { route: '/course-backups', who: 'admin', filters: ['search=zoe'] },
   { route: '/deleted-courses', who: 'admin', filters: ['search=zoe'] },
   {
     route: '/groups',

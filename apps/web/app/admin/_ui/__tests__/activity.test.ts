@@ -253,6 +253,7 @@ describe('an audit record as a sentence', () => {
     ['course.announcement_changed', 'Asha Rao changed an announcement in Safety basics'],
     ['course.announcement_deleted', 'Asha Rao deleted an announcement from Safety basics'],
     ['course.exported', 'Asha Rao exported Safety basics'],
+    ['course.backup_downloaded', 'Asha Rao downloaded an automatic file of Safety basics'],
     ['course.learners_exported', 'Asha Rao exported the learners of Safety basics'],
     ['course.picture_ordered', 'Asha Rao had a picture made for Safety basics'],
   ])('names the course that was changed (%s)', (action, expected) => {

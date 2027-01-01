@@ -329,6 +329,8 @@ function withCourse(call: Call, id: string | undefined, run: (course: Course) =>
 }
 
 /** The course as it is stored now, for the upload routes that change it. */
+export const coursesNow = (token: string): readonly Course[] => stateFor(token).courses;
+
 export const courseNow = (token: string, id: string): Course | undefined =>
   stateFor(token).courses.find((course) => course.id === id);
 
