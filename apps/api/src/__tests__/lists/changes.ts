@@ -71,6 +71,10 @@ const addRemovedItems = ({ removedItemsCourse }: ListedCompany) =>
     ),
   );
 
+const ANNOUNCEMENTS = {
+  remove: removeFrom('course_announcements'),
+  ...addTimed('course_announcements'),
+};
 const PEOPLE = { move: rename('users', 'display_name') };
 const COURSES = { move: rename('courses', 'title'), ...addNamed('courses', 'title') };
 const UNITS = {
@@ -98,6 +102,12 @@ const oneMoreCourse = (company: ListedCompany, at: string) => sql`
   with made as (${copyOf('courses', sql`${company.course}`, {})} returning id)
   insert into enrolments (organisation_id, user_id, course_id, created_at)
   select ${company.organisationId}, ${company.learner.id}, id, ${at}::timestamptz from made`;
+
+/** One more course that people can join, before or after all others. */
+const oneMoreOffer = (company: ListedCompany, title: string) => sql`
+  with made as (${copyOf('courses', sql`${company.course}`, { title })} returning id)
+  insert into course_catalog_settings (organisation_id, course_id, enabled)
+  select ${company.organisationId}, id, true from made`;
 
 const TARGETS: Changes = {
   move: rename('skills', 'name'),
@@ -128,6 +138,7 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
     ...COURSES,
     remove: (id) => sql`update courses set deleted_at = now(), published = false where id = ${id}`,
   },
+  '/courses/:courseId/announcements': ANNOUNCEMENTS,
   '/courses/:courseId/enrolment-rules': { remove: removeFrom('enrolment_rules') },
   '/courses/:courseId/removed-items': {
     remove: (id) =>
@@ -139,6 +150,13 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
     remove: (text, { question }) =>
       sql`delete from survey_answers where answers -> ${question}::text ->> 'text' = ${text}`,
     add: addTexts,
+  },
+  '/company-policies/:id/people': {
+    ...PEOPLE,
+    startsAgain: true,
+    remove: (id) =>
+      sql`update users set status = 'deactivated', deactivated_at = now() where id = ${id}`,
+    ...addNamed('users', 'display_name', person),
   },
   '/deleted-courses': {
     remove: (id) => sql`update courses set deleted_at = null where id = ${id}`,
@@ -172,7 +190,13 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
   '/learning-paths': PATHS,
   '/learning-paths/:pathId/assignments': { remove: removeFrom('learning_path_assignments') },
   '/library-items': { remove: removeFrom('library_items'), ...addTimed('library_items') },
+  '/me/catalog': {
+    move: COURSES.move,
+    remove: (id) => sql`delete from course_catalog_settings where course_id = ${id}`,
+    add: (company) => Object.values(PLACE).map((title) => oneMoreOffer(company, title)),
+  },
   '/me/courses': ENROLMENTS,
+  '/me/courses/:courseId/announcements': ANNOUNCEMENTS,
   '/me/learning-paths': {
     move: (id, to) =>
       sql`update learning_path_learners set due_at = ${DUE[to]} where path_id = ${id}`,
@@ -207,6 +231,7 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
   '/people/:id/groups': GROUPS,
   '/people/:id/job-title': TARGETS,
   '/progress/courses': COURSES,
+  '/progress/courses/:courseId/gradebook': ENROLMENTS,
   '/progress/courses/:courseId/learners': ENROLMENTS,
   '/progress/learning-paths': PATHS,
   '/progress/learning-paths/:pathId/learners': {

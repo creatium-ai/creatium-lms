@@ -36,6 +36,14 @@ describe('the courses of a person', () => {
     });
   });
 
+  it('say which are taken again for a new certificate', async () => {
+    const again = { ...DONE, renewing: true };
+    answer({ ok: true, data: { items: [again, DONE], nextCursor: null } });
+    const view = await load();
+    expect(view).toMatchObject({ courses: [{ state: 'completed', renewing: true }, {}] });
+    expect(view?.kind === 'given' && view.courses[1]?.renewing).toBeUndefined();
+  });
+
   it('say which are not published now', async () => {
     const hidden = { ...DONE, course: { ...course('e'), published: false } };
     answer({ ok: true, data: { items: [hidden, NEW], nextCursor: null } });
@@ -91,5 +99,29 @@ describe('a person whose newest courses were all taken away', () => {
       data: { items: [TAKEN_AWAY], nextCursor: 'more' },
     } as never);
     expect(await load()).toEqual({ kind: 'problem' });
+  });
+});
+
+describe('a later page after some current courses', () => {
+  beforeEach(() => {
+    vi.mocked(callAdminApi).mockResolvedValueOnce({
+      ok: true,
+      data: { items: [BEGUN, TAKEN_AWAY], nextCursor: 'older' },
+    } as never);
+  });
+
+  it('keeps the current rows and reports an interruption when the next request fails', async () => {
+    answer({ ok: false, kind: 'unavailable', reason: 'network' });
+    expect(await load()).toMatchObject({
+      kind: 'given',
+      courses: [{ id: 'b' }],
+      more: true,
+      interrupted: true,
+    });
+  });
+
+  it.each(['not_found', 'forbidden'])('still omits the section after %s', async (kind) => {
+    answer({ ok: false, kind });
+    expect(await load()).toBeNull();
   });
 });

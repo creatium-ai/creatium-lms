@@ -22,6 +22,20 @@ interface TrackingStore {
 type Work = () => Promise<Counts | void>;
 const HEARTBEAT_MS = 30_000;
 
+/** A slow tracking write must not build a queue of heartbeats for this run. */
+function startHeartbeat(write: () => Promise<void>) {
+  let pending = false;
+  return setInterval(() => {
+    if (pending) {
+      return;
+    }
+    pending = true;
+    void write().finally(() => {
+      pending = false;
+    });
+  }, HEARTBEAT_MS);
+}
+
 function outcome(counts: Counts | void): JobResult {
   const failures = counts?.failed ?? 0;
   if (failures === 0) {
@@ -44,9 +58,7 @@ export function tracker(store: TrackingStore, log: Log, alreadyClaimed = false) 
     if ((run === null && !alreadyClaimed) || (!run && retry)) {
       return false;
     }
-    const heartbeat = run
-      ? setInterval(() => void protect(() => store.beat(run)), HEARTBEAT_MS)
-      : undefined;
+    const heartbeat = run ? startHeartbeat(() => protect(() => store.beat(run))) : undefined;
     heartbeat?.unref();
     let result: JobResult = { outcome: 'failed', failures: 1 };
     try {

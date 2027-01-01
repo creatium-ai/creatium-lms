@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { stillOpen } from './access.js';
+import { renewing } from './renewing.js';
 
 const { attempts, enrolments } = schema;
 
@@ -12,10 +13,12 @@ export type CountedAs = 'not_started' | 'in_progress' | 'completed' | 'ended';
 /**
  * Which figure counts a course of the person, and so which filter of their list shows it. The one
  * place that decides it: every count, and the list, go by this. Completed is completed, also after
- * the access ended. A course that closed before it was completed is neither in progress nor still
- * to start, as nothing can be done in it. For a read of `enrolments` with `courses`.
+ * the access ended, except while the certificate is renewed: that is work to do. A course that
+ * closed before it was completed is neither in progress nor still to start, as nothing can be done
+ * in it. For a read of `enrolments` with `courses`.
  */
 export const countedAs = sql<CountedAs>`case
+  when ${renewing} then 'in_progress'
   when ${enrolments.completedAt} is not null then 'completed'
   when not ${stillOpen(sql`${enrolments}`)} then 'ended'
   when ${hasCourseAttempt} then 'in_progress'

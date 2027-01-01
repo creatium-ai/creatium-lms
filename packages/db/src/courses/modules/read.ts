@@ -9,7 +9,9 @@ import { lessonFilesById } from '../../lesson-files/read.js';
 import { type LessonFileRow } from '../../lesson-files/upload.js';
 import { videoFiles } from '../../videos/files.js';
 import { type VideoRow } from '../../videos/uploads.js';
+import { NO_OPENING, type Opening } from '../items/opening.js';
 import { notDeleted } from '../not-deleted.js';
+import { isAt } from '../played.js';
 import { isCourseStarted } from '../started.js';
 import { canBeFirstItem, type StoredItem } from './values.js';
 
@@ -25,10 +27,11 @@ export type ShownItem = Omit<ReadItem, 'kind'> & {
   kind: CourseKindName;
 };
 
-export interface ReadModule {
+export interface ReadModule extends Partial<Opening> {
   id: string;
   /** Null for the one part of a course that was never divided. */
   title: string | null;
+  hidden?: boolean;
   items: ShownItem[];
 }
 
@@ -55,6 +58,9 @@ const itemsOf = (tx: Transaction, courseId: string) =>
         id: courseItems.id,
         position: courseItems.position,
         optional: courseItems.optional,
+        hidden: courseItems.hidden,
+        opensAt: courseItems.opensAt,
+        opensAfterDays: courseItems.opensAfterDays,
         skillIds: courseSkillIds,
         kind: courseItems.kind,
         title: courseItems.title,
@@ -73,7 +79,7 @@ const itemsOf = (tx: Transaction, courseId: string) =>
         fileId: courseItems.fileId,
         videoId: courseItems.videoId,
         started: exists(
-          tx.select({ id: attempts.id }).from(attempts).where(eq(attempts.itemId, courseItems.id)),
+          tx.select({ id: attempts.id }).from(attempts).where(isAt(courseItems.id)),
         ).mapWith(Boolean),
       },
     })
@@ -84,7 +90,13 @@ const itemsOf = (tx: Transaction, courseId: string) =>
 
 async function dividedInto(tx: Transaction, courseId: string): Promise<ReadModule[]> {
   const modules = await tx
-    .select({ id: courseModules.id, title: courseModules.title })
+    .select({
+      id: courseModules.id,
+      title: courseModules.title,
+      hidden: courseModules.hidden,
+      opensAt: courseModules.opensAt,
+      opensAfterDays: courseModules.opensAfterDays,
+    })
     .from(courseModules)
     .where(eq(courseModules.courseId, courseId))
     .orderBy(asc(courseModules.position));
@@ -107,7 +119,8 @@ function asOneModule(course: CourseRow, started: boolean): ReadModule[] {
   const own = { ltiToolId, videoId, ...(course.ltiParams && { ltiParams: course.ltiParams }) };
   const content = { ...own, kind, contentUrl, completionRule, completionPercent, durationSeconds };
   const shown = { ...content, launchTargetId, ...linkColumns({}), pageId: null, fileId: null };
-  const item = { id, title, description: null, optional: false, ...shown, started };
+  const marks = { optional: false, hidden: false, ...NO_OPENING };
+  const item = { id, title, description: null, ...marks, ...shown, started };
   return [{ id, title: null, items: [item] }];
 }
 

@@ -4,13 +4,16 @@ import { canBeSeen, NOT_SEEN } from './seen-name.js';
 
 const id = z.guid();
 const count = z.int().nonnegative();
-const title = z
+export const MAX_NOTIFICATION_TITLE = 80;
+/** One rule for whatever becomes a notification: the inbox reads every title by it again. */
+export const NotificationTitle = z
   .string()
   .trim()
   .min(1)
-  .max(80)
+  .max(MAX_NOTIFICATION_TITLE)
   .refine((value) => !/[\p{Cc}\u2028\u2029]/u.test(value))
   .refine(canBeSeen, NOT_SEEN);
+const title = NotificationTitle;
 const message = z
   .string()
   .trim()
@@ -55,6 +58,17 @@ export const CreateNotificationBody = z.strictObject({
     .optional(),
 });
 export type CreateNotificationBody = z.infer<typeof CreateNotificationBody>;
+
+/** Asked before a message with a link goes out. */
+export const NotificationReachBody = z.strictObject({ audience, courseId: id });
+export type NotificationReachBody = z.infer<typeof NotificationReachBody>;
+export const NotificationReach = z.object({
+  published: z.boolean(),
+  recipients: count,
+  /** Of these, the ones who are not on the linked course and get no link to it. */
+  notOnCourse: count,
+});
+export type NotificationReach = z.infer<typeof NotificationReach>;
 
 export const NotificationParams = z.object({ id });
 export const NotificationsQuery = z.strictObject({

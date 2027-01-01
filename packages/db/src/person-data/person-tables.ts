@@ -5,6 +5,9 @@ import { courseTitle, groupName, teamName, toolName } from './names.js';
 import { type GivenTable, type PersonKey } from './types.js';
 
 export const own = ({ userId }: PersonKey) => sql`user_id = ${userId}`;
+export const ofAttempt = ({ userId }: PersonKey) =>
+  sql`attempt_id in (select a.id from attempts a join enrolments e on e.id = a.enrolment_id
+    where e.user_id = ${userId})`;
 export const PLACE = columns('organisation_id user_id');
 
 /** Who a person is in the company, and what they connected and agreed to. */
@@ -148,6 +151,22 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     // Nobody is kept as having recorded what the person answered themselves.
     reads: {
       by: sql`case when coalesce(actor_id, user_id) = user_id then 'the person' else 'an admin' end`,
+    },
+    whose: own,
+  },
+  {
+    table: schema.companyPolicyAcceptances,
+    time: schema.companyPolicyAcceptances.acceptedAt,
+    file: 'person',
+    as: 'accepted_policies',
+    why: 'the policies of the company they accepted',
+    gives: columns('version accepted_at'),
+    leaves: [...PLACE, 'policy_id'],
+    // By the name it had when they read it.
+    reads: {
+      policy: sql`(select v.title from company_policy_versions v
+        where v.policy_id = company_policy_acceptances.policy_id
+          and v.version = company_policy_acceptances.version)`,
     },
     whose: own,
   },

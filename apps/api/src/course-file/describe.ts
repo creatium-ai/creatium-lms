@@ -1,6 +1,7 @@
 import { type CaptionLanguage, type CoverPhoto } from '@open-lms/contracts';
-import { type CourseContents, type PlayedPackage } from '@open-lms/db';
+import { type CourseContents, type Opening, type PlayedPackage } from '@open-lms/db';
 import { seal } from '../lti/sealing.js';
+import { shownOpening } from '../routes/lesson-opening.js';
 import { toLinkShown } from '../routes/link-shown.js';
 import { type ContentInFile, type CourseFile, headerOf, type ItemContentInFile } from './format.js';
 import {
@@ -160,6 +161,15 @@ interface FoundOut {
   identifiers?: Identifiers;
 }
 
+type Marked = { title: string; optional?: boolean; hidden?: boolean };
+
+const marked = ({ title, optional, hidden, ...opening }: Marked & Partial<Opening>) => ({
+  title,
+  ...(optional && { optional }),
+  ...(hidden && { hidden }),
+  ...shownOpening(opening),
+});
+
 /** What `course.json` says. */
 export function describe(
   contents: CourseContents,
@@ -180,13 +190,12 @@ export function describe(
     items
       .filter((item) => item.moduleId === moduleId)
       .map((item) => ({
-        title: item.title,
-        ...(item.optional && { optional: true }),
+        ...marked(item),
         description: item.description,
         content: required(contentOf(item, item.id, names), item.id) as ItemContentInFile,
       }));
   const inModules = course.hasModules
-    ? modules.map(({ id, title }) => ({ title, lessons: lessonsIn(id) }))
+    ? modules.map((module) => ({ ...marked(module), lessons: lessonsIn(module.id) }))
     : null;
   const content = course.hasModules
     ? null

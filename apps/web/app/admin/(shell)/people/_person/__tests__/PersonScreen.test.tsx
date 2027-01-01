@@ -206,7 +206,7 @@ describe('editing the details', () => {
     await save();
     expect(action).toHaveBeenCalledWith(PERSON_ID, {
       kind: 'edit',
-      changes: { displayName: 'Farid H' },
+      changes: { displayName: 'Farid H', was: { displayName: aPerson().displayName } },
     });
   });
 
@@ -234,7 +234,7 @@ describe('editing the details', () => {
     await save();
     expect(action).toHaveBeenLastCalledWith(PERSON_ID, {
       kind: 'edit',
-      changes: { displayName: name },
+      changes: { displayName: name, was: { displayName: name } },
     });
     expect(action).toHaveBeenCalledTimes(2);
   });
@@ -250,7 +250,9 @@ describe('editing the details', () => {
     await retype(label, typed);
     await save();
     const changes =
-      label === 'Name' ? { displayName: typed } : { email: typed, was: { email: person.email } };
+      label === 'Name'
+        ? { displayName: typed, was: { displayName: person.displayName } }
+        : { email: typed, was: { email: person.email } };
     expect(action).toHaveBeenCalledWith(PERSON_ID, { kind: 'edit', changes });
   });
 
@@ -407,7 +409,7 @@ describe('editing the details', () => {
     await save();
     expect(action).toHaveBeenCalledWith(PERSON_ID, {
       kind: 'edit',
-      changes: { displayName: 'Farid H' },
+      changes: { displayName: 'Farid H', was: { displayName: invited.displayName } },
     });
   });
 

@@ -9,6 +9,7 @@ import {
   MAX_MODULE_ITEMS,
   PublishCourseBody,
   SaveModulesBody,
+  shownModules,
   UploadedCmi5Item,
   UploadedScormItem,
 } from '../modules.js';
@@ -163,4 +164,13 @@ describe('saving modules', () => {
     expect(save(...most).success).toBe(true);
     expect(save(...most, { title: 'M', items: [item] }).success).toBe(false);
   });
+});
+
+it('leaves out hidden modules and hidden lessons, and nothing else', () => {
+  const [open, hidden] = [{ id: 'a' }, { id: 'b', hidden: true }];
+  const modules = [
+    { title: 'One', items: [open, hidden] },
+    { title: 'Two', hidden: true, items: [open] },
+  ];
+  expect(shownModules(modules)).toEqual([{ title: 'One', items: [open] }]);
 });

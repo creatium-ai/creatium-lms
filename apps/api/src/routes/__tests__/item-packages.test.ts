@@ -49,6 +49,52 @@ async function divided() {
 }
 
 describe('a package sent to a module', () => {
+  it.each([
+    ['scorm', () => packageZip()],
+    ['cmi5', () => cmi5Zip()],
+    [
+      'scorm',
+      () =>
+        packageZip(
+          [{ name: 'two.html', data: 'Second SCO' }],
+          manifest12('index.html', SECOND_SCO),
+        ),
+    ],
+  ] as const)(
+    'requires review if the draft is published while storing %s ZIP %#',
+    async (kind, makeZip) => {
+      const { courseId, moduleId } = await divided();
+      const path = `/courses/${courseId}/modules`;
+      const send = (wasPublished: boolean) =>
+        w.author.upload(
+          `${path}/${moduleId}/${kind}-package?revision=1&wasPublished=${wasPublished}`,
+          makeZip(),
+          undefined,
+          'post',
+        );
+      const before = await w.author.call('get', path);
+      const put = w.store.put.bind(w.store);
+      const store = vi.spyOn(w.store, 'put').mockImplementationOnce(async (...args) => {
+        expect((await w.author.call('post', `/courses/${courseId}/publish`)).status).toBe(200);
+        return put(...args);
+      });
+      try {
+        const refused = await send(false);
+        expect(store).toHaveBeenCalled();
+        expect(refused.status).toBe(409);
+        expect(ErrorBody.parse(refused.body).error).toMatchObject({
+          code: 'conflict',
+          details: [{ path: 'wasPublished' }],
+        });
+        expect((await w.author.call('get', path)).body).toEqual(before.body);
+        expect(keysOf(courseId)).toEqual([]);
+        expect((await send(true)).status).toBe(201);
+      } finally {
+        store.mockRestore();
+      }
+    },
+  );
+
   it.each(['scorm', 'cmi5'] as const)(
     'refuses a stale %s append after a lost answer',
     async (kind) => {

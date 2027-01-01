@@ -50,6 +50,7 @@ export function manifest2004(version = '2004 4th Edition'): string {
 }
 
 export const SECOND_SCO = '<item identifier="item2" identifierref="res2"><title>Two</title></item>';
+export const FOLDER = `<item identifier="f"><title>Tools</title>${SECOND_SCO}</item>`;
 
 export const validEntries = (): ZipEntrySpec[] => [
   { name: 'imsmanifest.xml', data: manifest12() },

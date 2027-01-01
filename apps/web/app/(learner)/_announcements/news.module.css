@@ -1,0 +1,122 @@
+/* What an author wrote for the people in a course. The colors are those of the look around it. */
+.card {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 16px 20px;
+  background: var(--surface);
+  border-radius: var(--corner);
+}
+
+.card > h2:first-child {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: normal;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.text {
+  margin: 4px 0 0;
+  font-size: 15px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.card .text {
+  color: var(--ink-soft);
+}
+
+.text a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  align-items: center;
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-soft);
+}
+
+.foot button {
+  min-height: 44px;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--teal);
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.foot button:hover {
+  text-decoration: underline;
+}
+
+/* Slim to look at, but 44px tall to press. */
+.line[type='button'] {
+  display: block;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 12px 0;
+  margin-block: -8px;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 19px;
+  color: inherit;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.line span {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* In the window, which has the colors of every window of the LMS. */
+.all {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.all ul {
+  display: grid;
+  gap: 24px;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.all h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+
+.all p {
+  margin: 4px 0 0;
+}
+
+.all > p:empty {
+  display: none;
+}

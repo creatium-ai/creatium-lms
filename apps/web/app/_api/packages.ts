@@ -113,16 +113,26 @@ export async function forwardItemPackage(
   return forwardZip<AddedItem>(request, to, PLACED_SHAPES[kind], context);
 }
 
-/** Carries the append revision to the API while leaving item replacement queries alone. */
+/** Pass the reviewed state for appends only. Reject repeated values before forwarding a ZIP. */
 function placeQuery(request: Request, seen: string, method?: Target['method']): string | null {
   if (method !== 'POST') {
     return seen;
   }
-  const revisions = new URL(request.url).searchParams.getAll('revision');
-  const parsed = AppendModulePackageQuery.safeParse({ revision: revisions[0] });
-  if (!parsed.success || revisions.length > 1) {
+  const params = new URL(request.url).searchParams;
+  const revisions = params.getAll('revision');
+  const states = params.getAll('wasPublished');
+  const parsed = AppendModulePackageQuery.safeParse({
+    revision: revisions[0],
+    wasPublished: states[0],
+  });
+  if (!parsed.success || revisions.length > 1 || states.length > 1) {
     return null;
   }
-  const { revision } = parsed.data;
-  return revision === undefined ? seen : `${seen || '?'}${seen ? '&' : ''}revision=${revision}`;
+  const query = new URLSearchParams(seen);
+  for (const [key, value] of Object.entries(parsed.data)) {
+    if (value !== undefined) {
+      query.set(key, String(value));
+    }
+  }
+  return query.size ? `?${query}` : '';
 }

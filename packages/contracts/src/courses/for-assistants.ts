@@ -18,6 +18,8 @@ export const LessonForAssistant = CourseItem.pick({
   title: true,
   started: true,
   optional: true,
+  hidden: true,
+  opens: true,
 }).extend({
   kind: z.string(),
   prerequisiteNote: z.string().optional(),
@@ -47,7 +49,7 @@ export const CourseContentForAssistant = Course.pick({
     /** Stands for the title, description, objectives and category. A change to them needs it. */
     detailsRevision: z.string(),
     modules: z.array(
-      CourseModule.pick({ id: true, title: true }).extend({
+      CourseModule.pick({ id: true, title: true, hidden: true, opens: true }).extend({
         lessons: z.array(LessonForAssistant),
       }),
     ),

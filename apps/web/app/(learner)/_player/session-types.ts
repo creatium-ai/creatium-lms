@@ -13,7 +13,7 @@ export interface SessionFlags {
   broken: 'cannot_play' | 'interrupted' | null;
   /** An uploaded video may not be loaded any more, and why. */
   refused: Stopped | null;
-  /** The file that took the place of the one the player was opened with. */
+  /** The latest playback grant after renewal, even when the file is unchanged. */
   replacedBy: Playback | null;
 }
 

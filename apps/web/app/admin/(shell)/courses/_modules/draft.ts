@@ -1,10 +1,14 @@
 import type { ItemContentInput, ItemPackage, SavedItem, SavedModule } from '@open-lms/contracts';
 import type { CourseModules, ShownContent } from '../../../../_api/course-shape';
+import { marksOf, sameMarks } from './marks';
+import type { DraftOpening } from './opening';
 import { moduleName, NO_NAME, ownName } from '../../../../_api/module-name';
 
 /** An item while the course is being put together. */
 export interface DraftItem {
   optional?: boolean;
+  hidden?: boolean;
+  opens?: DraftOpening;
   /** Tells it apart on the page: its id, or a made-up one until it is saved. */
   key: string;
   /** Null until it is saved. */
@@ -25,6 +29,8 @@ export interface DraftModule {
   id: string | null;
   /** Empty while it has no name. */
   title: string;
+  hidden?: boolean;
+  opens?: DraftOpening;
   items: readonly DraftItem[];
 }
 
@@ -84,10 +90,12 @@ export function draftOf({ modules }: Pick<CourseModules, 'modules'>): Draft {
   if (modules.length === 0) {
     return FIRST_DRAFT;
   }
-  return modules.map(({ id, title, items }) => ({
+  return modules.map(({ id, title, hidden, opens, items }) => ({
     key: id,
     id,
     title: ownName(title),
+    ...(hidden && { hidden }),
+    ...(opens && { opens }),
     items: items.map((item) => ({ key: item.id, ...item })),
   }));
 }
@@ -132,14 +140,14 @@ export const calledIn = (draft: Draft, module: Pick<DraftModule, 'key' | 'title'
 
 export const saysTheSame = (one: DraftItem, other: DraftItem | undefined): boolean =>
   one.title === other?.title &&
-  Boolean(one.optional) === Boolean(other.optional) &&
+  sameMarks(one, other) &&
   one.description === other.description &&
   sameContent(one.content, other.content);
 
 export const arrivedAs = (sent: DraftItem, stored: DraftItem | undefined): boolean =>
   stored !== undefined &&
   sent.title === stored.title &&
-  Boolean(sent.optional) === Boolean(stored.optional) &&
+  sameMarks(sent, stored) &&
   sent.description === stored.description &&
   isStoredAs(sent.content, stored.content);
 
@@ -149,6 +157,7 @@ export const sameItem = (one: DraftItem, other: DraftItem | undefined): boolean 
 const sameModule = (one: DraftModule, other: DraftModule | undefined): boolean =>
   one.key === other?.key &&
   one.title === other.title &&
+  sameMarks(one, other) &&
   one.items.length === other.items.length &&
   one.items.every((item, index) => sameItem(item, other.items[index]));
 
@@ -167,6 +176,7 @@ export const isWhatWasSent = (stored: Draft, sent: Draft): boolean =>
     return (
       other !== undefined &&
       nameOf(other) === nameOf(module) &&
+      sameMarks(other, module) &&
       other.items.length === module.items.length &&
       module.items.every((item, at) => arrivedAs(item, other.items[at]))
     );
@@ -177,23 +187,27 @@ const itemsById = (draft: Draft): ReadonlyMap<string, DraftItem> =>
     draft.flatMap(({ items }) => items.flatMap((item) => (item.id ? [[item.id, item]] : []))),
   );
 
+type Typed = Pick<DraftItem, 'optional' | 'opens' | 'title' | 'description' | 'content'>;
+
 /** The item as someone changed it. With other content it is no longer the one from the library. */
-export function changedTo(
-  was: DraftItem,
-  now: Pick<DraftItem, 'optional' | 'title' | 'description' | 'content'>,
-): DraftItem {
+export function changedTo(was: DraftItem, now: Typed): DraftItem {
   const { libraryItemId, ...item } = was;
   const isCopy = libraryItemId !== undefined && sameContent(was.content, now.content);
   const { title, description, content } = now;
   return {
     ...item,
     ...(now.optional !== undefined && { optional: now.optional }),
+    ...(now.opens !== undefined && { opens: now.opens }),
     title,
     description,
     content,
     ...(isCopy ? { libraryItemId } : {}),
   };
 }
+
+/** What was typed about an item: a new one with this key, or what an item becomes. */
+export const itemOf = (was: DraftItem | null, typed: Typed, key: string): DraftItem =>
+  was ? changedTo(was, typed) : { key, id: null, started: false, ...typed };
 
 /** What an item opens as it is sent. An upload changes by another one: only its page is sent. */
 function sentContent(content: ShownContent): ItemContentInput | undefined {
@@ -220,9 +234,6 @@ function sentContent(content: ShownContent): ItemContentInput | undefined {
     : { ...video, url };
 }
 
-const optionalOf = (item: DraftItem, was: DraftItem | undefined) =>
-  item.optional || was?.optional ? { optional: Boolean(item.optional) } : {};
-
 /** An item as it is sent. What it opens is left out when it did not change, or was uploaded. */
 function savedItem(item: DraftItem, was: DraftItem | undefined): SavedItem {
   const isNewFile = item.id === null && isUploadedVideo(item.content);
@@ -231,7 +242,7 @@ function savedItem(item: DraftItem, was: DraftItem | undefined): SavedItem {
     ...(item.id === null ? {} : { id: item.id }),
     title: item.title,
     description: item.description,
-    ...optionalOf(item, was),
+    ...marksOf(item, was),
   };
   if (item.id === null && item.libraryItemId) {
     return { ...saved, libraryItemId: item.libraryItemId };
@@ -246,6 +257,10 @@ export function savedOf(draft: Draft, was: Draft): SavedModule[] {
   return draft.map((module) => ({
     ...(module.id === null ? {} : { id: module.id }),
     title: nameOf(module),
+    ...marksOf(
+      module,
+      was.find(({ id }) => id !== null && id === module.id),
+    ),
     items: module.items.map((item) => savedItem(item, before.get(item.id ?? ''))),
   }));
 }

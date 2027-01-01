@@ -1,6 +1,7 @@
 /** An in-process Postgres with every migration applied, for tests in other packages. */
 export * from './__tests__/test-db.js';
 export { seedEvent, seedToken, type SeededEvent } from './__tests__/audit-log.js';
+export { seedCompanyPolicy } from './__tests__/company-policy-seeds.js';
 export * from './__tests__/course-seeds.js';
 export {
   finishedAt,
@@ -34,3 +35,12 @@ export {
 export * from './__tests__/video-seeds.js';
 export { finishCourse, seedRule, standing } from './__tests__/enrolment-rules.js';
 export { openRealPostgres, type RealPostgres } from './__tests__/real-postgres.js';
+export {
+  awardsOf,
+  dayIn,
+  expiresIn,
+  giveCertificates,
+  renew,
+  renewalsOf,
+  roundOf,
+} from './__tests__/renewal-seeds.js';

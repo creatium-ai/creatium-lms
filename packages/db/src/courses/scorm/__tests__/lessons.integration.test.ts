@@ -1,14 +1,16 @@
 import { asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { seedInModules, setModuleOpening } from '../../../__tests__/course-item-seeds.js';
 import { seedCourse } from '../../../__tests__/course-seeds.js';
 import { SCORM_ITEM, seedItem, seedModule } from '../../../__tests__/module-seeds.js';
 import { newPackage } from '../../../__tests__/scorm-seeds.js';
 import { openTestDb, type OpenTestDb, seedOrganisation } from '../../../__tests__/test-db.js';
 import * as schema from '../../../schema.js';
+import { findMyOutline } from '../../items/outline.js';
 import { findCourseModules } from '../../modules/index.js';
 import { addScormLessons, addScormPackage } from '../index.js';
 
-const { courseItems, scormPackageFiles, scormPackages } = schema;
+const { courseItems, courseModules, scormPackageFiles, scormPackages } = schema;
 const { MAX_COURSE_MODULES, MAX_MODULE_ITEMS } = schema;
 const EMPTY = { published: false, kind: null, contentUrl: null, completionRule: null };
 
@@ -81,6 +83,37 @@ describe('a package with several lessons', () => {
       ['Last', []],
     ]);
     expect((await findCourseModules(t.db, org, courseId))!.revision).toBe(1);
+  });
+
+  it('gives the modules of its folders the day of the module it goes into', async () => {
+    const { courseId, first } = await twoModules();
+    await setModuleOpening(t.db, first.id, { opensAfterDays: 14 });
+    expect((await add(courseId, first.id, [['Tools', ['a']]])).status).toBe('added');
+    const modules = (await findCourseModules(t.db, org, courseId))!.modules;
+    expect(modules.slice(0, 2)).toMatchObject([
+      { id: first.id, opensAfterDays: 14 },
+      { title: 'Tools', opensAt: null, opensAfterDays: 14 },
+    ]);
+  });
+
+  it('keeps the modules of its folders hidden when it goes into a hidden one', async () => {
+    const who = await seedInModules(t.db, org, [{}]);
+    const hidden = await seedModule(t.db, who, 1, 'Later');
+    await t.db.update(courseModules).set({ hidden: true }).where(eq(courseModules.id, hidden.id));
+    const seen = () => findMyOutline(t.db, who);
+    const before = await seen();
+    expect(before).toMatchObject({ outline: { itemCounts: { total: 1 } } });
+    const added = await add(who.courseId, hidden.id, [
+      ['Tools', ['a']],
+      ['Rules', ['b']],
+    ]);
+    expect(added.status).toBe('added');
+    expect(await seen()).toEqual(before);
+    expect((await findCourseModules(t.db, org, who.courseId))!.modules.slice(1)).toMatchObject([
+      { title: 'Later', hidden: true },
+      { title: 'Tools', hidden: true },
+      { title: 'Rules', hidden: true },
+    ]);
   });
 
   it('gives each lesson a record of its own, on one set of files', async () => {

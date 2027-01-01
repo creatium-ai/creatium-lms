@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
-import { SURVEY_FIELDS, type SurveyField } from '../../audit-courses.js';
+import { SURVEY_FIELDS, type SurveyField } from '../../audit-course-survey.js';
 import { courses, courseSurveys, surveyAnswers, type SurveyQuestionJson } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { notDeleted } from '../not-deleted.js';
