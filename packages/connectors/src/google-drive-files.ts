@@ -51,10 +51,11 @@ async function find(
   if (!url) {
     return undefined;
   }
-  const { id, name, size, trashed } = parsed(
-    File,
-    await readJson(url, { key, signal, attempts: 1 }),
-  );
+  const answer = await readJson(url, { key, signal, attempts: 1, mayBeGone: true });
+  if (answer === undefined) {
+    return undefined;
+  }
+  const { id, name, size, trashed } = parsed(File, answer);
   return size === undefined || trashed
     ? undefined
     : { id, name: titleOf(name), byteSize: Number(size) };

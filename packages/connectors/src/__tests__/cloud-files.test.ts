@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { googleDriveFiles, oneDriveFiles, type CloudFileSource } from '../index.js';
 import {
   startFakeGoogle,
@@ -20,6 +20,7 @@ const bytes = Buffer.from('%PDF-1.7 a file');
 
 const closing: (() => Promise<void>)[] = [];
 afterEach(async () => {
+  vi.unstubAllGlobals();
   await Promise.all(closing.splice(0).map((close) => close()));
 });
 
@@ -48,6 +49,17 @@ async function microsoft(): Promise<[CloudFileSource, FakeMicrosoft]> {
   ]);
   return [oneDriveFiles(TYPES), fake];
 }
+
+const notThere = () =>
+  vi.stubGlobal('fetch', () => Promise.resolve(new Response('{}', { status: 404 })));
+
+it.each([
+  ['Google Drive', googleDriveFiles(TYPES)],
+  ['OneDrive', oneDriveFiles(TYPES)],
+])('a file that is gone from %s is none', async (_name, source) => {
+  notThere();
+  expect(await source.find('token', 'gone', signal)).toBeUndefined();
+});
 
 describe('a file of Google Drive', () => {
   it('asks for picked files only, with the picker and no lasting token', async () => {

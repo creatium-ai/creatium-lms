@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import {
   claimDueConnection,
   isStillClaimed,
+  removeLateSignIns,
   saveSync,
   type Database,
   type DueConnection,
@@ -28,16 +29,30 @@ vi.mock('../personal.js', () => ({
 
 beforeEach(() => vi.resetAllMocks());
 
+const box = secretBox(randomBytes(32));
+const owner = { organisationId: 'local-company', provider: 'hubspot', userId: 'local-learner' };
+const dueConnection = () =>
+  ({ ...owner, id: 'local-connection', ...box.seal('fake-token', owner) }) as DueConnection;
+
+it('syncs what is due also when the late sign-ins could not be removed', async () => {
+  const due = dueConnection();
+  vi.mocked(removeLateSignIns).mockRejectedValueOnce(new Error('unavailable'));
+  vi.mocked(claimDueConnection).mockResolvedValueOnce(due).mockResolvedValueOnce(undefined);
+  vi.mocked(isStillClaimed).mockResolvedValueOnce(true);
+  vi.mocked(saveSync).mockResolvedValueOnce(true);
+  const log = vi.fn();
+
+  const counts = await syncDue({} as Database, { box }, log, 1);
+  expect(counts).toEqual({ succeeded: 1, failed: 0 });
+  expect(saveSync).toHaveBeenCalledExactlyOnceWith(expect.anything(), due, []);
+  const line = { level: 'error', msg: 'late sign-ins not removed' };
+  expect(log).toHaveBeenCalledWith(expect.objectContaining(line));
+});
+
 it.each([true, false])(
   'preserves one claim error and counts a sync only if its claim is current (%s)',
   async (current) => {
-    const box = secretBox(randomBytes(32));
-    const owner = { organisationId: 'local-company', provider: 'hubspot', userId: 'local-learner' };
-    const due = {
-      ...owner,
-      id: 'local-connection',
-      ...box.seal('fake-token', owner),
-    } as DueConnection;
+    const due = dueConnection();
     vi.mocked(claimDueConnection)
       .mockResolvedValueOnce(due)
       .mockRejectedValueOnce(new Error('unavailable'))

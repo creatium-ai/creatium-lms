@@ -89,7 +89,10 @@ async function find(
   }
   const url = addressOf(`items/${fileId}`, FIELDS);
   // Someone is waiting for this, so it is asked once.
-  const answer = await readJson(url, { key, signal, attempts: 1 });
+  const answer = await readJson(url, { key, signal, attempts: 1, mayBeGone: true });
+  if (answer === undefined) {
+    return undefined;
+  }
   const { id, name, size, file } = parsed(Item, answer);
   return file && size !== undefined ? { id, name: titleOf(name), byteSize: size } : undefined;
 }
