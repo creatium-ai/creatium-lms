@@ -53,6 +53,22 @@ test('a choice that was not saved says so, and can be made again', async ({
   await expect(cardOf(page).getByRole('alert')).toHaveText('');
 });
 
+test('on a phone the title is seen once, and the card is still named', async ({
+  page,
+  request,
+  signInAs,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'a wide window has no row above the card');
+  await pickTheme(request, await signInAs('it-admin'), 'atlas');
+  await signInAs('learner');
+  await page.goto('/settings');
+  await openRow(page, TITLE);
+  await expect(one(page, DUE)).toBeVisible();
+  const title = cardOf(page).getByRole('heading', { name: TITLE });
+  await expect.poll(async () => (await title.boundingBox())?.height).toBeLessThanOrEqual(1);
+});
+
 for (const look of LEARNER_THEMES) {
   test(`fits every window in ${look}`, async ({ page, request, signInAs }) => {
     test.slow();
