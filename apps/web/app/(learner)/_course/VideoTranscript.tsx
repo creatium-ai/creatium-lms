@@ -1,6 +1,6 @@
 import { styled } from '@mui/material/styles';
 import { ChevronDownIcon, CompactPager, Notice, RowList, Select } from '@open-lms/maker-ui';
-import { useEffect, useState, type JSX, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type JSX, type RefObject } from 'react';
 import { clockText } from '../_courses/course-row';
 import { Quiet } from './CourseView.styles';
 import { GLASS } from './Outline.styles';
@@ -122,8 +122,21 @@ interface TranscriptProps {
 
 export function VideoTranscript({ video }: TranscriptProps): JSX.Element {
   const [player, setPlayer] = useState<HTMLVideoElement | null>(null);
+  const rule = useRef<HTMLDetailsElement>(null);
+  useLayoutEffect(() => {
+    const details = rule.current;
+    const element = video.current;
+    return () => {
+      if (details?.contains(document.activeElement)) {
+        element?.focus({ preventScroll: true });
+      }
+    };
+  }, [video]);
   return (
-    <Rule onToggle={(event) => setPlayer(event.currentTarget.open ? video.current : null)}>
+    <Rule
+      ref={rule}
+      onToggle={(event) => setPlayer(event.currentTarget.open ? video.current : null)}
+    >
       <summary>
         Transcript
         <ChevronDownIcon />
