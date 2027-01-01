@@ -1,5 +1,7 @@
 import { seenKey as assignKey } from '../../assign-file/assignments.js';
 import { type Judged } from '../../assign-file/judge.js';
+import { createHash } from 'node:crypto';
+import { readCalendarFile } from '../../calendar/import/read-file.js';
 import { listKey } from '../../enrolment-list/changes.js';
 import { type Weighed } from '../../enrolment-list/weigh.js';
 import { seenKey } from '../../course-spreadsheet/checked.js';
@@ -96,6 +98,18 @@ const ICS = [
   ...['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:town-hall', 'SUMMARY:Town hall'],
   ...['DTSTART;VALUE=DATE:20350107', 'END:VEVENT', 'END:VCALENDAR'],
 ].join('\r\n');
+/** What the check of that file answers as its key: one new event, and nothing else. */
+const SEEN = createHash('sha256')
+  .update(
+    JSON.stringify([
+      readCalendarFile(ICS, { ownZone: 'UTC', now: new Date() }).events.map(
+        ({ uid, part, hash }) => [`${uid} ${part}`, hash, 'new'],
+      ),
+      [],
+      [],
+    ]),
+  )
+  .digest('hex');
 const EVENT = {
   title: 'Town hall',
   allDay: true,
@@ -342,7 +356,7 @@ const requests: Record<string, With | With[]> = {
   'POST /calendar-events/import': at(
     (a) => {
       const audience = JSON.stringify({ kind: 'course', courseId: a.course });
-      return `${events}/import?timeZone=UTC&seen=${'0'.repeat(64)}&audience=${encodeURIComponent(audience)}`;
+      return `${events}/import?timeZone=UTC&seen=${SEEN}&audience=${encodeURIComponent(audience)}`;
     },
     () => ICS,
     'text/calendar',
