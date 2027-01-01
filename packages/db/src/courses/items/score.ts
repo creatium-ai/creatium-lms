@@ -42,3 +42,24 @@ export const percentOf = (item: SQL, enrolment: SQL): SQL => sql`(
     when 'cmi5' then ${ofCmi5(sql`run_of`)}
     when 'questions' then ${ofQuestions(sql`run_of`)} else ${ofTool(item, sql`run_of`)} end)::numeric, 9)
   from attempts run_of where run_of.enrolment_id = ${enrolment}.id and run_of.item_id = ${item}.id)`;
+
+// As `isEarned` in the API: from then on its content opens to look back at, and a second pass is
+// refused. A record that cannot be read goes by whether the lesson is done.
+const isCmi5Over = (attempt: SQL): SQL => sql`exists (
+  select 1 from (select case when ${READABLE} then run.record->'aus'->0 end as unit
+    from cmi5_registrations run where run.attempt_id = ${attempt}.id) played
+  where case when unit is null then ${attempt}.completed_at is not null
+    else json_typeof(unit->'passed') = 'object' or json_typeof(unit->'waived') = 'object'
+      or (json_typeof(unit->'completedAt') = 'string'
+        and coalesce(unit->>'moveOn', '') not in ('Passed', 'CompletedAndPassed')) end)`;
+
+/**
+ * Whether no better score can come: cmi5 content that is passed, or done without one, is never
+ * scored again, and who passed questions gets no more tries. Then the score asked for is met,
+ * however low theirs is, as nobody could ever reach it.
+ */
+export const isOver = (item: SQL, enrolment: SQL): SQL => sql`exists (
+  select 1 from attempts over_of
+  where over_of.enrolment_id = ${enrolment}.id and over_of.item_id = ${item}.id
+    and case ${item}.kind when 'questions' then over_of.completed_at is not null
+      when 'cmi5' then ${isCmi5Over(sql`over_of`)} else false end)`;

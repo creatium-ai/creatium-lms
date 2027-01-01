@@ -16,7 +16,7 @@ import {
   CONDITION_COPY as C,
   isFull,
   MATCHES,
-  whyIdle,
+  noteOn,
   withRow,
   wrongIn,
   type ConditionRow,
@@ -69,7 +69,7 @@ function What({ row, place, id, isChecked, onChange }: RowProps): JSX.Element {
       options={optionsFor(course, what)}
       value={what || null}
       error={isChecked && what === '' ? wrongIn(row) : undefined}
-      hint={what ? whyIdle(course.parts.get(what), percent !== '') : undefined}
+      hint={what ? noteOn(course.parts.get(what), percent !== '') : undefined}
       onChange={(next) => onChange({ ...row, what: next, percent: '' })}
     />
   );

@@ -270,12 +270,22 @@ describe('a score', () => {
     expect(await launch(who, after)).toBe('opens_after');
   });
 
+  const SHARE = { scaled: 0.8, raw: null, min: null, max: null };
+  const FEW = { scaled: null, raw: 15, min: 0, max: 20 };
+  const failedWith = (score: object) => ({ passed: null, failed: { at: 'then', score } });
+
   it.each([
-    ['its share', { scaled: 0.8, raw: null, min: null, max: null }, true],
-    ['its points', { scaled: null, raw: 17, min: 0, max: 20 }, true],
-    ['too few points', { scaled: null, raw: 15, min: 0, max: 20 }, false],
-    ['points without bounds', { scaled: null, raw: 90, min: null, max: null }, false],
-  ])('of a cmi5 lesson by %s', async (_, score, opens) => {
+    ['its share', failedWith(SHARE), true],
+    ['its points', failedWith({ ...FEW, raw: 17 }), true],
+    ['too few points', failedWith(FEW), false],
+    ['points without bounds', failedWith({ ...SHARE, scaled: null, raw: 90 }), false],
+    ['a pass with too few points', { passed: { at: 'now', score: FEW }, failed: null }, true],
+    ['a pass without a score', { passed: { at: 'now', score: null }, failed: null }, true],
+    ['its end, without a score', { completedAt: 'now', moveOn: 'Completed' }, true],
+    ['its end, when it has to be passed', { completedAt: 'now', moveOn: 'Passed' }, false],
+    ['its end, when it needs both', { completedAt: 'now', moveOn: 'CompletedAndPassed' }, false],
+    ['a visit, when nothing is asked', { completedAt: null, moveOn: 'NotApplicable' }, false],
+  ])('of a cmi5 lesson by %s', async (_, unit, opens) => {
     const { who, quiz, last } = await scored({ ...SCORM_ITEM, kind: 'cmi5' });
     const [attempt] = await t.db
       .insert(schema.attempts)
@@ -289,8 +299,7 @@ describe('a score', () => {
     const registration = (record: unknown) => ({
       ...{ id: crypto.randomUUID(), attemptId: attempt.id, organisationId: org, packageId, record },
     });
-    const failed = { at: 'then', score: { scaled: 0.1, raw: null, min: null, max: null } };
-    const record = { aus: [{ passed: { at: 'now', score }, failed }] };
+    const record = { aus: [unit] };
     await t.db.insert(schema.cmi5Registrations).values(registration(record));
     expect((await waitOf(who, last)) === undefined).toBe(opens);
     // Text that the database keeps and cannot read again is no score, and no error.

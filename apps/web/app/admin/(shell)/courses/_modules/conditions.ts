@@ -19,6 +19,7 @@ export const CONDITION_COPY = {
   gone: 'It was removed, so learners don’t wait for it.',
   hidden: 'It is hidden, so learners don’t wait for it.',
   noScore: 'It gives no score, so learners don’t wait for it.',
+  passed: 'Learners who pass this lesson don’t need the score too.',
   letGo: 'No longer waits: the lesson was removed or hidden',
 } as const;
 
@@ -132,6 +133,10 @@ export function whyIdle(part: Part | undefined, hasPercent: boolean): string | u
   }
   return hasPercent && !part.scored ? CONDITION_COPY.noScore : undefined;
 }
+
+/** What an author should know about a condition: that it does nothing, or that a pass is enough. */
+export const noteOn = (part: Part | undefined, hasPercent: boolean): string | undefined =>
+  whyIdle(part, hasPercent) ?? (hasPercent && part?.passedOnce ? CONDITION_COPY.passed : undefined);
 
 /** More names than this are counted, so that the line stays one. */
 const NAMED = 2;

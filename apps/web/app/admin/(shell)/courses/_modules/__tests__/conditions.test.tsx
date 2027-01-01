@@ -4,7 +4,7 @@ import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { anItem, itemId, moduleId, theModules } from '../../../../../../test/modules';
 import { renderInTheme } from '../../../../../../test/render';
-import { CONDITION_COPY as C } from '../conditions';
+import { CONDITION_COPY as C, noteOn } from '../conditions';
 import { draftOf, savedOf, type Draft } from '../draft';
 import { ModuleSettings } from '../ModuleSettings';
 import { checkOpening, openingValues, type DraftOpening } from '../opening';
@@ -66,6 +66,16 @@ describe('what a module can wait for', () => {
 });
 
 describe('what an author chose', () => {
+  it.each([
+    ['cmi5', true],
+    ['scorm', false],
+  ])('says for %s with a score whether a pass is enough: %s', (kind, isSaid) => {
+    const { parts } = coursePartsOf(course({ [TEST]: { content: { kind } } }), null);
+    const test = parts.get(`lesson:${TEST}`);
+    expect(noteOn(test, true)).toBe(isSaid ? C.passed : undefined);
+    expect(noteOn(test, false)).toBeUndefined();
+  });
+
   it('goes beside the day, and is taken away with null', () => {
     const was = { afterDays: 3, ...all({ lesson: GUIDE }, { lesson: TEST, percent: 80 }) };
     const values = openingValues(was);

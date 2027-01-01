@@ -10,12 +10,17 @@ import type { DraftOpening } from './opening';
 /** The kinds of lesson that can report a score. */
 const SCORED: readonly ShownKind[] = ['scorm', 'cmi5', 'lti', 'questions'];
 
+/** Those that are never scored again once they are passed. */
+const PASSED_ONCE: readonly ShownKind[] = ['cmi5', 'questions'];
+
 /** A lesson or a module of the course, as far as another one can wait for it. */
 export interface Part {
   title: string;
   /** Learners never see it, so nothing can wait for it. */
   hidden: boolean;
   scored: boolean;
+  /** Who passed it cannot score better, so learners do not need the score as well. */
+  passedOnce?: boolean;
   isModule: boolean;
 }
 
@@ -50,7 +55,8 @@ export function partsOf(modules: readonly Listed[]): Parts {
     for (const { key: itemKey, name: itemTitle, kind, ...item } of items) {
       const isHidden = hidden || item.hidden === true;
       const scored = SCORED.includes(kind);
-      const part = { title: itemTitle, hidden: isHidden, scored, isModule: false };
+      const passedOnce = PASSED_ONCE.includes(kind);
+      const part = { title: itemTitle, hidden: isHidden, scored, passedOnce, isModule: false };
       parts.set(`lesson:${itemKey}`, part);
     }
   });

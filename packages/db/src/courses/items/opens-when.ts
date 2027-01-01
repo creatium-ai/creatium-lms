@@ -1,6 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { isRequired, isShown } from './shown.js';
-import { percentOf, SCORED_KINDS } from './score.js';
+import { isOver, percentOf, SCORED_KINDS } from './score.js';
 
 /** What a lesson or a module waits for: a lesson to be done or scored in, or a whole module. */
 export type OpeningCondition = { lesson: string; percent?: number } | { module: string };
@@ -30,12 +30,10 @@ const doneBy = (enrolment: SQL, item: SQL): SQL => sql`exists (select 1 from att
   where done.enrolment_id = ${enrolment}.id and done.item_id = ${item}.id
     and done.completed_at is not null)`;
 
-// Who passed a lesson of questions gets no more tries at it, so more than its own pass mark is never
-// asked for. Passed before that mark went up is still passed.
+// A lesson of questions is never scored again once it is passed, so no more than its own pass mark is
+// asked for.
 const percentAsked = sql`least((rule->>'percent')::int,
   case when wanted.kind = 'questions' then (wanted.question_set->>'passPercent')::int end)`;
-const isPassed = (enrolment: SQL): SQL =>
-  sql`wanted.kind = 'questions' and ${doneBy(enrolment, sql`wanted`)}`;
 
 // A lesson learners do not see, or that gives no score any more, asks for nothing. Nobody could
 // ever do it, so it must not keep anyone out.
@@ -44,7 +42,7 @@ const lessonAsked = (item: SQL, enrolment: SQL): SQL => sql`
     jsonb_build_array(wanted.id) as ids,
     case when rule->>'percent' is null then ${doneBy(enrolment, sql`wanted`)}
       else coalesce(${percentOf(sql`wanted`, enrolment)} >= ${percentAsked}, false)
-        or ${isPassed(enrolment)}
+        or ${isOver(sql`wanted`, enrolment)}
     end as met
   from course_items wanted
   where wanted.id = (rule->>'lesson')::uuid and wanted.course_id = ${item}.course_id
