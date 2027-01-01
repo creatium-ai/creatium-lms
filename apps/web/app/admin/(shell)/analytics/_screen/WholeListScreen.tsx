@@ -5,13 +5,12 @@ import { useMemo, type JSX, type ReactNode } from 'react';
 import type { PageLoad } from '../../../_list/load-page';
 import type { ListNavigation } from '../../../_list/navigation';
 import { PageStack, ShellLink } from '../../../_ui/parts';
-import { reportPath } from '../../courses/_list/areas';
 import { analyticsHref, OVERVIEW, type AnalyticsState } from './address';
 import { TeamFilter } from './Controls';
 import { COURSES, COURSES_OF_TEAMS, TEAMS, TITLE } from './copy';
 import type { AnalyticsView, TeamPick } from './load';
 import { barOf, teamBarOf, type ProgressBar } from './numbers';
-import { teamHref } from './Previews';
+import { courseHrefFor, teamHref } from './Previews';
 import { WholeList } from './WholeList';
 
 type Whole = PageLoad<AnalyticsState, ProgressBar>;
@@ -63,7 +62,7 @@ export function WholeListScreen(props: WholeListScreenProps): JSX.Element {
         words={words}
         refusedSearch={refusedSearch}
         nav={nav}
-        hrefOf={isCourses ? reportPath : ({ id }) => teamHref(state, id)}
+        hrefOf={isCourses ? courseHrefFor(state) : ({ id }) => teamHref(state, id)}
       />
     </PageStack>
   );
