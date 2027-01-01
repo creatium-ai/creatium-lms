@@ -29,6 +29,7 @@ export function registerMyOutline(api: Api, db: () => Database): void {
         coverPhoto: course.course.coverPhoto,
         coverVersion: course.course.coverVersion,
         state: course.state,
+        ...(course.renewing ? { renewing: true } : {}),
         completedAt: isoOrNull(course.completedAt),
         ...toByHand(course),
         dueAt: isoOrNull(course.dueAt),

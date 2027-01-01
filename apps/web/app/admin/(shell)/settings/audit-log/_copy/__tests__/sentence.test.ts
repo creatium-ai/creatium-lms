@@ -56,6 +56,16 @@ describe('the sentence', () => {
     expect(row(undone).facts).toEqual([]);
   });
 
+  it('says whose assignment was reviewed, and with what answer', () => {
+    const within = { type: 'course', id: 'c1', name: 'Fire safety', status: 'active' } as const;
+    const details = { courseId: 'c1', decision: 'revise' };
+    const reviewed = row({ action: 'enrolment.hand_in_reviewed', details, within });
+    expect(said(reviewed)).toBe(
+      'Maria Santos reviewed the assignment of Farid Haddad in Fire safety',
+    );
+    expect(reviewed.facts).toEqual(['Changes asked']);
+  });
+
   it('names the team that Home calls "a team"', () => {
     const given = row({ action: 'unit.role_given', details: { role: 'manager', unitId: 'u1' } });
     expect(said(given)).toBe('Maria Santos gave Farid Haddad the Manager role in Sales');

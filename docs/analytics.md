@@ -30,6 +30,9 @@ with the enrollments they keep, so its rows can add up to more than the completi
 - **Marked by hand:** a course that somebody marked as completed for a person counts like any other,
   on the day it was marked for. Undoing the completion takes it out of the numbers again, unless the
   person has completed the course themselves.
+- **Renewing a certificate:** someone who takes a course again still counts as completed, on the first
+  date. Their scores are the ones from before until a lesson has a new one. See
+  [the rules](certificate-renewal.md).
 - **Days:** a day is the 24 hours before the moment the page was read, not a calendar day, so time
   zones do not move the numbers. The page and the file say at what time a day ends, in UTC. Two files
   made at different times cut the days at different times, so their days can differ.
@@ -56,8 +59,10 @@ own page under **People**. When the content reported a score for somebody on the
 | `so far`           | The score may still change: the lesson is not finished, or not fully graded.  |
 | `3 scores`         | More than one lesson of the course reported a score. It opens a list of them. |
 
-Only SCORM and cmi5 packages and LTI tools report scores, and a tool never says whether
-someone passed. A video, a page or a PDF has none.
+Only SCORM and cmi5 packages, LTI tools and assignments have scores. A tool never says whether
+someone passed. An assignment has the score its trainer gave, from 0 to 100: "so far" while the work
+has to be handed in again, and final once it is accepted. Without a score from the trainer it has none,
+as a video, a page or a PDF.
 
 The menu above the list shows all of them, or only who is done, overdue or not done. Someone is
 overdue while the due date is past and the course is not done, so a person whose score says

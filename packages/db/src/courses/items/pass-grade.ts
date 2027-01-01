@@ -46,7 +46,8 @@ const NOBODY = sql`'{}'::uuid[]`;
 
 /**
  * Who has done every required lesson and is still not finished: their grade is below the pass
- * grade, or not final yet. The caller holds the course's own attempts of these people, so no score
+ * grade, or not final yet. Who renews their certificate needs new scores: one from before says nothing
+ * of this round. The caller holds the course's own attempts of these people, so no score
  * of theirs changes meanwhile.
  */
 export async function heldBackByGrade(
@@ -68,7 +69,7 @@ export async function heldBackByGrade(
   const heldBack: string[] = [];
   for (let start = 0; course && start < ready.length; start += AT_ONCE) {
     const ids = ready.slice(start, start + AT_ONCE).map(({ id }) => id);
-    const results = await listKeptResults(tx, first.organisationId, ids);
+    const results = await listKeptResults(tx, first.organisationId, ids, 'this_round');
     const ofPerson = (id: string) => results.filter(({ enrolmentId }) => enrolmentId === id);
     heldBack.push(...ids.filter((id) => !rule(course, ofPerson(id))));
   }

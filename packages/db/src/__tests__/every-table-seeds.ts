@@ -10,7 +10,14 @@ import { launchCmi5, seedCmi5Package } from './cmi5-seeds.js';
 import { LINK_CONTENT, seedEnrolment } from './course-seeds.js';
 import { FILE_ITEM, seedLessonFile } from './file-seeds.js';
 import { seedEveryLtiTable } from './lti-seeds.js';
-import { LINK_ITEM, seedItem, seedModule, toolItem } from './module-seeds.js';
+import {
+  ASSIGNMENT_ITEM,
+  LINK_ITEM,
+  seedHandIn,
+  seedItem,
+  seedModule,
+  toolItem,
+} from './module-seeds.js';
 import { seedInbox } from './notification-seeds.js';
 import { PAGE_ITEM, pageDoc, seedPage } from './page-seeds.js';
 import { launchScorm, seedScormPackage } from './scorm-seeds.js';
@@ -73,16 +80,22 @@ async function seedCertificate(db: TestDb, enrolment: typeof schema.enrolments.$
     .insert(schema.courseCertificateSettings)
     .values({ courseId, organisationId, enabled: true });
   const completedAt = new Date('2026-12-08T09:00:00Z');
-  await db.insert(schema.courseCertificates).values({
-    organisationId,
-    enrolmentId,
-    completedAt,
-    completedOn: '2026-12-08',
-    company: 'Northwind',
-    course: 'Listening and feedback',
-    recipient: 'Amelia Rose',
-    issuedAt: completedAt,
-  });
+  const [award] = await db
+    .insert(schema.courseCertificates)
+    .values({
+      organisationId,
+      enrolmentId,
+      completedAt,
+      completedOn: '2026-12-08',
+      company: 'Northwind',
+      course: 'Listening and feedback',
+      recipient: 'Amelia Rose',
+      issuedAt: completedAt,
+    })
+    .returning();
+  await db
+    .insert(schema.courseRenewals)
+    .values({ organisationId, enrolmentId, certificateId: award.id, finishedAt: new Date() });
   // After the award, which is then the one of this completion.
   await db
     .update(schema.enrolments)
@@ -183,6 +196,9 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.launchResults)
     .values({ launchId: randomUUID(), organisationId: org, attemptId: attempt.id, score: 0.8 });
+  // One that a renewal set aside.
+  const setAside = { organisationId: org, enrolmentId: enrolment.id, number: -1_999_000_001 };
+  await db.insert(schema.attempts).values(setAside);
   await someoneWatching(db, org);
   await seedVideo(db, org, course.id, { uploadedBy: lead, storageUploadId: 'open' });
   const played = await seedEnrolment(db, org);
@@ -220,6 +236,12 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   // One file that an item of a course and one of the library share.
   const fileId = await seedLessonFile(db, org, { uploadedBy: lead });
   await seedItem(db, module, 2, { ...FILE_ITEM, fileId });
+  const itemId = await seedItem(db, module, 3, ASSIGNMENT_ITEM);
+  const [dividedFor] = await db
+    .insert(schema.enrolments)
+    .values({ organisationId: org, userId: lead, courseId: divided.id })
+    .returning();
+  await seedHandIn(db, { organisationId: org, enrolmentId: dividedFor.id, itemId });
   await db.insert(schema.libraryItems).values({ ...FILE_ITEM, organisationId: org, fileId });
   await db
     .insert(schema.activeCourses)

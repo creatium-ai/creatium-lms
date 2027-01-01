@@ -24,6 +24,7 @@ import {
   reportProgress,
   type Answer,
 } from './learning.ts';
+import { answerMyHandIns, reviewFor } from './hand-ins.ts';
 import { answerLearnerFile, LESSON_FILES } from './lesson-files.ts';
 import { searchLessons } from './lesson-search.ts';
 import { answerMedia } from './media.ts';
@@ -44,7 +45,7 @@ import {
   saveOwnPassword,
   turnOffOwnTwoStep,
 } from './own-sign-in.ts';
-import { answerCertificateFile, award, isAwarded } from './certificates.ts';
+import { answerCertificateFile, awardFrom } from './certificates.ts';
 import { myGrades } from './grades.ts';
 import { answerPackage } from './package-content.ts';
 import { BROKEN_REQUEST_ID, type MockFailure } from './personas.ts';
@@ -57,6 +58,7 @@ import {
   type CallName,
   type Session,
 } from './sessions.ts';
+import { certificateEnds, renewCourse } from './renewals.ts';
 import { answerTool } from './tool-page.ts';
 import { uploadedFile } from './uploaded-file.ts';
 
@@ -170,8 +172,16 @@ const ROUTES: readonly Route[] = [
     method: 'GET',
     path: new RegExp(`^/me/courses/${ANY}/certificate$`),
     name: 'certificate',
-    run: ({ id, session }) =>
-      isAwarded(id) ? { ok: true, body: award(session.displayName) } : NOT_FOUND,
+    run: ({ id, session }) => {
+      const body = awardFrom(session, id);
+      return body ? { ok: true, body } : NOT_FOUND;
+    },
+  },
+  {
+    method: 'POST',
+    path: new RegExp(`^/me/courses/${ANY}/certificate/renewal$`),
+    name: 'certificate',
+    run: withId((c) => renewCourse(c.session, c.id)),
   },
   {
     method: 'GET',
@@ -214,6 +224,18 @@ const ROUTES: readonly Route[] = [
     path: new RegExp(`^/me/attempts/${ANY}/complete$`),
     name: 'complete',
     run: withId((c) => confirmCompletion(c.session, c.id)),
+  },
+  {
+    method: 'GET',
+    path: new RegExp(`^/me/attempts/${ANY}/hand-ins$`),
+    name: 'handIns',
+    run: withId((c) => answerMyHandIns(c.session, c.id)),
+  },
+  {
+    method: 'POST',
+    path: new RegExp(`^/me/attempts/${ANY}/hand-ins$`),
+    name: 'handIns',
+    run: withId((c) => answerMyHandIns(c.session, c.id, { body: c.body })),
   },
   {
     method: 'POST',
@@ -270,9 +292,9 @@ function send(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
-function fail(res: ServerResponse, { status, code }: MockFailure): void {
+function fail(res: ServerResponse, { status, code, details }: MockFailure): void {
   const message = `mock ${code}: this text must never reach the page`;
-  send(res, status, { error: { code, message, requestId: BROKEN_REQUEST_ID } });
+  send(res, status, { error: { code, message, details, requestId: BROKEN_REQUEST_ID } });
 }
 
 async function bodyOf(req: IncomingMessage): Promise<unknown> {
@@ -316,6 +338,7 @@ interface Control {
   dueAt?: string;
   endsAt?: string | null;
   title?: string;
+  comment?: string;
 }
 
 /** The course and, when it is made of modules, everything in it. */
@@ -381,6 +404,11 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
         held.completedDay = '2026-12-11';
         held.completedByHand = true;
       }),
+  // They finished it almost a year ago, and its certificate ends in so many days.
+  'certificate-ends': (session, { courseId, count }) =>
+    session.enrolments
+      .filter(({ course }) => course.id === courseId)
+      .forEach((held) => certificateEnds(held, count ?? 1)),
   // An admin gives the course another due date.
   'set-due': (session, { courseId, dueAt }) =>
     session.enrolments
@@ -399,6 +427,13 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
     session.enrolments
       .filter(({ course }) => course.id === courseId)
       .forEach((held) => void (held.endsAt = endsAt ?? null)),
+  // A trainer answers the work of one lesson: with a comment it is to be changed.
+  'review-hand-in': (session, { itemId = '', comment }) =>
+    reviewFor(session, itemId, {
+      decision: comment ? 'revise' : 'accept',
+      comment: comment ?? null,
+      score: null,
+    }),
   'optional-item': (session, { courseId, itemId }) =>
     heldIn(session, courseId)
       .flatMap(({ modules }) => modules?.flatMap(({ items }) => items) ?? [])

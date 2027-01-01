@@ -28,7 +28,7 @@ const REFUSED: Readonly<Record<string, string>> = {
 function packageRefusal(paths: ApiFailure['paths']): AttachNotice {
   return {
     message: paths?.includes('ordered_package_already_in_course')
-      ? 'This SCORM package is already in the course. Choose another package.'
+      ? 'This course has active or recently removed lessons from this SCORM package. Choose another package.'
       : CHOOSE_AGAIN.package_refused,
     chooseAgain: true,
   };

@@ -2,7 +2,7 @@
 
 import { useState, type JSX } from 'react';
 import { CourseNews } from '../../_announcements/CourseNews';
-import { EarnedCertificate } from '../../_certificates/EarnedCertificate';
+import { CourseAward } from '../../_certificates/CourseAward';
 import { ITEM_KIND_LABEL } from '../../_courses/course-row';
 import { AndAccess } from '../../_courses/AccessLine';
 import { AndDueDay } from '../../_courses/DueDay';
@@ -73,7 +73,7 @@ export function Course({ course }: { course: CourseData }): JSX.Element {
           <h1>{course.title}</h1>
           <Standing course={course} />
           <CourseNews line />
-          {course.finishedOn === null ? null : <EarnedCertificate courseId={course.id} />}
+          <CourseAward course={course} />
         </div>
         <div className={styles.tabs} role="group" aria-label="Show">
           {TABS.map((each) => (

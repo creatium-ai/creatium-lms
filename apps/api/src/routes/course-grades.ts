@@ -88,15 +88,16 @@ function registerMyGrades(api: Api, db: () => Database): void {
       if (!course.enabled) {
         return { enabled: false as const };
       }
-      const { enrolmentId, completedAt } = mine.course;
+      const { enrolmentId, completedAt, renewing } = mine.course;
       const [own] = await withGrades(db(), organisationId, course, [{ enrolmentId }]);
-      const completed = completedAt !== null;
+      const completed = completedAt !== null && !renewing;
       return {
         enabled: true as const,
         lessons: course.lessons,
         ...rulesOf(course),
         ...own,
         completed,
+        ...(renewing && { renewing }),
       };
     },
   });

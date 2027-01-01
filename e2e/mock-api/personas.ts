@@ -20,6 +20,8 @@ export interface MockPerson {
 export interface MockFailure {
   status: number;
   code: string;
+  /** What the refusal names. */
+  details?: { path: string; message: string }[];
 }
 
 const ORGANISATION = '9b2f6c1e-1d7a-4a39-8a44-6f6f3a2b7c22';
@@ -233,6 +235,15 @@ export const PEOPLE = {
     organisationId: ORGANISATION,
     email: 'reader@example.org',
     displayName: 'Book Reader',
+    roles: [],
+    permissions: [],
+  },
+  // In a course with work to hand in.
+  'assignment-learner': {
+    id: 'b1a4c8d2-7e35-4f60-9a1b-2c3d4e5f6071',
+    organisationId: ORGANISATION,
+    email: 'talks@example.org',
+    displayName: 'Ada Lindqvist',
     roles: [],
     permissions: [],
   },

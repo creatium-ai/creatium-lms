@@ -77,6 +77,8 @@ const ITEM_FIELDS = [
   'pageId',
   'fileId',
   'videoId',
+  'instructions',
+  'handInWays',
   'skillsChanged',
 ] as const;
 

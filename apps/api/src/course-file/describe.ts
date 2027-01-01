@@ -1,6 +1,7 @@
 import { type CaptionLanguage, type CoverPhoto } from '@open-lms/contracts';
 import { type CourseContents, type PlayedPackage } from '@open-lms/db';
 import { seal } from '../lti/sealing.js';
+import { toAssignment } from '../routes/assignment-values.js';
 import { toLinkShown } from '../routes/link-shown.js';
 import { type ContentInFile, type CourseFile, headerOf, type ItemContentInFile } from './format.js';
 import {
@@ -121,6 +122,9 @@ function contentOf(row: Row, itemId: string | null, names: Names): InFile | null
   if (row.kind === 'lti') {
     const choice = sealedChoice(row, names.toolKey);
     return { kind: 'tool', ...(choice && { choice }) };
+  }
+  if (row.kind === 'assignment' && 'instructions' in row) {
+    return toAssignment(row);
   }
   const page = pageOf(row, names);
   if (row.kind === 'scorm' || row.kind === 'cmi5') {

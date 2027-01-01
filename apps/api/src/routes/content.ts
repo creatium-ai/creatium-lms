@@ -28,6 +28,7 @@ import { registerLessonPageMarkdown } from './lesson-page-markdown.js';
 import { pictureForNewCourse, registerMadePictureRoutes } from './made-pictures.js';
 import { registerCertificateDownloadRoutes } from './certificate-download.js';
 import { registerCourseCertificateRoutes } from './course-certificates.js';
+import { registerCertificateRenewalRoute } from './certificate-renewal.js';
 import { registerCourseGradeRoutes } from './course-grades.js';
 import { registerPageVersions } from './lesson-page-versions.js';
 import { registerLessonPageRoutes } from './lesson-pages.js';
@@ -75,6 +76,7 @@ function registerAwards(api: Api, db: () => Database): void {
   registerCourseCertificateRoutes(api, db);
   registerCourseGradeRoutes(api, db);
   registerCertificateDownloadRoutes(api, db);
+  registerCertificateRenewalRoute(api, db);
 }
 
 /** SCORM and cmi5 packages: whether they are taken, and where they go. */

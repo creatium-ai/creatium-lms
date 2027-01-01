@@ -16,14 +16,23 @@ export function Survey({ outline, place }: { outline: MyOutline; place: Place })
   return <SurveyCard courseId={outline.courseId} isDone={isDone} />;
 }
 
+/** Once the course is done. While it is taken again, only where the lesson is all of the course. */
+function useCertificate(outline: MyOutline): JSX.Element | null {
+  const { earns } = useCalls();
+  const { courseId, available } = outline;
+  const renewing = outline.renewing === true && isSingle(outline);
+  return earns && (renewing || isCourseDone(outline)) ? (
+    <EarnedCertificate {...{ courseId, renewing }} opens={available} />
+  ) : null;
+}
+
+export const CourseCertificate = ({ outline }: { outline: MyOutline }): JSX.Element | null =>
+  useCertificate(outline);
+
 /** A frame shows the player alone, without what comes after the lesson. */
 export function FramedCertificate({ outline }: { outline: MyOutline }): JSX.Element | null {
-  const { earns } = useCalls();
-  return earns && isCourseDone(outline) ? (
-    <Under>
-      <EarnedCertificate courseId={outline.courseId} />
-    </Under>
-  ) : null;
+  const certificate = useCertificate(outline);
+  return certificate && <Under>{certificate}</Under>;
 }
 
 /** A course of one lesson has no page but that lesson, so the line about its news stands under it. */

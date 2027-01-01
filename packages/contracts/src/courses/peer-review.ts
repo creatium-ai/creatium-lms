@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { ContentUrl } from './content.js';
-import { manyLines, NO_CONTROL, Title } from './course.js';
+import { Title } from './course.js';
+import { WorkText } from './plain-text.js';
 
 export const MAX_REVIEW_POINTS = 8;
-const WorkText = z.string().trim().min(1).max(5000).refine(manyLines, NO_CONTROL);
 const ReviewerCount = z.int().min(1).max(3);
 
 export const PeerReviewTask = z.strictObject({
@@ -17,11 +17,14 @@ export const PeerReviewTask = z.strictObject({
 });
 export type PeerReviewTask = z.infer<typeof PeerReviewTask>;
 
+export const TextHandIn = z.strictObject({ format: z.literal('text'), text: WorkText });
+export const LinkHandIn = z.strictObject({ format: z.literal('link'), url: ContentUrl });
+
 /** A file reference must belong to this person and task before it can be accepted. */
 export const HandInBody = z.discriminatedUnion('format', [
-  z.strictObject({ format: z.literal('text'), text: WorkText }),
+  TextHandIn,
   z.strictObject({ format: z.literal('file'), fileId: z.guid() }),
-  z.strictObject({ format: z.literal('link'), url: ContentUrl }),
+  LinkHandIn,
 ]);
 export type HandInBody = z.infer<typeof HandInBody>;
 

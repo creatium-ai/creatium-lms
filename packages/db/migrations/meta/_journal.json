@@ -852,8 +852,22 @@
     {
       "idx": 123,
       "version": "7",
-      "when": 1798778778403,
-      "tag": "0123_grade_rules",
+      "when": 1798776860295,
+      "tag": "0123_course_renewals",
+      "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1798777347188,
+      "tag": "0124_assignments",
+      "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1798783937957,
+      "tag": "0125_grade_rules",
       "breakpoints": true
     }
   ]

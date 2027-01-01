@@ -93,6 +93,11 @@ describe('the grades of a learner', () => {
       { grade: { status: 'graded', score: 0.7 } },
       'You need 70% to pass. You have it. Finish the lessons that are left to complete the course.',
     ],
+    [
+      'that only new scores count for a new certificate',
+      { renewing: true, grade: { status: 'graded', score: 0.9 } },
+      'You need 70% to pass. For your new certificate, only scores from this time count.',
+    ],
     ['no more once the course is completed', { completed: true }, 'You need 70% to pass.'],
   ])('say what it takes to pass, and %s', async (_what, changes, text) => {
     await show({ ok: true, data: { ...grades, passPercent: 70, completed: false, ...changes } });

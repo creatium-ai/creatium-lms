@@ -6,6 +6,8 @@ import type { CallName } from '../mock-api/sessions';
 const MOCK_API_URL = `http://localhost:${MOCK_API_PORT}`;
 
 export type Control =
+  /** With a comment, changes are asked for. Without one, the work is accepted. */
+  | { action: 'review-hand-in'; itemId: string; comment?: string }
   | { action: 'prerequisite'; courseId: string }
   | { action: 'in-order'; courseId: string }
   | {
@@ -41,6 +43,7 @@ export type Control =
       count: number;
     }
   | { action: 'unpublish' | 'remove' | 'replace-file' | 'mark-complete'; courseId: string }
+  | { action: 'certificate-ends'; courseId: string; count: number }
   | { action: 'set-due'; courseId: string; dueAt: string }
   | { action: 'set-course-titles'; title: string }
   | { action: 'set-end'; courseId: string; endsAt: string | null }

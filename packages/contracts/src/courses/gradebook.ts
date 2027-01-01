@@ -86,6 +86,8 @@ export const MyCourseGrades = z.discriminatedUnion('enabled', [
     grade: CourseGradeResult,
     /** They completed the course, so no pass grade stands between them and that. */
     completed: z.boolean().optional(),
+    /** They take the course again for a new certificate, so the scores from before pass nothing. */
+    renewing: z.literal(true).optional(),
     ...GradeRules.shape,
   }),
 ]);

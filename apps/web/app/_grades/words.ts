@@ -84,6 +84,7 @@ export function passTexts({
   grade,
   lessons,
   completed,
+  renewing,
 }: Extract<MyCourseGrades, { enabled: true }>): string[] {
   if (passPercent === undefined || grade.status === 'off') {
     return [];
@@ -91,6 +92,9 @@ export function passTexts({
   const needed = `You need ${passPercent}% to pass.`;
   if (completed) {
     return [needed];
+  }
+  if (renewing) {
+    return [needed, 'For your new certificate, only scores from this time count.'];
   }
   if (grade.status === 'graded') {
     return isAtLeast(grade.score, passPercent)

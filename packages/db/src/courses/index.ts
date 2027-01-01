@@ -25,6 +25,7 @@ export * from './course-grades.js';
 export * from './gradebook.js';
 export { findGradedCourse, type GradedCourse } from './graded-lessons.js';
 export * from './certificate-download.js';
+export * from './renew.js';
 export * from './catalog.js';
 export * from './catalog-settings.js';
 export * from './rename-category.js';
@@ -63,6 +64,7 @@ export {
   type LaunchResult,
 } from './launch.js';
 export * from './launch-result.js';
+export * from './hand-ins/index.js';
 export * from './learners-file.js';
 export * from './learners-of-all.js';
 export * from './lesson-report.js';

@@ -11,11 +11,13 @@ import { type TestDb } from './test-db.js';
 /** Stands in for the API, which works grades out: the plain average, once every lesson has a score. */
 export const judgeByAverage = (): void =>
   judgeGradesWith(({ lessons, passPercent = 0 }, results) => {
-    const final = results.flatMap(({ lti }) => (lti?.gradingProgress === 'FullyGraded' ? lti : []));
-    const all = final.reduce(
-      (sum, lti) => sum + (lti.scoreGiven ?? 0) / (lti.scoreMaximum ?? 1),
-      0,
-    );
+    const final = results.flatMap(({ lti, handIn }) => {
+      const given = handIn?.decision === 'accept' ? handIn.score : null;
+      const isGraded = lti?.gradingProgress === 'FullyGraded';
+      const said = isGraded ? ((lti.scoreGiven ?? 0) * 100) / (lti.scoreMaximum ?? 1) : given;
+      return said === null ? [] : said / 100;
+    });
+    const all = final.reduce((sum, score) => sum + score, 0);
     return final.length === lessons.length && (all / lessons.length) * 100 >= passPercent;
   });
 
@@ -23,6 +25,8 @@ export interface Graded {
   who: ToolLessons;
   /** Sends a score for a lesson, by its place in the course. */
   score: (lesson: number, given: number, changes?: Partial<ScoreRecord>) => Promise<string>;
+  /** Opens both lessons again, as in a new round. */
+  openAgain: () => Promise<void>;
   /** Puts these rules in the place of the last ones. */
   rules: (extras: GradeExtras) => ReturnType<typeof saveCourseGrading>;
 }
@@ -34,10 +38,11 @@ export async function seedGraded(
   passPercent?: number,
 ): Promise<Graded> {
   const who = await seedToolLessons(db, organisationId);
-  const opened = [
+  const open = async () => [
     await startedLesson(db, who, who.items[0]),
     await startedLesson(db, who, who.items[1]),
   ];
+  let opened = await open();
   const { courseId } = who;
   await db
     .update(courses)
@@ -53,6 +58,11 @@ export async function seedGraded(
       const timestamp = new Date(sent).toISOString();
       const record = scoreFor(opened[lesson], { scoreGiven, timestamp, ...changes });
       return recordLtiScore(db as Database, who, record);
+    },
+    openAgain: async () => {
+      opened = await open();
+      // A score from before this is of the round before.
+      sent = Date.now();
     },
     rules: async (extras) => {
       const saved = await saveCourseGrading(

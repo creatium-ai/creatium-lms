@@ -766,6 +766,9 @@ const requests: Record<string, With | With[]> = {
   'GET /me/courses/:courseId/outline': at((a) => `/me/courses/${a.course}/outline`),
   'GET /me/courses/:courseId/grades': at((a) => `/me/courses/${a.course}/grades`),
   'GET /me/courses/:courseId/certificate': at((a) => `/me/courses/${a.course}/certificate`),
+  'POST /me/courses/:courseId/certificate/renewal': at(
+    (a) => `/me/courses/${a.course}/certificate/renewal`,
+  ),
   'GET /me/certificates/:certificateId': at((a) => `/me/certificates/${a.certificate}`),
   'GET /me/certificates/:certificateId/download': at(
     (a) => `/me/certificates/${a.certificate}/download`,
@@ -807,6 +810,11 @@ const requests: Record<string, With | With[]> = {
   'POST /me/attempts/:attemptId/playback': at(
     (a) => `/me/attempts/${a.attempt}/playback`,
     () => ({ launchId: LAUNCH }),
+  ),
+  'GET /me/attempts/:attemptId/hand-ins': at((a) => `/me/attempts/${a.handInAttempt}/hand-ins`),
+  'POST /me/attempts/:attemptId/hand-ins': at(
+    (a) => `/me/attempts/${a.openAttempt}/hand-ins`,
+    () => ({ id: LAUNCH, work: { format: 'text', text: 'My plan' } }),
   ),
   'POST /courses/:courseId/video-uploads': at(
     (a) => `/courses/${a.videoCourse}/video-uploads`,
@@ -865,6 +873,17 @@ const requests: Record<string, With | With[]> = {
   ],
   'GET /progress/courses/:courseId/gradebook/export': at(
     (a) => `/progress/courses/${a.dividedCourse}/gradebook/export`,
+  ),
+  'GET /progress/courses/:courseId/hand-ins': [
+    at((a) => `/progress/courses/${a.dividedCourse}/hand-ins`),
+    at((a) => `/progress/courses/${a.dividedCourse}/hand-ins?show=reviewed`),
+  ],
+  'GET /progress/courses/:courseId/hand-ins/:handInId': at(
+    (a) => `/progress/courses/${a.dividedCourse}/hand-ins/${a.handIn}`,
+  ),
+  'POST /progress/courses/:courseId/hand-ins/:handInId/review': at(
+    (a) => `/progress/courses/${a.dividedCourse}/hand-ins/${a.handIn}/review`,
+    () => ({ decision: 'accept' }),
   ),
   'GET /progress/courses/:courseId/learners': [
     at((a) => `/progress/courses/${a.course}/learners`),

@@ -12,6 +12,34 @@ test.skip(noMockApi, 'signs in through the mock API');
 const COURSE = GENERATED_IDS[1] ?? '';
 const API = `http://localhost:${MOCK_API_PORT}/courses`;
 
+// A short draft leaves spare height below its lessons, never between the title and the first module.
+for (const size of [
+  { width: 390, height: 844 },
+  { width: 1440, height: 980 },
+]) {
+  test(`a saved draft keeps its content near the title at ${size.width} wide`, async ({
+    page,
+    signInAs,
+  }) => {
+    await page.setViewportSize(size);
+    await signInAs('author');
+    const modules = new ModulesPage(page);
+    await modules.open(GENERATED_IDS[0] ?? '');
+    const next = modules.courses.button('Next: review');
+    await expect(next).toBeInViewport({ ratio: 1 });
+    const title = await modules.courses.main.getByRole('heading', { level: 1 }).boundingBox();
+    const first = await modules.moduleRow(1).boundingBox();
+    if (!title || !first) {
+      throw new Error('Missing draft title or first module');
+    }
+    const gap = first.y - (title.y + title.height);
+    // Allow for the drag hint on wide screens and the gap between sections.
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThan(96);
+    await expectNoHorizontalOverflow(page);
+  });
+}
+
 for (const width of [768, 1024, 1366]) {
   test(`at ${width} wide the LMS's name is not drawn over the path`, async ({ page, signInAs }) => {
     await page.setViewportSize({ width, height: 800 });

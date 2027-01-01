@@ -17,6 +17,7 @@ export type CallName =
   | 'launch'
   | 'progress'
   | 'complete'
+  | 'handIns'
   | 'coach'
   | 'result'
   | 'paths'
@@ -133,6 +134,7 @@ function newSession(person: PersonKey): Session {
       launch: 0,
       progress: 0,
       complete: 0,
+      handIns: 0,
       choice: 0,
       connections: 0,
       certificate: 0,

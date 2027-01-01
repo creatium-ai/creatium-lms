@@ -1,0 +1,96 @@
+import { expect, test } from '../../../fixtures/learner';
+import { expectNoA11yViolations } from '../../../helpers/a11y';
+import { handInFor } from '../../../helpers/hand-ins-api';
+import { expectNoHorizontalOverflow } from '../../../helpers/layout';
+import { pickTheme } from '../../../helpers/learner-theme';
+import { change } from '../../../helpers/learning';
+import { noMockApi } from '../../../helpers/mock-api';
+import { COURSES } from '../../../mock-api/courses-data';
+import { DIVIDED as D } from '../../../mock-api/modules-data';
+import { itemId, MODULE_COURSES } from '../../../mock-api/module-courses';
+import { CoursesPage, REPORT_PATH } from '../../../pages/courses-page';
+import { LearnerPage } from '../../../pages/learner-page';
+import { ModulesPage } from '../../../pages/modules-page';
+
+test.skip(noMockApi, 'signs in through the mock API');
+
+const LESSON = `/courses/${MODULE_COURSES.assignment}/items/${itemId('assignment', 1)}`;
+
+test('an author adds an assignment to a module', async ({ page, signInAs }) => {
+  const modules = new ModulesPage(page);
+  const { courses } = modules;
+  await signInAs('author');
+  await modules.open(COURSES.divided);
+  await courses.startItem(D.practice, 'Assignment');
+  await expect(courses.dialog).toHaveAccessibleName('Add an assignment');
+  await courses.dialogButton('Add assignment').click();
+  await expect(courses.dialog.getByText('Give a title of up to 200 characters.')).toBeVisible();
+
+  await courses.dialogField('Title').fill('Plan a talk');
+  await courses.dialogField('Instructions').fill('Plan a talk of ten minutes.');
+  await courses.dialog.getByRole('checkbox', { name: 'A link' }).check();
+  await expectNoA11yViolations(page);
+  await courses.dialogButton('Add assignment').click();
+  await expect(courses.dialog.getByRole('status').getByText(/Plan a talk/)).toBeVisible();
+});
+
+for (const theme of ['atlas', 'paper', 'studio'] as const) {
+  test(`a learner hands in, changes it and is accepted, in ${theme}`, async ({
+    page,
+    signInAs,
+    request,
+  }) => {
+    const learner = new LearnerPage(page);
+    await pickTheme(request, await signInAs('it-admin'), theme);
+    const token = await signInAs('assignment-learner');
+    const lesson = itemId('assignment', 1);
+    await learner.open(LESSON);
+    await expect(learner.main.getByText('Plan a talk of ten minutes.')).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await expectNoA11yViolations(page);
+
+    await learner.main.getByRole('textbox', { name: 'Your answer' }).fill('I start with a story.');
+    await learner.button('Hand in').click();
+    await expect(learner.main.getByText('Waiting for review')).toBeVisible();
+    await expect(learner.button('Hand in')).toHaveCount(0);
+
+    const comment = 'Say how it ends.';
+    await change(request, token, { action: 'review-hand-in', itemId: lesson, comment });
+    await learner.open(LESSON);
+    await expect(learner.main.getByText(comment)).toBeVisible();
+    await learner.main.getByRole('radio', { name: 'Link' }).click();
+    await learner.main
+      .getByRole('textbox', { name: 'Link to your work' })
+      .fill('https://example.org/my-talk');
+    await learner.button('Hand in again').click();
+    await expect(learner.main.getByText('Waiting for review')).toBeVisible();
+    await learner.main.getByText('Earlier versions').click();
+    await expect(learner.main.getByText('I start with a story.')).toBeVisible();
+
+    await change(request, token, { action: 'review-hand-in', itemId: lesson });
+    await learner.open(LESSON);
+    await expect(learner.main.getByRole('heading', { name: /^Accepted/ })).toBeVisible();
+    await expect(learner.main.getByRole('textbox')).toHaveCount(0);
+  });
+}
+
+test('a trainer opens the work of a learner and accepts it', async ({
+  page,
+  signInAs,
+  request,
+}) => {
+  const courses = new CoursesPage(page);
+  const token = await signInAs('admin');
+  await handInFor(request, token, COURSES.divided);
+  await courses.open(`${REPORT_PATH}/${COURSES.divided}`);
+  await courses.main.getByRole('button', { name: /^Ada Lindqvist/ }).click();
+  await expect(courses.dialog.getByText('I start with a question.')).toBeVisible();
+
+  await courses.dialogButton('Ask for changes').click();
+  await expect(courses.dialog.getByText('Say what to change.')).toBeVisible();
+  await expectNoA11yViolations(page);
+  await courses.dialogField('Score, 0 to 100').fill('90');
+  await courses.dialogButton('Accept').click();
+  await expect(courses.main.getByText('The work of Ada Lindqvist is accepted.')).toBeVisible();
+  await expect(courses.main.getByText('Nothing waits for a review.')).toBeVisible();
+});

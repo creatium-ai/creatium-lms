@@ -1,6 +1,12 @@
 import { sql } from 'drizzle-orm';
 import { schema } from '@open-lms/db';
-import { LINK_CONTENT, seedCompanyPolicy, seedCourse } from '@open-lms/db/testing';
+import {
+  ASSIGNMENT_ITEM,
+  LINK_CONTENT,
+  seedCompanyPolicy,
+  seedCourse,
+  seedModule,
+} from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../world.js';
 import { ALIKE, at, each, idOf, idsOf, KEPT, nameOf, skillNameOf, uniqueNameOf } from './alike.js';
 import { enrol, giveCourse, givePaths, seedCourses, seedPaths } from './course-rows.js';
@@ -34,6 +40,8 @@ export interface ListedCompany {
   course: string;
   /** A draft with recently removed lessons, with ties in removal time. */
   removedItemsCourse: string;
+  /** The learner handed in work for each of its assignments. */
+  assignmentsCourse: string;
   /** Asked after that course. Everybody wrote something. */
   question: string;
   /** Published, and accepted by every second person. */
@@ -119,6 +127,41 @@ async function seedRemovedItems(db: Db, organisationId: string): Promise<string>
       contentUrl: LINK_CONTENT.contentUrl,
       completionRule: LINK_CONTENT.completionRule,
       removedAt: sql`now() - interval '1 day' + ${Math.floor(index / 30)} * interval '1 microsecond'`,
+    })),
+  );
+  return courseId;
+}
+
+/** One learner with work for each of many assignments, handed in at a few moments only. */
+async function seedHandIns(db: Db, organisationId: string, userId: string): Promise<string> {
+  const none = { kind: null, contentUrl: null, completionRule: null };
+  const courseId = await seedCourse(db, organisationId, { ...none, hasModules: true });
+  const { id: moduleId } = await seedModule(db, { organisationId, courseId });
+  const place = { organisationId, courseId, moduleId };
+  const items = await db
+    .insert(s.courseItems)
+    .values(each((i) => ({ ...ASSIGNMENT_ITEM, ...place, title: nameOf(i), position: 0 })))
+    .returning({ id: s.courseItems.id });
+  const [enrolment] = await db
+    .insert(s.enrolments)
+    .values({ organisationId, courseId, userId })
+    .returning();
+  const begun = items.map(({ id: itemId }, i) => ({
+    organisationId,
+    enrolmentId: enrolment.id,
+    itemId,
+    number: i + 2,
+  }));
+  const attempts = await db.insert(s.attempts).values(begun).returning({ id: s.attempts.id });
+  await db.insert(s.handIns).values(
+    attempts.map(({ id: attemptId }, i) => ({
+      id: crypto.randomUUID(),
+      organisationId,
+      attemptId,
+      number: 1,
+      format: 'text' as const,
+      body: 'My plan',
+      handedInAt: at(i),
     })),
   );
   return courseId;
@@ -227,6 +270,7 @@ export async function openListedCompany(): Promise<ListedCompany> {
     job,
     rows,
     removedItemsCourse,
+    assignmentsCourse: await seedHandIns(db, organisationId, learner.id),
     ...about,
   };
   await seedSurvey(db, company, people);

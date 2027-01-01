@@ -5,7 +5,7 @@ import { ChevronRightIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
 import { CourseNews } from '../../_announcements/CourseNews';
-import { EarnedCertificate } from '../../_certificates/EarnedCertificate';
+import { CourseAward } from '../../_certificates/CourseAward';
 import type { LessonCalls } from '../../_course/calls';
 import { Outcomes } from '../../_course/Outcomes';
 import { AccessLine } from '../../_courses/AccessLine';
@@ -48,9 +48,9 @@ function Progress({ course }: Props): JSX.Element {
             Completed <LocalDate iso={finishedOn} />
           </p>
           {!marked && <RequiredLessonsLeft count={total - done} />}
-          <EarnedCertificate courseId={course.id} />
         </>
       )}
+      <CourseAward course={course} />
     </div>
   );
 }

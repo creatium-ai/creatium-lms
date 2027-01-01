@@ -29,6 +29,10 @@ describe('direct course links', () => {
     expect(accepted.every((item) => !item.libraryItemId)).toBe(true);
     expect(remaining).toMatchObject([{ raw: 'wrong', issue: expect.any(String) }]);
   });
+  it('takes the address of an assignment somewhere else as a link', () => {
+    const [row] = readEntries('https://learn.example.org/assignments/plan', []);
+    expect(row?.kind).toBe('link');
+  });
   it('takes an address without its https://, and names and kinds it like any other', () => {
     const rows = readEntries('example.org/first-steps\nyoutube.com/watch?v=abcDEF123_-', []);
     expect(rows.map(({ kind, title }) => [kind, title])).toEqual([

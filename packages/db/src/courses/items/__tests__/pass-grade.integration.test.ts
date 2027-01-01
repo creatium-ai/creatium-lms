@@ -4,11 +4,19 @@ import { finishedAt, setHidden } from '../../../__tests__/course-item-seeds.js';
 import { seedCourse, stored } from '../../../__tests__/course-seeds.js';
 import { seedRule, standing } from '../../../__tests__/enrolment-rules.js';
 import { judgeByAverage, seedGraded } from '../../../__tests__/pass-grade-seeds.js';
+import {
+  awardsOf,
+  expiresIn,
+  giveCertificates,
+  renew,
+  renewalsOf,
+} from '../../../__tests__/renewal-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../../__tests__/test-db.js';
 import { scoreFor } from '../../../__tests__/lti-lesson-seeds.js';
 import { type LearningEvent } from '../../events.js';
 import { recordLtiScore } from '../../../lti/index.js';
-import { ltiLineItems, ltiSubjects } from '../../../schema.js';
+import { courses, ltiLineItems, ltiSubjects } from '../../../schema.js';
+import { seedAssignment } from '../../hand-ins/__tests__/assignment-seeds.js';
 import { markComplete, takeBackMark } from '../../completion-mark.js';
 
 const MARK = { day: '2026-03-02', reason: 'Attended the class on site' };
@@ -130,5 +138,71 @@ describe('a course with a pass grade', () => {
     expect(await isFinished(graded)).toBe(false);
     await graded.score(0, 7);
     expect(await isFinished(graded)).toBe(true);
+  });
+});
+
+describe('a certificate of a course with a pass grade', () => {
+  it('comes with a late pass, and not with the lessons', async () => {
+    const graded = await seedGraded(t.db, org, 70);
+    await giveCertificates(t.db, graded.who);
+    await graded.score(0, 9);
+    await graded.score(1, 9, LATER);
+    expect(await awardsOf(t.db, graded.who)).toEqual([]);
+    await graded.score(1, 9);
+    expect(await awardsOf(t.db, graded.who)).toHaveLength(1);
+  });
+
+  it('is renewed by new scores alone, and the one from before stays', async () => {
+    const graded = await seedGraded(t.db, org, 70);
+    await giveCertificates(t.db, graded.who);
+    await graded.score(0, 9);
+    await graded.score(1, 9);
+    await expiresIn(t.db, graded.who, 20);
+    const first = await finishedAt(t.db, graded.who.id);
+    const before = await awardsOf(t.db, graded.who);
+    expect(await renew(t.db, graded.who)).toMatchObject({ status: 'started' });
+
+    await graded.openAgain();
+    expect(await graded.score(0, 9)).toBe('recorded');
+    expect(await graded.score(1, 4)).toBe('recorded');
+    expect(await renewalsOf(t.db, graded.who)).toMatchObject([{ finishedAt: null }]);
+    expect(await awardsOf(t.db, graded.who)).toEqual(before);
+    await graded.score(1, 5);
+    expect(await renewalsOf(t.db, graded.who)).toMatchObject([{ finishedAt: expect.any(Date) }]);
+    expect(await awardsOf(t.db, graded.who)).toHaveLength(2);
+    expect((await awardsOf(t.db, graded.who)).filter((one) => one.withdrawnAt)).toEqual([]);
+    expect(await finishedAt(t.db, graded.who.id)).toEqual(first);
+  });
+});
+
+describe('a pass grade with an assignment', () => {
+  const answer = (decision: 'accept' | 'revise', score: number | null) => ({
+    decision,
+    comment: 'Add an ending.',
+    score,
+  });
+  async function handingIn() {
+    const work = await seedAssignment(t.db, org);
+    await t.db
+      .update(courses)
+      .set({ gradesEnabled: true, gradePassPercent: 70 })
+      .where(eq(courses.id, work.courseId));
+    return work;
+  }
+
+  it('waits for the review, and is reached by the score a trainer gives', async () => {
+    const work = await handingIn();
+    const first = await work.handedIn();
+    expect(await isFinished({ who: work })).toBe(false);
+    await work.review(first, answer('revise', 95));
+    expect(await isFinished({ who: work })).toBe(false);
+    await work.review(await work.handedIn('Better'), answer('accept', 70));
+    expect(await isFinished({ who: work })).toBe(true);
+  });
+
+  it.each([69, null])('is not reached by work accepted with %s', async (score) => {
+    const work = await handingIn();
+    await work.review(await work.handedIn(), answer('accept', score));
+    expect(await isFinished({ who: work })).toBe(false);
   });
 });

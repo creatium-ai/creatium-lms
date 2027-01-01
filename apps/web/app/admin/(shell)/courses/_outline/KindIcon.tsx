@@ -19,6 +19,9 @@ const PATH: Readonly<Record<IconKind, string>> = {
   lti: 'M10 5H5v14h14v-5M14 4h6v6M20 4l-9 9',
   scorm: PACKAGE,
   cmi5: PACKAGE,
+  // A sheet with a pencil on it.
+  assignment:
+    'M12 20.5H6v-17h8l4.5 4.500V11M14 3.500V8h4.500M12.500 20.500l.500-2.500 6-6 2 2-6 6z',
   assessment: 'M6 4.5h12v16H6zM9 3.5h6v2.5H9zM9 13l2 2 4-4',
   simulation: 'M3.5 5h17v11h-17zM9 20h6M12 16v4M10 8l5 2.5-5 2.5z',
   other: 'M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17z',

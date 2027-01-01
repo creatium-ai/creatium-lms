@@ -8,7 +8,7 @@ import { isRequired, THE_ITEM } from './items/shown.js';
 import { notDeleted } from './not-deleted.js';
 
 /** What can report a score: the kinds that `listKeptResults` reads. */
-const SCORED_KINDS = ['scorm', 'cmi5', 'lti'] as const;
+const SCORED_KINDS = ['scorm', 'cmi5', 'lti', 'assignment'] as const;
 const ALONE = 1;
 
 export interface GradedLessonRow {

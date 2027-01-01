@@ -1,4 +1,4 @@
-import { MAX_PAGE_SIZE, type ReportedScore } from '@open-lms/contracts';
+import { MAX_PAGE_SIZE, MAX_SCORE, type ReportedScore } from '@open-lms/contracts';
 import { type Database, type KeptResult, listKeptResults } from '@open-lms/db';
 import { type cmi5, lti, type scorm } from '@open-lms/standards';
 import { outcomeOf } from '../cmi5/outcome.js';
@@ -20,7 +20,14 @@ function fromTool(kept: NonNullable<KeptResult['lti']>): Reported {
   return { scaled: scoreScaled, raw: kept.scoreGiven, verdict: null, final };
 }
 
-function reportedBy({ scorm: run, cmi5: played, lti: result, completedAt }: KeptResult) {
+/** It is final once the work is accepted: until then the learner may hand in again. */
+function fromTrainer({ score, decision }: NonNullable<KeptResult['handIn']>): Reported {
+  const scaled = score === null ? null : score / MAX_SCORE;
+  return { scaled, raw: score, verdict: null, final: decision === 'accept' };
+}
+
+function reportedBy(kept: KeptResult): Reported | null {
+  const { scorm: run, cmi5: played, lti: result, handIn, completedAt } = kept;
   const completed = completedAt !== null;
   if (run) {
     return fromPackage(run, completed);
@@ -28,7 +35,10 @@ function reportedBy({ scorm: run, cmi5: played, lti: result, completedAt }: Kept
   if (played) {
     return fromPackage(outcomeOf(played.record as cmi5.Cmi5Registration), completed);
   }
-  return result && fromTool(result);
+  if (result) {
+    return fromTool(result);
+  }
+  return handIn && fromTrainer(handIn);
 }
 
 /** What one attempt reported, as everyone is told it. Empty when that is nothing. */
@@ -49,6 +59,22 @@ function oncePerItem(): (item: KeptResult['item']) => KeptResult['item'] {
   };
 }
 
+/**
+ * Someone who renewed a certificate has a score for each round of a lesson, the newest first. The
+ * newest final one counts, so the one from before stands until the lesson has a new one.
+ */
+function onePerLesson(scores: readonly ReportedScore[]): ReportedScore[] {
+  const chosen = new Map<string | null, ReportedScore>();
+  for (const score of scores) {
+    const key = score.item && score.item.id;
+    const before = chosen.get(key);
+    if (!before || (!before.final && score.final)) {
+      chosen.set(key, score);
+    }
+  }
+  return [...chosen.values()];
+}
+
 type Scored<T> = T & { scores: ReportedScore[] };
 
 async function scoredAtOnce<T extends { enrolmentId: string }>(
@@ -62,7 +88,10 @@ async function scoredAtOnce<T extends { enrolmentId: string }>(
   for (const kept of await listKeptResults(db, organisationId, ids)) {
     scores.get(kept.enrolmentId)?.push(...toScore({ ...kept, item: itemOf(kept.item) }));
   }
-  return items.map((item) => ({ ...item, scores: scores.get(item.enrolmentId) ?? [] }));
+  return items.map((item) => ({
+    ...item,
+    scores: onePerLesson(scores.get(item.enrolmentId) ?? []),
+  }));
 }
 
 // What is kept of a lesson is far larger than its score, and a file holds thousands of people.

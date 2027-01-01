@@ -123,6 +123,16 @@ function playerFor(course: Playable) {
   return course.available && kind !== null ? PLAYERS[kind] : null;
 }
 
+/** While it is renewed the course is to do again, and the certificate it gave is still theirs. */
+function Award({ course, opens }: { course: Playable; opens: boolean }): JSX.Element | null {
+  const { state, renewing } = course;
+  return state === 'completed' || renewing ? (
+    <Under>
+      <EarnedCertificate courseId={course.course.id} {...{ renewing, opens }} />
+    </Under>
+  ) : null;
+}
+
 /** One course: what it is, how far the learner is, and the player for its kind. */
 export function CourseView({ course: source, paths, openFailed = false }: CourseViewProps) {
   const live = useCourse(source);
@@ -141,11 +151,7 @@ export function CourseView({ course: source, paths, openFailed = false }: Course
       ) : (
         <ClosedNotice endsAt={course.endsAt} ended={course.ended} />
       )}
-      {course.state === 'completed' ? (
-        <Under>
-          <EarnedCertificate courseId={course.course.id} />
-        </Under>
-      ) : null}
+      <Award course={course} opens={Player !== null} />
       {Frame ? <FramedNews /> : null}
     </>
   );

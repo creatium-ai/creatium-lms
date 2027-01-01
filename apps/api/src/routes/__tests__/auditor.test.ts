@@ -82,6 +82,8 @@ describe('an auditor', () => {
       // The scores of the lesson lists below, side by side.
       '/progress/courses/:courseId/gradebook',
       '/progress/courses/:courseId/gradebook/export',
+      '/progress/courses/:courseId/hand-ins',
+      '/progress/courses/:courseId/hand-ins/:handInId',
       '/progress/courses/:courseId/learners',
       '/progress/courses/:courseId/learners/:userId/lessons',
       '/progress/courses/:courseId/learners/export',

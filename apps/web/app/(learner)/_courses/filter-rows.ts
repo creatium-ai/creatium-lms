@@ -23,12 +23,15 @@ const matches = (
 /** The filter that has a course, besides all of them. None has one that closed unfinished. */
 const shownAs = ({ isOver, state }: CourseRow): CourseState | null => (isOver ? null : state);
 
-/** The same for a course of a path; null while that part of the list is not read. */
+/**
+ * The same for a course of a path. Its row knows best: one that is renewed was completed too. Null
+ * while that part of the list is not read, unless the path says it was completed.
+ */
 const stepShownAs = ({ row, completedAt }: PathStep): CourseState | null => {
-  if (completedAt !== null && !row?.added) {
-    return 'completed';
+  if (row) {
+    return shownAs(row);
   }
-  return row ? shownAs(row) : null;
+  return completedAt === null ? null : 'completed';
 };
 
 /** The courses to show, with those that are done at the end. */
