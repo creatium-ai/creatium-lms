@@ -45,6 +45,20 @@ test('the search finds people, pages and notifications, and opens each with the 
   await expect(shell.main).toContainText('Ladder week');
 });
 
+test('a low window has the search in the account menu', async ({ page, signInAs }) => {
+  await page.setViewportSize({ width: 1024, height: 622 });
+  await signInAs('admin');
+  const shell = new AdminShellPage(page);
+  await shell.openShell();
+  const account = shell.accountButton('Priya Shah');
+  await account.click();
+  await page.getByRole('menuitem', { name: /^Search/ }).click();
+  const field = page.getByRole('combobox', { name: 'Search everything' });
+  await expect(field).toBeFocused();
+  await field.press('Escape');
+  await expect(account).toBeFocused();
+});
+
 test('the button of a phone opens the search, and focus comes back to it', async ({
   page,
   signInAs,

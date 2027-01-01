@@ -6,6 +6,10 @@ import { expectTouchTarget } from '../../helpers/targets';
 import { AdminShellPage, HOME_HEADING } from '../../pages/admin-shell-page';
 
 const PLACES = 10;
+// The least room with the lines of the rail, and just under it.
+const LOW = [630, 622].map(
+  (height) => ({ name: 'low laptop', width: 1024, height, shell: 'rail' }) as const,
+);
 // A list that scrolls stops on a whole pixel, which can leave a fraction of one hidden.
 const WHOLE = 0.98;
 
@@ -15,7 +19,7 @@ test('the admin shell fits every size', { tag: '@smoke' }, async ({ page, signIn
   await signInAs('admin');
   await shell.openShell();
 
-  for (const { name, width, height, shell: kind } of [...SIZES, ...EDGE_SIZES]) {
+  for (const { name, width, height, shell: kind } of [...SIZES, ...EDGE_SIZES, ...LOW]) {
     await test.step(`${name}, ${width} x ${height}`, async () => {
       await page.setViewportSize({ width, height });
       await expect(shell.layout(kind)).toBeVisible();

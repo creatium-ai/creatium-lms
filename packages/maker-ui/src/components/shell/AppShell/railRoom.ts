@@ -1,14 +1,17 @@
 const ROOM = '--maker-rail-room';
 const FULL = 8;
 
-// The rail with ten places and a tile under its brand is 988px high at its full spacing, and
-// 668px at its closest. In between it gives up exactly what the window lacks, so nothing is hidden
+// The rail with ten places and a tile under its brand is 990px high at its full spacing, and
+// 670px at its closest. In between it gives up exactly what the window lacks, so nothing is hidden
 // and no gap opens at its foot.
-const TALL = 988;
-const LOW = 668;
+const TALL = 990;
+const LOW = 670;
 
-/** Lower still, where ten places fit without that tile once the lines above and below them go. */
-export const LOWEST = '@media (max-height: 619.95px)';
+/**
+ * Lower still. Without that tile ten places need 625px. Once the lines above and below them go, and
+ * the last spare pixels round the mark and the places, they need 596px.
+ */
+export const LOWEST = '@media (max-height: 629.95px)';
 
 /** How much of its spacing the rail keeps in a window this high: 8px is all of it, 0 the least. */
 export const railRoom = (height: string): Record<string, string> => ({

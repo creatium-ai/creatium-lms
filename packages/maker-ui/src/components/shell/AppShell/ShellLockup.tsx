@@ -1,6 +1,7 @@
 import { styled } from '@mui/material/styles';
 import type { ElementType, JSX, MouseEvent, ReactNode } from 'react';
 import { focusRing, touchTarget } from '../../internal';
+import { LOWEST } from './railRoom';
 
 export interface ShellLockupProps {
   href: string;
@@ -55,6 +56,8 @@ const Mark = styled('span')(({ theme }) => {
 const Word = styled('span')(({ theme }) => ({
   ...theme.typography.micro,
   '[data-layout="phone"] &': { display: 'none' },
+  // Without a word its gap under the mark is room a low window needs.
+  '&:empty': { [LOWEST]: { display: 'none' } },
 }));
 
 /** The shell's brand slot: the framed mark and product word, linking home. */

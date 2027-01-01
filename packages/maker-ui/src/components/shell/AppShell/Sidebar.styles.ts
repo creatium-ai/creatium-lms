@@ -51,7 +51,11 @@ export const BrandSlot = styled('div')(({ theme }) => ({
   alignItems: 'center',
   minHeight: 44,
   padding: `0 ${theme.maker.space.xs}px`,
-  '[data-layout="rail"] > &': { justifyContent: 'center', padding: 0 },
+  '[data-layout="rail"] > &': {
+    justifyContent: 'center',
+    padding: 0,
+    [LOWEST]: { minHeight: 40 },
+  },
 }));
 
 // On a low window the rules move closer to the brand and the account. The side of the list keeps

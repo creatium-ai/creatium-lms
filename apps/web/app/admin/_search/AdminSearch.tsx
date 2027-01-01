@@ -1,5 +1,6 @@
 'use client';
 
+import useMediaQuery from '@mui/material/useMediaQuery';
 import { Dialog, SearchIcon, useShellLayout } from '@open-lms/maker-ui';
 import { usePathname } from 'next/navigation';
 import {
@@ -15,7 +16,7 @@ import { useIsClient } from '../../_ui/useIsClient';
 import { isFullScreen, type ShellGroup } from '../_ui/shell-model';
 import { SEARCH_COPY as C } from './copy';
 import { SearchBox } from './SearchBox';
-import { Tile } from './styles';
+import { LOW_WINDOW, Tile } from './styles';
 
 const OpenSearch = createContext<() => void>(() => undefined);
 
@@ -73,11 +74,22 @@ export function AdminSearch({ menu, children }: AdminSearchProps): JSX.Element {
   );
 }
 
+const useKeys = (): string => (useIsClient() && isMac() ? 'Cmd K' : 'Ctrl K');
+
+/** What a line for the search needs while a low window has no room for its tile, or null. */
+export function useSearchLine(): { open: () => void; keys: string } | null {
+  const open = useContext(OpenSearch);
+  const keys = useKeys();
+  const isLow = useMediaQuery(LOW_WINDOW);
+  const isPhone = useShellLayout() === 'phone';
+  return isLow && !isPhone ? { open, keys } : null;
+}
+
 /** The way to the search: under the logo in the menu, or beside the picture on a phone. */
 export function SearchTile({ place }: { place: 'rail' | 'phone' }): JSX.Element | null {
   const open = useContext(OpenSearch);
   const isPhone = useShellLayout() === 'phone';
-  const keys = useIsClient() && isMac() ? 'Cmd K' : 'Ctrl K';
+  const keys = useKeys();
   if (isPhone !== (place === 'phone')) {
     return null;
   }
