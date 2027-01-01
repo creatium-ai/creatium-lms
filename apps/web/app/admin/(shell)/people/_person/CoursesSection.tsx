@@ -17,6 +17,7 @@ import { Small } from './styles';
 
 const TITLE = 'Courses';
 const PROBLEM = 'The courses could not be loaded.';
+const PARTIAL = 'Some courses could not be loaded.';
 const MORE = 'Only the newest courses are shown, so neither list is complete.';
 const TABS: Readonly<Record<CourseTab, string>> = { todo: 'To do', done: 'Done' };
 const NONE_IN: Readonly<Record<CourseTab, string>> = {
@@ -128,8 +129,18 @@ function SplitList({ view, title }: { view: Given; title: string }): JSX.Element
           <Said>{view.more ? NONE_OF_NEWEST : NONE_IN[tab]}</Said>
         )}
       </ListCard>
-      {view.more ? <Small>{MORE}</Small> : null}
+      {view.interrupted ? <RetryNotice message={PARTIAL} /> : null}
+      {view.more && !view.interrupted ? <Small>{MORE}</Small> : null}
     </>
+  );
+}
+
+function RetryNotice({ message }: { message: string }): JSX.Element {
+  return (
+    <L.BlockHead>
+      <Small role="status">{message}</Small>
+      <RetryButton statusAlign="start" />
+    </L.BlockHead>
   );
 }
 
@@ -137,10 +148,7 @@ function SplitList({ view, title }: { view: Given; title: string }): JSX.Element
 const noList = (view: PersonCoursesView): JSX.Element =>
   view.kind === 'problem' ? (
     <Note>
-      <L.BlockHead>
-        <Small role="status">{PROBLEM}</Small>
-        <RetryButton statusAlign="start" />
-      </L.BlockHead>
+      <RetryNotice message={PROBLEM} />
     </Note>
   ) : (
     <Said>{view.more ? NONE_FOUND : `${NO_COURSES} yet.`}</Said>

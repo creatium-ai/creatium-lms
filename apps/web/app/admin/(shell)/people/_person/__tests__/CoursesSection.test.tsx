@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import { aScore, SCORED_LESSONS } from '../../../../../../test/scores';
 import { toScores } from '../../../courses/_scores/score-words';
@@ -17,6 +17,8 @@ const HALF: PersonCourseRow = {
   draft: false,
 };
 const card = () => within(screen.getByRole('region', { name: 'Courses' }));
+const refresh = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 
 afterEach(cleanup);
 
@@ -36,6 +38,18 @@ describe('the courses on a person\u2019s page', () => {
     expect(card().queryByRole('button', { name: 'Try again' })).toBeNull();
     rerender(<CoursesSection view={{ kind: 'given', courses: [HALF], more: true }} />);
     expect(card().getByText(/^Only the newest courses are shown/)).toBeTruthy();
+    expect(card().queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it('keeps loaded courses visible while offering a retry for the rest', () => {
+    renderInTheme(
+      <CoursesSection view={{ kind: 'given', courses: [HALF], more: true, interrupted: true }} />,
+    );
+    expect(card().getByText('Safety')).toBeTruthy();
+    expect(card().getByText('Some courses could not be loaded.')).toBeTruthy();
+    expect(card().queryByText(/Only the newest/)).toBeNull();
+    fireEvent.click(card().getByRole('button', { name: 'Try again' }));
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 });
 
