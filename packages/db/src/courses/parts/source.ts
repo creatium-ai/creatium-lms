@@ -43,11 +43,14 @@ async function asOneModule(tx: Transaction, course: CourseRow): Promise<SourceMo
     title,
     hidden: false,
     ...NO_OPENING,
-    items: items.map(({ started: _started, kind, ...item }) => ({
+    items: items.map(({ started: _started, answered: _answered, kind, ...item }) => ({
       ...item,
       // One of a kind that no item can be is refused as a lesson that cannot be opened.
       kind: kind as CourseItemKindName,
       ltiParams: item.ltiParams ?? null,
+      instructions: item.instructions ?? null,
+      handInWays: item.handInWays ?? null,
+      poll: item.poll ?? null,
       optional: false,
       hidden: false,
       ...NO_OPENING,

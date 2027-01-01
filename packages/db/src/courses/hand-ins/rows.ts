@@ -1,5 +1,5 @@
 import { and, desc, eq, type SQL, sql } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
+import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { attempts, handIns } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { attemptItemId } from '../played.js';
@@ -28,9 +28,7 @@ export const versionsOf = (
 export const ofEarlierRound = sql<boolean>`(${attempts.pastItemId} is not null)`;
 
 /** `attempts` are those of the same person at the same lesson, in every round of the course. */
-export const ofSameLesson = (
-  asked: Pick<typeof attempts, 'enrolmentId' | 'itemId' | 'pastItemId'>,
-) =>
+export const ofSameLesson = (asked: Record<'enrolmentId' | 'itemId' | 'pastItemId', AnyPgColumn>) =>
   and(
     eq(asked.enrolmentId, attempts.enrolmentId),
     sql`coalesce(${asked.itemId}, ${asked.pastItemId}) = ${attemptItemId}`,
