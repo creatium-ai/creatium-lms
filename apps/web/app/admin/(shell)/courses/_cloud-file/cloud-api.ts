@@ -8,7 +8,7 @@ import {
   type CloudFileProblem,
   type ListCloudFilesBody,
 } from '@open-lms/contracts';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { UploadRefusal } from '../../../../_api/upload-refusal';
 import type { FileRefusal } from '../_lesson-file/refusals';
 
@@ -70,6 +70,9 @@ export const cloudApi = (path: string, words: { empty: string; tooLarge: string 
   openFiles: (answer: { state: string; code: string }) =>
     callCloud(`${path}/open`, CloudFilesOpened, send(answer)),
   listFiles: (asked: ListCloudFilesBody) => callCloud(`${path}/list`, CloudFileList, send(asked)),
+  /** Sent even while the page goes away. */
+  closeFiles: (ticket: string) =>
+    callCloud(`${path}/close`, z.null(), { ...send({ ticket }), keepalive: true }),
 });
 export type CloudApi = ReturnType<typeof cloudApi>;
 

@@ -1,5 +1,6 @@
 import 'server-only';
 import {
+  CloseCloudFilesBody,
   CloudFileList,
   CloudFilesOpened,
   CloudFileSources,
@@ -12,7 +13,7 @@ import {
   ListCloudFilesBody,
   OpenCloudFilesBody,
 } from '@open-lms/contracts';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { callApi, type ApiCall, type ApiCallContext, type ApiResult } from './call';
 
 /** Whose routes: those for a course, or those for the work of a learner. */
@@ -85,6 +86,10 @@ export const listCloudFiles = (use: CloudUse, given: unknown, context?: ApiCallC
     { path: `${PATHS[use]}/list`, shape: CloudFileList, timeoutMs: PROVIDER_TIMEOUT_MS },
     context,
   );
+
+/** Forgets a pick that was left. */
+export const closeCloudFiles = (use: CloudUse, given: unknown, context?: ApiCallContext) =>
+  post(CloseCloudFilesBody, given, { path: `${PATHS[use]}/close`, shape: z.null() }, context);
 
 /** Ends with the page that asked, so a canceled copy stops at the API too. */
 export const copyCloudFile = (given: unknown, signal: AbortSignal, context?: ApiCallContext) =>

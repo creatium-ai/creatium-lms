@@ -147,23 +147,44 @@ export interface CloudAccess {
   token: string;
 }
 
-/** The place a ticket opens, for the person it was given to. */
-export async function cloudAccess(
+type Read = (...of: Parameters<typeof findSignIn>) => Promise<StartedSignIn | undefined>;
+
+async function accessOf(
+  read: Read,
   db: Database,
   places: CloudPlaces,
-  person: SignInOwner,
-  ticket: string,
+  { person, ticket }: { person: SignInOwner; ticket: string },
 ): Promise<CloudAccess | undefined> {
   // The word of a sign-in that is not finished opens nothing: what it has is no token.
   if (ticket.startsWith(CLOUD_FILE_STATE)) {
     return undefined;
   }
-  const row = await findSignIn(db, person, hashOf(ticket));
+  const row = await read(db, person, hashOf(ticket));
   const opened = await reopen(db, places, person, row);
   return opened && { source: opened.source, token: opened.text };
 }
 
-/** Deletes the token. */
+/** The place a ticket opens, for the person it was given to. The ticket goes on working. */
+export const cloudAccess = (
+  db: Database,
+  places: CloudPlaces,
+  person: SignInOwner,
+  ticket: string,
+): Promise<CloudAccess | undefined> => accessOf(findSignIn, db, places, { person, ticket });
+
+/**
+ * The same for the one copy a ticket is good for. What is kept of the sign-in is deleted in the
+ * statement that reads it, so of two copies at once only one goes on, and nothing is left to clean
+ * up after it, whatever comes of it.
+ */
+export const takeCloudAccess = (
+  db: Database,
+  places: CloudPlaces,
+  person: SignInOwner,
+  ticket: string,
+): Promise<CloudAccess | undefined> => accessOf(takeSignIn, db, places, { person, ticket });
+
+/** Forgets a pick that was left, by its ticket or by the `state` it began with. */
 export async function closeCloudFiles(
   db: Database,
   person: SignInOwner,

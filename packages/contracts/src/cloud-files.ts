@@ -57,6 +57,10 @@ export const CloudFileList = z.object({
 });
 export type CloudFileList = z.infer<typeof CloudFileList>;
 
+/** Ends a pick before its copy: by its ticket, or by the `state` while there is none yet. */
+export const CloseCloudFilesBody = z.strictObject({ ticket: Ticket });
+export type CloseCloudFilesBody = z.infer<typeof CloseCloudFilesBody>;
+
 export const CopyCloudFileBody = z.strictObject({ ticket: Ticket, fileId: FileId });
 export type CopyCloudFileBody = z.infer<typeof CopyCloudFileBody>;
 

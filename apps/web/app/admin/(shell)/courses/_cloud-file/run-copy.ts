@@ -20,5 +20,6 @@ export async function runCopy({
     return;
   }
   const code = UNHEARD.has(end.code) ? 'copy_lost' : end.code;
-  show({ ...NO_FILE, refused: { fileName: fileName ?? from, code, limit: end.limit } });
+  const why = { code, limit: end.limit, isUsed: true };
+  show({ ...NO_FILE, refused: { fileName: fileName ?? from, ...why } });
 }

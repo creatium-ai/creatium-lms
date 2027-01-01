@@ -83,6 +83,10 @@ async function answer(req: IncomingMessage, path: string, token: string): Promis
     tickets.set(ticket, token);
     return ok({ ticket });
   }
+  if (path === '/close') {
+    tickets.delete(body.ticket);
+    return ok(null);
+  }
   return path === '/list' ? ok(listOf(body.folderId)) : copy(token, body);
 }
 

@@ -27,6 +27,9 @@ let sources: object[];
 let sent: { url: string; body: unknown }[];
 
 const replyTo = (url: string): unknown => {
+  if (url.endsWith('/close')) {
+    return null;
+  }
   if (url.endsWith('/copy')) {
     const id = url.split('/').at(-2)!;
     const kept = { id, name: 'My talk.pdf', type: 'application/pdf', size: 10 };
@@ -35,6 +38,7 @@ const replyTo = (url: string): unknown => {
   const replies: Record<string, unknown> = {
     '': { items: sources },
     '/open': { ticket: 't1' },
+
     '/list': { items: LIST, next: null },
   };
   return replies[url.slice(DRIVES.length)] ?? { url: 'https://in.example.test/?state=file-1' };
@@ -72,6 +76,7 @@ function Part() {
 const show = () => act(async () => void renderInTheme(<Part />));
 const press = async (name: string | RegExp) =>
   userEvent.click(await screen.findByRole('button', { name }));
+const closed = () => sent.filter(({ url }) => url === `${DRIVES}/close`).map(({ body }) => body);
 const copied = () => sent.filter(({ url }) => url.endsWith('/copy'));
 
 describe('files of a drive, beside the work', () => {
@@ -89,6 +94,17 @@ describe('files of a drive, beside the work', () => {
     expect(copied().map(({ body }) => body)).toEqual([{ ticket: 't1', fileId: 'p1' }]);
     expect(screen.getByRole('button', { name: 'From Google Drive' })).toBeTruthy();
     expect(popup.close).toHaveBeenCalled();
+    expect(closed()).toEqual([]);
+  });
+
+  it('are left with Cancel, and nothing of the sign-in stays', async () => {
+    await show();
+    await press('From OneDrive');
+    await screen.findByRole('button', { name: /Film/ });
+    await press('Cancel');
+    expect(closed()).toEqual([{ ticket: 't1' }]);
+    expect(copied()).toEqual([]);
+    expect(screen.getByRole('button', { name: C.addFile })).toBeTruthy();
   });
 
   it('come from a list of OneDrive, without those that are too large', async () => {

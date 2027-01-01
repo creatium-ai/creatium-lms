@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { type CloudFileSource, type CloudPage } from '@open-lms/connectors';
 import {
+  CloseCloudFilesBody,
   CloudFileList,
   CloudFilesOpened,
   CloudFileSources,
@@ -13,9 +14,11 @@ import { type Database } from '@open-lms/db';
 import { type Api } from '../http/route.js';
 import {
   beginCloudSignIn,
+  closeCloudFiles,
   cloudAccess,
   offeredSources,
   openCloudFiles,
+  takeCloudAccess,
   type CloudAccess,
   type CloudPlaces,
 } from '../modules/connectors/cloud-sign-in.js';
@@ -96,18 +99,26 @@ function registerSignIn(api: Api, { path, access, ...places }: CloudPicking): vo
   });
 }
 
-/** What a ticket opens, for its own person. */
-export async function openTicket(
+type Opens = (
   places: CloudPicking,
   person: ReturnType<typeof personOf>,
   ticket: string,
-): Promise<CloudAccess> {
-  const access = await cloudAccess(places.db(), places, person, ticket);
-  if (!access) {
-    throw no('sign_in_over');
-  }
-  return access;
-}
+) => Promise<CloudAccess>;
+
+const opensWith =
+  (access: typeof cloudAccess): Opens =>
+  async (places, person, ticket) => {
+    const opened = await access(places.db(), places, person, ticket);
+    if (!opened) {
+      throw no('sign_in_over');
+    }
+    return opened;
+  };
+
+/** What a ticket opens, for its own person. */
+const openTicket = opensWith(cloudAccess);
+/** The same for its one copy. */
+export const takeTicket = opensWith(takeCloudAccess);
 
 /** Only where the LMS shows the files: elsewhere the person picks at the provider. */
 async function list(
@@ -139,9 +150,26 @@ function registerList(api: Api, context: CloudPicking): void {
   });
 }
 
+function registerClose(api: Api, { path, access, db }: CloudPicking): void {
+  /** Forgets the sign-in of a pick that was left. Nothing happens when it is over already. */
+  api.route({
+    method: 'post',
+    path: `${path}/close`,
+    access,
+    body: CloseCloudFilesBody,
+    response: z.null(),
+    status: 204,
+    handler: async ({ principal, body: { ticket } }) => {
+      await closeCloudFiles(db(), personOf(principal), ticket);
+      return null;
+    },
+  });
+}
+
 /** All there is to picking a file. What becomes of it is up to the use. */
 export function registerPicking(api: Api, context: CloudPicking): void {
   registerSources(api, context);
   registerSignIn(api, context);
   registerList(api, context);
+  registerClose(api, context);
 }

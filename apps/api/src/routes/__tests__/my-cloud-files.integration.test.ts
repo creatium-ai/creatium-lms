@@ -156,6 +156,22 @@ describe('a file of a drive for the work of a learner', () => {
     expect(whyOf(await copy({ ticket, fileId: 'doc' }))).toBe('file_not_there');
   });
 
+  it('is one copy for each pick, also when two are asked for at once', async () => {
+    const { who, copy, files } = await opened();
+    const ticket = await ticketFor(who, google, 'google_drive');
+    const both = await Promise.all([1, 2].map(() => copy({ ticket, fileId: 'p1' })));
+    expect(both.map(({ status }) => status).sort()).toEqual([200, 409]);
+    expect(await files()).toHaveLength(1);
+  });
+
+  it('is forgotten when the person leaves it', async () => {
+    const { who, copy } = await opened();
+    const ticket = await ticketFor(who, google, 'google_drive');
+    expect((await who.call('post', `${PATH}/close`, { ticket })).status).toBe(204);
+    expect(await w.db.$count(connectorSignIns)).toBe(0);
+    expect(whyOf(await copy({ ticket, fileId: 'p1' }))).toBe('sign_in_over');
+  });
+
   it('is one of five at most', async () => {
     const { who, copy, files } = await opened();
     for (let i = 0; i < LIMITS.files; i += 1) {

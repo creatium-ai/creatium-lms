@@ -3,12 +3,12 @@ import { type Database } from '@open-lms/db';
 import { type Api } from '../http/route.js';
 import { copyCloudFile } from '../lesson-files/copy-cloud-file.js';
 import { lessonFileMaxBytes } from '../lesson-files/settings.js';
-import { closeCloudFiles, LESSON_SOURCES } from '../modules/connectors/cloud-sign-in.js';
+import { LESSON_SOURCES } from '../modules/connectors/cloud-sign-in.js';
 import { type Connectors } from '../modules/connectors/settings.js';
 import { actorOf } from '../people/answer.js';
 import { storageUnavailable } from '../videos/storage-errors.js';
 import { asked, no } from './cloud-file-parts.js';
-import { openTicket, registerPicking, type CloudPicking } from './cloud-file-picking.js';
+import { takeTicket, registerPicking, type CloudPicking } from './cloud-file-picking.js';
 import { type LessonFileOptions } from './lesson-files.js';
 import { personOf } from './my-connector-parts.js';
 
@@ -23,7 +23,7 @@ function registerCopy(api: Api, context: Context): void {
   const { db, media, maxBytes } = context;
   /**
    * Copies the file into the LMS, as an upload would, with the same limits. The copy does not
-   * follow the file. The sign-in is over once it is made.
+   * follow the file. The sign-in is over as soon as it begins.
    */
   api.route({
     method: 'post',
@@ -44,8 +44,7 @@ function registerCopy(api: Api, context: Context): void {
       if (!media) {
         throw storageUnavailable();
       }
-      const person = personOf(principal);
-      const access = await openTicket(context, person, ticket);
+      const access = await takeTicket(context, personOf(principal), ticket);
       const upload = {
         db: db(),
         store: media,
@@ -57,7 +56,6 @@ function registerCopy(api: Api, context: Context): void {
       if (!file) {
         throw no('file_not_there');
       }
-      await closeCloudFiles(db(), person, ticket);
       return file;
     },
   });

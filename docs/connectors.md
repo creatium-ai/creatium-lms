@@ -226,7 +226,8 @@ each version, 5 MB for a file and 50 MB for a person. This needs no media storag
 
 It is a sign-in of its own each time, apart from an account the person may have connected. The LMS
 asks for no lasting token. The one it gets is kept encrypted for ten minutes at most, and is deleted
-once the file is copied. It is never kept as a connected account, and no coach can use it.
+as the one copy it is good for begins, or when the person cancels. It is never kept as a connected
+account, and no coach can use it.
 
 | Service      | What is asked for | What it opens                                                                                                   |
 | ------------ | ----------------- | --------------------------------------------------------------------------------------------------------------- |
@@ -252,25 +253,26 @@ admin roles). The `/me` ones need no role and act on the caller's own account on
 ones need `courses.manage`. The `/me/cloud-files` ones are the same for people who learn, and need no
 role.
 
-| Route                                                                  | What it does                                                     |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `GET /admin/connector-apps`                                            | The apps people sign in through, and how many people use each    |
-| `PUT /admin/connector-apps/:provider`                                  | Saves or replaces the company's app                              |
-| `PUT /admin/connector-apps/:provider/ready-made`                       | Turns it on with the server's ready-made app                     |
-| `DELETE /admin/connector-apps/:provider`                               | Removes the app and everyone's connection through it             |
-| `GET /me/connectors`                                                   | What the caller can connect, and its status                      |
-| `POST /me/connectors/:provider/sign-in`                                | The address to send the browser to                               |
-| `POST /me/connectors/finish`                                           | Finishes a sign-in with the `state` and `code` that came back    |
-| `DELETE /me/connectors/:provider`                                      | Disconnects the caller's own account                             |
-| `PUT /me/connectors/:provider/coaches`                                 | Whether coaches may use what is read from it                     |
-| `POST /me/connectors/:provider/sync`                                   | Asks for a new read of it now                                    |
-| `GET /cloud-files`                                                     | Where a file can be copied from                                  |
-| `POST /cloud-files/:provider/sign-in`                                  | The address to send a new window to                              |
-| `POST /cloud-files/open`                                               | Trades the `state` and `code` that came back for a ticket        |
-| `POST /cloud-files/list`                                               | One folder of OneDrive                                           |
-| `POST /cloud-files/copy`                                               | Copies the picked file, and ends the sign-in                     |
-| `/me/cloud-files`, and `/:provider/sign-in`, `/open`, `/list` under it | The same, for work to hand in                                    |
-| `POST /me/attempts/:attemptId/hand-in-files/:fileId/copy`              | Keeps the picked file for the next version, and ends the sign-in |
+| Route                                                                            | What it does                                                     |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `GET /admin/connector-apps`                                                      | The apps people sign in through, and how many people use each    |
+| `PUT /admin/connector-apps/:provider`                                            | Saves or replaces the company's app                              |
+| `PUT /admin/connector-apps/:provider/ready-made`                                 | Turns it on with the server's ready-made app                     |
+| `DELETE /admin/connector-apps/:provider`                                         | Removes the app and everyone's connection through it             |
+| `GET /me/connectors`                                                             | What the caller can connect, and its status                      |
+| `POST /me/connectors/:provider/sign-in`                                          | The address to send the browser to                               |
+| `POST /me/connectors/finish`                                                     | Finishes a sign-in with the `state` and `code` that came back    |
+| `DELETE /me/connectors/:provider`                                                | Disconnects the caller's own account                             |
+| `PUT /me/connectors/:provider/coaches`                                           | Whether coaches may use what is read from it                     |
+| `POST /me/connectors/:provider/sync`                                             | Asks for a new read of it now                                    |
+| `GET /cloud-files`                                                               | Where a file can be copied from                                  |
+| `POST /cloud-files/:provider/sign-in`                                            | The address to send a new window to                              |
+| `POST /cloud-files/open`                                                         | Trades the `state` and `code` that came back for a ticket        |
+| `POST /cloud-files/list`                                                         | One folder of OneDrive                                           |
+| `POST /cloud-files/close`                                                        | Forgets a pick that was left                                     |
+| `POST /cloud-files/copy`                                                         | Copies the picked file, and ends the sign-in                     |
+| `/me/cloud-files`, and `/:provider/sign-in`, `/open`, `/list`, `/close` under it | The same, for work to hand in                                    |
+| `POST /me/attempts/:attemptId/hand-in-files/:fileId/copy`                        | Keeps the picked file for the next version, and ends the sign-in |
 
 | Status               | Meaning                                                                        |
 | -------------------- | ------------------------------------------------------------------------------ |

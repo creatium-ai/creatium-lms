@@ -7,10 +7,10 @@ import {
 import { type Database, keepHandInFile } from '@open-lms/db';
 import { type Api } from '../http/route.js';
 import { type ArrivingFile, withCloudFile } from '../lesson-files/cloud-file.js';
-import { closeCloudFiles, HAND_IN_SOURCES } from '../modules/connectors/cloud-sign-in.js';
+import { HAND_IN_SOURCES } from '../modules/connectors/cloud-sign-in.js';
 import { type Connectors } from '../modules/connectors/settings.js';
 import { asked, no } from './cloud-file-parts.js';
-import { openTicket, registerPicking } from './cloud-file-picking.js';
+import { takeTicket, registerPicking } from './cloud-file-picking.js';
 import { personOf } from './my-connector-parts.js';
 import { answered, contentOf, fileTooLarge, NOT_TAKEN, ownerOf } from './my-hand-in-files.js';
 
@@ -50,9 +50,7 @@ export function registerMyCloudFileRoutes(
     response: MyHandIns,
     errors: [...NOT_TAKEN, 'provider_unavailable'],
     handler: async ({ principal, params, body: { ticket, fileId }, gone }) => {
-      const person = personOf(principal);
-      const access = await openTicket(context, person, ticket);
-      await closeCloudFiles(db(), person, ticket);
+      const access = await takeTicket(context, personOf(principal), ticket);
       const file = await asked(withCloudFile(access, fileId, gone, arrived));
       if (!file) {
         throw no('file_not_there');

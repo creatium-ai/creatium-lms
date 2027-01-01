@@ -1378,6 +1378,8 @@ export const leftOut: Record<string, string> = {
   'POST /cloud-files/open': 'the secret state is the credential, and it is one person’s',
   'POST /cloud-files/list': 'the secret ticket is the credential, and it is one person’s',
   'POST /cloud-files/copy': 'the secret ticket is the credential, and it is one person’s',
+  'POST /cloud-files/close': 'the secret ticket is the credential, and it is one person’s',
+  'POST /me/cloud-files/close': 'the secret ticket is the credential, and it is one person’s',
   'POST /me/cloud-files/:provider/sign-in': 'sends the caller to the provider',
   'POST /me/cloud-files/open': 'the secret state is the credential, and it is one person’s',
   'POST /me/cloud-files/list': 'the secret ticket is the credential, and it is one person’s',
