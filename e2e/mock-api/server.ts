@@ -26,6 +26,7 @@ import { answerLessonFiles, isLessonFilesPath } from './lesson-files.ts';
 import { answerLessonPages, isLessonPagesPath } from './lesson-pages.ts';
 import { answerLibrary, isLibraryPath } from './library.ts';
 import { answerLibraryPackages, isLibraryPackagesPath } from './library-packages.ts';
+import { answerLtiShared, isLtiSharedPath } from './lti-shared.ts';
 import { answerLtiTools, isLtiToolsPath } from './lti-tools.ts';
 import { answerMcp, answerMcpConnection, controlMcp } from './mcp.ts';
 import { answerMyLms, enterOpenLms, isMyLmsPath, personIn } from './my-lms.ts';
@@ -164,6 +165,7 @@ const AREAS: readonly Area[] = [
   },
   { holds: isSignInPath, answer: answerSignIn },
   { holds: isLtiToolsPath, answer: answerLtiTools },
+  { holds: isLtiSharedPath, answer: answerLtiShared },
 ];
 
 const urlOf = (req: IncomingMessage): URL => new URL(req.url ?? '/', 'http://mock');
