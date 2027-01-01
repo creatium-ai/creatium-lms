@@ -10,7 +10,7 @@ import { useAddonOf } from '../_addons/LessonAddons';
 import { itemLabel } from '../_copy/courses';
 import { readableTime } from '../_course/facts';
 import { LIBRARY_COPY } from '../_library/copy';
-import { KindIcon } from '../_outline/KindIcon';
+import type { KindIcon } from '../_outline/KindIcon';
 import { KindTile } from '../_outline/outline-styles';
 import { useTakesPackages } from '../_package/PackagesStatus';
 import { UPLOAD_COPY } from '../_upload/upload-copy';

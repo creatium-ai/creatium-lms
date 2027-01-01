@@ -159,7 +159,7 @@ async function answerAdmin(
   const tools = toolsOf(token);
   if (isAddonsPath(url.pathname)) {
     return install === 'takes_addons'
-      ? onAddons(url.pathname, body, tools, made)
+      ? onAddons(url.pathname, body as { file?: string }, tools, made)
       : failure('not_found');
   }
   if (id === undefined) {
