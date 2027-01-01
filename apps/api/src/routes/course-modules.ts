@@ -12,6 +12,7 @@ import {
   type ItemContentValues,
   type ItemFiles,
   type KeptFile,
+  lessonFilesIn,
   type ReadModules,
   saveCourseModules,
   type SaveModulesResult,
@@ -41,7 +42,7 @@ const PATH = '/courses/:courseId/modules';
 
 function toItem({ id, title, description, started, ...columns }: ShownItem, files: ItemFiles) {
   const video = files.videos.get(columns.videoId ?? '');
-  const content = toContent(columns, video, files.lessonFiles.get(columns.fileId ?? ''));
+  const content = toContent(columns, video, lessonFilesIn(files.lessonFiles, columns));
   if (content === null) {
     throw new Error(`item ${id} has nothing to open`);
   }

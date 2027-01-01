@@ -1,7 +1,13 @@
 import { openingOf } from '../items/opening.js';
 import type { CopiedItem, CopiedModule } from './library.js';
 import type { ReadItem, ReadModule } from './read.js';
-import { type IncomingItem, type IncomingModule, itemColumns, keepsFile } from './values.js';
+import {
+  type IncomingItem,
+  type IncomingModule,
+  type ItemContentValues,
+  itemColumns,
+  keepsFile,
+} from './values.js';
 
 /** The items that are there, by id. */
 export type HeldItems = ReadonlyMap<string, ReadItem>;
@@ -14,12 +20,22 @@ const marksOf = (sent: Marked, before: Marked = {}) => ({
   ...openingOf(sent, before),
 });
 
+/** What was sent for a lesson with files, from a page that does not know it can have several. */
+function withItsFiles(content: ItemContentValues, before: ReadItem | undefined): ItemContentValues {
+  const isToldOf = content.fileId == null || content.moreFileIds !== undefined;
+  if (isToldOf || content.fileId !== before?.fileId) {
+    return content;
+  }
+  const { moreFileIds, completionRule } = before;
+  return { ...content, moreFileIds, completionRule };
+}
+
 /** The item as it should be, or undefined when it keeps something the course does not have. */
 function filledIn({ content, ...item }: CopiedItem, held: HeldItems): IncomingItem | undefined {
   const before = held.get(item.id ?? '');
   const marks = marksOf(item, before);
   if (content && !keepsFile(content)) {
-    return { ...item, ...marks, ...itemColumns(content) };
+    return { ...item, ...marks, ...itemColumns(withItsFiles(content, before)) };
   }
   if (!before) {
     return undefined;

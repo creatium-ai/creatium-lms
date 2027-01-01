@@ -29,6 +29,7 @@ const CONTENT = [
   courseItems.mayRecord,
   courseItems.pageId,
   courseItems.fileId,
+  courseItems.moreFileIds,
   courseItems.videoId,
 ];
 
@@ -132,6 +133,7 @@ async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Pro
         mayRecord: sent(courseItems.mayRecord),
         pageId: sent(courseItems.pageId),
         fileId: sent(courseItems.fileId),
+        moreFileIds: sent(courseItems.moreFileIds),
         videoId: sent(courseItems.videoId),
         libraryItemId: stillCopied(rows.filter((row) => row.skillsChanged).map((row) => row.id)),
         updatedAt: sql`now()`,

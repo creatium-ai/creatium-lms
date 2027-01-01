@@ -897,6 +897,13 @@
       "when": 1798790482518,
       "tag": "0129_company_registrations",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1798790587619,
+      "tag": "0130_lesson_folders",
+      "breakpoints": true
     }
   ]
 }

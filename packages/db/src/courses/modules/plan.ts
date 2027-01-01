@@ -79,6 +79,7 @@ const ITEM_FIELDS = [
   'mayRecord',
   'pageId',
   'fileId',
+  'moreFileIds',
   'videoId',
   'skillsChanged',
 ] as const;
@@ -130,9 +131,13 @@ function unknownIn<Row extends { id: string }>(sent: Sent<Row>[], known: Map<str
   return [...unknown];
 }
 
-/** Two dates are the same when their moment is. */
-const isSame = (one: unknown, other: unknown): boolean =>
-  one instanceof Date && other instanceof Date ? one.getTime() === other.getTime() : one === other;
+/** A date as its moment and a list of ids as one text, to compare. An empty list is the same as none. */
+function comparable(value: unknown): unknown {
+  if (value instanceof Date) {
+    return value.getTime();
+  }
+  return Array.isArray(value) ? value.join() || undefined : value;
+}
 
 function changesOf<Row extends { id: string }>(
   before: Map<string, Row>,
@@ -141,7 +146,7 @@ function changesOf<Row extends { id: string }>(
 ): Changes<Row> {
   const differs = (row: Row): boolean => {
     const was = before.get(row.id) as Row;
-    return fields.some((field) => !isSame(was[field], row[field]));
+    return fields.some((field) => comparable(was[field]) !== comparable(row[field]));
   };
   const staying = new Set(after.filter((each) => each.kept).map((each) => each.row.id));
   return {

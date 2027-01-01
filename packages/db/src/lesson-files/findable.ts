@@ -4,7 +4,8 @@ import { courseItems, courses, lessonFiles, libraryItems } from '../schema.js';
 
 const isInCourse = (which: SQL): SQL =>
   sql`exists (select 1 from ${courseItems} join ${courses} on ${courses.id} = ${courseItems.courseId}
-    where ${courseItems.fileId} = ${lessonFiles.id} and ${which})`;
+    where (${courseItems.fileId} = ${lessonFiles.id}
+      or ${courseItems.moreFileIds} @> array[${lessonFiles.id}]) and ${which})`;
 
 const IS_IN_LIBRARY = sql`exists (
   select 1 from ${libraryItems} where ${libraryItems.fileId} = ${lessonFiles.id})`;

@@ -111,6 +111,16 @@ const copiedFrom = (t: Record<'libraryItemId' | 'courseId' | 'organisationId', A
     .where(sql`${t.libraryItemId} is not null`),
 ];
 
+/** A lesson with several files. The sweep of files looks for them here, by the index. */
+const moreFiles = (t: Record<'moreFileIds' | 'kind', AnyPgColumn>) => [
+  index('course_items_more_files').using('gin', t.moreFileIds),
+  check(
+    'course_items_more_files_fit',
+    sql`cardinality(${t.moreFileIds}) = 0
+      or (${t.kind} = 'file' and cardinality(${t.moreFileIds}) <= 19)`,
+  ),
+];
+
 /** The uploaded file an item plays. It belongs to the same organisation. */
 const playedFile = (t: Record<'videoId' | 'kind' | 'organisationId', AnyPgColumn>) => [
   // Without a cascade: a file is kept while an item names it.
@@ -154,6 +164,11 @@ export const courseItems = pgTable(
     pageId: uuid('page_id'),
     /** Only a file has one: the PDF, Word file or slide deck. Several items can share it. */
     fileId: uuid('file_id'),
+    /** The files after the first, in order. `holdLessonFiles` sees that they are the company's. */
+    moreFileIds: uuid('more_file_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
     /** Only an uploaded video has one, in place of an address. Several items can share one file. */
     videoId: uuid('video_id'),
     /** Entered by the author, as for a video course; empty until it is known. */
@@ -189,6 +204,7 @@ export const courseItems = pgTable(
     }).onDelete('cascade'),
     ...copiedFrom(t),
     ...playedFile(t),
+    ...moreFiles(t),
     check('course_items_title_length', sql`char_length(${t.title}) between 1 and 200`),
     check('course_items_description_length', sql`char_length(${t.description}) <= 500`),
     check(

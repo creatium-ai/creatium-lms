@@ -3,6 +3,7 @@ import type { CourseModules, ShownContent } from '../../../../_api/course-shape'
 import { marksOf, sameMarks } from './marks';
 import type { DraftOpening } from './opening';
 import { moduleName, NO_NAME, ownName } from '../../../../_api/module-name';
+import { partsOf, sentFiles } from './files-of';
 
 /** An item while the course is being put together. */
 export interface DraftItem {
@@ -99,10 +100,6 @@ export function draftOf({ modules }: Pick<CourseModules, 'modules'>): Draft {
     items: items.map((item) => ({ key: item.id, ...item })),
   }));
 }
-
-/** An uploaded file never changes: another one has another id. */
-const partsOf = (content: ShownContent): object =>
-  content.kind === 'file' ? { kind: content.kind, fileId: content.file.fileId } : content;
 
 const textOf = (content: ShownContent): string =>
   JSON.stringify(Object.entries(partsOf(content)).sort(([a], [b]) => a.localeCompare(b)));
@@ -215,7 +212,7 @@ function sentContent(content: ShownContent): ItemContentInput | undefined {
     return content;
   }
   if (content.kind === 'file') {
-    return { kind: 'file', fileId: content.file.fileId };
+    return sentFiles(content);
   }
   if (content.kind === 'scorm' && content.pageId) {
     return { kind: content.kind, pageId: content.pageId };

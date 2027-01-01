@@ -4,13 +4,12 @@ import { ConfirmDialog } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { useTakesPackages } from '../_package/PackagesStatus';
 import { AddDialog } from './_add/AddDialog';
+import { ChangeFiles } from './ChangeFiles';
 import { itemAt } from './changes';
 import {
   calledIn,
-  changedTo,
   hasPage,
   isPackage,
-  isUploadedVideo,
   needsUpload,
   pageOf,
   type Draft,
@@ -19,18 +18,16 @@ import {
 } from './draft';
 import { EDITOR_COPY as C } from './editor-copy';
 import { ItemDialog } from './ItemDialog';
-import { ReplaceFileDialog } from '../_lesson-file/ReplaceFileDialog';
+import { ReplaceItem } from './ReplaceItem';
 import { ModuleSettings } from './ModuleSettings';
 import { askedAbout } from './module-asked';
 import { MoveDialog } from './MoveDialog';
-import { ReplaceDialog } from './ReplaceDialog';
 import { ToolItemDialog } from './ToolItemDialog';
-import { VideoDialog } from './VideoDialog';
 import { Writer } from '../_write/Writer';
 import type { Editor } from './useEditor';
 import { usePacking } from './usePacking';
 import { useWritingEnd } from './useWritingEnd';
-import { atItem, type PackageHost } from './usePackageItem';
+import type { PackageHost } from './usePackageItem';
 
 export interface AskedProps {
   draft: Draft;
@@ -120,27 +117,6 @@ function AskRemoveModule({ draft, editor, module }: ModuleProps): JSX.Element {
   );
 }
 
-/** Puts another package, video or file in the place of the one the lesson has. */
-function Replace({ editor, item, module, packages }: ItemProps): JSX.Element {
-  const dialog = { onClose: editor.close, returnFocus: editor.back };
-  const onReplaced = () => editor.replaced(item);
-  if (isUploadedVideo(item.content)) {
-    return <VideoDialog {...{ packages, ...dialog }} place={atItem(item)} onAdded={onReplaced} />;
-  }
-  if (item.content.kind !== 'file') {
-    return <ReplaceDialog {...{ item, packages, onReplaced, ...dialog }} />;
-  }
-  return (
-    <ReplaceFileDialog
-      lead={C.replaceFileLead(item.title)}
-      onReplace={(file) =>
-        editor.changeItem(changedTo(item, { ...item, content: { kind: 'file', file } }), module)
-      }
-      {...dialog}
-    />
-  );
-}
-
 function AboutItem(props: ItemProps): JSX.Element {
   const { draft, editor, item, module } = props;
   const dialog = { draft, item, module, onClose: editor.close, returnFocus: editor.back };
@@ -160,8 +136,10 @@ function AboutItem(props: ItemProps): JSX.Element {
       );
     case 'remove_item':
       return <AskRemoveItem {...props} />;
+    case 'files':
+      return <ChangeFiles {...{ editor, item, module }} />;
     default:
-      return <Replace {...props} />;
+      return <ReplaceItem {...props} />;
   }
 }
 
