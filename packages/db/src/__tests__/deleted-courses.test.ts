@@ -11,6 +11,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/copy/contents.ts itemsIn',
     'courses/copy/contents.ts modulesIn',
     'courses/copy/contents.ts packageNow',
+    'courses/course-grades.ts writePolicy',
     'courses/cover.ts dropPicture',
     'courses/cover.ts removeCoursePicture',
     'courses/delete.ts deleteCourse',
@@ -19,7 +20,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/modules/lessons.ts noRoom',
     'courses/modules/lessons.ts placeLessons',
     // saveInto builds the plan from the items in the course locked by holdForItems.
-    'courses/modules/own-packages.ts haveAllPackages',
+    'courses/modules/own-packages.ts packageRefusal',
     'courses/modules/own-pages.ts withOwnPages',
     'courses/modules/publish.ts publishModules',
     'courses/modules/restore.ts lastModule',

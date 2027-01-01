@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { ChangeCertificateSettings, type CourseCertificateSettings } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import { MODULE_COURSES } from './module-courses.ts';
+import type { Session } from './sessions.ts';
 import { aPdf } from './pdf.ts';
 
 export const CERTIFICATE_ID = '5c5c5c5c-0000-4000-8000-000000000001';
@@ -25,11 +26,11 @@ export function savePolicy(token: string, courseId: string, body: unknown): Answ
   return { status: 200, body: input.data.settings };
 }
 
-const FILE = `/me/certificates/${CERTIFICATE_ID}/download`;
+const FILE = /^\/me\/certificates\/5c5c5c5c-0000-4000-8000-00000000000[1-3]\/download$/;
 
-/** The file of that certificate. */
+/** The file of a certificate. */
 export function answerCertificateFile(req: IncomingMessage, res: ServerResponse, url: URL) {
-  if (req.method !== 'GET' || url.pathname !== FILE) {
+  if (req.method !== 'GET' || !FILE.test(url.pathname)) {
     return false;
   }
   res.writeHead(200, { 'content-type': 'application/pdf' });
@@ -37,10 +38,7 @@ export function answerCertificateFile(req: IncomingMessage, res: ServerResponse,
   return true;
 }
 
-/** The only course of the mock's learner that gave a certificate. */
-export const isAwarded = (courseId: string): boolean => courseId === MODULE_COURSES.grown;
-
-export const award = (recipient: string | null) => ({
+const award = (recipient: string | null) => ({
   certificateId: CERTIFICATE_ID,
   company: 'Northwind',
   course: 'Data privacy basics',
@@ -49,3 +47,12 @@ export const award = (recipient: string | null) => ({
   expiresOn: null,
   status: 'valid',
 });
+
+/** The only course that always gave one, or one that a test gave an end. Null for any other. */
+export function awardFrom({ displayName, enrolments }: Session, courseId: string) {
+  const held = enrolments.find(({ course }) => course.id === courseId);
+  if (held?.certificate) {
+    return { ...award(displayName), course: held.course.title, ...held.certificate };
+  }
+  return courseId === MODULE_COURSES.grown ? award(displayName) : null;
+}

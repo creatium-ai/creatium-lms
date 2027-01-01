@@ -29,7 +29,7 @@ const howFarOf = (row: Enrolled): string[] => [
   row.completionMark ? 'Yes' : 'No',
 ];
 
-const csvOf = (header: readonly string[], rows: readonly string[][]): Answer => ({
+export const csvOf = (header: readonly string[], rows: readonly string[][]): Answer => ({
   status: 200,
   body: [
     header.join(','),

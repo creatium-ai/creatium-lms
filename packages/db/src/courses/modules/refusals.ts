@@ -7,7 +7,7 @@ import { haveAllPages } from '../../lesson-pages/read.js';
 import { type CourseRow } from '../authoring.js';
 import { shownIn } from '../items/shown.js';
 import { type HeldItems } from './fill.js';
-import { haveAllPackages } from './own-packages.js';
+import { packageRefusal } from './own-packages.js';
 import { type ModulePlan } from './plan.js';
 import { type Ready, type SaveModulesResult } from './save.js';
 import { canBePublished, closedItem, isAllHidden } from './values.js';
@@ -51,12 +51,13 @@ export async function refusalOfSkills(
 /** Refuses an item that starts to play a package and has none. */
 export async function refusalOfPackages(
   tx: Transaction,
+  course: CourseRow,
   { plan }: Ready,
   held: HeldItems,
 ): Promise<SaveModulesResult | undefined> {
   const playedBefore = (id: string) => held.get(id)?.kind === 'scorm';
-  const areThere = await haveAllPackages(tx, plan.items, playedBefore);
-  return areThere ? undefined : { status: 'no_package' };
+  const status = await packageRefusal(tx, course.id, plan.items, playedBefore);
+  return status && { status };
 }
 
 /** The pages that a file takes the place of. One can be around a SCORM package. */

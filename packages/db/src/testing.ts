@@ -35,3 +35,12 @@ export {
 export * from './__tests__/video-seeds.js';
 export { finishCourse, seedRule, standing } from './__tests__/enrolment-rules.js';
 export { openRealPostgres, type RealPostgres } from './__tests__/real-postgres.js';
+export {
+  awardsOf,
+  dayIn,
+  expiresIn,
+  giveCertificates,
+  renew,
+  renewalsOf,
+  roundOf,
+} from './__tests__/renewal-seeds.js';

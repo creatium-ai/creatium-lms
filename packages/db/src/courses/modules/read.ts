@@ -10,6 +10,7 @@ import { type LessonFileRow } from '../../lesson-files/upload.js';
 import { videoFiles } from '../../videos/files.js';
 import { type VideoRow } from '../../videos/uploads.js';
 import { notDeleted } from '../not-deleted.js';
+import { isAt } from '../played.js';
 import { isCourseStarted } from '../started.js';
 import { canBeFirstItem, type StoredItem } from './values.js';
 
@@ -75,7 +76,7 @@ const itemsOf = (tx: Transaction, courseId: string) =>
         fileId: courseItems.fileId,
         videoId: courseItems.videoId,
         started: exists(
-          tx.select({ id: attempts.id }).from(attempts).where(eq(attempts.itemId, courseItems.id)),
+          tx.select({ id: attempts.id }).from(attempts).where(isAt(courseItems.id)),
         ).mapWith(Boolean),
       },
     })

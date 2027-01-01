@@ -6,6 +6,7 @@ import { recordDetached } from '../change-records.js';
 import { settleCourse } from '../items/total.js';
 import { type DeletionSeen, isDeletedSince } from '../last-deletion.js';
 import { notDeleted } from '../not-deleted.js';
+import { isAt } from '../played.js';
 import { isPackageReplaced, type PackageSeen } from './package-seen.js';
 import { holdForItems, isUnseen } from './publish.js';
 import { nextRevision } from './revision.js';
@@ -96,7 +97,7 @@ export async function itemToChange(
   if (!item) {
     return 'no_place';
   }
-  const isStarted = async () => (await tx.$count(attempts, eq(attempts.itemId, itemId))) > 0;
+  const isStarted = async () => (await tx.$count(attempts, isAt(itemId))) > 0;
   return item.kind !== kind && (await isStarted()) ? 'kind_in_use' : item;
 }
 
