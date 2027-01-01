@@ -190,15 +190,23 @@ describe('the courses API: a course that is an outside tool', () => {
     expect((await createToolCourse({ title: 'Call', content }, session(add))).ok).toBe(true);
     expect(request(add)).toEqual(['POST', 'http://api.test/courses']);
     const change = answering(200, COURSE);
-    expect((await changeCourseTool(COURSE_ID, content, session(change))).ok).toBe(true);
+    expect((await changeCourseTool(COURSE_ID, { content }, session(change))).ok).toBe(true);
     expect(request(change)).toEqual(['PATCH', ONE]);
     expect(JSON.parse(String(sent(change)[1].body))).toEqual({ content });
+  });
+
+  it('includes the original outside tool in the same PATCH', async () => {
+    const change = answering(200, COURSE);
+    const was = { content: { ...content, url: 'https://tool.example.org/first' } };
+    const body = { content, was };
+    await changeCourseTool(COURSE_ID, body, session(change));
+    expect(JSON.parse(String(sent(change)[1].body))).toEqual(body);
   });
 
   it('tells a server that opens no tools from one that fails', async () => {
     const off = answering(503, { error: { code: 'lti_unavailable', message: 'x' } });
     const refused = { ok: false, kind: 'tools_off' };
     expect(await createToolCourse({ title: 'Call', content }, session(off))).toEqual(refused);
-    expect(await changeCourseTool(COURSE_ID, content, session(off))).toEqual(refused);
+    expect(await changeCourseTool(COURSE_ID, { content }, session(off))).toEqual(refused);
   });
 });

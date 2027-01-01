@@ -16,6 +16,7 @@ vi.mock('../../_actions/actions', () => ({ changeToolAction: vi.fn() }));
 const OLD = { id: '44444444-4444-4444-8444-444444444401', name: 'Practice coach' };
 const NEW = { id: '44444444-4444-4444-8444-444444444402', name: 'Quiz tool' };
 const URL_NOW = 'https://tool.example.org/launch';
+const WAS = { toolId: OLD.id, url: URL_NOW };
 
 type Changes = Partial<CourseScreenProps>;
 const screenOf = (course: ReturnType<typeof aToolCourse>, changes: Changes) => (
@@ -117,7 +118,7 @@ describe('another tool', () => {
     expect(changeToolAction).not.toHaveBeenCalled();
     fireEvent.click(asked.getByRole('button', { name: 'Change tool' }));
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
-    expect(changeToolAction).toHaveBeenCalledWith(COURSE_ID, { toolId: NEW.id, url: '' });
+    expect(changeToolAction).toHaveBeenCalledWith(COURSE_ID, { toolId: NEW.id, url: '', was: WAS });
     expect(screen.getByText('The course now opens what you chose.')).toBeTruthy();
   });
 
@@ -167,6 +168,32 @@ describe('the word that it was changed', () => {
 });
 
 describe('another link in the same tool', () => {
+  it('keeps the link seen at open when a refreshed course arrives before Save', async () => {
+    vi.mocked(changeToolAction).mockResolvedValueOnce({ kind: 'conflict' });
+    const refresh = show();
+    chooseCourseAction('Change tool');
+    const url = URL_NOW + '/mine';
+    fireEvent.change(linkField(), { target: { value: url } });
+    const newer = { toolId: OLD.id, url: URL_NOW + '/other' };
+    refresh(aToolCourse({ content: { kind: 'lti', ...newer } }));
+    press('Save');
+    await screen.findByText(/course changed.*reload/i);
+    expect(changeToolAction).toHaveBeenCalledWith(COURSE_ID, { toolId: OLD.id, url, was: WAS });
+    expect(linkField().value).toBe(url);
+    press('Cancel');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    chooseCourseAction('Change tool');
+    expect(linkField().value).toBe(newer.url);
+    fireEvent.change(linkField(), { target: { value: url } });
+    press('Save');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(changeToolAction).toHaveBeenLastCalledWith(COURSE_ID, {
+      toolId: OLD.id,
+      url,
+      was: newer,
+    });
+  });
+
   it('is saved without a question: the scores stay', async () => {
     show({ counts: { learners: 3, completed: 1 } });
     chooseCourseAction('Change tool');
@@ -176,6 +203,7 @@ describe('another link in the same tool', () => {
       expect(changeToolAction).toHaveBeenCalledWith(COURSE_ID, {
         toolId: OLD.id,
         url: `${URL_NOW}/2`,
+        was: WAS,
       }),
     );
     expect(screen.queryByRole('alertdialog')).toBeNull();
@@ -273,7 +301,11 @@ describe('after a change to another tool that got no answer', () => {
     expect(screen.getByRole('combobox').textContent).toContain(NEW.name);
     saveAnotherLink();
     await waitFor(() => expect(changeToolAction).toHaveBeenCalledTimes(2));
-    expect(changeToolAction).toHaveBeenLastCalledWith(COURSE_ID, { toolId: NEW.id, url: LINK });
+    expect(changeToolAction).toHaveBeenLastCalledWith(COURSE_ID, {
+      toolId: NEW.id,
+      url: LINK,
+      was: { toolId: NEW.id, url: URL_NOW },
+    });
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
@@ -290,7 +322,11 @@ describe('after a change to another tool that got no answer', () => {
     expect(changeToolAction).toHaveBeenCalledTimes(1);
     fireEvent.click(asked.getByRole('button', { name: 'Change tool' }));
     await waitFor(() =>
-      expect(changeToolAction).toHaveBeenLastCalledWith(COURSE_ID, { toolId: OLD.id, url: LINK }),
+      expect(changeToolAction).toHaveBeenLastCalledWith(COURSE_ID, {
+        toolId: OLD.id,
+        url: LINK,
+        was: WAS,
+      }),
     );
   });
 
@@ -304,6 +340,7 @@ describe('after a change to another tool that got no answer', () => {
       expect(changeToolAction).toHaveBeenLastCalledWith(COURSE_ID, {
         toolId: OLD.id,
         url: URL_NOW,
+        was: WAS,
       }),
     );
   });
@@ -344,7 +381,7 @@ describe('a change that is refused', () => {
       /reply could not be read.*Reference req-3/,
     ],
     [{ kind: 'unreachable', requestId: null } as const, /reply could not be read/],
-    [{ kind: 'conflict' } as const, /no longer opens an outside tool/],
+    [{ kind: 'conflict' } as const, /course changed.*reload/i],
   ])('%o is said in the form, which keeps what was entered', async (refusal, text) => {
     vi.mocked(changeToolAction).mockResolvedValue(refusal);
     show();

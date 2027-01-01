@@ -9,7 +9,7 @@ export const CHANGE_COPY = {
   cancel: 'Cancel',
   noList: 'The list of tools could not be loaded. Reload the page to try again.',
   notChecked: 'We could not check the course, so nothing was saved. Try again.',
-  conflict: 'This course no longer opens an outside tool. Reload to see the course as it is now.',
+  conflict: 'This course changed. Reload to see the current tool and link before saving.',
   question: (tool: string): string => `Open ${tool} instead?`,
   effect: 'Scores from the old tool will no longer be shown. Completed courses stay completed.',
   done: 'The course now opens what you chose.',

@@ -49,7 +49,7 @@ function useKnown(course: Course) {
 }
 
 /** Sends the chosen tool, and holds what came of it. */
-function useSend(course: Course, onSend: () => void) {
+function useSend(course: Course, was: Opened, onSend: () => void) {
   const router = useRouter();
   const { doubt, ...known } = useKnown(course);
   const leaveStale = useFreshAfterLeaving();
@@ -59,9 +59,11 @@ function useSend(course: Course, onSend: () => void) {
   const send = async (chosen: Opened): Promise<boolean> => {
     setBusy(true);
     onSend();
-    const result = await changeToolAction(course.id, chosen).catch((): ChangeToolResult => ({
-      kind: 'unreachable',
-    }));
+    const result = await changeToolAction(course.id, { ...chosen, was }).catch(
+      (): ChangeToolResult => ({
+        kind: 'unreachable',
+      }),
+    );
     setBusy(false);
     // Something on the way can answer for the API after the change was made: that reads as failed.
     if (result.kind === 'unreachable' || result.kind === 'failed') {
@@ -92,14 +94,17 @@ const anyoneIn = async (learners: Learners): Promise<boolean> =>
  * `onSend` hears of each change as it is sent: it can be saved without an answer.
  */
 export function useChangeTool(course: Course, learners: Learners, onSend: () => void) {
-  const now = openedBy(course);
+  // A refresh while the form is open must not move the comparison to a link nobody reviewed.
+  const [now, setNow] = useState(() => openedBy(course));
   const [step, setStep] = useState<Step>(null);
   const [chosen, setChosen] = useState(now);
-  const { isKnown, readAgain, setBusy, send, forget, ...sent } = useSend(course, onSend);
+  const { isKnown, readAgain, setBusy, send, forget, ...sent } = useSend(course, now, onSend);
 
   const open = () => {
     forget();
-    setChosen(now);
+    const current = openedBy(course);
+    setNow(current);
+    setChosen(current);
     setStep('form');
   };
   // Read before that, the page could lose what was typed.

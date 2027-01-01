@@ -21,12 +21,20 @@ beforeEach(() => {
 });
 
 describe('changing the tool of a course', () => {
+  it('passes the original link, not the newer course from the preflight', async () => {
+    const was = chosen('https://tool.example.org/original');
+    const input = { ...chosen('https://tool.example.org/edited'), was };
+    expect(await changeTool(COURSE_ID, input)).toEqual({ kind: 'saved' });
+    expect(changeCourseTool).toHaveBeenCalledWith(COURSE_ID, {
+      content: { kind: 'lti', toolId: TOOL, url: input.url },
+      was: { content: { kind: 'lti', ...was } },
+    });
+  });
+
   it('sends the tool alone, so it opens at its own link', async () => {
     expect(await changeTool(COURSE_ID, chosen(' '))).toEqual({ kind: 'saved' });
     expect(changeCourseTool).toHaveBeenCalledWith(COURSE_ID, {
-      kind: 'lti',
-      toolId: TOOL,
-      url: undefined,
+      content: { kind: 'lti', toolId: TOOL, url: undefined },
     });
     expect(revalidatePath).toHaveBeenCalledWith(`/admin/courses/${COURSE_ID}`);
   });
@@ -35,9 +43,7 @@ describe('changing the tool of a course', () => {
     const url = 'https://tool.example.org/part-2';
     await changeTool(COURSE_ID, chosen(url));
     expect(changeCourseTool).toHaveBeenCalledWith(COURSE_ID, {
-      kind: 'lti',
-      toolId: TOOL,
-      url,
+      content: { kind: 'lti', toolId: TOOL, url },
     });
   });
 

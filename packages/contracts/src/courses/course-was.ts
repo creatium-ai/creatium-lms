@@ -9,6 +9,7 @@ const Address = Text.transform(storedAddress);
 const ContentWas = z
   .discriminatedUnion('kind', [
     z.strictObject({ kind: z.literal('link'), url: Address, completionRule: LinkCompletionRule }),
+    z.strictObject({ kind: z.literal('lti'), toolId: z.guid().toLowerCase(), url: Address }),
     z.strictObject({
       kind: z.literal('video'),
       /** Left out for an uploaded file, as in a change. */
