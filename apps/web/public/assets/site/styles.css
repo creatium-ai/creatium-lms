@@ -608,6 +608,10 @@ h2 {
   .find:hover {
     border-color: #10454b66;
   }
+  /* Drawn, not written: the name of the button says its words, and the keys are told apart. */
+  .find kbd::before {
+    content: attr(data-keys);
+  }
   .find kbd {
     margin-left: auto;
     font:
