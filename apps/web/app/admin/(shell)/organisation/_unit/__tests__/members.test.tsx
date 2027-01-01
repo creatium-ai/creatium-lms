@@ -5,6 +5,7 @@ import { resetNavigation } from '../../../../../../test/next-navigation';
 import { aMember, aUnit } from '../../../../../../test/org-units';
 import { row, show, type Shown } from '../../../../../../test/org-screen';
 import { aPerson } from '../../../../../../test/people';
+import { matchFor } from '../../../../../../test/picker';
 import { findPeopleAction } from '../../../people/_pick/actions';
 import { changeMemberAction } from '../../_actions/actions';
 import type { MemberResult } from '../../_actions/member';
@@ -65,7 +66,7 @@ beforeEach(() => {
   resetNavigation('/admin/organisation');
   vi.mocked(changeMemberAction).mockReset();
   vi.mocked(findPeopleAction).mockReset();
-  vi.mocked(findPeopleAction).mockResolvedValue({ kind: 'found', items: [TOMAS], next: null });
+  vi.mocked(findPeopleAction).mockImplementation(matchFor('tom', TOMAS));
 });
 afterEach(() => {
   cleanup();
@@ -112,7 +113,7 @@ describe('adding people to a unit', () => {
 
   it('does not offer to add a deactivated person', async () => {
     const gone = { ...TOMAS, status: 'deactivated' as const };
-    vi.mocked(findPeopleAction).mockResolvedValue({ kind: 'found', items: [gone], next: null });
+    vi.mocked(findPeopleAction).mockImplementation(matchFor('tom', gone));
     await pick(open([]));
     expect((await screen.findByRole('alert')).textContent).toMatch(/deactivated/);
     expect(add()).toHaveProperty('disabled', true);

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lesserAdmin, personWith } from '../../../../../../test/me';
 import { aPerson, held } from '../../../../../../test/people';
+import { matchFor } from '../../../../../../test/picker';
 import { renderInTheme } from '../../../../../../test/render';
 import type { Viewer } from '../../../people/_person/rules';
 import { findPeopleAction } from '../../../people/_pick/actions';
@@ -98,11 +99,9 @@ describe('managers over a unit', () => {
   });
 
   it('puts the chosen unit in the address', async () => {
-    vi.mocked(findUnitsAction).mockResolvedValue({
-      kind: 'found',
-      items: [{ id: UNIT_ID, name: 'Sales', kind: 'division', path: '' }],
-      next: null,
-    });
+    vi.mocked(findUnitsAction).mockImplementation(
+      matchFor('sal', { id: UNIT_ID, name: 'Sales', kind: 'division', path: '' }),
+    );
     show(null);
     await click(screen.getByRole('button', { name: /^Choose a unit/ }));
     await userEvent.type(screen.getByRole('combobox', { name: 'Choose a unit' }), 'sal');
@@ -148,7 +147,7 @@ describe('managers over a unit', () => {
 
   it('asks before making someone a manager, then sends it', async () => {
     const person = aPerson({ displayName: 'Tomas Berg', email: 'tomas.berg@example.org' });
-    vi.mocked(findPeopleAction).mockResolvedValue({ kind: 'found', items: [person], next: null });
+    vi.mocked(findPeopleAction).mockImplementation(matchFor('tom', person));
     vi.mocked(changeUnitRoleAction).mockResolvedValue({ kind: 'given' });
     show(unitView());
     await click(screen.getByRole('button', { name: /^Make someone a manager/ }));
@@ -165,7 +164,7 @@ describe('managers over a unit', () => {
 
   it('does not offer a deactivated person', async () => {
     const person = aPerson({ displayName: 'Tomas Berg', status: 'deactivated' });
-    vi.mocked(findPeopleAction).mockResolvedValue({ kind: 'found', items: [person], next: null });
+    vi.mocked(findPeopleAction).mockImplementation(matchFor('tom', person));
     show(unitView());
     await click(screen.getByRole('button', { name: /^Make someone a manager/ }));
     await userEvent.type(screen.getByRole('combobox', { name: 'Find a person' }), 'tom');
@@ -176,7 +175,7 @@ describe('managers over a unit', () => {
 
   it('does not offer someone who already manages the unit by hand', async () => {
     const grace = aPerson({ id: GRACE.id, displayName: 'Grace Mbeki' });
-    vi.mocked(findPeopleAction).mockResolvedValue({ kind: 'found', items: [grace], next: null });
+    vi.mocked(findPeopleAction).mockImplementation(matchFor('gra', grace));
     show(unitView(GRACE));
 
     await pick(/Grace Mbeki/, 'gra');
@@ -190,7 +189,7 @@ describe('managers over a unit', () => {
 
   it('reads the reason out with the field the person was picked in', async () => {
     const grace = aPerson({ id: GRACE.id, displayName: 'Grace Mbeki' });
-    vi.mocked(findPeopleAction).mockResolvedValue({ kind: 'found', items: [grace], next: null });
+    vi.mocked(findPeopleAction).mockImplementation(matchFor('gra', grace));
     show(unitView(GRACE));
 
     await pick(/Grace Mbeki/, 'gra');
@@ -205,7 +204,7 @@ describe('managers over a unit', () => {
 
   it('offers someone who manages the unit only through a sync', async () => {
     const farid = aPerson({ id: FARID.id, displayName: 'Farid Haddad' });
-    vi.mocked(findPeopleAction).mockResolvedValue({ kind: 'found', items: [farid], next: null });
+    vi.mocked(findPeopleAction).mockImplementation(matchFor('far', farid));
     show(unitView(FARID));
 
     await pick(/Farid Haddad/, 'far');
@@ -217,7 +216,7 @@ describe('managers over a unit', () => {
 
   it('does not offer a person who may do more than the viewer', async () => {
     const above = aPerson({ displayName: 'Tomas Berg', roles: [held('admin')] });
-    vi.mocked(findPeopleAction).mockResolvedValue({ kind: 'found', items: [above], next: null });
+    vi.mocked(findPeopleAction).mockImplementation(matchFor('tom', above));
     show(unitView(), LESSER);
 
     await pick(/Tomas Berg/, 'tom');
@@ -230,7 +229,7 @@ describe('managers over a unit', () => {
 
   it('offers an admin another admin', async () => {
     const peer = aPerson({ displayName: 'Tomas Berg', roles: [held('admin')] });
-    vi.mocked(findPeopleAction).mockResolvedValue({ kind: 'found', items: [peer], next: null });
+    vi.mocked(findPeopleAction).mockImplementation(matchFor('tom', peer));
     show(unitView());
 
     await pick(/Tomas Berg/, 'tom');
