@@ -5,9 +5,10 @@ import { z } from 'zod';
 import { fetchLibrary } from '../../../../../_api/library';
 import { companyHeaders } from '../../../../../_lms/open-lms';
 import { failureOf, type Failure } from '../../_actions/outcome';
+import type { PackageChoice } from '../package-label';
 
 type CompanyChanged = { kind: 'account'; state: 'company_changed' };
-type Found = { kind: 'found'; items: { id: string; title: string }[]; next: string | null };
+type Found = { kind: 'found'; items: PackageChoice[]; next: string | null };
 export type FindPackagesResult = Found | CompanyChanged | Failure;
 
 const Question = z.object({
@@ -55,6 +56,6 @@ export async function findPackages(input: unknown): Promise<FindPackagesResult> 
   }
   const items = answer.data.items
     .filter((item) => item.archivedAt === null && item.content.kind === kind)
-    .map(({ id, title }) => ({ id, title }));
+    .map(({ id, title, createdAt }) => ({ id, title, createdAt }));
   return { kind: 'found', items, next: answer.data.nextCursor };
 }

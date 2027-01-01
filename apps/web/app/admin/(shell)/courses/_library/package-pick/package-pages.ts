@@ -1,4 +1,5 @@
 import type { RemotePage, RemotePageRequest } from '@open-lms/maker-ui';
+import { packageInfo, type PackageChoice } from '../package-label';
 
 export type PackageKind = 'scorm' | 'cmi5';
 
@@ -11,7 +12,7 @@ interface Question {
 export type LoadPackagePage = (
   question: Question,
   signal: AbortSignal,
-) => Promise<{ items: { id: string; title: string }[]; next: string | null }>;
+) => Promise<{ items: PackageChoice[]; next: string | null }>;
 
 /** The picker has numbered controls. It asks the library with the cursor it received. */
 export function packagePages(kind: PackageKind, load: LoadPackagePage) {
@@ -34,7 +35,7 @@ export function packagePages(kind: PackageKind, load: LoadPackagePage) {
       cursors.set(page + 1, next);
     }
     return {
-      options: items.map(({ id: value, title: label }) => ({ value, label })),
+      options: items.map((item) => ({ value: item.id, label: packageInfo(item, item.title) })),
       hasMore: next !== null,
     };
   };

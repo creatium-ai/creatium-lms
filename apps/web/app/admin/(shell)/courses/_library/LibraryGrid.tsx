@@ -38,7 +38,7 @@ function Tile({ item, onAsk }: { item: LibraryCard; onAsk: AskItem }): JSX.Eleme
     <MediaCard
       image={useCoursePicture(item)}
       title={item.title}
-      meta={item.description ?? undefined}
+      meta={[item.packageInfo, item.description].filter(Boolean).join(' · ') || undefined}
       note={<Note item={item} />}
       {...(item.courseId ? uploaded(item.courseId) : {})}
       {...(isPage ? { onClick: () => onAsk('edit', item) } : {})}
