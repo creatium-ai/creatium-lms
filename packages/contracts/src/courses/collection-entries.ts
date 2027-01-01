@@ -66,13 +66,13 @@ const entry = {
   changedAt: Timestamp,
   /** Only its writer and those who run courses see it until it is approved. */
   waiting: z.literal(true).optional(),
+  /** Everyone reads the others. This one was written for those who run courses, and stays so. */
+  onlyAuthors: z.literal(true).optional(),
 };
 
 export const CollectionEntry = z.object({
   ...entry,
   mine: z.literal(true).optional(),
-  /** Everyone reads the others. This one was written for those who run courses, and stays so. */
-  onlyAuthors: z.literal(true).optional(),
 });
 export type CollectionEntry = z.infer<typeof CollectionEntry>;
 
