@@ -65,9 +65,18 @@ it.each([
   expect(screen.queryByRole('button', { name: 'Remove Negotiation' })).toBeNull();
 });
 
-it('is not there in a company without skills, or when they could not be read', async () => {
+it('is not there in a company without skills', async () => {
   await show([]);
-  expect(screen.queryByText('Skills it supports')).toBeNull();
-  api.mockResolvedValue({ ok: false, kind: 'not_found' });
-  expect(await loadSkillsCard(COURSE_ID)).toBeNull();
+  expect(screen.queryByText('Skills')).toBeNull();
+});
+
+it.each(['chosen', 'all'])('says so when the %s skills could not be read', async (which) => {
+  const refused = { ok: false, kind: 'unavailable' };
+  const read = { ok: true, data: { items: [FORECASTING], nextCursor: null, skillIds: [] } };
+  api.mockImplementation(({ path: asked }) =>
+    Promise.resolve(((asked === path) === (which === 'chosen') ? refused : read) as never),
+  );
+  renderInTheme(<>{await loadSkillsCard(COURSE_ID)}</>);
+  expect(screen.getByRole('group', { name: 'Skills' }).textContent).toMatch(/could not be loaded/);
+  expect(screen.queryByRole('combobox')).toBeNull();
 });

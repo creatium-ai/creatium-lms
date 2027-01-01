@@ -46,12 +46,10 @@ export async function loadUpskill(skillId: string): Promise<ApiResult<Upskill | 
   if (!profile.ok) {
     return profile;
   }
+  const upskill = upskillOf(profile.data, skillId, found.ok ? found.data.courses : []);
   // An id of no skill has no courses either, and the profile says there is no such skill.
-  if (!found.ok && found.failure.code !== 'not_found') {
-    return found;
-  }
-  const courses = found.ok ? found.data.courses : [];
-  return { ok: true, data: upskillOf(profile.data, skillId, courses) };
+  const coursesFailed = !found.ok && found.failure.code !== 'not_found';
+  return { ok: true, data: upskill && coursesFailed ? { ...upskill, coursesFailed } : upskill };
 }
 
 /** What the person's courses add up to. */

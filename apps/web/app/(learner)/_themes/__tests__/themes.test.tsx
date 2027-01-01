@@ -168,6 +168,15 @@ describe.each(THEMES)('$name, the other screens', (theme) => {
     expect(screen.getByText('No assessments here yet.')).toBeTruthy();
   });
 
+  it('shows a skill whose courses could not be read, and says so', () => {
+    const upskill = { ...SAMPLE_UPSKILL[0]!, courses: [], coaches: [], roleplays: [] };
+    renderInTheme(<theme.Upskill upskill={{ ...upskill, assessments: [], coursesFailed: true }} />);
+    expect(screen.getByRole('heading', { level: 1, name: upskill.title })).toBeTruthy();
+    expect(screen.getByText(/Your courses for this skill could not be loaded/)).toBeTruthy();
+    press('Roleplay');
+    expect(screen.getByText('No roleplays here yet.')).toBeTruthy();
+  });
+
   it('opens analytics on the asked skill, and handles none, one and many sessions', () => {
     renderInTheme(<theme.Analytics learning={LEARNING} skill="closing-deals" />);
     expect(screen.getByText('No scores yet')).toBeTruthy();

@@ -33,10 +33,15 @@ it('opens a skill with the person’s courses for it', async () => {
 
 it('does not say there are no courses when they could not be read', async () => {
   answer(refusal('unexpected'));
-  expect(await loadUpskill(SKILL)).toEqual(refusal('unexpected'));
+  expect(await loadUpskill(SKILL)).toMatchObject({
+    ok: true,
+    data: { standing: { level: 2 }, courses: [], coursesFailed: true },
+  });
   // An API that is not updated yet has no such address.
   answer(refusal('not_found'));
-  expect(await loadUpskill(SKILL)).toMatchObject({ ok: true, data: { courses: [] } });
+  const { data } = (await loadUpskill(SKILL)) as { data?: object };
+  expect(data).toMatchObject({ courses: [] });
+  expect(data).not.toHaveProperty('coursesFailed');
 });
 
 it('asks for no courses of an address that is no skill’s', async () => {

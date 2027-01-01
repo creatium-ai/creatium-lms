@@ -72,6 +72,17 @@ function Feedback({ outcome }: { outcome: Outcome }): JSX.Element | null {
   }
 }
 
+/** In place of the skills, when they could not be read. */
+export function SkillsFailed(): JSX.Element {
+  const title = useId();
+  return (
+    <Body role="group" aria-labelledby={title}>
+      <CardTitle id={title}>Skills</CardTitle>
+      <p role="status">The skills could not be loaded. Reload to try again.</p>
+    </Body>
+  );
+}
+
 /** The skills a course supports. Finishing it is shown beside them, and never sets a level. */
 export function CourseSkills(props: Props): JSX.Element {
   const title = useId();
