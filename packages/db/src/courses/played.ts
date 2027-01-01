@@ -29,6 +29,15 @@ export const standingAttempt = (itemId: SQL): SQL => sql`${attempts.id} = (
         and later.number > a.number))
   order by a.completed_at is not null desc, a.number desc limit 1)`;
 
+/**
+ * The time spent on a course in every round: that of the attempt that stands for it, and of those
+ * a renewal set aside. For a read of `enrolments` with that attempt.
+ */
+export const timeOfAllRounds = sql<number>`(
+  select coalesce(sum(own.time_spent_seconds), 0) from attempts own
+  where own.enrolment_id = ${enrolments.id} and own.item_id is null and own.past_item_id is null
+    and (own.number < 0 or own.id = ${attempts.id}))`;
+
 const kindWhile = (isThere: SQL) => sql<string | null>`case
   when ${attemptItemId} is null then ${courses.kind}
   when ${isThere} then ${courseItems.kind}

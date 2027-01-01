@@ -13,6 +13,7 @@ import {
 } from './enrolment-page.js';
 import { currentAttempt } from './my-course.js';
 import { markedByName } from './mark-read.js';
+import { timeOfAllRounds } from './played.js';
 import { renewing } from './renewing.js';
 import { toPage, type Page } from './paging.js';
 
@@ -67,6 +68,7 @@ export async function listPersonCourses(
       due: dueOfEnrolment,
       markedByName,
       renewing,
+      timeSpentSeconds: timeOfAllRounds,
       at: enrolledAtText,
     })
     .from(enrolments)

@@ -53,7 +53,12 @@ interface EnrolmentWithAttempt {
   due: DueJson;
   markedByName: string | null;
   renewing: boolean;
+  /** Of every round, where `attempt` is the newest. */
+  timeSpentSeconds: number;
 }
+
+const withTime = (attempt: AttemptState | null, timeSpentSeconds: number): AttemptState | null =>
+  attempt && { ...attempt, timeSpentSeconds };
 
 export const progressOf = ({
   enrolment,
@@ -61,6 +66,7 @@ export const progressOf = ({
   due,
   markedByName,
   renewing,
+  timeSpentSeconds,
 }: EnrolmentWithAttempt): EnrolmentProgress => ({
   enrolmentId: enrolment.id,
   enrolledAt: enrolment.createdAt,
@@ -69,6 +75,6 @@ export const progressOf = ({
   endsAt: enrolment.removedAt ? null : enrolment.endsAt,
   ...toMark(enrolment, markedByName),
   ...(renewing && !enrolment.removedAt ? { renewing } : {}),
-  attempt: attemptStateOf(attempt),
+  attempt: withTime(attemptStateOf(attempt), timeSpentSeconds),
   ...toDue(due),
 });
