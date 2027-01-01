@@ -1,10 +1,11 @@
-import { and, desc, eq, exists, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, exists, gt, isNotNull, isNull, sql } from 'drizzle-orm';
 import { attempts, courses, courseSkills, enrolments, skills } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { personInScope, type UnitScope } from '../unit-scope.js';
 import { visibleTo } from './my-course.js';
 import { notDeleted } from './not-deleted.js';
 import { covers } from './person-in-scope.js';
+import { renewing } from './renewing.js';
 
 /** The day as it was marked by hand, or as the clock had it in UTC. */
 const completedOn = sql<
@@ -35,6 +36,9 @@ function stateOf(finishedOn: string | null, isBegun: boolean): SkillCourse['stat
   return isBegun ? 'in_progress' : 'not_started';
 }
 
+/** As on the page of the course: one they take again to renew is not completed until it is done. */
+const completedAt = sql`case when not ${renewing} then ${enrolments.completedAt} end`;
+
 /** The person's own courses for one skill, the newest finished first. Nothing here is a level. */
 export async function listMySkillCourses(
   db: Database,
@@ -46,20 +50,28 @@ export async function listMySkillCourses(
     db
       .select({ id: attempts.id })
       .from(attempts)
-      .where(and(eq(attempts.enrolmentId, enrolments.id), isNull(attempts.itemId))),
+      .where(
+        and(
+          eq(attempts.enrolmentId, enrolments.id),
+          isNull(attempts.itemId),
+          // One set aside, of an earlier round, has a number below zero.
+          gt(attempts.number, 0),
+        ),
+      ),
   );
   const rows = await db
-    .select({ ...shown, completedOn, begun: sql<boolean>`${begun}` })
+    .select({ ...shown, completedOn, renewing, begun: sql<boolean>`${begun}` })
     .from(enrolments)
     .innerJoin(courses, eq(courses.id, enrolments.courseId))
     .innerJoin(courseSkills, supports)
     .where(and(visibleTo(learner), notDeleted, eq(courseSkills.skillId, skillId)))
-    .orderBy(sql`${enrolments.completedAt} desc nulls last`, courses.title, courses.id)
+    .orderBy(sql`${completedAt} desc nulls last`, courses.title, courses.id)
     .limit(limit);
-  return rows.map(({ begun: isBegun, ...course }) => ({
-    ...course,
-    state: stateOf(course.completedOn, isBegun),
-  }));
+  return rows.map(({ begun: isBegun, renewing: isRenewing, completedOn: finishedOn, ...course }) =>
+    isRenewing
+      ? { ...course, completedOn: null, state: 'in_progress' }
+      : { ...course, completedOn: finishedOn, state: stateOf(finishedOn, isBegun) },
+  );
 }
 
 export interface SkillEvidence {
