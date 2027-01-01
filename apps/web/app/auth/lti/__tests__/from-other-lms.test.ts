@@ -131,9 +131,9 @@ describe('the launch address', () => {
     expect(cookies(response).every((line) => line.startsWith('lms_from_other_'))).toBe(true);
   });
 
-  it.each([{}, { state: STATE }, { state: 'short', id_token: 'signed' }])(
+  it.each<Record<string, string>>([{}, { state: STATE }, { state: 'short', id_token: 'signed' }])(
     'asks the API nothing for an answer that is none (%o)',
-    async (fields: Record<string, string>) => {
+    async (fields) => {
       const response = await launch(post('launch', fields), context);
       expect(location(response)).toBe('/auth/problem?reason=other_lms');
       expect(finishVisit).not.toHaveBeenCalled();
