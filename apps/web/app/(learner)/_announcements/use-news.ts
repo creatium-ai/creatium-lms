@@ -7,9 +7,11 @@ import { readAnnouncements } from '../_client/announcements';
 interface Read {
   items: readonly LearnerAnnouncement[];
   next: string | null;
-  state: 'reading' | 'read' | 'failed';
+  state: 'opening' | 'reading' | 'read' | 'failed';
+  /** First new heading, last remaining heading, or -1 for the empty message. */
+  focusAt?: number;
 }
-const NONE: Read = { items: [], next: null, state: 'reading' };
+const NONE: Read = { items: [], next: null, state: 'opening' };
 
 /** What there is after one more page was asked for. A failed one leaves the pages before it. */
 async function readOn(courseId: string, before: Read): Promise<Read> {
@@ -37,9 +39,14 @@ export function useNews(courseId: string) {
       left = true;
     };
   }, [courseId]);
-  const more = async (): Promise<void> => {
-    setRead({ ...read, state: 'reading' });
-    setRead(await readOn(courseId, read));
+  const more = async (button: HTMLButtonElement): Promise<void> => {
+    setRead({ ...read, state: 'reading', focusAt: undefined });
+    const page = await readOn(courseId, read);
+    const focusAt =
+      page.state === 'read' && document.activeElement === button
+        ? Math.min(read.items.length, page.items.length - 1)
+        : undefined;
+    setRead({ ...page, focusAt });
   };
   return { ...read, more };
 }

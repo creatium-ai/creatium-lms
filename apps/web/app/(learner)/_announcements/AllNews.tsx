@@ -9,10 +9,19 @@ import { LocalDate } from '../_courses/LocalDate';
 import { useNews } from './use-news';
 import styles from './news.module.css';
 
-function One({ item }: { item: LearnerAnnouncement }): JSX.Element {
+/** Let the dialog's Tab cycle continue from this spot without adding a lasting stop. */
+function focusOnce(node: HTMLElement | null) {
+  if (node) {
+    node.tabIndex = 0;
+    node.addEventListener('blur', () => node.removeAttribute('tabindex'), { once: true });
+    node.focus();
+  }
+}
+
+function One({ item, target }: { item: LearnerAnnouncement; target: boolean }): JSX.Element {
   return (
     <li>
-      <h3>{item.title}</h3>
+      <h3 ref={target ? focusOnce : undefined}>{item.title}</h3>
       <LocalDate iso={item.createdAt} short />
       <p className={styles.text}>
         <LinkedText parts={textParts(item.text)} />
@@ -22,24 +31,27 @@ function One({ item }: { item: LearnerAnnouncement }): JSX.Element {
 }
 
 function List({ courseId }: { courseId: string }): JSX.Element {
-  const { items, next, state, more } = useNews(courseId);
+  const { items, next, state, more, focusAt } = useNews(courseId);
   const isEmpty = state === 'read' && items.length === 0;
+  const showButton = state === 'failed' || state === 'reading' || next !== null;
   return (
     <div className={styles.all}>
       <ul>
-        {items.map((item) => (
-          <One key={item.id} item={item} />
+        {items.map((item, index) => (
+          <One key={item.id} item={item} target={focusAt === index} />
         ))}
       </ul>
-      <p role="status">{state === 'reading' && items.length === 0 ? 'Loading…' : null}</p>
-      {isEmpty ? <p>There are no announcements now.</p> : null}
+      <p role="status">{state === 'opening' ? 'Loading…' : null}</p>
+      {isEmpty ? (
+        <p ref={focusAt === -1 ? focusOnce : undefined}>There are no announcements now.</p>
+      ) : null}
       {state === 'failed' ? <p role="alert">We could not load the announcements.</p> : null}
-      {state === 'failed' || next !== null ? (
+      {showButton ? (
         <Button
           variant="secondary"
           loading={state === 'reading'}
           busyLabel="Loading…"
-          onClick={() => void more()}
+          onClick={(event) => void more(event.currentTarget)}
         >
           {state === 'failed' ? 'Try again' : 'Show more'}
         </Button>
