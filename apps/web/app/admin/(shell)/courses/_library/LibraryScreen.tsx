@@ -1,6 +1,6 @@
 'use client';
 
-import { PageHeader } from '@open-lms/maker-ui';
+import { Notice, PageHeader } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useState, type JSX } from 'react';
 import { refreshAfterChange } from '../../../../_update/old-page';
@@ -8,7 +8,8 @@ import { PageStack } from '../../../_ui/parts';
 import type { SectionMessage } from '../_course/section-parts';
 import { AddButton, Adding } from './Adding';
 import { AskedOfItem } from './change/AskedOfItem';
-import type { AskItem } from './change/ItemMenu';
+import { restoringText } from './change/change-copy';
+import { ArchivePending, type AskItem } from './change/ItemMenu';
 import { useItemChanges } from './change/useItemChanges';
 import { addedText, LIBRARY_COPY as C } from './copy';
 import { LIBRARY_PATH, libraryHref } from './library-state';
@@ -63,7 +64,14 @@ export function LibraryScreen(props: LibraryScreenProps): JSX.Element {
     <PageStack>
       <PageHeader title={C.title} description={C.intro} actions={<AddButton adding={adding} />} />
       {said === null ? null : <Said said={said} />}
-      <LibraryList {...{ view, refusedSearch, hasOwn }} onAsk={ask} />
+      {changes.restoring !== null ? (
+        <Notice tone="info" role="status">
+          {restoringText(changes.restoring)}
+        </Notice>
+      ) : null}
+      <ArchivePending value={changes.busy}>
+        <LibraryList {...{ view, refusedSearch, hasOwn }} onAsk={ask} />
+      </ArchivePending>
       <Adding adding={adding} />
       <AskedOfItem changes={changes} />
     </PageStack>

@@ -47,7 +47,7 @@ function saidOf(result: ArchiveItemResult, title: string, archived: boolean): Se
 
 /** Archives or restores one item at a time. `onEnd` hears how it went. */
 function useArchiving(onEnd: (said: SectionMessage) => void) {
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<{ archived: boolean; title: string } | null>(null);
   const sending = useRef(false);
   const leaveStale = useFreshAfterLeaving();
   const setArchived = async (item: LibraryCard, archived: boolean): Promise<void> => {
@@ -55,22 +55,23 @@ function useArchiving(onEnd: (said: SectionMessage) => void) {
       return;
     }
     sending.current = true;
-    setBusy(true);
+    setPending({ archived, title: item.title });
     const result = await archiveItemAction(item.id, archived).catch(() => UNREACHABLE);
     sending.current = false;
-    setBusy(false);
+    setPending(null);
     onEnd(saidOf(result, item.title, archived));
     if (result.kind === 'unreachable') {
       leaveStale();
     }
   };
-  return { busy, setArchived };
+  const restoring = pending?.archived === false ? pending.title : null;
+  return { busy: pending !== null, restoring, setArchived };
 }
 
 /** What was asked from the menu of an item, doing it once, and what is said of it. */
 export function useItemChanges(view: LibraryView, say: (said: SectionMessage | null) => void) {
   const { asked, setAsked, finish } = useAsked(view, say);
-  const { busy, setArchived } = useArchiving(finish);
+  const { busy, restoring, setArchived } = useArchiving(finish);
 
   const ask: AskItem = (kind, item) => {
     say(null);
@@ -84,6 +85,7 @@ export function useItemChanges(view: LibraryView, say: (said: SectionMessage | n
   return {
     asked,
     busy,
+    restoring,
     ask,
     close: () => setAsked(null),
     archive: (item: LibraryCard) => setArchived(item, true),

@@ -311,6 +311,36 @@ describe('archiving and restoring', () => {
     expect(await screen.findByText('Our pricing page is back in the library.')).toBeTruthy();
   });
 
+  it.each(['done', 'unreachable'])('makes a pending restore visible until %s', async (kind) => {
+    const pending = Promise.withResolvers<{ kind: string }>();
+    actions.archiveItemAction
+      .mockReturnValueOnce(pending.promise)
+      .mockResolvedValue({ kind: 'done' });
+    const second = { ...PAGE, id: '2', title: 'Delivery guide' };
+    renderInTheme(<LibraryScreen view={view([PAGE, second], PUT_AWAY)} />);
+    await choose('Restore');
+    const notice = screen.getByText('Restoring Our pricing page…');
+    expect(notice.closest('[role="status"]')).toBeTruthy();
+
+    await userEvent.click(menu(second.title));
+    const restore = () => screen.getByRole('menuitem', { name: 'Restore' });
+    const edit = screen.getByRole('menuitem', { name: 'Edit' });
+    expect(restore().getAttribute('aria-disabled')).toBe('true');
+    await userEvent.keyboard('{End}');
+    expect(document.activeElement).toBe(edit);
+    expect(actions.archiveItemAction).toHaveBeenCalledTimes(1);
+    await userEvent.keyboard('{Escape}');
+
+    pending.resolve({ kind });
+    await waitFor(() => expect(notice.isConnected).toBe(false));
+    const outcome = kind === 'done' ? /back in the library/ : /could not be reached/;
+    expect(screen.getByText(outcome)).toBeTruthy();
+    await userEvent.click(menu(second.title));
+    expect(restore().hasAttribute('aria-disabled')).toBe(false);
+    await userEvent.keyboard('{End}{Enter}');
+    expect(actions.archiveItemAction).toHaveBeenLastCalledWith(second.id, false);
+  });
+
   it('says why an outside tool stays archived once its tool was removed', async () => {
     actions.archiveItemAction.mockResolvedValue({ kind: 'conflict' });
     const { content: _, ...tool } = { ...PAGE, kind: 'lti' as const };

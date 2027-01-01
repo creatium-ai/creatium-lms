@@ -25,6 +25,7 @@ export const savedText = (title: string): string => `${title} is saved.`;
 export const archivedText = (title: string): string =>
   `${title} is archived. You can restore it from the archived items.`;
 export const restoredText = (title: string): string => `${title} is back in the library.`;
+export const restoringText = (title: string): string => `Restoring ${title}…`;
 
 /** The API refuses a change (409) only when the item changed after it was opened. */
 const CHANGED_ELSEWHERE = 'This item was changed since you opened it, so nothing was saved.';
