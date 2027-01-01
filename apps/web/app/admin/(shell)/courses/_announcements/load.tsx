@@ -1,5 +1,4 @@
 import 'server-only';
-import { Notice } from '@open-lms/maker-ui';
 import type { Course } from '../../../../_api/course-shape';
 import { fetchAnnouncements } from '../../../../_api/course-announcements';
 import { RetryButton } from '../../../_ui/StateActions';
@@ -40,7 +39,7 @@ export async function loadAnnouncementsCard({ id, published }: Course, maySend: 
       <Head>
         <CardTitle>{C.title}</CardTitle>
       </Head>
-      <Notice tone="warning">{C.unread}</Notice>
+      <p role="alert">{C.unread}</p>
       <RetryButton statusAlign="start" />
     </PanelCard>
   );
