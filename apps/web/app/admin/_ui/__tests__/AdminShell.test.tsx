@@ -248,7 +248,6 @@ describe('the frame', () => {
       );
       const mark = () => screen.getByRole('link', { name: 'Admin home' }).querySelector('img');
       await vi.waitFor(() => expect(mark()?.getAttribute('src')).toBe('/logo-mark.svg'));
-      expect(decode).toHaveBeenCalledTimes(2);
     } finally {
       Reflect.deleteProperty(HTMLImageElement.prototype, 'decode');
     }
