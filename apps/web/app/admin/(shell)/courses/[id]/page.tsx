@@ -18,6 +18,8 @@ import { loadLearners } from '../_learners/load';
 import type { AddressParams } from '../_list/list-state';
 import { loadMayRead } from '../_mayread/load';
 import { loadModules } from '../_modules/load';
+import { hasSession, loadSessions } from '../_sessions/load';
+import { SessionsSection } from '../_sessions/SessionsSection';
 import { loadRemoved } from '../_removed/load';
 import { loadOtherTools } from '../_tool/load';
 
@@ -99,6 +101,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     loadMayRead(course, me.permissions),
     isPictureComing(course),
   ]);
+  const sessions = hasSession(content) ? await loadSessions(course.id) : undefined;
   return (
     <>
       <CourseScreen
@@ -108,6 +111,9 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
         {...parts}
         content={content}
         removed={removed}
+        sessions={
+          sessions === undefined ? null : <SessionsSection courseId={course.id} view={sessions} />
+        }
         {...numbers}
         atLearners={asksLearners(query ?? {})}
         mayRead={mayRead}

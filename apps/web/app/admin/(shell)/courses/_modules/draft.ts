@@ -208,7 +208,7 @@ export function changedTo(
 
 /** What an item opens as it is sent. An upload changes by another one: only its page is sent. */
 function sentContent(content: ShownContent): ItemContentInput | undefined {
-  if (content.kind === 'link' || content.kind === 'page') {
+  if (content.kind === 'link' || content.kind === 'page' || content.kind === 'session') {
     return content;
   }
   if (content.kind === 'file') {
