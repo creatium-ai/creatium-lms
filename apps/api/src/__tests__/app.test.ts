@@ -444,6 +444,7 @@ describe('the routes', () => {
       'patch /courses/:courseId': 'courses.manage',
       'get /courses/:courseId/export': 'courses.manage',
       'post /courses/import': 'courses.manage',
+      'post /courses/import/moodle': 'courses.manage',
       'get /course-backups/settings': 'platform.manage',
       'put /course-backups/settings': 'platform.manage',
       'get /course-backups': 'platform.manage',
