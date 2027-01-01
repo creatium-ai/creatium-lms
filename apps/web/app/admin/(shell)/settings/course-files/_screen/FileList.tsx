@@ -85,14 +85,14 @@ const Search = ({ q: query, change }: { q: string | null; change: Navigate<Searc
   </S.Search>
 );
 
-export interface FileListProps extends Pick<FileRowsProps, 'onRestore'> {
+export interface FileListProps extends Pick<FileRowsProps, 'onRestore' | 'onDelete'> {
   view: FilesView;
   /** The address asked for a search the API would refuse. */
   refusedSearch: boolean;
 }
 
 /** The files with their search and pages. */
-export function FileList({ view, refusedSearch, onRestore }: FileListProps): JSX.Element {
+export function FileList({ view, refusedSearch, ...asks }: FileListProps): JSX.Element {
   const { state } = view;
   const rows = view.kind === 'rows' ? view : null;
   const { pending, go } = useListNavigation(state, filesHref);
@@ -103,7 +103,7 @@ export function FileList({ view, refusedSearch, onRestore }: FileListProps): JSX
       {searchable(view) ? <Search q={state.q} change={paging.change} /> : null}
       <AddressNotice view={view} refused={refusedSearch} />
       <Results ref={paging.results} tabIndex={-1} role="region" aria-label={C.region}>
-        <Shown {...{ view, pending, onRestore }} />
+        <Shown {...{ view, pending }} {...asks} />
       </Results>
       {rows?.rows.length ? (
         <SearchPager

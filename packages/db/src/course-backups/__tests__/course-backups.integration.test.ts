@@ -17,7 +17,9 @@ import {
   backupLeftovers,
   beginBackup,
   beginBackupRounds,
+  checkBackupRoom,
   courseBackupStatus,
+  deleteCourseBackup,
   endBackupTurn,
   findCourseBackup,
   forgetBackup,
@@ -193,12 +195,45 @@ describe('the files that stay', () => {
 
   it('do not fit in a full company, and then none is replaced', async () => {
     await save('weekly', 1);
-    const { id } = await make('a', course, 600 * 1024);
+    const { id } = await make('a', course, 1024 ** 2);
     vi.stubEnv('COMPANY_MAX_STORAGE_MB', '1');
     await expect(make('b', course, 2 * 1024 ** 2)).rejects.toMatchObject({ kind: 'storage' });
     expect((await filesOf(course)).map((file) => file.id)).toEqual([id]);
-    // The one it replaces makes the room.
+    // The one it replaces makes the room, also before the new one is made.
+    await checkBackupRoom(t.db, { courseId: course, organisationId: org });
+    const other = await seedCourse(t.db, org);
+    await expect(
+      checkBackupRoom(t.db, { courseId: other, organisationId: org }),
+    ).rejects.toMatchObject({ kind: 'storage' });
     expect((await make('c', course, 700 * 1024)).isKept).toBe(true);
+  });
+
+  it('go one by one when an admin deletes them, on record', async () => {
+    const other = await seedOrganisation(t.db);
+    const elsewhere = await seedCourseBackup(t.db, { organisationId: other });
+    await save('weekly', 2);
+    const [first, second] = [await make('a'), await make('b')];
+    const remove = (id: string, who = admin) => deleteCourseBackup(t.db, who, RULES, id);
+    expect(await remove(first.id, await seedActor(t.db, org, 'learner'))).toBe('not_allowed');
+    expect(await remove(elsewhere)).toBe('not_found');
+    expect(await remove(first.id)).toBe('deleted');
+    expect(await remove(first.id)).toBe('not_found');
+    expect((await filesOf(course)).map(({ id }) => id)).toEqual([second.id]);
+    expect((await backupLeftovers(t.db)).map(({ id }) => id)).toEqual([first.id]);
+    expect(await auditAbout(t.db, course)).toMatchObject([
+      { action: 'course.backup_deleted', details: { name: 'Fire safety' } },
+    ]);
+  });
+
+  it('say when their course is gone for good, and not while it can be restored', async () => {
+    const list = async () =>
+      (await listCourseBackups(t.db, { organisationId: org, limit: 9 })).items[0].courseGone;
+    await seedCourseBackup(t.db, { organisationId: org, courseId: course });
+    expect(await list()).toBe(false);
+    await t.db.update(courses).set({ deletedAt: new Date() }).where(eq(courses.id, course));
+    expect(await list()).toBe(false);
+    await t.db.delete(courses).where(eq(courses.id, course));
+    expect(await list()).toBe(true);
   });
 
   it('get no new one once it is turned off', async () => {

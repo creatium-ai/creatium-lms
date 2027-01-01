@@ -1,3 +1,4 @@
+import { type Deleted, deleted } from './audit-names.js';
 import { count } from './audit-people.js';
 import { oneOf } from './audit-roles.js';
 
@@ -11,6 +12,8 @@ export interface CourseBackupsChange {
 }
 export interface CourseBackupsAudit {
   'course_backups.changed': CourseBackupsChange;
+  /** The course is the target, and it may be gone for good: the name is that in the file. */
+  'course.backup_deleted': Deleted;
 }
 
 export const COURSE_BACKUPS_DETAILS = {
@@ -18,8 +21,10 @@ export const COURSE_BACKUPS_DETAILS = {
     courseFiles: oneOf(EVERY, courseFiles, 'how often'),
     ...(filesKept !== undefined && { filesKept: count(filesKept) }),
   }),
+  'course.backup_deleted': deleted,
 };
 
 export const COURSE_BACKUPS_TARGETS = {
   'course_backups.changed': 'organisation',
+  'course.backup_deleted': 'course',
 } as const satisfies Record<keyof CourseBackupsAudit, string>;

@@ -75,16 +75,26 @@ export const LIST = {
     'That search is too long, so every file is shown. Search with up to 100 characters.',
   download: 'Download',
   restore: 'Restore',
+  delete: 'Delete',
+  courseGone: 'The course was deleted for good',
 } as const;
 export const countText = (count: number): string => `${counted(count, 'file')} on this page`;
 /** Each starts with the word on its button, so it can be pressed by voice. */
 export const downloadLabel = (course: string, day: string): string => `Download ${course}, ${day}`;
 export const restoreLabel = (course: string, day: string): string => `Restore ${course}, ${day}`;
 
+export const deleteLabel = (course: string, day: string): string => `Delete ${course}, ${day}`;
+
+export const DELETE = {
+  title: (course: string): string => `Delete this file of “${course}”?`,
+  body: 'This cannot be undone. Only this file goes: the course and its other files stay.',
+  confirm: 'Delete',
+} as const;
+export const deletedText = (course: string): string => `The file of “${course}” is deleted.`;
+
 export const RESTORE = {
   title: (course: string): string => `Restore “${course}” as a new draft?`,
-  body: 'You get a new course with what was in the file. The course you have now stays as it is, and nobody is enrolled in the new one.',
-  wait: 'A large course can take a few minutes. Keep this page open.',
+  body: 'You get a new course with what was in the file. No other course changes, and nobody is enrolled in the new one. A large course can take a few minutes: keep this page open.',
   confirm: 'Restore',
   open: 'Open the course',
 } as const;
@@ -105,6 +115,16 @@ const NOT_DOWNLOADED: Readonly<Record<string, string>> = {
 export const notDownloaded = (code: string): string =>
   (Object.hasOwn(NOT_DOWNLOADED, code) ? NOT_DOWNLOADED[code] : undefined) ??
   'The file could not be downloaded. Try again in a moment.';
+
+const NOT_DELETED: Readonly<Record<string, string>> = {
+  not_found: NO_MORE,
+  forbidden: `You can no longer delete these files. ${ROLES}`,
+  unreachable:
+    'No clear answer came back, so the file may be gone already. Reload the page to see.',
+};
+export const notDeleted = (code: string): string =>
+  (Object.hasOwn(NOT_DELETED, code) ? NOT_DELETED[code] : undefined) ??
+  'The file was not deleted. Try again in a moment.';
 
 const NO_CLEAR_ANSWER =
   'No clear answer came back, so the course may be there already. Look in Courses, or restore the same file again on this page: you do not get the course twice.';

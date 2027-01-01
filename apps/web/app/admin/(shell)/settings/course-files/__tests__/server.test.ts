@@ -1,10 +1,16 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { changeBackupSettings } from '../../../../../_api/course-backups';
+import { revalidatePath } from 'next/cache';
+import { changeBackupSettings, deleteBackup } from '../../../../../_api/course-backups';
+import { deleteFile } from '../_delete';
 import { downloadRefusal, filesQuery, notDownloadedPath, parseFilesState } from '../_paths';
 import { saveBackups } from '../_save';
 
-vi.mock('../../../../../_api/course-backups', () => ({ changeBackupSettings: vi.fn() }));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('../../../../../_api/course-backups', () => ({
+  changeBackupSettings: vi.fn(),
+  deleteBackup: vi.fn(),
+}));
 const change = vi.mocked(changeBackupSettings);
 const WEEKLY = { every: 'weekly', keep: 4 } as const;
 
@@ -24,6 +30,16 @@ describe('the address of the course files', () => {
     expect(downloadRefusal(Object.fromEntries(address.searchParams))).toBe('not_found');
     expect(downloadRefusal({})).toBeNull();
   });
+});
+
+it('deletes one file by its id, and reads the list again', async () => {
+  const id = '7f1c3a52-6a4e-4a53-9a7d-0a4d4f0c7b11';
+  vi.mocked(deleteBackup).mockResolvedValue({ ok: true, data: null });
+  expect(await deleteFile(id)).toBeNull();
+  expect(deleteBackup).toHaveBeenCalledWith(id);
+  expect(revalidatePath).toHaveBeenCalledWith('/admin/settings/course-files');
+  expect(await deleteFile('../settings')).toBe('not_found');
+  expect(deleteBackup).toHaveBeenCalledTimes(1);
 });
 
 describe('saving the choice', () => {

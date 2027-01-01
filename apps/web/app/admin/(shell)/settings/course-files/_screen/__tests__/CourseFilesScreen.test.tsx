@@ -7,10 +7,13 @@ import { resetNavigation } from '../../../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../../../test/render';
 import { leaveFor } from '../../../../../../_lms/leave';
 import { entryByKey } from '../../../../../_menu/menu';
-import { saveBackupsAction } from '../../_actions';
+import { deleteBackupAction, saveBackupsAction } from '../../_actions';
 import { CourseFilesScreen, type CourseFilesScreenProps } from '../CourseFilesScreen';
 
-vi.mock('../../_actions', () => ({ saveBackupsAction: vi.fn() }));
+vi.mock('../../_actions', () => ({
+  saveBackupsAction: vi.fn(),
+  deleteBackupAction: vi.fn(),
+}));
 vi.mock('../../../../../../_lms/leave', () => ({ leaveFor: vi.fn() }));
 vi.mock(
   'next/navigation',
@@ -30,6 +33,7 @@ const FILE: CourseBackup = {
   title: 'Fire safety',
   byteSize: 24 * 1024 ** 2,
   createdAt: '2029-12-31T10:00:00.000Z',
+  courseGone: false,
 };
 const view = (rows: CourseBackup[]): CourseFilesScreenProps['view'] => ({
   ...{ kind: 'rows', state: { q: null, after: null }, rows, next: null, recovered: false },
@@ -137,6 +141,31 @@ describe('the files', () => {
     expect(screen.queryByRole('button', { name: /Download|Restore/ })).toBeNull();
   });
 
+  it('say when the course is gone for good', () => {
+    show({ view: view([FILE, { ...FILE, id: COURSE_ID, title: 'Ice', courseGone: true }]) });
+    const [there, gone] = screen.getAllByRole('listitem');
+    expect(within(there as HTMLElement).queryByText(/deleted for good/)).toBeNull();
+    expect(within(gone as HTMLElement).getByText('The course was deleted for good')).toBeTruthy();
+  });
+
+  it('are deleted one at a time, after a question', async () => {
+    show({ mayTake: false });
+    vi.mocked(deleteBackupAction).mockResolvedValueOnce('not_found').mockResolvedValue(null);
+    const confirm = async () => {
+      await press(/^Delete Fire safety/);
+      await userEvent.click(inQuestion().getByRole('button', { name: 'Delete' }));
+    };
+    await press(/^Delete Fire safety/);
+    expect(inQuestion().getByText(/This cannot be undone/)).toBeTruthy();
+    await userEvent.click(inQuestion().getByRole('button', { name: 'Cancel' }));
+    expect(deleteBackupAction).not.toHaveBeenCalled();
+    await confirm();
+    expect((await screen.findByRole('alert')).textContent).toMatch(/not here any more/);
+    await confirm();
+    expect(await screen.findByText('The file of “Fire safety” is deleted.')).toBeTruthy();
+    expect(vi.mocked(deleteBackupAction).mock.calls).toEqual([[FILE.id], [FILE.id]]);
+  });
+
   it('say why a download did not come', () => {
     show({ notDownloaded: 'not_found' });
     expect(screen.getByRole('alert').textContent).toMatch(/A newer one may have replaced it/);
@@ -145,7 +174,7 @@ describe('the files', () => {
   it('become a new draft after a question', async () => {
     show();
     await press(/^Restore Fire safety/);
-    expect(inQuestion().getByText(/The course you have now stays as it is/)).toBeTruthy();
+    expect(inQuestion().getByText(/No other course changes/)).toBeTruthy();
     expect(asks).not.toHaveBeenCalled();
     const toolsLeftOut = [{ module: 'Practice', title: 'Ask the tool' }];
     answer({ course: aCourse({ published: false }), toolsLeftOut });

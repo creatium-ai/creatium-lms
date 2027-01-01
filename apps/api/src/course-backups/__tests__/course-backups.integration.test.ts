@@ -146,6 +146,17 @@ describe('a round', () => {
     });
   });
 
+  it('fits in a full company when it takes the place of an older file', async () => {
+    const courseId = await seedCourse(w.db, w.org, { title: 'Full' });
+    const byteSize = 2 * 1024 ** 2;
+    await seedCourseBackup(w.db, { organisationId: w.org, courseId, byteSize });
+    await turnOn(1);
+    vi.stubEnv('COMPANY_MAX_STORAGE_MB', '1');
+    await run();
+    expect((await settings()).notMade.count).toBe(0);
+    expect((await list()).map(({ title }) => title)).toEqual(['Full']);
+  });
+
   it('leaves nothing behind when storage fails, and tries again hours later', async () => {
     await seedCourse(w.db, w.org);
     await turnOn();
@@ -212,6 +223,17 @@ describe('one file', () => {
     expect(ImportedCourse.parse((await author.call('post', path)).body).course.id).toBe(made.id);
     const there = await w.db.select().from(courses).where(isNull(courses.deletedAt));
     expect(there.map(({ title }) => title).sort()).toEqual(['Brände löschen', 'Changed since']);
+  });
+
+  it('is deleted by who runs the LMS, from storage too', async () => {
+    const { file } = await oneFile();
+    const path = `${FILES}/${file.id}`;
+    expect((await author.call('delete', path)).status).toBe(403);
+    expect((await admin.call('delete', path)).status).toBe(204);
+    expect((await admin.call('delete', path)).status).toBe(404);
+    expect(await list()).toEqual([]);
+    await run();
+    expect(stored()).toEqual([]);
   });
 
   it('can be restored after its course was deleted', async () => {

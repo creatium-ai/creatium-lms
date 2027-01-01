@@ -46,6 +46,9 @@ export const fetchBackups = (
 ): Promise<AdminResult<CourseBackupList>> =>
   callAdminApi({ path: `${FILES}?${query}`, shape: CourseBackupList }, session);
 
+export const deleteBackup = (id: string, session?: ApiSession): Promise<AdminResult<null>> =>
+  callAdminApi({ method: 'DELETE', path: `${FILES}/${id}`, shape: z.null() }, session);
+
 /** One file, as it comes: it is never held here as a whole. */
 export async function openBackup(
   id: string,

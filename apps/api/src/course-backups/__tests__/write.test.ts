@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { buffer } from 'node:stream/consumers';
 import { expect, it } from 'vitest';
@@ -29,17 +28,14 @@ it.each([[[3, 1, 25, 2]], [[10, 10]], [[4]]])(
     const whole = await buffer(pieces(sizes));
     const object = await store.get(KEY);
     expect(object && (await buffer(object.body)).equals(whole)).toBe(true);
-    expect(written).toEqual({
-      digest: createHash('sha256').update(whole).digest('hex'),
-      byteSize: whole.length,
-    });
+    expect(written).toBe(whole.length);
   },
 );
 
 it('makes no file when storage does not have all of it', async () => {
   const { upload, store } = await started();
   const written = await sendParts(upload, pieces([5]), 10);
-  await expect(finishUpload(upload, { ...written, byteSize: 6 })).rejects.toThrow('does not have');
+  await expect(finishUpload(upload, written + 1)).rejects.toThrow('does not have');
   expect(store.keys()).toEqual([]);
 });
 

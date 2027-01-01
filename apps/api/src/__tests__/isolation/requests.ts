@@ -399,6 +399,7 @@ const requests: Record<string, With | With[]> = {
   ),
   'GET /course-backups': [at(() => '/course-backups'), at(() => '/course-backups?search=fire')],
   'GET /course-backups/:id/file': at((a) => `/course-backups/${a.backup}/file`),
+  'DELETE /course-backups/:id': at((a) => `/course-backups/${a.backup}`),
   'POST /course-backups/:id/restore': at((a) => `/course-backups/${a.backup}/restore`),
   'POST /courses/:courseId/copy': at((a) => `/courses/${a.course}/copy`),
   'POST /courses/:courseId/publish': at((a) => `/courses/${a.course}/publish`),

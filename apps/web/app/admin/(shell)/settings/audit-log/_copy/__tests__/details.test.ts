@@ -149,6 +149,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
     },
   ],
   'course.backup_downloaded': ['course', {}],
+  'course.backup_deleted': ['course', { name: 'Fire safety' }],
   'course.exported': ['course', { modules: '2', lessons: '12' }],
   'course.learners_exported': ['course', { filter: 'late', rows: '3' }],
   'course.category_renamed': [

@@ -75,11 +75,14 @@ with 1 to 12 files to keep of each course.
 - They are in the video storage of the LMS, under `course-backups/<organisation>/<file>`, and count
   towards what the company may store. They are never public.
 - When a course has as many as are kept, its next file replaces the oldest automatic one of that course.
-  Nothing else is ever removed. A lower number counts from the next new file of each course.
-- A course that did not change gets no second file. A course with a tool that holds a secret is the
-  exception: the secret is sealed anew each time.
+  Nothing else is ever removed by itself. A lower number counts from the next new file of each course.
+- A course that did not change gets no second file. What a lesson opens in an outside tool is sealed anew
+  for each file, so it is compared as it is before that.
+- A full company still gets a new file when it takes the place of an old one and is no larger.
 - A course made after a round began gets its first file in the next round.
-- Turning it off keeps the files. So does deleting a course, for good too.
+- Turning it off keeps the files. So does deleting a course, for good too: the list then says so.
+- An admin can delete one file, after a question. It is in the audit log. Storage has it until the next
+  run of the job, within 15 minutes.
 - **Restore** makes a new draft by the rules of [Bringing it in](#bringing-it-in), once per `key`.
   It never changes the course that is there. Downloading and restoring need `courses.manage`, and a
   download is in the audit log.
@@ -88,7 +91,7 @@ with 1 to 12 files to keep of each course.
 | Route                                                                   | Access            |
 | ----------------------------------------------------------------------- | ----------------- |
 | `GET`, `PUT /course-backups/settings`                                   | `platform.manage` |
-| `GET /course-backups`                                                   | `platform.manage` |
+| `GET /course-backups`, `DELETE /course-backups/:id`                     | `platform.manage` |
 | `GET /course-backups/:id/file`, `POST /course-backups/:id/restore?key=` | `courses.manage`  |
 
 See [background jobs](background-jobs.md) for how it runs.

@@ -13,6 +13,7 @@ describe('what the log calls each change', () => {
       'course.announcement_added',
       'course.announcement_changed',
       'course.announcement_deleted',
+      'course.backup_deleted',
       'course.backup_downloaded',
       'course.category_renamed',
       'course.cmi5_package_added',

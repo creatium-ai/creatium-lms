@@ -1,7 +1,7 @@
 import {
   type BackupTurn,
   beginBackup,
-  checkCompanyStorage,
+  checkBackupRoom,
   CompanyLimitError,
   type CourseContents,
   forgetBackup,
@@ -15,6 +15,7 @@ import { zipOf } from '../course-file/zip-writer.js';
 import { ApiError, reasonOf } from '../errors.js';
 import { type Log } from '../http/request-context.js';
 import { type MediaStore } from '../storage/media-store.js';
+import { notedEntries } from './same-content.js';
 import { finishUpload, sendParts } from './write.js';
 
 export interface BackupWork extends Omit<Source, 'gone'> {
@@ -43,14 +44,15 @@ async function writeFile(
   const upload = { store: media, key, uploadId: await media.start(key), stopping };
   let sent = false;
   try {
-    const bytes = zipOf(entriesOf({ ...source, gone: stopping }, contents));
-    const written = await sendParts(upload, bytes);
-    if (await isSameBackup(db, turn, written.digest)) {
+    const noted = notedEntries(contents, entriesOf({ ...source, gone: stopping }, contents));
+    const byteSize = await sendParts(upload, zipOf(noted.entries));
+    const digest = noted.digest();
+    if (await isSameBackup(db, turn, digest)) {
       return;
     }
     sent = true;
-    await finishUpload(upload, written);
-    await keepBackup(db, started, written);
+    await finishUpload(upload, byteSize);
+    await keepBackup(db, started, { digest, byteSize });
   } finally {
     if (!sent) {
       await media.abort(key, upload.uploadId);
@@ -72,7 +74,7 @@ export async function makeBackup(work: BackupWork, turn: BackupTurn): Promise<Ma
   const { courseId, organisationId } = turn;
   try {
     // Before reading the files of the course for nothing.
-    await checkCompanyStorage(db, organisationId, 1);
+    await checkBackupRoom(db, turn);
     const asked = { actor: nobodyIn(organisationId), courseId, unrecorded: true };
     await writeFile(work, turn, await takeCourse(work, asked));
     return 'made';

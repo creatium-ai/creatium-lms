@@ -440,6 +440,7 @@ describe('the routes', () => {
       'get /course-backups/settings': 'platform.manage',
       'put /course-backups/settings': 'platform.manage',
       'get /course-backups': 'platform.manage',
+      'delete /course-backups/:id': 'platform.manage',
       'get /course-backups/:id/file': 'courses.manage',
       'post /course-backups/:id/restore': 'courses.manage',
       'post /courses/:courseId/copy': 'courses.manage',

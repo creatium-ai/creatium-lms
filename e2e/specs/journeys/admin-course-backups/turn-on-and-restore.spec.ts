@@ -47,15 +47,35 @@ test('an admin turns on automatic course files, downloads one and restores it', 
     expect((await download).suggestedFilename()).toBe('course.zip');
   });
 
+  await test.step('the page asks before one is deleted', async () => {
+    await buttonOf(page, 'Delete').click();
+    const question = page.getByRole('alertdialog', { name: `Delete this file of “${COURSE}”?` });
+    await expect(question.getByText(/cannot be undone/)).toBeVisible();
+    await expectSound(page);
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    await expect(buttonOf(page, 'Delete')).toBeVisible();
+  });
+
   await test.step('one becomes a new draft, and the course stays', async () => {
     await buttonOf(page, 'Restore').click();
     const question = page.getByRole('alertdialog', { name: `Restore “${COURSE}” as a new draft?` });
-    await expect(question.getByText(/stays as it is/)).toBeVisible();
+    await expect(question.getByText(/No other course changes/)).toBeVisible();
     await expectSound(page);
     await question.getByRole('button', { name: 'Restore', exact: true }).click();
     await expect(page.getByText(`“${COURSE}” is there as a new draft.`)).toBeVisible();
     await page.getByRole('link', { name: 'Open the course' }).click();
     await expect(courses.heading(COURSE)).toBeVisible();
     await expect(page.getByText('Draft').first()).toBeVisible();
+  });
+
+  await test.step('one is deleted, and leaves the list', async () => {
+    await courses.open(`${PLACE}?q=joining`);
+    await buttonOf(page, 'Delete').click();
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Delete', exact: true })
+      .click();
+    await expect(page.getByText(`The file of “${COURSE}” is deleted.`)).toBeVisible();
+    await expect(buttonOf(page, 'Delete')).toHaveCount(0);
   });
 });

@@ -53,7 +53,7 @@ export const courseBackups = pgTable(
     title: text('title').notNull(),
     storageKey: text('storage_key').notNull().unique(),
     byteSize: bigint('byte_size', { mode: 'number' }).notNull().default(0),
-    /** SHA-256 of the file. A course that did not change gets no second copy. */
+    /** SHA-256 of what is in the file. A course that did not change gets no second copy. */
     digest: text('digest'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     /** Empty while it is being written. */

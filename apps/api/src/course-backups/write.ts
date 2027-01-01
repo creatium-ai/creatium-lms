@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { type MediaStore } from '../storage/media-store.js';
 
@@ -7,12 +6,6 @@ import { type MediaStore } from '../storage/media-store.js';
  * much of a file is in memory at once.
  */
 const PART_BYTES = 8 * 1024 ** 2;
-
-export interface Written {
-  /** SHA-256 of all of it. */
-  digest: string;
-  byteSize: number;
-}
 
 async function* partsOf(bytes: AsyncIterable<Buffer>, size: number): AsyncGenerator<Buffer> {
   let held: Buffer[] = [];
@@ -44,18 +37,16 @@ export interface Upload {
   stopping: AbortSignal;
 }
 
-/** Sends a file of unknown length to storage. It is not there until `finishUpload`. */
+/** Sends a file of unknown length to storage, and says how long it was. It is not there until `finishUpload`. */
 export async function sendParts(
   { store, key, uploadId, stopping }: Upload,
   bytes: AsyncIterable<Buffer>,
   partBytes = PART_BYTES,
-): Promise<Written> {
-  const hash = createHash('sha256');
+): Promise<number> {
   let byteSize = 0;
   let number = 0;
   for await (const part of partsOf(bytes, partBytes)) {
     stopping.throwIfAborted();
-    hash.update(part);
     byteSize += part.length;
     number += 1;
     await store.putPart(key, uploadId, number, {
@@ -63,13 +54,13 @@ export async function sendParts(
       length: part.length,
     });
   }
-  return { digest: hash.digest('hex'), byteSize };
+  return byteSize;
 }
 
 /** Makes one file of the parts, and throws when storage has another number of bytes than we sent. */
 export async function finishUpload(
   { store, key, uploadId }: Upload,
-  { byteSize }: Written,
+  byteSize: number,
 ): Promise<void> {
   const parts = (await store.parts(key, uploadId)) ?? [];
   const stored = parts.reduce((sum, part) => sum + part.byteSize, 0);

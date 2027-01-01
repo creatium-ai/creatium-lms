@@ -63,6 +63,7 @@ export const AUDIT_ACTIONS = [
   'course.item_restored',
   'course.exported',
   'course.backup_downloaded',
+  'course.backup_deleted',
   'course.learners_exported',
   'course.category_renamed',
   'course.survey_changed',

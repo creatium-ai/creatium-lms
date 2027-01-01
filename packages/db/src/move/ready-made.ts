@@ -17,7 +17,8 @@ const BY_THE_INSTALL = sql`(e.actor_id is null and e.actor_type = 'person'
 
 // Taking a course, or the list of its learners, as a file is on record too, and changes nothing.
 const A_CHANGE = sql`e.action not in
-  ('course.exported', 'course.backup_downloaded', 'course.learners_exported')`;
+  ('course.exported', 'course.backup_downloaded', 'course.backup_deleted',
+    'course.learners_exported')`;
 
 /** Whether the table has a row that someone made, or changed after the install made it. */
 const touched = (table: PgTable, organisationId: string, counts = sql`true`): SQL => sql`

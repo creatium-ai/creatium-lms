@@ -55,7 +55,7 @@ async function change(req: IncomingMessage, token: string): Promise<Answer> {
   if (every && now.files.length === 0) {
     const createdAt = new Date().toISOString();
     now.files = coursesNow(token).map(({ title }) => ({
-      ...{ id: crypto.randomUUID(), title, byteSize: FILE_BYTES, createdAt },
+      ...{ id: crypto.randomUUID(), title, byteSize: FILE_BYTES, createdAt, courseGone: false },
     }));
   }
   return ok(viewOf(now));
@@ -111,6 +111,10 @@ async function answerTo(
   const file = now.files.find((one) => one.id === id);
   if (!file) {
     return failure('not_found');
+  }
+  if (req.method === 'DELETE') {
+    now.files = now.files.filter((one) => one !== file);
+    return { status: 204, body: null };
   }
   return part === 'restore'
     ? restored(token, file, `${token} ${url.searchParams.get('key')}`)

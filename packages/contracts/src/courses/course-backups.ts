@@ -44,6 +44,8 @@ export const CourseBackup = z.object({
   title: z.string(),
   byteSize: z.int().positive(),
   createdAt: z.iso.datetime(),
+  /** The course was deleted for good. One that can still be restored counts as there. */
+  courseGone: z.boolean(),
 });
 export type CourseBackup = z.infer<typeof CourseBackup>;
 

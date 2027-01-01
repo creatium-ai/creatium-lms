@@ -9,9 +9,9 @@ import { SettingsPageTop, SettingsStack } from '../../../../_ui/settings';
 import type { ShellEntry } from '../../../../_ui/shell-model';
 import * as C from '../_copy';
 import { FileList, type FilesView } from './FileList';
-import { RestoreQuestion, RestoreSaid } from './RestoreParts';
+import { ChangeQuestion, ChangeSaid } from './ChangeParts';
 import { SettingsCard } from './SettingsCard';
-import { useRestore } from './useRestore';
+import { useFileChanges } from './useFileChanges';
 
 export interface CourseFilesScreenProps {
   entry: ShellEntry;
@@ -27,7 +27,7 @@ export interface CourseFilesScreenProps {
 /** Settings > Course backups: the files the LMS makes by itself, and how often. */
 export function CourseFilesScreen(props: CourseFilesScreenProps): JSX.Element {
   const { entry, settings, view, refusedSearch, notDownloaded, mayTake } = props;
-  const restoring = useRestore();
+  const changes = useFileChanges();
   if ('kind' in settings) {
     return (
       <SettingsStack>
@@ -44,14 +44,15 @@ export function CourseFilesScreen(props: CourseFilesScreenProps): JSX.Element {
           {C.notDownloaded(notDownloaded)}
         </Notice>
       )}
-      <RestoreSaid said={restoring.said} />
+      {changes.said ? <ChangeSaid said={changes.said} view={view} /> : null}
       <SettingsCard settings={settings} />
       <FileList
         view={view}
         refusedSearch={refusedSearch}
-        onRestore={mayTake ? restoring.ask : undefined}
+        onRestore={mayTake ? changes.ask('restore') : undefined}
+        onDelete={changes.ask('delete')}
       />
-      <RestoreQuestion {...restoring} />
+      <ChangeQuestion {...changes} />
     </SettingsStack>
   );
 }

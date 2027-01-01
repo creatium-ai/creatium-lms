@@ -6,6 +6,7 @@ export { Soft } from '../../people-fields/_screen/styles';
 export {
   About,
   Changes,
+  DeleteNow,
   Fact,
   Facts,
   Message,
@@ -26,7 +27,11 @@ export const Form = styled('div')(({ theme }) => ({
 }));
 
 /** What is said, one under the other. */
-export const Said = styled('div')(({ theme }) => ({ display: 'grid', gap: theme.maker.space.sm }));
+export const Said = styled('div')(({ theme }) => ({
+  display: 'grid',
+  gap: theme.maker.space.sm,
+  '&:focus': { outline: 'none' },
+}));
 
 /** As wide as what it holds needs, and no wider than a phone. */
 export const Keep = styled('div')({ width: '100%', maxWidth: 260 });

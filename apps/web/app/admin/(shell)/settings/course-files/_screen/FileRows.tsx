@@ -14,26 +14,18 @@ interface RowProps {
   file: CourseBackup;
   /** Left out for a person who may not take the content of courses. */
   onRestore?: (file: CourseBackup) => void;
+  onDelete: (file: CourseBackup) => void;
 }
 
 const DAY_LENGTH = 'YYYY-MM-DD'.length;
 
-function Row({ file, onRestore }: RowProps): JSX.Element {
-  const { id, title, byteSize, createdAt } = file;
+function Buttons({ file, onRestore, onDelete }: RowProps): JSX.Element {
+  const { id, title, createdAt } = file;
   const day = createdAt.slice(0, DAY_LENGTH);
   return (
-    <S.Row>
-      <S.About>
-        <S.Name>{title}</S.Name>
-        <S.Facts>
-          <S.Fact>
-            <LocalDate iso={createdAt} dayFirst />
-          </S.Fact>{' '}
-          <S.Fact>{readableSize(byteSize)}</S.Fact>
-        </S.Facts>
-      </S.About>
+    <S.Changes>
       {onRestore ? (
-        <S.Changes>
+        <>
           <TouchButton
             variant="secondary"
             aria-label={C.downloadLabel(title, day)}
@@ -48,23 +40,49 @@ function Row({ file, onRestore }: RowProps): JSX.Element {
           >
             {C.LIST.restore}
           </TouchButton>
-        </S.Changes>
+        </>
       ) : null}
+      <S.DeleteNow
+        variant="tertiary"
+        aria-label={C.deleteLabel(title, day)}
+        onClick={() => onDelete(file)}
+      >
+        {C.LIST.delete}
+      </S.DeleteNow>
+    </S.Changes>
+  );
+}
+
+function Row(props: RowProps): JSX.Element {
+  const { title, byteSize, createdAt, courseGone } = props.file;
+  return (
+    <S.Row>
+      <S.About>
+        <S.Name>{title}</S.Name>
+        <S.Facts>
+          <S.Fact>
+            <LocalDate iso={createdAt} dayFirst />
+          </S.Fact>{' '}
+          <S.Fact>{readableSize(byteSize)}</S.Fact>{' '}
+          {courseGone ? <S.Fact>{C.LIST.courseGone}</S.Fact> : null}
+        </S.Facts>
+      </S.About>
+      <Buttons {...props} />
     </S.Row>
   );
 }
 
-export interface FileRowsProps extends Pick<RowProps, 'onRestore'> {
+export interface FileRowsProps extends Omit<RowProps, 'file'> {
   files: readonly CourseBackup[];
   /** Another page or search is on its way. */
   pending: boolean;
 }
 
 /** The files, the newest first. */
-export const FileRows = ({ files, pending, onRestore }: FileRowsProps): JSX.Element => (
+export const FileRows = ({ files, pending, ...asks }: FileRowsProps): JSX.Element => (
   <S.Rows aria-label={C.LIST.region} aria-busy={pending || undefined}>
     {files.map((file) => (
-      <Row key={file.id} file={file} onRestore={onRestore} />
+      <Row key={file.id} file={file} {...asks} />
     ))}
   </S.Rows>
 );

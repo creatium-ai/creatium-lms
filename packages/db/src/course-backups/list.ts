@@ -3,7 +3,7 @@ import { type AuditActor, recordAudit } from '../audit.js';
 import { type EnrolmentKey } from '../courses/enrolment-page.js';
 import { type Page, toPage } from '../courses/paging.js';
 import { timeText } from '../courses/raw.js';
-import { courseBackups as backups } from '../schema.js';
+import { courseBackups as backups, courses } from '../schema.js';
 import { hasText } from '../search-text.js';
 import { type Database } from '../sign-in.js';
 import { isKept } from './files.js';
@@ -14,6 +14,8 @@ export interface CourseBackupRow {
   title: string;
   byteSize: number;
   createdAt: Date;
+  /** The course was deleted for good. One that can still be restored counts as there. */
+  courseGone: boolean;
 }
 
 export interface CourseBackupFilter {
@@ -31,8 +33,15 @@ export async function listCourseBackups(
   { organisationId, search, after, limit }: CourseBackupFilter,
 ): Promise<Page<CourseBackupRow, EnrolmentKey>> {
   const rows = await db
-    .select({ id, title, byteSize, createdAt, at: timeText(sql`${createdAt}`) })
+    .select({
+      ...{ id, title, byteSize, createdAt, at: timeText(sql`${createdAt}`) },
+      courseGone: sql<boolean>`${courses.id} is null`,
+    })
     .from(backups)
+    .leftJoin(
+      courses,
+      and(eq(courses.id, courseId), eq(courses.organisationId, backups.organisationId)),
+    )
     .where(
       and(
         eq(backups.organisationId, organisationId),
@@ -49,7 +58,10 @@ export async function listCourseBackups(
   return { items: page.items.map(({ at: _at, ...row }) => row), next: page.next };
 }
 
-export type StoredCourseBackup = CourseBackupRow & { courseId: string; storageKey: string };
+export type StoredCourseBackup = Omit<CourseBackupRow, 'courseGone'> & {
+  courseId: string;
+  storageKey: string;
+};
 
 export async function findCourseBackup(
   db: Database,

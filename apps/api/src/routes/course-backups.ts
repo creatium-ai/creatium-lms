@@ -10,12 +10,13 @@ import {
 } from '@open-lms/contracts';
 import {
   courseBackupStatus,
+  deleteCourseBackup,
   type Database,
   listCourseBackups,
   saveCourseBackups,
 } from '@open-lms/db';
 import { z } from 'zod';
-import { type FileAsked, sendBackup, withBackup } from '../course-backups/take.js';
+import { type FileAsked, noSuchFile, sendBackup, withBackup } from '../course-backups/take.js';
 import { type TakenHere } from '../course-file/check-videos.js';
 import { importCourse } from '../course-file/import.js';
 import { decodeCursor, encodeCursor } from '../cursor.js';
@@ -113,6 +114,30 @@ function registerFiles(api: Api, db: () => Database, media?: MediaStore): void {
   });
 }
 
+/** For who chooses how many there are. Nothing but the one file goes. */
+function registerDeleting(api: Api, db: () => Database): void {
+  api.route({
+    method: 'delete',
+    path: `${FILES}/:id`,
+    access: CHOOSE,
+    params: CourseBackupParams,
+    response: z.null(),
+    status: 204,
+    errors: ['not_found'],
+    handler: async ({ principal, requestId, params: { id } }) => {
+      const actor = actorOf(principal, requestId);
+      const result = await deleteCourseBackup(db(), actor, policy, id);
+      if (result === 'not_found') {
+        throw noSuchFile();
+      }
+      if (result !== 'deleted') {
+        throw refusalOf(result);
+      }
+      return null;
+    },
+  });
+}
+
 /** Makes a new draft of such a file. The course it was made of stays as it is. */
 function registerRestore(api: Api, db: () => Database, options: Options): void {
   const { maxVideoBytes, maxLessonFileBytes, settings, packages, videos } = options;
@@ -156,5 +181,6 @@ function registerRestore(api: Api, db: () => Database, options: Options): void {
 export function registerCourseBackupRoutes(api: Api, db: () => Database, options: Options): void {
   registerSettings(api, db, options.videos !== undefined);
   registerFiles(api, db, options.videos);
+  registerDeleting(api, db);
   registerRestore(api, db, options);
 }

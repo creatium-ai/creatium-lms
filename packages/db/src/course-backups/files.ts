@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import { holdOpenCompany, openOrganisation } from '../company-access.js';
-import { holdCompanyStorage } from '../company-storage.js';
+import { checkCompanyStorage, holdCompanyStorage } from '../company-storage.js';
 import { courseBackups as backups, courseBackupSettings as settings } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type BackupTurn } from './turns.js';
@@ -32,7 +32,7 @@ export async function beginBackup(
 const ofCourse = ({ courseId, organisationId }: BackupTurn) =>
   and(eq(backups.organisationId, organisationId), eq(backups.courseId, courseId), isKept);
 
-/** Whether the newest file of the course is this one, byte for byte. */
+/** Whether what is in the newest file of the course is this. */
 export async function isSameBackup(
   db: Database,
   turn: BackupTurn,
@@ -45,6 +45,27 @@ export async function isSameBackup(
     .orderBy(desc(backups.createdAt), desc(backups.id))
     .limit(1);
   return newest?.digest === digest;
+}
+
+/** The files of a course after its newest `keep`, which a newer one leaves no place for. */
+const olderThan = (db: Database, turn: BackupTurn, keep: number) =>
+  db
+    .select({ id: backups.id, byteSize: backups.byteSize })
+    .from(backups)
+    .where(ofCourse(turn))
+    .orderBy(desc(backups.createdAt), desc(backups.id))
+    .offset(keep);
+
+/** Before a file is made. What it replaces makes room for it. Throws when there is none. */
+export async function checkBackupRoom(db: Database, turn: BackupTurn): Promise<void> {
+  const { organisationId } = turn;
+  const [chosen] = await db
+    .select({ keep: settings.keep })
+    .from(settings)
+    .where(eq(settings.organisationId, organisationId));
+  const replaced = chosen ? await olderThan(db, turn, chosen.keep - 1) : [];
+  const freed = replaced.reduce((sum, { byteSize }) => sum + byteSize, 0);
+  await checkCompanyStorage(db, organisationId, 1 - freed);
 }
 
 /**
@@ -71,16 +92,16 @@ export const keepBackup = (
       .update(backups)
       .set({ digest, byteSize, readyAt: sql`now()` })
       .where(and(eq(backups.id, id), eq(backups.organisationId, organisationId)));
-    const older = tx
-      .select({ id: backups.id })
-      .from(backups)
-      .where(ofCourse(turn))
-      .orderBy(desc(backups.createdAt), desc(backups.id))
-      .offset(chosen.keep);
+    const older = await olderThan(tx, turn, chosen.keep);
     await tx
       .update(backups)
       .set({ replacedAt: sql`now()` })
-      .where(inArray(backups.id, older));
+      .where(
+        inArray(
+          backups.id,
+          older.map((file) => file.id),
+        ),
+      );
     // It is counted by now, and those it replaces no longer are.
     await holdCompanyStorage(tx, organisationId, 0);
     return true;
