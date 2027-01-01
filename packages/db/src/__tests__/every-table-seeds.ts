@@ -197,6 +197,9 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   const played = await seedEnrolment(db, org);
   await seedScormPackage(db, org, played.courseId);
   await launchScorm(db, played);
+  await db
+    .insert(schema.courseRequests)
+    .values({ organisationId: org, userId: lead, courseId: played.courseId });
   const told = await seedEnrolment(db, org);
   await seedCmi5Package(db, org, told.courseId);
   await launchCmi5(db, told);

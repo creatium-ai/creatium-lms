@@ -36,6 +36,7 @@ const COURSE_FIELDS: Readonly<Record<string, string>> = {
   certificates: 'certificate settings',
   grades: 'grade settings',
   catalog: 'whether people can enroll themselves',
+  joining: 'how people join',
   enabled: 'whether it asks for feedback',
   withNames: 'whether answers show names',
   questions: 'feedback questions',

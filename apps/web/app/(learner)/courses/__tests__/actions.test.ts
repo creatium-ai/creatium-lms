@@ -2,13 +2,16 @@ import { revalidatePath } from 'next/cache';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { COURSE_ID, myCourse } from '../../../../test/learning';
 import type { FailureCode } from '../../../_api/call';
-import { enrollInCourse } from '../../../_api/course-catalog';
+import { enrollInCourse, takeBackRequest } from '../../../_api/course-catalog';
 import { readMyCourse } from '../../../_api/learning';
 import type { EnrollAnswer } from '../../_courses/offers';
 import { enroll } from '../(list)/actions';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
-vi.mock('../../../_api/course-catalog', () => ({ enrollInCourse: vi.fn() }));
+vi.mock('../../../_api/course-catalog', () => ({
+  enrollInCourse: vi.fn(),
+  takeBackRequest: vi.fn(),
+}));
 vi.mock('../../../_api/learning', () => ({ readMyCourse: vi.fn() }));
 
 const refuse = (code: FailureCode, status: number) =>
@@ -34,6 +37,20 @@ it('enrolls a new learner without another read', async () => {
   expect(readMyCourse).not.toHaveBeenCalled();
   // A new page would move the course to another place in the list.
   expect(revalidatePath).not.toHaveBeenCalled();
+});
+
+it.each(['requested', 'waitlisted'] as const)('says that they are %s', async (status) => {
+  vi.mocked(enrollInCourse).mockResolvedValue({ ok: true, data: { status } });
+  expect(await enroll(COURSE_ID)).toBe(status);
+});
+
+it('takes a request back and says what they can do now', async () => {
+  const back = vi.mocked(takeBackRequest);
+  back.mockResolvedValueOnce({ ok: true, data: { status: 'taken_back', join: 'waitlist' } });
+  expect(await enroll(COURSE_ID, true)).toBe('waitlist');
+  back.mockResolvedValueOnce({ ok: true, data: { status: 'taken_back' } });
+  expect(await enroll(COURSE_ID, true)).toBe('open');
+  expect(enrollInCourse).not.toHaveBeenCalled();
 });
 
 it('asks nothing about a bad id', async () => {

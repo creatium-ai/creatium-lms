@@ -1,16 +1,17 @@
-import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { CatalogEdit, PageQuery, type Course, type CourseCatalog } from '@open-lms/contracts';
 import { courseNow } from './admin-courses.ts';
 import { failure, type Answer } from './answers.ts';
 import { keyOf } from './brand.ts';
+import { answerJoining, enter, isJoiningPath, leave, wayOf } from './course-joining.ts';
 import { accessOf } from './learning.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 import { sessionFor, stoppedSession, type Session } from './sessions.ts';
 
 const settings = /^\/courses\/([^/]+)\/catalog$/;
 const mine = /^\/me\/catalog(?:\/([^/]+))?$/;
-export const isCatalogPath = (path: string) => settings.test(path) || mine.test(path);
+export const isCatalogPath = (path: string) =>
+  settings.test(path) || mine.test(path) || isJoiningPath(path);
 const ok = (body: unknown): Answer => ({ status: 200, body });
 const missing = () => failure('not_found');
 
@@ -46,7 +47,7 @@ async function setting(req: IncomingMessage, token: string, id: string): Promise
   return ok({ enabled: listings.has(id) });
 }
 
-function list(session: Session, offers: Course[], url: URL): Answer {
+function list(token: string, session: Session, offers: Course[], url: URL): Answer {
   const query = PageQuery.safeParse(Object.fromEntries(url.searchParams));
   if (!query.success) {
     return failure('validation_failed');
@@ -57,6 +58,7 @@ function list(session: Session, offers: Course[], url: URL): Answer {
     .filter(({ id }) => !session.enrolments.some((row) => row.course.id === id))
     .sort((one, other) => one.title.localeCompare(other.title));
   const items = open.slice(Number(cursor), end).map(({ id, title, category, coverPhoto }) => ({
+    join: wayOf(token, id),
     id,
     title,
     category,
@@ -68,7 +70,7 @@ function list(session: Session, offers: Course[], url: URL): Answer {
   return ok({ items, nextCursor } satisfies CourseCatalog);
 }
 
-function join(session: Session, course?: Course): Answer {
+function join(token: string, session: Session, course?: Course): Answer {
   if (!course) {
     return missing();
   }
@@ -76,17 +78,7 @@ function join(session: Session, course?: Course): Answer {
   if (prior) {
     return prior.removed || accessOf(prior).ended ? missing() : ok({ status: 'already_enrolled' });
   }
-  const { id, title, description, published, content } = course;
-  session.enrolments.unshift({
-    enrolmentId: randomUUID(),
-    enrolledAt: new Date().toISOString(),
-    course: { id, title, description, published, content },
-    removed: false,
-    completedAt: null,
-    dueAt: null,
-    attempt: null,
-  });
-  return ok({ status: 'joined' });
+  return enter(token, course);
 }
 
 function offersFor(token: string) {
@@ -101,7 +93,13 @@ export function catalogMenu(token: string) {
   return offersFor(token).length ? { hasCatalog: true as const } : {};
 }
 
-function learner(token: string, url: URL, id?: string): Answer {
+interface Asked {
+  method?: string;
+  url: URL;
+  id?: string;
+}
+
+function learner(token: string, { method, url, id }: Asked): Answer {
   const stopped = stoppedSession(token);
   if (stopped) {
     return personaFailure(stopped);
@@ -111,12 +109,14 @@ function learner(token: string, url: URL, id?: string): Answer {
     return missing();
   }
   const offers = offersFor(token);
-  return id
-    ? join(
-        session,
-        offers.find((course) => course.id === id),
-      )
-    : list(session, offers, url);
+  if (!id) {
+    return list(token, session, offers, url);
+  }
+  const course = offers.find((one) => one.id === id);
+  if (method === 'DELETE') {
+    return course ? leave(token, id) : missing();
+  }
+  return join(token, session, course);
 }
 
 export async function answerCatalog(req: IncomingMessage, res: ServerResponse, url: URL) {
@@ -124,11 +124,17 @@ export async function answerCatalog(req: IncomingMessage, res: ServerResponse, u
   if (!('token' in who)) {
     return send(res, personaFailure(who));
   }
+  const { token } = who;
+  if (isJoiningPath(url.pathname)) {
+    const isOffered = (course: string) => catalogOf(token).has(course);
+    return send(res, await answerJoining(req, token, url.pathname, isOffered));
+  }
   const id = settings.exec(url.pathname)?.[1];
   if (id) {
-    return send(res, await setting(req, who.token, id));
+    return send(res, await setting(req, token, id));
   }
   const course = mine.exec(url.pathname)?.[1];
-  const valid = req.method === (course ? 'PUT' : 'GET');
-  send(res, valid ? learner(who.token, url, course) : missing());
+  const { method } = req;
+  const valid = (course ? ['PUT', 'DELETE'] : ['GET']).includes(method ?? '');
+  send(res, valid ? learner(token, { method, url, id: course }) : missing());
 }

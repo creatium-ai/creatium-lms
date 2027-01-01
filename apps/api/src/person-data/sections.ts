@@ -59,6 +59,10 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['removed_at', 'Removed'],
     ],
   },
+  course_requests: {
+    title: 'Courses asked for',
+    columns: [COURSE, ['created_at', 'Asked'], ['waiting_since', 'On the waitlist since']],
+  },
   certificates: {
     title: 'Certificates',
     columns: [

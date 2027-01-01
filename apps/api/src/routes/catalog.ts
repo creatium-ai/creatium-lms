@@ -4,6 +4,7 @@ import {
   CourseParams,
   CourseCatalog,
   CatalogJoined,
+  CatalogTakenBack,
   PageQuery,
 } from '@open-lms/contracts';
 import {
@@ -12,6 +13,7 @@ import {
   saveCatalogSetting,
   myCatalog,
   joinListedCourse,
+  takeBackRequest,
 } from '@open-lms/db';
 import { decodeCursor, encodeCursor } from '../cursor.js';
 import type { Api } from '../http/route.js';
@@ -66,9 +68,7 @@ function change(api: Api, db: () => Database) {
   });
 }
 
-export function registerCatalogRoutes(api: Api, db: () => Database) {
-  policies(api, db);
-  change(api, db);
+function offers(api: Api, db: () => Database) {
   api.route({
     method: 'get',
     path: '/me/catalog',
@@ -81,6 +81,9 @@ export function registerCatalogRoutes(api: Api, db: () => Database) {
       return { items: page.items, nextCursor: encodeCursor(page.next) };
     },
   });
+}
+
+function join(api: Api, db: () => Database) {
   api.route({
     method: 'put',
     path: '/me/catalog/:courseId',
@@ -100,4 +103,36 @@ export function registerCatalogRoutes(api: Api, db: () => Database) {
       return { status };
     },
   });
+}
+
+function takeBack(api: Api, db: () => Database) {
+  api.route({
+    method: 'delete',
+    path: '/me/catalog/:courseId',
+    access: 'signed-in',
+    params: CourseParams,
+    response: CatalogTakenBack,
+    errors: ['not_found'],
+    handler: async ({ principal, params, requestId }) => {
+      const learner = { organisationId: principal.organisationId, id: principal.id, requestId };
+      const left = await takeBackRequest(db(), learner, params.courseId);
+      if (!left || (!left.isIn && !left.way)) {
+        throw noSuchCourse();
+      }
+      const { isIn, way } = left;
+      if (isIn) {
+        return { status: 'already_enrolled' as const };
+      }
+      const status = 'taken_back' as const;
+      return way && way !== 'join' ? { status, join: way } : { status };
+    },
+  });
+}
+
+export function registerCatalogRoutes(api: Api, db: () => Database) {
+  policies(api, db);
+  change(api, db);
+  offers(api, db);
+  join(api, db);
+  takeBack(api, db);
 }

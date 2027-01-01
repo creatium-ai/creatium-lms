@@ -45,6 +45,12 @@ describe('catalog setting', () => {
     await show(false);
     expect(screen.getByText(/only people who have never been enrolled/i)).toBeTruthy();
   });
+  it('says what ends before it is turned off', async () => {
+    await show(true);
+    expect(screen.queryByText(/taken off the list/)).toBeNull();
+    fireEvent.click(toggle());
+    expect(screen.getByText(/asked to join or waits for a place is taken off/)).toBeTruthy();
+  });
   it('groups the switch under the Enrollment heading on Details', async () => {
     await show(false);
     const card = within(screen.getByRole('group', { name: 'Enrollment' }));

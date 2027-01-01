@@ -1,7 +1,7 @@
 'use client';
 
 import { AlertIcon, EmptyState, PageHeader, SectionCard } from '@open-lms/maker-ui';
-import { useState, type JSX } from 'react';
+import { useState, type JSX, type ReactNode } from 'react';
 import type { Course } from '../../../../_api/course-shape';
 import { ActionLink, Card, PageStack } from '../../../_ui/parts';
 import { AssignedSection } from '../_assigned/AssignedSection';
@@ -82,6 +82,8 @@ export interface CourseScreenProps extends Pick<DetailsPanelProps, 'catalog' | '
   assigned?: AssignedView | null;
   /** Null for someone who may not see who is enrolled. */
   learners: LearnersView | null;
+  /** Who asked for the course or waits for a place, above the learners. */
+  requests?: ReactNode;
   /** How many learners it has. Null or left out when that is not known. */
   counts?: LearnerCounts | null;
   /** The same number for a published course, which the page does not wait for. */
@@ -210,6 +212,7 @@ function OneCourse(props: OneCourseProps): JSX.Element {
           />
         }
         people={<People {...props} />}
+        requests={props.requests}
         details={<Details {...props} {...shared} />}
       />
     </S.CoursePage>
