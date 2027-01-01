@@ -15,14 +15,16 @@ import { loadFeedback } from '../_feedback/load';
 import { loadGradesCard } from '../_grades/load';
 import { ComingPicture } from '../_cover/ComingPicture';
 import { isPictureComing } from '../_cover/load-making';
+import { hasAssignment, loadHandIns } from '../_hand-ins/load';
 import { amongOf, statusOf } from '../_learners/learner-filter';
 import { FullCourse } from '../_joining/FullCourse';
 import { loadJoining } from '../_joining/load';
 import { loadLearners } from '../_learners/load';
 import type { AddressParams } from '../_list/list-state';
 import { loadMayRead } from '../_mayread/load';
-import { loadModules } from '../_modules/load';
+import { loadModules, type ModulesView } from '../_modules/load';
 import { loadRemoved } from '../_removed/load';
+import { loadSkillsCard } from '../_skills/load';
 import { loadOtherTools } from '../_tool/load';
 
 interface PageProps {
@@ -32,7 +34,7 @@ interface PageProps {
 
 export const generateMetadata = adminTitle('courses', { name: courseName });
 
-const MARKS = ['added', 'changed', 'copied', 'enrol'] as const;
+const MARKS = ['added', 'changed', 'copied', 'again', 'offered', 'enrol'] as const;
 
 function markOf(query: AddressParams | undefined): Mark {
   return MARKS.find((mark) => query?.[mark] === '1') ?? null;
@@ -75,17 +77,27 @@ async function loadNumbers(course: Course, abilities: Abilities) {
 
 /** What the page shows besides the course itself and its lessons. */
 async function loadParts(course: Course, abilities: Abilities, query: AddressParams, lms: string) {
-  const [people, address, tools, assistants, feedback, certificates, grades, announcements] =
-    await Promise.all([
-      loadPeople(course, abilities, query),
-      openAddress(),
-      loadOtherTools(course),
-      loadAssistants(course),
-      loadFeedback(course.id),
-      abilities.manageCourses ? loadCertificateCard(course, lms) : null,
-      abilities.manageCourses ? loadGradesCard(course.id) : null,
-      abilities.manageCourses ? loadAnnouncementsCard(course, abilities.sendAnnouncements) : null,
-    ]);
+  const [
+    people,
+    address,
+    tools,
+    assistants,
+    feedback,
+    certificates,
+    grades,
+    announcements,
+    skills,
+  ] = await Promise.all([
+    loadPeople(course, abilities, query),
+    openAddress(),
+    loadOtherTools(course),
+    loadAssistants(course),
+    loadFeedback(course.id),
+    abilities.manageCourses ? loadCertificateCard(course, lms) : null,
+    abilities.manageCourses ? loadGradesCard(course.id) : null,
+    abilities.manageCourses ? loadAnnouncementsCard(course, abilities.sendAnnouncements) : null,
+    abilities.manageCourses ? loadSkillsCard(course.id) : null,
+  ]);
   const [assigned, catalog, joining, learners] = people;
   const cards = (
     <>
@@ -93,9 +105,14 @@ async function loadParts(course: Course, abilities: Abilities, query: AddressPar
       {joining?.card}
     </>
   );
-  const own = { assigned, catalog: cards, joining, learners, certificates, grades, announcements };
+  const about = { certificates, grades, announcements, skills };
+  const own = { assigned, catalog: cards, joining, learners, ...about };
   return { ...own, address, tools, assistants, feedback };
 }
+
+/** What learners handed in, for whoever may read how they are doing. */
+const loadWork = async (courseId: string, content: ModulesView, { readProgress }: Abilities) =>
+  readProgress && hasAssignment(content) ? loadHandIns(courseId) : undefined;
 
 /** The course in the address, and what else the address asks for. */
 async function askedFor(props: PageProps | undefined) {
@@ -121,6 +138,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
       loadMayRead(course, me.permissions),
       isPictureComing(course),
     ]);
+  const handIns = await loadWork(course.id, content, abilities);
   return (
     <FullCourse full={joining?.full ?? false}>
       <CourseScreen
@@ -133,6 +151,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
         content={content}
         removed={removed}
         {...numbers}
+        handIns={handIns}
         atLearners={asksLearners(query)}
         mayRead={mayRead}
       />

@@ -8,12 +8,12 @@ import type { DirectState } from './useDirectLessons';
 import { TILE } from './add-copy';
 import * as S from './direct-styles';
 import { WithPreview } from './add-styles';
-import { TO_PRACTICE, type LinkedKind } from './choices';
+import { PRACTICE_LINKS, type LinkedKind } from './choices';
 import type { Entry } from './direct-lessons';
 import { LessonPreview } from './LessonPreview';
 import { AddIcon } from './icons';
 
-const options = (['link', 'video', ...TO_PRACTICE] as const).map((value) => ({
+const options = (['link', 'video', ...PRACTICE_LINKS] as const).map((value) => ({
   value,
   label: TILE[value].name,
 }));

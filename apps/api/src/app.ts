@@ -1,6 +1,6 @@
 import express, { type Express } from 'express';
 import helmet from 'helmet';
-import { type Database } from '@open-lms/db';
+import { judgeGradesWith, type Database } from '@open-lms/db';
 import { httpLogger } from '@open-lms/logger';
 import { checkCompany, checkNoMoveFinishing, signInNotWired } from './auth/authenticate.js';
 import { databaseOf } from './database-of.js';
@@ -10,6 +10,7 @@ import { createApi, type Api } from './http/route.js';
 import { ltiContext, ltiFromEnv, type LtiContext } from './lti/context.js';
 import { mountLti } from './lti/endpoint.js';
 import { notWorking } from './not-working.js';
+import { passesCourse } from './progress/course-grades.js';
 import { registerConnection } from './mcp/discovery.js';
 import { mountAssistants } from './mcp/mount.js';
 import { NO_AI_PROVIDERS } from './modules/ai-provider/settings.js';
@@ -23,6 +24,8 @@ import { registerPageDraft } from './routes/page-draft.js';
 import { startMail } from './mail/start.js';
 import { registerJobRoutes } from './routes/jobs.js';
 import { registerMailRoutes } from './routes/mail.js';
+import { registerCloudFileRoutes } from './routes/cloud-files.js';
+import { registerMyCloudFileRoutes } from './routes/my-cloud-files.js';
 import { registerCompanyPolicyRoutes } from './routes/company-policies.js';
 import { registerMyCompanyPolicyRoutes } from './routes/my-company-policies.js';
 import { registerNotificationRoutes } from './routes/notifications.js';
@@ -133,10 +136,13 @@ function registerConnectors(api: Api, options: AppOptions): void {
     const db = databaseOf(options);
     registerConnectorAppRoutes(api, db, connectors);
     registerMyConnectorRoutes(api, db, connectors);
+    registerCloudFileRoutes(api, db, connectors, options);
+    registerMyCloudFileRoutes(api, db, connectors);
   }
 }
 
 export function createApp(given: AppOptions = {}): Express {
+  judgeGradesWith(passesCourse);
   const options = withMail(given);
   const app = express();
   app.use(assignRequestId);

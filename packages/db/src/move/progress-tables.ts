@@ -15,15 +15,32 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
     ),
   },
   {
+    table: schema.lessonMarks,
+    moves: columns(
+      'id organisation_id enrolment_id item_id reason marked_by marked_at set_aside_at',
+    ),
+  },
+  {
     table: schema.courseCertificates,
     moves: columns(
       `id organisation_id enrolment_id completed_at completed_on expires_on company course recipient
        issued_at withdrawn_at shared`,
     ),
   },
+  // As they are: without names, the new LMS shows no more of them than this one.
+  {
+    table: schema.pollAnswers,
+    moves: columns('attempt_id organisation_id option_ids counted_option_ids'),
+  },
   {
     table: schema.courseRenewals,
     moves: columns('id organisation_id enrolment_id certificate_id started_at finished_at'),
+  },
+  {
+    table: schema.learnerNotes,
+    moves: columns(
+      `id organisation_id user_id course_id item_id text at_seconds version created_at updated_at`,
+    ),
   },
   { table: schema.surveyAsked, moves: columns('enrolment_id organisation_id outcome') },
   {
@@ -33,6 +50,30 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
   {
     table: schema.launchResults,
     moves: columns('launch_id organisation_id attempt_id score recorded_at'),
+  },
+  {
+    table: schema.handIns,
+    moves: columns(
+      `id organisation_id attempt_id number format body handed_in_at decision comment score
+       reviewed_at reviewed_by peers_done_at peer_score`,
+    ),
+    atATime: LARGE,
+  },
+  {
+    table: schema.gradeCorrections,
+    moves: columns('id organisation_id attempt_id number score reason corrected_at corrected_by'),
+  },
+  {
+    table: schema.handInFiles,
+    moves: columns('id organisation_id attempt_id hand_in_id name content_type bytes created_at'),
+    atATime: 2,
+  },
+  {
+    table: schema.peerReviews,
+    moves: columns(
+      `id organisation_id hand_in_id reviewer_attempt_id given_at answers sent_at taken_away_at
+       taken_away_by`,
+    ),
   },
   {
     table: schema.scormAttempts,

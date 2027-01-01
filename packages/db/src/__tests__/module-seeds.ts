@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { asc, eq, sql } from 'drizzle-orm';
 import { timeText } from '../courses/raw.js';
 import * as schema from '../schema.js';
@@ -47,6 +48,57 @@ export const SCORM_ITEM = {
   completionRule: 'content_reports',
 } satisfies ItemValues;
 
+export const ASSIGNMENT_ITEM = {
+  kind: 'assignment',
+  title: 'Plan a talk',
+  contentUrl: null,
+  completionRule: 'on_result',
+  instructions: 'Plan a talk of ten minutes.',
+  handInWays: 'text,link',
+} satisfies ItemValues;
+
+/** The bytes of a small PDF. */
+export const HANDED_IN_PDF = Buffer.from('%PDF-1.7\nMy talk\n%%EOF\n');
+
+/** An attempt at an assignment: one version with its file that waits, and a score by hand. */
+export async function seedHandIn(
+  db: Database,
+  {
+    organisationId,
+    enrolmentId,
+    itemId,
+  }: Record<'organisationId' | 'enrolmentId' | 'itemId', string>,
+): Promise<{ attemptId: string; handInId: string }> {
+  const [attempt] = await db
+    .insert(schema.attempts)
+    // The first number is for the course itself.
+    .values({ organisationId, enrolmentId, itemId, number: 2 })
+    .returning();
+  const [version] = await db
+    .insert(schema.handIns)
+    .values({
+      id: randomUUID(),
+      organisationId,
+      attemptId: attempt.id,
+      number: 1,
+      format: 'text',
+      body: 'My talk starts with a question.',
+    })
+    .returning();
+  await db
+    .insert(schema.gradeCorrections)
+    .values({ organisationId, attemptId: attempt.id, number: 1, score: 80, reason: 'Said aloud' });
+  const place = { organisationId, attemptId: attempt.id, handInId: version.id };
+  await db.insert(schema.handInFiles).values({
+    ...place,
+    id: randomUUID(),
+    name: 'My talk.pdf',
+    contentType: 'application/pdf',
+    bytes: HANDED_IN_PDF,
+  });
+  return { attemptId: attempt.id, handInId: version.id };
+}
+
 /** A lesson that opens an outside tool of the organisation. */
 export const toolItem = (ltiToolId: string) =>
   ({
@@ -66,14 +118,15 @@ export interface SeededModule {
 /** A module at the given place of a course. The course is marked as made of modules. */
 export async function seedModule(
   db: Database,
-  course: { organisationId: string; courseId: string },
+  { organisationId, courseId }: { organisationId: string; courseId: string },
   position = 0,
   title = `Module ${position + 1}`,
 ): Promise<SeededModule> {
-  await db.update(courses).set({ hasModules: true }).where(eq(courses.id, course.courseId));
+  await db.update(courses).set({ hasModules: true }).where(eq(courses.id, courseId));
   const [row] = await db
     .insert(courseModules)
-    .values({ ...course, position, title })
+    // Only these two: a module of the same course may be given, and has an id of its own.
+    .values({ organisationId, courseId, position, title })
     .returning();
   return { id: row.id, organisationId: row.organisationId, courseId: row.courseId };
 }

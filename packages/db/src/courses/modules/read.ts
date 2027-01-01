@@ -1,4 +1,4 @@
-import { and, asc, eq, exists, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import { courseSkillIds } from '../../assessment-skills.js';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
@@ -11,15 +11,17 @@ import { videoFiles } from '../../videos/files.js';
 import { type VideoRow } from '../../videos/uploads.js';
 import { NO_OPENING, type Opening } from '../items/opening.js';
 import { notDeleted } from '../not-deleted.js';
-import { isAt } from '../played.js';
 import { isCourseStarted } from '../started.js';
+import { isAnswered, isStarted } from './used.js';
 import { canBeFirstItem, type StoredItem } from './values.js';
 
-const { attempts, courseItems, courseModules, courses } = schema;
+const { courseItems, courseModules, courses } = schema;
 
 export interface ReadItem extends StoredItem {
   /** Someone has opened it. */
   started: boolean;
+  /** People answered this poll, or got work of others to review for this assignment. Left out for the one item of a course that was never divided. */
+  answered?: boolean;
 }
 
 /** An item as it is read: the only one of a course that was never divided can be of any kind. */
@@ -78,9 +80,12 @@ const itemsOf = (tx: Transaction, courseId: string) =>
         pageId: courseItems.pageId,
         fileId: courseItems.fileId,
         videoId: courseItems.videoId,
-        started: exists(
-          tx.select({ id: attempts.id }).from(attempts).where(isAt(courseItems.id)),
-        ).mapWith(Boolean),
+        instructions: courseItems.instructions,
+        handInWays: courseItems.handInWays,
+        peerReview: courseItems.peerReview,
+        poll: courseItems.poll,
+        answered: isAnswered(tx),
+        started: isStarted(tx),
       },
     })
     .from(courseItems)
@@ -107,6 +112,15 @@ async function dividedInto(tx: Transaction, courseId: string): Promise<ReadModul
   }));
 }
 
+const ONLY_AN_ITEM_HAS = {
+  pageId: null,
+  fileId: null,
+  instructions: null,
+  handInWays: null,
+  peerReview: null,
+  poll: null,
+};
+
 /** A course that was never divided, as one module with one item. Both have the course's id. */
 function asOneModule(course: CourseRow, started: boolean): ReadModule[] {
   const { id, title, kind, completionRule } = course;
@@ -118,7 +132,7 @@ function asOneModule(course: CourseRow, started: boolean): ReadModule[] {
   // What only a whole course has yet.
   const own = { ltiToolId, videoId, ...(course.ltiParams && { ltiParams: course.ltiParams }) };
   const content = { ...own, kind, contentUrl, completionRule, completionPercent, durationSeconds };
-  const shown = { ...content, launchTargetId, ...linkColumns({}), pageId: null, fileId: null };
+  const shown = { ...content, launchTargetId, ...linkColumns({}), ...ONLY_AN_ITEM_HAS };
   const marks = { optional: false, hidden: false, ...NO_OPENING };
   const item = { id, title, description: null, ...marks, ...shown, started };
   return [{ id, title: null, items: [item] }];

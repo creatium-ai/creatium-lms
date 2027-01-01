@@ -23,6 +23,23 @@ describe('gradebook CSV column names', () => {
     expect(header(['Name', 'Course grade'], false)).toBe('"Name","Name (2)","Course grade"');
   });
 
+  it('gives a lesson called like a category or the level a name of its own', () => {
+    const categories = ['Level', '=Tests'].map((name, i) => ({ id: `c${i}`, name, weight: 1 }));
+    const lessons = ['Level', '=Tests', 'Course grade'].map((title, i) => ({
+      id: String(i),
+      title,
+      weight: 1,
+    }));
+    const levels = [{ name: 'Started', from: 0 }];
+    const file = { enabled: true, lessons, people: [], categories, levels };
+    expect(gradebookCsv(file).trim()).toBe(
+      `"Name","Level (3)","'=Tests (2)","Course grade (2)","Level (2)","'=Tests","Course grade","Level"`,
+    );
+    expect(gradebookCsv({ ...file, enabled: false }).trim()).toBe(
+      `"Name","Level","'=Tests","Course grade"`,
+    );
+  });
+
   it('compares the labels a spreadsheet receives after formula escaping', () => {
     expect(header(['=Quiz', "'=Quiz", '=Quiz (2)'])).toBe(
       `"Name","'=Quiz","'=Quiz (3)","'=Quiz (2)","Course grade"`,

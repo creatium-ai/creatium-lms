@@ -2,7 +2,13 @@ import 'server-only';
 import type { ApiResult } from '../_api/call';
 import { ANSWER_HEADERS, isSameOrigin, logCrash, refuse, sendOn } from './learner-route';
 
-const KEPT = ['content-type', 'content-disposition', 'content-length'] as const;
+/** A file that is shown, and not saved, comes with the API's word on what it may do. */
+const KEPT = [
+  'content-type',
+  'content-disposition',
+  'content-length',
+  'content-security-policy',
+] as const;
 
 /** The bytes as they come. A browser that stops the download ends the call to the API too. */
 function passedOn({ body, headers }: Response): Response {

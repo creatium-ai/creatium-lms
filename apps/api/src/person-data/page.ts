@@ -97,17 +97,21 @@ const ALSO_NOT_GIVEN = [
   'Names and email addresses of other people. Where somebody else did something, it says "an admin".',
   'What this person changed on courses, settings and other people.',
   'Comments that outside tools sent with a score, because they can name others.',
-  'The reason somebody gave when they marked a course as completed for this person.',
+  'The reason somebody gave when they marked a course or a lesson as completed, or corrected a score, for this person.',
   'Files a lesson saved that may name other people and cannot be read as text.',
   'The content of the courses.',
   "An AI coach's notes about the person.",
 ];
 
-export const pageEnd = (): string => `<h2>What is not in this file</h2>
+/** For an admin's file. Who wrote them gets them in their own. */
+const NO_NOTES =
+  'The private notes this person wrote for themselves in lessons. Only they can download those.';
+
+export const pageEnd = (hasOwnWords: boolean): string => `<h2>What is not in this file</h2>
 <ul>
-${[...Object.values(NOT_GIVEN), ...ALSO_NOT_GIVEN].map((one) => `<li>${escaped(one)}</li>`).join('\n')}
+${[...Object.values(NOT_GIVEN), ...ALSO_NOT_GIVEN, ...(hasOwnWords ? [] : [NO_NOTES])].map((one) => `<li>${escaped(one)}</li>`).join('\n')}
 </ul>
-<p>Text that this person typed in a lesson is given as it was saved, but without the email addresses of others.</p>
+<p>Text that this person typed in a lesson is given as it was saved, but without the email addresses of others. Files that they handed in for an assignment are given as they sent them.</p>
 </body>
 </html>
 `;

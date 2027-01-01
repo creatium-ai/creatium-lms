@@ -1,20 +1,20 @@
 'use client';
 
-import { AlertIcon, EmptyState, PageHeader, SectionCard } from '@open-lms/maker-ui';
+import { PageHeader, SectionCard } from '@open-lms/maker-ui';
 import { useState, type JSX, type ReactNode } from 'react';
 import type { Course } from '../../../../_api/course-shape';
-import { ActionLink, Card, PageStack } from '../../../_ui/parts';
+import { PageStack } from '../../../_ui/parts';
 import { AssignedSection } from '../_assigned/AssignedSection';
 import type { AssignedView } from '../_assigned/load';
-import { MISSING_COPY } from '../_copy/courses';
 import { DELETE_COPY } from '../_copy/delete';
 import { FeedbackSection } from '../_feedback/FeedbackSection';
 import type { FeedbackView } from '../_feedback/load';
+import { HandInsSection } from '../_hand-ins/HandInsSection';
+import type { HandInsView } from '../_hand-ins/load';
 import { LEARNERS_COPY } from '../_learners/learners-copy';
 import { LearnersSection } from '../_learners/LearnersSection';
 import type { LearnersView } from '../_learners/load';
 import { CoursesProblem } from '../_list/CoursesProblem';
-import { COURSES_PATH } from '../_list/list-state';
 import type { MayReadView } from '../_mayread/load';
 import { MayReadSection } from '../_mayread/MayReadSection';
 import type { ModulesView } from '../_modules/load';
@@ -28,6 +28,7 @@ import { CoursePanel } from './CoursePanel';
 import { CourseTabs, type CourseTab } from './CourseTabs';
 import { DetailsPanel, type DetailsPanelProps } from './DetailsPanel';
 import type { CourseView } from './load';
+import { MissingCourse } from './MissingCourse';
 import { coursePath, stateOf, type LearnerCounts } from './model';
 import { contentsOf, knownOf, WHOLE } from './SavedOutline';
 import * as S from './styles';
@@ -37,30 +38,12 @@ import { useMarkOnce } from './useMarkOnce';
 import { usePublish } from './usePublish';
 
 export type { Mark };
+export { MissingCourse } from './MissingCourse';
 
-/** Said by the page for a course that is not there, whoever asks. */
-export function MissingCourse({
-  back = COURSES_PATH,
-  title = MISSING_COPY.title,
-}: {
-  back?: string;
-  title?: string;
-}): JSX.Element {
-  return (
-    <PageStack>
-      <PageHeader title={title} />
-      <Card>
-        <EmptyState
-          icon={<AlertIcon />}
-          title={MISSING_COPY.body}
-          action={<ActionLink href={back}>{MISSING_COPY.back}</ActionLink>}
-        />
-      </Card>
-    </PageStack>
-  );
-}
-
-export interface CourseScreenProps extends Pick<DetailsPanelProps, 'catalog' | 'announcements'> {
+export interface CourseScreenProps extends Pick<
+  DetailsPanelProps,
+  'catalog' | 'announcements' | 'skills'
+> {
   view: CourseView;
   /** What the course is made of. Left out where there is no course to show. */
   content?: ModulesView;
@@ -82,6 +65,8 @@ export interface CourseScreenProps extends Pick<DetailsPanelProps, 'catalog' | '
   counts?: LearnerCounts | null;
   /** The same number for a published course, which the page does not wait for. */
   learnerCount?: Promise<number | undefined>;
+  /** What was handed in. Left out where the course has no assignment, or not for this person. */
+  handIns?: HandInsView;
   /** The address asks for a later page of the learners or a filter, whether or not it could be read. */
   atLearners?: boolean;
   abilities: Abilities;
@@ -102,7 +87,7 @@ type OneCourseProps = CourseScreenProps & {
 };
 
 /** Who is enrolled, or who can say so. Enrolling is up on the picture once the course is published. */
-function People({ course, learners, abilities, mark }: OneCourseProps): JSX.Element {
+function People({ course, learners, handIns, abilities, mark }: OneCourseProps): JSX.Element {
   return learners === null || learners.kind === 'missing' ? (
     <SectionCard title={LEARNERS_COPY.title}>
       <S.Standing>{LEARNERS_COPY.hidden}</S.Standing>
@@ -114,7 +99,10 @@ function People({ course, learners, abilities, mark }: OneCourseProps): JSX.Elem
       base={coursePath(course.id)}
       abilities={course.published ? { ...abilities, enrol: false } : abilities}
       enrolNow={mark === 'enrol'}
-    />
+      withGroups
+    >
+      {handIns === undefined ? null : <HandInsSection courseId={course.id} view={handIns} />}
+    </LearnersSection>
   );
 }
 
@@ -150,6 +138,7 @@ function Details(props: OneCourseProps & Pick<DetailsPanelProps, 'state' | 'cont
       certificates={abilities.manageCourses ? props.certificates : null}
       grades={abilities.manageCourses ? props.grades : null}
       catalog={props.catalog}
+      skills={props.skills}
       mayRead={<MayReadSection courseId={course.id} view={props.mayRead} />}
       assigned={
         isKnown ? (

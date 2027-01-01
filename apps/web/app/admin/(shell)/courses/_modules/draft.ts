@@ -1,8 +1,9 @@
-import type { ItemContentInput, ItemPackage, SavedItem, SavedModule } from '@open-lms/contracts';
+import type { ItemPackage, SavedItem, SavedModule } from '@open-lms/contracts';
 import type { CourseModules, ShownContent } from '../../../../_api/course-shape';
 import { marksOf, sameMarks } from './marks';
 import type { DraftOpening } from './opening';
 import { moduleName, NO_NAME, ownName } from '../../../../_api/module-name';
+import { sentContent } from './sent-content';
 
 /** An item while the course is being put together. */
 export interface DraftItem {
@@ -18,6 +19,8 @@ export interface DraftItem {
   content: ShownContent;
   /** Someone has opened it, so its type stays as it is. */
   started: boolean;
+  /** People answered this poll, so its answers and the choice about names stay. */
+  answered?: true;
   /** Set while it is new and as it was picked from the library: a save has it copied from there. */
   libraryItemId?: string;
   /** The package it plays as it is stored. Left out when that is not known. */
@@ -208,31 +211,6 @@ export function changedTo(was: DraftItem, now: Typed): DraftItem {
 /** What was typed about an item: a new one with this key, or what an item becomes. */
 export const itemOf = (was: DraftItem | null, typed: Typed, key: string): DraftItem =>
   was ? changedTo(was, typed) : { key, id: null, started: false, ...typed };
-
-/** What an item opens as it is sent. An upload changes by another one: only its page is sent. */
-function sentContent(content: ShownContent): ItemContentInput | undefined {
-  if (content.kind === 'link' || content.kind === 'page') {
-    return content;
-  }
-  if (content.kind === 'file') {
-    return { kind: 'file', fileId: content.file.fileId };
-  }
-  if (content.kind === 'scorm' && content.pageId) {
-    return { kind: content.kind, pageId: content.pageId };
-  }
-  if (content.kind === 'lti') {
-    const { url, ...tool } = content;
-    return url === '' ? tool : content;
-  }
-  if (content.kind !== 'video') {
-    return undefined;
-  }
-  const { file: _file, url, ...video } = content;
-  // Without an address the file stays, and its length was read from it.
-  return url === null
-    ? { kind: 'video', completionPercent: content.completionPercent, durationSeconds: null }
-    : { ...video, url };
-}
 
 /** An item as it is sent. What it opens is left out when it did not change, or was uploaded. */
 function savedItem(item: DraftItem, was: DraftItem | undefined): SavedItem {

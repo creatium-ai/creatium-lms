@@ -14,10 +14,13 @@ export interface ReadOptions {
   attempts?: number;
   /** A search too long for an address. It is sent as a body, to a provider's search only. */
   search?: object;
+  /** The caller can go on without it: a 404 then gives undefined. */
+  mayBeGone?: boolean;
 }
 
 type Answer = { json: unknown } | { failure: ConnectorFailure; retryAfterMs?: number };
 
+const NOT_THERE = 404;
 const FAILURES = new Map<number, ConnectorFailure>([
   [401, 'key_refused'],
   [403, 'missing_access'],
@@ -43,7 +46,8 @@ function waitOf(res: Response): number | undefined {
   return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : undefined;
 }
 
-async function askOnce(url: URL, { key, search, ...options }: ReadOptions): Promise<Answer> {
+async function askOnce(url: URL, asked: ReadOptions): Promise<Answer> {
+  const { key, search, mayBeGone, ...options } = asked;
   const signal = AbortSignal.any([options.signal, AbortSignal.timeout(REQUEST_MS)]);
   try {
     const res = await fetch(url, {
@@ -59,6 +63,10 @@ async function askOnce(url: URL, { key, search, ...options }: ReadOptions): Prom
     });
     if (res.ok) {
       return { json: await bodyOf(res, signal) };
+    }
+    if (mayBeGone && res.status === NOT_THERE) {
+      await res.body?.cancel();
+      return { json: undefined };
     }
     return { failure: await failureOf(res, signal), retryAfterMs: waitOf(res) };
   } catch {

@@ -13,6 +13,9 @@ vi.mock(
   async () => (await import('../../../../test/next-navigation')).navigationMock,
 );
 vi.mock('../../_client/learner-api', () => ({ fetchCourses: vi.fn() }));
+vi.mock('../../_client/found-elsewhere', () => ({
+  findElsewhere: async () => ({ ok: true, data: { notifications: [], policies: [] } }),
+}));
 vi.mock('../../_client/lesson-search', () => ({
   findLessons: async () => ({ ok: true, data: { items: [], nextCursor: null } }),
 }));

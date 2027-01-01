@@ -7,7 +7,7 @@ import { captureLogs } from '@open-lms/logger/testing';
 import { PERSON, signedInAs } from '../../__tests__/test-app.js';
 import { openWorld, type World } from '../../__tests__/world.js';
 import { createApp } from '../../app.js';
-import { overUnits, type RouteInfo } from '../../http/route.js';
+import { changesOverUnits, overUnits, type RouteInfo } from '../../http/route.js';
 
 const ID = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01';
 
@@ -50,6 +50,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/courses/import/moodle', 'courses.manage'],
   ['get', '/courses/:courseId/modules', 'courses.manage'],
   ['put', '/courses/:courseId/modules', 'courses.manage'],
+  ['post', '/courses/:courseId/modules/:moduleId/parts', 'courses.manage'],
   ['get', '/courses/:courseId/removed-items', 'courses.manage'],
   ['post', '/courses/:courseId/removed-items/:itemId/restore', 'courses.manage'],
   ['get', '/courses/:courseId/survey', 'courses.manage'],
@@ -71,12 +72,24 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['get', '/me/courses/:courseId/items/:itemId/pictures/:pictureId', 'signed-in'],
   ['get', '/me/courses/:courseId/items/:itemId/page', 'signed-in'],
   ['patch', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
+  ['post', '/enrolments/several/check', 'enrolments.manage'],
+  ['post', '/enrolments/several', 'enrolments.manage'],
   ['put', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
   ['delete', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
   ['post', '/enrolments/spreadsheet/check', 'enrolments.manage'],
   ['post', '/enrolments/spreadsheet', 'enrolments.manage'],
+  ['post', '/courses/:courseId/due-dates/check', 'enrolments.manage'],
+  ['post', '/courses/:courseId/due-dates', 'enrolments.manage'],
+  ['post', '/enrolments/list/check', 'enrolments.manage'],
+  ['post', '/enrolments/list', 'enrolments.manage'],
   ['put', '/courses/:courseId/enrolments/:userId/completion', 'enrolments.manage'],
   ['delete', '/courses/:courseId/enrolments/:userId/completion', 'enrolments.manage'],
+  ['put', '/courses/:courseId/enrolments/:userId/lessons/:itemId/completion', 'enrolments.manage'],
+  [
+    'delete',
+    '/courses/:courseId/enrolments/:userId/lessons/:itemId/completion',
+    'enrolments.manage',
+  ],
   ['get', '/packages/status', 'courses.manage'],
   ['put', '/courses/:courseId/scorm-package', 'courses.manage'],
   ['post', '/courses/:courseId/modules/:moduleId/scorm-package', 'courses.manage'],
@@ -89,17 +102,64 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['put', '/me/active-course', 'signed-in'],
   ['get', '/me/courses/:courseId/outline', 'signed-in'],
   ['get', '/me/lesson-search', 'signed-in'],
+  ['get', '/me/notes', 'signed-in'],
+  ['get', '/me/notes/:noteId', 'signed-in'],
+  ['post', '/me/notes', 'signed-in'],
+  ['put', '/me/notes/:noteId', 'signed-in'],
+  ['delete', '/me/notes/:noteId', 'signed-in'],
   ['post', '/me/courses/:courseId/launch', 'signed-in'],
   ['post', '/me/courses/:courseId/items/:itemId/launch', 'signed-in'],
   ['post', '/me/attempts/:attemptId/progress', 'signed-in'],
   ['post', '/me/attempts/:attemptId/complete', 'signed-in'],
+  ['post', '/me/attempts/:attemptId/poll', 'signed-in'],
+  ['put', '/me/attempts/:attemptId/hand-in-files/:fileId', 'signed-in'],
+  ['delete', '/me/attempts/:attemptId/hand-in-files/:fileId', 'signed-in'],
+  ['get', '/me/attempts/:attemptId/hand-in-files/:fileId', 'signed-in'],
+  ['get', '/me/attempts/:attemptId/hand-ins', 'signed-in'],
+  ['post', '/me/attempts/:attemptId/hand-ins', 'signed-in'],
+  ['post', '/me/attempts/:attemptId/peer-reviews', 'signed-in'],
+  ['post', '/me/attempts/:attemptId/peer-reviews/:reviewId', 'signed-in'],
   ['get', '/progress/courses', OVER_UNITS],
   ['get', '/progress/courses/:courseId/learners', OVER_UNITS],
   ['get', '/progress/courses/:courseId/learners/:userId/lessons', OVER_UNITS],
+  ['get', '/progress/courses/:courseId/hand-ins', OVER_UNITS],
+  ['get', '/progress/courses/:courseId/hand-ins/:handInId', OVER_UNITS],
+  ['get', '/progress/courses/:courseId/hand-ins/:handInId/files/:fileId', OVER_UNITS],
+  [
+    'post',
+    '/progress/courses/:courseId/hand-ins/:handInId/review',
+    changesOverUnits('progress.read'),
+  ],
+  [
+    'post',
+    '/progress/courses/:courseId/hand-ins/:handInId/peer-reviews',
+    changesOverUnits('progress.read'),
+  ],
+  [
+    'post',
+    '/progress/courses/:courseId/hand-ins/:handInId/peer-reviews/:reviewId/take-away',
+    changesOverUnits('progress.read'),
+  ],
   ['get', '/progress/courses/:courseId/learners/export', OVER_UNITS],
   ['get', '/progress/learners/export', OVER_UNITS],
   ['get', '/progress/people/:id/courses', OVER_UNITS],
+  ['get', '/courses/:courseId/skills', 'courses.manage'],
+  ['put', '/courses/:courseId/skills', 'courses.manage'],
+  ['get', '/me/skills/:skillId/courses', 'signed-in'],
+  ['get', '/progress/people/:id/skill-evidence', OVER_UNITS],
   ['get', '/progress/courses/:courseId/lessons', OVER_UNITS],
+  ['get', '/progress/courses/:courseId/polls/:itemId', OVER_UNITS],
+  ['get', '/progress/courses/:courseId/polls/:itemId/export', OVER_UNITS],
+  ['get', '/courses/:courseId/groups', OVER_UNITS],
+  ['get', '/courses/:courseId/group-people', 'enrolments.manage'],
+  ['post', '/courses/:courseId/groups', 'enrolments.manage'],
+  ['patch', '/courses/:courseId/groups/:groupId', 'enrolments.manage'],
+  ['delete', '/courses/:courseId/groups/:groupId', 'enrolments.manage'],
+  ['get', '/courses/:courseId/group-split', 'enrolments.manage'],
+  ['post', '/courses/:courseId/group-split', 'enrolments.manage'],
+  ['post', '/courses/:courseId/group-sets', 'enrolments.manage'],
+  ['patch', '/courses/:courseId/group-sets/:setId', 'enrolments.manage'],
+  ['delete', '/courses/:courseId/group-sets/:setId', 'enrolments.manage'],
   ['get', '/progress/summary', OVER_UNITS],
   ['get', '/progress/units', OVER_UNITS],
   ['get', '/courses/:courseId/enrolment-rules', 'enrolments.manage'],
@@ -107,6 +167,10 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['patch', '/courses/:courseId/enrolment-rules/:ruleId', 'enrolments.manage'],
   ['post', '/courses/:courseId/enrolment-rules', 'enrolments.manage'],
   ['delete', '/courses/:courseId/enrolment-rules/:ruleId', 'enrolments.manage'],
+  ['get', '/category-rules', 'enrolments.manage'],
+  ['post', '/category-rules/dry-run', 'enrolments.manage'],
+  ['post', '/category-rules', 'enrolments.manage'],
+  ['delete', '/category-rules/:ruleId', 'enrolments.manage'],
   ['post', '/learning-paths', 'courses.manage'],
   ['get', '/learning-paths', 'courses.manage'],
   ['get', '/learning-paths/:pathId', 'courses.manage'],
@@ -128,6 +192,18 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['put', '/courses/:courseId/grade-settings', 'courses.manage'],
   ['get', '/progress/courses/:courseId/gradebook', OVER_UNITS],
   ['get', '/progress/courses/:courseId/gradebook/export', OVER_UNITS],
+  ['get', '/progress/courses/:courseId/gradebook/:userId/lessons/:lessonId', OVER_UNITS],
+  [
+    'post',
+    '/progress/courses/:courseId/gradebook/:userId/lessons/:lessonId/corrections',
+    changesOverUnits('progress.read'),
+  ],
+  [
+    'post',
+    '/progress/courses/:courseId/gradebook/spreadsheet/check',
+    changesOverUnits('progress.read'),
+  ],
+  ['post', '/progress/courses/:courseId/gradebook/spreadsheet', changesOverUnits('progress.read')],
   ['get', '/me/courses/:courseId/grades', 'signed-in'],
   ['get', '/me/courses/:courseId/certificate', 'signed-in'],
   ['post', '/me/courses/:courseId/certificate/renewal', 'signed-in'],
@@ -154,7 +230,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
 ];
 
 const OURS =
-  /^\/(admin\/(mail|jobs)|courses|enrolments|learning-paths|packages|video-uploads|me\/(active-course|catalog|courses|learning-paths|lesson-search|attempts)|progress)(\/|$)/;
+  /^\/(admin\/(mail|jobs)|category-rules|courses|enrolments|learning-paths|packages|video-uploads|me\/(active-course|catalog|courses|learning-paths|lesson-search|notes|skills|attempts)|progress)(\/|$)/;
 const concrete = (path: string) => path.replace(/:\w+/g, ID);
 
 let w: World;

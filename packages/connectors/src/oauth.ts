@@ -178,6 +178,17 @@ export async function finishSignIn(
   return tokens.refresh_token;
 }
 
+/** A token for right now only. None that lasts is asked for, and one that comes anyway is dropped. */
+export async function finishOnce(
+  ...[settings, app, answer, signal]: Parameters<typeof finishSignIn>
+): Promise<string> {
+  const { access_token: token, scope } = await askTokens(settings, app, codeGrant(answer), signal);
+  if (!isAllowed(settings, scope)) {
+    throw new ConnectorError('missing_access');
+  }
+  return token;
+}
+
 /** A short-lived token to read with. */
 export interface Access {
   token: string;

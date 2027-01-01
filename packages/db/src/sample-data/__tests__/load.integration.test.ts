@@ -213,6 +213,7 @@ describe('loading', () => {
       lesson_page_versions: 0,
       lesson_pictures: 0,
       enrolments: counts.enrolments,
+      category_rules: 0,
       enrolment_rules: 0,
       enrolment_rule_coverage: 0,
       // A view: who the rules cover.
@@ -224,6 +225,12 @@ describe('loading', () => {
       learner_activity: 0,
       // None, as for attempts.
       launch_results: 0,
+      // None: nobody marks a lesson by hand here.
+      lesson_marks: 0,
+      hand_ins: 0,
+      grade_corrections: 0,
+      hand_in_files: 0,
+      peer_reviews: 0,
       // None: without a row the organisation has the theme's own look.
       learner_backgrounds: 0,
       sign_in_pictures: 0,
@@ -234,6 +241,10 @@ describe('loading', () => {
       course_catalog_settings: 0,
       course_requests: 0,
       course_pictures: 0,
+      course_groups: 0,
+      course_group_members: 0,
+      course_group_sets: 0,
+      course_group_set_groups: 0,
       // None yet: a course asks for feedback once its author says so.
       course_surveys: 0,
       // None: a course gives a certificate once its author says so.
@@ -242,6 +253,9 @@ describe('loading', () => {
       course_renewals: 0,
       survey_asked: 0,
       survey_answers: 0,
+      // None, as for attempts.
+      poll_answers: 0,
+      learner_notes: 0,
       course_picture_settings: 0,
       made_pictures: 0,
       ai_coaches: 0,
@@ -276,6 +290,7 @@ describe('loading', () => {
       notification_people: 0,
       notification_receipts: 0,
       push_devices: 0,
+      muted_notices: 0,
       mail_queue: 0,
       pending_import_codes: 0,
       // None: an organisation without a row has the defaults.
@@ -288,10 +303,14 @@ describe('loading', () => {
       organisation_setups: counts['completed setup'],
       // None: no lesson of the sample opens an outside tool.
       assessment_skills: 0,
+      // None: a course supports the skills its author says.
+      course_skills: 0,
       // None: a field is what a company wants to know besides what the LMS keeps itself.
       own_fields: 0,
       own_field_options: 0,
       person_field_values: 0,
+      // None: the sample says nobody reports to anybody, and nobody's first day.
+      work_details: 0,
       // The sample is loaded directly, without a public sign-up or an emailed code.
       company_sign_ups: 0,
       company_arrivals: 0,

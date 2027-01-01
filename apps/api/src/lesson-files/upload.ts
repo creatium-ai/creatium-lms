@@ -37,23 +37,28 @@ export const unsupportedFile = (): ApiError =>
     'This file cannot be a lesson. Upload a PDF, a Word file (.docx) or a PowerPoint file (.pptx), without macros or a password.',
   );
 
-const tooLarge = (maxBytes: number): ApiError =>
+export const tooLarge = (maxBytes: number): ApiError =>
   new ApiError(
     'payload_too_large',
     `The file is larger than the ${Math.floor(maxBytes / 1024 ** 2)} MB allowed`,
   );
 
-/** Only what the sender announced can be held against the limits before any of it is read. */
-function announced({ length }: RawBody, maxBytes: number): number {
-  if (length === undefined) {
-    throw new ApiError('validation_failed', 'The upload has to say its size (Content-Length)');
-  }
+/** Refuses a size that no lesson file can have. */
+export function checkSize(length: number, maxBytes: number): void {
   if (length === 0) {
     throw unsupportedFile();
   }
   if (length > maxBytes) {
     throw tooLarge(maxBytes);
   }
+}
+
+/** Only what the sender announced can be held against the limits before any of it is read. */
+function announced({ length }: RawBody, maxBytes: number): number {
+  if (length === undefined) {
+    throw new ApiError('validation_failed', 'The upload has to say its size (Content-Length)');
+  }
+  checkSize(length, maxBytes);
   return length;
 }
 

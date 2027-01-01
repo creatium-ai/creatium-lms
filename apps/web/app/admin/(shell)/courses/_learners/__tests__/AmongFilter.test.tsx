@@ -8,6 +8,7 @@ import { pickFromLaterPage } from '../../../../../../test/picker';
 import { anId } from '../../../../../../test/org-units';
 import { renderInTheme } from '../../../../../../test/render';
 import { findAudiencesAction } from '../../_actions/actions';
+import { readCourseGroupsAction } from '../../_groups/actions';
 import type { Audience, AudiencePlaces } from '../../_actions/assign';
 import type { ChosenAmong } from '../learner-filter';
 import { LearnersSection } from '../LearnersSection';
@@ -19,6 +20,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/admin/analytics/c1',
 }));
 vi.mock('../../_actions/actions', () => ({ findAudiencesAction: vi.fn() }));
+vi.mock('../../_groups/actions', () => ({ readCourseGroupsAction: vi.fn() }));
 
 const action = vi.mocked(findAudiencesAction);
 const BASE = '/admin/analytics/c1?course=Fire+safety';
@@ -76,8 +78,51 @@ const push = (to: string) => expect(router.push).toHaveBeenCalledWith(to, { scro
 const options = async () =>
   (await screen.findAllByRole('option')).map((option) => option.textContent);
 
-beforeEach(() => vi.clearAllMocks());
+const own = vi.mocked(readCourseGroupsAction);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  own.mockResolvedValue({ kind: 'ok', data: { groups: [], sets: [] } });
+});
 afterEach(cleanup);
+
+describe('the groups of the course itself', () => {
+  const morning = { id: anId(), name: 'Morning class', people: 2 };
+  const day = { id: anId(), name: 'Day classes', people: 2, groupIds: [morning.id] };
+  const lists = { kind: 'ok' as const, data: { groups: [morning], sets: [day] } };
+
+  it('stand first, and filter the list as teams do', async () => {
+    serve([], [team('North')]);
+    own.mockResolvedValue(lists);
+    show({ groups: false });
+    await userEvent.click(picker(/^Team: /));
+    expect(await options()).toEqual([
+      'Everyone',
+      'Morning classA group in this course',
+      'Day classesA set of groups in this course',
+      'NorthTeam in Sales / North',
+    ]);
+    expect(own).toHaveBeenCalledWith('c1');
+    await userEvent.click(screen.getByRole('option', { name: /^Day/ }));
+    push(`${BASE}&groupset=${day.id}`);
+    await userEvent.click(picker(/^Team: /));
+    await userEvent.click(await screen.findByRole('option', { name: /^Morning/ }));
+    push(`${BASE}&coursegroup=${morning.id}`);
+  });
+
+  it('are left out by a server that has none, and a failure is said', async () => {
+    serve([], [team('North')]);
+    own.mockResolvedValue({ kind: 'refused', why: 'gone' });
+    const shown = show();
+    await userEvent.click(picker());
+    expect(await options()).toEqual(['Everyone', 'NorthTeam in Sales / North']);
+    shown.unmount();
+    own.mockResolvedValue({ kind: 'refused', why: 'failed' });
+    show();
+    await userEvent.click(picker());
+    expect(await screen.findByText(/could not be searched just now/)).toBeTruthy();
+  });
+});
 
 describe('choosing one team or group', () => {
   it('goes to the first page of its people, and keeps the status and the rest', async () => {

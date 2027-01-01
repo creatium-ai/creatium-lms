@@ -1,6 +1,7 @@
 'use client';
 
 import { Breadcrumbs, Button, ChartIcon, EmptyState, Notice, PageHeader } from '@open-lms/maker-ui';
+import { useRouter } from 'next/navigation';
 import type { JSX } from 'react';
 import { Card, Fact, PageStack, ShellLink } from '../../../_ui/parts';
 import { useFileExport } from '../../../_ui/useFileExport';
@@ -9,7 +10,7 @@ import { MissingCourse } from '../_course/CourseScreen';
 import { fileNameOf } from '../_learners/learner-filter';
 import { reportPath } from '../_list/areas';
 import { PROGRESS_PATH } from '../_list/list-state';
-import { gradebookPath } from './address';
+import { gradebookPath, importPath } from './address';
 import { EXPORT_PROBLEMS, GRADEBOOK_COPY as C } from './copy';
 import { GradebookList } from './GradebookList';
 import type { GradebookView } from './load';
@@ -21,6 +22,8 @@ export interface GradebookScreenProps {
   refusedSearch: boolean;
   /** False for a manager of some teams, whom the API gives only their own people. */
   everyone: boolean;
+  /** False for someone who only audits. */
+  mayCorrect: boolean;
 }
 
 type Book = Extract<GradebookView, { kind: 'book' }>;
@@ -42,7 +45,11 @@ const NoLessons = (): JSX.Element => (
 );
 
 /** What stands under the title: why there is nothing to list, or the people. */
-function Listed({ courseId, book, refusedSearch }: Omit<BookProps, 'everyone'>): JSX.Element {
+function Listed({
+  courseId,
+  book,
+  refusedSearch,
+}: Omit<BookProps, 'everyone' | 'mayCorrect'>): JSX.Element {
   const isRead = book.list.kind === 'rows';
   if (isRead && book.lessons.length === 0) {
     return <NoLessons />;
@@ -55,10 +62,33 @@ function Listed({ courseId, book, refusedSearch }: Omit<BookProps, 'everyone'>):
   );
 }
 
+interface ActionsProps {
+  file: ReturnType<typeof useFileExport>;
+  /** Left out for someone who may not correct a score. */
+  onImport?: () => void;
+}
+
 const hasFile = ({ list, lessons }: Book): boolean =>
   list.kind === 'rows' && list.rows.length > 0 && lessons.length > 0;
 
-function OneBook({ courseId, book, refusedSearch, everyone }: BookProps): JSX.Element {
+/** The way to a file of scores, and the gradebook as one. */
+function Actions({ file, onImport }: ActionsProps): JSX.Element {
+  return (
+    <>
+      {onImport ? (
+        <Button variant="secondary" onClick={onImport}>
+          {C.import}
+        </Button>
+      ) : null}
+      <Button variant="secondary" onClick={file.run} loading={file.busy} busyLabel={C.busy}>
+        {C.export}
+      </Button>
+    </>
+  );
+}
+
+function OneBook({ courseId, book, refusedSearch, ...may }: BookProps): JSX.Element {
+  const router = useRouter();
   const { title } = book;
   const name = fileNameOf(`${C.title}, ${title ?? THIS_COURSE}`);
   const file = useFileExport(`${gradebookPath(courseId)}/export`, name);
@@ -66,13 +96,14 @@ function OneBook({ courseId, book, refusedSearch, everyone }: BookProps): JSX.El
     <PageStack>
       <PageHeader
         title={C.title}
-        description={everyone ? C.intro : <Fact>{C.teams}</Fact>}
+        description={may.everyone ? C.intro : <Fact>{C.teams}</Fact>}
         breadcrumbs={<Breadcrumbs items={trailOf(courseId, title)} linkComponent={ShellLink} />}
         actions={
           hasFile(book) ? (
-            <Button variant="secondary" onClick={file.run} loading={file.busy} busyLabel={C.busy}>
-              {C.export}
-            </Button>
+            <Actions
+              file={file}
+              onImport={may.mayCorrect ? () => router.push(importPath(courseId)) : undefined}
+            />
           ) : null
         }
       />

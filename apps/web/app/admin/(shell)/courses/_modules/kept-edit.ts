@@ -20,6 +20,7 @@ const Item = z.object({
   description: Text.nullable(),
   content: Content,
   started: z.boolean(),
+  answered: z.literal(true).optional(),
   optional: z.boolean().optional(),
   hidden: Hidden,
   opens: Opens,

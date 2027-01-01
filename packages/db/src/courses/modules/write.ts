@@ -8,8 +8,15 @@ import { NO_CONTENT } from '../content-values.js';
 import { type ModulePlan } from './plan.js';
 import { type ReadItem } from './read.js';
 
-const { assessmentSkills, cmi5Packages, courseItems, courseModules, courses, scormPackages } =
-  schema;
+const {
+  assessmentSkills,
+  cmi5Packages,
+  courseItems,
+  courseModules,
+  courses,
+  learnerNotes,
+  scormPackages,
+} = schema;
 
 type Owner = Pick<CourseRow, 'id' | 'organisationId'>;
 
@@ -30,6 +37,10 @@ const CONTENT = [
   courseItems.pageId,
   courseItems.fileId,
   courseItems.videoId,
+  courseItems.instructions,
+  courseItems.handInWays,
+  courseItems.peerReview,
+  courseItems.poll,
 ];
 
 // With other content it is no longer the one copied from the library. The editor says the same of
@@ -45,7 +56,7 @@ const ownedBy = ({ id, organisationId }: Owner) => ({ organisationId, courseId: 
 
 /**
  * Turns a course into one made of modules: what it held becomes one item in one module, both under
- * the course's own id, and its packages go with the item.
+ * the course's own id, and its packages and the notes on it go with the item.
  */
 export async function divide(
   tx: Transaction,
@@ -61,12 +72,13 @@ export async function divide(
   if (!held) {
     return;
   }
-  const { started: _started, ...item } = held;
+  const { started: _started, answered: _answered, ...item } = held;
   const place = { ...ownedBy(course), position: 0 };
   await tx.insert(courseModules).values({ ...place, id, title });
   await tx.insert(courseItems).values({ ...place, ...item, moduleId: id });
   await tx.update(scormPackages).set({ itemId: id }).where(eq(scormPackages.courseId, id));
   await tx.update(cmi5Packages).set({ itemId: id }).where(eq(cmi5Packages.courseId, id));
+  await tx.update(learnerNotes).set({ itemId: id }).where(eq(learnerNotes.courseId, id));
 }
 
 async function writeModules(tx: Transaction, course: Owner, plan: ModulePlan): Promise<void> {
@@ -89,6 +101,12 @@ async function writeModules(tx: Transaction, course: Owner, plan: ModulePlan): P
       },
     });
 }
+
+const SENT_TASK = {
+  instructions: sent(courseItems.instructions),
+  handInWays: sent(courseItems.handInWays),
+  peerReview: sent(courseItems.peerReview),
+};
 
 /** Where an item is, and what learners get of it. */
 const PLACED = {
@@ -133,6 +151,8 @@ async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Pro
         pageId: sent(courseItems.pageId),
         fileId: sent(courseItems.fileId),
         videoId: sent(courseItems.videoId),
+        ...SENT_TASK,
+        poll: sent(courseItems.poll),
         libraryItemId: stillCopied(rows.filter((row) => row.skillsChanged).map((row) => row.id)),
         updatedAt: sql`now()`,
       },

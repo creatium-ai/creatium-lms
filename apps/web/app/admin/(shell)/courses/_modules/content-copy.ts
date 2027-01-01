@@ -4,6 +4,8 @@ import {
   fileGone,
   notInLibrary,
   pageChanged,
+  POLL_ANSWERED,
+  REVIEWS_BEGUN,
   PUBLISHED_MEANWHILE,
   NOTHING_SHOWN,
   REQUIRED_LESSON,
@@ -92,6 +94,8 @@ const REASONS: Partial<Record<Failure['kind'], string>> = {
   gone: 'This course is no longer there. Someone may have deleted it.',
   no_such_skill: SKILL_REMOVED,
   required_lesson: REQUIRED_LESSON,
+  poll_answered: POLL_ANSWERED,
+  reviews_begun: REVIEWS_BEGUN,
   nothing_shown: NOTHING_SHOWN,
   published_meanwhile: PUBLISHED_MEANWHILE,
   unreachable:

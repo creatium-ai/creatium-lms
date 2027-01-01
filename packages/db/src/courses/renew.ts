@@ -123,6 +123,10 @@ async function setRoundAside(tx: Transaction, enrolmentId: string): Promise<void
       r.comment, r.activity_progress, r.grading_progress, r.scored_at, r.updated_at
     from lti_results r join attempts a on a.id = r.attempt_id
     where a.enrolment_id = ${enrolmentId} and a.number > 0`);
+  // Nobody can hand these in or take them away any more, and they would fill the person's room.
+  await tx.execute(sql`delete from hand_in_files f using attempts a
+    where a.id = f.attempt_id and a.enrolment_id = ${enrolmentId} and a.number > 0
+      and f.hand_in_id is null`);
   // The address of a package still open somewhere stops working.
   await tx.execute(sql`update scorm_launches l set expires_at = l.created_at
     from attempts a where a.id = l.attempt_id and a.enrolment_id = ${enrolmentId}
@@ -131,6 +135,9 @@ async function setRoundAside(tx: Transaction, enrolmentId: string): Promise<void
       number = -2000000000 - number + 1000000 * (
         select count(*)::int from course_renewals r where r.enrolment_id = ${enrolmentId})
     where enrolment_id = ${enrolmentId} and number > 0`);
+  // The lessons marked as completed by hand are to do again too.
+  await tx.execute(sql`update lesson_marks set set_aside_at = now()
+    where enrolment_id = ${enrolmentId} and set_aside_at is null`);
 }
 
 /**

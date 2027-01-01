@@ -1,7 +1,6 @@
 import {
   CourseModules,
   CourseParams,
-  type ItemContentInput,
   type SavedItem,
   type SavedModule,
   SaveModulesBody,
@@ -9,9 +8,7 @@ import {
 import {
   type Database,
   findCourseModules,
-  type ItemContentValues,
   type ItemFiles,
-  type KeptFile,
   type ReadModules,
   saveCourseModules,
   type SaveModulesResult,
@@ -27,25 +24,28 @@ import { type LtiContext } from '../lti/context.js';
 import { mayOpenAt, toolsAreOff } from '../lti/opens-at.js';
 import { actorOf } from '../people/answer.js';
 import { noFile, notOffered } from './course-modules-refusals.js';
-import { noSuchCourse, notOpenable, toContent, toContentValues } from './course-shapes.js';
+import { noSuchCourse, notOpenable, toContent } from './course-shapes.js';
 import { sentOpening, shownMarks } from './lesson-opening.js';
-import { fileGone, pageChangedSince, toFileValues } from './file-values.js';
+import { fileGone, pageChangedSince } from './file-values.js';
 import { REFUSALS } from './module-refusals.js';
-import { toPageValues } from './page-values.js';
-import { linkShown } from './link-shown.js';
+import { toItemContent } from './item-content.js';
 import { packageTeller } from './package-seen.js';
 import { openedOverHttp, openedWhileOff, toolGone } from './tool-lesson-refusals.js';
 
 const ACCESS = 'courses.manage';
 const PATH = '/courses/:courseId/modules';
 
-function toItem({ id, title, description, started, ...columns }: ShownItem, files: ItemFiles) {
+function toItem(
+  { id, title, description, started, answered, ...columns }: ShownItem,
+  files: ItemFiles,
+) {
   const video = files.videos.get(columns.videoId ?? '');
   const content = toContent(columns, video, files.lessonFiles.get(columns.fileId ?? ''));
   if (content === null) {
     throw new Error(`item ${id} has nothing to open`);
   }
-  return { id, title, description, content, started, ...shownMarks(columns) };
+  const marks = { ...shownMarks(columns), ...(answered && { answered }) };
+  return { id, title, description, content, started, ...marks };
 }
 
 export async function toCourseModules(
@@ -67,22 +67,6 @@ export async function toCourseModules(
 
 // The database writes ids in lower case, and here they are compared as text.
 const known = (id: string | undefined) => (id === undefined ? {} : { id: id.toLowerCase() });
-
-function toItemContent(content: ItemContentInput): ItemContentValues | KeptFile {
-  if (content.kind === 'page' || content.kind === 'scorm') {
-    return toPageValues(content);
-  }
-  if (content.kind === 'file') {
-    return toFileValues(content);
-  }
-  const { kind, url } = content;
-  // Only a video may leave its address out to keep something: the file it has.
-  if (kind === 'video' && (url ?? null) === null) {
-    return { kind, completionPercent: content.completionPercent };
-  }
-  // A tool without an address takes that of the tool.
-  return { ...toContentValues(content), ...linkShown(content), kind, contentUrl: url ?? '' };
-}
 
 const toSentItem = ({ id, title = '', description, content, ...marks }: SavedItem): SentItem => ({
   ...known(id),

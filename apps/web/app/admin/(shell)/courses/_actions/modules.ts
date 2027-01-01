@@ -37,6 +37,9 @@ function itemAt(path: string, sent: SaveModulesBody | undefined): SavedItem | un
 const titleAt = (path: string, sent: SaveModulesBody | undefined): string | null =>
   itemAt(path, sent)?.title ?? null;
 
+/** What people did already that a save would undo, by the part the API names. */
+const BEGUN = { poll: 'poll_answered', peerReview: 'reviews_begun' } as const;
+
 function conflictOf(failure: ApiFailure): Failure | undefined {
   if (failure.kind !== 'conflict') {
     return undefined;
@@ -46,6 +49,11 @@ function conflictOf(failure: ApiFailure): Failure | undefined {
   }
   if (failure.paths?.includes('modules')) {
     return { kind: 'required_lesson' };
+  }
+  for (const [path, kind] of Object.entries(BEGUN)) {
+    if (failure.paths?.includes(path)) {
+      return { kind };
+    }
   }
   return failure.paths?.includes('skillIds') ? { kind: 'no_such_skill' } : undefined;
 }

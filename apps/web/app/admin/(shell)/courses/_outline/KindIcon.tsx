@@ -12,6 +12,7 @@ const PATH: Readonly<Record<IconKind, string>> = {
   page: 'M6 3.5h8l4.5 4.500V20.500H6zM14 3.500V8h4.500M9 12h6M9 15.500h6',
   // The sheet of a page, with an arrow up into it in place of lines.
   file: 'M6 3.5h8l4.5 4.500V20.500H6zM14 3.500V8h4.500M12 17.500v-5.500M9.500 14.300L12 11.800l2.500 2.500',
+  poll: 'M5 20.5V12M12 20.5V4M19 20.5V8.500',
   video:
     'M4 6.5h11a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 16V8A1.5 1.5 0 0 1 4 6.5zM16.5 10.5l5-2.5v8l-5-2.5',
   coach: 'M12 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM5 20c1-3.5 3.6-5.5 7-5.5s6 2 7 5.5',
@@ -19,6 +20,9 @@ const PATH: Readonly<Record<IconKind, string>> = {
   lti: 'M10 5H5v14h14v-5M14 4h6v6M20 4l-9 9',
   scorm: PACKAGE,
   cmi5: PACKAGE,
+  // A sheet with a pencil on it.
+  assignment:
+    'M12 20.5H6v-17h8l4.5 4.500V11M14 3.500V8h4.500M12.500 20.500l.500-2.500 6-6 2 2-6 6z',
   assessment: 'M6 4.5h12v16H6zM9 3.5h6v2.5H9zM9 13l2 2 4-4',
   simulation: 'M3.5 5h17v11h-17zM9 20h6M12 16v4M10 8l5 2.5-5 2.5z',
   other: 'M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17z',

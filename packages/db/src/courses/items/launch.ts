@@ -22,6 +22,7 @@ import {
 import { type CourseItemRow } from '../modules/values.js';
 import { notDeleted } from '../not-deleted.js';
 import { rowsOf } from '../raw.js';
+import { unopened } from '../unopened.js';
 import { opensLater } from './in-order.js';
 import { isShown, THE_ITEM } from './shown.js';
 
@@ -57,6 +58,8 @@ async function holdEnrolment(tx: Transaction, request: LaunchRequest): Promise<s
         join users u on u.id = e.user_id
         where ${mayStart(request)}
         on conflict (enrolment_id, number) do update set
+          -- Where only marks by hand had made it, this is the start.
+          started_at = case when ${unopened} then now() else attempts.started_at end,
           last_activity_at = greatest(attempts.last_activity_at, now())
         returning enrolment_id::text as "enrolmentId"`,
   );

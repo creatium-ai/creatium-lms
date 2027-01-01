@@ -213,23 +213,66 @@ A yes alone sends nothing. An admin also has to allow accounts, deals, documents
 coach or roleplay, under **What it may read**. See
 [the context packet](architecture/context-packet.md).
 
+## Copy a file for a course, or for work to hand in
+
+Where Google Drive or OneDrive is set up, people who make courses can copy a PDF, Word or PowerPoint
+file from it, as a lesson or for the library. The LMS keeps its own copy, with the limits and checks of
+an upload. It does not follow later changes of the file.
+
+People who learn can do the same for an assignment that takes files: **From Google Drive** and **From
+OneDrive** are beside the button for a file of their device. What they pick is kept as an upload there
+would be, with the same kinds of files, the same check of the content and the same limits: 5 files for
+each version, 5 MB for a file and 50 MB for a person. This needs no media storage.
+
+It is a sign-in of its own each time, apart from an account the person may have connected. The LMS
+asks for no lasting token. The one it gets is kept encrypted for ten minutes at most, and is deleted
+as the one copy it is good for begins, or when the person cancels. It is never kept as a connected
+account, and no coach can use it.
+
+| Service      | What is asked for | What it opens                                                                                                   |
+| ------------ | ----------------- | --------------------------------------------------------------------------------------------------------------- |
+| Google Drive | `drive.file`      | Only the files the person picks in Google's own window                                                          |
+| OneDrive     | `Files.Read`      | The person's own files. Microsoft has no smaller one. The LMS lists them, and opens only the one that is picked |
+
+To set it up, use the same app and the same return address as above, and add:
+
+- **Google Drive:** in the Google Cloud project, turn on the **Google Picker API** next to the Google
+  Drive API, and add the scope `https://www.googleapis.com/auth/drive.file`. A document of Google
+  Docs, Sheets or Slides is no file, so Google makes a PDF of it, up to 10 MB. A file that others shared
+  with the person can be picked too, unless its owner lets nobody copy it.
+- **OneDrive:** nothing more. Files that others shared, or in SharePoint sites, are not listed: they need
+  the wider `Files.Read.All`, which the LMS does not ask for.
+
+Both use the web address of the LMS in a new window, so a browser has to allow it. This was built and
+tested with stand-ins. Try it once with a real account before you tell people about it.
+
 ## Routes
 
 They exist only while connectors are on. The `/admin` ones need `context.manage` (the admin and IT
-admin roles). The `/me` ones need no role and act on the caller's own account only.
+admin roles). The `/me` ones need no role and act on the caller's own account only. The `/cloud-files`
+ones need `courses.manage`. The `/me/cloud-files` ones are the same for people who learn, and need no
+role.
 
-| Route                                            | What it does                                                  |
-| ------------------------------------------------ | ------------------------------------------------------------- |
-| `GET /admin/connector-apps`                      | The apps people sign in through, and how many people use each |
-| `PUT /admin/connector-apps/:provider`            | Saves or replaces the company's app                           |
-| `PUT /admin/connector-apps/:provider/ready-made` | Turns it on with the server's ready-made app                  |
-| `DELETE /admin/connector-apps/:provider`         | Removes the app and everyone's connection through it          |
-| `GET /me/connectors`                             | What the caller can connect, and its status                   |
-| `POST /me/connectors/:provider/sign-in`          | The address to send the browser to                            |
-| `POST /me/connectors/finish`                     | Finishes a sign-in with the `state` and `code` that came back |
-| `DELETE /me/connectors/:provider`                | Disconnects the caller's own account                          |
-| `PUT /me/connectors/:provider/coaches`           | Whether coaches may use what is read from it                  |
-| `POST /me/connectors/:provider/sync`             | Asks for a new read of it now                                 |
+| Route                                                                            | What it does                                                     |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `GET /admin/connector-apps`                                                      | The apps people sign in through, and how many people use each    |
+| `PUT /admin/connector-apps/:provider`                                            | Saves or replaces the company's app                              |
+| `PUT /admin/connector-apps/:provider/ready-made`                                 | Turns it on with the server's ready-made app                     |
+| `DELETE /admin/connector-apps/:provider`                                         | Removes the app and everyone's connection through it             |
+| `GET /me/connectors`                                                             | What the caller can connect, and its status                      |
+| `POST /me/connectors/:provider/sign-in`                                          | The address to send the browser to                               |
+| `POST /me/connectors/finish`                                                     | Finishes a sign-in with the `state` and `code` that came back    |
+| `DELETE /me/connectors/:provider`                                                | Disconnects the caller's own account                             |
+| `PUT /me/connectors/:provider/coaches`                                           | Whether coaches may use what is read from it                     |
+| `POST /me/connectors/:provider/sync`                                             | Asks for a new read of it now                                    |
+| `GET /cloud-files`                                                               | Where a file can be copied from                                  |
+| `POST /cloud-files/:provider/sign-in`                                            | The address to send a new window to                              |
+| `POST /cloud-files/open`                                                         | Trades the `state` and `code` that came back for a ticket        |
+| `POST /cloud-files/list`                                                         | One folder of OneDrive                                           |
+| `POST /cloud-files/close`                                                        | Forgets a pick that was left                                     |
+| `POST /cloud-files/copy`                                                         | Copies the picked file, and ends the sign-in                     |
+| `/me/cloud-files`, and `/:provider/sign-in`, `/open`, `/list`, `/close` under it | The same, for work to hand in                                    |
+| `POST /me/attempts/:attemptId/hand-in-files/:fileId/copy`                        | Keeps the picked file for the next version, and ends the sign-in |
 
 | Status               | Meaning                                                                        |
 | -------------------- | ------------------------------------------------------------------------------ |

@@ -44,6 +44,8 @@ export const TILE: Readonly<Record<Tiled, { name: string; format: string }>> = {
   roleplay: { name: 'Roleplay', format: 'Link' },
   assessment: { name: 'Assessment', format: 'Link' },
   simulation: { name: 'Simulation', format: LINKED },
+  poll: { name: 'Poll', format: 'Ask one question' },
+  assignment: { name: 'Assignment', format: 'Learners hand in work' },
 };
 
 export const TITLE: Readonly<Record<Exclude<Choice, 'page'>, string>> = {
@@ -55,12 +57,15 @@ export const TITLE: Readonly<Record<Exclude<Choice, 'page'>, string>> = {
   roleplay: 'Add a roleplay',
   assessment: 'Add an assessment',
   simulation: 'Add a simulation',
+  poll: 'Add a poll',
+  assignment: 'Add an assignment',
   tool: 'Add an outside tool',
   library: 'From the library',
+  course: 'From another course',
 };
 
 /** The steps that have a row to themselves under the tiles. */
-export const ROW = { tool: 'Outside tool', library: TITLE.library } as const;
+export const ROW = { tool: 'Outside tool', library: TITLE.library, course: TITLE.course } as const;
 
 export const ADD_LABEL: Readonly<Record<LinkedKind, string>> = {
   video: 'Add video',
@@ -75,6 +80,8 @@ export const addChosen = (count: number): string =>
   count > 1 ? `Add ${count} lessons` : 'Add lesson';
 
 export const ADD_TOOL = 'Add tool';
+export const ADD_POLL = 'Add poll';
+export const ADD_ASSIGNMENT = 'Add assignment';
 
 /** "Coach, link". */
 export const RECEIPT = {

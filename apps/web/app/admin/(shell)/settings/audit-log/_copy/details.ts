@@ -3,9 +3,12 @@ import { placeName } from '../../../../_ui/place-name';
 import { providerDetail } from '../../../../_ui/providers';
 import { roleLabel } from '../../../people/_copy/roles';
 import { CATEGORY_DETAILS } from './category-details';
+import { COURSE_FIELDS } from './course-fields';
+import { COURSE_GROUP_DETAILS } from './course-group-details';
 import { coversText } from './covers';
 import { EMAIL_DETAILS } from './email-details';
 import { languageName } from './language-name';
+import { learnerFields } from './learner-fields';
 import { MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
 import { MODULE_COUNTS, moduleLines } from './module-details';
 import { OWN_FIELD_PARTS } from './own-field-parts';
@@ -24,23 +27,8 @@ const FIELDS: Readonly<Record<string, string>> = {
   externalId: 'directory id',
   invite: 'invitation',
   ownFields: 'your own fields',
-};
-const COURSE_FIELDS: Readonly<Record<string, string>> = {
-  title: 'name',
-  description: 'description',
-  objectives: 'learning objectives',
-  category: 'category',
-  thumbnailUrl: 'picture',
-  content: 'content',
-  inOrder: 'lesson order',
-  certificates: 'certificate settings',
-  grades: 'grade settings',
-  catalog: 'whether people can enroll themselves',
-  joining: 'how people join',
-  joinCode: 'the code to join',
-  enabled: 'whether it asks for feedback',
-  withNames: 'whether answers show names',
-  questions: 'feedback questions',
+  directManager: 'direct manager',
+  startDate: 'start date',
 };
 const GROUP_FIELDS: Readonly<Record<string, string>> = { name: 'name', externalId: 'directory id' };
 const LIBRARY_FIELDS: Readonly<Record<string, string>> = { title: 'name', thumbnail: 'picture' };
@@ -71,17 +59,6 @@ const FIELDS_OF: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   company_policy: POLICY_FIELDS,
   ai_provider: { endpoint: 'address' },
 };
-const LEARNER_FIELDS: Readonly<Record<string, string>> = {
-  role: 'job role',
-  team: 'teams',
-  skills: 'skills to work on',
-  docs: 'documents',
-  tickets: 'support tickets',
-};
-const learnerFields = (fields: string[]): string =>
-  fields.length === 0
-    ? 'nothing'
-    : fields.map((field) => LEARNER_FIELDS[field] ?? field).join(', ');
 // Only of use to a machine. A kept name is said already, as what the record is about.
 const UNSAID: readonly string[] = [
   'fontVersion',
@@ -151,6 +128,7 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   fontSlot: ([slot]) => `Font file ${slot}`,
   account: ([account = '']) => `Sign-in account ${account}`,
   itemId: () => 'For one item of the course',
+  lesson: ([title]) => `Lesson: ${title}`,
   ruleIds: (rules) => `Enrollment rules removed: ${rules.join(', ')}`,
   pathIds: (paths) => `Taken out of learning paths: ${paths.join(', ')}`,
   ...CATEGORY_DETAILS,
@@ -158,6 +136,7 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   ...POLICY_DETAILS,
   asked: ([asked]) => (asked === 'new_course' ? 'Made for a new course' : 'Asked for by hand'),
   pictures: ([pictures]) => `Pictures for new courses: ${pictures}`,
+  ...COURSE_GROUP_DETAILS,
   ...MEMBERSHIP_DETAILS,
   ...PACKAGE_DETAILS,
   ...TOOL_GROUP_DETAILS,
@@ -184,6 +163,8 @@ const isSaid = (details: AuditEvent['details'], key: string): boolean =>
   !UNSAID.includes(key) &&
   !MODULE_COUNTS.has(key) &&
   !isUnchanged(details, key) &&
+  // The name of the lesson says more.
+  !(key === 'itemId' && 'lesson' in details) &&
   !(PEOPLE_COUNTS.includes(key) && details[key] === NONE) &&
   !(CAN_BE_EMPTY.includes(key) && details[key]?.length === 0);
 

@@ -16,7 +16,8 @@ export interface PersonDataFile<File> {
 
 /**
  * Reads everything the LMS keeps about a person, for somebody who may change that person, and
- * writes down who asked. The record comes last, so it is there only when there is a finished file,
+ * writes down who asked. Their private notes come only when they ask for themselves.
+ * The record comes last, so it is there only when there is a finished file,
  * and by the same rule asked again: whoever lost the right in between gets nothing.
  */
 export async function exportPersonData<File>(
@@ -29,7 +30,12 @@ export async function exportPersonData<File>(
   if (typeof before === 'string') {
     return { ok: false, refused: before };
   }
-  await readPersonData(db, { organisationId: actor.organisationId, userId: targetId }, take);
+  const isOneself = targetId === actor.id.toLowerCase();
+  await readPersonData(
+    db,
+    { organisationId: actor.organisationId, userId: targetId, isOneself },
+    take,
+  );
   const file = await finish();
   return db.transaction(async (tx) => {
     const after = await standingOver(tx, actor, policy, targetId);

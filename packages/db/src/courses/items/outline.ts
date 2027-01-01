@@ -24,6 +24,7 @@ import {
   type OrderedLesson,
 } from '../scorm/order.js';
 import { type LearnerState, type LessonBefore, waitingIn, stateOf } from './in-order.js';
+import { markedLesson } from './marked.js';
 import { closedUntil } from './opening.js';
 import { isShown, THE_ITEM } from './shown.js';
 
@@ -72,7 +73,7 @@ export type MyOutlineResult =
 type ItemRow = typeof courseItems.$inferSelect;
 type AttemptRecord = typeof attempts.$inferSelect;
 
-const toMyItem = (item: ItemRow, attempt: AttemptRecord | null): MyItem => ({
+const toMyItem = (item: ItemRow, attempt: AttemptRecord | null, marked: boolean): MyItem => ({
   id: item.id,
   ...(item.optional && { optional: true }),
   title: item.title,
@@ -85,7 +86,7 @@ const toMyItem = (item: ItemRow, attempt: AttemptRecord | null): MyItem => ({
   completion: completionOf(item),
   ...(item.kind === 'scorm' && item.pageId !== null ? { hasPage: true } : {}),
   ...videoBeforeOf(item, attempt),
-  state: stateOf(attempt),
+  state: stateOf(attempt, marked),
   attempt: attemptStateOf(attempt),
 });
 
@@ -97,6 +98,8 @@ function inOrder(modules: readonly MyModule[], waiting: Map<string, LessonBefore
   };
   return modules.map((module) => ({ ...module, items: module.items.map(withBefore) }));
 }
+
+const theirMark = (enrolmentId: string) => markedLesson(sql`${enrolmentId}::uuid`, courseItems.id);
 
 /** Each lesson of a course that learners see, with how far an enrolment is in it. Without one nothing is started. */
 function rowsOf(
@@ -114,6 +117,7 @@ function rowsOf(
       opensAt: closedUntil(THE_ITEM, sql`enrolments`),
       item: courseItems,
       attempt: attempts,
+      marked: enrolmentId === null ? sql<boolean>`false` : theirMark(enrolmentId),
     })
     .from(courseModules)
     .innerJoin(courses, eq(courses.id, courseModules.courseId))
@@ -148,7 +152,7 @@ export async function modulesOf(
     const module = modules.get(moduleId) ?? { id: moduleId, title: moduleTitle, items: [] };
     modules.set(moduleId, module);
     if (item) {
-      const lesson = toMyItem(item, attempt);
+      const lesson = toMyItem(item, attempt, rule.marked);
       module.items.push({
         ...lesson,
         ...(rule.order?.rule && { hasPrerequisites: true }),

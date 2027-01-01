@@ -45,6 +45,12 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'videos/held.ts newestPackage',
     'videos/held.ts pageAsWritten',
   ],
+  'the hand-in was found, or the course held and looked at, with the condition': [
+    'courses/peer-reviews/settle.ts completeIfDone',
+    'courses/peer-reviews/settle.ts countReviews',
+    'courses/peer-reviews/taking.ts holdItem',
+    'courses/peer-reviews/trainer.ts peersOf',
+  ],
   'ofOrganisation checks the page in the same query': [
     'lesson-pages/versions.ts findPageVersion',
     'lesson-pages/versions.ts pageVersions',
@@ -56,6 +62,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-pages/hold.ts holdPages',
   ],
   'it looks for the course first, with the condition': [
+    'courses/grade-corrections/rows.ts isOpenWork',
     'courses/modules/removed.ts listRemovedItems',
   ],
   'the destination is held and checked by holdForItems before writing an attachment': [
@@ -73,6 +80,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/cmi5/launch.ts newestPackage',
     'courses/items/launch.ts findItem',
     'courses/items/launch.ts writeAttempt',
+    // An answer: the poll of an attempt in an enrolment, once its course is held.
+    'courses/poll/answer.ts heldPoll',
     'courses/scorm/launch.ts keptData',
     'courses/scorm/launch.ts newestPackage',
   ],
@@ -87,6 +96,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   'part of a read of an enrolment, or after one': [
     'courses/due.ts dueOfEnrolmentAt',
     'courses/item-counts.ts itemCounts',
+    // A mark by hand looks for the enrolment first.
+    'courses/items/lesson-mark-rows.ts findLesson',
     // The preview reads it without an enrolment, once it found the course with the condition.
     'courses/items/outline.ts rowsOf',
     // findMyCourse checks the course, enrolment and availability before reading the item.
@@ -112,6 +123,18 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'videos/watchable.ts WAITS',
     'videos/watchable.ts WATCHABLE',
     'videos/watchable.ts watchableInItem',
+  ],
+  'it reads the week of `finishedLastWeek`, which has the condition': [
+    'due-reminders/finished-letter.ts finishedPeople',
+  ],
+  'its own SQL leaves deleted courses out': [
+    'category-rules/count.ts countCategoryRule',
+    'category-rules/read.ts namedRules',
+  ],
+  'it only locks, and what comes after it looks whether the course is there': [
+    'category-rules/lock.ts lockBeforeMove',
+    'category-rules/lock.ts lockBeforePublishing',
+    'enrolment-rules/change.ts holdEnrolling',
   ],
   'only courses that a rule names, and a deleted one took its rules along': [
     'enrolment-rules/circle.ts circleOf',
@@ -179,6 +202,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     // What happened to a person keeps its name in the file of their data.
     'person-data/names.ts courseTitle',
     'person-data/names.ts itemTitle',
+    'person-data/result-tables.ts RESULT_TABLES',
+    'person-data/result-tables.ts pollAnswersOf',
   ],
 };
 

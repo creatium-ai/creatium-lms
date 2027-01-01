@@ -3,6 +3,7 @@ import {
   CompanyPolicyParams,
   CompanyPolicyText,
   MyCompanyPolicies,
+  MyCompanyPoliciesQuery,
   OpenCompanyPolicy,
 } from '@open-lms/contracts';
 import {
@@ -63,13 +64,17 @@ function registerReading(api: Api, db: () => Database): void {
     method: 'get',
     path: '/me/company-policies',
     access,
+    query: MyCompanyPoliciesQuery,
     response: MyCompanyPolicies,
-    handler: async ({ principal }) => ({
-      items: (await listMyPolicies(db(), readerOf(principal))).map(({ acceptedAt, ...policy }) => ({
-        ...policy,
-        acceptedAt: acceptedAt?.toISOString() ?? null,
-      })),
-    }),
+    handler: async ({ principal, query }) => {
+      const policies = await listMyPolicies(db(), readerOf(principal), query.search);
+      return {
+        items: policies.map(({ acceptedAt, ...policy }) => ({
+          ...policy,
+          acceptedAt: acceptedAt?.toISOString() ?? null,
+        })),
+      };
+    },
   });
 
   api.route({

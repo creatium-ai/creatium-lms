@@ -10,8 +10,10 @@ export {
   type InModules,
 } from './__tests__/course-item-seeds.js';
 export {
+  ASSIGNMENT_ITEM,
   COACH_ITEM,
   ROLEPLAY_ITEM,
+  seedHandIn,
   seedItem,
   seedModule,
   toolItem,
@@ -24,6 +26,8 @@ export { seedPersonData, type SeededPersonData } from './__tests__/person-data-s
 export { PAGE_ITEM, pageDoc, seedPage, seedPicture } from './__tests__/page-seeds.js';
 export { seedCmi5Package } from './__tests__/cmi5-seeds.js';
 export { seedLtiLearner, seedLtiTool, startedLaunch } from './__tests__/lti-seeds.js';
+export { peerItem, SAID, seedPeerReview } from './__tests__/peer-review-seeds.js';
+export { pollItem, pollOf, seedAnsweredPoll } from './__tests__/poll-seeds.js';
 export { seedLibraryItem } from './__tests__/library-seeds.js';
 export { storeLibraryPackage } from './library/store-package.js';
 export {

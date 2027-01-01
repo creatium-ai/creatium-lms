@@ -15,6 +15,8 @@ import { MissingCourse } from '../_course/CourseScreen';
 import { Wrap } from '../_course/styles';
 import { gradebookPath } from '../_gradebook/address';
 import { GRADEBOOK_COPY } from '../_gradebook/copy';
+import { HandInsSection } from '../_hand-ins/HandInsSection';
+import type { HandInsView } from '../_hand-ins/load';
 import { LearnersSection } from '../_learners/LearnersSection';
 import type { LearnersView } from '../_learners/load';
 import { reportPath } from '../_list/areas';
@@ -28,6 +30,7 @@ export interface ReportScreenProps {
     title: string | null;
     view: LearnersView;
     lessons: Promise<Report | null> | null;
+    handIns?: HandInsView;
   } | null;
   abilities: Abilities;
   /** False for a manager of some teams, whom the API gives only their own people. */
@@ -39,7 +42,7 @@ export function ReportScreen({ report, abilities, everyone }: ReportScreenProps)
   if (report === null || report.view.kind === 'missing') {
     return <MissingCourse back={PROGRESS_PATH} />;
   }
-  const { id, view } = report;
+  const { id, view, handIns } = report;
   const title = report.title ?? REPORT_TITLE;
   const trail = [{ label: 'Analytics', href: PROGRESS_PATH }, { label: title }];
   const base =
@@ -59,7 +62,10 @@ export function ReportScreen({ report, abilities, everyone }: ReportScreenProps)
         abilities={abilities}
         everyone={everyone}
       >
-        {report.lessons && <LessonReport lessons={report.lessons} />}
+        {handIns === undefined ? null : <HandInsSection courseId={id} view={handIns} />}
+        {report.lessons && (
+          <LessonReport lessons={report.lessons} course={{ id, title: report.title }} />
+        )}
       </LearnersSection>
     </PageStack>
   );

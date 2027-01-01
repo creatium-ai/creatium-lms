@@ -24,6 +24,7 @@ import { actorOf, NO_SUCH_PERSON, personOr } from '../people/answer.js';
 import { decodeCursor, encodeCursor } from '../people/cursor.js';
 import { ownFieldsOf, refuseOwnFields } from '../people/own-fields.js';
 import { peoplePolicy } from '../people/policy.js';
+import { workFor } from '../people/work.js';
 import { type CodeSetup } from '../people/sign-in-code.js';
 import { registerPeopleAccessRoutes } from './people-access.js';
 import { registerPeopleImportRoutes } from './people-import.js';
@@ -164,7 +165,11 @@ function registerEditing(api: Api, db: () => Database): void {
       const outcome = await updatePerson(db(), actor, policy, params.id, body);
       refuseOwnFields(outcome, body);
       const person = await shownPerson(db(), principal.organisationId, outcome);
-      return { ...person, ...(await ownFieldsOf(db(), principal, person.id)) };
+      return {
+        ...person,
+        ...(await ownFieldsOf(db(), principal, person.id)),
+        ...(await workFor(db(), principal, person.id)),
+      };
     },
   });
 }

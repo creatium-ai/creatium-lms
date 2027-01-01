@@ -22,15 +22,15 @@ const REVOKE_MS = 5000;
 // An admin waits for this one.
 const ASK_ABOUT_APP_MS = 8000;
 
-const randomWord = (): string => randomBytes(32).toString('base64url');
-const sha256 = (text: string) => createHash('sha256').update(text);
+export const randomWord = (): string => randomBytes(32).toString('base64url');
+export const sha256 = (text: string) => createHash('sha256').update(text);
 
 export const personalProvider = (
   { personal }: Connectors,
   id: string,
 ): PersonalProvider | undefined => personal?.providers.find((provider) => provider.id === id);
 
-interface UsedApp {
+export interface UsedApp {
   app: ProviderApp;
   /** Kept with what is made through it. Null for the organisation's own app. */
   readyMadeClientId: string | null;
@@ -40,7 +40,7 @@ interface UsedApp {
  * The app an organisation uses at a provider: its own when it saved one, else the ready-made one it
  * turned on. Undefined when it did neither, or when that app cannot be used now.
  */
-async function appFor(
+export async function appFor(
   db: Database,
   { box, personal }: Connectors,
   organisationId: string,

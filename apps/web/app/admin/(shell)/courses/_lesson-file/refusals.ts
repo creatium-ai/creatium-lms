@@ -25,6 +25,12 @@ const REASONS: Readonly<Record<string, string>> = {
   interrupted: LOST,
   unreachable: LOST,
   lost_after: LOST_AFTER,
+  sign_in_over: 'The sign-in there is over. Choose the file again.',
+  access_not_given: 'The LMS was not allowed to read it. Choose it again, then allow it.',
+  app_not_working: 'The connection of your company does not work. Tell your admin.',
+  file_not_there: 'It cannot be read. It may be gone, or no file that can be copied.',
+  provider_unavailable: 'It did not arrive. Try again in a moment.',
+  copy_lost: `No clear answer came back, so the file is not added. ${MAY_BE_KEPT} Choose it again.`,
   unauthenticated: 'Your session has ended. Sign in again in another tab, then try again here.',
   auth_unavailable: 'Your sign-in could not be checked just now. Try again in a minute.',
   company_closed: CLOSED_MESSAGE,
@@ -42,6 +48,11 @@ const FINAL: ReadonlySet<string> = new Set([
   'over_limit',
   'validation_failed',
   'upload_selection_changed',
+  'sign_in_over',
+  'access_not_given',
+  'app_not_working',
+  'file_not_there',
+  'copy_lost',
   'company_closed',
   'company_changed',
   'forbidden',
@@ -51,9 +62,11 @@ export interface FileRefusal {
   code: string;
   /** How much a company may keep, where that is what is full. */
   limit?: number;
+  /** A pick works once, so the same one cannot be tried again. */
+  isUsed?: boolean;
 }
 
-export const mayRetry = ({ code }: FileRefusal): boolean => !FINAL.has(code);
+export const mayRetry = ({ code, isUsed }: FileRefusal): boolean => !isUsed && !FINAL.has(code);
 
 /** Why a file was not taken, in one line. */
 export function refusalText({ code, limit }: FileRefusal): string {
