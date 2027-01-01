@@ -4,8 +4,7 @@
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   gap: 12px;
   align-items: center;
-  padding-block: 12px;
-  border-top: 1px solid var(--line);
+  margin-top: 14px;
 }
 
 .steps p {

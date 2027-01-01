@@ -48,7 +48,7 @@ describe.each([
     await userEvent.click(screen.getByRole('button', { name: 'Next module: Practice' }));
 
     const [heading] = screen.getAllByRole('heading', { level: 3 });
-    expect(heading!.textContent).toContain('Practice');
+    expect(heading!.textContent).toMatch(/Module 2.*Practice/);
     expect(document.activeElement).toBe(heading);
     expect(screen.queryByRole('button', { name: /^Next module/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Previous module: The basics' })).toBeTruthy();

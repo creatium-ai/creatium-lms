@@ -3,9 +3,8 @@ import type { JSX } from 'react';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
 import type { CourseItem } from '../../_learning/model';
 import styles from './curriculum.module.css';
-import { LessonIcon } from './LessonIcon';
 
-const CHECK = 17;
+const MARK = 17;
 
 interface LessonProps {
   item: CourseItem;
@@ -39,22 +38,29 @@ function LessonName({ item, isNext, opensAfter, isClosed }: LessonProps): JSX.El
   );
 }
 
+/** At the end of the line: done, or still locked. The same room is kept where it is neither. */
+function Mark({ item }: Pick<LessonProps, 'item'>): JSX.Element {
+  return (
+    <span className={styles.mark} data-done={item.done || undefined}>
+      {item.done ? (
+        <>
+          <CheckIcon size={MARK} />
+          <VisuallyHidden>Done</VisuallyHidden>
+        </>
+      ) : null}
+      {item.opensAfter && !item.done ? <LockIcon size={MARK} /> : null}
+    </span>
+  );
+}
+
 /** One lesson of a module, with what it waits for. */
 export function Lesson(props: LessonProps): JSX.Element {
   const { item, isNext } = props;
   return (
     <li className={styles.lesson} data-next={isNext}>
-      <span className={styles.kind}>
-        {item.opensAfter ? <LockIcon size={CHECK} /> : <LessonIcon kind={item.kind} />}
-      </span>
       <span className={styles.name}>
         <LessonName {...props} />
-        <small>{item.kind}</small>
-        {item.optional && (
-          <small data-optional>
-            <span> · </span>Optional
-          </small>
-        )}
+        {item.optional && <small>Optional</small>}
         {item.opensAfter ? (
           <small className={styles.waits}>
             <VisuallyHidden>Locked. </VisuallyHidden>
@@ -62,12 +68,8 @@ export function Lesson(props: LessonProps): JSX.Element {
           </small>
         ) : null}
       </span>
-      {item.done ? (
-        <span className={styles.done}>
-          <CheckIcon size={CHECK} />
-          <VisuallyHidden>Done</VisuallyHidden>
-        </span>
-      ) : null}
+      <small className={styles.type}>{item.kind}</small>
+      <Mark item={item} />
     </li>
   );
 }

@@ -1,12 +1,9 @@
-import { CheckIcon } from '@open-lms/maker-ui';
 import { useId, useState, type JSX, type ReactNode } from 'react';
 import { lessonsText } from '../../_learning/lessons-text';
 import { nextItemOf, type Course, type CourseModule } from '../../_learning/model';
 import { ModuleSteps, useOneModule } from '../_shared/ModuleSteps';
 import styles from './curriculum.module.css';
 import { Lesson } from './CurriculumLesson';
-
-const CHECK = 17;
 
 /** How far a module is, or what comes before it. */
 function standingOf(module: CourseModule): string {
@@ -36,14 +33,15 @@ interface ModuleProps {
 /** Its number, its name and how far it is. */
 function ModuleName({ module, number }: Pick<ModuleProps, 'module' | 'number'>): JSX.Element {
   const standing = standingOf(module);
-  const isDone = standing === 'Done';
   const isCount = /lessons?$/.test(standing) && !standing.startsWith('Opens');
   return (
     <>
-      <span className={styles.number} data-done={isDone} aria-hidden="true">
-        {isDone ? <CheckIcon size={CHECK} /> : number}
-      </span>
-      <span className={styles.title}>{module.title}</span>{' '}
+      <span className={styles.head}>
+        <span className={styles.number} aria-hidden="true">
+          Module {number}
+        </span>
+        <span className={styles.title}>{module.title}</span>
+      </span>{' '}
       <small data-count={isCount || undefined}>{standing}</small>
     </>
   );
