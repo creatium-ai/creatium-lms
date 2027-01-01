@@ -29,6 +29,8 @@ async function choose(bytes: Uint8Array<ArrayBuffer> = GZIP, name = 'fire.mbz'):
   await act(async () => {
     fireEvent.change(picker, { target: { files: [new File([bytes], name)] } });
   });
+  // The file is read first, and that takes a moment.
+  await screen.findByRole('heading', { name: /is saved as a draft|was not added/ });
 }
 const answers = (end: Partial<Extract<PutEnd, { kind: 'answered' }>>) =>
   vi.mocked(putFile).mockResolvedValue({

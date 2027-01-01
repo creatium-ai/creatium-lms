@@ -143,7 +143,15 @@ const KINDS: ReadonlyMap<string, Kind> = new Map([
   ['resource', { otherwise: 'File', read: asFile, hasIntro: true }],
 ]);
 
-function introOf(read: Read): { description: string | null; isWhole: boolean } {
+interface Intro {
+  description: string | null;
+  isWhole: boolean;
+}
+
+function introOf(read: Read, { hasIntro }: Kind): Intro {
+  if (!hasIntro) {
+    return { description: null, isWhole: true };
+  }
   const { text, format } = textIn(read, 'intro');
   const lost = { any: false };
   const onLost = () => {
@@ -186,9 +194,7 @@ export async function lessonFrom(
   if (!content) {
     return { whys };
   }
-  const { description, isWhole } = kind.hasIntro
-    ? introOf(read)
-    : { description: null, isWhole: true };
+  const { description, isWhole } = introOf(read, kind);
   const { isHidden, hasCondition } = await settingsOf(tools, activity.folder, isInHidden);
   const all = new Set(whys);
   if (!isWhole) {

@@ -1,7 +1,7 @@
 import { MAX_COURSE_ITEMS, MAX_COURSE_MODULES } from '@open-lms/contracts';
 import { refusedFile } from '../refused.js';
 import { type Archive } from './archive.js';
-import { allAt, at, type Element, textAt, XmlReader } from './xml.js';
+import { allAt, at, type Element, textAt, type XmlReader } from './xml.js';
 
 const BACKUP_XML = 'moodle_backup.xml';
 const COURSE_FOLDER = /^course$/;
