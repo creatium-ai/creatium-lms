@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import { holdCompanyStorage } from './company-storage.js';
 import { recordAudit, type AuditActor } from './audit.js';
 import { holdOpenCompany } from './company-access.js';
@@ -183,14 +183,25 @@ export async function saveBrandLook(
 ): Promise<void> {
   const { organisationId } = actor;
   await db.transaction(async (tx) => {
-    await tx
+    const [changed] = await tx
       .insert(brandLooks)
       // Defaults apply only on insert. On conflict Postgres updates just the submitted columns.
       .values({ organisationId, mainColor: '#10515A', accentColor: '#D9A73E', ...look })
       .onConflictDoUpdate({
         target: brandLooks.organisationId,
         set: { ...look, updatedAt: sql`now()` },
-      });
+        setWhere:
+          or(
+            look.mainColor === undefined ? undefined : ne(brandLooks.mainColor, look.mainColor),
+            look.accentColor === undefined
+              ? undefined
+              : ne(brandLooks.accentColor, look.accentColor),
+          ) ?? sql`false`,
+      })
+      .returning({ id: brandLooks.organisationId });
+    if (!changed) {
+      return;
+    }
     await recordAudit(tx, actor, {
       action: 'brand.look_changed',
       targetId: organisationId,
@@ -207,10 +218,19 @@ export async function saveLearnerTheme(
 ): Promise<void> {
   const { organisationId } = actor;
   await db.transaction(async (tx) => {
-    await tx
+    const [changed] = await tx
       .update(organisations)
       .set({ learnerTheme: theme })
-      .where(eq(organisations.id, organisationId));
+      .where(
+        and(
+          eq(organisations.id, organisationId),
+          sql`${organisations.learnerTheme} is distinct from ${theme}`,
+        ),
+      )
+      .returning({ id: organisations.id });
+    if (!changed) {
+      return;
+    }
     await recordAudit(tx, actor, {
       action: 'brand.theme_changed',
       targetId: organisationId,
