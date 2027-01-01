@@ -1,8 +1,9 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { signedInAs } from '../../../test/me';
 import { resetRequest } from '../../../test/next-headers';
+import { renderInTheme } from '../../../test/render';
 import { loadCoach } from '../../(learner)/_home/coach';
 import LearnerLayout from '../../(learner)/layout';
 import { loadMe } from '../../_api/me';
@@ -44,7 +45,7 @@ afterEach(cleanup);
 
 it('has no coach, no phone code and no menu beside a policy that is to be accepted', async () => {
   vi.mocked(openPolicy).mockResolvedValue({ id: 'one' } as never);
-  render(await LearnerLayout({ children: <p>the page</p> }));
+  renderInTheme(await LearnerLayout({ children: <p>the page</p> }));
   expect(screen.getByText('the policy')).toBeTruthy();
   expect(beside()).toMatchObject({ person: null, coach: null });
   expect(beside().phone).toBeUndefined();
@@ -52,7 +53,7 @@ it('has no coach, no phone code and no menu beside a policy that is to be accept
 
 it('has all three once there is nothing to accept', async () => {
   vi.mocked(openPolicy).mockResolvedValue(null);
-  render(await LearnerLayout({ children: <p>the page</p> }));
+  renderInTheme(await LearnerLayout({ children: <p>the page</p> }));
   expect(screen.getByText('the page')).toBeTruthy();
   expect(beside()).toMatchObject({ coach: COACH, person: expect.any(Object) });
   expect(beside().phone).toBeTruthy();
