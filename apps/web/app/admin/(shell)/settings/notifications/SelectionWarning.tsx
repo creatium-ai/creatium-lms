@@ -23,12 +23,16 @@ export function rejected(
   }
 }
 
-function Names({ people }: { people: Person[] }) {
+type Purpose = 'message' | 'group';
+const cannot = {
+  message: 'can no longer get this notification.',
+  group: 'can no longer be in a group.',
+};
+
+function Names({ people, purpose }: { people: Person[]; purpose: Purpose }) {
   return (
     <>
-      {people.length === 1
-        ? 'This person can no longer get this notification.'
-        : 'These people can no longer get this notification.'}
+      {people.length === 1 ? 'This person' : 'These people'} {cannot[purpose]}
       {people.map((person) => (
         <span key={person.id}>
           <br />
@@ -39,9 +43,9 @@ function Names({ people }: { people: Person[] }) {
   );
 }
 
-type Props = { error: Problem; change: Selection['change'] };
+type Props = { error: Problem; change: Selection['change']; purpose?: Purpose };
 
-export function SelectionWarning({ error, change }: Props) {
+export function SelectionWarning({ error, change, purpose = 'message' }: Props) {
   if (!error) {
     return null;
   }
@@ -52,7 +56,7 @@ export function SelectionWarning({ error, change }: Props) {
   );
   return (
     <Notice tone="warning" role="alert" action={action}>
-      {typeof error === 'string' ? error : <Names people={error.unavailable} />}
+      {typeof error === 'string' ? error : <Names people={error.unavailable} purpose={purpose} />}
     </Notice>
   );
 }
