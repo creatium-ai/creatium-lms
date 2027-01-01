@@ -28,8 +28,8 @@ An author adds a date to a classroom session and turns on **Online, in our meeti
 - **Join online** opens 15 minutes before the start and is there until the end. The room itself stays
   open for an hour after that, so nobody is thrown out of a session that runs over.
 - **Learners** need a place on the date. They come in as viewers.
-- **Whoever plans the dates of the course or marks who came** comes in as a moderator, from the date in
-  the course or its report.
+- **Whoever marks who came** comes in as a moderator, from the date in the course or its report. That
+  needs the right to see progress. Someone who only plans the dates sees how many people come.
 - **Everyone joins through the LMS.** The address of the room is made for one person at that moment. It is
   in no email and in no calendar file.
 - **Who joined** is written beside each name in the list of the date, as a hint. It marks nobody: a person

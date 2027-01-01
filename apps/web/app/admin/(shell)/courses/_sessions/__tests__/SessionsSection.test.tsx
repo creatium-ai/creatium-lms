@@ -182,16 +182,30 @@ describe('the meeting room', () => {
     );
   });
 
-  it('lets in who plans the dates, also without seeing the people', async () => {
+  it('lets in whoever marks the people', async () => {
     const replace = vi.fn();
     vi.stubGlobal('open', () => ({ location: { replace } }));
     vi.mocked(joinRoom).mockResolvedValue({ url: 'https://meet.example.test/join' });
-    await show(withRoom({ canSeePeople: false, canMark: false }));
+    await show(withRoom({ canPlan: false }));
     await open(ROW);
     await press(ROOM_COPY.join);
     expect(joinRoom).toHaveBeenCalledWith({ courseId: COURSE, dateId: going.id });
     expect(replace).toHaveBeenCalledWith('https://meet.example.test/join');
     vi.unstubAllGlobals();
+  });
+
+  it('gives someone who only plans the date and the numbers, and no way in', async () => {
+    const only = { canSeePeople: false, canMark: false };
+    await show(withRoom(only));
+    expect(screen.getByText(ROW)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: ROW })).toBeNull();
+    cleanup();
+    const [lesson] = withRoom().lessons;
+    const soon = { ...going, startsAt: new Date(now + 600_000).toISOString() };
+    await show(view({ lessons: [{ ...lesson!, coming: [soon], past: [] }], ...only }));
+    await open(ROW);
+    expect(screen.getByRole('button', { name: C.change })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: ROOM_COPY.join })).toBeNull();
   });
 
   it('is no place for someone who only reads how people are doing', async () => {

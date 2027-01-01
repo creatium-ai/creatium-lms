@@ -44,9 +44,9 @@ type May = Pick<CourseSessions, 'canPlan' | 'canSeePeople' | 'canMark' | 'hasMee
 const canChange = ({ canPlan }: May, { coming }: SessionLesson, date: SessionDate): boolean =>
   canPlan && !date.canceled && coming.some(({ id }) => id === date.id);
 
-/** Whoever plans the dates or marks the people leads the meeting. */
-const canJoin = ({ canPlan, canMark }: May, date: SessionDate): boolean =>
-  date.meetingRoom === true && !date.canceled && (canPlan || canMark);
+/** Whoever marks the people leads the meeting. Planning the dates is not enough. */
+const canJoin = ({ canMark }: May, date: SessionDate): boolean =>
+  date.meetingRoom === true && !date.canceled && canMark;
 
 /** A date that goes on is listed with the past ones, where nobody would look for it. */
 const goesOn = (date: SessionDate): boolean =>
@@ -65,7 +65,7 @@ function Lesson({ lesson, may, ask }: LessonProps): JSX.Element {
     dates.map((date) =>
       toRow(
         date,
-        canSeePeople || canChange(may, lesson, date) || canJoin(may, date)
+        canSeePeople || canChange(may, lesson, date)
           ? () => ask({ kind: 'people', lesson, date })
           : undefined,
       ),

@@ -15,11 +15,11 @@ import {
 import { type Principal } from '../auth/principal.js';
 import { ApiError } from '../errors.js';
 import { type Log } from '../http/request-context.js';
-import { anyOf, type Api } from '../http/route.js';
+import { type Api } from '../http/route.js';
 import { type Guest, MeetingError, type Room } from '../modules/meetings/provider.js';
 import { PROVIDERS } from '../modules/meetings/providers.js';
 import { meetingServerOf, type Meetings, NO_MEETINGS } from '../modules/meetings/settings.js';
-import { MARKS, PLANS, reachOf } from './course-sessions.js';
+import { MARKS } from './course-sessions.js';
 import { REFUSED } from './learning-refusals.js';
 import { registerMeetingServer } from './meeting-server.js';
 
@@ -121,13 +121,14 @@ function registerSessionRoom(api: Api, db: () => Database, meetings: Meetings): 
   api.route({
     method: 'post',
     path: '/courses/:courseId/session-dates/:dateId/join',
-    access: anyOf(PLANS, MARKS),
+    // As marking who was there: whoever moderates sees by name who is in the room.
+    access: MARKS,
     params: SessionDateParams,
     response: RoomAddress,
     errors: ['not_found', 'conflict', 'too_many_requests', 'provider_unavailable'],
     cacheControl: PRIVATE,
-    handler: ({ principal, scopes, params, log }) => {
-      const ask = () => roomForTrainer(db(), { scope: reachOf(principal, scopes), ...params });
+    handler: ({ principal, scope, params, log }) => {
+      const ask = () => roomForTrainer(db(), { scope, ...params });
       return enter({ principal, log, moderates: true, ask });
     },
   });
