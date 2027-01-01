@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LEARNER_FIELD_LABELS, LearnerFileField } from './courses/attempt.js';
+import { LEARNER_FIELD_LABELS, type LearnerFileField } from './courses/attempt.js';
 import { LearnerStatus } from './courses/course-learners-query.js';
 import { NO_CONTROL, oneLine } from './courses/course.js';
 import { PageQuery } from './courses/paging.js';
