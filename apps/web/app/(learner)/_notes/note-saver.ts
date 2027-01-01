@@ -1,5 +1,6 @@
 import { MAX_NOTE_LENGTH, type LearnerNote, type NotePlace } from '@open-lms/contracts';
 import type { ClientFailure, ClientResult } from '../_client/learner-api';
+import { cutNote } from './cut-note';
 import {
   bothOf,
   cleaned,
@@ -8,12 +9,11 @@ import {
   newId,
   placeOf,
   refusalOf,
-  wordsOf,
   type Draft,
   type SaveStatus,
 } from './note-draft';
 import { SaverBase } from './saver-base';
-import { NO_PLACE, passes, type SaverCalls, type SaverView } from './saver-calls';
+import { NO_PLACE, passes, type SaverCalls } from './saver-calls';
 
 const AFTER_TYPING_MS = 900;
 const AGAIN_MS = [2000, 5000, 10_000, 30_000];
@@ -26,9 +26,6 @@ const WAITS_FOR_A_CHOICE: ReadonlySet<SaveStatus> = new Set(['changed', 'deleted
  */
 export class NoteSaver extends SaverBase {
   private id = newId();
-  /** The words of the request that is on its way. */
-  private sent: Draft | null = null;
-  private left = false;
   private tries = 0;
   /** Sent without an answer: each can have arrived. */
   private unanswered: Draft[] = [];
@@ -62,6 +59,9 @@ export class NoteSaver extends SaverBase {
   leave(): void {
     this.left = true;
     this.choose();
+    if (this.now.status === 'too_long') {
+      this.judge();
+    }
     this.flush();
   }
 
@@ -85,13 +85,6 @@ export class NoteSaver extends SaverBase {
     const text = bothOf(theirs, draft);
     this.set({ note: theirs, theirs: null, status: 'idle' });
     this.write({ text, atSeconds: theirs.atSeconds ?? draft.atSeconds });
-  }
-
-  useTheirs(): void {
-    const { theirs } = this.now;
-    if (theirs !== null) {
-      this.set({ note: theirs, theirs: null, draft: wordsOf(theirs), status: 'saved' });
-    }
   }
 
   /** The note was deleted elsewhere, and these words are to stay: as a new one. */
@@ -118,16 +111,6 @@ export class NoteSaver extends SaverBase {
     }
   }
 
-  private set(change: Partial<SaverView>): void {
-    const now = { ...this.now, ...change };
-    this.show({ ...now, behind: this.isBehind(now.draft) });
-  }
-
-  /** An empty field is never sent, so nothing of it is lost. */
-  private isBehind(draft: Draft): boolean {
-    return this.sent !== null && draft.text.trim() !== '' && !isSame(this.sent, draft);
-  }
-
   private saveIn(ms: number): void {
     this.startTimer(() => void this.save(), this.left ? 0 : ms);
   }
@@ -138,7 +121,7 @@ export class NoteSaver extends SaverBase {
     this.stopTimer();
     if (draft.text.trim() === '') {
       this.set({ status: note === null ? 'idle' : 'empty' });
-    } else if (draft.text.length > MAX_NOTE_LENGTH) {
+    } else if (draft.text.length > MAX_NOTE_LENGTH && !this.left) {
       this.set({ status: 'too_long' });
     } else if (note !== null && isSame(note, draft)) {
       this.set({ status: 'saved' });
@@ -159,12 +142,23 @@ export class NoteSaver extends SaverBase {
       : this.calls.create({ ...draft, ...this.place, id: this.id }, options);
   }
 
+  /** The words after the ones just kept, if they were too many for one note, go into another. */
+  private goOn(note: LearnerNote): void {
+    const { draft } = this.now;
+    const [part, rest] = cutNote(draft.text);
+    if (this.left && rest !== '' && note.text === part) {
+      this.id = newId();
+      this.place = placeOf(note) ?? this.place;
+      this.set({ note: null, draft: { ...draft, text: rest } });
+    }
+  }
+
   private async save(): Promise<void> {
     this.stopTimer();
     if (this.sent !== null) {
       return;
     }
-    const { draft } = this.now;
+    const draft = this.nextWords();
     this.sent = draft;
     const result = await this.send(draft);
     if (result.ok) {
@@ -182,6 +176,7 @@ export class NoteSaver extends SaverBase {
     this.unanswered = [];
     this.set({ note });
     this.onKept(note);
+    this.goOn(note);
     // More was typed in the meantime, or an older try of the same note had arrived.
     this.judge();
   }

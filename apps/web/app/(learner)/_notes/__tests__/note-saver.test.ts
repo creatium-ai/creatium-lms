@@ -270,6 +270,85 @@ describe('a field that is left before the person chose', () => {
   });
 });
 
+describe('a field that is left with too much for one note', () => {
+  const sent = () => create.mock.calls.map(([body]) => body.text);
+  const ids = () => create.mock.calls.map(([body]) => body.id);
+  const leaveWith = (saver: NoteSaver, text: string) => {
+    type(saver, text);
+    expect(saver.view().status).toBe('too_long');
+    saver.leave();
+  };
+
+  it('saves 2,001 characters as two notes of the same moment', async () => {
+    create.mockImplementation(({ text, atSeconds }: LearnerNote) =>
+      Promise.resolve(yes({ ...note(text), atSeconds })),
+    );
+    const saver = fresh();
+    saver.write({ text: 'a'.repeat(2001), atSeconds: 7 });
+    saver.leave();
+    await settle();
+    expect(create.mock.calls).toMatchObject([
+      [{ ...PLACE, text: 'a'.repeat(2000), atSeconds: 7 }, { keepalive: true }],
+      [{ ...PLACE, text: 'a', atSeconds: 7 }, { keepalive: true }],
+    ]);
+    expect(new Set(ids()).size).toBe(2);
+    expect(onKept).toHaveBeenCalledTimes(2);
+    expect(saver.view().status).toBe('saved');
+  });
+
+  it('saves three parts one after the other, with every word', async () => {
+    const text = 'word '.repeat(1000);
+    leaveWith(fresh(), text);
+    expect(create).toHaveBeenCalledOnce();
+    await settle();
+    expect(sent()).toHaveLength(3);
+    expect(sent().join('')).toBe(text);
+  });
+
+  it('puts the first part in the note that was changed', async () => {
+    leaveWith(saved(), `${'a'.repeat(2000)}b`);
+    await settle();
+    expect(change.mock.calls).toMatchObject([[ID, { text: 'a'.repeat(2000), version: 1 }]]);
+    expect(create.mock.calls).toMatchObject([[{ ...PLACE, text: 'b' }]]);
+  });
+
+  it('tries a part without an answer again, as the same note', async () => {
+    create
+      .mockImplementationOnce(({ text }: LearnerNote) => Promise.resolve(yes(note(text))))
+      .mockResolvedValueOnce(no(503));
+    const saver = fresh();
+    leaveWith(saver, `${'a'.repeat(2000)}${'b'.repeat(2000)}c`);
+    await settle();
+    expect(saver.view().status).toBe('retrying');
+    await settle(2000);
+    expect(sent()).toEqual(['a'.repeat(2000), 'b'.repeat(2000), 'b'.repeat(2000), 'c']);
+    expect(ids()[2]).toBe(ids()[1]);
+    expect(saver.view().status).toBe('saved');
+  });
+
+  it('keeps all that is left when a part is refused', async () => {
+    create
+      .mockImplementationOnce(({ text }: LearnerNote) => Promise.resolve(yes(note(text))))
+      .mockResolvedValueOnce(no(409));
+    const saver = fresh();
+    leaveWith(saver, `${'a'.repeat(2000)}${'b'.repeat(2000)}c`);
+    await settle(60_000);
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(stateOf(saver)).toEqual(['full', `${'b'.repeat(2000)}c`]);
+  });
+
+  it('goes on after the request that was on its way', async () => {
+    const saver = fresh();
+    type(saver, 'First');
+    saver.flush();
+    type(saver, 'a'.repeat(2001));
+    saver.leave();
+    await settle();
+    expect(sent()).toEqual(['First', 'a']);
+    expect(change.mock.calls).toMatchObject([[ID, { text: 'a'.repeat(2000) }]]);
+  });
+});
+
 describe('a refusal', () => {
   it.each([
     [409, 'full'],

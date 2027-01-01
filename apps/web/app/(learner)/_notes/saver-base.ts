@@ -1,10 +1,15 @@
 import type { LearnerNote } from '@open-lms/contracts';
-import { EMPTY, wordsOf } from './note-draft';
+import { cutNote } from './cut-note';
+import { EMPTY, isSame, wordsOf, type Draft } from './note-draft';
 import type { SaverView } from './saver-calls';
 
 /** What the field shows, whoever listens to it, and the one timer until the next try. */
 export class SaverBase {
   protected now: SaverView;
+  /** The words of the request that is on its way. */
+  protected sent: Draft | null = null;
+  /** The field is gone. */
+  protected left = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private readonly listeners = new Set<() => void>();
 
@@ -25,9 +30,28 @@ export class SaverBase {
     return () => this.listeners.delete(listener);
   };
 
-  protected show(now: SaverView): void {
-    this.now = now;
+  useTheirs(): void {
+    const { theirs } = this.now;
+    if (theirs !== null) {
+      this.set({ note: theirs, theirs: null, draft: wordsOf(theirs), status: 'saved' });
+    }
+  }
+
+  protected set(change: Partial<SaverView>): void {
+    const now = { ...this.now, ...change };
+    this.now = { ...now, behind: this.isBehind(now.draft) };
     this.listeners.forEach((listener) => listener());
+  }
+
+  /** All of them, or as many as one note takes once nobody is there to shorten them. */
+  protected nextWords(): Draft {
+    const { draft } = this.now;
+    return this.left ? { ...draft, text: cutNote(draft.text)[0] } : draft;
+  }
+
+  /** An empty field is never sent, so nothing of it is lost. */
+  private isBehind(draft: Draft): boolean {
+    return this.sent !== null && draft.text.trim() !== '' && !isSame(this.sent, draft);
   }
 
   protected isWaiting(): boolean {

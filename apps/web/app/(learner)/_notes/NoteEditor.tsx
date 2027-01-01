@@ -3,7 +3,7 @@
 import { Button, Checkbox, Notice, TextArea } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { clockText } from '../_courses/course-row';
-import { atText, NOTES_COPY as C, STATUS_TEXT, tooLongText } from './copy';
+import { atText, NOTES_COPY as C, STATUS_TEXT, statusText, tooLongText } from './copy';
 import * as S from './styles';
 import { useNoteEditor, type EditorProps, type NoteEditing } from './use-note-editor';
 
@@ -48,9 +48,6 @@ function Deleted({ saver, onGone }: NoteEditing & Pick<EditorProps, 'onGone'>): 
   );
 }
 
-const statusText = ({ status }: NoteEditing['view']): string =>
-  status === 'too_long' || status === 'changed' || status === 'deleted' ? '' : STATUS_TEXT[status];
-
 interface NoteEditorProps extends EditorProps {
   doneLabel: string;
   autoFocus?: boolean;
@@ -83,7 +80,7 @@ export function NoteEditor({ doneLabel, autoFocus, ...props }: NoteEditorProps):
       <Changed {...editing} />
       {status === 'deleted' ? <Deleted {...editing} onGone={props.onGone} /> : null}
       <S.Row>
-        <S.Small role="status">{statusText(view)}</S.Small>
+        <S.Small role="status">{status === 'deleted' ? '' : statusText(status)}</S.Small>
         {note === null ? null : (
           <Button size="sm" variant={QUIET} onClick={editing.close}>
             {doneLabel}

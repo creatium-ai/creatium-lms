@@ -20,6 +20,7 @@ import { decideLearner, type LearnerState } from './_guard/decide';
 import { loadLearner } from './_guard/who';
 import { brandOf } from './_home/brand';
 import { loadCoach } from './_home/coach';
+import { UnsavedNote } from './_notes/UnsavedNote';
 import { BarPhone } from './_themes/_shared/BarPhone';
 import { currentTheme } from './_themes/current';
 import { KeepTheme } from './_themes/kept-theme';
@@ -98,6 +99,7 @@ const Unseen = ({
     <OrganizationIcon icon={icon} logo={logo} />
     <KeepTheme id={id} />
     <NoConnection />
+    <UnsavedNote />
   </>
 );
 
