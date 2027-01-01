@@ -10,6 +10,7 @@ import {
   standing,
 } from '../../__tests__/enrolment-rules.js';
 import { seedGroup } from '../../__tests__/groups.js';
+import { dbNow, hoursFrom } from '../../__tests__/learning-paths.js';
 import {
   openTestDb,
   seedOrganisation,
@@ -20,6 +21,7 @@ import {
 import { type AuditActor } from '../../audit.js';
 import {
   deleteCourse,
+  findMyCourse,
   renameCourseCategory,
   restoreCourse,
   setPublished,
@@ -232,6 +234,34 @@ describe('a rule that gives a category', () => {
       category: 'Safety',
       due: { kind: 'relative', days: 7 },
     });
+  });
+
+  it('does not give a fixed date that has passed to who gets a course after it', async () => {
+    const one = await course('Safety');
+    const now = await dbNow(t.db);
+    await create('Safety', { due: { kind: 'fixed', at: hoursFrom(now, 24) } });
+    // Three days go by.
+    const passed = hoursFrom(now, -48);
+    const { categoryRules, enrolmentRules, enrolmentRuleCoverage: coverage } = schema;
+    const past = { dueAt: passed };
+    await t.db.update(categoryRules).set(past).where(eq(categoryRules.organisationId, org));
+    await t.db.update(enrolmentRules).set(past).where(eq(enrolmentRules.organisationId, org));
+    await t.db
+      .update(coverage)
+      .set({ since: hoursFrom(now, -72) })
+      .where(eq(coverage.organisationId, org));
+    const late = await seedPerson(t.db, org, { status: 'active' });
+    await joinGroup(t.db, { organisationId: org, userId: late }, group);
+    const added = await course('Safety');
+
+    const dueOf = async (userId: string, courseId: string) => {
+      const found = await findMyCourse(t.db, { organisationId: org, userId, courseId });
+      return 'course' in found ? found.course.dueAt : found.status;
+    };
+    expect(await dueOf(member, one)).toEqual(passed);
+    expect(await dueOf(late, one)).toBeNull();
+    expect(await dueOf(member, added)).toBeNull();
+    expect(await dueOf(late, added)).toBeNull();
   });
 });
 

@@ -21,7 +21,8 @@ Learners can get [an email before and after the date](due-reminders.md).
   they joined it or when it was assigned, whichever is later.
 - **Giving or changing a date** starts everyone's days again on that day, so a number of days never
   makes a group late at once. Saving the same date again changes nothing.
-- **A fixed date that has passed** is not given to people who join after it.
+- **A fixed date that has passed** is not given to people who get the course after it, also when
+  the course joins a category they are given.
 - **Leaving and coming back** starts the days again. Someone back within 24 hours never left.
 - **Overdue** means the date has passed and the person has not completed the course. A course that is
   not published, and a deactivated account, are never overdue.
