@@ -292,7 +292,7 @@ describe('nothing is added', () => {
     });
     expect(await add({ itemIds: [itemId] })).toMatchObject({ status: 'added' });
     expect(await nothingFrom({ itemIds: [itemId], revision: 1 })).toEqual({
-      status: 'ordered_laddersalready_in_course',
+      status: 'ordered_package_already_in_course',
     });
   });
 });

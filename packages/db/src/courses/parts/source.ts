@@ -56,6 +56,8 @@ async function asOneModule(tx: Transaction, course: CourseRow): Promise<SourceMo
       courseId: id,
       moduleId: id,
       libraryItemId: null,
+      // As the database has it for a new lesson.
+      gradeWeight: 1,
       removedAt: null,
     })),
   }));

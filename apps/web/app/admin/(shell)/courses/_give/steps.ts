@@ -55,9 +55,10 @@ export async function counted(
 export async function saved(at: At, choice: GiveCoursesCheckBody): Promise<At> {
   const seen = at.step.kind === 'preview' ? at.step.counts.seen : undefined;
   const answer = await unlessOld(saveChoiceAction({ ...choice, seen }), LOST);
-  switch (answer?.kind) {
-    case undefined:
-      return at;
+  if (answer === null) {
+    return at;
+  }
+  switch (answer.kind) {
     case 'saved':
       return { ...START, step: { kind: 'saved', saved: answer.saved } };
     case 'changed_since':

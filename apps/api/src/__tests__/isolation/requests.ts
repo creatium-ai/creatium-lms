@@ -37,11 +37,11 @@ const CSV = Buffer.from('email,name\nnew@example.test,New\n');
 const COURSES = Buffer.from('course,lesson,address\nNew,One,https://learn.example.test/a\n');
 /** A course that the admin does not have yet. */
 const ASSIGNED = (a: Things) => Buffer.from(`email,course\n${a.leadEmail},${a.videoCourse}\n`);
-const CHOICE = (a: Things) => ({ userIds: [a.lead], courseIds: [a.videoCourse] });
-/** What the check says of that choice: all of it is new, nothing is left out, no emails. */
+const CHOICE = (a: Things) => ({ userIds: [a.lead], courseIds: [a.askedCourse] });
+/** What the check says of that choice: all of it is new, nothing is left out, and emails go out. */
 const CHOICE_KEY = (a: Things) => {
-  const pair = { userId: a.lead, courseId: a.videoCourse, dueAt: null };
-  return giveKey([{ ...pair, endsAt: null, endIsNew: false }], new Map(), [[], [], false]);
+  const pair = { userId: a.lead, courseId: a.askedCourse, dueAt: null };
+  return giveKey([{ ...pair, endsAt: null, endIsNew: false }], new Map(), [[], [], true]);
 };
 const NO_LINE = [{ outcome: 'refused', line: { line: 2 } }] as Judged[];
 const LISTED = (a: Things) =>

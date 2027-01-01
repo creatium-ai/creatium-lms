@@ -5,7 +5,7 @@ import { searchElsewhere } from '../found-elsewhere';
 vi.mock('../call', () => ({ callApi: vi.fn() }));
 
 const api = vi.mocked(callApi);
-const failure = { code: 'forbidden', status: 403, requestId: null };
+const failure = { code: 'forbidden' as const, status: 403, requestId: null };
 const find = (query: string) => searchElsewhere(new URLSearchParams(query));
 beforeEach(() => api.mockReset());
 
