@@ -192,6 +192,11 @@ function refusalAt(token: string, course: Course, { kind, place, seen }: Upload)
     : null;
 }
 
+/** An H5P file comes in through the door of SCORM, and has no SCORM manifest. */
+function isH5pFile(kind: Kind, tail: string): boolean {
+  return kind === 'scorm' && !tail.includes(MANIFEST.scorm) && tail.includes(H5P);
+}
+
 async function take(req: IncomingMessage, token: string, upload: Upload): Promise<Answer | null> {
   const { courseId, kind } = upload;
   const state = stateFor(token);
@@ -217,7 +222,7 @@ async function take(req: IncomingMessage, token: string, upload: Upload): Promis
   if (state.refuse) {
     return no(state.refuse.code, state.refuse.problems);
   }
-  const isH5p = kind === 'scorm' && !tail.includes(MANIFEST.scorm) && tail.includes(H5P);
+  const isH5p = isH5pFile(kind, tail);
   if (!isH5p && !tail.includes(MANIFEST[kind])) {
     return no('package_refused', ['no_manifest']);
   }
