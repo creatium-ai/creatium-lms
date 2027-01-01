@@ -497,6 +497,8 @@ describe('the routes', () => {
       'put /courses/:courseId/items/:itemId/cmi5-package': 'courses.manage',
       'post /enrolments/spreadsheet/check': 'enrolments.manage',
       'post /enrolments/spreadsheet': 'enrolments.manage',
+      'post /enrolments/list/check': 'enrolments.manage',
+      'post /enrolments/list': 'enrolments.manage',
       'put /courses/:courseId/enrolments/:userId': 'enrolments.manage',
       'patch /courses/:courseId/enrolments/:userId': 'enrolments.manage',
       'delete /courses/:courseId/enrolments/:userId': 'enrolments.manage',

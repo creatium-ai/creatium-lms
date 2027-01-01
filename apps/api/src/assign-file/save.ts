@@ -31,7 +31,8 @@ function changedSince(): ApiError {
   ]);
 }
 
-const REFUSALS: Record<Exclude<AssignByFileResult['status'], 'assigned'>, () => ApiError> = {
+/** Why nothing of a file was saved. */
+export const REFUSALS: Record<Exclude<AssignByFileResult['status'], 'assigned'>, () => ApiError> = {
   not_allowed: () => refusalOf('not_allowed'),
   changed_since: changedSince,
   busy: () =>

@@ -26,11 +26,19 @@ export interface Assignment extends PersonAndCourse {
  */
 export type AssignByFileResult = { status: 'assigned' | 'not_allowed' | 'changed_since' | 'busy' };
 
-/** Looks at the company while nothing can change who has what, and says what to assign. */
-export type Decide = (tx: Transaction) => Promise<readonly Assignment[] | 'changed_since'>;
+/** Looks at the company while nothing can change who has what, and says what to change. */
+export type Decide<Changes = readonly Assignment[]> = (
+  tx: Transaction,
+) => Promise<Changes | 'changed_since'>;
+
+/** What one kind of file changes: what that is, and how it is written. */
+export interface ByFile<Changes> {
+  decide: Decide<Changes>;
+  save: (tx: Transaction, changes: Changes) => Promise<void>;
+}
 
 /** Takes everything back: something changed after the lines were looked at. */
-class ChangedSince extends Error {}
+export class ChangedSince extends Error {}
 
 type Written = PersonAndCourse & { endsAt: string | null };
 const keyOf = ({ userId, courseId }: PersonAndCourse): string => `${userId} ${courseId}`;
@@ -70,11 +78,29 @@ async function write(tx: Transaction, organisationId: string, given: readonly As
   }
 }
 
-async function assignAll(
+/** Assigns these courses, each with its record. `givenBy` lets a later list take them away again. */
+export async function giveCourses(
+  tx: Transaction,
+  actor: PeopleActor,
+  given: readonly Assignment[],
+  givenBy?: 'list',
+): Promise<void> {
+  if (given.length === 0) {
+    return;
+  }
+  await write(tx, actor.organisationId, given);
+  const records = given.flatMap((one) => [
+    ...(one.endIsNew ? [endRecord(one, null)] : []),
+    addedRecord(one, givenBy),
+  ]);
+  await recordAudit(tx, actor, records);
+}
+
+async function changeAll<Changes extends object>(
   tx: Transaction,
   actor: PeopleActor,
   policy: PeoplePolicy,
-  decide: Decide,
+  { decide, save }: ByFile<Changes>,
 ): Promise<AssignByFileResult> {
   const { organisationId } = actor;
   if (!(await openScene(tx, actor, policy))) {
@@ -86,30 +112,23 @@ async function assignAll(
   // place after the enrollment, so each could wait for the other. A move that closes the company
   // waits for the lock above before anything is copied, so what is saved here is not missed.
   await requireOpenCompany(tx, organisationId);
-  const given = await decide(tx);
-  if (given === 'changed_since') {
-    return { status: given };
+  const changes = await decide(tx);
+  if (changes === 'changed_since') {
+    return { status: 'changed_since' };
   }
-  if (given.length > 0) {
-    await write(tx, organisationId, given);
-    const records = given.flatMap((one) => [
-      ...(one.endIsNew ? [endRecord(one, null)] : []),
-      addedRecord(one),
-    ]);
-    await recordAudit(tx, actor, records);
-  }
+  await save(tx, changes);
   return { status: 'assigned' };
 }
 
-/** Assigns every course of a file in one go, or none. It changes nothing people have by hand. */
-export async function assignByFile(
+/** Makes every change of a file in one go, or none. */
+export async function changeByFile<Changes extends object>(
   db: Database,
   actor: PeopleActor,
   policy: PeoplePolicy,
-  decide: Decide,
+  file: ByFile<Changes>,
 ): Promise<AssignByFileResult> {
   try {
-    return await changeByHand(db, (tx) => assignAll(tx, actor, policy, decide));
+    return await changeByHand(db, (tx) => changeAll(tx, actor, policy, file));
   } catch (err) {
     if (err instanceof ChangedSince) {
       return { status: 'changed_since' };
@@ -120,3 +139,12 @@ export async function assignByFile(
     throw err;
   }
 }
+
+/** Assigns every course of a file in one go, or none. It changes nothing people have by hand. */
+export const assignByFile = (
+  db: Database,
+  actor: PeopleActor,
+  policy: PeoplePolicy,
+  decide: Decide,
+): Promise<AssignByFileResult> =>
+  changeByFile(db, actor, policy, { decide, save: (tx, given) => giveCourses(tx, actor, given) });

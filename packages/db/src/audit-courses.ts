@@ -94,15 +94,17 @@ const categoryRenamed = (given: CategoryRenamed): CategoryRenamed => ({
 });
 
 const KEEPERS = ['rule', 'path'] as const;
-export type EnrolmentGiven = { courseId: string; due?: DueKind };
+/** `givenBy` is there when a list of another system gave it, which may take it away again. */
+export type EnrolmentGiven = { courseId: string; due?: DueKind; givenBy?: 'list' };
 /** UTC days, or `none`. */
 export type EnrolmentEnd = { courseId: string; from: string; to: string };
 /** `keptBy` is there when a rule or a learning path still covers the person, who stays enrolled. */
 export type EnrolmentTaken = { courseId: string; keptBy?: (typeof KEEPERS)[number] };
 
-const enrolmentGiven = ({ courseId, due }: EnrolmentGiven): EnrolmentGiven => ({
+const enrolmentGiven = ({ courseId, due, givenBy }: EnrolmentGiven): EnrolmentGiven => ({
   courseId: id(courseId),
   ...dueKind(due),
+  ...(givenBy && { givenBy: oneOf(['list'] as const, givenBy, 'what gave a course') }),
 });
 
 function day(value: unknown): string {

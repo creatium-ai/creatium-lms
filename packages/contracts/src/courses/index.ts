@@ -2,6 +2,7 @@ export * from './active-course.js';
 export { soonestDueAt } from './soonest-due.js';
 export { SKILL_IDS_MAX } from './assessment.js';
 export * from './assign-file.js';
+export * from './enrolment-list.js';
 export * from './attempt.js';
 export * from './person-course.js';
 export * from './captions.js';

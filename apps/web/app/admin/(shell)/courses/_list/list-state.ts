@@ -14,6 +14,7 @@ export const ADD_PATH = `${COURSES_PATH}/new`;
 export const SPREADSHEET_PATH = `${ADD_PATH}/from-spreadsheet`;
 /** Many people and their courses from one file. */
 export const ASSIGN_PATH = `${COURSES_PATH}/assign`;
+export const ENROLMENT_LIST_PATH = `${ASSIGN_PATH}/list`;
 /** The categories that are assigned as a whole, with the question about one of them open. */
 export const assignCategoryPath = (category: string): string =>
   `${COURSES_PATH}/categories?${new URLSearchParams({ category })}`;

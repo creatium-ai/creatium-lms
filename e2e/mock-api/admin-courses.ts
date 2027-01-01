@@ -6,6 +6,7 @@ import { readPolicy, savePolicy } from './certificates.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   endOfDay,
+  ENROLMENT_LIST_TYPE,
   ENROLMENT_REVIEW_CHANGED,
   IMPORT_MEDIA_TYPE,
   RemoveEnrolmentQuery,
@@ -53,6 +54,7 @@ import {
 } from './course-due.ts';
 import { publishedUnseen as publishedSince } from './delete-seen.ts';
 import { checkAssignFile, saveAssignFile, type FileCall } from './assign-file.ts';
+import { checkList, saveList, type ListCall } from './enrolment-list.ts';
 import { checkSpreadsheet, importSpreadsheet, type GivenCourse } from './course-spreadsheet.ts';
 import {
   COURSES,
@@ -151,6 +153,8 @@ interface State {
   rules: EnrolmentRule[];
   /** See RuleBook. */
   byRule: Set<string>;
+  /** Enrolments that a list of another system gave, so that a list may take them away. */
+  byList: Set<string>;
   tooMany: boolean;
   refuseNext: boolean;
   breakNext: boolean;
@@ -250,6 +254,7 @@ function stateFor(token: string): State {
     enrolments: seedEnrolments(token),
     rules: [],
     byRule: new Set(),
+    byList: new Set(),
     removalReviews: new Map(),
     failure: null,
     refuseNext: false,
@@ -579,6 +584,7 @@ function remove(call: Call, course: Course, userId: string | undefined): Answer 
       return failure('conflict', [detail]);
     }
     removeOwn(bookOf(call), row);
+    call.state.byList.delete(row.enrolmentId);
     call.state.removalReviews.delete(row.enrolmentId);
   }
   return ok(enrolmentOf(shown(call, row)));
@@ -735,6 +741,34 @@ const fileCall = (call: Call): FileCall => ({
     return row && shown(call, row);
   },
 });
+
+const listCall = (call: Call): ListCall => ({
+  ...fileCall(call),
+  isByList: ({ enrolmentId }) => call.state.byList.has(enrolmentId),
+});
+
+/** What a list of another system changes: what it gives it may take away, and nothing else. */
+const changeByList = (call: Call): Answer =>
+  saveList({
+    ...listCall(call),
+    seen: call.query.get('seen'),
+    give: (person, course) => {
+      const row = rowOf(call, course, person.id) ?? enrolled(course.id, person, randomUUID());
+      if (!call.state.enrolments.includes(row)) {
+        call.state.enrolments.push(row);
+      }
+      Object.assign(row, { removedAt: null, byHand: true });
+      call.state.byRule.delete(row.enrolmentId);
+      call.state.byList.add(row.enrolmentId);
+    },
+    take: (person, course) => {
+      const row = rowOf(call, course, person.id);
+      if (row) {
+        removeOwn(bookOf(call), row);
+        call.state.byList.delete(row.enrolmentId);
+      }
+    },
+  });
 
 /** Null when the answer is to be lost: the courses are assigned all the same. */
 function assignFile(call: Call): Answer | null {
@@ -955,6 +989,13 @@ const ROUTES: readonly Route[] = [
     run: (call) => checkAssignFile(fileCall(call)),
   },
   { method: 'POST', pattern: at('/enrolments/spreadsheet'), access: ENROL, run: assignFile },
+  {
+    method: 'POST',
+    pattern: at('/enrolments/list/check'),
+    access: ENROL,
+    run: (call) => checkList(listCall(call)),
+  },
+  { method: 'POST', pattern: at('/enrolments/list'), access: ENROL, run: changeByList },
   { method: 'GET', pattern: at('/course-categories'), access: MANAGE, run: byCategory },
   {
     method: 'GET',
@@ -1284,7 +1325,8 @@ function reachOf(token: string, { access, overUnits }: Route): Pick<Call, 'mine'
 }
 
 async function given(req: IncomingMessage): Promise<Pick<Call, 'body' | 'text'>> {
-  return req.headers['content-type'] === IMPORT_MEDIA_TYPE
+  const type = req.headers['content-type'];
+  return type === IMPORT_MEDIA_TYPE || type === ENROLMENT_LIST_TYPE
     ? { body: {}, text: await readText(req) }
     : { body: (await readJson(req)) as Partial<Course> };
 }

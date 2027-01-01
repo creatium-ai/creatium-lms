@@ -1,5 +1,7 @@
 import { seenKey as assignKey } from '../../assign-file/assignments.js';
 import { type Judged } from '../../assign-file/judge.js';
+import { listKey } from '../../enrolment-list/changes.js';
+import { type Weighed } from '../../enrolment-list/weigh.js';
 import { seenKey } from '../../course-spreadsheet/checked.js';
 import { type Ask } from './two-organisations.js';
 import { DELETION, REMOVAL, type Things } from './things.js';
@@ -32,6 +34,9 @@ const COURSES = Buffer.from('course,lesson,address\nNew,One,https://learn.exampl
 /** A course that the admin does not have yet. */
 const ASSIGNED = (a: Things) => Buffer.from(`email,course\n${a.leadEmail},${a.videoCourse}\n`);
 const NO_LINE = [{ outcome: 'refused', line: { line: 2 } }] as Judged[];
+const LISTED = (a: Things) =>
+  Buffer.from(`email,course,change\n${a.leadEmail},${a.videoCourse},add\n`);
+const NO_LISTED = [{ outcome: 'refused', line: { line: 2 } }] as Weighed[];
 const FILE = Buffer.from('not a zip');
 const CAPTIONS = Buffer.from('WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n');
 const TOOL = {
@@ -627,6 +632,16 @@ const requests: Record<string, With | With[]> = {
     (a) => `/enrolments/spreadsheet?seen=${assignKey(ASSIGNED(a), NO_LINE, false)}`,
     ASSIGNED,
     'text/csv',
+  ),
+  'POST /enrolments/list/check': at(
+    () => '/enrolments/list/check',
+    LISTED,
+    'application/octet-stream',
+  ),
+  'POST /enrolments/list': at(
+    (a) => `/enrolments/list?seen=${listKey(LISTED(a), NO_LISTED, false)}`,
+    LISTED,
+    'application/octet-stream',
   ),
   'PUT /courses/:courseId/enrolments/:userId': at(
     (a) => `/courses/${a.course}/enrolments/${a.person}`,
