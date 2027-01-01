@@ -57,8 +57,8 @@ function send(method: 'post' | 'put' | 'patch', path: string, body: object, give
   const { by = admin, hosts = ['addon.example.test'], mode = 'connected' } = given;
   const webhooks = { box, resolve: outsideAddress };
   const lti = ltiOptions({ installMode: mode, addonHosts: hosts });
-  return request(createApp({ db: t.db, authenticate: signIn.authenticate, webhooks, lti }))
-    [method](path)
+  const app = request(createApp({ db: t.db, authenticate: signIn.authenticate, webhooks, lti }));
+  return app[method](path)
     .set({ authorization: `Bearer ${by.token}` })
     .send(body);
 }
