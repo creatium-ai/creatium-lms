@@ -230,6 +230,7 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
   },
   '/people/:id/groups': GROUPS,
   '/people/:id/job-title': TARGETS,
+  '/progress/at-risk': ENROLMENTS,
   '/progress/courses': COURSES,
   '/progress/courses/:courseId/gradebook': ENROLMENTS,
   '/progress/courses/:courseId/learners': ENROLMENTS,

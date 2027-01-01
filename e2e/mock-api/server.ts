@@ -37,7 +37,7 @@ import { answerOrgTree, isOrgTreePath } from './org-tree.ts';
 import { answerOverview } from './overview.ts';
 import { answerPackages, isPackagesPath } from './package-uploads.ts';
 import { answerPeople, isPeoplePath, meNow, peopleNow } from './people.ts';
-import { answerSummary, answerUnitProgress } from './progress-summary.ts';
+import { answerAtRisk, answerSummary, answerUnitProgress } from './progress-summary.ts';
 import { sessionFor, tokenOf } from './sessions.ts';
 import { answerSignIn, isSignInPath } from './sign-in.ts';
 import {
@@ -69,6 +69,7 @@ const FIXED_ROUTES = new Map<string, Handler>([
   ['/me/two-step', answerMySignIn],
   ['/admin/overview', answerOverview],
   ['/admin/setup', answerSetup],
+  ['/progress/at-risk', answerAtRisk],
   ['/progress/summary', answerSummary],
   ['/progress/units', answerUnitProgress],
 ]);

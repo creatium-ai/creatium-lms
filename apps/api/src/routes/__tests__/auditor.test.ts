@@ -78,6 +78,7 @@ describe('an auditor', () => {
       '/people/:id',
       '/people/:id/groups',
       '/people/:id/job-title',
+      '/progress/at-risk',
       '/progress/courses',
       // The scores of the lesson lists below, side by side.
       '/progress/courses/:courseId/gradebook',

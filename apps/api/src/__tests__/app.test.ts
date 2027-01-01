@@ -554,6 +554,7 @@ describe('the routes', () => {
       'get /me/courses/:courseId/grades': 'signed-in',
       'get /progress/learners/export': { permission: 'progress.read', over: 'unit' },
       'get /progress/people/:id/courses': { permission: 'progress.read', over: 'unit' },
+      'get /progress/at-risk': { permission: 'progress.read', over: 'unit' },
       'get /progress/summary': { permission: 'progress.read', over: 'unit' },
       'get /progress/units': { permission: 'progress.read', over: 'unit' },
       'post /admin/lti/tools': 'platform.manage',

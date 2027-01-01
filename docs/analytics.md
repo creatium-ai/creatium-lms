@@ -109,6 +109,25 @@ The period does not count here: the file says how people stand at the moment it 
 holds up to 10,000 lines. With more, no file is made, and the page asks to choose one team or only
 Overdue. Each export is in the audit log, with the filter, the team and how many lines the file holds.
 
+## May not finish in time
+
+**May not finish in time**, at the top of Analytics, lists people with a course due in the next 30
+days, the soonest first. The due date is the soonest one that asks for the course: their own, that of
+a rule, or that of a learning path. Someone is in the list for one or more of these reasons, and the
+reason stands beside the name:
+
+- **No activity**: nothing done in the course for 14 days. Before the first visit, 14 days since they
+  were enrolled.
+- **Little done**: seven days or fewer are left, and less than half is done.
+- **Failed a lesson**: the latest SCORM or cmi5 result of a lesson they still have to finish is failed.
+
+These are fixed rules. No model and no AI provider is used, and nothing is stored: the list is worked
+out each time it is opened. Whoever is late already is not here but under Overdue, and neither is
+anybody who finished, lost access, or renews a certificate.
+
+It is for people with `progress.read`. A manager of some teams gets only the people in those teams.
+Readers never find themselves in it, no learner page shows it, and the LMS sends nothing because of it.
+
 ## API
 
 | Route                                                    | Gives                                                                         |
@@ -121,6 +140,7 @@ Overdue. Each export is in the audit log, with the filter, the team and how many
 | `GET /progress/courses/<id>/gradebook?search=ada`        | Everyone who has the course now, with their scores and course grade           |
 | `GET /progress/courses/<id>/gradebook/export`            | The whole gradebook as a CSV file                                             |
 | `GET /progress/learners/export?status=late&unit=<id>`    | The people of every course as a CSV file                                      |
+| `GET /progress/at-risk?unit=<id>`                        | Who may not finish in time, each with the reasons                             |
 
 The gradebook has the latest score of each lesson. A course grade is final once every lesson that
 counts has reported a percentage, so a new lesson, or one that only says passed or failed, puts it back

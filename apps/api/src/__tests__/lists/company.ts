@@ -3,7 +3,14 @@ import { schema } from '@open-lms/db';
 import { LINK_CONTENT, seedCompanyPolicy, seedCourse } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../world.js';
 import { ALIKE, at, each, idOf, idsOf, KEPT, nameOf, skillNameOf, uniqueNameOf } from './alike.js';
-import { enrol, giveCourse, givePaths, seedCourses, seedPaths } from './course-rows.js';
+import {
+  enrol,
+  enrolSoonDue,
+  giveCourse,
+  givePaths,
+  seedCourses,
+  seedPaths,
+} from './course-rows.js';
 import { seedNotifications } from './notification-rows.js';
 import { keepListSession } from './session.js';
 
@@ -203,6 +210,7 @@ export async function openListedCompany(): Promise<ListedCompany> {
   const { courses, deleted } = await seedCourses(db, organisationId);
   const removedItemsCourse = await seedRemovedItems(db, organisationId);
   const enrolled = await enrol(db, organisationId, courses, [learner.id, ...people]);
+  await enrolSoonDue(db, organisationId, people);
   const paths = await seedPaths(db, organisationId, courses[KEPT]);
   const unit = await seedUnits(db, organisationId);
   const job = await seedJobTitlesAndSkills(db, organisationId, [learner.id, ...people]);

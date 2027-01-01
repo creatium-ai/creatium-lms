@@ -4,7 +4,9 @@ import { Notice, PageHeader } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
 import { useListNavigation } from '../../../_list/navigation';
 import { useCleanAddress } from '../../../_list/paging';
-import { Fact, PageStack } from '../../../_ui/parts';
+import { ActionLink, Fact, PageStack } from '../../../_ui/parts';
+import { atRiskHref } from '../_at-risk/address';
+import { AT_RISK_COPY } from '../_at-risk/copy';
 import { analyticsHref } from './address';
 import { Controls } from './Controls';
 import * as C from './copy';
@@ -61,6 +63,15 @@ function Notices({ view, exportFailed }: NoticesProps): JSX.Element | null {
   );
 }
 
+/** The title, with the way to who may not finish in time. */
+const Heading = ({ intro, team }: { intro: ReactNode; team: string | null }): JSX.Element => (
+  <PageHeader
+    title={C.TITLE}
+    description={intro}
+    actions={<ActionLink href={atRiskHref({ team, after: null })}>{AT_RISK_COPY.title}</ActionLink>}
+  />
+);
+
 export interface AnalyticsScreenProps {
   view: AnalyticsView;
   /** Whose learning this is: everyone's, or that of the teams this person manages. */
@@ -90,7 +101,7 @@ export function AnalyticsScreen({
   }
   return (
     <PageStack>
-      <PageHeader title={C.TITLE} description={intro} />
+      <Heading intro={intro} team={state.team} />
       {nothing ? null : (
         <Controls {...{ state, everyone }} team={chosen.team} teams={chosen.hasTeams} go={nav.go} />
       )}

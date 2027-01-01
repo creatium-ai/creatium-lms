@@ -10,6 +10,7 @@ import {
 } from '@open-lms/contracts';
 import { completionNow, courseFailureNow, teamEnrolments } from './admin-courses.ts';
 import { failure, type Answer } from './answers.ts';
+import { atRisk } from './at-risk.ts';
 import type { Enrolled } from './courses-data.ts';
 import { findUnit, listUnits, type Scope } from './org-tree-read.ts';
 import { treeNow } from './org-tree.ts';
@@ -175,5 +176,6 @@ function answerWith(read: Read) {
   };
 }
 
+export const answerAtRisk = answerWith(atRisk);
 export const answerSummary = answerWith(summary);
 export const answerUnitProgress = answerWith(units);

@@ -1267,6 +1267,20 @@ export function teamEnrolments(token: string, unit?: string): Enrolled[] {
   return stateFor(token).enrolments.filter((row) => mine?.has(row.userId));
 }
 
+/** Who has each course now and by when, for the people the caller reads about or one unit of them. */
+export function dueNow(token: string, unit?: string): { row: Enrolled; title: string }[] {
+  const state = stateFor(token);
+  const among = idsOf(peopleOfUnits(token, unit));
+  const titles = new Map(state.courses.map(({ id, title }) => [id, title]));
+  return state.enrolments
+    .filter((row) => among === null || among.has(row.userId))
+    .map((row) => withDue({ token, ...state }, state.courses, row))
+    .flatMap((row) => {
+      const title = titles.get(row.courseId);
+      return title === undefined ? [] : [{ row, title }];
+    });
+}
+
 readLearningWith((token, personId) => {
   const mine = idsOf(peopleOfUnits(token));
   const isSeen = progressReach(token) === 'all' || (mine?.has(personId) ?? false);

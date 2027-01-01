@@ -1,5 +1,10 @@
 import 'server-only';
-import { LearningSummary, UnitProgressList, type AllLearnersFileQuery } from '@open-lms/contracts';
+import {
+  AtRiskList,
+  LearningSummary,
+  UnitProgressList,
+  type AllLearnersFileQuery,
+} from '@open-lms/contracts';
 import { callAdminApi, type ApiResult, type ApiSession } from './admin-call';
 import type { ApiCallContext, ApiResult as AnswerOf } from './call';
 import { callApiFile } from './call-file';
@@ -18,6 +23,10 @@ export const fetchUnitProgress = (
   timeoutMs?: number,
 ): Promise<ApiResult<UnitProgressList>> =>
   callAdminApi({ path: `/progress/units?${query}`, shape: UnitProgressList, timeoutMs }, session);
+
+/** One page of who may not finish in time, for the people this person may see. */
+export const fetchAtRisk = (query: string, session?: ApiSession): Promise<ApiResult<AtRiskList>> =>
+  callAdminApi({ path: `/progress/at-risk?${query}`, shape: AtRiskList }, session);
 
 /** The learners of every course, or of one team in every course, as a CSV file. */
 export const fetchAllLearnersCsv = (
