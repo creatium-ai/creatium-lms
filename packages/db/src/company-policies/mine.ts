@@ -1,5 +1,6 @@
-import { and, asc, eq, gt, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, or, sql } from 'drizzle-orm';
 import { MoveFinishingError, requireNoMoveFinishing } from '../company-access.js';
+import { hasText } from '../search-text.js';
 import { companyPolicies, companyPolicyAcceptances } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { contentOf, hasAccepted } from './read.js';
@@ -86,10 +87,11 @@ export async function acceptCompanyPolicy(
   return 'accepted';
 }
 
-/** Every published policy, with what this person accepted of it last. */
+/** Every published policy, or those with these words, with what this person accepted of it last. */
 export async function listMyPolicies(
   db: Database,
   { organisationId, userId }: PolicyReader,
+  search?: string,
 ): Promise<MyPolicyRow[]> {
   const a = companyPolicyAcceptances;
   const rows = await db
@@ -105,7 +107,12 @@ export async function listMyPolicies(
       a,
       and(eq(a.policyId, p.id), eq(a.userId, userId), eq(a.organisationId, organisationId)),
     )
-    .where(published(organisationId))
+    .where(
+      and(
+        published(organisationId),
+        search === undefined ? undefined : or(hasText(p.title, search), hasText(p.body, search)),
+      ),
+    )
     .orderBy(asc(p.createdAt), asc(p.id), sql`${a.version} desc nulls last`);
   return rows;
 }

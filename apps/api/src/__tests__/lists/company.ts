@@ -21,6 +21,7 @@ export interface SeededRows {
   paths: string[];
   items: string[];
   events: string[];
+  notifications: string[];
 }
 
 /** What the lists of the company are about: each has hundreds of rows with nothing to tell apart. */
@@ -194,7 +195,10 @@ export async function openListedCompany(): Promise<ListedCompany> {
   const unit = await seedUnits(db, organisationId);
   const job = await seedJobTitlesAndSkills(db, organisationId, [learner.id, ...people]);
   const { items, events } = await seedLibraryAndLog(db, organisationId);
-  const rows = { people, groups, courses, deleted, enrolled, paths, items, events };
+  const rows: SeededRows = {
+    ...{ people, groups, courses, deleted, enrolled, paths, items, events },
+    notifications: [],
+  };
   const acceptedBy = people.filter((_, i) => i % 2 === 0);
   const policy = await seedCompanyPolicy(db, organisationId, { acceptedBy });
   const question = crypto.randomUUID();

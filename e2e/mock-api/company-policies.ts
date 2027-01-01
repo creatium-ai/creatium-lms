@@ -22,6 +22,8 @@ interface Kept extends Omit<CompanyPolicy, 'accepted' | 'people'> {
 interface Caller {
   token: string;
   actorId: string;
+  /** What a list is asked for, in small letters. */
+  search: string;
 }
 
 const ADMIN = '/company-policies';
@@ -154,19 +156,27 @@ function openFor(published: Kept[], person: string): Answer {
   return ok({ policy: next ? { id: next.id, ...wordsOf(next) } : null, left: open.length });
 }
 
+/** What a person may read, or those with the words in the title or the text. */
+function mine(published: Kept[], person: string, search: string): Answer {
+  const found = published.filter(({ title, content }) =>
+    `${title}\n${content.kind === 'text' ? content.text : ''}`.toLowerCase().includes(search),
+  );
+  const items = found.map(({ id, title, content, accepted }) => ({
+    ...{ id, title, url: content.kind === 'link' ? content.url : null },
+    acceptedAt: accepted.get(person)?.at ?? null,
+    acceptedVersion: accepted.get(person)?.version ?? null,
+  }));
+  return ok({ items });
+}
+
 async function answerMine(
   req: IncomingMessage,
-  { token, actorId }: Caller,
+  { token, actorId, search }: Caller,
   [id, part]: string[],
 ): Promise<Answer> {
   const published = listOf(token).filter(({ version }) => version > 0);
   if (id === undefined) {
-    const items = published.map(({ id: policyId, title, content, accepted }) => ({
-      ...{ id: policyId, title, url: content.kind === 'link' ? content.url : null },
-      acceptedAt: accepted.get(actorId)?.at ?? null,
-      acceptedVersion: accepted.get(actorId)?.version ?? null,
-    }));
-    return ok({ items });
+    return mine(published, actorId, search);
   }
   if (id === 'open') {
     return openFor(published, actorId);
@@ -198,7 +208,7 @@ export const isCompanyPoliciesPath = (path: string): boolean =>
 export async function answerCompanyPolicies(
   req: IncomingMessage,
   res: ServerResponse,
-  { pathname }: URL,
+  { pathname, searchParams }: URL,
 ): Promise<void> {
   const who = whoCalls(req);
   if (!('token' in who)) {
@@ -207,5 +217,6 @@ export async function answerCompanyPolicies(
   }
   const start = pathname.startsWith(ADMIN) ? ADMIN : MINE;
   const rest = pathname.slice(start.length).split('/').slice(1);
-  send(res, await (start === ADMIN ? answerAdmin : answerMine)(req, who, rest));
+  const caller = { ...who, search: searchParams.get('search')?.toLowerCase() ?? '' };
+  send(res, await (start === ADMIN ? answerAdmin : answerMine)(req, caller, rest));
 }
