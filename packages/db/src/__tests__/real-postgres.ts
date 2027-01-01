@@ -3,6 +3,7 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { faultOf } from '../db-fault.js';
+import { onConnect } from '../fast-start.js';
 import * as schema from '../schema.js';
 import { MIGRATIONS_FOLDER } from './test-db.js';
 
@@ -43,7 +44,8 @@ export async function openRealPostgres(
   const own = new URL(url);
   own.pathname = `/${database}`;
   const server = new pg.Pool({ connectionString: url, max: 1 });
-  const pool = new pg.Pool({ connectionString: own.toString(), max: 12 });
+  const options = { connectionString: own.toString(), max: 12, onConnect };
+  const pool = new pg.Pool(options);
   const db = drizzle(pool, { schema });
 
   const close = async (): Promise<void> => {

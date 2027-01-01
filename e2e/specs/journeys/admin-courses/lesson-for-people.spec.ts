@@ -18,7 +18,7 @@ test('a lesson opens for a group, and for everyone again', async ({ page, signIn
   await modules.open(COURSES.divided);
 
   await test.step('only for some people', async () => {
-    await modules.choose(modules.itemMenu(DIVIDED.tour), 'Lesson settings');
+    await modules.choose(modules.itemMenu(DIVIDED.tour), 'Change');
     await button('Only for some people').click();
     await button('Save').click();
     await expect(dialog.getByText('Choose a group or a field.')).toBeVisible();
@@ -37,7 +37,7 @@ test('a lesson opens for a group, and for everyone again', async ({ page, signIn
   });
 
   await test.step('for everyone again', async () => {
-    await modules.choose(modules.itemMenu(DIVIDED.tour), 'Lesson settings');
+    await modules.choose(modules.itemMenu(DIVIDED.tour), 'Change');
     await button('Remove group or field 1').click();
     await button('Save').click();
     await expect(tour.getByText(/Opens for/)).toHaveCount(0);
