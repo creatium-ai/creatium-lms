@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { recordAudit } from '../../audit.js';
 import { giveRoleRow } from '../../__tests__/people.js';
 import { openTestDb, type TestDb } from '../../__tests__/test-db.js';
 import { courses, enrolments, messageSettings, users } from '../../schema.js';
@@ -60,8 +61,25 @@ describe('who may write to whom', () => {
     const course = await c.together(ben);
     await c.runs(author, course);
     await giveRoleRow(db, c.organisationId, other.id, 'author');
-    expect([await mayWrite(author, ben), await mayWrite(ben, author)]).toEqual([true, true]);
-    expect(await mayWrite(other, ben)).toBe(false);
+    // The author answers, and does not begin.
+    expect(await write(db, author, ben)).toEqual(UNREACHABLE);
+    expect([await mayWrite(ben, author), await mayWrite(author, ben)]).toEqual([true, true]);
+    expect([await mayWrite(ben, other), await mayWrite(other, ben)]).toEqual([false, false]);
+  });
+
+  it('not somebody who only downloaded the course', async () => {
+    const c = await company(db);
+    const [ben, author] = [await c.person(), await c.person()];
+    const targetId = await c.together(ben);
+    await giveRoleRow(db, c.organisationId, author.id, 'author');
+    await giveRoleRow(db, c.organisationId, author.id, 'manager');
+    const actor = { ...author, requestId: 'request' };
+    const details = { modules: '1', lessons: '2' };
+    await db.transaction((tx) =>
+      recordAudit(tx, actor, { action: 'course.exported', targetId, details }),
+    );
+    expect([await mayWrite(ben, author), await mayWrite(author, ben)]).toEqual([false, false]);
+    expect((await messagePlaces(db, author, RUNS)).courses).toEqual([]);
   });
 
   it('not somebody who changed the course once and may not any more', async () => {
@@ -166,13 +184,35 @@ describe('looking for somebody', () => {
     expect(await names('nobody')).toEqual([]);
   });
 
-  it('lets who runs a course without having it begin with its learners', async () => {
+  it.each<[string, string[]]>([
+    ['no other role', []],
+    ['the role of an auditor', ['auditor']],
+  ])('finds no learner for who runs a course with %s', async (_what, more) => {
+    const c = await company(db);
+    const [author, ben, cara] = [await c.person(), await c.person('Ben Ode'), await c.person()];
+    const courseId = await c.together(ben, cara);
+    await c.runs(author, courseId, ...more);
+    expect((await messagePlaces(db, author, RUNS)).courses).toEqual([]);
+    expect(await messagePeople(db, author, RUNS, { courseId })).toBeUndefined();
+    expect(await messagePeople(db, author, RUNS, { courseId, search: 'ben' })).toBeUndefined();
+    expect(await messagePerson(db, author, RUNS, ben.id)).toBeUndefined();
+    expect(await mayWrite(author, ben)).toBe(false);
+
+    // Who wrote to them has an answer, and nobody else of the course is found by it.
+    const { conversationId } = await wrote(db, ben, author);
+    expect(await messagePerson(db, author, RUNS, ben.id)).toMatchObject({ conversationId });
+    expect(await mayWrite(author, ben)).toBe(true);
+    expect(await mayWrite(author, cara)).toBe(false);
+    expect(await messagePeople(db, author, RUNS, { courseId })).toBeUndefined();
+  });
+
+  it('finds the learners for who runs a course and may see progress', async () => {
     const c = await company(db);
     const [author, other] = [await c.person(), await c.person()];
     const ben = await c.person('Ben Ode');
     const courseId = await c.together(ben);
-    await c.runs(author, courseId);
-    await c.runs(other, courseId);
+    await c.runs(author, courseId, 'manager');
+    await c.runs(other, courseId, 'manager');
     const places = await messagePlaces(db, author, RUNS);
     expect(places.courses.map(({ id }) => id)).toEqual([courseId]);
     // Not the other one who runs it: these two could not write to each other.
@@ -180,6 +220,11 @@ describe('looking for somebody', () => {
       people: [{ id: ben.id, name: 'Ben Ode', leads: false }],
       more: false,
     });
+    expect((await messagePerson(db, author, RUNS, ben.id))?.name).toBe('Ben Ode');
+    // The same right, in a sign-in that does not have it.
+    const without = { ...RUNS, progress: [] };
+    expect(await messagePeople(db, author, without, { courseId })).toBeUndefined();
+    expect(await messagePerson(db, author, without, ben.id)).toBeUndefined();
     expect(await mayWrite(author, ben)).toBe(true);
     expect(await mayWrite(author, other)).toBe(false);
 

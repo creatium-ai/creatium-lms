@@ -5,6 +5,7 @@ import {
   MessagePeople,
   MessageReports,
   SentMessage,
+  type Role,
 } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import { seedCourse } from '@open-lms/db/testing';
@@ -73,6 +74,25 @@ describe('messages between people', () => {
     expect((await ben.call('get', '/me/notifications')).body.items).toEqual([]);
     expect((await ben.call('delete', `${one}/messages/${messageId}`)).status).toBe(404);
     expect((await ana.call('delete', `${one}/messages/${messageId}`)).status).toBe(204);
+  });
+
+  it.each<[string, Role[], number]>([
+    ['', ['author'], 404],
+    [' and is an auditor', ['author', 'auditor'], 404],
+    [' and sees all progress', ['author', 'manager'], 200],
+  ])('are begun by who runs a course%s: %s, %i', async (_what, roles, status) => {
+    await turnOn();
+    const author = await w.actor(roles);
+    await w.db.insert(schema.auditEvents).values({
+      ...{ organisationId: w.org, actorId: author.id, requestId: 'request' },
+      ...{ action: 'course.updated', targetType: 'course', targetId: courseId, details: {} },
+    });
+    const people = await author.call('get', `${MINE}/people?courseId=${courseId}`);
+    expect(people.status).toBe(status);
+    expect((await author.call('get', `${MINE}/people/${ben.id}`)).status).toBe(status);
+    const places = (await author.call('get', `${MINE}/places`)).body;
+    expect(places.courses).toHaveLength(status === 200 ? 1 : 0);
+    expect((await author.call('post', MINE, body())).status).toBe(status === 200 ? 201 : 404);
   });
 
   it('come a page at a time, the newest first', async () => {

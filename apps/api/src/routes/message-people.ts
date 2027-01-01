@@ -8,7 +8,7 @@ import {
 import { messagePeople, messagePerson, messagePlaces, type Database } from '@open-lms/db';
 import { type Api } from '../http/route.js';
 import { noSuchCourse } from './course-shapes.js';
-import { noSuchPerson, requireMessages, RUNS_COURSES } from './message-access.js';
+import { courseRoles, noSuchPerson, requireMessages } from './message-access.js';
 
 const access = 'signed-in';
 const errors = ['not_found'] as const;
@@ -24,7 +24,7 @@ function registerPlaces(api: Api, db: UseDb): void {
     errors,
     handler: async ({ principal }) => {
       await requireMessages(db(), principal);
-      return messagePlaces(db(), principal, RUNS_COURSES);
+      return messagePlaces(db(), principal, courseRoles(principal));
     },
   });
 
@@ -37,7 +37,7 @@ function registerPlaces(api: Api, db: UseDb): void {
     errors,
     handler: async ({ principal, query }) => {
       await requireMessages(db(), principal);
-      const found = await messagePeople(db(), principal, RUNS_COURSES, query);
+      const found = await messagePeople(db(), principal, courseRoles(principal), query);
       if (!found) {
         throw noSuchCourse();
       }
@@ -56,7 +56,7 @@ function registerPerson(api: Api, db: UseDb): void {
     errors,
     handler: async ({ principal, params }) => {
       await requireMessages(db(), principal);
-      const person = await messagePerson(db(), principal, RUNS_COURSES, params.id);
+      const person = await messagePerson(db(), principal, courseRoles(principal), params.id);
       if (!person) {
         throw noSuchPerson();
       }

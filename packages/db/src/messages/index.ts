@@ -1,5 +1,6 @@
 export { deleteMyMessage, blockOther, readUpTo, setMyMessages } from './mine.js';
 export * from './people.js';
+export { type CourseRoles } from './reach.js';
 export * from './read.js';
 export {
   closeMessageReport,

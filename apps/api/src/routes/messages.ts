@@ -28,10 +28,10 @@ import { ApiError } from '../errors.js';
 import { decodeCursor, encodeCursor } from '../http/cursor.js';
 import { type Api } from '../http/route.js';
 import {
+  courseRoles,
   noSuchConversation,
   noSuchPerson,
   requireMessages,
-  RUNS_COURSES,
 } from './message-access.js';
 import { registerMessageAdmin } from './message-admin.js';
 import { registerMessagePeople } from './message-people.js';
@@ -91,7 +91,7 @@ function registerReads(api: Api, db: UseDb): void {
     errors: [NOT_FOUND],
     handler: async ({ principal, params, query }) => {
       await requireMessages(db(), principal);
-      const ask = { id: params.id, roles: RUNS_COURSES, page: page(query) };
+      const ask = { id: params.id, roles: courseRoles(principal), page: page(query) };
       const found = await readConversation(db(), principal, ask);
       if (!found) {
         throw noSuchConversation();
@@ -113,7 +113,7 @@ function registerWrites(api: Api, db: UseDb): void {
     status: 201,
     errors: [NOT_FOUND, 'conflict', LIMITED],
     handler: async ({ principal, body }) => {
-      const sent = await sendMessage(db(), principal, RUNS_COURSES, body);
+      const sent = await sendMessage(db(), principal, courseRoles(principal), body);
       if (!sent.ok) {
         throw SEND_REFUSED[sent.refused]();
       }
