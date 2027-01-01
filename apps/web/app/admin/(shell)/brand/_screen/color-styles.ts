@@ -16,6 +16,16 @@ export const Code = styled('span')(({ theme }) => ({
   fontVariantNumeric: 'tabular-nums',
 }));
 export const Colors = styled('div')({ padding: '24px 0 14px' });
+/** As high as the button that can stand in it, so nothing moves when that comes. */
+export const Head = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  columnGap: theme.maker.space.sm,
+  minHeight: theme.maker.controlHeight.input,
+  marginBlock: -10,
+}));
 const smallTargets = {
   '@container (max-width: 313px)': {
     gap: '10px 0',

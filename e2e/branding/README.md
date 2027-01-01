@@ -24,8 +24,8 @@ Playwright starts all three servers locally and stops them when the run ends.
    Default Paper checks that untouched state. Room and Atlas change only the layout
    for the default palette. Room is stored as `studio`.
 2. For custom colors, the admin selects a layout, sets a primary color and uploads
-   a generated SVG mark and two pictures from the web app. Publish uses the real
-   branding routes. The API test fixture reads the saved color and layout from migrated
+   a generated SVG mark and two pictures from the web app. Colors and the layout save
+   themselves, and Publish saves the rest. Both use the real branding routes. The API test fixture reads the saved color and layout from migrated
    PGlite and checks that a second organization still has no color or layout override.
 3. Reload checks the selection in Admin. A learner in the same organization opens
    the course dashboard. Paper shows the active course with modules, Room uses its
