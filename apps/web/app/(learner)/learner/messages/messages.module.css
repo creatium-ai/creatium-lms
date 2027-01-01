@@ -126,6 +126,15 @@
   field-sizing: content;
 }
 
+/* What is under the field stands on Room's dark glass. */
+:global([data-learner-theme='studio']) .write [id$='-hint'] {
+  color: var(--ink-soft);
+}
+
+:global([data-learner-theme='studio']) .write [id$='-error'] {
+  color: var(--ink);
+}
+
 @media (hover: hover) {
   .link:hover,
   .row:hover strong {

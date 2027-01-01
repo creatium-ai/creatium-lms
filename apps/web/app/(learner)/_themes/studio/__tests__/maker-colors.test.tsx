@@ -1,6 +1,6 @@
 import Card from '@mui/material/Card';
 import { ThemeProvider } from '@mui/material/styles';
-import { createMakerTheme, Dialog, MakerProvider } from '@open-lms/maker-ui';
+import { createMakerTheme, Dialog, MakerProvider, TextArea } from '@open-lms/maker-ui';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { MakerColors } from '../maker-colors';
@@ -26,6 +26,16 @@ it("changes a card's colors and keeps the shape every other card has", () => {
   expect(getComputedStyle(screen.getByText('A card')).backgroundColor).toBe(
     'rgba(255, 255, 255, 0.12)',
   );
+});
+
+it('has light labels on the glass, and dark words in the white field', () => {
+  render(
+    <MakerColors>
+      <TextArea label="Message" />
+    </MakerColors>,
+  );
+  expect(getComputedStyle(screen.getByText('Message')).color).toBe('rgb(255, 255, 255)');
+  expect(getComputedStyle(screen.getByRole('textbox')).color).not.toBe('rgb(255, 255, 255)');
 });
 
 it.each([
