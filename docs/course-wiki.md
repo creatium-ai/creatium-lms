@@ -10,7 +10,8 @@ It is in the **Details** of a course, under **Course wiki**.
 - **Two people at once:** the first save stays. The second person is told that someone else changed
   the page, and chooses between **Show theirs** and **Keep mine**.
 - **Earlier versions:** **Version history** in the editor has them, with who wrote each. It keeps up
-  to 50, for 90 days.
+  to 50, for 90 days. **Show changes** marks what only that version has, and what only the page has
+  now. **Restore this version** makes it the page again, as a new version: the ones in between stay.
 
 A deleted course takes its wiki with it, and brings it back when it is restored. A copy of a course,
 and the file of a course, have no wiki. It does move with the company to another server.

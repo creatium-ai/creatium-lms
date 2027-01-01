@@ -139,6 +139,8 @@ export function History(props: Props) {
   const { page, height, title, onClose, onReread } = props;
   const list = useVersions(page);
   const { selected, doc } = list;
+  const [isOn, setOn] = useState(false);
+  const compare = selected && { now: page.doc, isOn, toggle: () => setOn(!isOn) };
   const action = useRestore(props, list);
   const choose = (version: Version | null) => {
     if (version !== selected) {
@@ -161,6 +163,7 @@ export function History(props: Props) {
           key={selected && `${selected.pageId}/${selected.id}`}
           title={title}
           doc={doc}
+          compare={compare}
           retry={() => list.choose(selected)}
         />
       </S.Area>
