@@ -37,6 +37,7 @@ import { registerLaunch } from './learning-launch.js';
 import { REFUSED } from './learning-refusals.js';
 import { registerMyLessonSearch } from './my-lesson-search.js';
 import { registerMyOutline } from './my-outline.js';
+import { registerMyQuestions } from './my-questions.js';
 import { registerMySummary } from './my-summary.js';
 
 // Every route here is about the signed-in person: no person id is ever read from the request.
@@ -200,4 +201,5 @@ export function registerLearningRoutes(
   registerMyLessonSearch(api, db);
   registerLaunch(api, db, lti, scorm);
   registerAttempt(api, db);
+  registerMyQuestions(api, db);
 }

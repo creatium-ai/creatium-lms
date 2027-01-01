@@ -1,3 +1,5 @@
+import { SCORE_SECTIONS } from './score-sections.js';
+
 /** A column of the page: the name in the row, and the words above it. */
 type Column = readonly [name: string, words: string];
 
@@ -105,29 +107,7 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['completed_at', 'Completed'],
     ],
   },
-  practice_scores: {
-    title: 'Scores with coaches and roleplays',
-    columns: [
-      ['score', 'Score (0 to 1)'],
-      ['recorded_at', 'Recorded'],
-    ],
-  },
-  outside_tool_scores: {
-    title: 'Scores in outside tools',
-    columns: [
-      ['score_given', 'Score'],
-      ['score_maximum', 'Out of'],
-      ['scored_at', 'Scored'],
-    ],
-  },
-  earlier_outside_tool_scores: {
-    title: 'Scores in outside tools before a renewal',
-    columns: [
-      ['score_given', 'Score'],
-      ['score_maximum', 'Out of'],
-      ['scored_at', 'Scored'],
-    ],
-  },
+  ...SCORE_SECTIONS,
   skill_levels: {
     title: 'Skill levels',
     columns: [['skill', 'Skill'], ['level', 'Level'], HOW, CHANGED],

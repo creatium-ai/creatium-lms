@@ -37,6 +37,8 @@ export const MODULE_COURSES = {
   files: course('10'),
   /** A page written as a book. */
   book: course('11'),
+  /** Questions to answer, then a page. */
+  questions: course('14'),
 } as const;
 
 const NUMBER = {
@@ -51,6 +53,7 @@ const NUMBER = {
   filmed: 9,
   files: 10,
   book: 11,
+  questions: 14,
 } as const;
 /** The id of an item by its place in the course, counted from 1 over all modules. */
 export const itemId = (key: keyof typeof NUMBER, place: number): string =>
@@ -306,6 +309,29 @@ export const bookCourses = (): MockEnrolment[] => [
     {
       title: 'Reading',
       items: [{ title: 'Trees', content: { kind: 'page', pageId: course('12') } }],
+    },
+  ]),
+];
+
+export const questionCourses = (): MockEnrolment[] => [
+  made('questions', { title: 'Talking about price' }, [
+    {
+      title: 'What you know',
+      items: [
+        {
+          title: 'Check what you know',
+          content: {
+            kind: 'questions',
+            questionIds: [],
+            category: 'Sales',
+            count: 3,
+            passPercent: 60,
+            tries: 2,
+            showAnswers: true,
+          },
+        },
+        { title: 'Before you go on', content: page('before-you-go-on') },
+      ],
     },
   ]),
 ];

@@ -24,6 +24,25 @@ An archived question is kept, and can be restored.
 When two people change a question at the same time, the first change is kept. The second person is
 told, and nothing of theirs is saved over it.
 
+## Ask the questions in a course
+
+In a course, choose **Add lesson**, then **Questions**. Choose the questions one by one, or take a
+number of a category at random: then each try has other questions.
+
+| Setting                                   | What it does                                             |
+| ----------------------------------------- | -------------------------------------------------------- |
+| Right answers needed, in %                | The lesson is done once a try has that many              |
+| Tries                                     | No limit, or 1 to 10                                     |
+| Show the right answer after each question | Learners see what was right, and the explanation, or not |
+
+Learners see one question at a time. What is right stays on the server until a question is answered.
+A try that was begun keeps its questions as they were, also when you change or archive them. The next
+try has the new words. The best try is the score of the lesson, and counts in the course grade where
+that is on. It changes no skill level: only assessments do.
+
+Someone who used every try without passing cannot finish the lesson alone. Give the lesson more tries,
+or mark the course as done for that person.
+
 ## The API
 
 `GET` and `POST /questions`, `GET` and `PUT /questions/{id}`, and `POST /questions/{id}/archive` and

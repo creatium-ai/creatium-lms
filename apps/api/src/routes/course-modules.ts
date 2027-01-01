@@ -28,6 +28,7 @@ import { mayOpenAt, toolsAreOff } from '../lti/opens-at.js';
 import { actorOf } from '../people/answer.js';
 import { noFile, notOffered } from './course-modules-refusals.js';
 import { noSuchCourse, notOpenable, toContent, toContentValues } from './course-shapes.js';
+import { toQuestionSetValues } from './question-set-values.js';
 import { fileGone, pageChangedSince, toFileValues } from './file-values.js';
 import { REFUSALS } from './module-refusals.js';
 import { toPageValues } from './page-values.js';
@@ -77,6 +78,9 @@ function toItemContent(content: ItemContentInput): ItemContentValues | KeptFile 
   }
   if (content.kind === 'file') {
     return toFileValues(content);
+  }
+  if (content.kind === 'questions') {
+    return toQuestionSetValues(content);
   }
   const { kind, url } = content;
   // Only a video may leave its address out to keep something: the file it has.

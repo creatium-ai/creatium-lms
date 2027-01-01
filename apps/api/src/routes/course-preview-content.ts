@@ -25,6 +25,8 @@ const OPENS: Record<CourseKind, boolean> = {
   roleplay: false,
   // The address of a file is its learner's own, and asks for an enrolment.
   file: false,
+  // A try belongs to an attempt of a learner.
+  questions: false,
 };
 
 /** What a lesson has besides its address. */

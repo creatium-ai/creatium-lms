@@ -3,6 +3,7 @@ import type { MyItem } from '../../_api/my-outline';
 import type { MyCourseKind } from '../../_api/my-course';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
 import { CoachPlayer, RoleplayPlayer } from '../_practice/PracticePlayer';
+import { QuestionsPlayer } from '../_questions/QuestionsPlayer';
 import { FilePlayer } from './FilePlayer';
 import { LinkedPlayer } from './LinkedPlayer';
 import { PackedPage } from './PackedPage';
@@ -23,6 +24,7 @@ export const PLAYERS: Readonly<Record<MyCourseKind, ComponentType<PlayerProps>>>
   link: LinkedPlayer,
   page: PagePlayer,
   file: FilePlayer,
+  questions: QuestionsPlayer,
   video: VideoPlayer,
   coach: CoachPlayer,
   roleplay: RoleplayPlayer,

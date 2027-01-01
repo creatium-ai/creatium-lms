@@ -15,6 +15,7 @@ import {
   FILE_ITEM,
   PAGE_ITEM,
   openRealPostgres,
+  questionsItem,
   ROLEPLAY_ITEM,
   seedCourse,
   seedItem,
@@ -365,6 +366,7 @@ describe('a course with one item, for every kind that needs no outside tool', ()
     cmi5: cmi5Zip(),
     page: PAGE_ITEM,
     file: FILE_ITEM,
+    questions: questionsItem({ category: 'Safety', count: 1 }),
   };
 
   /** What a page and a file have in place of an address. */

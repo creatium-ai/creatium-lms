@@ -13,6 +13,7 @@ import {
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { contentChecks, linkShownColumns, namedByItem } from './content-checks.js';
+import { fitsQuestions, questionSetColumn } from './question-set.js';
 import { httpAddress } from './course-rules.js';
 import { COMPLETION_RULES, courses, videos } from './courses.js';
 import { libraryItems } from './library-items.js';
@@ -29,6 +30,7 @@ export const ITEM_KINDS = [
   'page',
   'file',
   'lti',
+  'questions',
 ] as const;
 
 /** The same bounds as the API's shapes. A place is counted from 0, so it also holds the bound. */
@@ -144,6 +146,7 @@ export const courseItems = pgTable(
     /** Only a tool lesson has one: the tool its address belongs to. */
     ltiToolId: uuid('lti_tool_id'),
     ltiParams: text('lti_params'),
+    questionSet: questionSetColumn(),
     ...linkShownColumns(),
     /** Where its content was copied from. A later change there does not reach this item. */
     libraryItemId: uuid('library_item_id'),
@@ -173,7 +176,7 @@ export const courseItems = pgTable(
     check('course_items_description_length', sql`char_length(${t.description}) <= 500`),
     check(
       'course_items_kind_known',
-      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti')`,
+      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti', 'questions')`,
     ),
     index('course_items_removed')
       .on(t.removedAt)
@@ -191,5 +194,6 @@ export const courseItems = pgTable(
     check('course_items_duration_in_range', sql`${t.durationSeconds} between 1 and 86400`),
     ...namedByItem('course_items', t),
     ...contentChecks('course_items', t),
+    fitsQuestions(t),
   ],
 );

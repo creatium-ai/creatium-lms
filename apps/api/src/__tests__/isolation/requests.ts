@@ -1,3 +1,4 @@
+import { RIGHT_OPTION } from '@open-lms/db/testing';
 import { seenKey as assignKey } from '../../assign-file/assignments.js';
 import { type Judged } from '../../assign-file/judge.js';
 import { seenKey } from '../../course-spreadsheet/checked.js';
@@ -823,6 +824,16 @@ const requests: Record<string, With | With[]> = {
   'POST /me/attempts/:attemptId/playback': at(
     (a) => `/me/attempts/${a.attempt}/playback`,
     () => ({ launchId: LAUNCH }),
+  ),
+  'GET /me/attempts/:attemptId/question-tries': at(
+    (a) => `/me/attempts/${a.questionAttempt}/question-tries`,
+  ),
+  'POST /me/attempts/:attemptId/question-tries': at(
+    (a) => `/me/attempts/${a.questionAttempt}/question-tries`,
+  ),
+  'POST /me/attempts/:attemptId/question-tries/:tryId/answers': at(
+    (a) => `/me/attempts/${a.questionAttempt}/question-tries/${a.questionTry}/answers`,
+    () => ({ place: 1, answer: { optionIds: [RIGHT_OPTION] } }),
   ),
   'POST /courses/:courseId/video-uploads': at(
     (a) => `/courses/${a.videoCourse}/video-uploads`,

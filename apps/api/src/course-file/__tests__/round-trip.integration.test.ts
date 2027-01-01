@@ -1,7 +1,15 @@
 import { CAPTIONS_MAX_BYTES } from '@open-lms/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type Actor } from '../../__tests__/world.js';
-import { COACH_ITEM, ROLEPLAY_ITEM } from '@open-lms/db/testing';
+import {
+  COACH_ITEM,
+  questionsItem,
+  ROLEPLAY_ITEM,
+  seedCourse,
+  seedItem,
+  seedModule,
+  seedQuestion,
+} from '@open-lms/db/testing';
 import {
   type CourseWorld,
   filesIn,
@@ -10,6 +18,8 @@ import {
   VTT,
   WITH_KEY,
 } from './course-world.js';
+
+const EMPTY = { kind: null, contentUrl: null, completionRule: null, hasModules: true };
 
 let w: CourseWorld;
 let author: Actor;
@@ -65,6 +75,31 @@ describe('a course that is downloaded and brought in again', () => {
     const { course } = await w.bringIn(author, zip);
     expect(course.content).toMatchObject({ kind: item.kind, targetId: item.launchTargetId });
     expect((await w.download(author, course.id)).equals(zip)).toBe(true);
+  });
+
+  it('keeps chosen questions with what is right, and of a category its name', async () => {
+    const questionId = await seedQuestion(w.db, w.org);
+    const id = await seedCourse(w.db, w.org, EMPTY);
+    const module = await seedModule(w.db, { organisationId: w.org, courseId: id });
+    await seedItem(w.db, module, 0, questionsItem({ questionIds: [questionId], tries: 3 }));
+    await seedItem(w.db, module, 1, questionsItem({ category: 'Safety', count: 4 }));
+    const zip = await w.download(author, id);
+    const file = jsonIn(await filesIn(zip));
+    expect(file.version).toBe(8);
+    const [chosen, drawn] = file.modules[0].lessons.map((one: { content: object }) => one.content);
+    expect(chosen).toMatchObject({
+      kind: 'questions',
+      questions: [{ text: 'Who do you call first?', options: [{ right: true }, { right: false }] }],
+      tries: 3,
+    });
+    expect(drawn).toMatchObject({ questions: [], category: 'Safety', count: 4 });
+
+    const other = await w.actor(['author'], w.otherOrg);
+    const { course } = await w.bringIn(other, zip);
+    expect((await w.download(other, course.id)).equals(zip)).toBe(true);
+    const bank = (await other.call('get', '/questions')).body as { items: { id: string }[] };
+    expect(bank.items).toHaveLength(1);
+    expect(bank.items[0].id).not.toBe(questionId);
   });
 
   it('keeps captions as large as the LMS keeps any', async () => {

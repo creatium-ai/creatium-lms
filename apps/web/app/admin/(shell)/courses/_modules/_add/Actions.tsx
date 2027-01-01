@@ -12,6 +12,7 @@ import type { AddTool } from './useAddTool';
 import type { DirectState } from './useDirectLessons';
 import type { LibraryPackage } from './useLibraryPackage';
 import type { NewFile } from './useNewFile';
+import type { AddQuestionSet } from '../../_question-lesson/useQuestionSet';
 import type { Picking } from './usePicking';
 
 export interface ActionsProps {
@@ -22,6 +23,7 @@ export interface ActionsProps {
   direct: DirectState;
   tool: AddTool;
   file: NewFile;
+  questions: AddQuestionSet;
   library: LibraryPackage;
   /** An answer is awaited, so the dialog stays. */
   isBusy: boolean;
@@ -60,6 +62,9 @@ function addLabelOf({
   }
   if (choice === 'file') {
     return ADD_COPY.addFile;
+  }
+  if (choice === 'questions') {
+    return ADD_QUESTIONS;
   }
   // A package or a video goes in by itself once it is chosen.
   return isLinked(choice) && !form.isUpload ? ADD_LABEL[choice] : null;

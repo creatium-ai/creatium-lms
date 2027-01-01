@@ -11,6 +11,7 @@ import {
   namedVideos,
   pagesOf,
 } from './names.js';
+import { describeQuestions, type QuestionsById } from './questions.js';
 import { type Identifiers } from './which-lesson.js';
 
 type InFile = ContentInFile | ItemContentInFile;
@@ -26,6 +27,7 @@ interface Names {
   videos: ReadonlyMap<string, NamedVideo>;
   /** By the id of the file. */
   files: ReadonlyMap<string, NamedFile>;
+  questions: QuestionsById;
   identifiers: Identifiers;
 }
 
@@ -122,6 +124,9 @@ function contentOf(row: Row, itemId: string | null, names: Names): InFile | null
     const choice = sealedChoice(row, names.toolKey);
     return { kind: 'tool', ...(choice && { choice }) };
   }
+  if ('questionSet' in row && row.questionSet) {
+    return describeQuestions(row.questionSet, names.questions);
+  }
   const page = pageOf(row, names);
   if (row.kind === 'scorm' || row.kind === 'cmi5') {
     return packageContent(names, row.kind, itemId, page);
@@ -182,6 +187,7 @@ export function describe(
     played: new Map(played.map((one) => [one.itemId, one])),
     videos: new Map(namedVideos(videos).map((video) => [video.id, video])),
     files: new Map(namedFiles(lessonFiles).map((file) => [file.id, file])),
+    questions: new Map(contents.questions.map((question) => [question.id, question])),
     identifiers,
   };
   const lessonsIn = (moduleId: string) =>

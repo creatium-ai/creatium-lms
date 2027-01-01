@@ -10,6 +10,7 @@ export const COURSE_KINDS = [
   'lti',
   'page',
   'file',
+  'questions',
 ] as const;
 export const CourseKind = z.enum(COURSE_KINDS);
 export type CourseKind = z.infer<typeof CourseKind>;

@@ -86,6 +86,7 @@ describe('the first step', () => {
       TILE.link.name,
       TILE.assessment.name,
       TILE.simulation.name,
+      TILE.questions.name,
       TILE.page.name + TILE.page.format,
       TILE.video.name + TILE.video.format,
       TILE.file.name + TILE.file.format,

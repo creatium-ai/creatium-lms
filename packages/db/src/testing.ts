@@ -11,6 +11,7 @@ export {
 } from './__tests__/course-item-seeds.js';
 export {
   COACH_ITEM,
+  questionsItem,
   ROLEPLAY_ITEM,
   seedItem,
   seedModule,
@@ -25,7 +26,13 @@ export { PAGE_ITEM, pageDoc, seedPage, seedPicture } from './__tests__/page-seed
 export { seedCmi5Package } from './__tests__/cmi5-seeds.js';
 export { seedLtiLearner, seedLtiTool, startedLaunch } from './__tests__/lti-seeds.js';
 export { seedLibraryItem } from './__tests__/library-seeds.js';
-export { QUESTION, seedQuestion } from './__tests__/question-seeds.js';
+export {
+  QUESTION,
+  questionTry,
+  RIGHT_OPTION,
+  seedQuestion,
+  WRONG_OPTION,
+} from './__tests__/question-seeds.js';
 export { storeLibraryPackage } from './library/store-package.js';
 export {
   commitCounting,

@@ -4,6 +4,8 @@ import { type JSX, type RefObject } from 'react';
 import { Form } from '../../_form/styles';
 import { FromLibrary } from '../../_library/pick/FromLibrary';
 import type { PackageUpload } from '../../_package/usePackageUpload';
+import { QuestionSetFields } from '../../_question-lesson/QuestionSetFields';
+import type { AddQuestionSet } from '../../_question-lesson/useQuestionSet';
 import { calledIn, placeOf, type Draft, type DraftItem, type DraftModule } from '../draft';
 import { EDITOR_COPY as C } from '../editor-copy';
 import { ADD_COPY } from './add-copy';
@@ -62,6 +64,7 @@ interface BodyProps extends AddDialogProps {
   upload: PackageUpload;
   video: VideoItem;
   file: NewFile;
+  questions: AddQuestionSet;
   tool: AddTool;
   picking: Picking;
   direct: DirectState;
@@ -93,6 +96,9 @@ function Step(props: BodyProps): JSX.Element | null {
   }
   if (choice === 'file') {
     return <FileStep adding={props.file} into={into} isFull={isFull} />;
+  }
+  if (choice === 'questions') {
+    return <QuestionSetFields form={props.questions} into={into} />;
   }
   if (choice === 'tool') {
     return <ToolLessonFields lesson={props.tool} into={into} />;

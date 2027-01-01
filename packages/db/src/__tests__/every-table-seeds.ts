@@ -13,7 +13,7 @@ import { seedEveryLtiTable } from './lti-seeds.js';
 import { LINK_ITEM, seedItem, seedModule, toolItem } from './module-seeds.js';
 import { seedInbox } from './notification-seeds.js';
 import { PAGE_ITEM, pageDoc, seedPage } from './page-seeds.js';
-import { QUESTION } from './question-seeds.js';
+import { QUESTION, questionTry } from './question-seeds.js';
 import { launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedOrganisation, seedPerson, seedUnit, type TestDb } from './test-db.js';
 import { fileItem, READY, seedCaptions, seedFileEnrolment, seedVideo } from './video-seeds.js';
@@ -190,6 +190,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.launchResults)
     .values({ launchId: randomUUID(), organisationId: org, attemptId: attempt.id, score: 0.8 });
+  await db.insert(schema.questionTries).values(questionTry(org, attempt.id));
   // One that a renewal set aside.
   const setAside = { organisationId: org, enrolmentId: enrolment.id, number: -1_999_000_001 };
   await db.insert(schema.attempts).values(setAside);

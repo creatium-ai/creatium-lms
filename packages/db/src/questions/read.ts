@@ -1,4 +1,4 @@
-import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { toPage, type Page } from '../courses/paging.js';
 import { timeText } from '../courses/raw.js';
 import { questions } from '../schema.js';
@@ -9,8 +9,14 @@ import { type QuestionFilter, type QuestionListKey, type QuestionRow } from './t
 /** More than anyone reads in a menu. A search still finds the questions of the others. */
 const MOST_CATEGORIES = 200;
 
+const isOf = (category: string) => sql`lower(${questions.category}) = lower(${category})`;
+
 export const isQuestion = (organisationId: string, id: string) =>
   and(eq(questions.id, id), eq(questions.organisationId, organisationId));
+
+/** What can be asked of a category. An archived question is not drawn any more. */
+export const isOffered = (organisationId: string, category: string) =>
+  and(eq(questions.organisationId, organisationId), isNull(questions.archivedAt), isOf(category));
 
 export async function findQuestion(
   db: Database,
@@ -41,12 +47,13 @@ export interface QuestionPage extends Page<QuestionRow, QuestionListKey> {
 
 /** Newest first, searched by the words of the question. */
 export async function listQuestions(db: Database, filter: QuestionFilter): Promise<QuestionPage> {
-  const { organisationId, archived, search, category, after, limit } = filter;
+  const { organisationId, archived, search, category, ids, after, limit } = filter;
+  const isArchived = archived ? isNotNull(questions.archivedAt) : isNull(questions.archivedAt);
   const fits = and(
     eq(questions.organisationId, organisationId),
-    archived ? isNotNull(questions.archivedAt) : isNull(questions.archivedAt),
+    ids ? inArray(questions.id, ids) : isArchived,
     search ? hasText(questions.text, search) : undefined,
-    category ? sql`lower(${questions.category}) = lower(${category})` : undefined,
+    category ? isOf(category) : undefined,
   );
   const further = after
     ? sql`(${questions.createdAt}, ${questions.id}) < (${after.at}::timestamptz, ${after.id}::uuid)`

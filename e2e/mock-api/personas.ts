@@ -238,6 +238,15 @@ export const PEOPLE = {
     roles: [],
     permissions: [],
   },
+  // In a course with questions to answer.
+  'question-learner': {
+    id: 'c2b5d9e3-8f46-4a71-8b2c-3d4e5f607182',
+    organisationId: ORGANISATION,
+    email: 'questions@example.org',
+    displayName: 'Question Learner',
+    roles: [],
+    permissions: [],
+  },
   'modules-learner': {
     id: '5f6a7b8c-9d0e-4f1a-82b3-4d5e6f7a8b9c',
     organisationId: ORGANISATION,

@@ -12,6 +12,7 @@ import { type ReadItem, type ReadModule, readModules, type ReadModules } from '.
 import { withOwnPages } from './own-pages.js';
 import { refusalOfItems, refusalOfPackages, refusalOfParts, refusalOfSkills } from './refusals.js';
 import { overHttps, withLiveTools } from './tools.js';
+import { refusalOfQuestions } from './questions.js';
 import { nextRevision } from './revision.js';
 import { requireSeenTitles } from './seen-titles.js';
 import { canBeFirstItem, canBeItem, type IncomingModule } from './values.js';
@@ -112,6 +113,7 @@ async function completed(
 const playable = async (tx: Transaction, course: CourseRow, ready: Ready, held: HeldItems) =>
   refusalOfItems(course, ready) ??
   (await refusalOfSkills(tx, course, ready)) ??
+  (await refusalOfQuestions(tx, course, ready, held)) ??
   (await refusalOfPackages(tx, course, ready, held)) ??
   (await refusalOfParts(tx, course, ready, held)) ??
   // The pages last: they are copied there, and a refusal after that would leave a copy behind.
