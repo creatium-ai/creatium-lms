@@ -51,7 +51,9 @@ describe('a course with a number of places', () => {
   it('puts who comes when it is full on the waitlist, where they can leave it', async () => {
     const [first, second] = await asking(t.db, course, 2);
     expect(await holders(t.db, course)).toEqual([first.id]);
-    expect((await myCatalog(t.db, second, { limit: 10 })).items[0]).toMatchObject({ join: 'waitlisted' });
+    expect((await myCatalog(t.db, second, { limit: 10 })).items[0]).toMatchObject({
+      join: 'waitlisted',
+    });
     const before = await requestsOf(t.db, course);
     expect(await joinListedCourse(t.db, second, course.courseId)).toBe('waitlisted');
     expect(await requestsOf(t.db, course)).toEqual(before);
@@ -59,7 +61,9 @@ describe('a course with a number of places', () => {
       isIn: false,
       way: 'waitlist',
     });
-    expect((await myCatalog(t.db, second, { limit: 10 })).items[0]).toMatchObject({ join: 'waitlist' });
+    expect((await myCatalog(t.db, second, { limit: 10 })).items[0]).toMatchObject({
+      join: 'waitlist',
+    });
   });
 
   it.each([

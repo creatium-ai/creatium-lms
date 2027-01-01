@@ -101,21 +101,15 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     return <CourseScreen {...shared} assigned={null} learners={null} />;
   }
   const { course } = view;
-  const [
-    { catalog, joining, ...parts },
-    content,
-    removed,
-    numbers,
-    mayRead,
-    coming,
-  ] = await Promise.all([
-    loadParts(course, abilities, query ?? {}, me.organisationId),
-    loadModules(course),
-    loadRemoved(course),
-    loadNumbers(course, abilities),
-    loadMayRead(course, me.permissions),
-    isPictureComing(course),
-  ]);
+  const [{ catalog, joining, ...parts }, content, removed, numbers, mayRead, coming] =
+    await Promise.all([
+      loadParts(course, abilities, query ?? {}, me.organisationId),
+      loadModules(course),
+      loadRemoved(course),
+      loadNumbers(course, abilities),
+      loadMayRead(course, me.permissions),
+      isPictureComing(course),
+    ]);
   return (
     <FullCourse full={joining?.full ?? false}>
       <CourseScreen
