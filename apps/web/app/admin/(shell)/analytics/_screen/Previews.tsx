@@ -6,7 +6,7 @@ import { reportPath } from '../../courses/_list/areas';
 import { analyticsHref, listOf, OVERVIEW, type AnalyticsState } from './address';
 import { COURSES, TEAMS } from './copy';
 import type { AnalyticsView, CoursesView, TeamsView } from './load';
-import { barOf, teamBarOf, type ProgressBar } from './numbers';
+import { barOf, teamBars, type ProgressBar } from './numbers';
 import { PartProblem, PreviewCard } from './PreviewCard';
 import * as S from './styles';
 
@@ -34,7 +34,7 @@ function Teams({ view, state, busy }: PartProps<TeamsView>): JSX.Element | null 
   return view.rows.length === 0 ? null : (
     <PreviewCard
       words={TEAMS}
-      bars={view.rows.map(teamBarOf)}
+      bars={teamBars(view.rows)}
       hrefOf={({ id }) => teamHref(state, id)}
       allHref={view.next === null ? null : analyticsHref(listOf(state, 'teams'))}
       busy={busy}
