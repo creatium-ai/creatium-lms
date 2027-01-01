@@ -18,6 +18,7 @@ import { answerCatalog, catalogMenu, isCatalogPath } from './catalog.ts';
 import { answerCaptions, isCaptionsPath } from './captions.ts';
 import { answerCompany, isCompanyPath } from './company.ts';
 import { allowed, SIGN_IN_PATH } from './connections.ts';
+import { answerCloudFiles, isCloudFilesPath } from './cloud-files.ts';
 import { answerConnectorApps, isConnectorAppsPath } from './connector-apps.ts';
 import { answerContextPolicy, isContextPolicyPath } from './context-policy.ts';
 import { answerCourseBackups, isCourseBackupsPath } from './course-backups.ts';
@@ -158,6 +159,7 @@ const AREAS: readonly Area[] = [
   // Before the library and the courses, whose paths it shares.
   { holds: isLibraryPackagesPath, answer: answerLibraryPackages },
   { holds: isLessonFilesPath, answer: answerLessonFiles },
+  { holds: isCloudFilesPath, answer: answerCloudFiles },
   { holds: isAuditPath, answer: answerAudit },
   { holds: isRegistrationPath, answer: answerRegistration },
   { holds: isSavedReportsPath, answer: answerSavedReports },

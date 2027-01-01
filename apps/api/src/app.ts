@@ -27,6 +27,7 @@ import { registerJobRoutes } from './routes/jobs.js';
 import { registerMailRoutes } from './routes/mail.js';
 import { registerSavedReportRoutes } from './routes/saved-reports.js';
 import { registerBadgeRoutes } from './routes/badges.js';
+import { registerCloudFileRoutes } from './routes/cloud-files.js';
 import { registerCompanyPolicyRoutes } from './routes/company-policies.js';
 import { registerCompanyRegistration } from './routes/company-registration.js';
 import { registerMyCompanyPolicyRoutes } from './routes/my-company-policies.js';
@@ -169,6 +170,7 @@ function registerConnectors(api: Api, options: AppOptions): void {
     const db = databaseOf(options);
     registerConnectorAppRoutes(api, db, connectors);
     registerMyConnectorRoutes(api, db, connectors);
+    registerCloudFileRoutes(api, db, connectors, options);
   }
 }
 

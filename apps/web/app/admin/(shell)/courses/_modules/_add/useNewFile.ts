@@ -20,7 +20,7 @@ export function useNewFile({ draft, form, onSave, onClose }: NewFileOptions) {
   const [typed, setTyped] = useState<string | null>(null);
   const { stage, file } = upload;
   const { isSending, ...closing } = useFileClosing(upload, onClose);
-  const fileName = 'fileName' in stage ? stage.fileName : (file?.fileName ?? '');
+  const fileName = ('fileName' in stage ? stage.fileName : file?.fileName) ?? '';
   const title = typed ?? titleFrom(fileName);
 
   const submit = () => {
