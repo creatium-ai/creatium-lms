@@ -23,7 +23,7 @@ import { localRequest } from '../../__tests__/local-request.js';
 import { seedPrincipal } from '../../__tests__/people.js';
 import { signedInAs, testApp } from '../../__tests__/test-app.js';
 import { type Actor } from '../../__tests__/world.js';
-import { cmi5Zip, COMPLETED, start } from '../../cmi5/__tests__/cmi5-world.js';
+import { cmi5Zip, COMPLETED, courseXml, start } from '../../cmi5/__tests__/cmi5-world.js';
 import {
   commit,
   newCourse,
@@ -331,9 +331,7 @@ it.each(['scorm', 'cmi5'] as const)(
   },
 );
 
-it('replaces one shared SCORM lesson only for new attempts on that course', async () => {
-  const zip = (data: string) => packageZip([{ name: 'version.txt', data }]);
-  const libraryItemId = await uploadShared('scorm', zip('original'));
+async function versionFixture(libraryItemId: string) {
   const changed = await copyForCourse(libraryItemId);
   const sibling = await copyForCourse(libraryItemId);
   const learner = await world.actor();
@@ -347,6 +345,62 @@ it('replaces one shared SCORM lesson only for new attempts on that course', asyn
     { organisationId: org, courseId: changed.courseId, userId: newcomer.id },
     { organisationId: org, courseId: sibling.courseId, userId: learner.id },
   ]);
+  return { changed, sibling, learner, newcomer };
+}
+
+it('keeps the cmi5 registration and bookmark when a shared lesson gets a new version', async () => {
+  const { changed, sibling, learner, newcomer } = await versionFixture(await uploadShared('cmi5'));
+  const first = await start(world, { ...changed, learner });
+  expect((await first.post(first.says('initialized'))).status).toBe(200);
+  const state = 'activities/state';
+  const saved = await first.send('put', state, {
+    query: first.state('bookmark'),
+    body: { page: 2 },
+  });
+  expect(saved.status).toBe(204);
+
+  const zip = cmi5Zip(courseXml({ url: 'revision.html' }), [
+    { name: 'revision.html', data: '<html><body>Revised</body></html>' },
+  ]);
+  const path = `/courses/${changed.courseId}/items/${changed.itemId}/cmi5-package`;
+  expect((await world.author.upload(path, zip)).status).toBe(201);
+
+  const resumed = await start(world, { ...changed, learner });
+  expect(resumed.opened.attemptId).toBe(first.opened.attemptId);
+  expect(resumed.opened.named('registration')).toBe(first.opened.named('registration'));
+  const bookmark = await resumed.send('get', state, { query: resumed.state('bookmark') });
+  expect(bookmark.body).toEqual({ page: 2 });
+  const fresh = await start(world, { ...changed, learner: newcomer });
+  const other = await start(world, { ...sibling, learner });
+  for (const [au, text] of [
+    [resumed, 'Ladders'],
+    [fresh, 'Revised'],
+    [other, 'Ladders'],
+  ] as const) {
+    const file = await request(world.content).get(au.opened.url.pathname);
+    expect(file.status).toBe(200);
+    expect(file.text).toContain(`<body>${text}</body>`);
+  }
+  const ids = [resumed, fresh, other].map((au) => au.opened.named('registration'));
+  expect(new Set(ids).size).toBe(3);
+  const done = await resumed.post(
+    resumed.says('initialized'),
+    resumed.says('completed', COMPLETED),
+  );
+  expect(done.status).toBe(200);
+  const result = (id: string) => stored.attempt(world.db, id);
+  expect(await result(first.opened.attemptId)).toMatchObject({ completedAt: expect.any(Date) });
+  for (const au of [fresh, other]) {
+    expect(await result(au.opened.attemptId)).toMatchObject({ completedAt: null });
+    expect((await au.send('get', state, { query: au.state('bookmark') })).status).toBe(404);
+  }
+});
+
+it('replaces one shared SCORM lesson only for new attempts on that course', async () => {
+  const zip = (data: string) => packageZip([{ name: 'version.txt', data }]);
+  const libraryItemId = await uploadShared('scorm', zip('original'));
+  const { changed, sibling, learner, newcomer } = await versionFixture(libraryItemId);
+  const { db, author } = world;
   const { playing: first } = await openScorm(changed, learner);
   const bookmark = { 'cmi.core.lesson_location': 'page-4' };
   expect((await commit(world, first, 0, bookmark)).status).toBe(200);
