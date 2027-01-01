@@ -14,8 +14,10 @@ export const ENTRY_TABLES: readonly GivenTable[] = [
     file: 'learning',
     as: 'collection_entries',
     why: 'what they added to the collections of their courses',
-    gives: columns('id attempt_id answers approved_at only_authors created_at updated_at'),
-    leaves: ['organisation_id'],
+    gives: columns(
+      'id attempt_id answers approved_at only_authors own_group created_at updated_at',
+    ),
+    leaves: ['organisation_id', 'own_group_set_id'],
     reads: {
       lesson: itemTitle(sql`(select coalesce(a.item_id, a.past_item_id) from attempts a
         where a.id = attempt_id)`),

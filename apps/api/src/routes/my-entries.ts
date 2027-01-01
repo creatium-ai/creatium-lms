@@ -52,8 +52,9 @@ const ownerOf = ({ organisationId, id: userId }: Principal, params: { attemptId:
   ...params,
 });
 
-const toMyGroups = ({ mode, items }: EntryGroups): MyLessonGroups => ({
+const toMyGroups = ({ mode, setId, items }: EntryGroups): MyLessonGroups => ({
   mode,
+  setId,
   items: items.map(({ id, name, mine }) => ({ id, name, ...(mine && { mine }) })),
 });
 
@@ -100,8 +101,8 @@ function registerWriting(api: Api, db: () => Database): void {
     response: CollectionEntry,
     errors: ['not_found', 'conflict'],
     handler: async ({ principal, params, body, log }) => {
-      const { id, answers, seenBy } = body;
-      const sent = { ...ownerOf(principal, params), id, seenBy, check: checkedWith(answers) };
+      const { answers, ...told } = body;
+      const sent = { ...ownerOf(principal, params), ...told, check: checkedWith(answers) };
       return toSaved(db(), log, principal.id, await addEntry(db(), sent));
     },
   });
@@ -115,10 +116,10 @@ function registerWriting(api: Api, db: () => Database): void {
     response: CollectionEntry,
     errors: ['not_found', 'conflict'],
     handler: async ({ principal, params, body, log }) => {
-      const { answers, seenBy } = body;
+      const { answers, was, ...told } = body;
       const asked = Object.keys(answers);
-      const sent = { was: new Date(body.was), seenBy, asked, check: checkedWith(answers) };
-      const entry = { ...ownerOf(principal, params), entryId: params.entryId, ...sent };
+      const sent = { was: new Date(was), asked, check: checkedWith(answers) };
+      const entry = { ...ownerOf(principal, params), entryId: params.entryId, ...told, ...sent };
       return toSaved(db(), log, principal.id, await changeEntry(db(), entry));
     },
   });

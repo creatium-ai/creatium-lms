@@ -87,6 +87,20 @@ export const EVENTS: Record<string, Happening> = {
       'GET /admin/overview',
     ],
   },
+  'others are put in a group of a course': {
+    happens: ({ db, org, things, outside }) =>
+      db.insert(schema.courseGroupMembers).values({
+        organisationId: org,
+        courseId: things.course,
+        groupId: things.courseGroup,
+        userId: outside.sue,
+      }),
+    tells: [
+      'GET /courses/:courseId/groups',
+      'GET /courses/:courseId/group-people',
+      'GET /courses/:courseId/group-sets',
+    ],
+  },
   "others get the learning path the caller's people have": {
     happens: ({ db, org, things, outside }) =>
       db.insert(schema.learningPathAssignments).values(

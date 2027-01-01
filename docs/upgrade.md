@@ -159,6 +159,9 @@ release once a course has one.
 An older API does not know that the groups of a course can do a lesson each by itself. It shows everyone
 what all groups added. **Choose no groups for a lesson until no older API is running.**
 
+What somebody added to such a lesson follows them: put in another group, that group reads it and the
+one before does not.
+
 For the release that adds lesson file upload retries, apply the database migration, roll out the new
 API, and drain the old API instances before deploying the new web app. A lost upload response can be
 retried without creating another file only if both requests reach an API that understands the upload

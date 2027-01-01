@@ -41,7 +41,8 @@ the chapter it goes to. Use an LMS version that supports books to open or import
 ## What is not
 
 - The groups of the course, and which of its lessons each group does by itself. Everybody does them together
-  in the new course, until its author chooses groups again.
+  in the new course, until its author chooses groups again. A copy of a course keeps the choice, except for
+  a lesson whose set of groups is gone: in the copy everybody does it together.
 - Learners, their progress and scores, what they added to a collection, who the course is assigned to, and due dates.
 - Who made the course, and when. The file has no names of people and no ids of the LMS.
 - What a coach or roleplay may read about a learner. It is decided for each course.

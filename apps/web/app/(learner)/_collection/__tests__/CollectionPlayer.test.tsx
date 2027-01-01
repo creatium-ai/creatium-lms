@@ -303,13 +303,35 @@ describe('a collection for a learner', () => {
 
   const NORTH = { id: crypto.randomUUID(), name: 'North', mine: true as const };
   const SOUTH = { id: crypto.randomUUID(), name: 'South' };
+  const SET = crypto.randomUUID();
+
+  it.each([
+    ['apart', [NORTH], { ownGroupIn: SET }],
+    ['visible', [], { ownGroupIn: SET }],
+    ['visible', [NORTH, SOUTH], {}],
+  ] as const)('sends what the page said of other groups: %s', async (mode, items, told) => {
+    const groups = { mode, setId: SET, items: [...items] };
+    vi.mocked(readEntries).mockResolvedValue(list([], { groups }));
+    vi.mocked(addEntry).mockResolvedValueOnce(refused('conflict', 409));
+    await show();
+    await press(C.add);
+    write(/^Word/, 'One');
+    // The lesson is opened up meanwhile.
+    vi.mocked(readEntries).mockResolvedValue(list());
+    await press(C.save);
+    await press(C.save);
+    const body = { id: expect.any(String), answers: { [WORD]: 'One', [LINK]: '' }, ...told };
+    expect(sent()).toEqual([body, body]);
+  });
 
   it.each([
     ['apart', [NORTH], 'You add for North. No other group sees it.'],
     ['visible', [NORTH, SOUTH], 'You add for North. The other groups can read it.'],
     ['visible', [], C.noGroup],
   ] as const)('says for which group somebody adds: %s', async (mode, items, words) => {
-    vi.mocked(readEntries).mockResolvedValue(list([], { groups: { mode, items: [...items] } }));
+    vi.mocked(readEntries).mockResolvedValue(
+      list([], { groups: { mode, setId: SET, items: [...items] } }),
+    );
     await show();
     expect(screen.getByText(words)).toBeTruthy();
     expect(screen.queryAllByRole('combobox', { name: C.group })).toHaveLength(
@@ -318,12 +340,12 @@ describe('a collection for a learner', () => {
   });
 
   it('shows the entries of one group, and of all again when that group is gone', async () => {
-    const both = { mode: 'visible' as const, items: [NORTH, SOUTH] };
+    const both = { mode: 'visible' as const, setId: SET, items: [NORTH, SOUTH] };
     vi.mocked(readEntries).mockResolvedValue(list([entry('One')], { groups: both }));
     await show();
     await act(async () => void fireEvent.click(screen.getByRole('combobox', { name: C.group })));
     vi.mocked(readEntries)
-      .mockResolvedValueOnce(list([], { groups: { mode: 'apart', items: [NORTH] } }))
+      .mockResolvedValueOnce(list([], { groups: { mode: 'apart', setId: SET, items: [NORTH] } }))
       .mockResolvedValueOnce(list([entry('Two')]));
     await act(async () => void fireEvent.click(screen.getByRole('option', { name: 'South' })));
     const asked = vi.mocked(readEntries).mock.calls.slice(-2);

@@ -97,6 +97,27 @@ describe('the groups of a collection', () => {
     expect(contentOf(onSave)).toMatchObject({ groups: { mode: 'apart', setId: id(51) } });
   });
 
+  it('give no number to an author who does not see how people are doing', () => {
+    open(lesson(1), true, [{ id: id(50), name: 'Classes' }]);
+    choose(C.groups, GROUP_LABEL.apart);
+    expect(screen.getByText('People without a group see only their own entries.')).toBeTruthy();
+  });
+
+  it.each([C.together, GROUP_LABEL.visible])(
+    'keep what each added for itself, which it says with %s',
+    (option) => {
+      const stays = new RegExp(C.staysInGroup);
+      open(inGroups({ mode: 'apart', setId: id(50) }), true, SETS);
+      expect(screen.queryByText(stays)).toBeNull();
+      choose(C.groups, option);
+      expect(screen.getByText(stays)).toBeTruthy();
+      cleanup();
+      open({ ...inGroups({ mode: 'apart', setId: id(50) }), id: null }, true, SETS);
+      choose(C.groups, option);
+      expect(screen.queryByText(stays)).toBeNull();
+    },
+  );
+
   it('can be taken back, so everybody does it together', () => {
     const onSave = open(inGroups({ mode: 'visible', setId: id(50) }), true, SETS);
     choose(C.groups, C.together);

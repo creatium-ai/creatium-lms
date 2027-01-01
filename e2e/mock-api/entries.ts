@@ -115,7 +115,7 @@ export function answerMyEntries(
           nextCursor: null,
           counted: countedOf(list),
           ...(held.item.course.id === GROUP_LESSON && {
-            groups: { mode: 'visible', items: LESSON_GROUPS },
+            groups: { mode: 'visible', setId: id(5), items: LESSON_GROUPS },
           }),
         })
       : NOT_VALID;

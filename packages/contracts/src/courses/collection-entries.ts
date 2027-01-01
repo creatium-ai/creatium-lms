@@ -27,6 +27,11 @@ const Filled = {
   answers: EntryAnswers,
   /** Who would read it, as the page said. What is written for the authors alone stays that. */
   seenBy: EntriesSeenBy.optional(),
+  /**
+   * The set of groups, where the page said that no other group would read it. That stays too. Null
+   * for a set that is gone.
+   */
+  ownGroupIn: z.guid().nullable().optional(),
 };
 
 /** `id` is made by the page. Sent again with it, the same entry is added once. */

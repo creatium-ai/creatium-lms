@@ -40,6 +40,16 @@ export const collectionEntries = pgTable(
      * stays so, whatever the form says later.
      */
     onlyAuthors: boolean('only_authors').notNull().default(false),
+    /**
+     * Written while no other group was to read it. That stays so too: of the others, only who shares
+     * a group of `ownGroupSetId` with its writer reads it.
+     */
+    ownGroup: boolean('own_group').notNull().default(false),
+    /**
+     * No foreign key, so nothing empties it: in a set that is gone nobody shares a group. Empty for
+     * a set that was gone already, and then only its writer and those who see progress read it.
+     */
+    ownGroupSetId: uuid('own_group_set_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     /** To the millisecond, as a page that changes it says which one it saw. */
     updatedAt: timestamp('updated_at', { withTimezone: true, precision: 3 }).notNull().defaultNow(),
@@ -51,6 +61,7 @@ export const collectionEntries = pgTable(
       columns: [t.attemptId, t.organisationId],
       foreignColumns: [attempts.id, attempts.organisationId],
     }).onDelete('cascade'),
+    check('collection_entries_own_group_of_set', sql`${t.ownGroupSetId} is null or ${t.ownGroup}`),
     check('collection_entries_answers_are_a_list', sql`jsonb_typeof(${t.answers}) = 'array'`),
   ],
 );

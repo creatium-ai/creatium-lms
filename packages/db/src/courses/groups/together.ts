@@ -26,6 +26,8 @@ import { type CourseKey } from './people.js';
  *    counts only the answers it is true for. People who may see progress are not asked about: they
  *    see all groups.
  * 4. Say who it is for with `groupsSeen`, and let its author choose as the collection does.
+ * 5. Another choice can open a lesson up. Keep with the work what its writer was told, as an entry of
+ *    a collection keeps `ownGroup`, and ask `shareGroup` about it.
  */
 
 /** What an author chose for a lesson. Without a mode everybody is together. */
@@ -35,11 +37,17 @@ export interface GroupsOfLesson {
   groupSetId: string | null;
 }
 
-const groupsIn = (setId: string): SQL => sql`select ${courseGroupSetGroups.groupId}
+type SetId = string | SQLWrapper;
+
+const groupsIn = (setId: SetId): SQL => sql`select ${courseGroupSetGroups.groupId}
   from ${courseGroupSetGroups} where ${courseGroupSetGroups.setId} = ${setId}::uuid`;
 
-const groupsOf = (setId: string, person: SQLWrapper): SQL => sql`select ${members.groupId}
+const groupsOf = (setId: SetId, person: SQLWrapper): SQL => sql`select ${members.groupId}
   from ${members} where ${members.userId} = ${person} and ${members.groupId} in (${groupsIn(setId)})`;
+
+/** Whether the caller and `author` are in the same group of the set now. Nobody is in one that is gone. */
+export const shareGroup = (setId: SetId, callerId: string, author: SQLWrapper): SQL =>
+  sql`exists (${groupsOf(setId, sql`${callerId}::uuid`)} intersect ${groupsOf(setId, author)})`;
 
 /**
  * Whether the groups let `callerId` see the work of `author`. Undefined where everybody is together,
@@ -56,11 +64,11 @@ export function isShared(
   if (groupSetId === null) {
     return sql`false`;
   }
+  if (groupMode === 'apart') {
+    return shareGroup(groupSetId, callerId, author);
+  }
   const mine = groupsOf(groupSetId, sql`${callerId}::uuid`);
-  const theirs = groupsOf(groupSetId, author);
-  return groupMode === 'apart'
-    ? sql`exists (${mine} intersect ${theirs})`
-    : sql`(exists (${mine}) and exists (${theirs}))`;
+  return sql`(exists (${mine}) and exists (${groupsOf(groupSetId, author)}))`;
 }
 
 /** Whether `author` is in one of the groups of the lesson. It only narrows what `isShared` allows. */
@@ -103,27 +111,30 @@ export async function groupsSeen(
 export interface GroupSetChoice {
   id: string;
   name: string;
-  /** People of the course who are in none of its groups. */
-  withoutGroup: number;
+  /** People of the course who are in none of its groups, for who may see how everyone is doing. */
+  withoutGroup?: number;
 }
+
+const WITHOUT_GROUP = sql`, (
+  select count(*)::int from enrolments e
+  where e.course_id = s.course_id and e.removed_at is null and not exists (
+    select 1 from course_group_members m
+    join course_group_set_groups g on g.group_id = m.group_id and g.set_id = s.id
+    where m.user_id = e.user_id)
+) as "withoutGroup"`;
 
 /** The sets of a course an author can choose for a lesson, by name. Undefined without the course. */
 export async function groupSetChoices(
   db: Database,
   { organisationId, courseId }: CourseKey,
+  { counted }: { counted: boolean },
 ): Promise<GroupSetChoice[] | undefined> {
   if (!(await coversCourse(db, wholeOrganisation(organisationId), courseId))) {
     return undefined;
   }
   return rowsOf<GroupSetChoice>(
     db,
-    sql`select s.id::text as "id", s.name as "name", (
-          select count(*)::int from enrolments e
-          where e.course_id = s.course_id and e.removed_at is null and not exists (
-            select 1 from course_group_members m
-            join course_group_set_groups g on g.group_id = m.group_id and g.set_id = s.id
-            where m.user_id = e.user_id)
-        ) as "withoutGroup"
+    sql`select s.id::text as "id", s.name as "name" ${counted ? WITHOUT_GROUP : sql``}
         from course_group_sets s
         where s.course_id = ${courseId} and s.organisation_id = ${organisationId}
         order by lower(s.name), s.id`,

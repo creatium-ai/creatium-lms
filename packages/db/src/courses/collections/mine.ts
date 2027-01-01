@@ -10,6 +10,7 @@ import {
 import { type Database } from '../../sign-in.js';
 import { type LearningEvent } from '../events.js';
 import { isInGroup } from '../groups/together.js';
+import { isForAuthors, ownGroupOf, type Told } from './told.js';
 import { type AttemptOwner } from '../progress.js';
 import {
   type CheckAnswers,
@@ -78,10 +79,8 @@ export type EntryRefusal = CollectionRefusal | 'no_entry' | 'unfit' | 'full' | '
 export type EntryResult =
   { status: 'saved'; entry: FoundEntry; events: LearningEvent[] } | { status: EntryRefusal };
 
-interface Filled extends AttemptOwner {
+interface Filled extends AttemptOwner, Told {
   check: CheckAnswers;
-  /** Who would read it, as the caller was told while writing. The form can say more since. */
-  seenBy?: CollectionForm['seenBy'];
 }
 export interface NewEntry extends Filled {
   id: string;
@@ -93,10 +92,6 @@ export interface ChangedEntry extends Filled {
   /** The fields the caller had before them, also those left empty. */
   asked: readonly string[];
 }
-
-/** Written for the authors alone, by the form as it is now or as the writer saw it. */
-const isForAuthors = ({ form }: OpenCollection, { seenBy }: Filled): boolean =>
-  [form.seenBy, seenBy].includes('authors');
 
 const approvalOf = ({ approval }: CollectionForm) =>
   approval ? null : sql<Date>`coalesce(${collectionEntries.approvedAt}, now())`;
@@ -158,6 +153,7 @@ async function add(tx: Transaction, sent: NewEntry, open: OpenCollection): Promi
     .values({
       ...{ id, organisationId, attemptId, answers, approvedAt },
       onlyAuthors: isForAuthors(open, sent),
+      ...(await ownGroupOf(tx, open, sent)),
     })
     // The id is in use elsewhere, which is not for this caller to know.
     .onConflictDoNothing()
@@ -201,6 +197,8 @@ async function change(
       answers: [...answers, ...kept],
       approvedAt: approvalOf(open.form),
       onlyAuthors: entry.onlyAuthors || isForAuthors(open, sent),
+      // Where nothing is said of it now, it stays with the group it was for.
+      ...(await ownGroupOf(tx, open, sent)),
       updatedAt: sql`now()`,
     })
     .where(eq(collectionEntries.id, entryId));

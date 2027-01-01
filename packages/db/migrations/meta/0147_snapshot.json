@@ -9297,6 +9297,19 @@
           "notNull": true,
           "default": false
         },
+        "own_group": {
+          "name": "own_group",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "own_group_set_id": {
+          "name": "own_group_set_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -9369,6 +9382,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "collection_entries_own_group_of_set": {
+          "name": "collection_entries_own_group_of_set",
+          "value": "\"collection_entries\".\"own_group_set_id\" is null or \"collection_entries\".\"own_group\""
+        },
         "collection_entries_answers_are_a_list": {
           "name": "collection_entries_answers_are_a_list",
           "value": "jsonb_typeof(\"collection_entries\".\"answers\") = 'array'"

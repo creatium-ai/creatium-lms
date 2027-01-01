@@ -8,8 +8,10 @@ import {
   CourseGroupMade,
   CourseModules,
   ErrorBody,
+  GroupSetChoices,
   ItemLaunchResponse,
   MyOutline,
+  type Role,
 } from '@open-lms/contracts';
 import { MAX_ENTRIES_EACH, schema } from '@open-lms/db';
 import {
@@ -214,7 +216,7 @@ describe('a collection that groups fill', () => {
     expect((await read(two.who, two.mine)).items).toEqual([]);
     expect(await read(one.who, one.mine)).toMatchObject({
       items: [{ mine: true }],
-      groups: { mode: 'apart', items: [{ id: north, name: 'North', mine: true }] },
+      groups: { mode: 'apart', setId: set, items: [{ id: north, name: 'North', mine: true }] },
     });
     // What an older page sends says nothing of groups, and a learner is not told of the set.
     expect(await save(at)).toMatchObject({ groups });
@@ -226,6 +228,37 @@ describe('a collection that groups fill', () => {
     expect(await save(at, null)).not.toHaveProperty('groups');
     expect((await read(two.who, two.mine)).items).toHaveLength(1);
     expect((await admin.call('delete', `${at}/group-sets/${set}`)).status).toBe(204);
+  });
+
+  it('says how many have no group only to who sees how everyone is doing', async () => {
+    const { courseId, join } = await collection();
+    await join(await w.actor());
+    const { at, set } = await setOf(courseId, []);
+    const plain = { id: set, name: 'Classes' };
+    const told = async (roles: Role[]) =>
+      GroupSetChoices.parse((await (await w.actor(roles)).call('get', `${at}/group-sets`)).body);
+    expect(await told(['author'])).toEqual({ items: [plain] });
+    expect(await told(['author', 'auditor'])).toEqual({ items: [plain] });
+    expect(await told(['author', 'manager'])).toEqual({ items: [{ ...plain, withoutGroup: 1 }] });
+  });
+
+  it('keeps for the group what a page said no other group reads', async () => {
+    const { courseId, join } = await collection();
+    const [one, two] = [await join(await w.actor()), await join(await w.actor())];
+    const { at, set } = await setOf(courseId, [one.who.id]);
+    await save(at, { mode: 'apart', setId: set });
+    await one.who.call('post', one.mine, written('Before'));
+    await save(at, null);
+    await one.who.call('post', one.mine, { ...written('Meanwhile'), ownGroupIn: set });
+    const sent = await one.who.call('post', one.mine, written('After'));
+    const words = async ({ who, mine }: typeof one) =>
+      (await read(who, mine)).items.map(({ answers }) => answers[0].value);
+    expect(await words(two)).toEqual(['After']);
+    const { id, changedAt: was } = CollectionEntry.parse(sent.body);
+    const change = { was, answers: written('Changed').answers, ownGroupIn: set };
+    expect((await one.who.call('put', `${one.mine}/${id}`, change)).status).toBe(200);
+    expect(await words(two)).toEqual([]);
+    expect(await words(one)).toEqual(['Changed', 'Meanwhile', 'Before']);
   });
 
   it('is only for a set of its own course', async () => {

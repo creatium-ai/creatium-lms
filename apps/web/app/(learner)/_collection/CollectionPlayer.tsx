@@ -116,6 +116,7 @@ function Typing({ doing, live, attemptId, form }: CollectionProps & { doing: Doi
       attemptId={attemptId}
       fields={form.fields}
       seenBy={form.seenBy}
+      groups={entries.list?.groups}
       entry={entry}
       onSaved={() => landed(C.saved)}
       onChanged={changedMeanwhile}

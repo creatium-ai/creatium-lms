@@ -45,19 +45,21 @@ interface ModeFieldProps {
   groups: ShownLessonGroups | undefined;
   /** The set it is for, or would be. Without one it stays as it is, or is for everybody again. */
   setId: string | null;
+  opensGroups: boolean;
   onChange: (groups: ShownLessonGroups | undefined) => void;
 }
 
 /** What groups see of each other. */
-function ModeField({ groups, setId, onChange }: ModeFieldProps): JSX.Element {
+function ModeField({ groups, setId, opensGroups, onChange }: ModeFieldProps): JSX.Element {
   const modes = GROUP_MODES.filter((mode) => setId !== null || mode === groups?.mode);
-  const means = groups && GROUP_MEANS[groups.mode];
+  const means = groups && setId === null ? C.setGone : groups && GROUP_MEANS[groups.mode];
+  const hint = [means, opensGroups && C.staysInGroup].filter(Boolean).join(' ');
   return (
     <Select
       label={C.groups}
       options={[{ value: TOGETHER, label: C.together }, ...modes.map(optionOf)]}
       value={groups?.mode ?? TOGETHER}
-      hint={groups && setId === null ? C.setGone : means}
+      hint={hint || undefined}
       onChange={(value) => {
         const mode = GroupMode.safeParse(value);
         onChange(mode.success ? { mode: mode.data, setId } : undefined);
@@ -70,7 +72,8 @@ function ModeField({ groups, setId, onChange }: ModeFieldProps): JSX.Element {
 export function GroupFields({
   values: { groups, seenBy },
   set,
-}: Pick<CollectionForm, 'values' | 'set'>): JSX.Element | null {
+  opensGroups,
+}: Pick<CollectionForm, 'values' | 'set' | 'opensGroups'>): JSX.Element | null {
   const sets = useGroupSets();
   // Nobody reads what others add, so there is nothing to part. What was chosen before is kept.
   if (seenBy !== 'everyone' || (sets.length === 0 && !groups)) {
@@ -80,7 +83,7 @@ export function GroupFields({
   const setId = groups?.setId ?? sets[0]?.id ?? null;
   return (
     <>
-      <ModeField groups={groups} setId={setId} onChange={change} />
+      <ModeField groups={groups} setId={setId} opensGroups={opensGroups} onChange={change} />
       {groups && sets.length > 0 ? (
         <SetField groups={groups} sets={sets} onChange={(id) => change({ ...groups, setId: id })} />
       ) : null}

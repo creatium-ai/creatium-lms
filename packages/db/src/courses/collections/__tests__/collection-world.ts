@@ -14,6 +14,7 @@ import {
   type CollectionForm,
   listCourseEntries,
   listMyEntries,
+  type NewEntry,
   removeEntry,
   removeMyEntry,
 } from '../index.js';
@@ -38,8 +39,12 @@ export async function joined(db: TestDb, { courseId, items }: InModules, userId:
     return opened.attempt.id;
   };
   const mine = { organisationId, userId, attemptId: await attemptOf() };
-  const add = (word = 'Onboarding', id: string = randomUUID()) =>
-    addEntry(db, { ...mine, id, check: says(word) });
+  /** `told`: who would read it, as the page said. */
+  const add = (
+    word = 'Onboarding',
+    id: string = randomUUID(),
+    told: Pick<NewEntry, 'seenBy' | 'ownGroupIn'> = {},
+  ) => addEntry(db, { ...mine, ...told, id, check: says(word) });
   return {
     mine,
     attemptOf,

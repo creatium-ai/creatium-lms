@@ -20,8 +20,11 @@ export type ShownLessonGroups = z.infer<typeof ShownLessonGroups>;
 export const GroupSetChoice = z.object({
   id: z.guid(),
   name: z.string(),
-  /** How many people of the course are in none of its groups. Each sees only what is their own. */
-  withoutGroup: z.int().nonnegative(),
+  /**
+   * How many people of the course are in none of its groups. Each sees only what is their own. Only
+   * for who may see how everyone in the company is doing.
+   */
+  withoutGroup: z.int().nonnegative().optional(),
 });
 export type GroupSetChoice = z.infer<typeof GroupSetChoice>;
 
@@ -31,6 +34,8 @@ export type GroupSetChoices = z.infer<typeof GroupSetChoices>;
 /** What a learner is told of the groups in a lesson. */
 export const MyLessonGroups = z.object({
   mode: GroupMode,
+  /** The set they are in, which goes along with what the caller writes. Null for one that is gone. */
+  setId: z.guid().nullable(),
   /**
    * The groups whose work the caller may see, by name. `mine`: the caller is in it. Empty for
    * somebody without a group, who sees only their own.

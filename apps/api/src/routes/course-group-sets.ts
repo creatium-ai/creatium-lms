@@ -14,7 +14,8 @@ import {
   groupSetChoices,
 } from '@open-lms/db';
 import { z } from 'zod';
-import { type Api } from '../http/route.js';
+import { scopeOf } from '../http/access.js';
+import { type Api, changesOverUnits } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { orRefused } from './course-groups-refused.js';
 import { noSuchCourse } from './course-shapes.js';
@@ -22,10 +23,15 @@ import { noSuchCourse } from './course-shapes.js';
 const SETS = '/courses/:courseId/group-sets';
 const ONE = `${SETS}/:setId`;
 const CHANGE = 'enrolments.manage';
+/** Everyone's progress, by another role than that of an auditor. */
+const SEES_ALL = changesOverUnits('progress.read');
 
 /** Several groups of a course under one name. */
 export function registerCourseGroupSetRoutes(api: Api, db: () => Database): void {
-  /** For who writes the lessons: the sets by name, and no name of who is in them. */
+  /**
+   * For who writes the lessons: the sets by name, and no name of who is in them. How many have no
+   * group says something of people the author may not see, so it needs the right to see progress.
+   */
   api.route({
     method: 'get',
     path: SETS,
@@ -33,8 +39,10 @@ export function registerCourseGroupSetRoutes(api: Api, db: () => Database): void
     params: CourseParams,
     response: GroupSetChoices,
     errors: ['not_found'],
-    handler: async ({ principal: { organisationId }, params: { courseId } }) => {
-      const items = await groupSetChoices(db(), { organisationId, courseId });
+    handler: async ({ principal, params: { courseId } }) => {
+      const { organisationId } = principal;
+      const counted = scopeOf(principal, SEES_ALL)?.units === 'all';
+      const items = await groupSetChoices(db(), { organisationId, courseId }, { counted });
       if (!items) {
         throw noSuchCourse();
       }

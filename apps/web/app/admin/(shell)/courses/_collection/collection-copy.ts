@@ -22,6 +22,8 @@ export const COLLECTION_COPY = {
   seenBy: 'Who sees the entries',
   /** For a list that only admins and the writers saw until now. */
   staysPrivate: 'Entries added while others could not see them stay private.',
+  /** For a list that each group had for itself until now. */
+  staysInGroup: 'Entries added while each group was by itself stay with that group.',
   groups: 'Groups',
   together: 'Everybody together',
   whichSet: 'Set of groups',
@@ -56,10 +58,15 @@ export const GROUP_LABEL: Readonly<Record<GroupMode, string>> = {
 /** What a choice does, in the words of who fills it in. */
 export const GROUP_MEANS: Readonly<Record<GroupMode, string>> = {
   apart: 'People see only what their own group adds.',
-  visible: 'People add for their own group and can read the others.',
+  visible:
+    'People add for their own group and can read the others. They see the names of all groups.',
 };
 
-export function withoutGroupText(count: number): string {
+/** Without a number for an author who does not see how people are doing. */
+export function withoutGroupText(count?: number): string {
+  if (count === undefined) {
+    return 'People without a group see only their own entries.';
+  }
   if (count === 0) {
     return 'Everyone in the course has a group.';
   }

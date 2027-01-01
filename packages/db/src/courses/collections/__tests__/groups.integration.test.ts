@@ -14,6 +14,7 @@ import {
   addCourseGroups,
   addCourseGroupSet,
   changeCourseGroup,
+  changeCourseGroupSet,
   deleteCourseGroup,
   deleteCourseGroupSet,
   groupSetChoices,
@@ -95,8 +96,8 @@ describe('a collection that groups fill', () => {
     expect(await choose('apart')).toMatchObject({ status: 'saved' });
     expect(await seen()).toEqual({ ada: 'ada bo', bo: 'ada bo', cy: 'cy', dee: 'dee' });
     const north = { id: groups.north, name: 'North', mine: true };
-    expect(await groupsOf(who.ada)).toEqual({ mode: 'apart', items: [north] });
-    expect(await groupsOf(who.dee)).toEqual({ mode: 'apart', items: [] });
+    expect(await groupsOf(who.ada)).toEqual({ mode: 'apart', setId, items: [north] });
+    expect(await groupsOf(who.dee)).toEqual({ mode: 'apart', setId, items: [] });
     // Naming a group opens nothing of it.
     expect(await who.ada.list({ groupId: groups.south })).toMatchObject({ page: { items: [] } });
     expect(await who.ada.words('cy')).toEqual([]);
@@ -108,12 +109,13 @@ describe('a collection that groups fill', () => {
     expect(await seen()).toEqual({ ada: both, bo: both, cy: both, dee: 'dee' });
     expect(await groupsOf(who.cy)).toEqual({
       mode: 'visible',
+      setId,
       items: [
         { id: groups.south, name: 'South', mine: true },
         { id: groups.north, name: 'North', mine: false },
       ],
     });
-    expect(await groupsOf(who.dee)).toEqual({ mode: 'visible', items: [] });
+    expect(await groupsOf(who.dee)).toEqual({ mode: 'visible', setId, items: [] });
     const south = await who.ada.list({ groupId: groups.south });
     expect(south).toMatchObject({ page: { items: [{ writer: { id: who.cy.mine.userId } }] } });
     expect(await who.dee.list({ groupId: groups.south })).toMatchObject({ page: { items: [] } });
@@ -128,9 +130,10 @@ describe('a collection that groups fill', () => {
     const theirs = { ada: north, bo: 'ada bo private shared', cy: 'cy', dee: 'dee' };
     expect(await seen()).toEqual(theirs);
     await choose('visible');
-    expect(await seen()).toMatchObject({ ada: 'ada bo cy shared', cy: 'ada bo cy shared' });
+    // What was written for North alone stays there.
+    expect(await seen()).toMatchObject({ ada: 'ada bo cy shared', cy: 'ada bo cy' });
     const ofNorth = await who.cy.list({ groupId: groups.north });
-    expect(ofNorth.status === 'found' && ofNorth.page.items).toHaveLength(3);
+    expect(ofNorth.status === 'found' && ofNorth.page.items).toHaveLength(2);
   });
 
   it('goes by the groups somebody is in now, all of them, and loses nothing', async () => {
@@ -163,6 +166,84 @@ describe('a collection that groups fill', () => {
     await who.bo.added('later');
     expect(await who.ada.words('later')).toEqual([]);
     expect(await who.bo.words('later')).toEqual(['later']);
+  });
+});
+
+describe('what was added for one group alone, once the lesson is opened', () => {
+  const place = () => ({ courseId: all.courseId, setId });
+  const change = (groupId: string, asked: object) =>
+    changeCourseGroup(t.db, actor(), { courseId: all.courseId, groupId }, asked);
+  /** Who reads what Bo added, besides Bo. */
+  const readers = async (word = 'ours') => {
+    const names: string[] = [];
+    for (const name of ['ada', 'cy', 'dee'] as const) {
+      const words = await who[name].words(word);
+      names.push(...(words.length > 0 ? [name] : []));
+    }
+    expect(await who.bo.words(word)).toEqual([word]);
+    expect(await all.listed()).toContain(word);
+    return names;
+  };
+
+  beforeEach(async () => {
+    await choose('apart');
+    await who.bo.added('ours');
+  });
+
+  it.each([null, 'visible'] as const)('stays with its group: %s', async (mode) => {
+    await choose(mode);
+    expect(await readers()).toEqual(['ada']);
+    await who.bo.added('for all');
+    expect(await readers('for all')).toEqual(mode === null ? ['ada', 'cy', 'dee'] : ['ada', 'cy']);
+  });
+
+  it('goes by who is in the groups of that set now', async () => {
+    await choose(null);
+    await change(groups.north, { add: [who.dee.mine.userId], remove: [who.ada.mine.userId] });
+    expect(await readers()).toEqual(['dee']);
+    const made = [{ name: 'East', personIds: [] }];
+    const [east] = await addCourseGroups(t.db, actor(), all.courseId, made);
+    await changeCourseGroupSet(t.db, actor(), place(), { groupIds: [groups.south, east] });
+    expect(await readers()).toEqual([]);
+  });
+
+  it('is for nobody else once the set is deleted, nor in another set', async () => {
+    const set = { name: 'Together', groupIds: [groups.north, groups.south] };
+    const other = await addCourseGroupSet(t.db, actor(), all.courseId, set);
+    await choose('visible', other);
+    expect(await readers()).toEqual(['ada']);
+    await deleteCourseGroupSet(t.db, actor(), place());
+    expect(await readers()).toEqual([]);
+    await choose(null);
+    expect(await readers()).toEqual([]);
+  });
+
+  it('stays so when its writer changes it, and a shared one is for the group once it is', async () => {
+    const ours = await who.bo.added('just ours');
+    await choose(null);
+    const shared = await who.bo.added('for all');
+    await who.bo.change(ours, 'ours again');
+    await choose('apart');
+    await who.bo.change(shared, 'mine now');
+    await choose(null);
+    expect(await readers('mine now')).toEqual(['ada']);
+    expect(await readers('ours again')).toEqual(['ada']);
+  });
+
+  it('is what a page promised that was open meanwhile', async () => {
+    await choose(null);
+    await who.bo.add('late', undefined, { ownGroupIn: setId });
+    expect(await readers('late')).toEqual(['ada']);
+    await who.bo.add('gone', undefined, { ownGroupIn: null });
+    expect(await readers('gone')).toEqual([]);
+  });
+
+  it('is only their own for somebody without a group, also where groups look at each other', async () => {
+    await choose('visible');
+    await who.dee.added('alone');
+    await choose(null);
+    expect(await who.ada.words('alone')).toEqual([]);
+    expect(await who.dee.words('alone')).toEqual(['alone']);
   });
 });
 
@@ -248,10 +329,14 @@ describe('what its author chose', () => {
 describe('the sets an author can choose', () => {
   it('come with how many people of the course are in none of the groups', async () => {
     const key = { organisationId: org, courseId: all.courseId };
-    expect(await groupSetChoices(t.db, key)).toEqual([
+    const counted = true;
+    expect(await groupSetChoices(t.db, key, { counted })).toEqual([
       { id: setId, name: 'Classes', withoutGroup: 1 },
     ]);
+    expect(await groupSetChoices(t.db, key, { counted: false })).toEqual([
+      { id: setId, name: 'Classes' },
+    ]);
     const organisationId = await seedOrganisation(t.db);
-    expect(await groupSetChoices(t.db, { ...key, organisationId })).toBeUndefined();
+    expect(await groupSetChoices(t.db, { ...key, organisationId }, { counted })).toBeUndefined();
   });
 });

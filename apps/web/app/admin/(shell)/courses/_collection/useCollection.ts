@@ -30,6 +30,17 @@ function focusWrong({ title, fields }: CollectionErrors, drafts: readonly DraftF
   }
 }
 
+/** What a change of a saved lesson opens, which the entries that are there do not follow. */
+function openingOf(was: DraftItem | null, { seenBy, groups }: CollectionValues) {
+  const before = was?.id && was.content.kind === 'collection' ? was.content : undefined;
+  return {
+    /** They were written for the authors alone, and new ones are for everyone. */
+    opensUp: before?.seenBy === 'authors' && seenBy === 'everyone',
+    /** They were written for one group, and new ones are for others too. */
+    opensGroups: before?.groups?.mode === 'apart' && groups?.mode !== 'apart',
+  };
+}
+
 /** What is typed about a collection, and what is missing. `was` is null for a new one. */
 export function useCollection(was: DraftItem | null) {
   const [values, setValues] = useState(() => (was ? collectionValuesOf(was) : emptyCollection()));
@@ -57,15 +68,10 @@ export function useCollection(was: DraftItem | null) {
     focusWrong(checked.errors, values.fields);
     return null;
   };
-  /** The entries that are there were written for the authors alone, and new ones are for everyone. */
-  const opensUp =
-    was?.content.kind === 'collection' &&
-    was.id !== null &&
-    was.content.seenBy === 'authors' &&
-    values.seenBy === 'everyone';
   const isTyped =
     values.title.trim() !== '' || values.fields.some(({ label }) => label.trim() !== '');
-  return { values, errors, set, setFields, setField, check, isTyped, opensUp };
+  const opening = openingOf(was, values);
+  return { values, errors, set, setFields, setField, check, isTyped, ...opening };
 }
 export type CollectionForm = ReturnType<typeof useCollection>;
 

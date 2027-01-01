@@ -8,6 +8,7 @@ import {
   type EntriesSeenBy,
   type EntryAnswers,
   type EntryField,
+  type MyLessonGroups,
 } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
 import { newId } from '../../_ui/new-id';
@@ -36,6 +37,8 @@ export interface EntryFormAsked {
   fields: readonly EntryField[];
   /** Who reads what is typed, as the page says. */
   seenBy: EntriesSeenBy;
+  /** The groups that fill it, as the page says. */
+  groups?: MyLessonGroups;
   /** The entry to change. Null for a new one. */
   entry: CollectionEntry | null;
   onSaved: () => void;
@@ -50,10 +53,23 @@ const valuesOf = (entry: CollectionEntry | null): EntryAnswers =>
 const fitting = (values: EntryAnswers, fields: readonly EntryField[]): EntryAnswers =>
   Object.fromEntries(shownFields(fields).map(({ id }) => [id, values[id] ?? '']));
 
+/** The set of groups, where the page says that no other group reads what is added. */
+const ownGroupIn = (groups?: MyLessonGroups): string | null | undefined =>
+  groups && (groups.mode === 'apart' || !groups.items.some(({ mine }) => mine))
+    ? groups.setId
+    : undefined;
+
+interface Press extends Pick<EntryFormAsked, 'attemptId' | 'entry' | 'seenBy'> {
+  ownGroupIn: string | null | undefined;
+}
+
 /** The same id goes with the same answers, so a press after a lost answer adds nothing. */
-function usePress({ attemptId, entry, seenBy }: EntryFormAsked) {
-  // Said only where it matters: that stays private, also when the form just changed.
-  const told = seenBy === 'authors' ? { seenBy } : {};
+function usePress({ attemptId, entry, seenBy, ownGroupIn: setId }: Press) {
+  // Said only where it matters: that stays so, also when the lesson just changed.
+  const told = {
+    ...(seenBy === 'authors' && { seenBy }),
+    ...(setId !== undefined && { ownGroupIn: setId }),
+  };
   const last = useRef<{ id: string; written: string } | null>(null);
   return (answers: EntryAnswers): Promise<ClientResult<CollectionEntry>> => {
     if (entry) {
@@ -101,7 +117,9 @@ export function useEntryForm(asked: EntryFormAsked) {
   const [isSending, setSending] = useState(false);
   // As they were told when they began to type. The form can be another by the time they save.
   const [seenBy] = useState(asked.entry?.onlyAuthors ? 'authors' : asked.seenBy);
-  const press = usePress({ ...asked, entry: isGone ? null : asked.entry, seenBy });
+  const [setId] = useState(() => ownGroupIn(asked.groups));
+  const entry = isGone ? null : asked.entry;
+  const press = usePress({ attemptId: asked.attemptId, entry, seenBy, ownGroupIn: setId });
   const change = (id: string, value: string): void => {
     setValues((now) => ({ ...now, [id]: value }));
     setWrong((now) => now.filter((one) => one !== id));
