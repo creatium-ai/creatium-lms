@@ -10,15 +10,25 @@ import type {
 import { failure, type Answer } from './answers.ts';
 import { groupsNow, ownFieldsNow, permissionsNow } from './people.ts';
 
+const nameIn = (all: readonly { id: string; name: string }[], wanted: string): string | null =>
+  all.find(({ id }) => id === wanted)?.name ?? null;
+
 function named(token: string, condition: PeopleCondition): ShownPeopleCondition {
   if ('group' in condition) {
     const { group } = condition;
-    return { group, name: groupsNow(token).find(({ id }) => id === group)?.name ?? null };
+    return { group, name: nameIn(groupsNow(token), group) };
   }
   const { field, is } = condition;
   const found = ownFieldsNow(token).find(({ id }) => id === field);
-  const choice = found?.options.find(({ id }) => id === is)?.name ?? null;
-  return { field, is, name: found?.name ?? null, answer: found?.kind === 'text' ? is : choice };
+  if (!found) {
+    return { field, is, name: null, answer: null };
+  }
+  return {
+    field,
+    is,
+    name: found.name,
+    answer: found.kind === 'text' ? is : nameIn(found.options, is),
+  };
 }
 
 /** What was sent, or what is there when nothing was. Null takes it away. */

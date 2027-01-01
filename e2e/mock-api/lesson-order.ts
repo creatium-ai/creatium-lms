@@ -20,17 +20,25 @@ function dayFrom(lesson: MockEnrolment['course'], before?: LessonBefore) {
   return opensAt ? { opensAt } : {};
 }
 
+/** Closed by itself: it is for other people, or its day has not come. */
+function closedItself(course: MockEnrolment, itemId: string): LessonBefore | undefined {
+  const lesson = itemsOf(course).find(({ course: item }) => item.id === itemId);
+  if (!lesson) {
+    return undefined;
+  }
+  const { id, title, forOthers } = lesson.course;
+  if (forOthers && !lesson.attempt) {
+    return { id, title, alternatives: [], condition: 'Opens for some people' };
+  }
+  const opensAt = dayOf(lesson.course);
+  return opensAt ? { id, title, alternatives: [], opensAt } : undefined;
+}
+
 /** The lesson that one of a course has to wait for, if it has to. */
 export function opensAfter(course: MockEnrolment, itemId: string): LessonBefore | undefined {
-  const lesson = itemsOf(course).find(({ course: item }) => item.id === itemId);
-  const own = lesson?.course;
-  if (own?.forOthers && !lesson?.attempt) {
-    const condition = 'Opens for some people';
-    return { id: own.id, title: own.title, alternatives: [], condition };
-  }
-  const opensAt = own && dayOf(own);
-  if (own && opensAt) {
-    return { id: own.id, title: own.title, alternatives: [], opensAt };
+  const closed = closedItself(course, itemId);
+  if (closed) {
+    return closed;
   }
   const rule = packageRule(course, itemId);
   const before = inOrder(course, itemId);

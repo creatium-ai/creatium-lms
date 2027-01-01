@@ -64,6 +64,7 @@ export function Made({ course, toolsLeftOut, roomsLeftOut }: ImportedCourse): JS
       <U.FileName>{course.title}</U.FileName>
       {course.moduleCounts ? <U.Soft>{holdsText(course.moduleCounts)}</U.Soft> : null}
       {course.published ? null : <U.Soft>{C.review}</U.Soft>}
+      <U.Soft>{C.forEveryone}</U.Soft>
       <ToolsLeftOut toolsLeftOut={toolsLeftOut} />
       <RoomsLeftOut roomsLeftOut={roomsLeftOut} />
       <div>

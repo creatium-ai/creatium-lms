@@ -6,6 +6,7 @@ import { BroughtIntoView } from '../../../../_ui/BroughtIntoView';
 import { isFocusLost } from '../../../../_ui/focus-lost';
 import { ActionLink } from '../../../../_ui/parts';
 import { coursePath } from '../../../courses/_course/model';
+import { FILE_COPY } from '../../../courses/_copy/course-file';
 import { RoomsLeftOut, ToolsLeftOut } from '../../../courses/_file/Made';
 import * as C from '../_copy';
 import type { FilesView } from './FileList';
@@ -37,6 +38,7 @@ function Message({ said }: { said: Said }): JSX.Element {
       >
         {course.published ? C.AGAIN_TEXT : C.restoredText(course.title)}
       </Notice>
+      <Notice tone="info">{FILE_COPY.forEveryone}</Notice>
       <ToolsLeftOut toolsLeftOut={toolsLeftOut} />
       <RoomsLeftOut roomsLeftOut={roomsLeftOut} />
     </>

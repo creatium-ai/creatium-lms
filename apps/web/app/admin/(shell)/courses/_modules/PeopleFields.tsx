@@ -31,8 +31,14 @@ function About({ view, onRetry }: { view: PeopleView; onRetry: () => void }): JS
       </div>
     );
   }
+  const hasMore = view !== 'loading' && view.hasMore === true;
   const isEmpty = view !== 'loading' && view.groups.length + view.fields.length === 0;
-  return <Hint>{isEmpty ? C.none : C.others}</Hint>;
+  return (
+    <>
+      {hasMore ? <Hint>{C.more}</Hint> : null}
+      <Hint>{isEmpty ? C.none : C.others}</Hint>
+    </>
+  );
 }
 
 export interface PeopleFieldsProps {

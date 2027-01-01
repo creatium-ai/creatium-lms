@@ -85,6 +85,7 @@ export {
   type LearnersToCount,
   learnersToCount,
 } from './people-rules/count-again.js';
+export { MOST_PEOPLE_CONDITIONS } from './people-rules/both.js';
 export { lessonsNotFor } from './people-rules/not-for.js';
 export { hasCircle, namesUnknown, type WaitingModules } from './modules/circle.js';
 export { shownIn } from './items/shown.js';

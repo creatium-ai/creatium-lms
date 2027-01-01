@@ -159,6 +159,20 @@ describe('the settings of a module', () => {
     expect(screen.queryByText(C.others)).toBeNull();
   });
 
+  it('say that the list of groups is not all of them', async () => {
+    vi.mocked(peopleChoicesAction).mockResolvedValueOnce({ ...CHOICES, hasMore: true });
+    renderInTheme(
+      <ModuleSettings
+        module={course()[0]!}
+        onSave={vi.fn()}
+        onClose={vi.fn()}
+        returnFocus={createRef<HTMLElement>()}
+      />,
+    );
+    await click(C.add);
+    expect(await screen.findByText(/^Only the first 2,000 groups are in this list/)).toBeTruthy();
+  });
+
   it.each([true, false])('warn when nobody else has a lesson to do: %s', async (restIsForSome) => {
     renderInTheme(
       <PartsContext.Provider value={{ parts: new Map(), choices: [], restIsForSome }}>

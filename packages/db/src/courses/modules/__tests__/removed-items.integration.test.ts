@@ -91,6 +91,39 @@ async function takeOut(courseId: string, ...ids: string[]) {
   expect(saved.status).toBe('saved');
 }
 
+describe('a lesson that leaves a module that is for some people', () => {
+  const rule = (match: 'all' | 'any', ...groups: string[]) => ({
+    opensFor: { match, conditions: groups.map((group) => ({ group })) },
+  });
+  const [one, two, three] = [1, 2, 3].map(() => crypto.randomUUID());
+  const { courseModules } = schema;
+  /** "B" comes back after it was taken out of a module with this rule. */
+  async function back(ofModule: object, own: object = {}) {
+    const { courseId, basics, b } = await seeded();
+    await t.db.update(courseModules).set(ofModule).where(eq(courseModules.id, basics.id));
+    if (Object.keys(own).length > 0) {
+      await t.db.update(courseItems).set(own).where(eq(courseItems.id, b));
+    }
+    await takeOut(courseId, b);
+    expect((await restore(courseId, b)).status).toBe('restored');
+    const [item] = await t.db.select().from(courseItems).where(eq(courseItems.id, b));
+    return item;
+  }
+
+  it('keeps that rule with its own', async () => {
+    expect(await back(rule('any', one, two))).toMatchObject({
+      ...rule('any', one, two),
+      hidden: false,
+    });
+    expect(await back(rule('all', one), rule('all', two))).toMatchObject(rule('all', two, one));
+  });
+
+  it('comes back hidden when the two do not fit in one', async () => {
+    const item = await back(rule('any', one, two), rule('all', three));
+    expect(item).toMatchObject({ ...rule('all', three), hidden: true });
+  });
+});
+
 /** Someone who finished these items of a course. */
 async function finished(courseId: string, ...itemIds: string[]) {
   const userId = await seedPerson(t.db, org);

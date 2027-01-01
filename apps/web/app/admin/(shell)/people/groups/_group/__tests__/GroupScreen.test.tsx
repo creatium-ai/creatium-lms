@@ -424,6 +424,7 @@ describe('deleting', () => {
     await click('Delete group');
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog.textContent).toContain('2 people are in it. They stay in your organization.');
+    expect(dialog.textContent).toContain('only for this group then open for everyone');
     await confirm('Delete group');
     await waitFor(() => expect(router.push).toHaveBeenCalledWith('/admin/people/groups?deleted=1'));
   });

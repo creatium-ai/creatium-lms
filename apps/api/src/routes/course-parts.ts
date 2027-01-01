@@ -48,6 +48,11 @@ const OWN: Record<Exclude<PartsRefusal, PlaceStatus>, () => ApiError> = {
     'body.fromRevision',
     'The course to copy from has changed since, so nothing was added',
   ),
+  rules_apart: refusal(
+    CONFLICT,
+    'opensFor',
+    'A lesson and its module open for some people each, by rules that do not fit in one. Copy the whole module',
+  ),
   modules_full: refusal(
     CONFLICT,
     'body.moduleIds',

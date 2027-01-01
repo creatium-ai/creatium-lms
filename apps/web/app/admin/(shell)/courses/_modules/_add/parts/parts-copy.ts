@@ -38,6 +38,10 @@ const BY_PATH: readonly (readonly [string, string])[] = [
   ['body.fromRevision', SOURCE_CHANGED],
   ['body.moduleIds', LIMIT_COPY.modules],
   [
+    'opensFor',
+    'A lesson and its module open for different people, and the copy cannot keep both rules. Choose the whole module.',
+  ],
+  [
     'wasPublished',
     'Someone else published this course just now, so nothing was added. Load this page again.',
   ],

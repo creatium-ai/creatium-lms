@@ -1,5 +1,8 @@
 import { MAX_PEOPLE_CONDITIONS, type OpensFor, type ShownOpensFor } from '@open-lms/contracts';
 
+/** More groups than these are too many for one list to choose from. */
+export const MOST_GROUPS = 2000;
+
 export const PEOPLE_COPY = {
   legend: 'Opens for',
   add: 'Only for some people',
@@ -18,6 +21,7 @@ export const PEOPLE_COPY = {
   locked:
     'Only some people can open this. It uses a group or a field that you cannot see, so you cannot change it.',
   none: 'There are no groups or fields that you can choose from.',
+  more: `Only the first ${MOST_GROUPS.toLocaleString('en-US')} groups are in this list, by name.`,
   lost: 'Groups and fields could not be loaded.',
   again: 'Try again',
   letGo: 'For everyone again: the group or field was removed',
@@ -28,6 +32,8 @@ export const PEOPLE_COPY = {
 /** What an author can choose from: what the API lets them see, and nothing else. */
 export interface PeopleChoices {
   groups: readonly { id: string; name: string }[];
+  /** There are more groups than `groups` has. */
+  hasMore?: boolean;
   fields: readonly {
     id: string;
     name: string;
