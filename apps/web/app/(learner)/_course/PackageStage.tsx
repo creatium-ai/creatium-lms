@@ -164,6 +164,14 @@ function Played({ opening, ...frame }: PlayedProps): JSX.Element {
   );
 }
 
+/** Somebody who opens the lesson starts inside it, also with the keyboard. */
+function useStartInFrame(frame: RefObject<HTMLIFrameElement | null>): void {
+  useEffect(() => {
+    frame.current?.focus();
+    frame.current?.scrollIntoView({ block: 'nearest' });
+  }, [frame]);
+}
+
 /** Launched content in its frame, with the server's progress under it. */
 export function PackageStage({ opening, course, live }: OpenPackageProps): JSX.Element {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -182,10 +190,7 @@ export function PackageStage({ opening, course, live }: OpenPackageProps): JSX.E
   useEffect(() => setUnsaved(() => atRisk !== null), [atRisk, setUnsaved]);
   useWatch({ opening, live, course, close });
   useFrameInViewOnTurn(frame);
-  useEffect(() => {
-    frame.current?.focus();
-    frame.current?.scrollIntoView({ block: 'nearest' });
-  }, []);
+  useStartInFrame(frame);
   return (
     <Stage ref={stage} data-package={framed || undefined}>
       <Bar>
