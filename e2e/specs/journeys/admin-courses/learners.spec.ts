@@ -102,6 +102,7 @@ test('the words about a removed learner go once "Enroll people" brings them back
 
   await courses.button('Enroll people').first().click();
   const people = page.getByRole('dialog', { name: /^Enroll people in/ });
+  await people.getByRole('searchbox').fill('grace');
   await people.getByRole('checkbox', { name: /Grace Mbeki/ }).check();
   await people.getByRole('button', { name: 'Enroll 1 person' }).click();
   await expect(courses.learners.getByText('Removed')).toHaveCount(0);
