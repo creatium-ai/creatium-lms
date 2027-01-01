@@ -16,6 +16,8 @@ import { duePassed } from '../routes/due-errors.js';
 export interface Weighed {
   answer: GiveCoursesCheckResponse;
   given: Assignment[];
+  /** Who has which of the courses already. */
+  kept: PersonAndCourse[];
 }
 
 interface Usable {
@@ -94,7 +96,8 @@ export async function weighChoice(
   const given = pairs
     .filter(isNew)
     .map((pair) => ({ ...pair, dueAt, endsAt: null, endIsNew: false }));
-  const haveIt = pairs.filter((pair) => !isNew(pair)).map(({ userId }) => userId);
+  const kept = pairs.filter((pair) => !isNew(pair));
+  const haveIt = kept.map(({ userId }) => userId);
   const peopleLeftOut = without(body.userIds, people);
   const coursesLeftOut = without(body.courseIds, courses);
   const courseEmails = await courseEmailsOn(db, organisationId);
@@ -109,5 +112,5 @@ export async function weighChoice(
       seen: seenKey(given, held, [peopleLeftOut, coursesLeftOut, courseEmails]),
     }),
   };
-  return { answer, given };
+  return { answer, given, kept };
 }

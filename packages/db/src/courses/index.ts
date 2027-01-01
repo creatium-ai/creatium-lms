@@ -5,6 +5,7 @@ export { type LearningEvent, type OnLearned } from './events.js';
 export { assignByFile, type Assignment, type AssignByFileResult } from './assign-by-file.js';
 export * from './assign-file.js';
 export * from './enrolment-list.js';
+export { keepFromLists } from './given-by-list.js';
 export * from './authoring.js';
 export { createCourseOnce, type CourseTryResult } from './create-try.js';
 export { type CourseSeen } from './changed-meanwhile.js';

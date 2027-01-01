@@ -21,6 +21,8 @@ const idOf = (of: XmlElement): string => textAt(of, 'sourcedid', 'id');
 const keyOf = (of: XmlElement): string =>
   JSON.stringify([textAt(of, 'sourcedid', 'source'), idOf(of)]);
 
+const stateOf = (of: XmlElement): string => attribute(of, 'recstatus')?.trim() ?? '';
+
 /** What the file calls each of these, by its id. */
 const namesOf = (of: readonly XmlElement[], nameOf: (one: XmlElement) => string) =>
   new Map(of.map((one) => [keyOf(one), nameOf(one)]));
@@ -32,7 +34,7 @@ const titleOf = (group: XmlElement): string =>
 
 /** What one role of a member asks for. */
 function changeOf(member: XmlElement, role: XmlElement): Pick<ListLine, 'change' | 'reason'> {
-  const state = attribute(role, 'recstatus')?.trim() ?? '';
+  const state = stateOf(role);
   const status = textAt(role, 'status');
   const change = state === DELETED || status === INACTIVE ? 'remove' : 'add';
   if (!RECORD_STATES.has(state) || !MEMBER_STATES.has(status)) {
@@ -44,16 +46,29 @@ function changeOf(member: XmlElement, role: XmlElement): Pick<ListLine, 'change'
   return isLearner ? { change } : { change, reason: 'not_learner' };
 }
 
+/** What a member asks for, one for each role. Without a role it does not say. */
+function asksOf(member: XmlElement, isDeleted: boolean): Pick<ListLine, 'change' | 'reason'>[] {
+  const roles = children(member, 'role');
+  if (roles.length === 0) {
+    return [{ change: 'add', reason: 'bad_change' }];
+  }
+  // Whoever the other system deleted has none of its courses any more, whatever the role says.
+  return roles
+    .map((role) => changeOf(member, role))
+    .map((asked) => (isDeleted ? { ...asked, change: 'remove' as const } : asked));
+}
+
 function linesIn(root: XmlElement): ListLine[] {
-  const emails = namesOf(children(root, 'person'), emailOf);
+  const people = children(root, 'person');
+  const deleted = new Set(people.filter((one) => stateOf(one) === DELETED).map(keyOf));
+  const emails = namesOf(people, emailOf);
   const titles = namesOf(children(root, 'group'), titleOf);
   const lines: ListLine[] = [];
   for (const membership of children(root, 'membership')) {
     const course = titles.get(keyOf(membership)) ?? idOf(membership);
     for (const member of children(membership, 'member')) {
       const email = emails.get(keyOf(member)) ?? idOf(member);
-      for (const role of children(member, 'role')) {
-        const asked = changeOf(member, role);
+      for (const asked of asksOf(member, deleted.has(keyOf(member)))) {
         const typed = { email, course, change: asked.change };
         lines.push({ line: lines.length + 1, typed, extra: false, fromCourse: [], ...asked });
       }

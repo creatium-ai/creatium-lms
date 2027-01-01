@@ -20,7 +20,7 @@ import { deleteCourse } from '../../delete.js';
 import { addCourseParts, type CourseParts } from '../index.js';
 
 const { attempts, auditEvents, courseModules, lessonPages, organisations, scormPackages } = schema;
-const { MAX_COURSE_MODULES, MAX_MODULE_ITEMS } = schema;
+const { MAX_COURSE_ITEMS, MAX_COURSE_MODULES, MAX_MODULE_ITEMS } = schema;
 const EMPTY = {
   kind: null,
   contentUrl: null,
@@ -290,6 +290,16 @@ describe('nothing is added', () => {
     expect(await nothingFrom({ itemIds: [item], moduleId: from.id })).toEqual({
       status: 'no_place',
     });
+  });
+
+  it('that would be more lessons than a course holds', async () => {
+    const item = await seedItem(t.db, from);
+    const rest = [await seedModule(t.db, into, 1), await seedModule(t.db, into, 2)];
+    for (let at = 0; at < MAX_COURSE_ITEMS; at += 1) {
+      await seedItem(t.db, rest[at % 2], Math.floor(at / 2));
+    }
+    expect(await nothingFrom({ itemIds: [item] })).toEqual({ status: 'course_full' });
+    expect(await nothingFrom({ moduleIds: [from.id] })).toEqual({ status: 'course_full' });
   });
 
   it('of a package with an order that the course has already', async () => {

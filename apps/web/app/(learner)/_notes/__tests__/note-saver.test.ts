@@ -222,6 +222,54 @@ describe('a note that was changed in another tab', () => {
   });
 });
 
+describe('a field that is left before the person chose', () => {
+  it('writes the words again when the note was deleted elsewhere', async () => {
+    change.mockResolvedValueOnce(no(404));
+    const saver = saved();
+    type(saver, 'Mine');
+    await settle();
+    saver.leave();
+    await settle();
+    expect(create.mock.calls).toMatchObject([[{ ...PLACE, text: 'Mine' }]]);
+    expect(create.mock.calls[0]?.[0].id).not.toBe(ID);
+  });
+
+  it('does so too when that is known only after it was left', async () => {
+    change.mockResolvedValueOnce(no(404));
+    const saver = saved();
+    type(saver, 'Mine');
+    saver.leave();
+    await settle();
+    expect(create.mock.calls).toMatchObject([[{ text: 'Mine' }]]);
+  });
+
+  it('writes nothing when the person left it deleted', async () => {
+    change.mockResolvedValueOnce(no(404));
+    const saver = saved();
+    type(saver, 'Mine');
+    await settle();
+    saver.letGo();
+    saver.leave();
+    await settle(60_000);
+    expect(create).not.toHaveBeenCalled();
+    expect(change).toHaveBeenCalledOnce();
+  });
+
+  it('keeps two notes when both are too long for one', async () => {
+    const [theirs, mine] = ['t'.repeat(1500), 'm'.repeat(1500)];
+    change.mockResolvedValueOnce(no(409));
+    read.mockResolvedValue(yes(note(theirs, 4)));
+    const saver = saved();
+    type(saver, mine);
+    await settle();
+    expect(saver.view().status).toBe('changed');
+    saver.leave();
+    await settle();
+    expect(change).toHaveBeenCalledOnce();
+    expect(create.mock.calls).toMatchObject([[{ ...PLACE, text: mine }]]);
+  });
+});
+
 describe('a refusal', () => {
   it.each([
     [409, 'full'],

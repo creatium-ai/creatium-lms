@@ -57,6 +57,25 @@ it('leaves a course that a rule gives too, and only takes away the part of the l
   expect(await held()).toMatchObject({ byHand: false, removedAt: null });
 });
 
+it('leaves no course that only follows one it takes away in the same list', async () => {
+  const next = { ...pair, courseId: await seedCourse(t.db, org) };
+  await createEnrolmentRule(t.db, admin, {
+    courseId: next.courseId,
+    target: { kind: 'course', afterCourseId: pair.courseId, enrolled: true },
+  });
+  await change([pair, next], []);
+  // By itself, the rule keeps it: the course it follows stays.
+  expect(await handCourses(t.db, org, [next])).toMatchObject([{ keptBy: 'rule' }]);
+  const both = await handCourses(t.db, org, [pair, next]);
+  expect(both.map(({ byList, keptBy }) => [byList, keptBy])).toEqual([
+    [true, null],
+    [true, null],
+  ]);
+  expect(await change([], [pair, next])).toEqual({ status: 'assigned' });
+  const rows = await t.db.select().from(enrolments).where(eq(enrolments.userId, pair.userId));
+  expect(rows.filter(({ removedAt }) => removedAt === null)).toEqual([]);
+});
+
 it('changes nothing at all when one course to take away is not there', async () => {
   const courseId = await seedCourse(t.db, org);
   expect(await change([pair], [{ ...pair, courseId }])).toEqual({ status: 'changed_since' });

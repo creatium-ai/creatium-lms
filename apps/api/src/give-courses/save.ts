@@ -3,7 +3,7 @@ import {
   type GiveCoursesBody,
   type GiveCoursesResponse,
 } from '@open-lms/contracts';
-import { assignByFile, type Database, type PeopleActor } from '@open-lms/db';
+import { assignByFile, keepFromLists, type Database, type PeopleActor } from '@open-lms/db';
 import { refusalsWith, RULES } from '../assign-file/save.js';
 import { ApiError } from '../errors.js';
 import { type Log } from '../http/request-context.js';
@@ -30,7 +30,11 @@ export async function saveChoice(
     RULES,
     async (tx) => {
       weighed = await weighChoice(tx, organisationId, body);
-      return weighed.answer.seen === seen ? weighed.given : 'changed_since';
+      if (weighed.answer.seen !== seen) {
+        return 'changed_since';
+      }
+      await keepFromLists(tx, actor, weighed.kept);
+      return weighed.given;
     },
     (given) => ({
       action: 'enrolment.several_added',

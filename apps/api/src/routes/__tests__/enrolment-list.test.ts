@@ -5,6 +5,7 @@ import {
   EnrolmentListCheckResponse,
   EnrolmentListResponse,
   ErrorBody,
+  GiveCoursesCheckResponse,
   IMPORT_CHANGED_SINCE,
 } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
@@ -94,6 +95,25 @@ describe('the list of another system', () => {
     await byHand(ana);
     expect(await outcomes(REMOVE)).toEqual(['stays']);
     expect((await heldBy(ana)).removedAt).toBeNull();
+  });
+
+  it('keeps what an admin assigned to somebody who had it from a list', async () => {
+    await save(ADD);
+    expect((await byHand(ana)).body).toMatchObject({ changed: false });
+    expect(await outcomes(REMOVE)).toEqual(['stays']);
+    await byHand(ana);
+    const given = and(eq(auditEvents.targetId, ana), eq(auditEvents.action, 'enrolment.added'));
+    expect(await w.db.$count(auditEvents, given)).toBe(2);
+  });
+
+  it('keeps what an admin gave to several people at once', async () => {
+    await save(ADD);
+    const choice = { userIds: [ana, ben], courseIds: [fire] };
+    const { body } = await admin.call('post', '/enrolments/several/check', choice);
+    const { seen } = GiveCoursesCheckResponse.parse(body);
+    const res = await admin.call('post', '/enrolments/several', { ...choice, seen });
+    expect(res).toMatchObject({ status: 200, body: { given: 1, existing: 1 } });
+    expect(await outcomes(REMOVE)).toEqual(['stays']);
   });
 
   it('keeps what they completed', async () => {

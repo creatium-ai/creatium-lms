@@ -129,6 +129,38 @@ describe('a file', () => {
     work,
   });
 
+  const change = async (id: string, work: ImportedPerson['work']) => {
+    const { email } = await personRow(t.db, id);
+    const before = (await peopleAt(t.db, org, [email])).get(email);
+    return importPeople(t.db, admin, RULES, {
+      ...{ people: [], existing: 0 },
+      changes: before ? [{ before, work }] : [],
+    });
+  };
+
+  it('keeps the start date of who gets only a manager, and the other way around', async () => {
+    await save(ada, { directManagerId: ben, startDate: '2026-12-28' });
+    expect(await change(ada, { manager: { id: cleo } })).toMatchObject({ ok: true });
+    expect(await workOf(t.db, org, ada)).toMatchObject({
+      directManager: { id: cleo },
+      startDate: '2026-12-28',
+    });
+    await change(ada, { startDate: '2027-01-04' });
+    expect(await workOf(t.db, org, ada)).toMatchObject({
+      directManager: { id: cleo },
+      startDate: '2027-01-04',
+    });
+  });
+
+  it('is refused when its managers would close a loop by now', async () => {
+    await managedBy(ben, ada);
+    expect(await change(ada, { manager: { id: ben } })).toEqual({
+      ok: false,
+      refused: 'changed_since',
+    });
+    expect(await managerOf(ada)).toBeUndefined();
+  });
+
   it('gives a manager who stands further down', async () => {
     const [low, high] = ['low', 'high'].map(
       (name) => `${name}-${crypto.randomUUID()}@example.test`,

@@ -65,6 +65,17 @@ describe('an IMS Enterprise list', () => {
     expect(short(file)).toEqual([`ana@example.test | Fire & smoke | ${said}`]);
   });
 
+  it('says so when a member has no role, and adds nobody', () => {
+    const file = enterprise(ANA, FIRE, membership('c1', member('p1', '')));
+    expect(short(file)).toEqual(['ana@example.test | Fire & smoke | add | bad_change']);
+  });
+
+  it('takes the courses of a person who is marked as deleted', () => {
+    const gone = ANA.replace('<person>', '<person recstatus="3">');
+    const file = enterprise(gone, FIRE, membership('c1', member('p1', ADD)));
+    expect(short(file)).toEqual(['ana@example.test | Fire & smoke | remove']);
+  });
+
   it('does not take the same id of another system for the same person', () => {
     const file = enterprise(ANA, FIRE, membership('c1', member('p1', ADD, 'Other')));
     expect(short(file)).toEqual(['p1 | Fire & smoke | add']);

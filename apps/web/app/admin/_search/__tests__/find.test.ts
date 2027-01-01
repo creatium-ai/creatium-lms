@@ -114,6 +114,26 @@ describe('what the admin search finds', () => {
     expect(library?.hits.map(({ id }) => id)).toEqual([LIBRARY_ITEM_ID]);
   });
 
+  it('finds what is older than a page of uploaded videos', async () => {
+    const upload = aLibraryItem({ id: UPLOAD_COURSE_ID, courseId: UPLOAD_COURSE_ID });
+    call.mockImplementation(async ({ path }) => {
+      const [list, query = ''] = path.split('?');
+      const isFirst = !query.includes('cursor=');
+      const library = isFirst ? page([upload], 'older') : page([aLibraryItem()]);
+      return (list === '/library-items' ? library : page([])) as never;
+    });
+    const library = (await findEverywhere(ADMIN, 'pricing')).find(({ kind }) => kind === 'library');
+    expect(library).toMatchObject({ hits: [{ id: LIBRARY_ITEM_ID }], more: null });
+  });
+
+  it('stops after a few pages of videos, and leads to the full list', async () => {
+    const upload = aLibraryItem({ id: UPLOAD_COURSE_ID, courseId: UPLOAD_COURSE_ID });
+    answers({ '/library-items': page([upload], 'older') });
+    const library = (await findEverywhere(ADMIN, 'pricing')).find(({ kind }) => kind === 'library');
+    expect(library).toMatchObject({ hits: [], more: '/admin/courses/library?q=pricing' });
+    expect(asked().filter((list) => list === '/library-items')).toHaveLength(4);
+  });
+
   it('leaves out a list the API refuses, and says which one failed', async () => {
     answers({
       '/people': { ok: false, kind: 'forbidden' },

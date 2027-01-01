@@ -1,6 +1,7 @@
 import { MAX_NOTE_LENGTH, type LearnerNote, type NotePlace } from '@open-lms/contracts';
 import type { ClientFailure, ClientResult } from '../_client/learner-api';
 import {
+  bothOf,
   cleaned,
   EMPTY,
   isSame,
@@ -11,6 +12,7 @@ import {
   type Draft,
   type SaveStatus,
 } from './note-draft';
+import { SaverBase } from './saver-base';
 import { NO_PLACE, passes, type SaverCalls, type SaverView } from './saver-calls';
 
 const AFTER_TYPING_MS = 900;
@@ -22,17 +24,14 @@ const WAITS_FOR_A_CHOICE: ReadonlySet<SaveStatus> = new Set(['changed', 'deleted
  * Saves one note while it is being written. One request at a time, each on the version before it,
  * so words written elsewhere are never written over.
  */
-export class NoteSaver {
-  private now: SaverView;
+export class NoteSaver extends SaverBase {
   private id = newId();
-  private timer: ReturnType<typeof setTimeout> | null = null;
   /** The words of the request that is on its way. */
   private sent: Draft | null = null;
   private left = false;
   private tries = 0;
   /** Sent without an answer: each can have arrived. */
   private unanswered: Draft[] = [];
-  private readonly listeners = new Set<() => void>();
 
   constructor(
     /** Where a new note goes. */
@@ -41,21 +40,8 @@ export class NoteSaver {
     private readonly calls: SaverCalls,
     private readonly onKept: (note: LearnerNote) => void,
   ) {
-    this.now = {
-      draft: note ? wordsOf(note) : EMPTY,
-      status: 'idle',
-      note,
-      theirs: null,
-      behind: false,
-    };
+    super(note);
   }
-
-  readonly view = (): SaverView => this.now;
-
-  readonly subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
 
   write(draft: Draft): void {
     this.set({ draft: { ...draft, text: cleaned(draft.text) } });
@@ -67,7 +53,7 @@ export class NoteSaver {
 
   /** Sends what still waits. It arrives also when the page goes away. */
   flush(): void {
-    if (this.timer !== null) {
+    if (this.isWaiting()) {
       void this.save();
     }
   }
@@ -75,8 +61,14 @@ export class NoteSaver {
   /** The field is gone: nobody is left to choose, so nothing is thrown away. */
   leave(): void {
     this.left = true;
-    this.keepBoth();
+    this.choose();
     this.flush();
+  }
+
+  /** The person wants nothing of it any more: it was deleted elsewhere, and stays so. */
+  letGo(): void {
+    this.stopTimer();
+    this.set({ draft: EMPTY, status: 'idle' });
   }
 
   /** Back again, or still there after all. */
@@ -84,13 +76,13 @@ export class NoteSaver {
     this.left = false;
   }
 
-  /** The words of the other place first, then the ones typed here. */
+  /** One note with the words of both. */
   keepBoth(): void {
     const { theirs, draft } = this.now;
     if (theirs === null) {
       return;
     }
-    const text = `${theirs.text}\n\n${draft.text}`;
+    const text = bothOf(theirs, draft);
     this.set({ note: theirs, theirs: null, status: 'idle' });
     this.write({ text, atSeconds: theirs.atSeconds ?? draft.atSeconds });
   }
@@ -111,10 +103,24 @@ export class NoteSaver {
     this.judge();
   }
 
+  /** What the person would be asked, once nobody is there to answer: every word is kept. */
+  private choose(): void {
+    const { theirs, draft, status } = this.now;
+    const isTooLong = theirs !== null && bothOf(theirs, draft).length > MAX_NOTE_LENGTH;
+    if (isTooLong) {
+      // The two do not fit in one note. The other one is kept as it is, and this one beside it.
+      this.set({ theirs: null });
+    }
+    if (isTooLong || status === 'deleted') {
+      this.saveAgain();
+    } else {
+      this.keepBoth();
+    }
+  }
+
   private set(change: Partial<SaverView>): void {
     const now = { ...this.now, ...change };
-    this.now = { ...now, behind: this.isBehind(now.draft) };
-    this.listeners.forEach((listener) => listener());
+    this.show({ ...now, behind: this.isBehind(now.draft) });
   }
 
   /** An empty field is never sent, so nothing of it is lost. */
@@ -122,16 +128,8 @@ export class NoteSaver {
     return this.sent !== null && draft.text.trim() !== '' && !isSame(this.sent, draft);
   }
 
-  private stopTimer(): void {
-    if (this.timer !== null) {
-      clearTimeout(this.timer);
-      this.timer = null;
-    }
-  }
-
   private saveIn(ms: number): void {
-    this.stopTimer();
-    this.timer = setTimeout(() => void this.save(), this.left ? 0 : ms);
+    this.startTimer(() => void this.save(), this.left ? 0 : ms);
   }
 
   /** What to do with the words as they are now. */
@@ -202,15 +200,21 @@ export class NoteSaver {
       await this.compare(note.id);
       return;
     }
-    this.set({ status: refusalOf(failure, note === null) });
+    this.refused(refusalOf(failure, note === null));
+  }
+
+  private refused(status: SaveStatus): void {
+    this.set({ status });
+    if (this.left && status === 'deleted') {
+      this.choose();
+    }
   }
 
   private tryLater(): void {
     const wait = AGAIN_MS[Math.min(this.tries, AGAIN_MS.length - 1)] ?? 0;
     this.tries += 1;
     this.set({ status: 'retrying' });
-    this.stopTimer();
-    this.timer = setTimeout(() => void this.save(), wait);
+    this.startTimer(() => void this.save(), wait);
   }
 
   /** The note has another version than the one these words were written on. */
@@ -220,7 +224,7 @@ export class NoteSaver {
       if (passes(found.failure)) {
         this.tryLater();
       } else {
-        this.set({ status: refusalOf(found.failure, false) });
+        this.refused(refusalOf(found.failure, false));
       }
       return;
     }
@@ -232,7 +236,7 @@ export class NoteSaver {
     }
     this.set({ status: 'changed', theirs });
     if (this.left) {
-      this.keepBoth();
+      this.choose();
     }
   }
 }

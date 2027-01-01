@@ -28,6 +28,11 @@ function Changed({ view, saver }: NoteEditing): JSX.Element | null {
 }
 
 function Deleted({ saver, onGone }: NoteEditing & Pick<EditorProps, 'onGone'>): JSX.Element {
+  const letGo = () => {
+    // First, or leaving the field would save the words after all.
+    saver.letGo();
+    onGone();
+  };
   return (
     <Notice tone="warning" role="alert">
       {STATUS_TEXT.deleted}
@@ -35,7 +40,7 @@ function Deleted({ saver, onGone }: NoteEditing & Pick<EditorProps, 'onGone'>): 
         <Button size="sm" variant="secondary" onClick={() => saver.saveAgain()}>
           {C.saveAgain}
         </Button>
-        <Button size="sm" variant={QUIET} onClick={onGone}>
+        <Button size="sm" variant={QUIET} onClick={letGo}>
           {C.letGo}
         </Button>
       </S.Row>
