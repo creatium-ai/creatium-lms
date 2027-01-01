@@ -15,7 +15,7 @@ test('pictures of an author who chooses how groups fill a collection', async ({
 }) => {
   const modules = new ModulesPage(page);
   const { courses } = modules;
-  const groups = courses.dialog.getByRole('combobox', { name: 'Groups' });
+  const groups = courses.dialog.getByRole('combobox', { name: 'Groups', exact: true });
   const token = await signInAs('admin');
   await makeGardens(request, token, COURSES.divided);
   const choose = async (name: string) => {

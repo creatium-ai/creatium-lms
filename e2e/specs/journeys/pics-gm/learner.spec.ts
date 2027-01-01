@@ -59,7 +59,7 @@ for (const { look, theme } of LOOKS) {
 
     test("of groups that look at each other's", async ({ page }) => {
       const { main } = learner;
-      const filter = main.getByRole('combobox', { name: 'Group' });
+      const filter = main.getByRole('combobox', { name: 'Group', exact: true });
       await learner.open(LESSON);
       const line = main.getByText('You add for North garden. The other groups can read it.');
       await expect(line).toBeVisible();
