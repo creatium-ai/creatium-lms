@@ -5,6 +5,7 @@ import { recordConsent } from '../consents.js';
 import { type PeoplePolicy } from '../people/index.js';
 import * as schema from '../schema.js';
 import { createScimToken } from '../scim-tokens.js';
+import { seedCalendarEvent } from './calendar-event-seeds.js';
 import { seedCompanyPolicy } from './company-policy-seeds.js';
 import { seedReportEmail, seedSavedReport } from './saved-report-seeds.js';
 import { launchCmi5, seedCmi5Package } from './cmi5-seeds.js';
@@ -279,6 +280,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await seedCompanyPolicy(db, org, { acceptedBy: [lead] });
   const report = await seedSavedReport(db, org, lead, { shared: true });
   await seedReportEmail(db, { organisationId: org, userId: lead, reportId: report });
+  await seedCalendarEvent(db, org, { unitIds: [unit] });
   await db.insert(schema.learnerProfiles).values({ organisationId: org, userId: lead });
   await db
     .insert(schema.learnerSkillLevels)

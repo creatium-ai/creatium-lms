@@ -34,6 +34,7 @@ import { answerLearner } from './learner-routes.ts';
 import { answerPaths, isPathsPath } from './learning-paths.ts';
 import { answerSavedReports, isSavedReportsPath } from './saved-reports.ts';
 import { answerCompanyPolicies, isCompanyPoliciesPath } from './company-policies.ts';
+import { answerCalendarEvents, isCalendarEventsPath } from './calendar-events.ts';
 import { answerNotifications, isNotificationsPath } from './notifications.ts';
 import { answerOrgTree, isOrgTreePath } from './org-tree.ts';
 import { answerOverview } from './overview.ts';
@@ -147,6 +148,7 @@ const AREAS: readonly Area[] = [
   { holds: isRegistrationPath, answer: answerRegistration },
   { holds: isSavedReportsPath, answer: answerSavedReports },
   { holds: isCompanyPoliciesPath, answer: answerCompanyPolicies },
+  { holds: isCalendarEventsPath, answer: answerCalendarEvents },
   { holds: isNotificationsPath, answer: answerNotifications },
   { holds: isCourseFilePath, answer: answerCourseFile },
   // Before the courses: the reports of the paths sit under theirs.

@@ -1,0 +1,63 @@
+import { type PeoplePolicy } from '../people/types.js';
+
+export type EventAudience =
+  | { kind: 'everyone' }
+  | { kind: 'chosen'; groupIds: string[]; unitIds: string[] }
+  | { kind: 'course'; courseId: string };
+
+/** When it is, what it is and where. */
+export interface EventWords {
+  title: string;
+  allDay: boolean;
+  startsAt: Date;
+  endsAt: Date;
+  place: string | null;
+  link: string | null;
+  note: string | null;
+}
+
+export interface NewCalendarEvent extends EventWords {
+  timeZone: string;
+  audience: EventAudience;
+}
+
+interface Named {
+  id: string;
+  name: string;
+}
+export interface CalendarEventRow extends EventWords {
+  id: string;
+  timeZone: string;
+  revision: number;
+  audience:
+    | { kind: 'everyone' }
+    /** Both are empty once all of them were deleted: nobody sees it then. */
+    | { kind: 'chosen'; groups: Named[]; units: Named[] }
+    | { kind: 'course'; course: Named };
+}
+
+export type MyEventRow = EventWords & { id: string; revision: number };
+
+/** Who may plan events at all, and who may plan them for more than the people of one course. */
+export interface EventRights {
+  plan: PeoplePolicy;
+  planForAll: PeoplePolicy['mayAct'];
+}
+
+/** What of a company's events a person plans: all of them, or those of courses alone. */
+export interface EventScope {
+  organisationId: string;
+  all: boolean;
+}
+
+/**
+ * `changed`: somebody else changed it meanwhile. `no_audience`: a group, team or course of it is
+ * not there. `made_otherwise`: the same try had made another one.
+ */
+export type CalendarEventRefusal =
+  'not_allowed' | 'not_found' | 'no_audience' | 'too_many' | 'made_otherwise' | 'changed' | 'busy';
+export interface CalendarEventRefused {
+  ok: false;
+  refused: CalendarEventRefusal;
+}
+export type CalendarEventOutcome = { ok: true; event: CalendarEventRow } | CalendarEventRefused;

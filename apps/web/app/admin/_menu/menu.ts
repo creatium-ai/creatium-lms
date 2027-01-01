@@ -114,6 +114,14 @@ const CORE_ENTRIES: readonly AdminMenuEntry[] = [
     summary: 'The videos, web pages, coaches and roleplays you can put in a course.',
   },
   {
+    key: 'calendar',
+    label: 'Calendar',
+    path: '/admin/calendar',
+    icon: 'calendar',
+    permission: 'courses.manage',
+    summary: 'Your own events, beside the days courses are due.',
+  },
+  {
     key: 'people',
     label: 'People',
     path: '/admin/people',

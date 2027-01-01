@@ -84,6 +84,8 @@ function noticeOf({ teamGone, list }: AtRiskView): string | null {
   return list.kind === 'rows' && list.recovered ? C.recovered : null;
 }
 
+const TRAIL = [{ label: TITLE, href: ANALYTICS_PATH }, { label: C.title }];
+
 /** Who may not finish a course in time, each with the reason, and the rules under the list. */
 export function AtRiskScreen({ view, everyone }: AtRiskScreenProps): JSX.Element {
   const { list, team } = view;
@@ -91,13 +93,12 @@ export function AtRiskScreen({ view, everyone }: AtRiskScreenProps): JSX.Element
   const paging = usePaging(list, go, pending);
   const notice = noticeOf(view);
   useCleanAddress(notice !== null, atRiskHref(list.state));
-  const trail = [{ label: TITLE, href: ANALYTICS_PATH }, { label: C.title }];
   return (
     <PageStack>
       <PageHeader
         title={C.title}
         description={everyone ? C.intro : <Fact>{C.teams}</Fact>}
-        breadcrumbs={<Breadcrumbs items={trail} linkComponent={ShellLink} />}
+        breadcrumbs={<Breadcrumbs items={TRAIL} linkComponent={ShellLink} />}
         actions={
           <TeamFilter
             team={team}

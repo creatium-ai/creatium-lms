@@ -27,6 +27,7 @@ import { registerSavedReportRoutes } from './routes/saved-reports.js';
 import { registerCompanyPolicyRoutes } from './routes/company-policies.js';
 import { registerCompanyRegistration } from './routes/company-registration.js';
 import { registerMyCompanyPolicyRoutes } from './routes/my-company-policies.js';
+import { registerCompanyCalendarRoutes } from './routes/my-calendar.js';
 import { registerNotificationRoutes } from './routes/notifications.js';
 import { registerMcpSettings } from './routes/mcp-settings.js';
 import { registerCreatiumRoutes } from './routes/creatium.js';
@@ -114,6 +115,7 @@ function registerDataRoutes(
   registerCompanyPolicyRoutes(api, db);
   registerMyCompanyPolicyRoutes(api, db);
   registerSavedReportRoutes(api, db);
+  registerCompanyCalendarRoutes(api, db);
 }
 
 /** The launch routes exist only on an install that holds a launch key. */

@@ -38,6 +38,7 @@ export const ACTION_GROUPS = {
     'own_field.',
     'company_policy.',
     'saved_report.',
+    'calendar_event.',
   ),
   notifications: startingWith('notification.', 'notification_group.'),
   jobs: startingWith('background_job.'),

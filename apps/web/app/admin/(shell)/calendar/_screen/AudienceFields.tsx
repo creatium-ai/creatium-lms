@@ -1,0 +1,85 @@
+import { Button, Notice, Select } from '@open-lms/maker-ui';
+import type { JSX } from 'react';
+import { AudiencePicker } from '../../courses/_assigned/AudiencePicker';
+import { CoursePicker } from '../../courses/_assigned/CoursePicker';
+import { Said } from '../../settings/sign-in/_screen/styles';
+import { FORM as F, takeText } from '../_copy';
+import type { EventDraft } from '../_state/draft';
+import * as S from './styles';
+import { fieldId, type EventForm } from './useEvent';
+
+/** The pickers have no place for an error of their own, so it stands under them. */
+const Problem = ({ id, text }: { id: string; text?: string }): JSX.Element | null =>
+  text === undefined ? null : (
+    <Said id={id} tabIndex={-1}>
+      <Notice tone="warning" role="alert">
+        {text}
+      </Notice>
+    </Said>
+  );
+
+/** Groups and teams are picked one at a time; those picked stand under the field. */
+function ChosenGroups({ draft, errors, set }: EventForm): JSX.Element {
+  const { chosen } = draft;
+  return (
+    <>
+      <AudiencePicker
+        picked={null}
+        disabled={false}
+        onPick={({ kind, id, name }) => {
+          if (!chosen.some((one) => one.id === id)) {
+            set({ chosen: [...chosen, { kind, id, name }] });
+          }
+        }}
+      />
+      {chosen.length > 0 ? (
+        <S.Chosen aria-label={F.chosen}>
+          {chosen.map(({ id, name }) => (
+            <S.ChosenRow key={id}>
+              <span>{name}</span>
+              <Button
+                size="sm"
+                variant="tertiary"
+                aria-label={takeText(name)}
+                onClick={() => set({ chosen: chosen.filter((one) => one.id !== id) })}
+              >
+                {F.take}
+              </Button>
+            </S.ChosenRow>
+          ))}
+        </S.Chosen>
+      ) : null}
+      <Problem id={fieldId('chosen')} text={errors.chosen} />
+    </>
+  );
+}
+
+/** Who an event is for. `forAll` is false for someone who may plan for a course alone. */
+export function AudienceFields({ form, forAll }: { form: EventForm; forAll: boolean }) {
+  const { draft, errors, set } = form;
+  return (
+    <>
+      {forAll ? (
+        <Select
+          label={F.who}
+          options={F.whoOptions}
+          value={draft.who}
+          onChange={(who) => set({ who: who as EventDraft['who'] })}
+        />
+      ) : null}
+      {draft.who === 'chosen' ? <ChosenGroups {...form} /> : null}
+      {draft.who === 'course' ? (
+        <>
+          <CoursePicker
+            label={F.course}
+            distinguishTitles
+            picked={draft.course}
+            disabled={false}
+            onPick={({ id, title }) => set({ course: { id, title } })}
+          />
+          <Problem id={fieldId('course')} text={errors.course} />
+        </>
+      ) : null}
+    </>
+  );
+}

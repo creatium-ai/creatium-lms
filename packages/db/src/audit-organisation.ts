@@ -1,3 +1,4 @@
+import * as events from './audit-calendar-events.js';
 import * as policies from './audit-company-policies.js';
 import * as reports from './audit-saved-reports.js';
 import * as notices from './notifications/audit.js';
@@ -19,7 +20,8 @@ export interface OrganisationAudit
     OwnFieldsAudit,
     notices.NotificationAudit,
     policies.CompanyPoliciesAudit,
-    reports.SavedReportsAudit {
+    reports.SavedReportsAudit,
+    events.CalendarEventsAudit {
   'skill.created': Record<string, never>;
   'skill.renamed': Record<string, never>;
   'organisation.created': Record<string, never>;
@@ -51,6 +53,7 @@ export const ORGANISATION_DETAILS = {
   ...OWN_FIELDS_DETAILS,
   ...policies.COMPANY_POLICIES_DETAILS,
   ...reports.SAVED_REPORTS_DETAILS,
+  ...events.CALENDAR_EVENTS_DETAILS,
   ...notices.details,
   'skill.created': none,
   'skill.renamed': none,
@@ -81,6 +84,7 @@ export const ORGANISATION_TARGETS = {
   ...OWN_FIELDS_TARGETS,
   ...policies.COMPANY_POLICIES_TARGETS,
   ...reports.SAVED_REPORTS_TARGETS,
+  ...events.CALENDAR_EVENTS_TARGETS,
   ...notices.targets,
   'skill.created': 'skill',
   'skill.renamed': 'skill',

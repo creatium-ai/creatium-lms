@@ -26,6 +26,7 @@ export const AUDIT_SUBJECT_TYPES = [
   'own_field',
   'company_policy',
   'saved_report',
+  'calendar_event',
   'connector',
   'connector_app',
   'ai_provider',

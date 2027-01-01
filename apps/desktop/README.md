@@ -37,7 +37,7 @@ Choose the calendar button in the title bar from a signed-in LMS window. The sch
 
 Use **Remind me** to choose a local time for a course. Use **Change** to edit or remove the reminder. Closing the window keeps it set. Signing out stops reminders. Nothing is scheduled by default.
 
-Course due days follow the LMS in UTC. Personal reminders are independent of automatic course notifications. You can also export a calendar event or copy a private calendar subscription link. Anyone with the link can read course titles and dates.
+Course due days follow the LMS in UTC. Personal reminders are independent of automatic course notifications. You can also export a calendar event or copy a private calendar subscription link. Anyone with the link can read the person's events, course titles and dates.
 
 ## Course reminders
 
