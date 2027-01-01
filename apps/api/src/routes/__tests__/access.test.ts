@@ -111,11 +111,11 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/me/attempts/:attemptId/progress', 'signed-in'],
   ['post', '/me/attempts/:attemptId/complete', 'signed-in'],
   ['post', '/me/attempts/:attemptId/poll', 'signed-in'],
-  ['get', '/me/attempts/:attemptId/hand-ins', 'signed-in'],
-  ['post', '/me/attempts/:attemptId/hand-ins', 'signed-in'],
-  ['get', '/me/attempts/:attemptId/hand-in-files/:fileId', 'signed-in'],
   ['put', '/me/attempts/:attemptId/hand-in-files/:fileId', 'signed-in'],
   ['delete', '/me/attempts/:attemptId/hand-in-files/:fileId', 'signed-in'],
+  ['get', '/me/attempts/:attemptId/hand-in-files/:fileId', 'signed-in'],
+  ['get', '/me/attempts/:attemptId/hand-ins', 'signed-in'],
+  ['post', '/me/attempts/:attemptId/hand-ins', 'signed-in'],
   ['post', '/me/attempts/:attemptId/peer-reviews', 'signed-in'],
   ['post', '/me/attempts/:attemptId/peer-reviews/:reviewId', 'signed-in'],
   ['get', '/progress/courses', OVER_UNITS],
@@ -127,12 +127,6 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   [
     'post',
     '/progress/courses/:courseId/hand-ins/:handInId/review',
-    changesOverUnits('progress.read'),
-  ],
-  ['get', '/progress/courses/:courseId/gradebook/:userId/lessons/:lessonId', OVER_UNITS],
-  [
-    'post',
-    '/progress/courses/:courseId/gradebook/:userId/lessons/:lessonId/corrections',
     changesOverUnits('progress.read'),
   ],
   [
@@ -197,6 +191,12 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['put', '/courses/:courseId/grade-settings', 'courses.manage'],
   ['get', '/progress/courses/:courseId/gradebook', OVER_UNITS],
   ['get', '/progress/courses/:courseId/gradebook/export', OVER_UNITS],
+  ['get', '/progress/courses/:courseId/gradebook/:userId/lessons/:lessonId', OVER_UNITS],
+  [
+    'post',
+    '/progress/courses/:courseId/gradebook/:userId/lessons/:lessonId/corrections',
+    changesOverUnits('progress.read'),
+  ],
   [
     'post',
     '/progress/courses/:courseId/gradebook/spreadsheet/check',
