@@ -35,7 +35,10 @@ export function UnsavedNote(): JSX.Element | null {
         </>
       }
     >
-      <S.Words>{text}</S.Words>
+      {/* A long note scrolls, also without a mouse. */}
+      <S.Words role="group" aria-label={C.field} tabIndex={0}>
+        {text}
+      </S.Words>
     </Dialog>
   );
 }
