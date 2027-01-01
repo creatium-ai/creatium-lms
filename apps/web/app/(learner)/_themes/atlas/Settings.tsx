@@ -92,12 +92,12 @@ function Services({ google, lms, calendar, desktopApp, policies, phone }: Parts)
   return (
     <div className={styles.services}>
       {showSignIn && (
-        <Disclosure label="Sign-in" inline={!phone} repeats>
+        <Disclosure label="Sign-in" inline={!phone}>
           <GoogleSignIn since={google} />
         </Disclosure>
       )}
       {lms && (
-        <Disclosure label={MY_LMS_TITLE} inline={!phone} repeats>
+        <Disclosure label={MY_LMS_TITLE} inline={!phone}>
           <MyLms items={lms} />
         </Disclosure>
       )}
@@ -107,7 +107,7 @@ function Services({ google, lms, calendar, desktopApp, policies, phone }: Parts)
         </Disclosure>
       )}
       {policies && (
-        <Disclosure label={MINE.title} inline={!phone} repeats>
+        <Disclosure label={MINE.title} inline={!phone}>
           <MyPolicies items={policies} />
         </Disclosure>
       )}

@@ -8,8 +8,6 @@ interface Props {
   count?: number;
   initiallyOpen?: boolean;
   inline?: boolean;
-  /** The panel has a heading with the same words. Under the row of a phone it is left out. */
-  repeats?: boolean;
   children: ReactNode;
 }
 
@@ -19,7 +17,6 @@ export function Disclosure({
   count,
   initiallyOpen = false,
   inline,
-  repeats,
   children,
 }: Props): JSX.Element {
   const [open, setOpen] = useState(initiallyOpen);
@@ -38,7 +35,7 @@ export function Disclosure({
           <ChevronRightIcon size={16} />
         </button>
       )}
-      <div key="panel" id={id} hidden={!inline && !open} data-repeats={repeats || undefined}>
+      <div key="panel" id={id} hidden={!inline && !open}>
         <SetPanelOpen value={setOpen}>{children}</SetPanelOpen>
       </div>
     </div>

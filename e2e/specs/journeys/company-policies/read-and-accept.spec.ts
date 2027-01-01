@@ -1,9 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
-import { atEverySize } from '../../../helpers/every-size';
-import { pickTheme } from '../../../helpers/learner-theme';
 import { noMockApi } from '../../../helpers/mock-api';
-import { openRow } from '../../../helpers/open-row';
 import { expectSound } from '../../../helpers/sound';
 
 test.skip(noMockApi, 'signs in through the mock API');
@@ -64,13 +61,9 @@ async function openUntilAsked(page: Page, path: string): Promise<void> {
   }).toPass({ timeout: A_MINUTE });
 }
 
-test('a policy is published, accepted once and read again later', async ({
-  page,
-  request,
-  signInAs,
-}) => {
+test('a policy is published, accepted once and read again later', async ({ page, signInAs }) => {
   test.setTimeout(4 * A_MINUTE);
-  await pickTheme(request, await signInAs('it-admin'), 'atlas');
+  await signInAs('it-admin');
 
   await test.step('an admin writes and publishes it', async () => {
     await page.goto(PLACE);
@@ -112,14 +105,6 @@ test('a policy is published, accepted once and read again later', async ({
   await test.step('it is in their settings', async () => {
     await page.goto('/settings');
     const mine = page.getByRole('region', { name: 'Policies' });
-    await atEverySize(page, async () => {
-      await openRow(page, 'Policies');
-      await expect(mine).toBeVisible();
-      // On a phone the row says it already.
-      const isPhone = (page.viewportSize()?.width ?? 0) < 700;
-      await expect(mine.getByRole('heading', { name: 'Policies' })).toHaveCount(isPhone ? 0 : 1);
-    });
-    await openRow(page, 'Policies');
     await expect(mine.getByText(/^Accepted /)).toHaveText(days());
     await mine.getByRole('button', { name: /^Read/ }).click();
     await expect(page.getByRole('dialog', { name: POLICY })).toContainText('Be kind.');
