@@ -90,6 +90,8 @@ describe('the badges of a company', () => {
       {
         ...{ id: expect.any(String), name: GIVEN.name, about: GIVEN.about, shape: GIVEN.shape },
         givenAt: expect.any(String),
+        earnedBy: null,
+        pageKey: null,
       },
     ]);
     expect(await mine(admin)).toEqual([]);

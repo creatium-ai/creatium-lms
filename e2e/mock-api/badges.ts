@@ -1,22 +1,31 @@
 // What people get for something they finished, or from an admin: the same paths, permissions and
 // conflicts as the real routes. Everyone who signs in within one test shares one list. There is
 // none at first, and no course gives one here: an admin gives them by hand.
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { BadgeChangesBody, NewBadgeBody, type Badge, type BadgeGoal } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import { keyOf } from './brand.ts';
 import { peopleNow, permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 
+interface Award {
+  id: string;
+  at: string;
+  page: string | null;
+  /** Their name, which the public page shows. */
+  person: string;
+}
+
 interface Kept extends Omit<Badge, 'people'> {
   key: string;
-  /** Who has it, and since when. */
-  held: Map<string, { id: string; at: string }>;
+  /** Who has it, since when, and the key of its public page. */
+  held: Map<string, Award>;
   wasGiven: boolean;
 }
 
 const ADMIN = '/badges';
 const MINE = '/me/badges';
+const PUBLIC = '/public/badges/';
 const NOTHING: Answer = { status: 204, body: null };
 const lists = new Map<string, Kept[]>();
 const ok = (body: unknown, status = 200): Answer => ({ status, body });
@@ -84,7 +93,11 @@ function people(token: string, { held }: Kept): Answer {
   return ok({ items, nextCursor: null, total: items.length });
 }
 
-function setHolder(badge: Kept, userId: string, method: string | undefined): Answer {
+function setHolder(
+  token: string,
+  badge: Kept,
+  { userId, method }: { userId: string; method: string | undefined },
+): Answer {
   if (method === 'DELETE') {
     badge.held.delete(userId);
     return NOTHING;
@@ -94,7 +107,9 @@ function setHolder(badge: Kept, userId: string, method: string | undefined): Ans
   }
   badge.wasGiven = true;
   if (!badge.held.has(userId)) {
-    badge.held.set(userId, { id: randomUUID(), at: new Date().toISOString() });
+    const person = peopleNow(token).find(({ id }) => id === userId)?.displayName ?? '';
+    const at = new Date().toISOString();
+    badge.held.set(userId, { id: randomUUID(), at, page: null, person });
   }
   return NOTHING;
 }
@@ -119,7 +134,9 @@ async function answerAdmin(
     return failure('not_found');
   }
   if (part === 'people') {
-    return userId === undefined ? people(token, badge) : setHolder(badge, userId, method);
+    return userId === undefined
+      ? people(token, badge)
+      : setHolder(token, badge, { userId, method });
   }
   if (method === 'DELETE') {
     return remove(list, badge);
@@ -130,25 +147,69 @@ async function answerAdmin(
 function answerMine(token: string, person: string): Answer {
   const items = listOf(token).flatMap(({ name, about, shape, held }) => {
     const award = held.get(person);
-    return award ? [{ id: award.id, name, about, shape, givenAt: award.at }] : [];
+    const mine = award && { id: award.id, givenAt: award.at, pageKey: award.page };
+    return mine ? [{ ...mine, name, about, shape, earnedBy: null }] : [];
   });
   return ok({ items });
 }
 
+/** Turns the public page of one of the caller's own badges on or off. */
+function answerPage(token: string, person: string, { method, url }: IncomingMessage): Answer {
+  const id = url?.split('/')[3];
+  const award = listOf(token)
+    .map(({ held }) => held.get(person))
+    .find((one) => one?.id === id);
+  if (!award) {
+    return failure('not_found');
+  }
+  if (method === 'DELETE') {
+    award.page = null;
+    return NOTHING;
+  }
+  award.page ??= randomBytes(32).toString('base64url');
+  return ok({ pageKey: award.page });
+}
+
+/** What anyone sees who has the address. There is no logo here. */
+function answerPublic(key: string): Answer {
+  for (const { held, name, about, shape } of [...lists.values()].flat()) {
+    const award = [...held.values()].find(({ page }) => page === key);
+    if (award) {
+      const company = { company: 'Northwind', look: null, logo: null };
+      const given = { person: award.person, givenOn: award.at.slice(0, 10) };
+      return ok({ name, about, shape, ...given, ...company });
+    }
+  }
+  return failure('not_found');
+}
+
 export const isBadgesPath = (path: string): boolean =>
-  path === MINE || path === ADMIN || path.startsWith(`${ADMIN}/`);
+  path === MINE ||
+  path === ADMIN ||
+  path.startsWith(`${MINE}/`) ||
+  path.startsWith(PUBLIC) ||
+  path.startsWith(`${ADMIN}/`);
 
 export async function answerBadges(
   req: IncomingMessage,
   res: ServerResponse,
   { pathname }: URL,
 ): Promise<void> {
+  if (pathname.startsWith(PUBLIC)) {
+    send(res, answerPublic(pathname.slice(PUBLIC.length)));
+    return;
+  }
   const who = whoCalls(req);
   if (!('token' in who)) {
     send(res, personaFailure(who));
     return;
   }
+  if (pathname.startsWith(MINE)) {
+    const { token, actorId } = who;
+    const isList = pathname === MINE;
+    send(res, isList ? answerMine(token, actorId) : answerPage(token, actorId, req));
+    return;
+  }
   const rest = pathname.slice(ADMIN.length).split('/').slice(1);
-  const isMine = pathname === MINE;
-  send(res, isMine ? answerMine(who.token, who.actorId) : await answerAdmin(req, who.token, rest));
+  send(res, await answerAdmin(req, who.token, rest));
 }

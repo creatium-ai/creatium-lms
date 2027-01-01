@@ -15,6 +15,8 @@ export const listMyBadges = (
       about: badges.about,
       shape: badges.shape,
       givenAt: badgeAwards.givenAt,
+      earnedBy: badgeAwards.earnedBy,
+      pageKey: badgeAwards.pageKey,
     })
     .from(badgeAwards)
     .innerJoin(

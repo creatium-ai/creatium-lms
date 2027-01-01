@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { BADGE_LIMITS, BadgeChangesBody, BadgeSeen, NewBadgeBody } from '../badges.js';
+import {
+  BADGE_LIMITS,
+  BadgeChangesBody,
+  BadgePageKey,
+  BadgeSeen,
+  NewBadgeBody,
+  PublicBadge,
+} from '../badges.js';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const GIVEN = {
@@ -42,4 +49,21 @@ it('a change says which version its sender saw', () => {
   expect(BadgeChangesBody.safeParse({ ...change, revision: 2 }).success).toBe(true);
   expect(BadgeSeen.parse({ revision: '3' })).toEqual({ revision: 3 });
   expect(BadgeSeen.safeParse({ revision: '-1' }).success).toBe(false);
+});
+
+describe('the public page of a badge', () => {
+  it('has an address of 32 random bytes and nothing shorter or longer', () => {
+    expect(BadgePageKey.safeParse('a-_Z'.repeat(10) + 'abc').success).toBe(true);
+    for (const key of ['', 'a'.repeat(42), 'a'.repeat(44), `${'a'.repeat(42)}/`, ID]) {
+      expect(BadgePageKey.safeParse(key).success).toBe(false);
+    }
+  });
+
+  it('says only what its visitors may know', () => {
+    const { name, about, shape } = GIVEN;
+    const who = { person: 'Riya Kept', company: null, givenOn: '2026-12-31' };
+    const said = { name, about, shape, ...who, look: null, logo: null };
+    const more = { email: 'riya@example.test', organisationId: ID, id: ID };
+    expect(PublicBadge.parse({ ...said, ...more })).toEqual(said);
+  });
 });

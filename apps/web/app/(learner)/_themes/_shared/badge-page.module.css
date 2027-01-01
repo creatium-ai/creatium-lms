@@ -1,0 +1,14 @@
+/* The public page of a badge, under what the badge is for. */
+.about {
+  margin-top: 8px;
+  line-height: 22px;
+  color: var(--ink-soft);
+}
+
+/* Each is slim to look at, with room for a thumb around it. */
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 24px;
+  padding: 6px 0 10px;
+}

@@ -8,7 +8,6 @@ import {
   BadgePersonParams,
   Badges,
   BadgeSeen,
-  MyBadges,
   NewBadgeBody,
 } from '@open-lms/contracts';
 import {
@@ -20,7 +19,6 @@ import {
   giveBadge,
   listBadgePeople,
   listBadges,
-  listMyBadges,
   takeBadgeBack,
   type BadgeOutcome,
   type BadgeRefusal,
@@ -33,6 +31,8 @@ import { encodeMemberCursor, memberPositionOf } from '../groups/cursor.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
+import { registerMyBadgeRoutes } from './my-badges.js';
+import { registerPublicBadgeRoutes } from './public-badges.js';
 
 const BADGES = '/badges';
 const BADGE = `${BADGES}/:id` as const;
@@ -182,22 +182,12 @@ function registerGiving(api: Api, db: () => Database): void {
   }
 }
 
-/** The badges of a company, for those who may change its settings, and those of the caller. */
+/** The badges of a company, those of the caller, and the public pages of badges. */
 export function registerBadgeRoutes(api: Api, db: () => Database): void {
   registerList(api, db);
   registerOne(api, db);
   registerPeople(api, db);
   registerGiving(api, db);
-  api.route({
-    method: 'get',
-    path: '/me/badges',
-    access: 'signed-in',
-    response: MyBadges,
-    handler: async ({ principal: { id: userId, organisationId } }) => ({
-      items: (await listMyBadges(db(), { organisationId, userId })).map((badge) => ({
-        ...badge,
-        givenAt: badge.givenAt.toISOString(),
-      })),
-    }),
-  });
+  registerMyBadgeRoutes(api, db);
+  registerPublicBadgeRoutes(api, db);
 }

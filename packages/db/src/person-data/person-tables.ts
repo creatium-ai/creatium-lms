@@ -174,10 +174,11 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     as: 'badges',
     why: 'the badges they were given',
     gives: columns('given_at taken_back_at taken_back_by_admin'),
-    leaves: [...PLACE, 'id', 'badge_id', 'earned_by'],
+    leaves: [...PLACE, 'id', 'badge_id', 'earned_by', 'page_key'],
     reads: {
       badge: sql`(select b.name from badges b where b.id = badge_awards.badge_id)`,
       for: sql`(select b.about from badges b where b.id = badge_awards.badge_id)`,
+      public_page: sql`case when taken_back_at is null then '/public/badges/' || page_key end`,
     },
     whose: own,
   },

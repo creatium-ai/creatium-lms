@@ -6,6 +6,7 @@ import type { MyCourse } from '../../_api/my-course';
 import { ActionLink } from '../../admin/_ui/parts';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
 import { CourseNews } from '../_announcements/CourseNews';
+import { EarnedBadges } from '../_certificates/EarnedBadges';
 import { EarnedCertificate } from '../_certificates/EarnedCertificate';
 import { accessOf } from '../_courses/access';
 import { AndAccess } from '../_courses/AccessLine';
@@ -129,6 +130,7 @@ function Award({ course, opens }: { course: Playable; opens: boolean }): JSX.Ele
   return state === 'completed' || renewing ? (
     <Under>
       <EarnedCertificate courseId={course.course.id} {...{ renewing, opens }} />
+      <EarnedBadges courseId={course.course.id} />
     </Under>
   ) : null;
 }

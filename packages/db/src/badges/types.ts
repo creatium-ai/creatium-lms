@@ -69,4 +69,19 @@ export interface MyBadgeRow {
   about: string;
   shape: BadgeShape;
   givenAt: Date;
+  /** The course or the path that gave it. Null: an admin did. */
+  earnedBy: string | null;
+  /** The secret part of the address of its public page. Null: it has none. */
+  pageKey: string | null;
+}
+
+/** What the public page of a badge says. */
+export interface BadgePageRow {
+  organisationId: string;
+  name: string;
+  about: string;
+  shape: BadgeShape;
+  /** The real name of whoever has it, and never an email address. */
+  person: string;
+  givenAt: Date;
 }

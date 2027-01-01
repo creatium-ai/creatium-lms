@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Brand } from './brand.js';
 import { NO_CONTROL, oneLine } from './courses/course.js';
 import { ListTotal } from './list-total.js';
 import { canBeSeen, NOT_SEEN } from './seen-name.js';
@@ -135,8 +136,32 @@ export const MyBadge = z.object({
   about: z.string(),
   shape: BadgeShape,
   givenAt: Time,
+  /** The course or the learning path that gave it. Null: an admin did. */
+  earnedBy: z.guid().nullable().optional(),
+  /** The secret part of the address of its public page. Null: it has none. */
+  pageKey: z.string().nullable().optional(),
 });
 export type MyBadge = z.infer<typeof MyBadge>;
 
 export const MyBadges = z.object({ items: z.array(MyBadge) });
 export type MyBadges = z.infer<typeof MyBadges>;
+
+/** 32 random bytes, as they stand in the address of a public page. */
+export const BadgePageKey = z.string().regex(/^[\w-]{43}$/);
+/** The page is on, and this is the secret part of its address. */
+export const BadgePage = z.object({ pageKey: BadgePageKey });
+export type BadgePage = z.infer<typeof BadgePage>;
+
+/** All that the public page of a badge says. Anyone who has its address reads it. */
+export const PublicBadge = z.object({
+  name: z.string(),
+  about: z.string(),
+  shape: BadgeShape,
+  /** The real name of whoever has it. */
+  person: z.string(),
+  /** Null until somebody has named the company. */
+  company: z.string().nullable(),
+  givenOn: z.iso.date(),
+  ...Brand.pick({ look: true, logo: true }).shape,
+});
+export type PublicBadge = z.infer<typeof PublicBadge>;
