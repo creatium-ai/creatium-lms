@@ -93,7 +93,7 @@ account removes their name from the history.
 
 ## Find a record
 
-Filter by kind of action, by who made the change, by who it was made to, and by day. The filters
+Filter by kind of action, then by one action of that kind, by who made the change, by who it was made to, and by day. The filters
 are in the address, so you can send a filtered view to another admin. A search that takes too long
 stops and offers the last 7 days.
 

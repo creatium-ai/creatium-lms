@@ -23,6 +23,7 @@ import { registerCompletionMark } from './completion-mark.js';
 import { registerEnrolmentRoutes } from './enrolments.js';
 import { registerLearningPathRoutes } from './learning-paths.js';
 import { registerLearningRoutes } from './learning.js';
+import { registerLearningLog } from './learning-log.js';
 import { registerLessonPageMarkdown } from './lesson-page-markdown.js';
 import { pictureForNewCourse, registerMadePictureRoutes } from './made-pictures.js';
 import { registerCertificateDownloadRoutes } from './certificate-download.js';
@@ -123,6 +124,7 @@ export function registerContentRoutes(
   registerProgressReportRoutes(api, db);
   registerLessonReport(api, db);
   registerProgressSummaryRoutes(api, db);
+  registerLearningLog(api, db);
   registerEnrolmentRuleRoutes(api, db);
   registerPaths(api, db);
   registerCertificates(api, db);

@@ -69,6 +69,7 @@ describe('an auditor', () => {
       '/groups',
       '/groups/:id',
       '/groups/:id/members',
+      '/learning-events',
       '/org-units',
       '/org-units/:id',
       '/org-units/:id/members',

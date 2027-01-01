@@ -18,6 +18,10 @@ Someone with three new courses counts as three enrollments. Numbers can be up to
 - Choose a team or a period at the top.
 - Open a course to see each person's progress.
 
+## See what someone did
+
+**Learning log** lists each step: started, came back, completed a lesson, completed a course. Filter it by person, course, step or day. It begins with the update that added it, and never has answers or notes.
+
 ## Export
 
 **Export** saves a CSV file with every team and course for the period you chose.

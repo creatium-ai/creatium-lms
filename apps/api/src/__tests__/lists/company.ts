@@ -21,6 +21,8 @@ export interface SeededRows {
   paths: string[];
   items: string[];
   events: string[];
+  /** What people did in their courses. */
+  steps: string[];
 }
 
 /** What the lists of the company are about: each has hundreds of rows with nothing to tell apart. */
@@ -176,6 +178,20 @@ async function seedLibraryAndLog(db: Db, organisationId: string) {
   };
 }
 
+/** One step of each person in the shared course. */
+async function seedLearningLog(db: Db, organisationId: string, courseId: string, people: string[]) {
+  const rows = people.map((userId, i) => ({
+    organisationId,
+    userId,
+    courseId,
+    kind: i % 2 === 0 ? ('started' as const) : ('course_completed' as const),
+    happenedAt: at(i),
+  }));
+  return idsOf(
+    await db.insert(s.learningEvents).values(rows).returning({ id: s.learningEvents.id }),
+  );
+}
+
 /**
  * One company where every list has hundreds of rows, many with one name and one time. Its people
  * stay signed in for as long as all lists take on a slow machine.
@@ -194,7 +210,8 @@ export async function openListedCompany(): Promise<ListedCompany> {
   const unit = await seedUnits(db, organisationId);
   const job = await seedJobTitlesAndSkills(db, organisationId, [learner.id, ...people]);
   const { items, events } = await seedLibraryAndLog(db, organisationId);
-  const rows = { people, groups, courses, deleted, enrolled, paths, items, events };
+  const steps = await seedLearningLog(db, organisationId, courses[KEPT], people);
+  const rows = { people, groups, courses, deleted, enrolled, paths, items, events, steps };
   const acceptedBy = people.filter((_, i) => i % 2 === 0);
   const policy = await seedCompanyPolicy(db, organisationId, { acceptedBy });
   const question = crypto.randomUUID();

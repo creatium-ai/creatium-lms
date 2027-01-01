@@ -108,6 +108,7 @@ async function placeInCompany(db: TestDb, { organisationId, person, admin }: Aro
 async function giveCourses(db: TestDb, { organisationId, person }: Around, groupId: string) {
   const place = { organisationId, userId: person.id };
   const courseId = await seedCourse(db, organisationId, { title: `Bread <b>${counter}</b>` });
+  await db.insert(schema.learningEvents).values({ ...place, courseId, kind: 'started' });
   const rule = await seedRule(db, organisationId, courseId, { kind: 'group', groupId });
   // Since when a rule is for somebody is only kept for a rule with a due date.
   await db

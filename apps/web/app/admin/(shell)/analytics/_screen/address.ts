@@ -11,6 +11,7 @@ import {
 export const ANALYTICS_PATH = '/admin/analytics';
 export const TEAMS_PATH = `${ANALYTICS_PATH}/teams`;
 export const EXPORT_PATH = `${ANALYTICS_PATH}/export`;
+export const LOG_PATH = `${ANALYTICS_PATH}/log`;
 const PEOPLE_FILE_PATH = `${ANALYTICS_PATH}/learners/export`;
 /** How many teams and courses the overview shows, and how many a page of the whole list. */
 export const PREVIEW_SIZE = 5;

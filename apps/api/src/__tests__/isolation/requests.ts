@@ -826,6 +826,11 @@ const requests: Record<string, With | With[]> = {
     at(() => '/audit-events/export'),
     at((a) => `/audit-events/export?subjectType=person&subjectId=${a.lead}`),
   ],
+  'GET /learning-events': [
+    at(() => '/learning-events'),
+    at((a) => `/learning-events?personId=${a.lead}`),
+    at((a) => `/learning-events?courseId=${a.course}`),
+  ],
   'GET /progress/courses': [
     at(() => '/progress/courses'),
     at((a) => `/progress/courses?unit=${a.unit}`),

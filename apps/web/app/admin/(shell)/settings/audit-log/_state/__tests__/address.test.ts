@@ -21,6 +21,7 @@ const TO = '2026-12-02T00:00:00.000Z';
 const state = (changes: Partial<AuditState> = {}): AuditState => ({ ...NO_FILTERS, ...changes });
 const FULL = state({
   group: 'roles',
+  action: 'role.given',
   who: ID,
   about: ID,
   from: FROM,
@@ -47,6 +48,7 @@ describe('the address of the log', () => {
 
   it.each([
     { group: 'nothing' },
+    { action: 'role.given' },
     { who: 'maria' },
     { course: 'invalid' },
     { about: 'directory' },
@@ -60,9 +62,10 @@ describe('the address of the log', () => {
   });
 
   it('starts at the first page after a filter, and knows when one is set', () => {
-    expect(withFilters(FULL, { group: null })).toEqual({
+    expect(withFilters(FULL, { group: null, action: null })).toEqual({
       ...FULL,
       group: null,
+      action: null,
       after: null,
       page: null,
     });
@@ -105,7 +108,7 @@ describe('what the API is asked', () => {
       actorId: [ID],
       subjectType: ['person'],
       subjectId: [ID],
-      action: [...ACTION_GROUPS.roles],
+      action: ['role.given'],
       from: [FROM],
       to: [TO],
       cursor: ['c1'],
@@ -114,6 +117,20 @@ describe('what the API is asked', () => {
     });
     const flat = Object.entries(query).map(([key, all]) => [key, key === 'action' ? all : all[0]]);
     expect(AuditEventsQuery.safeParse(Object.fromEntries(flat)).success).toBe(true);
+  });
+
+  it('asks for one action alone, in the list and in the file', () => {
+    const params = { group: 'enrolment', action: 'enrolment.removed' };
+    const one = parseAuditState(params);
+    expect(asked(one).action).toEqual(['enrolment.removed']);
+    expect(exportHref(one)).toBe(`${AUDIT_PATH}/export?group=enrolment&action=enrolment.removed`);
+    const group = parseAuditState({ ...params, action: undefined });
+    expect(asked(group).action).toEqual([...ACTION_GROUPS.enrolment]);
+  });
+
+  it('drops an action that is not one of the group beside it', () => {
+    const state = parseAuditState({ group: 'courses', action: 'enrolment.removed' });
+    expect(state).toMatchObject({ group: 'courses', action: null });
   });
 
   it('asks for the directory sync by what it is, not by one connection', () => {

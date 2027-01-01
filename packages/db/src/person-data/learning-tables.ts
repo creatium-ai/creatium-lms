@@ -146,6 +146,20 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     clean: cleanState,
   },
   {
+    table: schema.learningEvents,
+    time: schema.learningEvents.happenedAt,
+    file: 'learning',
+    as: 'learning_log',
+    why: 'when they started, came back to and completed their courses and lessons',
+    gives: columns('kind happened_at'),
+    leaves: [...PLACE, ...columns('id course_id item_id')],
+    reads: {
+      course: courseTitle(sql`course_id`),
+      lesson: itemTitle(sql`item_id`),
+    },
+    whose: own,
+  },
+  {
     table: schema.launchResults,
     time: schema.launchResults.recordedAt,
     file: 'learning',

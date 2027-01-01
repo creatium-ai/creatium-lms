@@ -15,6 +15,10 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
     ),
   },
   {
+    table: schema.learningEvents,
+    moves: columns('id organisation_id user_id course_id item_id kind happened_at'),
+  },
+  {
     table: schema.courseCertificates,
     moves: columns(
       `id organisation_id enrolment_id completed_at completed_on expires_on company course recipient

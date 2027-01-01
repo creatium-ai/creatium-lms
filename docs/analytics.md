@@ -83,6 +83,21 @@ page says it, and "No" for everyone else. **Finished** is then the day that was 
 Both stay so when the person later does every lesson themselves, until the mark is undone. Who marked
 it and why is on the page and in the audit log, not in the file.
 
+## The learning log
+
+**Learning log**, at the top of the page, lists what people did, newest first: who started a course or
+a lesson, came back to it on a later day, completed a lesson, or completed a course. Filter it by
+person, by course, by step and by day. The filters are in the address.
+
+- It starts with the update that brought it. What people did before is not in it.
+- Coming back is kept once a day (UTC) for each lesson, so a long lesson does not fill the log.
+- It has who, where, what and when. Answers, notes, messages and scores are never in it.
+- A course marked as completed by hand is in the [audit log](audit-log.md), not here.
+- Nobody sees more here than on the rest of this page: a manager of some teams finds only the people
+  in those teams now. A deleted course is left out until it is brought back.
+- Nothing is deleted by itself.
+- A search that takes longer than 3 seconds stops, and the page asks to narrow it.
+
 ## Export
 
 **Export** opens a menu with two kinds of CSV file.
@@ -112,6 +127,7 @@ Overdue. Each export is in the audit log, with the filter, the team and how many
 | -------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | `GET /progress/summary?days=30&unit=<id>`                | The figures, each day, and the period before                                  |
 | `GET /progress/units?parentId=<id>&q=`                   | Teams, with enrollments and how many are completed                            |
+| `GET /learning-events?personId=<id>&courseId=<id>`       | The learning log, by page. Also `kind`, `from`, `to`, `limit` and `cursor`    |
 | `GET /progress/courses?unit=<id>`                        | Courses, with learners and how many have completed                            |
 | `GET /progress/courses/<id>/learners?status=late`        | Filter learners by `all`, `finished`, `late`, `not_finished` or `not_started` |
 | `GET /progress/courses/<id>/learners/export?status=late` | The same people as a CSV file                                                 |

@@ -276,7 +276,11 @@ describe('a lesson in the preview', () => {
 
     await learner.call('post', `/me/courses/${courseId}/items/${items[0]}/launch`);
 
-    expect(changedIn(before, await everyRow(w))).toEqual(['attempts', 'learner_activity']);
+    expect(changedIn(before, await everyRow(w))).toEqual([
+      'attempts',
+      'learner_activity',
+      'learning_events',
+    ]);
   });
 
   it('brings the words of a page', async () => {

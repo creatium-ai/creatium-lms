@@ -93,6 +93,7 @@ export const LISTS: readonly List[] = [
     key: 'skillId',
     cursor: 'targetCursor',
   },
+  { route: '/learning-events', who: 'admin', filters: ['kind=started'] },
   { route: '/learning-paths', who: 'admin', filters: ['search=emile'] },
   { route: '/learning-paths/:pathId/assignments', who: 'admin', of: path },
   {

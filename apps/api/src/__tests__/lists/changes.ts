@@ -130,6 +130,7 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
   },
   // Nothing in the log is ever changed or removed.
   '/audit-events': addTimed('audit_events'),
+  '/learning-events': addTimed('learning_events', 'happened_at'),
   '/courses': {
     ...COURSES,
     remove: (id) => sql`update courses set deleted_at = now(), published = false where id = ${id}`,
