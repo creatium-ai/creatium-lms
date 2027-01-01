@@ -7,7 +7,10 @@ import { enrolments, orgUnitMembers } from '../../schema.js';
 import { sendMessage } from '../send.js';
 import { type Me } from '../names.js';
 
-export const RUNS = ['it_admin', 'admin', 'author'];
+export const RUNS = {
+  change: ['it_admin', 'admin', 'author'],
+  progress: ['it_admin', 'admin', 'manager'],
+};
 
 /** A company that has messages on, and short ways to put people in it. */
 export async function company(db: TestDb) {
@@ -28,8 +31,10 @@ export async function company(db: TestDb) {
     return courseId;
   };
   /** They may change courses, and the log says they changed this one. */
-  const runs = async ({ id }: Me, courseId: string) => {
-    await giveRoleRow(db, organisationId, id, 'author');
+  const runs = async ({ id }: Me, courseId: string, ...more: string[]) => {
+    for (const role of ['author', ...more]) {
+      await giveRoleRow(db, organisationId, id, role);
+    }
     await changed({ organisationId, id }, courseId);
   };
   const changed = (me: Me, courseId: string) =>
