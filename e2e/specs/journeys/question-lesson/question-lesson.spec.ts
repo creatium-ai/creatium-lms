@@ -66,6 +66,7 @@ for (const theme of ['atlas', 'paper', 'studio'] as const) {
     await learner.button('Try again').click();
     await main.getByRole('radio', { name: 'Ask what they compare it with' }).click();
     await learner.button('Answer').click();
+    await expect(learner.button('Next question')).toBeVisible();
     // A page that is opened again goes on with the question that is next.
     await learner.open(LESSON);
     await expect(main.getByText('Question 2 of 3')).toBeVisible();

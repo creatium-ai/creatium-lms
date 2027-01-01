@@ -10,6 +10,7 @@ export const readQuestions = (attemptId: string): Promise<ClientResult<MyQuestio
 export const beginQuestions = (attemptId: string): Promise<ClientResult<MyQuestions>> =>
   callLearnerApi({ method: 'POST', path: pathOf(attemptId), shape: MyQuestions });
 
+/** It still arrives when the page is being left right after the press. */
 export const sendAnswer = (
   attemptId: string,
   tryId: string,
@@ -20,4 +21,5 @@ export const sendAnswer = (
     path: `${pathOf(attemptId)}/${tryId}/answers`,
     body,
     shape: AnswerQuestionResponse,
+    keepalive: true,
   });

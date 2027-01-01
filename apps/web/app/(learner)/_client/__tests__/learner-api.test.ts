@@ -21,6 +21,7 @@ import {
   sendProgress,
   startSignIn,
 } from '../learner-api';
+import { sendAnswer } from '../questions';
 
 type Init = RequestInit & { headers?: Record<string, string> };
 const json = (status: number, body: unknown) => Response.json(body, { status });
@@ -94,6 +95,15 @@ describe('what the browser sends to its own web server', () => {
       watchedSeconds: 10,
     });
     expect(sent(fetcher)[1].keepalive).toBe(true);
+  });
+
+  it('lets the answer to a question outlive the page', async () => {
+    const fetcher = answerWith(json(500, {}));
+    const body = { place: 1, answer: { text: 'cold call' } };
+    await sendAnswer(ATTEMPT_ID, LAUNCH_ID, body);
+    const [url, init] = sent(fetcher);
+    expect(url).toBe(`/learner-api/me/attempts/${ATTEMPT_ID}/question-tries/${LAUNCH_ID}/answers`);
+    expect([init.body, init.keepalive]).toEqual([JSON.stringify(body), true]);
   });
 
   it('confirms a course is finished', async () => {
