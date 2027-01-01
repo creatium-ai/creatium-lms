@@ -5,9 +5,9 @@ import {
   type HandInFile,
   type MyHandIns,
 } from '@open-lms/contracts';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { dropHandInFile, keepHandInFile } from '../_client/hand-in-files';
-import type { ClientResult } from '../_client/learner-api';
+import { isTransient, type ClientResult } from '../_client/learner-api';
 import { FILE_TROUBLE, type FileTrouble } from './copy';
 
 /** What a refusal means for a file. Any other one is about the lesson or the sign-in. */
@@ -30,6 +30,28 @@ function wrongWith(chosen: readonly File[], kept: number): FileTrouble | null {
   return chosen.some(({ size }) => size === 0) ? 'type' : null;
 }
 
+/** The same file when it is chosen again. */
+const fileKey = ({ name, size, lastModified }: File): string =>
+  JSON.stringify([name, size, lastModified]);
+
+/**
+ * Sends a file. Its id stays the same until the server has answered, so a file whose answer was lost
+ * is not kept twice. After an answer it is forgotten: the same file can then be added again.
+ */
+function useKeep(attemptId: string) {
+  const unanswered = useRef(new Map<string, string>());
+  return async (file: File): Promise<ClientResult<MyHandIns>> => {
+    const key = fileKey(file);
+    const id = unanswered.current.get(key) ?? crypto.randomUUID();
+    unanswered.current.set(key, id);
+    const answer = await keepHandInFile(attemptId, { id, file });
+    if (answer.ok || !isTransient(answer.failure)) {
+      unanswered.current.delete(key);
+    }
+    return answer;
+  };
+}
+
 interface Shown {
   kept: readonly HandInFile[];
   /** Shows an answer. False for one that may come through on another try. */
@@ -40,6 +62,7 @@ interface Shown {
 export function useWorkFiles(attemptId: string, { kept, show }: Shown) {
   const [trouble, setTrouble] = useState<FileTrouble | null>(null);
   const [isBusy, setBusy] = useState(false);
+  const keep = useKeep(attemptId);
   /** False once one was refused. */
   const settle = (answer: ClientResult<MyHandIns>): boolean => {
     const why = answer.ok ? undefined : WHY[answer.failure.code];
@@ -58,7 +81,7 @@ export function useWorkFiles(attemptId: string, { kept, show }: Shown) {
     }
     setBusy(true);
     for (const file of chosen) {
-      if (!settle(await keepHandInFile(attemptId, file))) {
+      if (!settle(await keep(file))) {
         break;
       }
     }

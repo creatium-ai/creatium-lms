@@ -14,13 +14,16 @@ const pathOf = (attemptId: string, fileId: string): string =>
 export const handInFileAddress = (attemptId: string, fileId: string): string =>
   forLms(`/learner-api${pathOf(attemptId, fileId)}`, pageLms());
 
-/** Keeps a file for the version that is handed in next. */
-export const keepHandInFile = (attemptId: string, file: File): Promise<ClientResult<MyHandIns>> => {
+/** Keeps a file for the version that is handed in next. Sent again with its id, it is kept once. */
+export const keepHandInFile = (
+  attemptId: string,
+  { id, file }: { id: string; file: File },
+): Promise<ClientResult<MyHandIns>> => {
   // The end of a name says what it is.
   const query = new URLSearchParams({ fileName: file.name.slice(-MAX_NAME) });
   return callLearnerApi({
     method: 'PUT',
-    path: `${pathOf(attemptId, crypto.randomUUID())}?${query.toString()}`,
+    path: `${pathOf(attemptId, id)}?${query.toString()}`,
     file,
     shape: MyHandIns,
     timeoutMs: UPLOAD_MS,

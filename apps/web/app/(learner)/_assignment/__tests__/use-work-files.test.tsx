@@ -27,7 +27,7 @@ const refused = (code: string, status: number) =>
   ({ ok: false, failure: { code, status, requestId: null } }) as const;
 
 const file = (name = 'Plan.pdf', size = 10) => {
-  const made = new File(['x'], name);
+  const made = new File(['x'], name, { lastModified: 1 });
   Object.defineProperty(made, 'size', { value: size });
   return made;
 };
@@ -48,7 +48,7 @@ describe('the files of the next version', () => {
   it('are kept one after the other, and shown as the server has them', async () => {
     const { result, show, add } = start();
     await add(file('One.pdf'), file('Two.pdf'));
-    expect(vi.mocked(keepHandInFile).mock.calls.map(([, { name }]) => name)).toEqual([
+    expect(vi.mocked(keepHandInFile).mock.calls.map(([, { file: sent }]) => sent.name)).toEqual([
       'One.pdf',
       'Two.pdf',
     ]);
@@ -56,6 +56,18 @@ describe('the files of the next version', () => {
     expect(result.current).toMatchObject({ isBusy: false, problem: null });
     await act(() => result.current.remove(KEPT));
     expect(dropHandInFile).toHaveBeenCalledWith(ATTEMPT_ID, KEPT.id);
+  });
+
+  it('keep their id until the server has answered', async () => {
+    vi.mocked(keepHandInFile).mockResolvedValueOnce(refused('offline', 0));
+    const { add } = start();
+    await add(file('One.pdf'));
+    // Chosen again, and then once more on purpose.
+    await add(file('One.pdf'));
+    await add(file('One.pdf'));
+    const [lost, again, another] = vi.mocked(keepHandInFile).mock.calls.map(([, { id }]) => id);
+    expect(again).toBe(lost);
+    expect(another).not.toBe(lost);
   });
 
   it.each([
