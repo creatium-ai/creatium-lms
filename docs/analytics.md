@@ -94,6 +94,7 @@ person, by course, by step and by day. The filters are in the address.
 
 - It starts with the update that brought it. What people did before is not in it.
 - Coming back is kept once a day (UTC) for each lesson, so a long lesson does not fill the log.
+- A grade that an outside tool sends is not coming back: it can be a teacher's, days later.
 - It has who, where, what and when. Answers, notes, messages and scores are never in it.
 - A course counts as completed once. Who takes it again to renew a certificate has the lessons of that
   round in the log, and no second completion of the course.

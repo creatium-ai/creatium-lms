@@ -2,6 +2,8 @@ import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedInModules, type InModules } from '../../__tests__/course-item-seeds.js';
 import { seedCourse, seedEnrolment } from '../../__tests__/course-seeds.js';
+import { scoreFor, seedToolLessons, startedLesson } from '../../__tests__/lti-lesson-seeds.js';
+import { seedLtiLearner, startedLaunch } from '../../__tests__/lti-seeds.js';
 import {
   openTestDb,
   seedOrganisation,
@@ -12,12 +14,13 @@ import {
 import { launchItem } from '../../courses/items/launch.js';
 import { launchCourse } from '../../courses/launch.js';
 import { confirmCompletion } from '../../courses/progress.js';
+import { recordLtiScore } from '../../lti/index.js';
 import * as schema from '../../schema.js';
 import { type LearningEventKind } from '../../schema/learning-events.js';
 import { wholeOrganisation } from '../../unit-scope.js';
 import { listLearningEvents, type LearningLogFilter } from '../index.js';
 
-const { attempts, courses, learningEvents, orgUnitMembers, users } = schema;
+const { attempts, courses, learnerActivity, learningEvents, orgUnitMembers, users } = schema;
 
 let t: OpenTestDb;
 let org: string;
@@ -94,6 +97,42 @@ describe('what is kept', () => {
     await open(who, lesson);
     expect(await kindsOf({ userId: who.userId })).toEqual(['continued', 'started']);
   });
+
+  it.each(['a lesson', 'a whole course'])(
+    'does not take a grade of an outside tool for %s as coming back',
+    async (what) => {
+      const started = async () => {
+        if (what === 'a lesson') {
+          const who = await seedToolLessons(t.db, org);
+          const score = scoreFor(await startedLesson(t.db, who, who.items[0]));
+          return { who, enrolmentId: who.id, score };
+        }
+        const who = await seedLtiLearner(t.db, org);
+        const score = scoreFor(await startedLaunch(t.db, who));
+        return { who, enrolmentId: who.enrolmentId, score };
+      };
+      const { who, enrolmentId, score } = await started();
+      await wasLastHere(enrolmentId, '2 days');
+      const mine = eq(learnerActivity.userId, who.userId);
+      await t.db
+        .update(learnerActivity)
+        .set({ lastActiveAt: sql`now() - interval '2 days'` })
+        .where(mine);
+      const lastHere = async () => [
+        await t.db
+          .select({ at: attempts.lastActivityAt })
+          .from(attempts)
+          .where(eq(attempts.enrolmentId, enrolmentId)),
+        await t.db.select({ at: learnerActivity.lastActiveAt }).from(learnerActivity).where(mine),
+      ];
+      const before = await lastHere();
+      const scope = { toolId: who.toolId, organisationId: org };
+      const grade = { ...score, completed: false };
+      expect(await recordLtiScore(t.db, scope, grade)).toBe('recorded');
+      expect(await kindsOf({ userId: who.userId })).not.toContain('continued');
+      expect(await lastHere()).toEqual(before);
+    },
+  );
 
   it('is one completion, also when the lesson is done again', async () => {
     const who = await seedInModules(t.db, org, [{}]);
