@@ -91,11 +91,11 @@ it('lets only an author write them, on the version that they saw', async () => {
   expect(stale.body.error.code).toBe('modules_changed');
 });
 
-it('keeps them in the file of a course, which says that it needs version 10', async () => {
+it('keeps them in the file of a course, which says that it needs version 16', async () => {
   const zip = await w.download(author, courseId);
   const file = jsonIn(await filesIn(zip));
   expect(file).toMatchObject({
-    version: 10,
+    version: 16,
     modules: [{ textBelow: BELOW, lessons: [{}, { textAbove: ABOVE }] }],
   });
   const checked = await author.upload('/courses/import/check', zip, 'application/zip', 'post');

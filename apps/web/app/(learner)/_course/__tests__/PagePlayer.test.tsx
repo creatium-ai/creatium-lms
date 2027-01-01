@@ -114,7 +114,9 @@ describe('the lesson in short', () => {
     await press('Show the explanation');
     expect(screen.getByText('One point.')).toBeTruthy();
     expect(explainPage).toHaveBeenCalledOnce();
-    expect(vi.mocked(explainPage).mock.calls[0][0]).toMatch(new RegExp(`/items/${ITEMS.pricing}$`));
+    expect(vi.mocked(explainPage).mock.calls[0]?.[0]).toMatch(
+      new RegExp(`/items/${ITEMS.pricing}$`),
+    );
   });
 
   it('is not asked for again when the lesson is opened again, unless it was changed', async () => {

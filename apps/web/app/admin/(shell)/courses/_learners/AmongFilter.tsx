@@ -19,7 +19,8 @@ function useRenames(chosen: ChosenAmong | null): number {
 }
 
 export interface AmongFilterProps {
-  courseId: string;
+  /** Lists the groups of this course too. Left out where people of any course are shown. */
+  courseId?: string;
   chosen: ChosenAmong | null;
   /** False for who may see teams alone, such as a manager of some teams. */
   groups: boolean;

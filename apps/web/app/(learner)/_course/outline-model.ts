@@ -37,6 +37,9 @@ const hasTexts = ({ modules }: MyOutline): boolean =>
 export const opensAs = (outline: MyOutline): MyItem | undefined =>
   isSingle(outline) && !hasTexts(outline) ? itemsOf(outline)[0] : undefined;
 
+/** Its only lesson reads as the course itself. */
+export const isWhole = (outline: MyOutline): boolean => opensAs(outline) !== undefined;
+
 /** Someone marked the course as completed for the learner, whatever they opened. */
 export const isMarkedDone = (outline: MyOutline): boolean =>
   outline.state === 'completed' && outline.completedByHand === true;

@@ -18,7 +18,8 @@ import type { PlayerProps } from './players';
 import { useArrival } from './use-arrival';
 import { Stage } from './Video.styles';
 
-const wordsOf = ({ page, canExplain = false }: LaunchResponse) => page && { page, canExplain };
+const wordsOf = ({ page, canExplain }: LaunchResponse) =>
+  page && { page, canExplain: canExplain === true };
 
 interface WrittenProps extends Pick<PlayerProps, 'live'>, Pick<PageBodyProps, 'doc' | 'packaged'> {
   children?: ReactNode;

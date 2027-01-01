@@ -24,6 +24,22 @@ const written = ({ organisationId, courseId }: LaunchRequest) =>
     not(isEmptyPage),
   );
 
+/** When it was last written on, without reading its words. Null and undefined as below. */
+export async function findMyWikiDate(
+  db: Database,
+  request: LaunchRequest,
+): Promise<Pick<MyWikiRow, 'editedAt'> | null | undefined> {
+  if (!(await isOpenTo(db, request))) {
+    return undefined;
+  }
+  const [row] = await db
+    .select({ editedAt: lessonPages.updatedAt })
+    .from(courseWikis)
+    .innerJoin(lessonPages, eq(lessonPages.id, courseWikis.pageId))
+    .where(written(request));
+  return row ? { editedAt: row.editedAt.toISOString() } : null;
+}
+
 /** As it is now. Null when nothing is written, undefined for a course the person cannot open. */
 export async function findMyWiki(
   db: Database,
