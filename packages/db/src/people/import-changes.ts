@@ -65,9 +65,12 @@ const hasSameName = (before: PersonHere, now: PersonHere): boolean =>
 const mayMove = (before: PersonHere, now: PersonHere): boolean =>
   now.unitIds.length <= 1 && now.syncedUnitIds.length === 0 && same(now.unitIds, before.unitIds);
 
-const hasSameWork = ({ manager, startDate }: ImportedWork, before: PersonHere, now: PersonHere) =>
-  (manager === undefined || before.work?.manager?.id === now.work?.manager?.id) &&
-  (startDate === undefined || (before.work?.startDate ?? null) === (now.work?.startDate ?? null));
+const managerOf = ({ work }: PersonHere): string | undefined => work?.manager?.id;
+const startOf = ({ work }: PersonHere): string | null => work?.startDate ?? null;
+
+const hasSameWork = (given: ImportedWork | undefined, before: PersonHere, now: PersonHere) =>
+  (given?.manager === undefined || managerOf(before) === managerOf(now)) &&
+  (given?.startDate === undefined || startOf(before) === startOf(now));
 
 /** Whether what the change was worked out from still holds. */
 function isAsBefore({ before, ...change }: ImportedChange, now: PersonHere | undefined): boolean {
@@ -78,7 +81,7 @@ function isAsBefore({ before, ...change }: ImportedChange, now: PersonHere | und
     (change.displayName === undefined || hasSameName(before, now)) &&
     (change.role === undefined || same(now.roles, before.roles)) &&
     (change.unitId === undefined || mayMove(before, now)) &&
-    (change.work === undefined || hasSameWork(change.work, before, now))
+    hasSameWork(change.work, before, now)
   );
 }
 
