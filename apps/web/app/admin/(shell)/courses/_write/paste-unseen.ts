@@ -21,50 +21,59 @@ interface Unseen {
 }
 
 const SEEN: Unseen = { isTiny: false, isHidden: false };
+/** What a part says of itself. Anything else goes by the part around it. */
+const SHOWN: Readonly<Record<string, boolean>> = {
+  ...{ visible: true, initial: true },
+  ...{ hidden: false, collapse: false },
+};
 const isUnsaid = (look: string): boolean => look === '' || look === 'inherit';
 /** A size that goes by the one around it. */
 const BY_AROUND = /(?:[^r]em|%)$/;
 
-function unseenAt({ style }: HTMLElement, around: Unseen): Unseen {
-  const { fontSize, visibility } = style;
-  const isSame = isUnsaid(fontSize) || BY_AROUND.test(fontSize);
+function unseenAt(part: HTMLElement, around: Unseen): Unseen {
+  const { fontSize, visibility } = part.style;
+  // An old mail says it on the part: `<font size="2">`.
+  const hasOwn = isUnsaid(fontSize) && part.matches('font[size]');
+  const isSame = !hasOwn && (isUnsaid(fontSize) || BY_AROUND.test(fontSize));
+  const isShown = SHOWN[visibility];
   return {
     isTiny: Number.parseFloat(fontSize) === 0 || (isSame && around.isTiny),
-    isHidden: isUnsaid(visibility) ? around.isHidden : visibility !== 'visible',
+    isHidden: isShown === undefined ? around.isHidden : !isShown,
   };
 }
 
-/** Empty cells keep the others in their columns, and a picture or a line has no letters. */
+/** Empty cells keep the others in their columns. A picture, a line or a new line has no letters. */
 const CELLS = 'td, th';
-const NO_LETTERS = 'img, hr';
+const NO_LETTERS = 'img, hr, br';
 const staysEmpty = (part: HTMLElement, { isHidden }: Unseen): boolean =>
   part.matches(CELLS) || (!isHidden && part.matches(NO_LETTERS));
+
+/** How each part of a page is seen, from the outside in. */
+function looksOf(body: HTMLElement): Map<Node, Unseen> {
+  const looks = new Map<Node, Unseen>([[body, unseenAt(body, SEEN)]]);
+  const walker = body.ownerDocument.createTreeWalker(body);
+  while (walker.nextNode()) {
+    const { currentNode: node } = walker;
+    const around = (node.parentNode && looks.get(node.parentNode)) ?? SEEN;
+    looks.set(node, node instanceof HTMLElement ? unseenAt(node, around) : around);
+  }
+  return looks;
+}
 
 /**
  * A mail can hold words for a filter, or for the list of mails, that are not in the mail. It also
  * sets a size of nothing around its columns, and gives the words inside a size of their own.
  */
 function dropUnseenWords(body: HTMLElement): void {
-  const looks = new Map<Node | null, Unseen>([[body, unseenAt(body, SEEN)]]);
-  const unseen: HTMLElement[] = [];
-  const walker = body.ownerDocument.createTreeWalker(body);
-  const words: Node[] = [];
-  while (walker.nextNode()) {
-    const node = walker.currentNode;
-    const around = looks.get(node.parentNode) ?? SEEN;
-    const look = node instanceof HTMLElement ? unseenAt(node, around) : around;
-    looks.set(node, look);
-    if (look.isTiny || look.isHidden) {
-      (node instanceof HTMLElement ? unseen : words).push(node as HTMLElement);
-    }
-  }
-  words
-    .filter((node) => node.nodeType === Node.TEXT_NODE)
-    .forEach((node) => node.parentNode?.removeChild(node));
+  const unseen = [...looksOf(body)].filter(([, look]) => look.isTiny || look.isHidden);
   // From the inside out: a part is empty once all that was in it is gone.
-  for (const part of unseen.reverse()) {
-    if (part.childNodes.length === 0 && !staysEmpty(part, looks.get(part) ?? SEEN)) {
-      part.remove();
+  for (const [node, look] of unseen.reverse()) {
+    if (node instanceof Text) {
+      node.remove();
+    } else if (node instanceof HTMLElement && node !== body) {
+      if (node.childNodes.length === 0 && !staysEmpty(node, look)) {
+        node.remove();
+      }
     }
   }
 }
