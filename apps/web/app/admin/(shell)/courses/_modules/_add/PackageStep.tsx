@@ -60,7 +60,7 @@ export function PackageStep(props: PackageStepProps): JSX.Element {
     return (
       <PackagePicker
         {...{ target, load, onAttached }}
-        onReview={(modules) => void onReview(modules)}
+        onReview={(review) => void onReview(review)}
         onSending={setBusy}
       />
     );
