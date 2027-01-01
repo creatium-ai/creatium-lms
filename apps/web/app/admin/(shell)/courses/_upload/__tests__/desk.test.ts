@@ -97,7 +97,13 @@ describe('choosing a file', () => {
     vi.mocked(tools.start).mockResolvedValueOnce(no('conflict'));
     const chosen = file();
     await desk.choose(chosen);
-    expect(desk.state().problem).toMatch(/wait a few minutes and choose the file again/i);
+    expect(desk.state().problem).toMatch(
+      /started with other content.*use another course or lesson/i,
+    );
+    expect(desk.state().problem).toMatch(/split into modules.*add the video as a lesson/i);
+    expect(desk.state().problem).toMatch(
+      /otherwise, wait a few minutes and choose the file again/i,
+    );
     expect(desk.state().problem).not.toMatch(/cancel/i);
     expect(desk.state().open).toEqual([]);
     expect(tools.start).toHaveBeenCalledTimes(1);

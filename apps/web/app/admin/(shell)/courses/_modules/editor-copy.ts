@@ -115,6 +115,8 @@ export const LIMIT_COPY = {
 
 /** Why an uploaded video did not get to its module or lesson, where a course has other reasons. */
 export const VIDEO_WORDS: Readonly<Record<string, string>> = {
+  startConflict:
+    'If learners started this lesson with other content, create a new lesson. Otherwise, wait a few minutes and choose the file again.',
   module_full: `${LIMIT_COPY.module} Make room there first, or upload the video to another module instead.`,
   course_full: LIMIT_COPY.course,
   not_found:
