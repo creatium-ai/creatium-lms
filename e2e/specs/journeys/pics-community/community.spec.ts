@@ -25,7 +25,7 @@ async function report(page: Page): Promise<void> {
   await expect(page.getByText('Reported. An admin will look at it.')).toBeVisible();
 }
 
-for (const theme of ['atlas', 'paper'] as const) {
+for (const theme of ['studio'] as const) {
   test(`pictures of Community in ${theme}`, async ({ page, request, signInAs }) => {
     test.slow();
     await pickTheme(request, await signInAs('it-admin'), theme);
