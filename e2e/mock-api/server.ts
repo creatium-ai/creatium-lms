@@ -31,6 +31,7 @@ import { answerMySignIn } from './my-sign-in.ts';
 import { answerLearner } from './learner-routes.ts';
 import { answerPaths, isPathsPath } from './learning-paths.ts';
 import { answerCompanyPolicies, isCompanyPoliciesPath } from './company-policies.ts';
+import { answerNotes, isNotesPath } from './notes.ts';
 import { answerNotifications, isNotificationsPath } from './notifications.ts';
 import { answerOrgTree, isOrgTreePath } from './org-tree.ts';
 import { answerOverview } from './overview.ts';
@@ -144,6 +145,7 @@ const AREAS: readonly Area[] = [
   // Before the courses: the reports of the paths sit under theirs.
   { holds: isPathsPath, answer: answerPaths },
   { holds: isSurveyPath, answer: answerSurvey },
+  { holds: isNotesPath, answer: answerNotes },
   { holds: isCoursePreviewPath, answer: answerCoursePreview },
   { holds: isCatalogPath, answer: answerCatalog },
   { holds: isCoursesPath, answer: answerCourses },
