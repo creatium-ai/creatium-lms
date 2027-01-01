@@ -98,19 +98,22 @@ it('goes through a few learners at a time, and then starts again', async () => {
   expect(await look(second.upTo, 1)).toEqual({ finished: [], upTo: null });
 });
 
-it('does not finish who lost the course with the group', async () => {
+const PAST = new Date(Date.now() - 60_000);
+it.each([
+  ['lost the course with the group', { removedAt: PAST }, { removedAt: null }],
+  ['has no access any more', { endsAt: PAST }, { endsAt: null }],
+])('does not finish who %s, until it is back', async (_who, gone, back) => {
   const who = await oneLeft();
-  const setRemoved = (removedAt: Date | null) =>
-    t.db.update(enrolments).set({ removedAt }).where(eq(enrolments.id, who.id));
+  const change = (to: typeof gone | typeof back) =>
+    t.db.update(enrolments).set(to).where(eq(enrolments.id, who.id));
   const seen = await learnersToCount(t.db, null);
   await leave(who);
-  await setRemoved(new Date());
+  await change(gone);
   expect(await look()).toEqual({ finished: [], upTo: null });
-  // Also when they lost it just after they were looked up.
+  // Also when it went just after they were looked up.
   expect(await countLearnersAgain(t.db, seen.courses[0])).toBe(0);
   expect(await finishedAt(t.db, who.id)).toBeNull();
-  // With the course back they are counted as anyone.
-  await setRemoved(null);
+  await change(back);
   expect(await look()).toMatchObject({ finished: [1] });
 });
 

@@ -2,6 +2,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import { giveAfterSettling } from '../../enrolment-rules/after-course.js';
 import { type Database } from '../../sign-in.js';
+import { stillOpen } from '../access.js';
 import { rowsOf } from '../raw.js';
 import { OPEN_RENEWAL } from '../renewing.js';
 import { isForThem } from './for-people.js';
@@ -183,7 +184,11 @@ export const settleLearners = (
   courseId: string,
   enrolmentIds: readonly string[],
 ): Promise<number> =>
-  settle(tx, courseId, sql`e.removed_at is null and ${NOT_FINISHED} and ${among(enrolmentIds)}`);
+  settle(
+    tx,
+    courseId,
+    sql`e.removed_at is null and ${stillOpen()} and ${NOT_FINISHED} and ${among(enrolmentIds)}`,
+  );
 
 async function settle(tx: Transaction, courseId: string, people: SQL): Promise<number> {
   // Held before they are read: an item finished at this moment has then landed, or waits for this.

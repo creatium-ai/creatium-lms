@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { openOrganisation } from '../../company-access.js';
 import { type Database } from '../../sign-in.js';
+import { stillOpen } from '../access.js';
 import { countedOtherwise, NOT_FINISHED, settleLearners } from '../items/total.js';
 import { type CourseKey } from '../join-rules.js';
 import { holdForItems } from '../modules/publish.js';
@@ -22,7 +23,8 @@ export type CountedUpTo = Pick<Row, 'courseId' | 'enrolmentId'> | null;
 /**
  * The next learners who are still taking such a course. Nobody tells when a group or a field of a
  * person changes, as many things can do that, so they are looked through in turn. Not who lost the
- * course: leaving a group can take it away with its lessons, and that must not finish it.
+ * course, or whose access has ended: leaving a group can take the course away with its lessons, and
+ * that must not finish it.
  */
 export async function learnersToCount(
   db: Database,
@@ -43,7 +45,7 @@ export async function learnersToCount(
       where e.course_id in (
           select course_id from course_items where opens_for is not null
           union select course_id from course_modules where opens_for is not null)
-        and e.removed_at is null and ${NOT_FINISHED} and ${openOrganisation(sql`e.organisation_id`)} and ${from}
+        and e.removed_at is null and ${stillOpen()} and ${NOT_FINISHED} and ${openOrganisation(sql`e.organisation_id`)} and ${from}
       order by e.course_id, e.id limit ${limit}`,
   );
   const courses = new Map<string, LearnersToCount>();
