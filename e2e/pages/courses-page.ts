@@ -19,6 +19,7 @@ export type LessonKind =
   | 'Roleplay'
   | 'Assessment'
   | 'Simulation'
+  | 'Classroom session'
   | 'Outside tool'
   | 'From the library';
 

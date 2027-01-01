@@ -24,6 +24,7 @@ import {
   reportProgress,
   type Answer,
 } from './learning.ts';
+import { answerMySessions, markPresent } from './classroom-sessions.ts';
 import { answerLearnerFile, LESSON_FILES } from './lesson-files.ts';
 import { searchLessons } from './lesson-search.ts';
 import { answerMedia } from './media.ts';
@@ -207,6 +208,18 @@ const ROUTES: readonly Route[] = [
     path: new RegExp(`^/me/attempts/${ANY}/complete$`),
     name: 'complete',
     run: withId((c) => confirmCompletion(c.session, c.id)),
+  },
+  {
+    method: 'GET',
+    path: new RegExp(`^/me/attempts/${ANY}/sessions$`),
+    name: 'classroom',
+    run: withId((c) => answerMySessions(c.session, c.id)),
+  },
+  {
+    method: 'PUT',
+    path: new RegExp(`^/me/attempts/${ANY}/sessions$`),
+    name: 'classroom',
+    run: withId((c) => answerMySessions(c.session, c.id, { body: c.body })),
   },
   {
     method: 'POST',
@@ -399,6 +412,8 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
       .forEach(({ course }) => {
         course.optional = true;
       }),
+  // A trainer marks the learner at a classroom session.
+  'mark-present': (session, { itemId = '' }) => markPresent(session, itemId),
   // An author takes one item out of a course.
   'remove-item': (session, { courseId, itemId }) =>
     heldIn(session, courseId)

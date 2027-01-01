@@ -11,6 +11,7 @@ import {
   moduleCourses,
   pathModuleCourses,
   sampleCourses,
+  sessionCourses,
 } from './module-courses.ts';
 import { MOCK_API_PORT, type PersonKey } from './personas.ts';
 import { uploadedFile } from './uploaded-file.ts';
@@ -390,6 +391,7 @@ const STARTS: Partial<Record<PersonKey, () => MockEnrolment[]>> = {
   'video-learner': () => [enrolled(1, COURSES.stepladder), ...filmedCourses()],
   'package-learner': packages,
   'book-learner': bookCourses,
+  'session-learner': sessionCourses,
   'modules-learner': moduleCourses,
   'sample-learner': sampleCourses,
   'linked-learner': linkedCourses,
