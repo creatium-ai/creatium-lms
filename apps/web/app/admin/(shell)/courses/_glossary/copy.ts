@@ -2,7 +2,6 @@ import { MAX_GLOSSARY_TERMS } from '@open-lms/contracts';
 
 export const GLOSSARY_COPY = {
   title: 'Glossary',
-  add: 'Add',
   none: 'Explain the words people need in this course. They are marked where a page uses them.',
   unread: 'We could not load the glossary.',
   suggestions: 'People can suggest terms',

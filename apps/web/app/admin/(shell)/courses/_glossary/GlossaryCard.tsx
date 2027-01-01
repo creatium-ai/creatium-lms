@@ -80,12 +80,8 @@ export function GlossaryCard(props: CardProps): JSX.Element {
     <PanelCard role="group" aria-labelledby={title}>
       <Head>
         <CardTitle id={title}>{C.title}</CardTitle>
-        <EditButton
-          type="button"
-          aria-label={C.newTitle}
-          onClick={() => open({ kind: 'write', item: null })}
-        >
-          {C.add}
+        <EditButton type="button" onClick={() => open({ kind: 'write', item: null })}>
+          {C.newTitle}
         </EditButton>
       </Head>
       {terms.length === 0 ? <Note>{C.none}</Note> : null}
