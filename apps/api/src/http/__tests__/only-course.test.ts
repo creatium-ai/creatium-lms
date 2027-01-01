@@ -50,7 +50,6 @@ describe('somebody who came from another LMS', () => {
       'get /me',
       'get /me/brand',
       'get /me/brand/background',
-      'get /me/brand/fonts/:slot',
       'get /me/brand/icon',
       'get /me/brand/logo',
       'get /me/certificates/:certificateId/download',
@@ -61,8 +60,20 @@ describe('somebody who came from another LMS', () => {
       'post /me/attempts/:attemptId/playback',
       'post /me/attempts/:attemptId/progress',
       'post /me/company-policies/:id/accept',
-      'post /me/launches/:launchId/result',
     ]);
+  });
+
+  // These are there only on a server that keeps fonts, or takes the result of a practice.
+  it.each([
+    { method: 'get', path: '/me/brand/fonts/:slot' },
+    { method: 'post', path: '/me/launches/:launchId/result' },
+  ])('reaches $method $path where a server has it', (route) => {
+    expect(opens(visitor, { ...route, access: 'signed-in' } as RouteInfo)).toBe(true);
+  });
+
+  it.each(['/me/connectors', '/me/launches', '/me/brand/fonts'])('does not reach %s', (path) => {
+    const route = { method: 'get', path, access: 'signed-in' };
+    expect(opens(visitor, route as RouteInfo)).toBe(false);
   });
 
   it('is not anybody else: a person of this LMS is not kept to a course', () => {

@@ -76,7 +76,6 @@ describe('the way in', () => {
       '/me/courses',
       '/me/catalog',
       '/me/profile',
-      '/me/connectors',
       '/people',
       '/courses',
     ]) {
