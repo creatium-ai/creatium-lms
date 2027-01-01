@@ -2,7 +2,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { LtiTool, LtiToolChange } from '@open-lms/contracts';
 
-const FIELDS = ['allowedFields', 'redirectUris', 'custom'] as const;
+const FIELDS = ['allowedFields', 'redirectUris', 'custom', 'roster'] as const;
 
 // The order of a list says nothing.
 const inOneOrder = (value: unknown): unknown => (Array.isArray(value) ? [...value].sort() : value);

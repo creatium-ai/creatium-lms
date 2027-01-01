@@ -68,6 +68,15 @@ test.describe('the outside tools settings', () => {
       await expect(tool(page, NAME)).toContainText("Gets the learner's name");
     });
 
+    await test.step('let it read who is in a course', async () => {
+      const dialog = await choose(page, NAME, 'Edit');
+      await dialog.getByRole('checkbox', { name: 'Read who is in a course' }).check();
+      await dialog.getByRole('checkbox', { name: 'Email addresses too' }).check();
+      await expectNoA11yViolations(page);
+      await dialog.getByRole('button', { name: 'Save' }).click();
+      await expect(tool(page, NAME)).toContainText('Reads the names and email addresses');
+    });
+
     await test.step('remove', async () => {
       const dialog = await choose(page, NAME, 'Remove');
       await dialog.getByRole('button', { name: 'Remove tool' }).click();
