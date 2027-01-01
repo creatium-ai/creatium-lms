@@ -20,6 +20,8 @@ export interface SaverView {
   note: LearnerNote | null;
   /** What somebody else wrote over it: the person themselves, in another tab. */
   theirs: LearnerNote | null;
+  /** A request is on its way without these words. They go after its answer, if the page is there. */
+  behind: boolean;
 }
 
 export interface SaverCalls {
@@ -33,6 +35,8 @@ const NO_PLACE = {
   ok: false as const,
   failure: { code: 'not_found', status: 404, requestId: null },
 };
+/** Nothing can be saved while a company moves in here. It passes by itself. */
+const MOVING = 'move_finishing';
 const AFTER_TYPING_MS = 900;
 const AGAIN_MS = [2000, 5000, 10_000, 30_000];
 /** Only the person can go on from these: nothing is sent until they chose. */
@@ -46,11 +50,12 @@ export class NoteSaver {
   private now: SaverView;
   private id = newId();
   private timer: ReturnType<typeof setTimeout> | null = null;
-  private busy = false;
+  /** The words of the request that is on its way. */
+  private sent: Draft | null = null;
   private left = false;
   private tries = 0;
-  /** Sent without an answer: it can have arrived. */
-  private unanswered: Draft | null = null;
+  /** Sent without an answer: each can have arrived. */
+  private unanswered: Draft[] = [];
   private readonly listeners = new Set<() => void>();
 
   constructor(
@@ -60,7 +65,13 @@ export class NoteSaver {
     private readonly calls: SaverCalls,
     private readonly onKept: (note: LearnerNote) => void,
   ) {
-    this.now = { draft: note ? wordsOf(note) : EMPTY, status: 'idle', note, theirs: null };
+    this.now = {
+      draft: note ? wordsOf(note) : EMPTY,
+      status: 'idle',
+      note,
+      theirs: null,
+      behind: false,
+    };
   }
 
   readonly view = (): SaverView => this.now;
@@ -125,8 +136,14 @@ export class NoteSaver {
   }
 
   private set(change: Partial<SaverView>): void {
-    this.now = { ...this.now, ...change };
+    const now = { ...this.now, ...change };
+    this.now = { ...now, behind: this.isBehind(now.draft) };
     this.listeners.forEach((listener) => listener());
+  }
+
+  /** An empty field is never sent, so nothing of it is lost. */
+  private isBehind(draft: Draft): boolean {
+    return this.sent !== null && draft.text.trim() !== '' && !isSame(this.sent, draft);
   }
 
   private stopTimer(): void {
@@ -170,23 +187,25 @@ export class NoteSaver {
 
   private async save(): Promise<void> {
     this.stopTimer();
-    if (this.busy) {
+    if (this.sent !== null) {
       return;
     }
-    this.busy = true;
     const { draft } = this.now;
+    this.sent = draft;
     const result = await this.send(draft);
     if (result.ok) {
+      this.sent = null;
       this.kept(result.data);
-    } else {
-      await this.missed(result.failure, draft);
+      return;
     }
-    this.busy = false;
+    await this.missed(result.failure, draft);
+    this.sent = null;
+    this.set({});
   }
 
   private kept(note: LearnerNote): void {
     this.tries = 0;
-    this.unanswered = null;
+    this.unanswered = [];
     this.set({ note });
     this.onKept(note);
     // More was typed in the meantime, or an older try of the same note had arrived.
@@ -194,13 +213,16 @@ export class NoteSaver {
   }
 
   private async missed(failure: ClientFailure, sent: Draft): Promise<void> {
-    if (isTransient(failure)) {
-      this.unanswered = sent;
+    if (isTransient(failure) || failure.code === MOVING) {
+      this.unanswered.push(sent);
       this.tryLater();
       return;
     }
     const { note } = this.now;
     if (note !== null && failure.status === 409) {
+      // Nothing of it arrived, so leaving the page now would lose it.
+      this.sent = EMPTY;
+      this.set({});
       await this.compare(note.id);
       return;
     }
@@ -227,7 +249,7 @@ export class NoteSaver {
       return;
     }
     const theirs = found.data;
-    if (this.unanswered !== null && isSame(theirs, this.unanswered)) {
+    if (this.unanswered.some((sent) => isSame(theirs, sent))) {
       // It was this tab: the answer got lost on the way.
       this.kept(theirs);
       return;

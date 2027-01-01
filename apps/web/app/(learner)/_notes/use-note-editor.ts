@@ -46,8 +46,9 @@ function useSaver({ place, note, onKept }: EditorProps): [SaverView, NoteSaver] 
       saver.leave();
     };
   }, [saver]);
-  // What is only waiting for its turn is sent while the page closes.
-  useCloseWarning(!SETTLED.has(view.status) && view.status !== 'saving');
+  // What only waits for its time is sent while the page closes, but not words behind a request.
+  const isLost = !SETTLED.has(view.status) && view.status !== 'saving';
+  useCloseWarning(view.behind || isLost);
   return [view, saver];
 }
 

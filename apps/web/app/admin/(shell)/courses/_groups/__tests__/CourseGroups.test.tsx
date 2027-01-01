@@ -179,3 +179,22 @@ it('puts two groups or more in a set', async () => {
     }),
   );
 });
+
+it('gives another name to a set that has one group left', async () => {
+  vi.mocked(saveGroupSetAction).mockResolvedValue(done);
+  await open({
+    groups: [MORNING, EVENING],
+    sets: [{ id: 's1', name: 'Days', people: 1, groupIds: ['g1'] }],
+  });
+  await press(/Days/);
+  const name = await screen.findByLabelText('Name');
+  await userEvent.clear(name);
+  await userEvent.type(name, 'Mornings');
+  await press('Save');
+  await waitFor(() =>
+    expect(saveGroupSetAction).toHaveBeenCalledWith(COURSE, 's1', {
+      name: 'Mornings',
+      was: { name: 'Days', groupIds: ['g1'] },
+    }),
+  );
+});
