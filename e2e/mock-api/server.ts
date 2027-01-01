@@ -30,6 +30,7 @@ import { answerMyLms, enterOpenLms, isMyLmsPath, personIn } from './my-lms.ts';
 import { answerMySignIn } from './my-sign-in.ts';
 import { answerLearner } from './learner-routes.ts';
 import { answerPaths, isPathsPath } from './learning-paths.ts';
+import { answerCompanyPolicies, isCompanyPoliciesPath } from './company-policies.ts';
 import { answerNotifications, isNotificationsPath } from './notifications.ts';
 import { answerOrgTree, isOrgTreePath } from './org-tree.ts';
 import { answerOverview } from './overview.ts';
@@ -137,6 +138,7 @@ const AREAS: readonly Area[] = [
   { holds: isPackagesPath, answer: answerPackages },
   { holds: isLessonFilesPath, answer: answerLessonFiles },
   { holds: isAuditPath, answer: answerAudit },
+  { holds: isCompanyPoliciesPath, answer: answerCompanyPolicies },
   { holds: isNotificationsPath, answer: answerNotifications },
   { holds: isCourseFilePath, answer: answerCourseFile },
   // Before the courses: the reports of the paths sit under theirs.

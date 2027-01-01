@@ -8,6 +8,7 @@ export const REMOVED_TITLE = 'Removed lessons';
 
 export const REMOVED_COPY = {
   title: REMOVED_TITLE,
+  unavailable: 'Removed lessons could not be read. Reload the course to try again.',
   lead: `A lesson you remove is kept for ${REMOVED_ITEM_DAYS} days. Restored, it goes to the end of the last module.`,
   restore: 'Restore',
   restorePublished: 'Restore to published course',
