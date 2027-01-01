@@ -264,8 +264,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     .insert(schema.roleSkillTargets)
     .values({ organisationId: org, jobRoleId: job.id, skillId: skill.id, targetLevel: 3 });
   await seedOwnField(db, org, lead);
-  const picture = Buffer.from('x');
-  await seedBadge(db, org, { heldBy: [lead], courseId: course.id, picture });
+  await seedBadge(db, org, { heldBy: [lead], courseId: course.id, picture: Buffer.from('x') });
   await seedCompanyPolicy(db, org, { acceptedBy: [lead] });
   await db.insert(schema.learnerProfiles).values({ organisationId: org, userId: lead });
   await db
