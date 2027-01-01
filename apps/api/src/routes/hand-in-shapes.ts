@@ -3,8 +3,18 @@ import {
   type HandIn,
   type HandInRow as HandInListRow,
   type MyHandIns,
+  type MyPeerReviews,
 } from '@open-lms/contracts';
-import { type HandInOf, type HandInRow, type MyVersion, type Work } from '@open-lms/db';
+import {
+  type HandInOf,
+  type HandInRow,
+  type HandInToReview,
+  type MyVersion,
+  type PeersOfWork,
+  type PeerStanding,
+  type Received,
+  type Work,
+} from '@open-lms/db';
 import { iso } from './course-shapes.js';
 
 export const toWork = (work: HandedInWork): Work => ({
@@ -12,10 +22,13 @@ export const toWork = (work: HandedInWork): Work => ({
   body: work.format === 'text' ? work.text : work.url,
 });
 
-export const toHandIn = ({ format, body, decision, reviewedAt, ...row }: HandInRow): HandIn => ({
+const workShown = ({ format, body }: Work): HandIn['work'] =>
+  format === 'text' ? { format, text: body } : { format, url: body };
+
+export const toHandIn = ({ decision, reviewedAt, ...row }: HandInRow): HandIn => ({
   id: row.id,
   number: row.number,
-  work: format === 'text' ? { format, text: body } : { format, url: body },
+  work: workShown(row),
   handedInAt: iso(row.handedInAt),
   review:
     decision && reviewedAt
@@ -30,11 +43,29 @@ export const roundOf = ({ earlierRound }: Pick<MyVersion, 'earlierRound'>) =>
 interface Mine {
   versions: MyVersion[];
   canHandIn: boolean;
+  received?: Received[];
+  peer?: PeerStanding;
 }
 
-export const toMyHandIns = ({ versions, canHandIn }: Mine): MyHandIns => ({
-  items: versions.map((version) => ({ ...toHandIn(version), ...roundOf(version) })),
+/** What learners said of one version. Nothing here says who, and the page is never told. */
+function reviewsOf({ id }: HandInRow, received: readonly Received[]) {
+  const reviews = received.filter(({ handInId }) => handInId === id);
+  return reviews.length > 0 && { reviews: reviews.map(({ id, answers }) => ({ id, answers })) };
+}
+
+const toPeer = ({ toReview, ...standing }: PeerStanding): MyPeerReviews => ({
+  ...standing,
+  toReview: toReview && { id: toReview.id, work: workShown(toReview) },
+});
+
+export const toMyHandIns = ({ versions, canHandIn, received = [], peer }: Mine): MyHandIns => ({
+  items: versions.map((version) => ({
+    ...toHandIn(version),
+    ...reviewsOf(version, received),
+    ...roundOf(version),
+  })),
   canHandIn,
+  ...(peer && { peer: toPeer(peer) }),
 });
 
 /** The address is only for someone without a name. */
@@ -46,17 +77,44 @@ export const toHandInLearner = ({ id, name, email }: HandInOf['learner']) => ({
 
 const STATES = { accept: 'accepted', revise: 'revise' } as const;
 
+const stateOf = ({ decision, peersDoneAt }: HandInRow): HandInListRow['state'] => {
+  if (decision) {
+    return STATES[decision];
+  }
+  return peersDoneAt ? 'reviewed' : 'waiting';
+};
+
 export const toHandInListRow = ({
   handIn,
   learner,
   lesson,
+  asked,
+  got,
   ...round
 }: HandInOf): HandInListRow => ({
   id: handIn.id,
   number: handIn.number,
-  state: handIn.decision ? STATES[handIn.decision] : 'waiting',
+  state: stateOf(handIn),
   handedInAt: iso(handIn.handedInAt),
   learner: toHandInLearner(learner),
   lesson,
   ...roundOf(round),
+  // Learners review what was handed in first. What comes after that is for the trainer.
+  ...(asked !== null && handIn.number === 1 && { peer: { got, asked } }),
+});
+
+/** The reviews of learners, with who wrote them, for a trainer who may change them or not. */
+export const toPeersForTrainer = (
+  { peerReview, reviews }: PeersOfWork,
+  { versions }: HandInToReview,
+  mayChange: boolean,
+) => ({
+  asked: peerReview.reviews,
+  reviews: reviews.map(({ reviewer, sentAt, ...review }) => ({
+    ...review,
+    reviewer: reviewer && toHandInLearner(reviewer),
+    sentAt: sentAt && iso(sentAt),
+  })),
+  canTakeAway: mayChange,
+  canGive: mayChange && versions[versions.length - 1].decision === null,
 });

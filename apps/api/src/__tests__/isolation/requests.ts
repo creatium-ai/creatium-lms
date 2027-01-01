@@ -820,6 +820,13 @@ const requests: Record<string, With | With[]> = {
     (a) => `/me/attempts/${a.openAttempt}/hand-ins`,
     () => ({ id: LAUNCH, work: { format: 'text', text: 'My plan' } }),
   ),
+  'POST /me/attempts/:attemptId/peer-reviews': at(
+    (a) => `/me/attempts/${a.handInAttempt}/peer-reviews`,
+  ),
+  'POST /me/attempts/:attemptId/peer-reviews/:reviewId': at(
+    (a) => `/me/attempts/${a.handInAttempt}/peer-reviews/${a.peerReview}`,
+    () => ({ answers: [{ words: 'Clear.' }, { points: 1 }] }),
+  ),
   'POST /courses/:courseId/video-uploads': at(
     (a) => `/courses/${a.videoCourse}/video-uploads`,
     () => ({ fileName: 'a.mp4', byteSize: 100 }),
@@ -894,6 +901,13 @@ const requests: Record<string, With | With[]> = {
   'POST /progress/courses/:courseId/hand-ins/:handInId/review': at(
     (a) => `/progress/courses/${a.dividedCourse}/hand-ins/${a.handIn}/review`,
     () => ({ decision: 'accept' }),
+  ),
+  'POST /progress/courses/:courseId/hand-ins/:handInId/peer-reviews': at(
+    (a) => `/progress/courses/${a.dividedCourse}/hand-ins/${a.reviewedWork}/peer-reviews`,
+  ),
+  'POST /progress/courses/:courseId/hand-ins/:handInId/peer-reviews/:reviewId/take-away': at(
+    (a) =>
+      `/progress/courses/${a.dividedCourse}/hand-ins/${a.reviewedWork}/peer-reviews/${a.peerReview}/take-away`,
   ),
   'GET /progress/courses/:courseId/learners': [
     at((a) => `/progress/courses/${a.course}/learners`),

@@ -18,6 +18,7 @@ import {
   UploadLessonFileQuery,
 } from '@open-lms/contracts';
 import { z } from 'zod';
+import { hasOrder, NEWEST_VERSION, ORDER_VERSION, versionOf } from './lesson-version.js';
 import { MAX_COURSE_JSON } from './limits.js';
 import { PollInFile } from './poll-in-file.js';
 
@@ -28,18 +29,9 @@ import { PollInFile } from './poll-in-file.js';
 
 export const COURSE_JSON = 'course.json';
 const FORMAT = 'creatium-lms-course';
-/** One more with each change that an older LMS could not read. */
-const WRAPPED_SCORM_VERSION = 2;
-const VIDEO_LESSON_VERSION = 3;
-const FILE_LESSON_VERSION = 4;
-export const ORDER_VERSION = 5;
 const OPTIONAL_VERSION = 6;
 /** Knows what is hidden. */
 const HIDDEN_VERSION = 7;
-const ASSIGNMENT_VERSION = 8;
-const POLL_VERSION = 9;
-/** The newest that is read here. */
-export const NEWEST_VERSION = POLL_VERSION;
 
 const inFolder = (pattern: RegExp) => z.string().regex(pattern, 'Not a file of a course file');
 
@@ -186,25 +178,6 @@ export type CourseFile = z.infer<typeof CourseFile>;
 
 /** What a course says that every LMS with course files can read. */
 export const HEADER = { format: FORMAT, version: 1 } as const;
-
-const hasOrder = (content: ContentInFile | ItemContentInFile | null) =>
-  content?.kind === 'scorm' && content.prerequisites === true;
-
-const KIND_VERSION: Partial<Record<ItemContentInFile['kind'], number>> = {
-  'video-file': VIDEO_LESSON_VERSION,
-  file: FILE_LESSON_VERSION,
-  assignment: ASSIGNMENT_VERSION,
-  poll: POLL_VERSION,
-};
-
-/** The first version that knows what a lesson plays. */
-function versionOf(content: ItemContentInFile): number {
-  if (hasOrder(content)) {
-    return ORDER_VERSION;
-  }
-  const isWrapped = content.kind === 'scorm' && content.page !== undefined;
-  return isWrapped ? WRAPPED_SCORM_VERSION : (KIND_VERSION[content.kind] ?? HEADER.version);
-}
 
 /** Says no newer version than it needs, so that an older LMS takes every file it can read. */
 export function headerOf(modules: CourseFile['modules'], own: CourseFile['content'] = null) {

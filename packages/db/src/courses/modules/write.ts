@@ -32,6 +32,7 @@ const CONTENT = [
   courseItems.videoId,
   courseItems.instructions,
   courseItems.handInWays,
+  courseItems.peerReview,
   courseItems.poll,
 ];
 
@@ -94,6 +95,7 @@ async function writeModules(tx: Transaction, course: Owner, plan: ModulePlan): P
 const SENT_TASK = {
   instructions: sent(courseItems.instructions),
   handInWays: sent(courseItems.handInWays),
+  peerReview: sent(courseItems.peerReview),
 };
 
 /** Where an item is, and what learners get of it. */

@@ -7,6 +7,7 @@ import { saveContentResult } from '../content-result.js';
 import { type LearningEvent } from '../events.js';
 import { holdAttempt } from '../items/total.js';
 import { notDeleted } from '../not-deleted.js';
+import { countReviews } from '../peer-reviews/settle.js';
 import { findHandIn, type HandInToReview, type OfCourse } from './for-review.js';
 import { type HandInRow } from './rows.js';
 
@@ -55,6 +56,7 @@ async function save(
     .update(handIns)
     .set({ ...review, reviewedAt: sql`now()`, reviewedBy: actor.id })
     .where(eq(handIns.id, found.handIn.id));
+  await countReviews(tx, found.handIn.id);
   await recordAudit(tx, actor, {
     action: 'enrolment.hand_in_reviewed',
     targetId: found.learner.id,

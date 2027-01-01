@@ -47,6 +47,7 @@ renewal began, a score from before the person opened the lesson again is ignored
 
 **Work handed in for an assignment** stays readable for the trainer and the learner, marked as from
 before the renewal. Work that still waits can be reviewed. That answer and its score belong to the
-earlier round: they complete nothing in the new one, and its own final score goes first.
+earlier round: they complete nothing in the new one, and its own final score goes first. Where other
+learners review it, work of an earlier round is given to nobody any more.
 
 All of it is in the file of a person's data, and moves with the company to another server.

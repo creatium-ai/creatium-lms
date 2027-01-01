@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, type SQL, sql } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { isNewestAnswer } from './hand-ins/rows.js';
+import { isNewestAnswer, scoreOf } from './hand-ins/rows.js';
 import { currentAttempt } from './my-course.js';
 import { attemptItemId, itemOfAttempt, reportedKind } from './played.js';
 
@@ -32,7 +32,7 @@ export interface KeptResult {
     typeof ltiResults.$inferSelect,
     'scoreGiven' | 'scoreMaximum' | 'activityProgress' | 'gradingProgress'
   > | null;
-  /** What a trainer gave for the work handed in. They can still change it until they accept. */
+  /** What a trainer or other learners gave for the work handed in. A trainer can still change it until they accept. */
   handIn: Pick<typeof handIns.$inferSelect, 'score' | 'decision'> | null;
 }
 
@@ -67,7 +67,14 @@ const RESULT = {
   cmi5: { record: cmi5Registrations.record },
   lti: saidByTool(ltiResults),
   earlierLti: saidByTool(ltiEarlierResults),
-  handIn: { score: handIns.score, decision: handIns.decision },
+  handIn: {
+    score: scoreOf,
+    // Enough learners reviewed it: unless a trainer says otherwise, that is final.
+    decision: sql<
+      (typeof handIns.$inferSelect)['decision']
+    >`case when ${handIns.peersDoneAt} is null then ${handIns.decision}
+      else coalesce(${handIns.decision}, 'accept') end`,
+  },
 };
 
 const reported = or(
@@ -75,7 +82,7 @@ const reported = or(
   isNotNull(cmi5Registrations.id),
   isNotNull(ltiResults.lineItemId),
   isNotNull(ltiEarlierResults.lineItemId),
-  isNotNull(handIns.score),
+  isNotNull(scoreOf),
 );
 
 /** That of the lesson, or of the course that is the tool as a whole, for the tool it opens now. */

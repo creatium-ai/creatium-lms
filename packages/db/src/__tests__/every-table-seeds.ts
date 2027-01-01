@@ -10,16 +10,10 @@ import { launchCmi5, seedCmi5Package } from './cmi5-seeds.js';
 import { LINK_CONTENT, seedEnrolment } from './course-seeds.js';
 import { FILE_ITEM, seedLessonFile } from './file-seeds.js';
 import { seedEveryLtiTable } from './lti-seeds.js';
-import {
-  ASSIGNMENT_ITEM,
-  LINK_ITEM,
-  seedHandIn,
-  seedItem,
-  seedModule,
-  toolItem,
-} from './module-seeds.js';
+import { LINK_ITEM, seedHandIn, seedItem, seedModule, toolItem } from './module-seeds.js';
 import { seedInbox } from './notification-seeds.js';
 import { PAGE_ITEM, pageDoc, seedPage } from './page-seeds.js';
+import { peerItem, seedPeerReview } from './peer-review-seeds.js';
 import { pollOf, seedAnsweredPoll } from './poll-seeds.js';
 import { launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedOrganisation, seedPerson, seedUnit, type TestDb } from './test-db.js';
@@ -237,12 +231,14 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   // One file that an item of a course and one of the library share.
   const fileId = await seedLessonFile(db, org, { uploadedBy: lead });
   await seedItem(db, module, 2, { ...FILE_ITEM, fileId });
-  const itemId = await seedItem(db, module, 3, ASSIGNMENT_ITEM);
+  const itemId = await seedItem(db, module, 3, peerItem());
   const [dividedFor] = await db
     .insert(schema.enrolments)
     .values({ organisationId: org, userId: lead, courseId: divided.id })
     .returning();
-  await seedHandIn(db, { organisationId: org, enrolmentId: dividedFor.id, itemId });
+  const work = await seedHandIn(db, { organisationId: org, enrolmentId: dividedFor.id, itemId });
+  const reviewed = { organisationId: org, courseId: divided.id, itemId };
+  await seedPeerReview(db, { ...reviewed, reviewerAttemptId: work.attemptId });
   await db.insert(schema.libraryItems).values({ ...FILE_ITEM, organisationId: org, fileId });
   await seedAnsweredPoll(db, enrolment, pollOf({ withNames: true }));
   await db

@@ -22,5 +22,9 @@ export const withoutControl = (value: string): string =>
   manyLines(value) ? value : [...value].filter(manyLines).join('');
 export const NO_CONTROL = 'Control characters are not allowed';
 
+/** One line of words, up to this long. */
+export const lineUpTo = (max: number) =>
+  z.string().trim().min(1).max(max).refine(oneLine, NO_CONTROL);
+
 /** What someone writes at length: a task, the work handed in for it, or a comment on that. */
 export const WorkText = z.string().trim().min(1).max(5000).refine(manyLines, NO_CONTROL);

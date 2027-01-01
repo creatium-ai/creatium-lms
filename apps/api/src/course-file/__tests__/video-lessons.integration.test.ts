@@ -121,6 +121,12 @@ describe('lessons that play uploaded videos', () => {
     expect(versionWith(task, ordered)).toBe(8);
     const poll = { kind: 'poll', question: 'Which?', options: [{ text: 'One' }, { text: 'Two' }] };
     expect(versionWith(poll, task)).toBe(9);
+    const questions = [
+      { text: 'What is good?', answer: 'words' },
+      { text: 'How clear is it?', answer: 'points' },
+    ];
+    const byPeers = { ...task, peerReview: { reviews: 2, questions } };
+    expect(versionWith(byPeers, poll)).toBe(10);
   });
 
   it('are refused where uploaded videos are not set up', async () => {

@@ -31,6 +31,13 @@ export const LESSON_SECTIONS: Readonly<Record<string, Section>> = {
       ['reviewed_at', 'Reviewed'],
     ],
   },
+  reviews_given: {
+    title: 'Reviews of the work of other learners',
+    columns: [
+      ['lesson', 'Lesson'],
+      ['sent_at', 'Sent'],
+    ],
+  },
   outside_tool_scores: {
     title: 'Scores in outside tools',
     columns: [

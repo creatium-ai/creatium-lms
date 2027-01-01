@@ -88,6 +88,8 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/me/attempts/:attemptId/poll', 'signed-in'],
   ['get', '/me/attempts/:attemptId/hand-ins', 'signed-in'],
   ['post', '/me/attempts/:attemptId/hand-ins', 'signed-in'],
+  ['post', '/me/attempts/:attemptId/peer-reviews', 'signed-in'],
+  ['post', '/me/attempts/:attemptId/peer-reviews/:reviewId', 'signed-in'],
   ['get', '/progress/courses', OVER_UNITS],
   ['get', '/progress/courses/:courseId/learners', OVER_UNITS],
   ['get', '/progress/courses/:courseId/learners/:userId/lessons', OVER_UNITS],
@@ -96,6 +98,16 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   [
     'post',
     '/progress/courses/:courseId/hand-ins/:handInId/review',
+    changesOverUnits('progress.read'),
+  ],
+  [
+    'post',
+    '/progress/courses/:courseId/hand-ins/:handInId/peer-reviews',
+    changesOverUnits('progress.read'),
+  ],
+  [
+    'post',
+    '/progress/courses/:courseId/hand-ins/:handInId/peer-reviews/:reviewId/take-away',
     changesOverUnits('progress.read'),
   ],
   ['get', '/progress/courses/:courseId/learners/export', OVER_UNITS],

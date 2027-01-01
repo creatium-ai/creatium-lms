@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { attempts, courseItems, courses, enrolments, handIns, users } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type UnitScope } from '../../unit-scope.js';
@@ -27,6 +27,9 @@ const whose = {
   learner: { id: users.id, name: users.displayName, email: users.email },
   lesson: { id: courseItems.id, title: courseItems.title },
   earlierRound: ofEarlierRound,
+  asked: sql<number | null>`(${courseItems.peerReview} ->> 'reviews')::int`,
+  got: sql<number>`(select count(*)::int from peer_reviews p join hand_ins h on h.id = p.hand_in_id
+    where h.attempt_id = ${handIns.attemptId} and p.sent_at is not null and p.taken_away_at is null)`,
 };
 
 export interface HandInOf {
@@ -35,6 +38,9 @@ export interface HandInOf {
   lesson: { id: string; title: string };
   /** From before the learner began to renew their certificate. */
   earlierRound: boolean;
+  /** How many reviews of learners it gets, or null where a trainer reviews. And how many it has. */
+  asked: number | null;
+  got: number;
 }
 
 /**
@@ -69,12 +75,18 @@ export const isNewest: SQL = sql`${handIns.number} = (
 
 /** Those that wait: the oldest first. The reviewed ones: the newest review first. */
 const ORDERS = {
-  waiting: { at: handIns.handedInAt, by: asc, beyond: sql.raw('>'), is: isNull(handIns.decision) },
+  waiting: {
+    at: sql`${handIns.handedInAt}`,
+    by: asc,
+    beyond: sql.raw('>'),
+    is: and(isNull(handIns.decision), isNull(handIns.peersDoneAt)),
+  },
+  // By a trainer, or by as many learners as it takes.
   reviewed: {
-    at: handIns.reviewedAt,
+    at: sql`coalesce(${handIns.reviewedAt}, ${handIns.peersDoneAt})`,
     by: desc,
     beyond: sql.raw('<'),
-    is: isNotNull(handIns.decision),
+    is: or(isNotNull(handIns.decision), isNotNull(handIns.peersDoneAt)),
   },
 } as const;
 
@@ -86,7 +98,7 @@ export async function listHandIns(
   const { at, by, beyond, is } = ORDERS[show];
   const later =
     after && sql`(${at}, ${handIns.id}) ${beyond} (${after.at}::timestamptz, ${after.id}::uuid)`;
-  const rows = await seen(db, of, and(isNewest, is, later), timeText(sql`${at}`))
+  const rows = await seen(db, of, and(isNewest, is, later), timeText(at))
     .orderBy(by(at), by(handIns.id))
     .limit(limit + 1);
   return toPage(rows, limit, ({ key, handIn }) => ({ at: key, id: handIn.id }));

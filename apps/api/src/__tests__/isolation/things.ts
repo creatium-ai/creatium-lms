@@ -78,6 +78,9 @@ export interface Things {
   handIn: string;
   /** The attempt it is in. */
   handInAttempt: string;
+  /** What the caller said of the work of somebody else, and that work. */
+  peerReview: string;
+  reviewedWork: string;
   /** At an assignment nothing was handed in for. */
   openAttempt: string;
   /** The caller's, playing a file that is in storage. */
@@ -124,7 +127,8 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     (row) => row.userId === lead && row.courseId === course.id,
   );
   const attempt = await first(schema.attempts, (row) => row.enrolmentId === enrolment.id);
-  const handIn = await first(schema.handIns);
+  const review = await first(schema.peerReviews);
+  const handIn = await first(schema.handIns, ({ id }) => id !== review.handInId);
   const video = await first(schema.videos, (row) => row.state === 'uploading');
   const lineItem = await first(schema.ltiLineItems);
   const pageItem = await first(schema.courseItems, ({ kind }) => kind === 'page');
@@ -176,6 +180,8 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     attempt: attempt.id,
     handIn: handIn.id,
     handInAttempt: handIn.attemptId as string,
+    peerReview: review.id,
+    reviewedWork: review.handInId as string,
     video: video.id,
     ltiTool: (await first(schema.ltiTools)).id,
     ltiChoice: (await first(schema.ltiChoices)).id,

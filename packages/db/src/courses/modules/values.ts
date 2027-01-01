@@ -1,6 +1,6 @@
 import { type Selection, selected } from '../../assessment-skills.js';
 import * as schema from '../../schema.js';
-import { type PollJson } from '../../schema.js';
+import { type PeerReviewJson, type PollJson } from '../../schema.js';
 import { shownIn } from '../items/shown.js';
 import {
   linkColumns,
@@ -30,6 +30,8 @@ export type ItemContentValues = Omit<PlacedContent, 'kind'> &
     /** Only an assignment has them. The ways are written as `text,link`. */
     instructions?: string | null;
     handInWays?: string | null;
+    /** Only an assignment that other learners review has it. */
+    peerReview?: PeerReviewJson | null;
     /** Only a poll has one. */
     poll?: PollJson | null;
   };
@@ -50,6 +52,7 @@ export function itemColumns({
   videoId = null,
   instructions = null,
   handInWays = null,
+  peerReview = null,
   poll = null,
   ...content
 }: ItemContentValues) {
@@ -63,6 +66,7 @@ export function itemColumns({
     videoId,
     instructions,
     handInWays,
+    peerReview,
     poll,
     ...(skillIds.length > 0 && { skillIds }),
   };
@@ -168,6 +172,7 @@ export interface ItemValues extends Selection {
   /** Only an assignment has them. The ways are written as `text,link`. */
   instructions?: string | null;
   handInWays?: string | null;
+  peerReview?: PeerReviewJson | null;
   /** Only a poll has one: what it asks. */
   poll?: PollJson | null;
 }

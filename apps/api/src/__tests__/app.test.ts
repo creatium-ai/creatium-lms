@@ -523,6 +523,8 @@ describe('the routes', () => {
       'post /me/attempts/:attemptId/playback': 'signed-in',
       'get /me/attempts/:attemptId/hand-ins': 'signed-in',
       'post /me/attempts/:attemptId/hand-ins': 'signed-in',
+      'post /me/attempts/:attemptId/peer-reviews': 'signed-in',
+      'post /me/attempts/:attemptId/peer-reviews/:reviewId': 'signed-in',
       'get /me/courses/:courseId/video-preview': 'signed-in',
       'get /me/courses/:courseId/items/:itemId/video-preview': 'signed-in',
       'get /me/videos/:videoId/captions/:language': 'signed-in',
@@ -552,6 +554,16 @@ describe('the routes', () => {
         over: 'unit',
       },
       'post /progress/courses/:courseId/hand-ins/:handInId/review': {
+        permission: 'progress.read',
+        over: 'unit',
+        changes: true,
+      },
+      'post /progress/courses/:courseId/hand-ins/:handInId/peer-reviews': {
+        permission: 'progress.read',
+        over: 'unit',
+        changes: true,
+      },
+      'post /progress/courses/:courseId/hand-ins/:handInId/peer-reviews/:reviewId/take-away': {
         permission: 'progress.read',
         over: 'unit',
         changes: true,

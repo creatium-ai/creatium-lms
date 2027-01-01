@@ -66,6 +66,17 @@ describe('the sentence', () => {
     expect(reviewed.facts).toEqual(['Changes asked']);
   });
 
+  it('says whose work another learner got to review, and whose review was taken away', () => {
+    const within = { type: 'course', id: 'c1', name: 'Fire safety', status: 'active' } as const;
+    const about = { details: { courseId: 'c1' }, within };
+    expect(said(row({ action: 'enrolment.peer_review_given', ...about }))).toBe(
+      'Maria Santos gave another learner the assignment of Farid Haddad in Fire safety',
+    );
+    expect(said(row({ action: 'enrolment.peer_review_removed', ...about }))).toBe(
+      'Maria Santos took away a review of the assignment of Farid Haddad in Fire safety',
+    );
+  });
+
   it('names the team that Home calls "a team"', () => {
     const given = row({ action: 'unit.role_given', details: { role: 'manager', unitId: 'u1' } });
     expect(said(given)).toBe('Maria Santos gave Farid Haddad the Manager role in Sales');

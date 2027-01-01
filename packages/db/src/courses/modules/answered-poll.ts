@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { type PollJson } from '../../schema.js';
 import { type HeldItems } from './fill.js';
 import { type PlacedItem } from './plan.js';
@@ -18,4 +19,14 @@ export function breaksPoll({ id, poll }: PlacedItem, held: HeldItems): boolean {
     return false;
   }
   return !poll || poll.withNames !== before.poll.withNames || !keepsAll(before.poll, poll);
+}
+
+/** Whether a change would alter how an assignment is reviewed after work was given out. */
+export function breaksReviews({ id, peerReview }: PlacedItem, held: HeldItems): boolean {
+  const before = held.get(id);
+  return (
+    before?.answered === true &&
+    before.kind === 'assignment' &&
+    !isDeepStrictEqual(before.peerReview ?? null, peerReview ?? null)
+  );
 }

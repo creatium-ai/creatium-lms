@@ -35,6 +35,7 @@ export const STATE: Readonly<Record<HandInState, { label: string; tone: LozengeT
   waiting: { label: 'Waiting', tone: 'warning' },
   accepted: { label: 'Accepted', tone: 'success' },
   revise: { label: 'Changes asked', tone: 'neutral' },
+  reviewed: { label: 'Reviewed', tone: 'success' },
 };
 
 export const versionText = (number: number): string => `Version ${number}`;

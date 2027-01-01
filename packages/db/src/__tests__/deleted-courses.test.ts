@@ -45,6 +45,12 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'videos/held.ts newestPackage',
     'videos/held.ts pageAsWritten',
   ],
+  'the hand-in was found, or the course held and looked at, with the condition': [
+    'courses/peer-reviews/settle.ts completeIfDone',
+    'courses/peer-reviews/settle.ts countReviews',
+    'courses/peer-reviews/taking.ts holdItem',
+    'courses/peer-reviews/trainer.ts peersOf',
+  ],
   'ofOrganisation checks the page in the same query': [
     'lesson-pages/versions.ts findPageVersion',
     'lesson-pages/versions.ts pageVersions',

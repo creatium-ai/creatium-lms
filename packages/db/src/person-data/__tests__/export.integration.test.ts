@@ -84,6 +84,17 @@ describe("one person's data", () => {
     ]);
   });
 
+  it('gives the reviews they wrote and got for an assignment, and never of whom', async () => {
+    const { data } = await readAs({ ...admin, id: seeded.person.id });
+    const [written] = data.reviews_given;
+    expect(data.reviews_given).toHaveLength(1);
+    expect(written.answers).toEqual([{ question: 'What is good?', words: 'What I wrote' }]);
+    expect(Object.keys(written).sort()).toEqual(['answers', 'given_at', 'lesson', 'sent_at']);
+    expect(data.assignment_hand_ins).toMatchObject([
+      { reviews_of_learners: [[{ question: 'What is good?', words: 'What I was told' }]] },
+    ]);
+  });
+
   it('has every field of the company with its value as text, also those hidden from managers', async () => {
     const { data } = await readAs({ ...admin, id: seeded.person.id });
     const own = data.own_fields.map(({ field, value }) => [field, value]);

@@ -80,6 +80,7 @@ const ITEM_FIELDS = [
   'videoId',
   'instructions',
   'handInWays',
+  'peerReview',
   'poll',
   'skillsChanged',
 ] as const;

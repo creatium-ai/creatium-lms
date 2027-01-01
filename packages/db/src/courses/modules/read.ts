@@ -1,4 +1,4 @@
-import { and, asc, eq, exists, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, exists, inArray, isNull, or, sql } from 'drizzle-orm';
 import { courseSkillIds } from '../../assessment-skills.js';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
@@ -14,12 +14,12 @@ import { isAt } from '../played.js';
 import { isCourseStarted } from '../started.js';
 import { canBeFirstItem, type StoredItem } from './values.js';
 
-const { attempts, courseItems, courseModules, courses, pollAnswers } = schema;
+const { attempts, courseItems, courseModules, courses, handIns, peerReviews, pollAnswers } = schema;
 
 export interface ReadItem extends StoredItem {
   /** Someone has opened it. */
   started: boolean;
-  /** People answered this poll. Left out for the one item of a course that was never divided. */
+  /** People answered this poll, or got work of others to review for this assignment. Left out for the one item of a course that was never divided. */
   answered?: boolean;
 }
 
@@ -51,13 +51,23 @@ export interface ReadModules {
 }
 
 const isAnswered = (tx: Transaction) =>
-  exists(
-    tx
-      .select({ id: attempts.id })
-      .from(pollAnswers)
-      .innerJoin(attempts, eq(attempts.id, pollAnswers.attemptId))
-      .where(isAt(courseItems.id)),
-  ).mapWith(Boolean);
+  sql`${or(
+    exists(
+      tx
+        .select({ id: attempts.id })
+        .from(pollAnswers)
+        .innerJoin(attempts, eq(attempts.id, pollAnswers.attemptId))
+        .where(isAt(courseItems.id)),
+    ),
+    exists(
+      tx
+        .select({ id: attempts.id })
+        .from(peerReviews)
+        .innerJoin(handIns, eq(handIns.id, peerReviews.handInId))
+        .innerJoin(attempts, eq(attempts.id, handIns.attemptId))
+        .where(isAt(courseItems.id)),
+    ),
+  )}`.mapWith(Boolean);
 
 /** The items of a course with the module each is in, without the removed ones. */
 const itemsOf = (tx: Transaction, courseId: string) =>
@@ -88,6 +98,7 @@ const itemsOf = (tx: Transaction, courseId: string) =>
         videoId: courseItems.videoId,
         instructions: courseItems.instructions,
         handInWays: courseItems.handInWays,
+        peerReview: courseItems.peerReview,
         poll: courseItems.poll,
         answered: isAnswered(tx),
         started: exists(
@@ -118,6 +129,7 @@ const ONLY_AN_ITEM_HAS = {
   fileId: null,
   instructions: null,
   handInWays: null,
+  peerReview: null,
   poll: null,
 };
 

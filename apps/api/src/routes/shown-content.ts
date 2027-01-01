@@ -3,6 +3,7 @@ import {
   type CourseRow,
   type LessonFileRow,
   type LinkShown,
+  type PeerReviewJson,
   type PollJson,
   type VideoRow,
 } from '@open-lms/db';
@@ -30,6 +31,7 @@ type ContentColumns = Pick<
     skillIds?: string[];
     instructions?: string | null;
     handInWays?: string | null;
+    peerReview?: PeerReviewJson | null;
     poll?: PollJson | null;
   };
 

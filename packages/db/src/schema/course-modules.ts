@@ -18,6 +18,7 @@ import { httpAddress } from './course-rules.js';
 import { COMPLETION_RULES, courses, videos } from './courses.js';
 import { libraryItems } from './library-items.js';
 import { organisations } from './organisations.js';
+import { type PeerReviewJson } from './peer-review-json.js';
 import { type PollJson } from './poll-json.js';
 
 /** What an item can be. With `lti` it opens an outside tool, which reports to that item alone. */
@@ -97,7 +98,13 @@ const copiedFrom = (t: Record<'libraryItemId' | 'courseId' | 'organisationId', A
 ];
 
 /** `file` is for later: the form does not offer it yet. */
-const assignmentChecks = (t: Record<'kind' | 'instructions' | 'handInWays', AnyPgColumn>) => [
+const assignmentChecks = (
+  t: Record<'kind' | 'instructions' | 'handInWays' | 'peerReview', AnyPgColumn>,
+) => [
+  check(
+    'course_items_peer_review_fits_kind',
+    sql`${t.peerReview} is null or ${t.kind} = 'assignment'`,
+  ),
   check(
     'course_items_assignment_fits_kind',
     sql`(${t.instructions} is not null) = (${t.kind} = 'assignment')
@@ -165,6 +172,8 @@ export const courseItems = pgTable(
     /** Only an assignment has them: what to do, and what learners can hand in, as `text,link`. */
     instructions: text('instructions'),
     handInWays: text('hand_in_ways'),
+    /** Only an assignment that other learners review has it. */
+    peerReview: jsonb('peer_review').$type<PeerReviewJson>(),
     /** Only a poll has one: what it asks. What people answered is in `poll_answers`. */
     poll: jsonb('poll').$type<PollJson>(),
     ...linkShownColumns(),
