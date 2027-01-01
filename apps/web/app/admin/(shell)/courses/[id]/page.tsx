@@ -89,7 +89,13 @@ async function loadParts(course: Course, abilities: Abilities, query: AddressPar
     abilities.manageCourses ? loadCertificateCard(course, lms) : null,
   ]);
   const own = { address, tools, assistants, feedback, certificates };
-  return { assigned, catalog, joining, learners, ...own };
+  const cards = (
+    <>
+      {catalog}
+      {joining?.card}
+    </>
+  );
+  return { assigned, catalog: cards, joining, learners, ...own };
 }
 
 export default adminPage('courses', async ({ me }, props: PageProps | undefined) => {
@@ -117,12 +123,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
         // Deleted between the reads: the course itself was asked for first.
         view={parts.assigned?.kind === 'missing' ? parts.assigned : view}
         {...parts}
-        catalog={
-          <>
-            {catalog}
-            {joining?.card}
-          </>
-        }
+        catalog={catalog}
         requests={joining?.requests}
         content={content}
         removed={removed}
