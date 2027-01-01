@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, lte, sql } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import {
@@ -35,6 +35,7 @@ import {
   type PlayerWorld,
 } from '../../scorm/__tests__/player-world.js';
 import { manifest12 } from '../../scorm/package/__tests__/packages.js';
+import { sweepPackages } from '../../scorm/package/sweep.js';
 import { registerLibraryPackageUploadRoute } from '../library-package-upload.js';
 
 type Kind = 'scorm' | 'cmi5';
@@ -279,6 +280,56 @@ it.each(['scorm', 'cmi5'] as const)(
   },
 );
 
+async function sharedFiles(kind: Kind, libraryItemId: string) {
+  const table = kind === 'scorm' ? schema.scormPackages : schema.cmi5Packages;
+  const [source] = await world.db
+    .select({ storagePrefix: table.storagePrefix })
+    .from(table)
+    .where(eq(table.libraryItemId, libraryItemId));
+  const objectKeys = () =>
+    [...world.store.objects.keys()].filter((key) => key.startsWith(source.storagePrefix));
+  const sharedObjects = objectKeys();
+  expect(sharedObjects.length).toBeGreaterThan(0);
+  return { table, objectKeys, sharedObjects, prefix: source.storagePrefix };
+}
+
+it.each(['scorm', 'cmi5'] as const)(
+  'plays a restored %s package after cleanup with only its archived library copy left',
+  async (kind) => {
+    const { author, db, store } = world;
+    const libraryItemId = await uploadShared(kind);
+    const path = `/library-items/${libraryItemId}`;
+    const { courseId } = await copyForCourse(libraryItemId);
+    const { table, objectKeys, sharedObjects, prefix } = await sharedFiles(kind, libraryItemId);
+    const copies = () => db.$count(table, eq(table.storagePrefix, prefix));
+    const archived = await author.call('post', `${path}/archive`);
+    expect(archived.status).toBe(200);
+    expect(archived.body).toMatchObject({ archivedAt: expect.any(String), usedInCourses: 1 });
+    expect(await copies()).toBe(2);
+
+    const deletion = await trash(courseId);
+    const purged = await author.call('delete', `/deleted-courses/${courseId}?deletion=${deletion}`);
+    expect(purged.status).toBe(200);
+    expect(await copies()).toBe(1);
+    const queue = schema.packageLeftovers;
+    const due = and(eq(queue.storagePrefix, prefix), lte(queue.removedAt, sql`now()`));
+    expect(await db.$count(queue, due)).toBe(1);
+    const sweep = await sweepPackages(db, store, () => undefined);
+    expect(sweep.failed).toBe(0);
+    expect(objectKeys()).toEqual(sharedObjects);
+
+    const restored = await author.call('post', `${path}/restore`);
+    expect(restored.status).toBe(200);
+    expect(restored.body).toMatchObject({ archivedAt: null, usedInCourses: 0 });
+    const course = await copyForCourse(libraryItemId);
+    expect(await copies()).toBe(2);
+    const session = await playing(kind, course, await world.actor());
+    expect((await session.file()).status).toBe(200);
+    expect((await session.finish()).status).toBe(200);
+    expect((await session.result(1)).completedAt).toBeInstanceOf(Date);
+  },
+);
+
 it.each(['scorm', 'cmi5'] as const)(
   'keeps separate %s results through trash, restore and purge of a shared copy',
   async (kind) => {
@@ -302,15 +353,7 @@ it.each(['scorm', 'cmi5'] as const)(
     expect(leftResult.id).not.toBe(rightResult.id);
     expect(leftResult.enrolmentId).not.toBe(rightResult.enrolmentId);
 
-    const table = kind === 'scorm' ? schema.scormPackages : schema.cmi5Packages;
-    const [source] = await world.db
-      .select({ storagePrefix: table.storagePrefix })
-      .from(table)
-      .where(eq(table.libraryItemId, libraryItemId));
-    const objectKeys = () =>
-      [...world.store.objects.keys()].filter((key) => key.startsWith(source.storagePrefix));
-    const sharedObjects = objectKeys();
-    expect(sharedObjects.length).toBeGreaterThan(0);
+    const { table, objectKeys, sharedObjects } = await sharedFiles(kind, libraryItemId);
     const unusedCopies = () => world.db.$count(table, eq(table.courseId, unused.courseId));
     await trash(unused.courseId);
     expect(await unusedCopies()).toBe(1);
