@@ -19,6 +19,7 @@ import {
   RemoveEnrolmentQuery,
 } from '@open-lms/contracts';
 import type {
+  CopyCourseBody,
   BrandPicture,
   Course,
   CourseCover,
@@ -685,14 +686,17 @@ const copiesMade = new Map<string, Course>();
 /** A draft with the same words, picture and modules, under ids of its own. */
 function copyCourse(call: Call, course: Course): Answer {
   const { token, state } = call;
-  const { key } = call.body as { key?: string };
-  const asked = key && `${token} ${course.id} ${key}`;
+  const { key, forNewPeople = false } = call.body as CopyCourseBody;
+  const asked = key && `${token} ${course.id} ${key} ${forNewPeople}`;
   const before = asked ? copiesMade.get(asked) : undefined;
   if (before) {
     return ok(counted(token, before), CREATED);
   }
   const made = create({ ...call, body: { ...course, content: undefined } }).body as Course;
   const copy = Object.assign(made, { title: `Copy of ${course.title}`, content: course.content });
+  if (forNewPeople) {
+    copy.category = null;
+  }
   const picture = state.pictures.get(course.id);
   if (picture) {
     const version = randomUUID();

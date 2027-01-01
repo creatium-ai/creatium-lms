@@ -43,3 +43,4 @@ export { type ImportRules } from './import-allowed.js';
 export { type ImportedChange } from './import-changes.js';
 export { type OwnValueChange } from './import-own-values.js';
 export { peopleAt, peopleById, type PersonHere, type WorkHere } from './import-here.js';
+export { clearPendingImportCodes, listPendingImportCodeIds } from './pending-import-codes.js';

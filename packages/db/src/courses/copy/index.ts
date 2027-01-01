@@ -21,7 +21,7 @@ import { copyPackages } from './packages.js';
 import { copyTitle } from './title.js';
 
 /** What the copy has of its own. A new column of a course is copied, unless it is named here. */
-function columnsToCopy(course: CourseRow) {
+function columnsToCopy(course: CourseRow, forNewPeople: boolean) {
   const {
     id: _id,
     published: _published,
@@ -33,7 +33,9 @@ function columnsToCopy(course: CourseRow) {
     ...kept
   } = course;
   const coverVersion = course.coverVersion === null ? null : randomUUID();
-  return { ...kept, coverVersion, title: copyTitle(course.title) };
+  // A category that is assigned to people gives them each course that is published in it.
+  const category = forNewPeople ? null : course.category;
+  return { ...kept, category, coverVersion, title: copyTitle(course.title) };
 }
 
 /** The uploaded picture takes room of its own, so it counts towards what a company may store. */
@@ -104,6 +106,12 @@ async function copySettings(tx: Transaction, from: CourseRow, to: CourseRow): Pr
   await copyGroups(tx, from, to);
 }
 
+export interface CopyAsked {
+  key?: string;
+  /** In no category, so nobody gets the copy through one. */
+  forNewPeople?: boolean;
+}
+
 /**
  * Makes a draft with everything an author put in a course of the actor's company: all of it, or
  * nothing. Nothing of its learners comes along: no enrolments, rules, due dates, progress or
@@ -121,10 +129,10 @@ export const copyCourse = (
   db: Database,
   actor: AuditActor,
   id: string,
-  key?: string,
+  { key, forNewPeople = false }: CopyAsked = {},
 ): Promise<CopyResult> =>
   db.transaction(async (tx) => {
-    const copyId = key === undefined ? undefined : copyIdOf(actor, id, key);
+    const copyId = key === undefined ? undefined : copyIdOf(actor, id, key, forNewPeople);
     const before = copyId === undefined ? undefined : await madeBefore(tx, actor, copyId);
     if (before) {
       return before;
@@ -143,7 +151,7 @@ export const copyCourse = (
     // A first try that is still running is waited for here: the id is taken once it ends.
     const [copy] = await tx
       .insert(courses)
-      .values({ ...columnsToCopy(course), id: copyId })
+      .values({ ...columnsToCopy(course, forNewPeople), id: copyId })
       .onConflictDoNothing()
       .returning();
     if (!copy) {

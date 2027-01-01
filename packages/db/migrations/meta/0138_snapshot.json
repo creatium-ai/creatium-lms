@@ -1,6 +1,6 @@
 {
-  "id": "9c6da339-0cac-4860-be44-8b2f5b837923",
-  "prevId": "8ebd5857-4a31-4138-8e9c-153186744bee",
+  "id": "2dbe27ba-3bf6-4c60-8e08-0031d37f83e4",
+  "prevId": "d8a1db3f-f26d-43d4-923d-c10283aa5cc9",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3079,7 +3079,7 @@
         },
         "courses_rule_fits_kind": {
           "name": "courses_rule_fits_kind",
-          "value": "\"courses\".\"kind\" is null\n        or (\"courses\".\"kind\" = 'link' and \"courses\".\"completion_rule\" in ('on_open', 'on_confirm')\n          and \"courses\".\"content_url\" is not null and \"courses\".\"video_id\" is null\n          and \"courses\".\"duration_seconds\" is null and \"courses\".\"completion_percent\" is null)\n        or (\"courses\".\"kind\" = 'video' and \"courses\".\"completion_rule\" = 'watched_share'\n          and (\"courses\".\"content_url\" is null) <> (\"courses\".\"video_id\" is null)\n          and \"courses\".\"completion_percent\" is not null and \"courses\".\"completion_percent\" between 1 and 100)\n        or (\"courses\".\"kind\" in ('coach', 'roleplay') and \"courses\".\"completion_rule\" = 'on_result'\n          and \"courses\".\"content_url\" is not null and \"courses\".\"content_url\" !~ '[?#]' and \"courses\".\"video_id\" is null\n          and \"courses\".\"duration_seconds\" is null and \"courses\".\"completion_percent\" is null)\n        or ((\"courses\".\"kind\" in ('scorm', 'cmi5') and \"courses\".\"completion_rule\" = 'content_reports'\n            or \"courses\".\"kind\" = 'scorm' and \"courses\".\"completion_rule\" = 'on_open')\n          and \"courses\".\"content_url\" is null and \"courses\".\"video_id\" is null\n          and \"courses\".\"duration_seconds\" is null and \"courses\".\"completion_percent\" is null)\n        or (\"courses\".\"kind\" = 'lti' and \"courses\".\"completion_rule\" = 'tool_reports'\n          and \"courses\".\"content_url\" is not null and \"courses\".\"video_id\" is null\n          and \"courses\".\"duration_seconds\" is null and \"courses\".\"completion_percent\" is null)"
+          "value": "\"courses\".\"kind\" is null\n        or (\"courses\".\"kind\" = 'link' and \"courses\".\"completion_rule\" in ('on_open', 'on_confirm')\n          and \"courses\".\"content_url\" is not null and \"courses\".\"video_id\" is null\n          and \"courses\".\"duration_seconds\" is null and \"courses\".\"completion_percent\" is null)\n        or (\"courses\".\"kind\" = 'video' and \"courses\".\"completion_rule\" = 'watched_share'\n          and (\"courses\".\"content_url\" is null) <> (\"courses\".\"video_id\" is null)\n          and \"courses\".\"completion_percent\" is not null and \"courses\".\"completion_percent\" between 1 and 100)\n        or (\"courses\".\"kind\" in ('coach', 'roleplay') and \"courses\".\"completion_rule\" = 'on_result'\n          and \"courses\".\"content_url\" is not null and \"courses\".\"content_url\" !~ '[?#]' and \"courses\".\"video_id\" is null\n          and \"courses\".\"duration_seconds\" is null and \"courses\".\"completion_percent\" is null)\n        or (\"courses\".\"kind\" in ('scorm', 'cmi5') and \"courses\".\"completion_rule\" = 'content_reports'\n          and \"courses\".\"content_url\" is null and \"courses\".\"video_id\" is null\n          and \"courses\".\"duration_seconds\" is null and \"courses\".\"completion_percent\" is null)\n        or (\"courses\".\"kind\" = 'lti' and \"courses\".\"completion_rule\" = 'tool_reports'\n          and \"courses\".\"content_url\" is not null and \"courses\".\"video_id\" is null\n          and \"courses\".\"duration_seconds\" is null and \"courses\".\"completion_percent\" is null)"
         },
         "courses_content_url_http": {
           "name": "courses_content_url_http",
@@ -5858,7 +5858,7 @@
         },
         "library_items_rule_fits_kind": {
           "name": "library_items_rule_fits_kind",
-          "value": "(\"library_items\".\"kind\" = 'link' and \"library_items\".\"completion_rule\" in ('on_open', 'on_confirm')\n      and \"library_items\".\"content_url\" is not null and \"library_items\".\"duration_seconds\" is null and \"library_items\".\"completion_percent\" is null)\n    or (\"library_items\".\"kind\" = 'video' and \"library_items\".\"completion_rule\" = 'watched_share'\n      and \"library_items\".\"content_url\" is not null and \"library_items\".\"completion_percent\" is not null and \"library_items\".\"completion_percent\" between 1 and 100)\n    or (\"library_items\".\"kind\" in ('coach', 'roleplay') and \"library_items\".\"completion_rule\" = 'on_result'\n      and \"library_items\".\"content_url\" is not null and \"library_items\".\"content_url\" !~ '[?#]'\n      and \"library_items\".\"duration_seconds\" is null and \"library_items\".\"completion_percent\" is null)\n    or ((\"library_items\".\"kind\" in ('scorm', 'cmi5') and \"library_items\".\"completion_rule\" = 'content_reports'\n        or \"library_items\".\"kind\" = 'scorm' and \"library_items\".\"completion_rule\" = 'on_open')\n      and \"library_items\".\"content_url\" is null and \"library_items\".\"duration_seconds\" is null and \"library_items\".\"completion_percent\" is null)\n    or (\"library_items\".\"kind\" = 'lti' and \"library_items\".\"completion_rule\" = 'tool_reports'\n      and \"library_items\".\"content_url\" is not null and \"library_items\".\"duration_seconds\" is null and \"library_items\".\"completion_percent\" is null)\n    or (\"library_items\".\"kind\" in ('page', 'file') and \"library_items\".\"completion_rule\" = 'on_confirm'\n      and \"library_items\".\"content_url\" is null and \"library_items\".\"duration_seconds\" is null and \"library_items\".\"completion_percent\" is null)"
+          "value": "(\"library_items\".\"kind\" = 'link' and \"library_items\".\"completion_rule\" in ('on_open', 'on_confirm')\n      and \"library_items\".\"content_url\" is not null and \"library_items\".\"duration_seconds\" is null and \"library_items\".\"completion_percent\" is null)\n    or (\"library_items\".\"kind\" = 'video' and \"library_items\".\"completion_rule\" = 'watched_share'\n      and \"library_items\".\"content_url\" is not null and \"library_items\".\"completion_percent\" is not null and \"library_items\".\"completion_percent\" between 1 and 100)\n    or (\"library_items\".\"kind\" in ('coach', 'roleplay') and \"library_items\".\"completion_rule\" = 'on_result'\n      and \"library_items\".\"content_url\" is not null and \"library_items\".\"content_url\" !~ '[?#]'\n      and \"library_items\".\"duration_seconds\" is null and \"library_items\".\"completion_percent\" is null)\n    or (\"library_items\".\"kind\" in ('scorm', 'cmi5') and \"library_items\".\"completion_rule\" = 'content_reports'\n      and \"library_items\".\"content_url\" is null and \"library_items\".\"duration_seconds\" is null and \"library_items\".\"completion_percent\" is null)\n    or (\"library_items\".\"kind\" = 'lti' and \"library_items\".\"completion_rule\" = 'tool_reports'\n      and \"library_items\".\"content_url\" is not null and \"library_items\".\"duration_seconds\" is null and \"library_items\".\"completion_percent\" is null)\n    or (\"library_items\".\"kind\" in ('page', 'file') and \"library_items\".\"completion_rule\" = 'on_confirm'\n      and \"library_items\".\"content_url\" is null and \"library_items\".\"duration_seconds\" is null and \"library_items\".\"completion_percent\" is null)"
         },
         "library_items_page_fits_kind": {
           "name": "library_items_page_fits_kind",
@@ -6398,7 +6398,7 @@
         },
         "course_items_rule_fits_kind": {
           "name": "course_items_rule_fits_kind",
-          "value": "(\"course_items\".\"kind\" = 'link' and \"course_items\".\"completion_rule\" in ('on_open', 'on_confirm')\n      and \"course_items\".\"content_url\" is not null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" = 'video' and \"course_items\".\"completion_rule\" = 'watched_share'\n      and (\"course_items\".\"content_url\" is null or \"course_items\".\"video_id\" is null)\n      and (\"course_items\".\"content_url\" is not null or \"course_items\".\"video_id\" is not null or \"course_items\".\"removed_at\" is not null) and \"course_items\".\"completion_percent\" is not null and \"course_items\".\"completion_percent\" between 1 and 100)\n    or (\"course_items\".\"kind\" in ('coach', 'roleplay') and \"course_items\".\"completion_rule\" = 'on_result'\n      and \"course_items\".\"content_url\" is not null and \"course_items\".\"content_url\" !~ '[?#]'\n      and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or ((\"course_items\".\"kind\" in ('scorm', 'cmi5') and \"course_items\".\"completion_rule\" = 'content_reports'\n        or \"course_items\".\"kind\" = 'scorm' and \"course_items\".\"completion_rule\" = 'on_open')\n      and \"course_items\".\"content_url\" is null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" = 'lti' and \"course_items\".\"completion_rule\" = 'tool_reports'\n      and \"course_items\".\"content_url\" is not null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" in ('page', 'file') and \"course_items\".\"completion_rule\" = 'on_confirm'\n      and \"course_items\".\"content_url\" is null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" = 'session' and \"course_items\".\"completion_rule\" = 'on_result'\n      and \"course_items\".\"content_url\" is null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)"
+          "value": "(\"course_items\".\"kind\" = 'link' and \"course_items\".\"completion_rule\" in ('on_open', 'on_confirm')\n      and \"course_items\".\"content_url\" is not null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" = 'video' and \"course_items\".\"completion_rule\" = 'watched_share'\n      and (\"course_items\".\"content_url\" is null or \"course_items\".\"video_id\" is null)\n      and (\"course_items\".\"content_url\" is not null or \"course_items\".\"video_id\" is not null or \"course_items\".\"removed_at\" is not null) and \"course_items\".\"completion_percent\" is not null and \"course_items\".\"completion_percent\" between 1 and 100)\n    or (\"course_items\".\"kind\" in ('coach', 'roleplay') and \"course_items\".\"completion_rule\" = 'on_result'\n      and \"course_items\".\"content_url\" is not null and \"course_items\".\"content_url\" !~ '[?#]'\n      and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" in ('scorm', 'cmi5') and \"course_items\".\"completion_rule\" = 'content_reports'\n      and \"course_items\".\"content_url\" is null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" = 'lti' and \"course_items\".\"completion_rule\" = 'tool_reports'\n      and \"course_items\".\"content_url\" is not null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" in ('page', 'file') and \"course_items\".\"completion_rule\" = 'on_confirm'\n      and \"course_items\".\"content_url\" is null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" = 'session' and \"course_items\".\"completion_rule\" = 'on_result'\n      and \"course_items\".\"content_url\" is null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)"
         },
         "course_items_page_fits_kind": {
           "name": "course_items_page_fits_kind",
@@ -9480,7 +9480,7 @@
         },
         "scorm_packages_scorm_version_known": {
           "name": "scorm_packages_scorm_version_known",
-          "value": "\"scorm_packages\".\"scorm_version\" in ('1.2', '2004', 'ims')"
+          "value": "\"scorm_packages\".\"scorm_version\" in ('1.2', '2004')"
         }
       },
       "isRLSEnabled": false
@@ -18930,6 +18930,90 @@
           "value": "\"learner_notes\".\"version\" >= 1"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.pending_import_codes": {
+      "name": "pending_import_codes",
+      "schema": "",
+      "columns": {
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "pending_import_codes_overdue": {
+          "name": "pending_import_codes_overdue",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pending_import_codes_person_organisation_fk": {
+          "name": "pending_import_codes_person_organisation_fk",
+          "tableFrom": "pending_import_codes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "person_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pending_import_codes_organisation_id_person_id_pk": {
+          "name": "pending_import_codes_organisation_id_person_id_pk",
+          "columns": [
+            "organisation_id",
+            "person_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },
