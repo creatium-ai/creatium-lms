@@ -84,6 +84,7 @@ export function Lesson({
   due,
   back,
   children,
+  notes,
   after,
 }: LessonFrameProps): JSX.Element {
   const [under, setUnder] = useState<HTMLElement | null>(null);
@@ -100,7 +101,10 @@ export function Lesson({
       </div>
       <div className={styles.under}>
         <div ref={setUnder} className={styles.finish} />
-        <Standing lesson={lesson} due={due} />
+        <div className={styles.line}>
+          <Standing lesson={lesson} due={due} />
+          {notes}
+        </div>
         {after}
       </div>
     </div>

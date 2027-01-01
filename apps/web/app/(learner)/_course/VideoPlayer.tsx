@@ -7,6 +7,7 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState, type JSX } fr
 import { isTransient, type ClientResult } from '../_client/learner-api';
 import { launchAlone } from '../_player/launch-alone';
 import type { Stopped } from '../_player/reporter';
+import { useMomentsOfCover } from '../_notes/moments';
 import { useLessonFrame } from './look';
 import { takePress } from './opened-by-press';
 import { PlainVideoCover } from './PlainVideoCover';
@@ -148,6 +149,7 @@ export function VideoPlayer({ live, paths }: PlayerProps): JSX.Element {
   const start = useVideoStart(live);
   useStartsAsItOpens(start);
   const { launch: launched, run } = start.state;
+  useMomentsOfCover(launched === null, () => void start.begin());
   if (launched === null) {
     return <Cover live={live} start={start} />;
   }

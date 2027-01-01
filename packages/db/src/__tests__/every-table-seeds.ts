@@ -413,6 +413,14 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     userId: lead,
     keyHash: createHash('sha256').update(`calendar ${org}`).digest('hex'),
   });
+  await db.insert(schema.learnerNotes).values({
+    id: randomUUID(),
+    organisationId: org,
+    userId: lead,
+    courseId: course.id,
+    text: 'Real note',
+    atSeconds: 83,
+  });
   await db.insert(schema.personInvites).values({
     organisationId: org,
     userId: lead,

@@ -243,6 +243,7 @@ describe('loading', () => {
       course_renewals: 0,
       survey_asked: 0,
       survey_answers: 0,
+      learner_notes: 0,
       course_picture_settings: 0,
       made_pictures: 0,
       ai_coaches: 0,

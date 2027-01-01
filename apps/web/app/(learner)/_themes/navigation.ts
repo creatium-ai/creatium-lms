@@ -1,4 +1,4 @@
-import { INBOX_PATH, LEARNER_HOME } from '../_ui/routes';
+import { INBOX_PATH, LEARNER_HOME, NOTES_PATH } from '../_ui/routes';
 import type { Section } from './types';
 
 /** The learner menu. Every theme draws these same items, in its own way. */
@@ -23,7 +23,8 @@ export interface OpenSection {
 }
 
 /**
- * Which menu item an address belongs to. Skills open from the home. Settings opens from
+ * Which menu item an address belongs to. Skills open from the home, and the
+ * person's notes from their courses. Settings opens from
  * the account menu, so it marks nothing here.
  */
 export function openSection(
@@ -32,6 +33,9 @@ export function openSection(
 ): OpenSection | null {
   if (pathname === INBOX_PATH) {
     return null;
+  }
+  if (pathname === NOTES_PATH) {
+    return { section: 'courses', current: SUBPAGE };
   }
   if (pathname.startsWith('/skills/')) {
     return { section: 'home', current: SUBPAGE };
