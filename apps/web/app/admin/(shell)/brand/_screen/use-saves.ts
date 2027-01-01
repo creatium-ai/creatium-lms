@@ -43,7 +43,7 @@ export function useSaves(draft: Chosen, page: Page) {
     turn,
     partsNow: () => {
       const waits = ownBeside(chosen.now.current, draft.live.current.look ?? STANDARD_LOOK);
-      return own.without(partsNow(), waits).map(answers.track);
+      return own.toPublish(partsNow(), waits);
     },
     onStart: own.flush,
     onSaved: draft.onSaved,

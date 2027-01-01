@@ -52,22 +52,31 @@ function editsOf(chosen: Chosen['chosen'], begin: () => void, touch: (of: SavesI
   };
 }
 
+/** A website can supply one color while a picker edit to the other is pending or refused. */
+function includesPickerEdit({ colors }: Part, own?: BrandLook): boolean {
+  return !!own && (colors?.mainColor === own.mainColor || colors?.accentColor === own.accentColor);
+}
+
 /** What saves itself on the Brand page. Off: nothing does, as in setup. */
 export function useSelfSaving({ chosen, live, saved, onSaved }: Chosen, options: Options) {
   const { turn, answers, fallback, on } = options;
+  // Read when the write gets its turn, after any earlier save has answered.
+  const guard = (part: Part) =>
+    answers.track({ ...part, send: (previous) => part.send(previous, answers.seen()) });
   const auto = useAutosave({
     turn,
     partsNow: () => (on ? ownParts(chosen.now.current, choiceOf(live.current, fallback)) : []),
-    guard: (part) => {
-      const seen = answers.seen();
-      return answers.track({ ...part, send: (previous) => part.send(previous, seen) });
-    },
+    guard,
     choiceOfBrand: (brand = live.current) => choiceOf(brand, fallback),
     onSaved,
     change: chosen.edit,
   });
   const without = (parts: readonly Part[], waits: unknown): readonly Part[] =>
     on ? parts.filter(({ of }) => of !== 'theme' && (of !== 'look' || waits)) : parts;
+  const toPublish = (parts: readonly Part[], own?: BrandLook) =>
+    without(parts, own).map((part) =>
+      on && includesPickerEdit(part, own) ? guard(part) : answers.track(part),
+    );
   /** For Undo of what waits for Publish: a color or theme on its way to being saved stays. */
   const withoutWaiting = (inUse: Choice): Choice => {
     const { now } = chosen;
@@ -84,5 +93,5 @@ export function useSelfSaving({ chosen, live, saved, onSaved }: Chosen, options:
     undoSaved: auto.undo,
     ...editsOf(chosen, auto.begin, on ? auto.touch : () => undefined),
   };
-  return { brand, flush: auto.flush, without, withoutWaiting };
+  return { brand, flush: auto.flush, without, withoutWaiting, toPublish };
 }
