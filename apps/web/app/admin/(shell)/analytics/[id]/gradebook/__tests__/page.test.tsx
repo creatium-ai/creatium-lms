@@ -99,8 +99,8 @@ describe('the gradebook page', () => {
     answer(
       book({
         items: [
-          { ...ada, scores: [score, open40], markedComplete: [exam] },
-          { ...bo, markedComplete: [quiz, exam], grade: { status: 'marked' } },
+          { ...ada!, scores: [score, open40], markedComplete: [exam] },
+          { ...bo!, markedComplete: [quiz, exam], grade: { status: 'marked' } },
         ],
       }),
     );
