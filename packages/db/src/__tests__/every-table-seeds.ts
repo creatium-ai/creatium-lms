@@ -59,6 +59,11 @@ async function someoneWatching(db: TestDb, org: string): Promise<void> {
   await seedCaptions(db, org, videoId);
 }
 
+async function seedWiki(db: TestDb, organisationId: string, courseId: string) {
+  const { pageId } = await seedPage(db, organisationId, 'What the authors know');
+  await db.insert(schema.courseWikis).values({ organisationId, courseId, pageId });
+}
+
 async function seedCoursePicture(db: TestDb, organisationId: string, courseId: string) {
   const version = randomUUID();
   await db.insert(schema.coursePictures).values({
@@ -185,6 +190,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     title: 'Real news',
     text: 'The second lesson has a new video.',
   });
+  await seedWiki(db, org, course.id);
   const [enrolment] = await db
     .insert(schema.enrolments)
     .values({ organisationId: org, userId: lead, courseId: course.id })

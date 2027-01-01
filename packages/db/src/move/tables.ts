@@ -1,6 +1,7 @@
 import { getTableName, sql, type SQL } from 'drizzle-orm';
 import { getTableConfig, type PgColumn } from 'drizzle-orm/pg-core';
 import { COURSE_TABLES } from './course-tables.js';
+import { ENROLMENT_TABLES } from './enrolment-tables.js';
 import { PEOPLE_TABLES } from './people-tables.js';
 import { PROGRESS_TABLES } from './progress-tables.js';
 import { type MovedTable } from './types.js';
@@ -11,7 +12,12 @@ import { type MovedTable } from './types.js';
  * `videos.course_id` once the courses are there. A new table or column is added here or to
  * `LEFT_TABLES`: a test fails until it is.
  */
-export const MOVED_TABLES = [...PEOPLE_TABLES, ...COURSE_TABLES, ...PROGRESS_TABLES];
+export const MOVED_TABLES = [
+  ...PEOPLE_TABLES,
+  ...COURSE_TABLES,
+  ...ENROLMENT_TABLES,
+  ...PROGRESS_TABLES,
+];
 
 /** The names of the tables to read, in the order they can be written in. */
 export const movedTableNames = (): string[] => MOVED_TABLES.map(({ table }) => getTableName(table));

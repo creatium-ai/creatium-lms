@@ -18,6 +18,9 @@ export const coursePath = (courseId: string): string => `${MY_COURSES_PATH}/${co
 export const homeCoursePath = (courseId: string): string =>
   `${LEARNER_HOME}?${ACTIVE_COURSE}=${encodeURIComponent(courseId)}`;
 
+export const WIKI_TITLE = 'Course wiki';
+export const wikiPath = (courseId: string): string => `${coursePath(courseId)}/wiki`;
+
 /** Everything in a course by type. The current module on the home opens it. */
 export const upskillPath = (courseId: string): string => `${coursePath(courseId)}/upskill`;
 

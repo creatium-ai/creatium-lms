@@ -24,6 +24,7 @@ import { loadMayRead } from '../_mayread/load';
 import { loadModules } from '../_modules/load';
 import { loadRemoved } from '../_removed/load';
 import { loadOtherTools } from '../_tool/load';
+import { loadWikiCard } from '../_wiki/load';
 
 interface PageProps {
   params?: Promise<{ id?: string }>;
@@ -59,6 +60,20 @@ function loadPeople({ id, published }: Course, abilities: Abilities, query: Addr
   ]);
 }
 
+/** What only someone who may change the course sets up in its Details. */
+async function loadSettings(course: Course, abilities: Abilities, lms: string) {
+  if (!abilities.manageCourses) {
+    return { certificates: null, grades: null, announcements: null, wiki: null };
+  }
+  const [certificates, grades, announcements, wiki] = await Promise.all([
+    loadCertificateCard(course, lms),
+    loadGradesCard(course.id),
+    loadAnnouncementsCard(course, abilities.sendAnnouncements),
+    loadWikiCard(course),
+  ]);
+  return { certificates, grades, announcements, wiki };
+}
+
 /**
  * How many learners the course has. Only a draft is waited for: it says on the page who does not see
  * it. A published course has the number on a tab, where it may come later.
@@ -75,17 +90,14 @@ async function loadNumbers(course: Course, abilities: Abilities) {
 
 /** What the page shows besides the course itself and its lessons. */
 async function loadParts(course: Course, abilities: Abilities, query: AddressParams, lms: string) {
-  const [people, address, tools, assistants, feedback, certificates, grades, announcements] =
-    await Promise.all([
-      loadPeople(course, abilities, query),
-      openAddress(),
-      loadOtherTools(course),
-      loadAssistants(course),
-      loadFeedback(course.id),
-      abilities.manageCourses ? loadCertificateCard(course, lms) : null,
-      abilities.manageCourses ? loadGradesCard(course.id) : null,
-      abilities.manageCourses ? loadAnnouncementsCard(course, abilities.sendAnnouncements) : null,
-    ]);
+  const [people, address, tools, assistants, feedback, settings] = await Promise.all([
+    loadPeople(course, abilities, query),
+    openAddress(),
+    loadOtherTools(course),
+    loadAssistants(course),
+    loadFeedback(course.id),
+    loadSettings(course, abilities, lms),
+  ]);
   const [assigned, catalog, joining, learners] = people;
   const cards = (
     <>
@@ -93,7 +105,7 @@ async function loadParts(course: Course, abilities: Abilities, query: AddressPar
       {joining?.card}
     </>
   );
-  const own = { assigned, catalog: cards, joining, learners, certificates, grades, announcements };
+  const own = { assigned, catalog: cards, joining, learners, ...settings };
   return { ...own, address, tools, assistants, feedback };
 }
 

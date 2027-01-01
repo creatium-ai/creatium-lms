@@ -87,6 +87,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   'part of a read of an enrolment, or after one': [
     'courses/due.ts dueOfEnrolmentAt',
     'courses/item-counts.ts itemCounts',
+    'courses/wiki/mine.ts findMyWiki',
+    'courses/wiki/mine.ts findMyWikiPicture',
     // The preview reads it without an enrolment, once it found the course with the condition.
     'courses/items/outline.ts rowsOf',
     // findMyCourse checks the course, enrolment and availability before reading the item.
@@ -95,9 +97,11 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-search/search.ts found',
   ],
   'part of a condition on a lesson, in a statement that finds its course itself': [
+    'courses/at-risk-facts.ts FAILED_LESSONS',
     'courses/items/opening.ts opensAt',
     'courses/items/shown.ts THE_ITEM',
     'courses/items/shown.ts isShown',
+    'lti/roster.ts opensTool',
   ],
   'the join to the newest package, `currentPackage`, has the condition': [
     'lesson-search/searched.ts withRules',
@@ -148,6 +152,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   ],
   'a reservation must find even a hidden attempt to prevent reuse. Replay checks fileCanBeFound before reading and returning it':
     ['lesson-files/upload.ts claimLessonUpload'],
+  'a page made in the same step, which nothing names': ['courses/wiki/start.ts addWiki'],
   'an upload that no lesson names yet': [
     'lesson-files/upload.ts dropLessonFile',
     'lesson-files/upload.ts finishLessonFile',

@@ -6,6 +6,7 @@ import { answerCourses, isCoursesPath } from './admin-courses.ts';
 import { answerAiProvider, isAiProviderPath } from './ai-provider.ts';
 import { answerCreatium, isCreatiumPath } from './creatium.ts';
 import { answerAnnouncements, isAnnouncementsPath } from './announcements.ts';
+import { answerWiki, isWikiPath } from './course-wiki.ts';
 import { answerAudit, isAuditPath } from './audit.ts';
 import { answerAiCoach, isAiCoachPath } from './ai-coach.ts';
 import { answerBrand, isBrandPath, pendingReads } from './brand.ts';
@@ -26,6 +27,7 @@ import { answerInviteLink, isInviteLinkPath } from './invite-password.ts';
 import { answerLessonFiles, isLessonFilesPath } from './lesson-files.ts';
 import { answerLessonPages, isLessonPagesPath } from './lesson-pages.ts';
 import { answerLibrary, isLibraryPath } from './library.ts';
+import { answerLibraryPackages, isLibraryPackagesPath } from './library-packages.ts';
 import { answerLtiTools, isLtiToolsPath } from './lti-tools.ts';
 import { answerMcp, answerMcpConnection, controlMcp } from './mcp.ts';
 import { answerMyLms, enterOpenLms, isMyLmsPath, personIn } from './my-lms.ts';
@@ -143,6 +145,8 @@ const AREAS: readonly Area[] = [
   { holds: isCompanyPath, answer: answerCompany },
   { holds: isUploadsPath, answer: answerUploads },
   { holds: isPackagesPath, answer: answerPackages },
+  // Before the library and the courses, whose paths it shares.
+  { holds: isLibraryPackagesPath, answer: answerLibraryPackages },
   { holds: isLessonFilesPath, answer: answerLessonFiles },
   { holds: isAuditPath, answer: answerAudit },
   { holds: isRegistrationPath, answer: answerRegistration },
@@ -155,6 +159,7 @@ const AREAS: readonly Area[] = [
   { holds: isPathsPath, answer: answerPaths },
   { holds: isSurveyPath, answer: answerSurvey },
   { holds: isAnnouncementsPath, answer: answerAnnouncements },
+  { holds: isWikiPath, answer: answerWiki },
   { holds: isCoursePreviewPath, answer: answerCoursePreview },
   { holds: isCatalogPath, answer: answerCatalog },
   { holds: isCoursesPath, answer: answerCourses },

@@ -11,7 +11,7 @@ const FROM_TABLET = '@media (width >= 700px)';
 const EDGE = '1px solid var(--line)';
 
 /** Glass of the theme, as its other cards. */
-const Root = styled('section')({
+export const Root = styled('section')({
   boxSizing: 'border-box',
   width: 'min(100%, 1200px)',
   minWidth: 0,
@@ -25,7 +25,7 @@ const Root = styled('section')({
   [FROM_TABLET]: { padding: '26px 28px' },
 });
 
-const Head = styled('div')({
+export const Head = styled('div')({
   display: 'flex',
   flexWrap: 'wrap',
   alignItems: 'baseline',

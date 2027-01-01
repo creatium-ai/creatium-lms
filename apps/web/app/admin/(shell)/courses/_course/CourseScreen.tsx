@@ -26,7 +26,7 @@ import { CourseHero } from './CourseHero';
 import { CourseNotices, RefusedFile, Trail, type CourseNoticesProps } from './CourseNotices';
 import { CoursePanel } from './CoursePanel';
 import { CourseTabs, type CourseTab } from './CourseTabs';
-import { DetailsPanel, type DetailsPanelProps } from './DetailsPanel';
+import { DetailsPanel, type AuthorCards, type DetailsPanelProps } from './DetailsPanel';
 import type { CourseView } from './load';
 import { coursePath, stateOf, type LearnerCounts } from './model';
 import { contentsOf, knownOf, WHOLE } from './SavedOutline';
@@ -60,7 +60,7 @@ export function MissingCourse({
   );
 }
 
-export interface CourseScreenProps extends Pick<DetailsPanelProps, 'catalog' | 'announcements'> {
+export interface CourseScreenProps extends AuthorCards {
   view: CourseView;
   /** What the course is made of. Left out where there is no course to show. */
   content?: ModulesView;
@@ -147,6 +147,7 @@ function Details(props: OneCourseProps & Pick<DetailsPanelProps, 'state' | 'cont
       canEdit={abilities.manageCourses}
       feedback={<FeedbackSection courseId={course.id} view={props.feedback} />}
       announcements={props.announcements}
+      wiki={props.wiki}
       certificates={abilities.manageCourses ? props.certificates : null}
       grades={abilities.manageCourses ? props.grades : null}
       catalog={props.catalog}

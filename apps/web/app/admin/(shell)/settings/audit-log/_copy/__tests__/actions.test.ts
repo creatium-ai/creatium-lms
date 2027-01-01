@@ -31,6 +31,7 @@ describe('what the log calls each change', () => {
       'course.updated',
       'course.video_attached',
       'course.video_detached',
+      'course.wiki_started',
       'video_upload.cancelled',
       'video_upload.refused',
       'video_upload.started',

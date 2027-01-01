@@ -70,6 +70,7 @@ export const AUDIT_ACTIONS = [
   'course.announcement_added',
   'course.announcement_changed',
   'course.announcement_deleted',
+  'course.wiki_started',
   'course.picture_ordered',
   'enrolment.added',
   'enrolment.removed',
