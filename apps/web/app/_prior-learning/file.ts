@@ -23,10 +23,12 @@ export async function sendFile(id: string, file: File): Promise<string | null> {
       credentials: 'same-origin',
       signal: AbortSignal.timeout(UPLOAD_MS),
     });
+    // Read to its end when it is kept too: an answer left unread is broken off by the next page.
+    const answer: unknown = await reply.json().catch(() => null);
     if (reply.ok) {
       return null;
     }
-    const refusal = Refusal.safeParse(await reply.json().catch(() => null));
+    const refusal = Refusal.safeParse(answer);
     return fileRefused(refusal.data?.error.code);
   } catch {
     return SENT.lost;
