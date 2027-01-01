@@ -70,8 +70,15 @@ const ENDS: Partial<Record<StopReason, CoverNote>> = {
   refused: 'refused',
 };
 
+interface OnStage {
+  /** There for as long as this launch is. */
+  stage: RefObject<HTMLDivElement | null>;
+  /** Empty while a content package shows a page that opens in a tab. */
+  frame: FrameRef;
+}
+
 /** Takes the content away: its page goes first, so it can save, and then the frame. */
-export function useClosing(frame: FrameRef, { stop }: PackageCourse) {
+export function useClosing({ stage, frame }: OnStage, { stop }: PackageCourse) {
   const [closing, setClosing] = useState(false);
   const going = useRef<Promise<void> | null>(null);
   const close = useCallback(
@@ -81,20 +88,20 @@ export function useClosing(frame: FrameRef, { stop }: PackageCourse) {
         if (frame.current !== null) {
           await emptyFrame(frame.current);
         }
-        // Without a frame this launch ended in another way meanwhile, and a new one may be open.
-        if (frame.current !== null) {
+        // Without its stage this launch ended in another way meanwhile, and a new one may be open.
+        if (stage.current !== null) {
           stop(note);
         }
       };
       return (going.current ??= empty());
     },
-    [frame, stop],
+    [stage, frame, stop],
   );
   return { closing, close };
 }
 
-/** Counts from when the frame was drawn until its content is there. */
-function useWait() {
+/** Counts from when the frame was drawn until its content is there. Not when there is none yet. */
+function useWait(hasFrame: boolean) {
   const [wait, setWait] = useState<FrameState['wait']>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const arrived = useCallback(() => {
@@ -102,12 +109,15 @@ function useWait() {
     setWait(null);
   }, []);
   useEffect(() => {
+    if (!hasFrame) {
+      return undefined;
+    }
     timers.current = [
       setTimeout(() => setWait('loading'), LOADING_AFTER_MS),
       setTimeout(() => setWait('slow'), SLOW_AFTER_MS),
     ];
     return () => timers.current.forEach(clearTimeout);
-  }, []);
+  }, [hasFrame]);
   return { wait, arrived };
 }
 
@@ -129,11 +139,11 @@ function useMessages(
 /** What the content's frame says about itself. Only a SCORM one says anything. */
 export function useFrameState(
   frame: FrameRef,
-  { reports }: PackageOpening,
+  { reports, startsInTab }: PackageOpening,
   { check, stop, again, setUnsaved }: PackageCourse,
 ): FrameState {
   const [state, setState] = useState(NOTHING_SAID);
-  const { wait, arrived } = useWait();
+  const { wait, arrived } = useWait(startsInTab !== true);
   const stopped = async (reason: StopReason): Promise<void> => {
     const note = ENDS[reason];
     if (note !== undefined) {

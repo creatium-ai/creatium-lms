@@ -92,6 +92,39 @@ describe('a content package', () => {
     expect(stored).toMatchObject([{ scoreRaw: null, scoreScaled: null, success: 'unknown' }]);
   });
 
+  const withPdf = (first: boolean) => {
+    const manifest = MANIFEST.replaceAll(first ? 'index.html' : 'fire/alarms.html', 'Plan%201.PDF');
+    return handbook(manifest, [...PAGES, { name: 'Plan 1.PDF', data: '%PDF-1.7' }]);
+  };
+
+  it('says which of its pages open in a tab, by the type they are sent with', async () => {
+    const { courseId, learner } = await playable(w, withPdf(false));
+    const res = await learner.call('post', `/me/courses/${courseId}/launch`);
+    const { scorm, attempt } = LaunchResponse.parse(res.body);
+    const [first, heading] = MENU;
+    const pdf = { title: 'Alarms', level: 2, href: 'Plan%201.PDF', newTab: true };
+    expect(scorm?.menu).toEqual([first, heading, pdf]);
+    expect(attempt.completedAt).not.toBeNull();
+    const shown = await askPreview(w, await draft(w, withPdf(false)));
+    expect(shown.body).toMatchObject({ scorm: { menu: [first, heading, pdf] } });
+  });
+
+  it('that starts with one of those is done once that was opened, and not before', async () => {
+    const { courseId, learner } = await playable(w, withPdf(true));
+    const stateNow = async () =>
+      MyCourse.parse((await learner.call('get', `/me/courses/${courseId}`)).body).state;
+    const res = await learner.call('post', `/me/courses/${courseId}/launch`);
+    const { scorm, attempt } = LaunchResponse.parse(res.body);
+    expect(scorm?.menu?.[0]).toMatchObject({ newTab: true });
+    expect(attempt).toMatchObject({ progress: 0, completedAt: null });
+    const at = new URL('Plan%201.PDF', scorm?.playerUrl);
+    await request(w.content).head(at.pathname).set('host', at.hostname);
+    expect(await stateNow()).toBe('in_progress');
+    const page = await request(w.content).get(at.pathname).set('host', at.hostname);
+    expect([page.status, page.headers['content-type']]).toEqual([200, 'application/pdf']);
+    expect(await stateNow()).toBe('completed');
+  });
+
   it('takes no result from its pages, as nothing in it may report', async () => {
     const at = await playable(w, handbook());
     const played = await play(at);

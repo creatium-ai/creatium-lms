@@ -59,7 +59,7 @@ export const Heading = styled('p')(({ theme }) => ({
   color: theme.maker.text.secondary,
 }));
 
-export const Page = styled('button')(({ theme }) => ({
+const page = (theme: Theme) => ({
   ...line(theme),
   border: 0,
   borderRadius: 12,
@@ -69,4 +69,16 @@ export const Page = styled('button')(({ theme }) => ({
   '&:hover': { background: theme.maker.surface.inset },
   '&[aria-current]': { background: theme.maker.surface.inset, fontWeight: 600 },
   '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: -2 },
+});
+
+export const Page = styled('button')(({ theme }) => page(theme));
+
+/** A page for a tab of its own, which says so under its name. */
+export const TabPage = styled('a')(({ theme }) => ({
+  ...page(theme),
+  flexDirection: 'column',
+  alignItems: 'flex-start',
+  justifyContent: 'center',
+  textDecoration: 'none',
+  '& small': { ...theme.typography.bodySm, color: theme.maker.text.secondary },
 }));
