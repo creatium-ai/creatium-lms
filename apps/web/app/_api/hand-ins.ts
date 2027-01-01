@@ -4,6 +4,7 @@ import {
   HandInForReview,
   type HandInParams,
   type HandInsQuery,
+  type PeerReviewParams,
   type ReviewHandInBody,
 } from '@open-lms/contracts';
 import { callAdminApi, telling, type ApiResult, type Told } from './admin-call';
@@ -41,3 +42,26 @@ export const reviewHandIn = (
     'course_not_published',
     'not_published',
   );
+
+/** Gives it to one more learner to review. Whom, the LMS picks. */
+export const giveHandIn = ({
+  courseId,
+  handInId,
+}: HandInParams): Promise<ApiResult<HandInForReview>> =>
+  callAdminApi({
+    method: 'POST',
+    path: `${pathOf(courseId)}/${handInId}/peer-reviews`,
+    shape: HandInForReview,
+  });
+
+/** What a learner said of it counts for nothing from now on. */
+export const takeAwayReview = ({
+  courseId,
+  handInId,
+  reviewId,
+}: PeerReviewParams): Promise<ApiResult<HandInForReview>> =>
+  callAdminApi({
+    method: 'POST',
+    path: `${pathOf(courseId)}/${handInId}/peer-reviews/${reviewId}/take-away`,
+    shape: HandInForReview,
+  });

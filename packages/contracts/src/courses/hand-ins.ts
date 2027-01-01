@@ -115,7 +115,9 @@ export const HandInParams = CourseParams.extend({ handInId: z.guid() });
 export type HandInParams = z.infer<typeof HandInParams>;
 
 export const PeerReviewParams = HandInParams.extend({ reviewId: z.guid() });
+export type PeerReviewParams = z.infer<typeof PeerReviewParams>;
 export const MyPeerReviewParams = AttemptParams.extend({ reviewId: z.guid() });
+export type MyPeerReviewParams = z.infer<typeof MyPeerReviewParams>;
 
 /** A review by another learner, for a trainer. Only trainers see who wrote it. */
 export const PeerReviewForTrainer = z.object({

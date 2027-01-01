@@ -107,7 +107,7 @@ export function useHandIns(attemptId: string, live: LivePlayable, { accepts, rea
     busy.current = false;
     setSending(false);
   };
-  return { mine, read, draft, change, trouble, isSending, send };
+  return { mine, read, show, draft, change, trouble, isSending, send };
 }
 
 export type HandIns = ReturnType<typeof useHandIns>;

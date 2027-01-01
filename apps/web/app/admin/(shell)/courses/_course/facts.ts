@@ -43,7 +43,9 @@ export function completionOf(content: Addressed | CourseContentInput): string {
     return 'Done when the learner sends an answer';
   }
   if (content.kind === 'assignment') {
-    return 'Done when a trainer accepts what was handed in';
+    return content.peerReview
+      ? 'Done when other learners reviewed it, and the learner reviewed theirs'
+      : 'Done when a trainer accepts what was handed in';
   }
   if (content.kind !== 'link') {
     return ON_RESULT[content.kind];

@@ -4,6 +4,7 @@ import type { HandInWay } from '@open-lms/contracts';
 import { Button, RadioGroup, TextArea, TextField } from '@open-lms/maker-ui';
 import type { FormEvent, JSX } from 'react';
 import { ASSIGNMENT_COPY as C, TROUBLE, WAY_LABEL } from './copy';
+import { PEER_COPY } from './peer-copy';
 import * as S from './styles';
 import type { HandIns } from './use-hand-ins';
 
@@ -45,10 +46,12 @@ const FIELD = { text: TextWork, link: LinkWork } as const;
 interface HandInFormProps {
   work: HandIns;
   accepts: readonly HandInWay[];
+  /** Other learners read it, and are not told whose it is. */
+  isForPeers?: boolean;
 }
 
 /** One version to hand in. Where there is more than one way, the learner chooses. */
-export function HandInForm({ work, accepts }: HandInFormProps): JSX.Element {
+export function HandInForm({ work, accepts, isForPeers = false }: HandInFormProps): JSX.Element {
   const { draft, change, isSending, mine } = work;
   const Field = FIELD[draft.way];
   const submit = (event: FormEvent) => {
@@ -67,6 +70,7 @@ export function HandInForm({ work, accepts }: HandInFormProps): JSX.Element {
           onChange={(value) => change({ way: value === 'link' ? 'link' : 'text' })}
         />
       ) : null}
+      {isForPeers ? <S.Quiet>{PEER_COPY.hint}</S.Quiet> : null}
       <Field {...work} />
       <Button type="submit" size="lg" loading={isSending} busyLabel={C.sending}>
         {mine?.items.some(({ earlierRound }) => !earlierRound) ? C.sendAgain : C.send}

@@ -5,6 +5,7 @@ import { Checkbox, Switch, TextArea, TextField } from '@open-lms/maker-ui';
 import { useId, type JSX, type ReactNode } from 'react';
 import { ASSIGNMENT_COPY as C, WAY_LABEL } from './assignment-copy';
 import { assignmentField } from './assignment-lesson';
+import { PeerFields } from './PeerFields';
 import * as S from './styles';
 import type { AssignmentForm } from './useAssignment';
 
@@ -39,44 +40,62 @@ function Ways({ values, errors, set }: Fields): JSX.Element {
   );
 }
 
+const Words = ({ values, errors, set }: Fields): JSX.Element => (
+  <>
+    <TextField
+      id={assignmentField('title')}
+      label={C.title}
+      placeholder={C.titleExample}
+      maxLength={MAX_TITLE_LENGTH}
+      value={values.title}
+      error={errors.title}
+      onChange={(event) => set({ title: event.target.value })}
+    />
+    <TextArea
+      id={assignmentField('instructions')}
+      label={C.instructions}
+      placeholder={C.instructionsExample}
+      rows={5}
+      maxLength={MAX_INSTRUCTIONS}
+      value={values.instructions}
+      error={errors.instructions}
+      onChange={(event) => set({ instructions: event.target.value })}
+    />
+  </>
+);
+
 export interface AssignmentFieldsProps {
   form: Fields;
   /** Which module it goes to, where that is asked. */
   into?: ReactNode;
+  /** Learners review each other already. */
+  isFixed?: boolean;
 }
 
 /** What an assignment is called, what to do, and what learners can hand in. */
-export function AssignmentFields({ form, into }: AssignmentFieldsProps): JSX.Element {
+export function AssignmentFields({
+  form,
+  into,
+  isFixed = false,
+}: AssignmentFieldsProps): JSX.Element {
   const { values, errors, set } = form;
   return (
     <S.Fields>
-      <TextField
-        id={assignmentField('title')}
-        label={C.title}
-        placeholder={C.titleExample}
-        maxLength={MAX_TITLE_LENGTH}
-        value={values.title}
-        error={errors.title}
-        onChange={(event) => set({ title: event.target.value })}
-      />
-      <TextArea
-        id={assignmentField('instructions')}
-        label={C.instructions}
-        placeholder={C.instructionsExample}
-        rows={5}
-        maxLength={MAX_INSTRUCTIONS}
-        value={values.instructions}
-        error={errors.instructions}
-        onChange={(event) => set({ instructions: event.target.value })}
-      />
+      <Words {...form} />
       <Ways {...form} />
+      <PeerFields
+        peers={values.peers}
+        errors={errors.peers}
+        isFixed={isFixed}
+        set={(change) => set({ peers: { ...values.peers, ...change } })}
+      />
       <Switch
         label={C.optional}
         checked={values.optional}
         onChange={(optional) => set({ optional })}
       />
       {into}
-      <S.Note>{C.review}</S.Note>
+      <S.Note>{values.peers.byLearners ? C.byLearners : C.review}</S.Note>
     </S.Fields>
   );
 }

@@ -2,7 +2,7 @@ import type { HandInForReview, HandInRow } from '@open-lms/contracts';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
-import { answerHandIn, readHandIn, readHandIns } from '../actions';
+import { answerHandIn, changePeers, readHandIn, readHandIns } from '../actions';
 import { HAND_IN_COPY as C } from '../copy';
 import { HandInsSection } from '../HandInsSection';
 import type { HandInsView } from '../load';
@@ -11,6 +11,7 @@ const refresh = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 vi.mock('../actions', () => ({
   answerHandIn: vi.fn(),
+  changePeers: vi.fn(),
   readHandIn: vi.fn(),
   readHandIns: vi.fn(),
 }));
@@ -187,5 +188,52 @@ describe('the hand-ins of a course', () => {
     await press(C.retry);
     expect(screen.queryByText(C.unread)).toBeNull();
     expect(screen.getByText('Ada Lindqvist')).toBeTruthy();
+  });
+});
+
+describe('work that other learners review', () => {
+  const review = {
+    id: id(8),
+    reviewer: { id: id(9), name: 'Ben Okoro', email: null },
+    sentAt: AT,
+    takenAway: false,
+    answers: [
+      { question: 'What is good?', words: 'The start.' },
+      { question: 'How clear is it?', points: 4 },
+    ],
+  };
+  const peer = { asked: 2, reviews: [review], canTakeAway: true, canGive: true };
+  const reviewed = { ...work, versions: work.versions.slice(0, 1), peer };
+  const openPeers = async () => {
+    vi.mocked(readHandIn).mockResolvedValue(reviewed);
+    await show(page([{ ...row, number: 1, peer: { got: 1, asked: 2 } }]));
+    await open();
+  };
+
+  it('says how far it is, who reviewed it, and what they said', async () => {
+    await openPeers();
+    expect(screen.getByText(/1 of 2 reviews/)).toBeTruthy();
+    expect(within(dialog()).getByText('Ben Okoro')).toBeTruthy();
+    expect(within(dialog()).getByText('The start.')).toBeTruthy();
+    expect(within(dialog()).getByText('4 of 5')).toBeTruthy();
+    expect(screen.getByRole('button', { name: C.accept })).toBeTruthy();
+  });
+
+  it('takes one away, and then it says so', async () => {
+    await openPeers();
+    const taken = { ...reviewed, peer: { ...peer, reviews: [{ ...review, takenAway: true }] } };
+    vi.mocked(changePeers).mockResolvedValue({ kind: 'changed', work: taken });
+    await press(`${C.takeAway}: Ben Okoro`);
+    const asked = { courseId: COURSE, handInId: row.id, reviewId: review.id };
+    expect(changePeers).toHaveBeenCalledWith(asked);
+    expect(within(dialog()).getByText(C.takenAway)).toBeTruthy();
+  });
+
+  it('says when nobody else can review it', async () => {
+    await openPeers();
+    vi.mocked(changePeers).mockResolvedValue({ kind: 'nobody' });
+    await press(C.give);
+    expect(changePeers).toHaveBeenLastCalledWith({ courseId: COURSE, handInId: row.id });
+    expect(within(dialog()).getByText(C.nobody)).toBeTruthy();
   });
 });

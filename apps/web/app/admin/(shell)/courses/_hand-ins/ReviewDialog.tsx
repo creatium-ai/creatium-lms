@@ -4,6 +4,7 @@ import type { HandInForReview } from '@open-lms/contracts';
 import { Button, Dialog, Notice, TextArea, TextField } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { HAND_IN_COPY as C, learnerName } from './copy';
+import { Peers } from './Peers';
 import * as S from './styles';
 import { useReview, type Reviewing, type ReviewProps } from './useReview';
 import { Versions } from './Versions';
@@ -60,7 +61,9 @@ const Answers = ({ sending, answer }: Reviewing): JSX.Element => (
   </>
 );
 
-const Work = ({ work }: { work: HandInForReview }): JSX.Element => (
+type WorkProps = Pick<Reviewing, 'peers'> & { work: HandInForReview };
+
+const Work = ({ work, peers }: WorkProps): JSX.Element => (
   <>
     {work.earlierRound ? <S.Quiet>{C.earlierRoundSaid}</S.Quiet> : null}
     <S.Version>
@@ -68,6 +71,7 @@ const Work = ({ work }: { work: HandInForReview }): JSX.Element => (
       <S.Written>{work.lesson.instructions}</S.Written>
     </S.Version>
     <Versions versions={work.versions} />
+    {work.peer ? <Peers peer={work.peer} {...peers} /> : null}
   </>
 );
 
@@ -105,7 +109,7 @@ export function ReviewDialog(props: ReviewDialogProps): JSX.Element {
       <S.Parts>
         {work === undefined ? <S.Quiet role="status">{C.loading}</S.Quiet> : null}
         {work === null ? <Notice tone="warning">{C.gone}</Notice> : null}
-        {work ? <Work work={work} /> : null}
+        {work ? <Work work={work} peers={review.peers} /> : null}
         {canReview ? <Fields {...review} /> : null}
         <div role="alert">{problem ? <Notice tone="warning">{problem}</Notice> : null}</div>
       </S.Parts>

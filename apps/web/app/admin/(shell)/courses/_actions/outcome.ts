@@ -18,6 +18,8 @@ export type Failure =
   | { kind: 'required_lesson' }
   /** People answered a poll whose answers or names setting would change. */
   | { kind: 'poll_answered' }
+  /** Learners review each other for an assignment, and how they do that would change. */
+  | { kind: 'reviews_begun' }
   /** The course is published, or would be, and all its lessons are hidden. */
   | { kind: 'nothing_shown' }
   /** The library no longer offers something the author added. Null: which one is not known. */
@@ -50,6 +52,7 @@ type OfOneScreen =
   | 'no_such_skill'
   | 'required_lesson'
   | 'poll_answered'
+  | 'reviews_begun'
   | 'nothing_shown'
   | 'not_in_library'
   | 'file_gone'

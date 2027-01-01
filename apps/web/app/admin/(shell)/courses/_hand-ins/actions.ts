@@ -4,11 +4,18 @@ import {
   CourseParams,
   HandInParams,
   HandInsQuery,
+  PeerReviewParams,
   ReviewHandInBody,
   type CourseHandIns,
   type HandInForReview,
 } from '@open-lms/contracts';
-import { fetchHandIn, fetchHandIns, reviewHandIn } from '../../../../_api/hand-ins';
+import {
+  fetchHandIn,
+  fetchHandIns,
+  giveHandIn,
+  reviewHandIn,
+  takeAwayReview,
+} from '../../../../_api/hand-ins';
 import { failureOf, type Failure } from '../_actions/outcome';
 
 /** `not_published`: a draft takes no answers, and learners would not see one. */
@@ -52,4 +59,24 @@ export async function answerHandIn(
     return { kind: 'saved' };
   }
   return answer.kind === 'not_published' ? { kind: 'not_published' } : failureOf(answer);
+}
+
+/** `nobody`: nobody else who handed in can review it. */
+export type PeerOutcome = { kind: 'changed'; work: HandInForReview } | { kind: 'nobody' } | Failure;
+
+/** Gives the work to one more learner, or takes away the review that is named. */
+export async function changePeers(
+  input: HandInParams & { reviewId?: string },
+): Promise<PeerOutcome> {
+  const work = HandInParams.safeParse(input);
+  const review = PeerReviewParams.safeParse(input);
+  if (!work.success || (input.reviewId !== undefined && !review.success)) {
+    return { kind: 'failed', requestId: null };
+  }
+  const answer = review.success ? await takeAwayReview(review.data) : await giveHandIn(work.data);
+  if (answer.ok) {
+    return { kind: 'changed', work: answer.data };
+  }
+  const isNobody = answer.kind === 'conflict' && answer.paths?.includes('reviewer') === true;
+  return isNobody ? { kind: 'nobody' } : failureOf(answer);
 }

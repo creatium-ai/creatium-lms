@@ -1,4 +1,4 @@
-import type { HandIn, HandInWay } from '@open-lms/contracts';
+import type { HandIn, HandInWay, MyPeerReviews } from '@open-lms/contracts';
 
 export const ASSIGNMENT_COPY = {
   way: 'Hand in',
@@ -34,6 +34,17 @@ export function stateText({ review }: Pick<HandIn, 'review'>): string {
     return 'Waiting for review';
   }
   return review.decision === 'accept' ? 'Accepted' : 'Changes asked';
+}
+
+/** The same for work that other learners review, until a trainer answers. */
+export function peerState(
+  { review, number, earlierRound }: HandIn,
+  peer: MyPeerReviews | undefined,
+): string | undefined {
+  if (!peer || review !== null || number > 1 || earlierRound) {
+    return undefined;
+  }
+  return peer.got < peer.asked ? `${peer.got} of ${peer.asked} reviewed` : 'Reviewed';
 }
 
 export const versionText = (number: number): string => `Version ${number}`;

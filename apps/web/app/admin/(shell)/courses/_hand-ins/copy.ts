@@ -28,6 +28,14 @@ export const HAND_IN_COPY = {
     'From before this person began to renew their certificate. Your answer does not complete the lesson they have to do again.',
   gone: 'This work can no longer be opened.',
   changed: 'Someone else changed this hand-in, so nothing was saved. This is what it is now.',
+  fromLearners: 'Reviews by other learners',
+  noReviews: 'No learner has this to review yet.',
+  notSent: 'Not sent yet',
+  takenAway: 'Taken away',
+  takeAway: 'Take away',
+  give: 'Ask another learner',
+  nobody: 'Nobody else who handed in can review this. You can decide yourself.',
+  hiddenName: 'A learner',
   unpublished: 'Publish the course to review this.',
 } as const;
 
@@ -47,3 +55,7 @@ export const learnerName = ({ name, email }: HandInRow['learner']): string =>
 
 export const saidAccepted = (name: string): string => `The work of ${name} is accepted.`;
 export const saidRevise = (name: string): string => `${name} can hand in again.`;
+
+export const gotText = (got: number, asked: number): string =>
+  `${got} of ${asked} ${asked === 1 ? 'review' : 'reviews'}`;
+export const pointsText = (points: number): string => `${points} of 5`;

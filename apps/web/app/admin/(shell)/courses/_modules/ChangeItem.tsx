@@ -16,7 +16,7 @@ export function ChangeItem({
 }: ItemDialogProps & { stored?: Draft }): JSX.Element {
   switch (props.item.content.kind) {
     case 'assignment':
-      return <AssignmentDialog {...props} />;
+      return <AssignmentDialog {...props} stored={itemAt(stored, props.item.key)} />;
     case 'lti':
       return <ToolItemDialog {...props} />;
     case 'poll':
