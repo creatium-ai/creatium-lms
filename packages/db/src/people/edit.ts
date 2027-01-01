@@ -176,11 +176,7 @@ export function editStep(given: PersonChanges | ScimAttributes): Step<AccountSce
     }
     await tx
       .update(users)
-      .set({
-        ...sync,
-        displayName: given.displayName,
-        email,
-      })
+      .set({ ...sync, displayName: given.displayName, email })
       .where(eq(users.id, row.id));
     await expireLiveInvite(tx, row.id, changed);
     return { action: 'person.updated', targetId: row.id, details: { changed } };
