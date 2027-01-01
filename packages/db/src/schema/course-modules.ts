@@ -130,8 +130,8 @@ const playedFile = (t: Record<'videoId' | 'kind' | 'organisationId', AnyPgColumn
   check('course_items_video_fits_kind', sql`${t.videoId} is null or ${t.kind} = 'video'`),
 ];
 
-/** What its author fills in here: questions, or a form, which is an object. No other kind has one. */
-const filledIn = (t: Record<'collection' | 'questionSet' | 'kind', AnyPgColumn>) => [
+/** Only a lesson of questions has those, and only a collection has a form, which is an object. */
+const askedOfLearners = (t: Record<'collection' | 'kind' | 'questionSet', AnyPgColumn>) => [
   fitsQuestions(t),
   check(
     'course_items_collection_fits_kind',
@@ -236,7 +236,7 @@ export const courseItems = pgTable(
     ...openingChecks('course_items', t),
     ...namedByItem('course_items', t),
     ...contentChecks('course_items', t),
-    ...filledIn(t),
+    ...askedOfLearners(t),
     ...groupChecks(t),
   ],
 );

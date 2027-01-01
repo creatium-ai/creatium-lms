@@ -12,7 +12,7 @@ import { openTestDb, seedOrganisation, type OpenTestDb } from '../../../__tests_
 import * as schema from '../../../schema.js';
 import { deleteCourse } from '../../delete.js';
 import { saveCourseModules } from '../../modules/index.js';
-import { courseSessions, settleSessions } from '../index.js';
+import { courseSessions, listSessionPeople, settleSessions } from '../index.js';
 import { seedSession, type SeededSession } from './world.js';
 
 let t: OpenTestDb;
@@ -81,6 +81,30 @@ describe('a corrected mark and a renewal', () => {
       .from(schema.enrolments)
       .where(eq(schema.enrolments.id, s.id));
     expect(enrolment.completedAt).toEqual(expect.any(Date));
+  });
+});
+
+describe('a mark on a date from before a renewal', () => {
+  it('is kept and said to be of the round before, and completes nothing now', async () => {
+    const { s, mark } = await certified();
+    const { attempts, sessionSignUps } = schema;
+    const [{ dateId }] = await t.db
+      .select()
+      .from(sessionSignUps)
+      .where(eq(sessionSignUps.attemptId, s.first.attemptId));
+    const people = async () => {
+      const { scope, courseId } = s;
+      const { items } = await listSessionPeople(t.db, { scope, courseId, dateId, limit: 5 });
+      return items.map(({ past, signUp }) => [past, signUp.mark]);
+    };
+    expect(await people()).toEqual([[false, 'present']]);
+    await renew(t.db, s);
+    const { attemptId } = await s.again();
+    await mark('absent');
+    await mark('present');
+    expect(await people()).toEqual([[true, 'present']]);
+    const [now] = await t.db.select().from(attempts).where(eq(attempts.id, attemptId));
+    expect(now.completedAt).toBeNull();
   });
 });
 

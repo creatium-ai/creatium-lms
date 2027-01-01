@@ -1,5 +1,14 @@
 import { sql } from 'drizzle-orm';
-import { check, foreignKey, index, jsonb, pgTable, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  check,
+  foreignKey,
+  index,
+  jsonb,
+  pgTable,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { attempts } from './attempts.js';
 import { organisations } from './organisations.js';
 
@@ -26,6 +35,11 @@ export const collectionEntries = pgTable(
     answers: jsonb('answers').$type<EntryAnswer[]>().notNull(),
     /** Empty while it waits: only its writer and those who manage courses see it. */
     approvedAt: timestamp('approved_at', { withTimezone: true }),
+    /**
+     * Written while the form said that only its writer and those who run courses see it. That
+     * stays so, whatever the form says later.
+     */
+    onlyAuthors: boolean('only_authors').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     /** To the millisecond, as a page that changes it says which one it saw. */
     updatedAt: timestamp('updated_at', { withTimezone: true, precision: 3 }).notNull().defaultNow(),

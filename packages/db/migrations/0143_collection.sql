@@ -5,6 +5,7 @@ CREATE TABLE "collection_entries" (
 	"attempt_id" uuid NOT NULL,
 	"answers" jsonb NOT NULL,
 	"approved_at" timestamp with time zone,
+	"only_authors" boolean DEFAULT false NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp (3) with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "collection_entries_answers_are_a_list" CHECK (jsonb_typeof("collection_entries"."answers") = 'array')

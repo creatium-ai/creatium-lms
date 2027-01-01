@@ -20,6 +20,8 @@ export const COLLECTION_COPY = {
     'What people wrote in them is kept, and nobody sees it. Bring a field back to show it.',
   bringBack: 'Bring back',
   seenBy: 'Who sees the entries',
+  /** For a list that only admins and the writers saw until now. */
+  staysPrivate: 'Entries added before this change stay private.',
   groups: 'Groups',
   together: 'Everybody together',
   whichSet: 'Set of groups',

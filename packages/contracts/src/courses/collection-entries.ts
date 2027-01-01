@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AttemptParams } from './attempt.js';
 import {
+  EntriesSeenBy,
   EntryFieldType,
   type EntryField,
   MAX_ENTRY_FIELDS,
@@ -22,16 +23,26 @@ export const EntryAnswers = z
   .refine((answers) => Object.keys(answers).length <= MAX_ENTRY_FIELDS, 'Too many fields');
 export type EntryAnswers = z.infer<typeof EntryAnswers>;
 
+const Filled = {
+  answers: EntryAnswers,
+  /** Who would read it, as the page said. What is written for the authors alone stays that. */
+  seenBy: EntriesSeenBy.optional(),
+};
+
 /** `id` is made by the page. Sent again with it, the same entry is added once. */
-export const AddEntryBody = z.strictObject({ id: z.guid(), answers: EntryAnswers });
+export const AddEntryBody = z.strictObject({ id: z.guid(), ...Filled });
 export type AddEntryBody = z.infer<typeof AddEntryBody>;
 
 /** `was`: when it was last changed, as the page knows it. Changed since, it is refused. */
 const Seen = { was: Timestamp };
-export const ChangeEntryBody = z.strictObject({ ...Seen, answers: EntryAnswers });
+/** A field that is empty is sent as that. One that is not sent was not there, and is left alone. */
+export const ChangeEntryBody = z.strictObject({ ...Seen, ...Filled });
 export type ChangeEntryBody = z.infer<typeof ChangeEntryBody>;
 export const ApproveEntryBody = z.strictObject(Seen);
 export type ApproveEntryBody = z.infer<typeof ApproveEntryBody>;
+
+/** What a refusal names when one person has as many entries as they can. */
+export const ENTRIES_FULL = 'entries';
 
 export const MyEntryParams = AttemptParams.extend({ entryId: z.guid() });
 export type MyEntryParams = z.infer<typeof MyEntryParams>;
@@ -58,7 +69,12 @@ const entry = {
   waiting: z.literal(true).optional(),
 };
 
-export const CollectionEntry = z.object({ ...entry, mine: z.literal(true).optional() });
+export const CollectionEntry = z.object({
+  ...entry,
+  mine: z.literal(true).optional(),
+  /** Everyone reads the others. This one was written for those who run courses, and stays so. */
+  onlyAuthors: z.literal(true).optional(),
+});
 export type CollectionEntry = z.infer<typeof CollectionEntry>;
 
 const Search = z.string().trim().min(1).max(MAX_SEARCH_LENGTH).refine(oneLine, NO_CONTROL);

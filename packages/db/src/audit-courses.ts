@@ -44,7 +44,7 @@ import {
   type SeveralGiven,
   severalGiven,
 } from './audit-courses-given.js';
-import { id, oneOf } from './audit-roles.js';
+import { oneOf } from './audit-roles.js';
 import { type RuleOnCourse, ruleOnCourse } from './audit-rules.js';
 import {
   type CategoryRenamed,

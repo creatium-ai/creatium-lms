@@ -1,4 +1,10 @@
-import type { CollectionContent, CollectionEntries, CollectionEntry } from '@open-lms/contracts';
+import {
+  ENTRIES_FULL,
+  MAX_SEARCH_LENGTH,
+  type CollectionContent,
+  type CollectionEntries,
+  type CollectionEntry,
+} from '@open-lms/contracts';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ATTEMPT_ID, attemptProgress } from '../../../../test/learning';
@@ -179,13 +185,65 @@ describe('a collection for a learner', () => {
     expect(sent().at(-1)?.answers).toEqual({ [WORD]: 'One' });
   });
 
+  it('keeps what is typed when the entry was removed meanwhile, and adds it as a new one', async () => {
+    const mine = entry('Mine', { mine: true });
+    vi.mocked(readEntries).mockResolvedValueOnce(list([mine]));
+    vi.mocked(changeEntry).mockResolvedValueOnce(refused('not_found', 404));
+    await show();
+    await press(`${C.change}: Mine`);
+    write(/^Word/, 'Better');
+    await press(C.save);
+    expect(screen.getByText(TROUBLE.gone)).toBeTruthy();
+    expect(screen.getByDisplayValue('Better')).toBeTruthy();
+    expect(screen.queryByText('Mine')).toBeNull();
+    await press(C.save);
+    expect(changeEntry).toHaveBeenCalledTimes(1);
+    expect(sent()).toEqual([{ id: expect.any(String), answers: { [WORD]: 'Better', [LINK]: '' } }]);
+    expect(sent()[0]?.id).not.toBe(mine.id);
+  });
+
+  it('says so when somebody has as many entries as they can', async () => {
+    const { ok, failure } = refused('conflict', 409);
+    const full = { ok, failure: { ...failure, paths: [ENTRIES_FULL] } };
+    vi.mocked(addEntry).mockResolvedValueOnce(full);
+    await show();
+    await press(C.add);
+    write(/^Word/, 'One');
+    await press(C.save);
+    expect(screen.getByText(TROUBLE.full)).toBeTruthy();
+    expect(screen.getByDisplayValue('One')).toBeTruthy();
+  });
+
+  it('sends that the page said it is private, also when the form is opened meanwhile', async () => {
+    opens({ ...form, seenBy: 'authors' });
+    vi.mocked(addEntry).mockResolvedValueOnce(refused('conflict', 409));
+    await show();
+    await press(C.add);
+    write(/^Word/, 'One');
+    opens(form);
+    await press(C.save);
+    await press(C.save);
+    expect(sent().map(({ seenBy }) => seenBy)).toEqual(['authors', 'authors']);
+  });
+
+  it('marks an entry that stays private, and searches for no more than is taken', async () => {
+    const mine = entry('Mine', { mine: true, onlyAuthors: true });
+    vi.mocked(readEntries).mockResolvedValue(list([mine, entry('Hers')]));
+    await show();
+    expect(screen.getAllByText(C.private)).toHaveLength(1);
+    const search = screen.getByRole('searchbox', { name: C.search }) as HTMLInputElement;
+    expect(search.maxLength).toBe(MAX_SEARCH_LENGTH);
+  });
+
   it('shows the name beside an entry, and lets people change only their own', async () => {
     const mine = entry('Mine', { mine: true, waiting: true });
     vi.mocked(readEntries).mockResolvedValue(
       list([mine, entry('Hers'), entry('Theirs', { person: null })]),
     );
     await show();
-    const [own, hers, theirs] = screen.getAllByRole('listitem').slice(-3);
+    const [own, hers, theirs] = ['Mine', 'Hers', 'Theirs'].map((word) =>
+      screen.getByText(word).closest('li'),
+    );
     expect(within(own!).getByText(C.waiting)).toBeTruthy();
     expect(within(hers!).getByText('Ada Example')).toBeTruthy();
     expect(within(theirs!).getByText(C.noName)).toBeTruthy();

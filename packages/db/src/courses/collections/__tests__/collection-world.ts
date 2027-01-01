@@ -52,8 +52,16 @@ export async function joined(db: TestDb, { courseId, items }: InModules, userId:
       }
       return result.entry.entry;
     },
-    change: (entry: { id: string; updatedAt: Date }, word: string) =>
-      changeEntry(db, { ...mine, entryId: entry.id, was: entry.updatedAt, check: says(word) }),
+    /** `asked`: the fields that were on the page. */
+    change: (
+      entry: { id: string; updatedAt: Date },
+      word: string,
+      asked: string[] = [ENTRY_FIELDS.name],
+    ) =>
+      changeEntry(db, {
+        ...{ ...mine, entryId: entry.id, was: entry.updatedAt },
+        ...{ asked, check: says(word) },
+      }),
     remove: (entryId: string) => removeMyEntry(db, { ...mine, entryId }),
     list: (page: { search?: string; groupId?: string } = {}) =>
       listMyEntries(db, mine, { ...PAGE, ...page }),
@@ -101,7 +109,10 @@ export async function seedCollection(
     save,
     first: await joined(db, who, who.userId),
     join: async (userId: string) => {
-      await db.insert(schema.enrolments).values({ organisationId: org, courseId, userId });
+      const { enrolments, users } = schema;
+      // Somebody who was only invited opens no lesson.
+      await db.update(users).set({ status: 'active' }).where(eq(users.id, userId));
+      await db.insert(enrolments).values({ organisationId: org, courseId, userId });
       return joined(db, who, userId);
     },
     setForm,

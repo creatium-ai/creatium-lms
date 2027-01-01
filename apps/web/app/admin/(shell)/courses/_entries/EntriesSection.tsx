@@ -1,6 +1,5 @@
 'use client';
 
-import type { CourseEntry } from '@open-lms/contracts';
 import { MAX_SEARCH_LENGTH } from '@open-lms/contracts';
 import { Button, Notice, SearchField, SectionCard, ToggleGroup } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX } from 'react';

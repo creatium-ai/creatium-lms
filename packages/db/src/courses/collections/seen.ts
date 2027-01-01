@@ -1,4 +1,4 @@
-import { and, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { collectionEntries, enrolments, type GroupModeName } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { groupsSeen, isShared, type SeenGroup } from '../groups/together.js';
@@ -22,8 +22,15 @@ export async function groupsFor(
     : { groups: { mode, items: await groupsSeen(db, open, userId) } };
 }
 
-/** What others let the caller read: what was let in, and where groups part them only some of it. */
+/**
+ * What others let the caller read: what was let in, never what was written for the authors alone,
+ * and where groups part people only what those the caller shares with wrote.
+ */
 export const shared = (open: OpenCollection, userId: string) =>
   open.form.seenBy === 'everyone'
-    ? and(isNotNull(collectionEntries.approvedAt), isShared(open, userId, enrolments.userId))
+    ? and(
+        isNotNull(collectionEntries.approvedAt),
+        eq(collectionEntries.onlyAuthors, false),
+        isShared(open, userId, enrolments.userId),
+      )
     : sql`false`;

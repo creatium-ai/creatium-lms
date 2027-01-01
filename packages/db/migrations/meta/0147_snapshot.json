@@ -1,5 +1,5 @@
 {
-  "id": "83afc66a-dc1a-402a-a481-13f4a3ff8e93",
+  "id": "696f85c1-eaca-4d01-b4e5-440f3a3a9625",
   "prevId": "c99cbaec-b2aa-4206-b789-8c74e8cdad64",
   "version": "7",
   "dialect": "postgresql",
@@ -9249,6 +9249,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "only_authors": {
+          "name": "only_authors",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "created_at": {
           "name": "created_at",

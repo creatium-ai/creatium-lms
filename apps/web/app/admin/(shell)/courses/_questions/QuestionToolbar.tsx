@@ -29,25 +29,31 @@ export interface QuestionToolbarProps {
   go: Navigate<QuestionState>;
 }
 
+function Category({ view, go }: QuestionToolbarProps): JSX.Element {
+  const names = namesOf(view).map((name) => ({ value: name, label: name }));
+  return (
+    <Select
+      aria-label={C.category}
+      options={[{ value: ANY, label: C.anyCategory }, ...names]}
+      value={chosenOf(view)}
+      active={view.state.category !== null}
+      onChange={(value) =>
+        go((asked) => withFilters(asked, { category: value === ANY ? null : value }), 'push')
+      }
+    />
+  );
+}
+
 /** The category, what is offered or was archived, and the search. Each change is a new address. */
 export function QuestionToolbar({ view, go }: QuestionToolbarProps): JSX.Element | null {
   const { state } = view;
   if (!searchable(view) && !state.archived && view.categories.length === 0) {
     return null;
   }
-  const names = namesOf(view).map((name) => ({ value: name, label: name }));
   return (
     <Toolbar role="search" aria-label={C.filters}>
       <TypeField>
-        <Select
-          aria-label={C.category}
-          options={[{ value: ANY, label: C.anyCategory }, ...names]}
-          value={chosenOf(view)}
-          active={state.category !== null}
-          onChange={(value) =>
-            go((asked) => withFilters(asked, { category: value === ANY ? null : value }), 'push')
-          }
-        />
+        <Category view={view} go={go} />
       </TypeField>
       <Find data-short="">
         <Status>

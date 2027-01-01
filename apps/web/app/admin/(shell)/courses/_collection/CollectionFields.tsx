@@ -23,12 +23,13 @@ const NEEDED = Array.from({ length: MAX_ENTRIES_NEEDED }, (_, index) => ({
 }));
 
 /** Who reads the entries, and when the lesson is done. */
-function Settings({ form: { values, set } }: { form: CollectionForm }): JSX.Element {
+function Settings({ form: { values, set, opensUp } }: { form: CollectionForm }): JSX.Element {
   const answers = useAnswersEntries();
   return (
     <>
       <Select
         label={C.seenBy}
+        hint={opensUp ? C.staysPrivate : undefined}
         options={SEEN}
         value={values.seenBy}
         onChange={(value) => set({ seenBy: EntriesSeenBy.parse(value) })}

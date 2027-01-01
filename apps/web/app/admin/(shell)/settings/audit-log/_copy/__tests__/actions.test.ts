@@ -21,12 +21,6 @@ describe('what the log calls each change', () => {
       'course.deleted',
       'course.deleted_for_good',
       'course.exported',
-      'course.group_added',
-      'course.group_changed',
-      'course.group_deleted',
-      'course.group_set_added',
-      'course.group_set_changed',
-      'course.group_set_deleted',
       'course.item_restored',
       'course.learners_exported',
       'course.modules_changed',
@@ -34,14 +28,7 @@ describe('what the log calls each change', () => {
       'course.published',
       'course.restored',
       'course.scorm_package_added',
-      'course.session_date_added',
-      'course.session_date_canceled',
-      'course.session_date_changed',
       'course.survey_changed',
-      'course.term_added',
-      'course.term_changed',
-      'course.term_declined',
-      'course.term_deleted',
       'course.unpublished',
       'course.updated',
       'course.video_attached',
@@ -50,6 +37,32 @@ describe('what the log calls each change', () => {
       'video_upload.cancelled',
       'video_upload.refused',
       'video_upload.started',
+    ]);
+  });
+
+  it('has the groups inside courses on their own, apart from the groups of people', () => {
+    expect(GROUP_LABELS.courseGroups).toBe('Groups in courses');
+    expect([...ACTION_GROUPS.courseGroups].sort()).toEqual([
+      'course.group_added',
+      'course.group_changed',
+      'course.group_deleted',
+      'course.group_set_added',
+      'course.group_set_changed',
+      'course.group_set_deleted',
+    ]);
+  });
+
+  it('has the dates of classroom sessions, and the words of glossaries, on their own', () => {
+    expect([...ACTION_GROUPS.sessions].sort()).toEqual([
+      'course.session_date_added',
+      'course.session_date_canceled',
+      'course.session_date_changed',
+    ]);
+    expect([...ACTION_GROUPS.glossaries].sort()).toEqual([
+      'course.term_added',
+      'course.term_changed',
+      'course.term_declined',
+      'course.term_deleted',
     ]);
   });
 

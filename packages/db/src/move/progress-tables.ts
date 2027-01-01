@@ -64,7 +64,9 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
   },
   {
     table: schema.collectionEntries,
-    moves: columns('id organisation_id attempt_id answers approved_at created_at updated_at'),
+    moves: columns(
+      'id organisation_id attempt_id answers approved_at only_authors created_at updated_at',
+    ),
     atATime: LARGE,
   },
   {

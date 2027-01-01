@@ -82,6 +82,10 @@ function uploaded(row: Row, names: Names): InFile | undefined {
 const pageOf = (row: Row, { pages }: Names): string | undefined =>
   'pageId' in row && row.pageId ? pages.get(row.pageId) : undefined;
 
+/** What is uploaded, asked for in a form, or at an address. */
+const openedOf = (row: Row, names: Names): InFile | null =>
+  uploaded(row, names) ?? (row.contentUrl === null ? formOf(row) : addressed(row, row.contentUrl));
+
 function contentOf(row: Row, itemId: string | null, names: Names): InFile | null {
   if (row.kind === 'lti') {
     const choice = sealedChoice(row, names.toolKey);
@@ -98,14 +102,7 @@ function contentOf(row: Row, itemId: string | null, names: Names): InFile | null
   if (row.kind === 'scorm' || row.kind === 'cmi5') {
     return packageContent(names, row.kind, itemId, page);
   }
-  if (page) {
-    return { kind: 'page', page };
-  }
-  const upload = uploaded(row, names);
-  if (upload) {
-    return upload;
-  }
-  return row.contentUrl === null ? formOf(row) : addressed(row, row.contentUrl);
+  return page ? { kind: 'page', page } : openedOf(row, names);
 }
 
 function coverOf(course: CourseContents['course'], picture: string | undefined) {

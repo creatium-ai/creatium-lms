@@ -1,5 +1,5 @@
 import { and, desc, eq, type SQL, sql } from 'drizzle-orm';
-import { attempts, questionTries, type QuestionSet } from '../../schema.js';
+import { type attempts, questionTries, type QuestionSet } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { stillOpen } from '../access.js';
 import { isShown } from '../items/shown.js';

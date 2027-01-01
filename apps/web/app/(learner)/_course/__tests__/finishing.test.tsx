@@ -110,6 +110,67 @@ describe('"I have finished" without an answer', () => {
   });
 });
 
+describe('a new course update while confirming a finish', () => {
+  it('clears an unconfirmed warning once completion is known', async () => {
+    vi.mocked(confirmFinished).mockResolvedValueOnce(LOST);
+    vi.mocked(readCourse).mockResolvedValueOnce(LOST);
+    const { rerender } = show();
+    await finish();
+    expect(screen.getByText(UNKNOWN)).toBeTruthy();
+    rerender(<CourseView course={finished} paths={PATHS} />);
+    expect(screen.getByText(COMPLETED)).toBeTruthy();
+    expect(screen.queryByText(UNKNOWN)).toBeNull();
+  });
+
+  it('ignores an older check that says the course is still in progress', async () => {
+    const old = later<ClientResult<MyCourse>>();
+    vi.mocked(confirmFinished).mockResolvedValueOnce(LOST);
+    vi.mocked(readCourse).mockReturnValueOnce(old.answer);
+    const { rerender } = show();
+    await finish();
+    rerender(<CourseView course={finished} paths={PATHS} />);
+    await old.come({ ok: true, data: started });
+    expect(screen.getByText(COMPLETED)).toBeTruthy();
+    expect(screen.queryByText(NOT_SAVED)).toBeNull();
+  });
+
+  it('lets a new attempt finish independently of a delayed earlier confirmation', async () => {
+    const old = later<ClientResult<AttemptProgress>>();
+    const next = attemptProgress({ attemptId: crypto.randomUUID() });
+    vi.mocked(confirmFinished)
+      .mockReturnValueOnce(old.answer)
+      .mockResolvedValueOnce({ ok: true, data: { ...done, attemptId: next.attemptId } });
+    const { rerender } = show();
+    await finish();
+    rerender(<CourseView course={{ ...started, attempt: next }} paths={PATHS} />);
+    await old.come({ ok: true, data: done });
+    expect(screen.queryByText(COMPLETED)).toBeNull();
+    await finish();
+    expect(confirmFinished).toHaveBeenLastCalledWith(next.attemptId);
+    expect(screen.getByText(COMPLETED)).toBeTruthy();
+  });
+
+  it('keeps the new confirmation pending when an older read finds completion', async () => {
+    const old = later<ClientResult<MyCourse>>();
+    const current = later<ClientResult<AttemptProgress>>();
+    const next = attemptProgress({ attemptId: crypto.randomUUID() });
+    vi.mocked(confirmFinished).mockResolvedValueOnce(LOST).mockReturnValueOnce(current.answer);
+    vi.mocked(readCourse).mockReturnValueOnce(old.answer);
+    const { rerender } = show();
+    await finish();
+    rerender(<CourseView course={{ ...started, attempt: next }} paths={PATHS} />);
+    await finish();
+    expect(confirmFinished).toHaveBeenLastCalledWith(next.attemptId);
+    await old.come({ ok: true, data: finished });
+    expect(screen.queryByText(COMPLETED)).toBeNull();
+    expect(screen.queryByText(UNKNOWN)).toBeNull();
+    await finish();
+    expect(confirmFinished).toHaveBeenCalledTimes(2);
+    await current.come({ ok: true, data: { ...done, attemptId: next.attemptId } });
+    expect(screen.getByText(COMPLETED)).toBeTruthy();
+  });
+});
+
 describe('a learner who has left before the answer', () => {
   it.each<[string, ClientResult<AttemptProgress>]>([
     ['it is saved', { ok: true, data: done }],

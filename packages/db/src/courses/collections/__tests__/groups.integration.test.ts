@@ -117,6 +117,20 @@ describe('a collection that groups fill', () => {
     expect(await who.dee.list({ groupId: groups.south })).toMatchObject({ page: { items: [] } });
   });
 
+  it('keeps from the group what was written for the authors alone', async () => {
+    await all.save({ seenBy: 'authors' });
+    await who.bo.added('private');
+    await choose('apart');
+    await who.bo.added('shared');
+    const north = 'ada bo shared';
+    const theirs = { ada: north, bo: 'ada bo private shared', cy: 'cy', dee: 'dee' };
+    expect(await seen()).toEqual(theirs);
+    await choose('visible');
+    expect(await seen()).toMatchObject({ ada: 'ada bo cy shared', cy: 'ada bo cy shared' });
+    const ofNorth = await who.cy.list({ groupId: groups.north });
+    expect(ofNorth.status === 'found' && ofNorth.page.items).toHaveLength(3);
+  });
+
   it('goes by the groups somebody is in now, all of them, and loses nothing', async () => {
     await choose('apart');
     const before = await t.db.select().from(collectionEntries);

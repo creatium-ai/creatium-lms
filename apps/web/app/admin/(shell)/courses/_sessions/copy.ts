@@ -62,6 +62,7 @@ export const PEOPLE_COPY = {
   more: 'Show more',
   all: 'Mark everyone else present',
   joined: 'Joined online',
+  past: 'Began the course again since. A mark here does not complete the lesson.',
   attendance: (name: string): string => `Attendance of ${name}`,
   changed: 'This changed meanwhile, so nothing was saved. This is how it is now.',
 } as const;
