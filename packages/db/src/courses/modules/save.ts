@@ -112,7 +112,7 @@ async function completed(
 const playable = async (tx: Transaction, course: CourseRow, ready: Ready, held: HeldItems) =>
   refusalOfItems(course, ready) ??
   (await refusalOfSkills(tx, course, ready)) ??
-  (await refusalOfPackages(tx, ready, held)) ??
+  (await refusalOfPackages(tx, course, ready, held)) ??
   (await refusalOfParts(tx, course, ready, held)) ??
   // The pages last: they are copied there, and a refusal after that would leave a copy behind.
   (await withOwnPages(tx, ready.plan)) ?? { status: 'no_such_page' as const };

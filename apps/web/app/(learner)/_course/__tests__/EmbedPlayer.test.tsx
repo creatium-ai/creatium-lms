@@ -9,6 +9,7 @@ import { renderInTheme } from '../../../../test/render';
 import type { MyItem } from '../../../_api/my-outline';
 import { confirmFinished, launchItem, readOutline } from '../../_client/learner-api';
 import { THEMES } from '../../_themes';
+import { Panel as RoomPanel } from '../../_themes/studio/Panel';
 import { ItemView } from '../ItemView';
 import { UnderFrame } from '../look';
 
@@ -111,8 +112,43 @@ describe.each(THEMES)('starting a lesson by keyboard in $name', ({ Panel }) => {
     await start();
     expect(frame()).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('link', { name: NEW_TAB }));
+    expect(screen.queryByText(/Nothing showing/)).toBeNull();
+  });
+
+  it.each([
+    ['frame', URL_OF_IT],
+    ['new tab', window.location.origin + '/lesson'],
+  ])('keeps focus on a control chosen while waiting for the %s', async (target, url) => {
+    const reply = Promise.withResolvers<Awaited<ReturnType<typeof launchItem>>>();
+    vi.mocked(launchItem).mockReturnValueOnce(reply.promise);
+    await start();
+    await userEvent.tab({ shift: true });
+    const selected = document.activeElement;
+    expect(selected?.tagName).toBe('A');
+    const content: Link = { kind: 'link', url, completionRule: 'on_confirm', openIn: 'frame' };
+    await act(async () => reply.resolve({ ok: true, data: itemAnswer({ content }) }));
+    expect(target === 'frame' ? frame() : screen.getByRole('link', { name: NEW_TAB })).toBeTruthy();
+    expect(document.activeElement).toBe(selected);
   });
 });
+
+it.each([
+  ['frame', window.location.hostname],
+  ['tab', null],
+  ['tab', 'training.example.org'],
+] as const)(
+  'names a Room lesson opening via %s without guessing its site (%s)',
+  async (openIn, linkHost) => {
+    renderInTheme(<RoomPanel>{lesson('video', 'on_confirm', { openIn, linkHost })}</RoomPanel>);
+    if (openIn === 'frame') {
+      await press('Start the video');
+    }
+    expect(screen.getByText('Open this lesson')).toBeTruthy();
+    const suffix = linkHost ? ` at ${linkHost}` : '';
+    expect(screen.getByText(`It opens in a new tab${suffix}.`)).toBeTruthy();
+    expect(launchItem).not.toHaveBeenCalled();
+  },
+);
 
 describe('a lesson shown inside the page, once started', () => {
   it('is a frame that cannot leave this page, and may use what a lesson needs', async () => {

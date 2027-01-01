@@ -14,6 +14,7 @@ import {
 import {
   calledIn,
   emptyModule,
+  isPackage,
   needsUpload,
   nextKey,
   type Draft,
@@ -125,9 +126,9 @@ function itemActions({ draft, apply, act, tell, ask, close }: Desk) {
       close();
     },
     removeItem,
-    /** Asks first for what was uploaded, as its file goes with it, and for what people have opened. */
+    /** Confirms uploads, saved packages, and lessons that learners opened. */
     startRemoveItem: (item: DraftItem) =>
-      needsUpload(item) || item.started
+      needsUpload(item) || (isPackage(item.content) && item.id !== null) || item.started
         ? ask({ kind: 'remove_item', key: item.key })
         : removeItem(item),
   };
