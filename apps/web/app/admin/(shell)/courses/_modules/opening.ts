@@ -53,7 +53,22 @@ export type OpeningCheck = { ok: true; opens: DraftOpening } | { ok: false; erro
 export const openingError = (check: OpeningCheck): { opens?: string } =>
   check.ok ? {} : { opens: check.error };
 
-/** What was typed. The same minute as before is no change, whatever its seconds were. */
+/** The same minute as before is no change, whatever its seconds were. */
+function checkDay(local: string, was: DraftOpening): OpeningCheck {
+  if (was && 'at' in was && localOf(was.at) === local) {
+    return { ok: true, opens: was };
+  }
+  const date = new Date(local);
+  if (Number.isNaN(date.getTime())) {
+    return { ok: false, error: OPENING_COPY.dayNeeded };
+  }
+  const read = LessonOpening.safeParse({ at: date.toISOString() });
+  return read.success
+    ? { ok: true, opens: read.data }
+    : { ok: false, error: OPENING_COPY.dayWrong };
+}
+
+/** What was typed. */
 export function checkOpening(values: OpeningValues, was: DraftOpening): OpeningCheck {
   if (values.way === 'start') {
     return { ok: true, opens: was ? null : undefined };
@@ -65,17 +80,7 @@ export function checkOpening(values: OpeningValues, was: DraftOpening): OpeningC
       ? { ok: true, opens: read.data }
       : { ok: false, error: OPENING_COPY.daysWrong };
   }
-  if (was && 'at' in was && localOf(was.at) === values.local) {
-    return { ok: true, opens: was };
-  }
-  const date = new Date(values.local);
-  if (Number.isNaN(date.getTime())) {
-    return { ok: false, error: OPENING_COPY.dayNeeded };
-  }
-  const read = LessonOpening.safeParse({ at: date.toISOString() });
-  return read.success
-    ? { ok: true, opens: read.data }
-    : { ok: false, error: OPENING_COPY.dayWrong };
+  return checkDay(values.local, was);
 }
 
 export const sameOpening = (one: DraftOpening, other: DraftOpening): boolean =>
