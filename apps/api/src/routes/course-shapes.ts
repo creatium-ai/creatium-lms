@@ -20,7 +20,7 @@ import {
 import { toAccessDay, toByHand, toPathDay } from './course-days.js';
 import { toLessonFile } from '../lesson-files/shape.js';
 import { toVideoFile } from '../videos/shape.js';
-import { isPageBeside, toLinkShown, toolContent } from './link-shown.js';
+import { isPageBeside, packageContent, toLinkShown, toolContent } from './link-shown.js';
 import { ApiError } from '../errors.js';
 
 export const noSuchCourse = (): ApiError => new ApiError('not_found', 'There is no such course');
@@ -129,7 +129,7 @@ export function toContent(
   lessonFile?: LessonFileRow,
 ): CourseContent | null {
   if (isPageBeside(course.kind)) {
-    return { kind: course.kind, ...(course.pageId && { pageId: course.pageId }) };
+    return packageContent(course.kind, course);
   }
   if (course.kind === 'page' || course.kind === 'file') {
     return readContent(course, lessonFile);

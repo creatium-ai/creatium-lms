@@ -116,6 +116,11 @@ const orSession = (t: ContentColumns) =>
       and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)`
     : sql``;
 
+/** Only a content package is done when it is opened: nothing in it reports. */
+const packageRule = ({ kind, completionRule }: ContentColumns) =>
+  sql`(${kind} in ('scorm', 'cmi5') and ${completionRule} = 'content_reports'
+        or ${kind} = 'scorm' and ${completionRule} = 'on_open')`;
+
 /** As for a course's own content, which `courses_rule_fits_kind` holds to the same. */
 export const contentChecks = (table: string, t: ContentColumns) => [
   check(
@@ -127,7 +132,7 @@ export const contentChecks = (table: string, t: ContentColumns) => [
     or (${t.kind} in ('coach', 'roleplay') and ${t.completionRule} = 'on_result'
       and ${t.contentUrl} is not null and ${t.contentUrl} !~ '[?#]'
       and ${t.durationSeconds} is null and ${t.completionPercent} is null)
-    or (${t.kind} in ('scorm', 'cmi5') and ${t.completionRule} = 'content_reports'
+    or (${packageRule(t)}
       and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)
     or (${t.kind} = 'lti' and ${t.completionRule} = 'tool_reports'
       and ${t.contentUrl} is not null and ${t.durationSeconds} is null and ${t.completionPercent} is null)

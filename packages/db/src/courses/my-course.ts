@@ -124,7 +124,7 @@ type Played<Kind> = Pick<CourseRecord, 'completionPercent' | 'completionRule' | 
 /** How content is completed: a course's own, or an item's. */
 export function completionOf(course: Played<CourseKindName>): LearnerCompletion {
   if (course.kind === 'scorm' || course.kind === 'cmi5') {
-    return { rule: 'content_reports' };
+    return { rule: course.completionRule === 'on_open' ? 'on_open' : 'content_reports' };
   }
   if (course.kind === 'video') {
     return { rule: 'watched_share', percent: course.completionPercent ?? 100 };

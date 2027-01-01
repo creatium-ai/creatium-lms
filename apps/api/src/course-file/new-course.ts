@@ -8,6 +8,7 @@ import {
   type NewPackageRow,
   type NewVideoFile,
   type ProbedVideo,
+  ruleOfPackage,
 } from '@open-lms/db';
 import { toFileValues } from '../routes/file-values.js';
 import { sentOpening } from '../routes/lesson-opening.js';
@@ -35,6 +36,8 @@ function placeOf(places: Places['lessonFiles'], file: string): Place {
   return place;
 }
 
+type PlayedContent = Extract<ComingAlong, { package: string }>;
+
 /** Turns what a lesson plays into columns, and collects the page or package each one has. */
 class Lessons {
   readonly pages: CourseFromFile['pages'] = [];
@@ -57,11 +60,7 @@ class Lessons {
         return toPageValues({ kind: content.kind, pageId: this.addPage(content.page) });
       case 'scorm':
       case 'cmi5':
-        this.addPackage(content.package, itemId);
-        if ('page' in content && content.page) {
-          return toPageValues({ kind: content.kind, pageId: this.addPage(content.page) });
-        }
-        return { kind: content.kind, contentUrl: null, completionRule: 'content_reports' };
+        return this.packageValues(content, itemId);
       case 'video-file':
         return this.videoValues(content);
       case 'file':
@@ -71,6 +70,13 @@ class Lessons {
       default:
         return toValues(content) as ItemContentValues;
     }
+  }
+
+  private packageValues(content: PlayedContent, itemId: string | null): ItemContentValues {
+    const { kind } = content;
+    const completionRule = this.addPackage(content.package, itemId);
+    const pageId = 'page' in content && content.page ? this.addPage(content.page) : null;
+    return { kind, contentUrl: null, completionRule, pageId };
   }
 
   private videoValues({ file, completionPercent }: UploadedVideo): ItemContentValues {
@@ -88,17 +94,19 @@ class Lessons {
     return id;
   }
 
-  /** The lessons come in the order in which they were checked. */
-  private addPackage(folder: string, itemId: string | null): void {
+  /** How it is done. The lessons come in the order in which they were checked. */
+  private addPackage(folder: string, itemId: string | null) {
     const turn = this.turns.get(folder) as { from: CheckedPackage; next: number };
     const { totalBytes, played } = turn.from;
+    const one = played[turn.next];
     this.packages.push({
-      ...played[turn.next],
+      ...one,
       ...{ id: randomUUID(), itemId, totalBytes },
       storagePrefix: this.made.places.packages.get(folder) as string,
       files: this.made.uploaded.packages.get(folder) ?? [],
     });
     turn.next += 1;
+    return ruleOfPackage('scormVersion' in one ? one.scormVersion : undefined);
   }
 }
 

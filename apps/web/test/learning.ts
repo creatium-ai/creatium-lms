@@ -3,6 +3,7 @@ import type {
   LaunchResponse,
   MyCourse,
   MyLearningSummary,
+  PackagePage,
   Playback,
 } from '@open-lms/contracts';
 import type { MyCourse as ShownCourse } from '../app/_api/my-course';
@@ -203,6 +204,21 @@ export function scormAnswer(mayRecord = false): LaunchResponse {
   return launchAnswer({
     content: { kind: 'scorm' },
     scorm: { scormVersion: '1.2', playerUrl, mayRecord, expiresAt: EXPIRES },
+  });
+}
+
+/** A launch of a content package, with the lines of its menu. */
+export function contentAnswer(menu: readonly PackagePage[]): LaunchResponse {
+  const playerUrl = `${CONTENT_ORIGIN}/s/launch/f/`;
+  return launchAnswer({
+    content: { kind: 'scorm', untracked: true },
+    scorm: {
+      scormVersion: 'ims',
+      playerUrl,
+      mayRecord: false,
+      menu: [...menu],
+      expiresAt: EXPIRES,
+    },
   });
 }
 

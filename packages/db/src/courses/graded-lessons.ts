@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, or } from 'drizzle-orm';
 import { courseItems, courseModules, courses } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type UnitScope } from '../unit-scope.js';
@@ -6,7 +6,7 @@ import { courseInScope } from './course-scope.js';
 import { isRequired, THE_ITEM } from './items/shown.js';
 import { notDeleted } from './not-deleted.js';
 
-/** What can report a score: the kinds that `listKeptResults` reads. */
+/** What can report a score: the kinds that `listKeptResults` reads, but for a content package. */
 const SCORED_KINDS = ['scorm', 'cmi5', 'lti'] as const;
 const ALONE = 1;
 
@@ -28,7 +28,11 @@ export interface GradedCourse {
  * its file and the learner. One that was taken out or is hidden has none, and neither has an
  * optional one: a learner may leave it, and the grade has to be complete without it.
  */
-const inTheGrade = and(isRequired(THE_ITEM), inArray(courseItems.kind, SCORED_KINDS));
+const inTheGrade = and(
+  isRequired(THE_ITEM),
+  inArray(courseItems.kind, SCORED_KINDS),
+  or(ne(courseItems.kind, 'scorm'), ne(courseItems.completionRule, 'on_open')),
+);
 
 /**
  * A course with the lessons that can bring a score, in order. Undefined for one the scope does not
@@ -45,6 +49,7 @@ export async function findGradedCourse(
       enabled: courses.gradesEnabled,
       hasModules: courses.hasModules,
       kind: courses.kind,
+      rule: courses.completionRule,
       lesson: { id: courseItems.id, title: courseItems.title, weight: courseItems.gradeWeight },
     })
     .from(courses)
@@ -63,8 +68,8 @@ export async function findGradedCourse(
   if (!course) {
     return undefined;
   }
-  const { title, enabled, hasModules, kind } = course;
-  const isScored = SCORED_KINDS.some((scored) => scored === kind);
+  const { title, enabled, hasModules, kind, rule } = course;
+  const isScored = rule !== 'on_open' && SCORED_KINDS.some((scored) => scored === kind);
   const alone = isScored ? [{ id: courseId, title, weight: ALONE }] : [];
   const lessons = hasModules ? rows.flatMap(({ lesson }) => lesson ?? []) : alone;
   return { id: courseId, title, enabled, lessons };

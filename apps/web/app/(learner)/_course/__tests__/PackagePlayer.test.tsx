@@ -5,6 +5,7 @@ import {
   attemptProgress,
   cmi5Answer,
   CONTENT_ORIGIN,
+  contentAnswer,
   packageCourse,
   scormAnswer,
 } from '../../../../test/learning';
@@ -13,7 +14,14 @@ import { renderInTheme } from '../../../../test/render';
 import { launch, readCourse } from '../../_client/learner-api';
 import { openTabChannel, type TabMessage } from '../../_player/takeover';
 import { CourseView } from '../CourseView';
-import { CLOSE_QUESTION, COVER_NOTE, LAUNCH_PROBLEM, LOADING, STAGE_NOTE } from '../package-copy';
+import {
+  CLOSE_QUESTION,
+  COVER_NOTE,
+  DONE_ON_OPEN,
+  LAUNCH_PROBLEM,
+  LOADING,
+  STAGE_NOTE,
+} from '../package-copy';
 
 vi.mock('next/navigation', async () => {
   const { navigation: one, navigationMock } = await import('../../../../test/next-navigation');
@@ -712,4 +720,22 @@ describe('a cmi5 course', () => {
     await start('Open it again');
     expect(launch).toHaveBeenCalledTimes(2);
   });
+});
+
+it('plays a content package with its menu, says when it counts and never that it saves', async () => {
+  const { course } = packageCourse('scorm');
+  const completion = { rule: 'on_open' as const };
+  const menu = [
+    { title: 'Start here', level: 1, href: 'index.html' },
+    { title: 'Alarms', level: 1, href: 'alarms.html' },
+  ];
+  launches(contentAnswer(menu));
+  show(packageCourse('scorm', { course: { ...course, completion } }));
+  expect(screen.getByText(DONE_ON_OPEN)).toBeTruthy();
+  await start();
+  expect(frame()?.getAttribute('src')).toBe(`${CONTENT_ORIGIN}/s/launch/f/index.html`);
+  fireEvent.click(button('Alarms'));
+  expect(frame()?.getAttribute('src')).toBe(`${CONTENT_ORIGIN}/s/launch/f/alarms.html`);
+  online(false);
+  expect(screen.queryByText(STAGE_NOTE.offline_untold)).toBeNull();
 });

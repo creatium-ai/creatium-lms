@@ -636,6 +636,7 @@ describe('the details of a record', () => {
       'Package version 2',
       'SCORM 2004',
     ]);
+    expect(linesOf({ scormVersion: 'ims' }, {}, 'course')).toEqual(['IMS content package']);
     expect(linesOf({ itemId: ID, version: '1' }, {}, 'course')).toEqual([
       'For one item of the course',
       'Package version 1',
