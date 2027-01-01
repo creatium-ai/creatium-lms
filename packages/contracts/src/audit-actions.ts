@@ -80,6 +80,7 @@ export const AUDIT_ACTIONS = [
   'enrolment.lesson_marked',
   'enrolment.lesson_mark_removed',
   'enrolment.renewed',
+  'enrolment.hand_in_reviewed',
   'enrolment.end_changed',
   'enrolment.exported',
   'enrolment_rule.created',

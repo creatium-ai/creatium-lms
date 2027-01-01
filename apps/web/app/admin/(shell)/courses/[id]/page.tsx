@@ -15,13 +15,14 @@ import { loadFeedback } from '../_feedback/load';
 import { loadGradesCard } from '../_grades/load';
 import { ComingPicture } from '../_cover/ComingPicture';
 import { isPictureComing } from '../_cover/load-making';
+import { hasAssignment, loadHandIns } from '../_hand-ins/load';
 import { amongOf, statusOf } from '../_learners/learner-filter';
 import { FullCourse } from '../_joining/FullCourse';
 import { loadJoining } from '../_joining/load';
 import { loadLearners } from '../_learners/load';
 import type { AddressParams } from '../_list/list-state';
 import { loadMayRead } from '../_mayread/load';
-import { loadModules } from '../_modules/load';
+import { loadModules, type ModulesView } from '../_modules/load';
 import { loadRemoved } from '../_removed/load';
 import { loadOtherTools } from '../_tool/load';
 
@@ -97,6 +98,10 @@ async function loadParts(course: Course, abilities: Abilities, query: AddressPar
   return { ...own, address, tools, assistants, feedback };
 }
 
+/** What learners handed in, for whoever may read how they are doing. */
+const loadWork = async (courseId: string, content: ModulesView, { readProgress }: Abilities) =>
+  readProgress && hasAssignment(content) ? loadHandIns(courseId) : undefined;
+
 export default adminPage('courses', async ({ me }, props: PageProps | undefined) => {
   const { id, query } = await askedFor(props);
   const view = await loadCourseView(id);
@@ -115,6 +120,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
       loadMayRead(course, me.permissions),
       isPictureComing(course),
     ]);
+  const handIns = await loadWork(course.id, content, abilities);
   return (
     <FullCourse full={joining?.full ?? false}>
       <CourseScreen
@@ -127,6 +133,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
         content={content}
         removed={removed}
         {...numbers}
+        handIns={handIns}
         atLearners={asksLearners(query)}
         mayRead={mayRead}
       />

@@ -1,4 +1,5 @@
 import {
+  AssignmentInput,
   CaptionLanguage,
   Category,
   ContentUrl,
@@ -33,9 +34,13 @@ const VIDEO_LESSON_VERSION = 3;
 const FILE_LESSON_VERSION = 4;
 export const ORDER_VERSION = 5;
 const OPTIONAL_VERSION = 6;
+/** Knows what is hidden. */
 const HIDDEN_VERSION = 7;
-/** The newest that is read here. It knows when lessons open. */
-export const NEWEST_VERSION = 8;
+/** Knows when lessons open. */
+const OPENING_VERSION = 8;
+const ASSIGNMENT_VERSION = 9;
+/** The newest that is read here. */
+export const NEWEST_VERSION = ASSIGNMENT_VERSION;
 
 const inFolder = (pattern: RegExp) => z.string().regex(pattern, 'Not a file of a course file');
 
@@ -109,7 +114,7 @@ export type ContentInFile = z.infer<typeof CourseContent>;
 /** What a module can have. A coach or roleplay only opens as a whole course. */
 const ItemContent = z.discriminatedUnion(
   'kind',
-  [ItemLink, Video, UploadedVideo, UploadedFile, ItemScorm, Cmi5, Page, Tool],
+  [ItemLink, Video, UploadedVideo, UploadedFile, ItemScorm, Cmi5, Page, Tool, AssignmentInput],
   { error: 'A module has no lessons of this kind' },
 );
 export type ItemContentInFile = z.infer<typeof ItemContent>;
@@ -182,6 +187,9 @@ function versionOf(content: ItemContentInFile): number {
   if (hasOrder(content)) {
     return ORDER_VERSION;
   }
+  if (content.kind === 'assignment') {
+    return ASSIGNMENT_VERSION;
+  }
   if (content.kind === 'file') {
     return FILE_LESSON_VERSION;
   }
@@ -194,26 +202,23 @@ function versionOf(content: ItemContentInFile): number {
 type Marks = Partial<Pick<z.infer<typeof Lesson>, 'optional' | 'hidden' | 'opens'>>;
 
 /** The first version that knows what the author set on these lessons and modules. */
-function markedVersion(all: readonly Marks[]): number | undefined {
+function markedVersion(all: readonly Marks[]): number {
   if (all.some(({ opens }) => opens)) {
-    return NEWEST_VERSION;
+    return OPENING_VERSION;
   }
   if (all.some(({ hidden }) => hidden)) {
     return HIDDEN_VERSION;
   }
-  return all.some(({ optional }) => optional) ? OPTIONAL_VERSION : undefined;
+  return all.some(({ optional }) => optional) ? OPTIONAL_VERSION : HEADER.version;
 }
 
 /** Says no newer version than it needs, so that an older LMS takes every file it can read. */
 export function headerOf(modules: CourseFile['modules'], own: CourseFile['content'] = null) {
   const lessons = (modules ?? []).flatMap((module) => module.lessons);
   const marked = markedVersion([...(modules ?? []), ...lessons]);
-  if (marked) {
-    return { ...HEADER, version: marked };
-  }
   const versions = lessons.map(({ content }) => versionOf(content));
   const ownVersion = hasOrder(own) ? ORDER_VERSION : HEADER.version;
-  return { ...HEADER, version: Math.max(ownVersion, ...versions) };
+  return { ...HEADER, version: Math.max(ownVersion, marked, ...versions) };
 }
 
 /** Whether it says it is a course file, of whichever version. */

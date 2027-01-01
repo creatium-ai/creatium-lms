@@ -16,6 +16,7 @@ import {
   type PictureOrdered,
   pictureOrdered,
 } from './audit-course-files.js';
+import { type HandInReviewed, handInReviewed } from './audit-hand-ins.js';
 import { type SurveyChange, surveyChange } from './audit-course-survey.js';
 import { type ItemRestored, itemRestored } from './audit-course-modules.js';
 import { countsToRecord, type ModulesChanged, modulesChanged } from './audit-module-counts.js';
@@ -151,6 +152,7 @@ export interface CourseAudit extends CompletionAudit, news.AnnouncementAudit {
   'enrolment.due_changed': EnrolmentGiven;
   'enrolment.waitlisted': RequestAnswered;
   'enrolment.declined': RequestAnswered;
+  'enrolment.hand_in_reviewed': HandInReviewed;
   'enrolment.end_changed': EnrolmentEnd;
   'enrolment.exported': AllLearnersExported;
   'enrolment_rule.created': RuleOnCourse;
@@ -183,6 +185,7 @@ export const COURSE_DETAILS = {
   'enrolment.waitlisted': requestAnswered,
   'enrolment.declined': requestAnswered,
   ...COMPLETION_DETAILS,
+  'enrolment.hand_in_reviewed': handInReviewed,
   'enrolment.end_changed': enrolmentEnd,
   'enrolment.exported': allLearnersExported,
   'enrolment_rule.created': ruleOnCourse,
@@ -215,6 +218,7 @@ export const COURSE_TARGETS = {
   'enrolment.waitlisted': 'person',
   'enrolment.declined': 'person',
   ...COMPLETION_TARGETS,
+  'enrolment.hand_in_reviewed': 'person',
   'enrolment.end_changed': 'person',
   'enrolment.exported': 'organisation',
   'enrolment_rule.created': 'course',

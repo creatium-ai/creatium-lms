@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { asc, eq, sql } from 'drizzle-orm';
 import { timeText } from '../courses/raw.js';
 import * as schema from '../schema.js';
@@ -46,6 +47,43 @@ export const SCORM_ITEM = {
   contentUrl: null,
   completionRule: 'content_reports',
 } satisfies ItemValues;
+
+export const ASSIGNMENT_ITEM = {
+  kind: 'assignment',
+  title: 'Plan a talk',
+  contentUrl: null,
+  completionRule: 'on_result',
+  instructions: 'Plan a talk of ten minutes.',
+  handInWays: 'text,link',
+} satisfies ItemValues;
+
+/** Someone's attempt at an assignment, with one version handed in that waits. */
+export async function seedHandIn(
+  db: Database,
+  {
+    organisationId,
+    enrolmentId,
+    itemId,
+  }: Record<'organisationId' | 'enrolmentId' | 'itemId', string>,
+): Promise<{ attemptId: string; handInId: string }> {
+  const [attempt] = await db
+    .insert(schema.attempts)
+    // The first number is for the course itself.
+    .values({ organisationId, enrolmentId, itemId, number: 2 })
+    .returning();
+  const [version] = await db
+    .insert(schema.handIns)
+    .values({
+      id: randomUUID(),
+      organisationId,
+      attemptId: attempt.id,
+      number: 1,
+      format: 'text',
+      body: 'My talk starts with a question.',
+    })
+    .returning();
+  return { attemptId: attempt.id, handInId: version.id };
+}
 
 /** A lesson that opens an outside tool of the organisation. */
 export const toolItem = (ltiToolId: string) =>

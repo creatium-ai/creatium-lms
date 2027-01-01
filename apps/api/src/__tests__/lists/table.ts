@@ -143,6 +143,11 @@ export const LISTS: readonly List[] = [
     filters: ['search=someone'],
   },
   {
+    route: '/progress/courses/:courseId/hand-ins',
+    who: 'admin',
+    of: ({ assignmentsCourse }) => assignmentsCourse,
+  },
+  {
     route: '/progress/courses/:courseId/learners',
     who: 'admin',
     of: course,

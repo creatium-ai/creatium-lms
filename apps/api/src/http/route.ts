@@ -14,7 +14,7 @@ import { keepShapes, type ForTheDocument } from './route-shapes.js';
 import { goneSignal, requestIdOf, requestLog, silentLog, type Log } from './request-context.js';
 import { runningWork, type RunningWork } from '../running-work.js';
 
-export { allows, anyOf, overUnits } from './access.js';
+export { allows, anyOf, changesOverUnits, overUnits } from './access.js';
 export type { Access, AnyOf, Authenticate, UnitAccess } from './access.js';
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 type Part = 'params' | 'query' | 'body';

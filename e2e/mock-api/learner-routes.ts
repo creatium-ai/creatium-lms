@@ -24,6 +24,7 @@ import {
   reportProgress,
   type Answer,
 } from './learning.ts';
+import { answerMyHandIns, reviewFor } from './hand-ins.ts';
 import { answerLearnerFile, LESSON_FILES } from './lesson-files.ts';
 import { searchLessons } from './lesson-search.ts';
 import { answerMedia } from './media.ts';
@@ -225,6 +226,18 @@ const ROUTES: readonly Route[] = [
     run: withId((c) => confirmCompletion(c.session, c.id)),
   },
   {
+    method: 'GET',
+    path: new RegExp(`^/me/attempts/${ANY}/hand-ins$`),
+    name: 'handIns',
+    run: withId((c) => answerMyHandIns(c.session, c.id)),
+  },
+  {
+    method: 'POST',
+    path: new RegExp(`^/me/attempts/${ANY}/hand-ins$`),
+    name: 'handIns',
+    run: withId((c) => answerMyHandIns(c.session, c.id, { body: c.body })),
+  },
+  {
     method: 'POST',
     path: new RegExp(`^/me/courses/${ANY}/context-launch$`),
     name: 'coach',
@@ -326,6 +339,7 @@ interface Control {
   endsAt?: string | null;
   opensAt?: string;
   title?: string;
+  comment?: string;
 }
 
 /** The course and, when it is made of modules, everything in it. */
@@ -420,6 +434,13 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
       .flatMap((held) => itemsOf(held))
       .filter(({ course }) => course.id === itemId)
       .forEach(({ course }) => void (course.opensAt = opensAt)),
+  // A trainer answers the work of one lesson: with a comment it is to be changed.
+  'review-hand-in': (session, { itemId = '', comment }) =>
+    reviewFor(session, itemId, {
+      decision: comment ? 'revise' : 'accept',
+      comment: comment ?? null,
+      score: null,
+    }),
   'optional-item': (session, { courseId, itemId }) =>
     heldIn(session, courseId)
       .flatMap(({ modules }) => modules?.flatMap(({ items }) => items) ?? [])

@@ -146,6 +146,7 @@ describe('package rules in a course that opens in order', () => {
   const lesson = (id: string, state: State = 'not_started', rule?: ScormOrder['rule']) => ({
     ...{ id, title: id, optional: false, state, upload: 'here', order: { identifier: id, rule } },
     status: state === 'completed' ? 'passed' : null,
+    marked: false,
   });
   const waits = (...all: ReturnType<typeof lesson>[]) =>
     Object.fromEntries([...waitingIn(all, true)].map(([id, first]) => [id, first.id]));

@@ -25,6 +25,16 @@ export const LESSON_SECTIONS: Readonly<Record<string, Section>> = {
       ['recorded_at', 'Recorded'],
     ],
   },
+  assignment_hand_ins: {
+    title: 'Work handed in for assignments',
+    columns: [
+      ['number', 'Version'],
+      ['handed_in_at', 'Handed in'],
+      ['decision', 'Review'],
+      ['score', 'Score (0 to 100)'],
+      ['reviewed_at', 'Reviewed'],
+    ],
+  },
   outside_tool_scores: {
     title: 'Scores in outside tools',
     columns: [
