@@ -30,7 +30,7 @@ function registerMyCalendarRoute(api: Api, db: () => Database): void {
         ...withTimes(event),
       }));
       return {
-        items: [...due, ...own].toSorted((a, b) => (startOf(a) < startOf(b) ? -1 : 1)),
+        items: [...due, ...own].sort((a, b) => (startOf(a) < startOf(b) ? -1 : 1)),
       };
     },
   });

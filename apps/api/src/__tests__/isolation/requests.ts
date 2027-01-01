@@ -98,13 +98,12 @@ const ICS = [
   ...['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:town-hall', 'SUMMARY:Town hall'],
   ...['DTSTART;VALUE=DATE:20350107', 'END:VEVENT', 'END:VCALENDAR'],
 ].join('\r\n');
+const read = await readCalendarFile(ICS, { ownZone: 'UTC', now: new Date() });
 /** What the check of that file answers as its key: one new event, and nothing else. */
 const SEEN = createHash('sha256')
   .update(
     JSON.stringify([
-      readCalendarFile(ICS, { ownZone: 'UTC', now: new Date() }).events.map(
-        ({ uid, part, hash }) => [`${uid} ${part}`, hash, 'new'],
-      ),
+      read.events.map(({ uid, part, hash }) => [`${uid} ${part}`, hash, 'new']),
       [],
       [],
     ]),
