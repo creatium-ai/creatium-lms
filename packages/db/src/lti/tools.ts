@@ -158,7 +158,13 @@ async function writeTool(
   if (changed.length === 0) {
     return before;
   }
-  const [tool] = await tx.update(ltiTools).set(changes).where(eq(ltiTools.id, id)).returning();
+  // Every edit needs a distinct confirmation timestamp, even within one millisecond.
+  const updatedAt = new Date(Math.max(Date.now(), before.updatedAt.getTime() + 1));
+  const [tool] = await tx
+    .update(ltiTools)
+    .set({ ...changes, updatedAt })
+    .where(eq(ltiTools.id, id))
+    .returning();
   if (changed.some((field) => KEY_FIELDS.includes(field))) {
     await dropTokens(tx, id);
   }
@@ -167,13 +173,15 @@ async function writeTool(
 }
 
 /** What still opens it stands in the way: detach that first, so no learner meets a dead launch. */
-export type LtiToolRemoval = 'removed' | 'not_allowed' | 'not_found' | LtiToolUse;
+export type LtiToolRemoval =
+  'removed' | 'not_allowed' | 'not_found' | 'changed_meanwhile' | LtiToolUse;
 
 export function removeLtiTool(
   db: Database,
   actor: PeopleActor,
   policy: PeoplePolicy,
   id: string,
+  seenUpdatedAt?: Date,
 ): Promise<LtiToolRemoval> {
   return db.transaction(async (tx) => {
     if (!(await openScene(tx, actor, policy))) {
@@ -187,6 +195,9 @@ export function removeLtiTool(
     const use = await ltiToolUse(tx, id);
     if (use) {
       return use;
+    }
+    if (seenUpdatedAt && seenUpdatedAt.getTime() !== locked.updatedAt.getTime()) {
+      return 'changed_meanwhile';
     }
     await tx
       .update(ltiTools)

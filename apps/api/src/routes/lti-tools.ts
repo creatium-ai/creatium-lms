@@ -7,6 +7,7 @@ import {
   AddLtiToolBody,
   LtiToolList,
   LtiToolParams,
+  RemoveLtiToolQuery,
 } from '@open-lms/contracts';
 import {
   changeLtiTool,
@@ -20,6 +21,7 @@ import {
   type LtiToolValues,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
+import { changedMeanwhile } from '../http/changed-meanwhile.js';
 import { type Api } from '../http/route.js';
 import { type LtiContext } from '../lti/context.js';
 import { companiesSignUp } from '../my-lms/settings.js';
@@ -88,7 +90,11 @@ function registerCreateAndList(api: Api, db: () => Database, lti: () => LtiConte
   });
 }
 
-const REMOVAL_REFUSED = { not_allowed: forbidden, not_found: noSuchTool };
+const REMOVAL_REFUSED = {
+  not_allowed: forbidden,
+  not_found: noSuchTool,
+  changed_meanwhile: () => changedMeanwhile('this tool', ['updatedAt']),
+};
 
 function registerReadAndChange(api: Api, db: () => Database, lti: () => LtiContext): void {
   api.route({
@@ -134,16 +140,18 @@ function registerRemove(api: Api, db: () => Database, lti: () => LtiContext): vo
     path: ONE,
     access: ACCESS,
     params: LtiToolParams,
+    query: RemoveLtiToolQuery,
     response: z.null(),
     status: 204,
     errors: ['not_found', 'conflict', 'lti_unavailable'],
-    handler: async ({ principal, requestId, params }) => {
+    handler: async ({ principal, requestId, params, query: { seenUpdatedAt } }) => {
       lti();
       const result = await removeLtiTool(
         db(),
         actorOf(principal, requestId),
         policy,
         params.toolId,
+        seenUpdatedAt === undefined ? undefined : new Date(seenUpdatedAt),
       );
       if (typeof result !== 'string') {
         throw toolInUse(result);

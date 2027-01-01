@@ -19,7 +19,7 @@ export interface RemoveToolProps {
 /** Removes a tool, after saying what stops with it. */
 export function RemoveTool({ open, tool, changes, onClose }: RemoveToolProps): JSX.Element {
   const confirm = async (): Promise<void> => {
-    const result = await changes.run<RemoveResult>(() => removeToolAction(tool.id));
+    const result = await changes.run<RemoveResult>(() => removeToolAction(tool.id, tool.updatedAt));
     onClose();
     if (result?.kind === 'removed') {
       changes.say({ tone: 'done', text: C.SAID.removed });

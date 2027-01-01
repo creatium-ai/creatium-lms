@@ -4,7 +4,7 @@ import {
   LtiField,
   LtiToolChange,
   LtiToolParams,
-  type LtiTool,
+  LtiTool,
   type LtiToolCheck,
 } from '@open-lms/contracts';
 import { z } from 'zod';
@@ -113,13 +113,17 @@ export async function changeTool(
   return { kind: 'changed' };
 }
 
-export async function removeTool(id: unknown): Promise<RemoveResult> {
+export async function removeTool(id: unknown, seenUpdatedAt: unknown): Promise<RemoveResult> {
   const toolId = idOf(id);
-  if (toolId === null) {
+  const seen = LtiTool.shape.updatedAt.safeParse(seenUpdatedAt);
+  if (toolId === null || !seen.success) {
     return FAILED;
   }
-  const answer = await removeLtiTool(toolId);
+  const answer = await removeLtiTool(toolId, seen.data);
   if (!answer.ok) {
+    if (answer.kind === 'conflict' && answer.paths?.includes('updatedAt')) {
+      return refused('moved');
+    }
     return reasonOf(answer);
   }
   changed('removed', toolId);

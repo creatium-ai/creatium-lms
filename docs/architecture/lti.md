@@ -33,6 +33,11 @@ the authentication, token and key set URLs. Registering, changing and removing a
 rotating the platform key, are recorded with the audit helper. A tool that a course, a lesson or
 an item offered in the library still opens cannot be removed. A change of the tool's key drops the access tokens it was given.
 
+`DELETE /admin/lti/tools/:id` checks for uses first. Once the tool is unused, clients can pass
+its last displayed `updatedAt` as the `seenUpdatedAt` query parameter. A mismatch returns 409
+with the field `updatedAt` so the admin can review the changed tool before confirming again.
+Clients that omit the parameter keep the original removal behavior.
+
 `POST /admin/lti/tools/:id/test` calls a saved tool's login address and key set and says whether
 they answer and whether a key there is usable. It says no more than that, for ten calls a minute:
 a reason would tell what else is on the network. Only a learner's launch proves the rest.

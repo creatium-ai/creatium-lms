@@ -352,7 +352,7 @@ describe('the rest of the menu', () => {
     expect(removeToolAction).not.toHaveBeenCalled();
     const asked = within(screen.getByRole('alertdialog', { name: 'Remove Practice coach?' }));
     await actor.click(asked.getByRole('button', { name: 'Remove tool' }));
-    expect(removeToolAction).toHaveBeenCalledWith(TOOL_ID);
+    expect(removeToolAction).toHaveBeenCalledWith(TOOL_ID, aTool().updatedAt);
     expect((await screen.findByRole('alert')).textContent).toMatch(
       /because a course or the library opens it/,
     );

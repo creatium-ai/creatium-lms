@@ -60,8 +60,13 @@ describe('the outside tools API', () => {
     await changeLtiTool(TOOL_ID, { name: 'Coach' }, session(change));
     expect(request(change)).toEqual(['PATCH', `${PATH}/${TOOL_ID}`, { name: 'Coach' }]);
     const remove = answering(204);
-    expect(await removeLtiTool(TOOL_ID, session(remove))).toEqual({ ok: true, data: null });
-    expect(request(remove)).toEqual(['DELETE', `${PATH}/${TOOL_ID}`, undefined]);
+    const seen = anLtiTool().updatedAt;
+    expect(await removeLtiTool(TOOL_ID, seen, session(remove))).toEqual({ ok: true, data: null });
+    expect(request(remove)).toEqual([
+      'DELETE',
+      `${PATH}/${TOOL_ID}?seenUpdatedAt=${encodeURIComponent(seen)}`,
+      undefined,
+    ]);
   });
 
   it('gives a course author the names alone', async () => {
