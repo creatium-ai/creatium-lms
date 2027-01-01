@@ -2,7 +2,7 @@
 
 import type { LearnerNote, NotePlace } from '@open-lms/contracts';
 import { Button, ChevronDownIcon } from '@open-lms/maker-ui';
-import { useCallback, useState, type JSX } from 'react';
+import { useState, type JSX } from 'react';
 import { ActionLink } from '../../admin/_ui/parts';
 import { LEARNER_CALLS, useCalls } from '../_course/calls';
 import { NOTES_PATH } from '../_ui/routes';
@@ -22,14 +22,13 @@ interface Writing {
 /** The field for the next note. What it wrote joins the list once the field is free again. */
 function useWritten(keep: (note: LearnerNote) => void) {
   const [writing, setWriting] = useState<Writing>({ run: 0, id: null });
-  const kept = useCallback(
-    (note: LearnerNote) => {
-      keep(note);
-      setWriting(({ run }) => ({ run, id: note.id }));
-    },
-    [keep],
-  );
-  const next = () => setWriting(({ run }) => ({ run: run + 1, id: null }));
+  const { run } = writing;
+  const kept = (note: LearnerNote) => {
+    keep(note);
+    // The answer can be late: by then another field is there, and this note is in the list.
+    setWriting((now) => (now.run === run ? { run, id: note.id } : now));
+  };
+  const next = () => setWriting((now) => ({ run: now.run + 1, id: null }));
   return { writing, kept, next };
 }
 

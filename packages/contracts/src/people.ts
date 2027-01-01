@@ -70,6 +70,7 @@ export const PersonChangesBody = z
     was: z
       .strictObject({
         email: z.string().trim().toLowerCase().optional(),
+        displayName: z.string().nullable().optional(),
         ownFields: OwnValuesSeen.optional(),
         ...WORK_SEEN,
       })
