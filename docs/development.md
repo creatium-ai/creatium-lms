@@ -154,6 +154,27 @@ needs the setting on purpose, so it never happens by accident, and it creates no
 How to run it in a compose install, which sample person to sign in as and what is in the data are
 in `docs/sample-data.md`.
 
+## Speed for a large company
+
+`db:large` fills an empty database with a made-up company of 10,000 people, 200 courses and about
+200,000 enrolments, and a small second one, then times what the busiest screens read. Give it a
+database of its own: it refuses one that already holds a company.
+
+```bash
+export DATABASE_URL=postgres://lms:lms@localhost:5432/large   # a new, empty database
+pnpm --filter @open-lms/db db:migrate
+ALLOW_SAMPLE_DATA=true pnpm --filter @open-lms/db db:large fill      # some minutes
+pnpm --filter @open-lms/db db:large measure                          # all reads, 20 runs each
+pnpm --filter @open-lms/db db:large measure --only=people --runs=50 --json=people.json
+```
+
+`measure` calls the functions the API routes call and prints p50, p95 and the number of statements
+of each read. A relative `--json` path starts at `packages/db`. The command ends with status 1 when
+a p95 is over its budget; the budgets stand beside the reads in
+`packages/db/src/large-company/measure/reads`. They are for a computer with nothing else going on,
+so CI does not check them. What CI does check, in `plans.postgres.test.ts`, is that the reads once
+found slow do not go back to reading whole tables.
+
 ## CI
 
 - `ci.yml` starts seven jobs in parallel on pull requests and pushes to main. The quick job checks

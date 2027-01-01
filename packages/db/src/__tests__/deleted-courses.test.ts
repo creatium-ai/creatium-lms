@@ -134,6 +134,12 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-pages/sweep.ts unusedPictures',
     'videos/in-use.ts isInUse',
   ],
+  'the made-up company is written into an empty database, and none of its courses is deleted': [
+    'large-company/fill/courses.ts courses',
+    'large-company/fill/courses.ts items',
+    'large-company/fill/courses.ts modules',
+    'large-company/fill/learning.ts itemAttempts',
+  ],
   'a category is counted for as long as a course of it can come back': [
     'courses/category-limit.ts countNew',
     'courses/category-limit.ts requireRoom',
