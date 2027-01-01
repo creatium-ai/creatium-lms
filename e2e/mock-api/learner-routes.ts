@@ -38,6 +38,7 @@ import {
   makeCalendarLink,
 } from './calendar-link.ts';
 import { readOwnName, saveOwnName } from './own-name.ts';
+import { addMine, keepMyFile, listMine, removeMine } from './prior-learning.ts';
 import {
   disconnectOwnGoogle,
   readOwnSignIn,
@@ -142,6 +143,30 @@ const ROUTES: readonly Route[] = [
     path: /^\/me\/profile$/,
     name: 'profile',
     run: (c) => readProfile(c.session),
+  },
+  {
+    method: 'GET',
+    path: /^\/me\/prior-learning$/,
+    name: 'priorLearning',
+    run: (c) => listMine(c.session),
+  },
+  {
+    method: 'POST',
+    path: /^\/me\/prior-learning$/,
+    name: 'priorLearning',
+    run: (c) => addMine(c.session, c.body),
+  },
+  {
+    method: 'DELETE',
+    path: new RegExp(`^/me/prior-learning/${ID}$`),
+    name: 'priorLearning',
+    run: (c) => removeMine(c.session, c.id),
+  },
+  {
+    method: 'PUT',
+    path: new RegExp(`^/me/prior-learning/${ID}/file$`),
+    name: 'priorLearning',
+    run: (c) => keepMyFile(c.session, c.id),
   },
   {
     method: 'GET',
