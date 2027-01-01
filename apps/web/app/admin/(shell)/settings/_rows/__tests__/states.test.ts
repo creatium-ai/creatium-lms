@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { readAiCoachToEdit } from '../../../../../_api/ai-coach';
 import { fetchAiProviders } from '../../../../../_api/ai-provider';
+import { fetchPolicies } from '../../../../../_api/company-policies';
 import { fetchConnectorApps } from '../../../../../_api/connector-apps';
 import { fetchCreatium } from '../../../../../_api/creatium';
 import { fetchLtiTools } from '../../../../../_api/lti-tools';
@@ -12,6 +13,7 @@ import { rowStatesOf } from '../states';
 
 vi.mock('../../../../../_api/ai-coach', () => ({ readAiCoachToEdit: vi.fn() }));
 vi.mock('../../../../../_api/ai-provider', () => ({ fetchAiProviders: vi.fn() }));
+vi.mock('../../../../../_api/company-policies', () => ({ fetchPolicies: vi.fn() }));
 vi.mock('../../../../../_api/connector-apps', () => ({ fetchConnectorApps: vi.fn() }));
 vi.mock('../../../../../_api/creatium', () => ({ fetchCreatium: vi.fn() }));
 vi.mock('../../../../../_api/lti-tools', () => ({ fetchLtiTools: vi.fn() }));
@@ -21,6 +23,7 @@ vi.mock('../../../../../_api/setup', () => ({ fetchSetup: vi.fn() }));
 
 const READERS: Record<string, unknown> = {
   general: fetchSetup,
+  policies: fetchPolicies,
   email: loadMailSettings,
   ai: fetchAiProviders,
   'ai-coach': readAiCoachToEdit,
@@ -41,6 +44,8 @@ beforeEach(() => vi.resetAllMocks());
 describe('how a settings page stands', () => {
   it.each<[string, unknown, string]>([
     ['general', { name: 'North School' }, 'North School'],
+    ['policies', { items: [] }, 'None'],
+    ['policies', { items: [{ version: 0 }, { version: 2 }] }, '1 published'],
     ['email', { source: 'none' }, 'Not set up'],
     ['email', { source: 'server' }, 'Set on the server'],
     ['email', { source: 'saved', settings: { fromAddress: SENDER } }, SENDER],

@@ -10,8 +10,10 @@ import { MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
 import { MODULE_COUNTS, moduleLines } from './module-details';
 import { OWN_FIELD_PARTS } from './own-field-parts';
 import { PACKAGE_DETAILS } from './package-details';
+import { POLICY_DETAILS, POLICY_FIELDS } from './policy-details';
 import { TOOL_FIELDS } from './tool-fields';
 import { TOOL_GROUP_DETAILS } from './tool-group-details';
+import { UNIT_FIELDS } from './unit-fields';
 import { VIDEO_REFUSED } from './video-refused';
 
 const FIELDS: Readonly<Record<string, string>> = {
@@ -22,11 +24,6 @@ const FIELDS: Readonly<Record<string, string>> = {
   externalId: 'directory id',
   invite: 'invitation',
   ownFields: 'your own fields',
-};
-const UNIT_FIELDS: Readonly<Record<string, string>> = {
-  name: 'name',
-  kind: 'type',
-  parentId: 'place in the organization',
 };
 const COURSE_FIELDS: Readonly<Record<string, string>> = {
   title: 'name',
@@ -69,6 +66,7 @@ const FIELDS_OF: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   lti_tool: TOOL_FIELDS,
   organisation: ORGANISATION_FIELDS,
   own_field: OWN_FIELD_PARTS,
+  company_policy: POLICY_FIELDS,
   ai_provider: { endpoint: 'address' },
 };
 const LEARNER_FIELDS: Readonly<Record<string, string>> = {
@@ -155,6 +153,7 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   pathIds: (paths) => `Taken out of learning paths: ${paths.join(', ')}`,
   ...CATEGORY_DETAILS,
   ...EMAIL_DETAILS,
+  ...POLICY_DETAILS,
   asked: ([asked]) => (asked === 'new_course' ? 'Made for a new course' : 'Asked for by hand'),
   pictures: ([pictures]) => `Pictures for new courses: ${pictures}`,
   ...MEMBERSHIP_DETAILS,

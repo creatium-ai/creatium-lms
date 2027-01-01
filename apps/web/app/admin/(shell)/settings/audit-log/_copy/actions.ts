@@ -32,7 +32,7 @@ export const ACTION_GROUPS = {
   brand: startingWith('brand.'),
   connectors: startingWith('connector.', 'connector_app.'),
   tools: startingWith('lti_'),
-  organisation: startingWith('organisation.', 'skill.', 'own_field.'),
+  organisation: startingWith('organisation.', 'skill.', 'own_field.', 'company_policy.'),
   notifications: startingWith('notification.', 'notification_group.'),
   jobs: startingWith('background_job.'),
   email: startingWith('mail_settings.', 'course_emails.', 'reminders.'),
