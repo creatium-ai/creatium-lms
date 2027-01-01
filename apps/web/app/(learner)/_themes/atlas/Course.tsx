@@ -4,7 +4,8 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { ChevronRightIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
-import { EarnedCertificate } from '../../_certificates/EarnedCertificate';
+import { CourseNews } from '../../_announcements/CourseNews';
+import { CourseAward } from '../../_certificates/CourseAward';
 import type { LessonCalls } from '../../_course/calls';
 import { Outcomes } from '../../_course/Outcomes';
 import { AccessLine } from '../../_courses/AccessLine';
@@ -47,9 +48,9 @@ function Progress({ course }: Props): JSX.Element {
             Completed <LocalDate iso={finishedOn} />
           </p>
           {!marked && <RequiredLessonsLeft count={total - done} />}
-          <EarnedCertificate courseId={course.id} />
         </>
       )}
+      <CourseAward course={course} />
     </div>
   );
 }
@@ -81,6 +82,7 @@ export function Course({ course, back }: Props & { back?: LessonCalls['home'] })
   return (
     <div className={styles.course}>
       <Back {...back} />
+      <CourseNews />
       <section aria-label="Course details">
         <Cover title={course.title} picture={course.cover} />
         <h1>{course.title}</h1>

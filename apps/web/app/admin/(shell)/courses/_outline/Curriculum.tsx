@@ -19,19 +19,21 @@ import * as R from './rows-styles';
 const COPY = {
   empty: 'Nothing in this course yet.',
   emptyModule: 'Nothing in this module yet.',
+  hidden: 'Hidden',
   newTab: ' (opens in a new tab)',
 } as const;
 
 /** All its lessons, and how many of them are optional. */
-function LessonCount({ items }: Pick<CurriculumModule, 'items'>): JSX.Element {
+function LessonCount({ items, hidden }: Pick<CurriculumModule, 'items' | 'hidden'>): JSX.Element {
   const lessons = items.length === 1 ? 'lesson' : 'lessons';
   const optional = items.filter((item) => item.optional).length;
+  const before = hidden ? `${COPY.hidden} \u00b7 ` : '';
   if (optional > 0 && optional === items.length) {
-    return <S.ModuleCount>{`${optional} optional ${lessons}`}</S.ModuleCount>;
+    return <S.ModuleCount>{`${before}${optional} optional ${lessons}`}</S.ModuleCount>;
   }
   return (
     <S.ModuleCount>
-      {`${items.length} ${lessons}`}
+      {`${before}${items.length} ${lessons}`}
       {optional > 0 ? <S.OptionalCount>{`, ${optional} optional`}</S.OptionalCount> : null}
     </S.ModuleCount>
   );
@@ -40,10 +42,11 @@ function LessonCount({ items }: Pick<CurriculumModule, 'items'>): JSX.Element {
 /** A card for each module, or numbered lines on the page itself. */
 type Look = 'cards' | 'rows';
 
-function ItemName({ item }: { item: CurriculumItem }): JSX.Element {
+function ItemName({ item, quiet }: { item: CurriculumItem; quiet?: boolean }): JSX.Element {
   const lms = usePageLms();
   return item.href ? (
     <S.ItemLink
+      data-quiet={quiet || undefined}
       // An uploaded file is on this site, so its address names the LMS.
       href={item.href.startsWith('/') ? forLms(item.href, lms) : item.href}
       target="_blank"
@@ -53,11 +56,18 @@ function ItemName({ item }: { item: CurriculumItem }): JSX.Element {
       <NewTabName name={item.name} />
     </S.ItemLink>
   ) : (
-    <S.ItemName>{item.name}</S.ItemName>
+    <S.ItemName data-quiet={quiet || undefined}>{item.name}</S.ItemName>
   );
 }
 
-function Item({ item, look }: { item: CurriculumItem; look: Look }): JSX.Element {
+interface ItemProps {
+  item: CurriculumItem;
+  look: Look;
+  /** Its module is hidden, so it is as well. */
+  inHidden?: boolean;
+}
+
+function Item({ item, look, inHidden }: ItemProps): JSX.Element {
   const type = itemLabel(item);
   const Sign = look === 'rows' ? R.Kind : S.KindTile;
   return (
@@ -66,10 +76,11 @@ function Item({ item, look }: { item: CurriculumItem; look: Look }): JSX.Element
         <KindIcon kind={item.activity ?? item.kind} />
       </Sign>
       <S.ItemText>
-        <ItemName item={item} />
+        <ItemName item={item} quiet={item.hidden ?? inHidden} />
         {item.description ? <S.Description>{item.description}</S.Description> : null}
         <S.Soft>
           <S.TypeInLine data-type>{type} · </S.TypeInLine>
+          {item.hidden && <span>{`${COPY.hidden} \u00b7 `}</span>}
           {item.optional && <span>Optional{' \u00b7 '}</span>}
           {item.about}
         </S.Soft>
@@ -104,7 +115,13 @@ function ModuleHead({ module, place, look, isOpen, controls, onToggle }: ToggleP
   const isPlace = name === placeName(place);
   return (
     <S.ModuleName>
-      <Toggle type="button" aria-expanded={isOpen} aria-controls={controls} onClick={onToggle}>
+      <Toggle
+        data-quiet={module.hidden}
+        type="button"
+        aria-expanded={isOpen}
+        aria-controls={controls}
+        onClick={onToggle}
+      >
         {rows ? (
           <>
             <R.Number aria-hidden>{place}</R.Number>
@@ -117,7 +134,7 @@ function ModuleHead({ module, place, look, isOpen, controls, onToggle }: ToggleP
           {isPlace && !rows ? null : name}
           {line === null ? null : <R.Line>{line}</R.Line>}
         </span>
-        <LessonCount items={module.items} />
+        <LessonCount items={module.items} hidden={module.hidden} />
         <ChevronDownIcon />
       </Toggle>
     </S.ModuleName>
@@ -138,7 +155,7 @@ function Module({ module, place, alone, look }: ModuleProps): JSX.Element {
       <S.ModuleBody id={list} hidden={!isOpen} data-named={title !== null && look === 'cards'}>
         <Items>
           {items.map((item) => (
-            <Item key={item.key} item={item} look={look} />
+            <Item key={item.key} item={item} look={look} inHidden={module.hidden} />
           ))}
         </Items>
         {items.length === 0 ? <EmptyModule>{COPY.emptyModule}</EmptyModule> : null}

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   CreateNotificationBody,
+  NotificationReachBody,
   type AdminNotification,
   type LearnerNotification,
 } from '@open-lms/contracts';
@@ -16,6 +17,7 @@ import {
   openedByTeam,
   reminderState,
 } from './notification-groups.ts';
+import { courseNow } from './admin-courses.ts';
 import { keyOf } from './brand.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 
@@ -138,6 +140,21 @@ function report(list: Kept[], id: string | undefined, action: string): Answer {
   return ok(forAdmin(copy), 201);
 }
 
+/** Only the first of the people here is on any course. */
+async function reach(req: IncomingMessage, token: string): Promise<Answer> {
+  const read = NotificationReachBody.safeParse(await readJson(req));
+  const course = read.data && courseNow(token, read.data.courseId);
+  if (!read.data || !course) {
+    return failure(read.data ? missing : 'validation_failed');
+  }
+  const { audience } = read.data;
+  const group = groupsOf(token).find((one) => 'id' in audience && one.id === audience.id);
+  const all = directory.slice(0, RECIPIENTS).map((person) => person.id);
+  const ids = audience.kind === 'people' ? audience.ids : (group?.ids ?? all);
+  const notOnCourse = ids.filter((id) => id !== directory[0]?.id).length;
+  return ok({ published: course.published, recipients: ids.length, notOnCourse });
+}
+
 async function answerAdmin(
   req: IncomingMessage,
   token: string,
@@ -150,6 +167,9 @@ async function answerAdmin(
   const [id, action] = rest;
   if (id === 'people') {
     return peopleReply(url);
+  }
+  if (id === 'reach') {
+    return reach(req, token);
   }
   if (id === 'groups') {
     return groupReply(req, token, action);

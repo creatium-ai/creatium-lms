@@ -1,6 +1,7 @@
 import { desktopVisible } from '../../_desktop/access';
 import { readMySignIn } from '../../_api/my-sign-in';
 import { offersGoogle } from '../../_auth/google';
+import { loadMyPolicies } from '../../_policies/my-policies';
 import { loadLmsRows } from '../../_lms/rows';
 import { learnerFailure, learnerPage, learnerTitle } from '../_guard/learner-page';
 import { loadCalendarLink, loadConnectors } from '../_learning/load';
@@ -23,11 +24,12 @@ async function googleLinkedSince(): Promise<string | undefined> {
 }
 
 export default learnerPage<Props>(async ({ me }, { searchParams }) => {
-  const [own, calendar, lms, google] = await Promise.all([
+  const [own, calendar, lms, google, policies] = await Promise.all([
     loadConnectors(),
     loadCalendarLink(),
     loadLmsRows(me.manyLms),
     googleLinkedSince(),
+    loadMyPolicies(),
   ]);
   if (!own.ok) {
     return learnerFailure(own.failure);
@@ -43,6 +45,7 @@ export default learnerPage<Props>(async ({ me }, { searchParams }) => {
       justConnected={fresh?.name}
       google={google}
       lms={lms}
+      policies={policies}
       calendar={calendar.ok ? calendar.data : 'failed'}
     />
   );

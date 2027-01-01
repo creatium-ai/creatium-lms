@@ -17,14 +17,17 @@ interface Result {
   opened: number;
   waiting: number;
   started: number | null;
-  teams: { id: string; name: string; path: UnitStep[]; percent: number }[];
+  teams: { id: string; name: string; path: UnitStep[]; percent: number; twin: boolean }[];
   reminder: 'none' | 'ready' | 'early' | 'sent';
 }
 const early = sql`n.sent_at>now()-interval '24 hours'`;
 const teamShares = (org: string) => sql`(select coalesce(jsonb_agg(
- jsonb_build_object('id',id,'name',name,'path',path,'percent',percent)
+ jsonb_build_object('id',id,'name',name,'path',path,'percent',percent,'twin',twin)
  order by name,id),'[]'::jsonb) from (
  select org_units.id,org_units.name,${pathOf(wholeOrganisation(org))} as path,
+ exists(select 1 from org_units twin where twin.organisation_id=org_units.organisation_id
+ and twin.kind='team' and twin.name=org_units.name and twin.id<>org_units.id
+ and twin.parent_id is not distinct from org_units.parent_id) as twin,
  round(100.0*count(distinct r.user_id) filter(where r.opened_at is not null)
  /count(distinct r.user_id))::int as percent from received r
  join org_unit_members m on m.organisation_id=r.organisation_id and m.user_id=r.user_id
@@ -35,15 +38,16 @@ const starts = sql`(select min(a.started_at) from enrolments e join attempts a
  and not ${isUnopened(sql`a`)}
  where e.user_id=r.user_id and e.organisation_id=r.organisation_id and e.course_id=n.course_id)`;
 
-/** Synced teams may share a name and a place. Those get a short ID, so their rows differ. */
+/** Synced teams may share a name and a place. Those get a short ID, also when only one is here. */
 function labelled(teams: Result['teams']) {
-  const rows = teams.map(({ id, name, percent, path }) => ({
-    short: ` (${id.slice(0, 8)})`,
-    row: { name, percent, path: path.map((step) => step.name).join(' / ') },
+  const rows = teams.map(({ path, ...team }) => ({
+    ...team,
+    path: path.map((step) => step.name).join(' / '),
   }));
-  return rows.map(({ short, row }) => {
-    const same = rows.filter((one) => one.row.name === row.name && one.row.path === row.path);
-    return same.length > 1 ? { ...row, name: row.name + short } : row;
+  return rows.map(({ id, name, path, percent, twin }) => {
+    const same = rows.filter((one) => one.name === name && one.path === path);
+    const isShared = twin || same.length > 1;
+    return { name: isShared ? `${name} (${id.slice(0, 8)})` : name, path, percent };
   });
 }
 

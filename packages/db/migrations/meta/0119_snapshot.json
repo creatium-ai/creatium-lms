@@ -1,5 +1,5 @@
 {
-  "id": "479e3d5d-36ab-40f6-b35c-b17eb5be8325",
+  "id": "a86d103f-6670-4ebc-b47e-0f1055c88636",
   "prevId": "ae79022e-0763-430d-8ce9-b79daa437e9b",
   "version": "7",
   "dialect": "postgresql",
@@ -5226,6 +5226,13 @@
           "notNull": true,
           "default": false
         },
+        "hidden": {
+          "name": "hidden",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "kind": {
           "name": "kind",
           "type": "text",
@@ -5726,6 +5733,13 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "hidden": {
+          "name": "hidden",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "created_at": {
           "name": "created_at",
@@ -7701,168 +7715,6 @@
         "attempts_time_spent_not_negative": {
           "name": "attempts_time_spent_not_negative",
           "value": "\"attempts\".\"time_spent_seconds\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.lesson_marks": {
-      "name": "lesson_marks",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "enrolment_id": {
-          "name": "enrolment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "marked_by": {
-          "name": "marked_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "marked_at": {
-          "name": "marked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "lesson_marks_item": {
-          "name": "lesson_marks_item",
-          "columns": [
-            {
-              "expression": "item_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "lesson_marks_organisation": {
-          "name": "lesson_marks_organisation",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "lesson_marks_marked_by": {
-          "name": "lesson_marks_marked_by",
-          "columns": [
-            {
-              "expression": "marked_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"lesson_marks\".\"marked_by\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "lesson_marks_marked_by_users_id_fk": {
-          "name": "lesson_marks_marked_by_users_id_fk",
-          "tableFrom": "lesson_marks",
-          "tableTo": "users",
-          "columnsFrom": [
-            "marked_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "lesson_marks_enrolment_organisation_fk": {
-          "name": "lesson_marks_enrolment_organisation_fk",
-          "tableFrom": "lesson_marks",
-          "tableTo": "enrolments",
-          "columnsFrom": [
-            "enrolment_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "lesson_marks_item_organisation_fk": {
-          "name": "lesson_marks_item_organisation_fk",
-          "tableFrom": "lesson_marks",
-          "tableTo": "course_items",
-          "columnsFrom": [
-            "item_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "lesson_marks_enrolment_item": {
-          "name": "lesson_marks_enrolment_item",
-          "nullsNotDistinct": false,
-          "columns": [
-            "enrolment_id",
-            "item_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "lesson_marks_reason_length": {
-          "name": "lesson_marks_reason_length",
-          "value": "char_length(\"lesson_marks\".\"reason\") between 1 and 200"
         }
       },
       "isRLSEnabled": false

@@ -1,10 +1,10 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { navigation, resetNavigation } from '../../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../../test/render';
 import type { BrandView } from '../../../../../_api/brand';
-import { changeThemeAction } from '../actions';
+import { changePictureAction, changeThemeAction } from '../actions';
 import { BrandScreen } from '../BrandScreen';
 
 vi.mock(
@@ -29,6 +29,13 @@ const THEMES = [
 
 const question = () => screen.queryByRole('alertdialog', { name: 'Leave without publishing?' });
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+const chooseIcon = async () => {
+  await userEvent.upload(
+    screen.getByLabelText('Change Tab icon', { selector: 'input' }),
+    new File(['icon'], 'tab.png', { type: 'image/png' }),
+  );
+  await screen.findByRole('button', { name: 'Publish' });
+};
 const chooseRoom = () => userEvent.click(screen.getByRole('radio', { name: 'Room' }));
 /** A click on a link of the menu. In a test no page is loaded, so only a held click is stopped. */
 async function goToPeople(): Promise<boolean> {
@@ -46,6 +53,7 @@ async function goToPeople(): Promise<boolean> {
 beforeEach(() => {
   resetNavigation('/admin/brand');
   vi.mocked(changeThemeAction).mockReset();
+  vi.mocked(changeThemeAction).mockResolvedValue({ kind: 'failed' });
   renderInTheme(
     <>
       <a href="/admin/people">People</a>
@@ -56,10 +64,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 it('holds a link for an unpublished tab icon until Undo', async () => {
-  await userEvent.upload(
-    screen.getByLabelText('Change Tab icon', { selector: 'input' }),
-    new File(['icon'], 'tab.png', { type: 'image/png' }),
-  );
+  await chooseIcon();
   expect(await goToPeople()).toBe(true);
   await userEvent.click(within(question()!).getByRole('button', { name: 'Stay here' }));
   await press('Undo');
@@ -68,23 +73,23 @@ it('holds a link for an unpublished tab icon until Undo', async () => {
 
 it('lets go at once while everything is live, also after Undo', async () => {
   expect(await goToPeople()).toBe(false);
-  await chooseRoom();
+  await chooseIcon();
   await press('Undo');
   expect(await goToPeople()).toBe(false);
   expect(question()).toBeNull();
 });
 
 it('asks before changes that are not live are lost, and keeps them for who stays', async () => {
-  await chooseRoom();
+  await chooseIcon();
   expect(await goToPeople()).toBe(true);
   expect(question()?.textContent).toContain('is not live yet, and it will be lost');
   await userEvent.click(within(question()!).getByRole('button', { name: 'Stay here' }));
   expect(navigation.push).not.toHaveBeenCalled();
-  expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Room' }).checked).toBe(true);
+  expect(screen.getByRole('button', { name: 'Publish' })).toBeTruthy();
 });
 
 it('goes to the page that was asked for once the answer is to leave', async () => {
-  await chooseRoom();
+  await chooseIcon();
   await goToPeople();
   await userEvent.click(within(question()!).getByRole('button', { name: 'Leave' }));
   expect(navigation.push).toHaveBeenCalledWith('/admin/people');
@@ -102,11 +107,48 @@ it('asks before the tab is closed too', async () => {
 });
 
 it('says what is lost while it is being published', async () => {
-  vi.mocked(changeThemeAction).mockReturnValue(new Promise(() => undefined));
-  await chooseRoom();
+  vi.mocked(changePictureAction).mockReturnValue(new Promise(() => undefined));
+  await chooseIcon();
   await press('Publish');
   expect(await goToPeople()).toBe(true);
   expect(
     screen.getByRole('alertdialog', { name: 'Leave while it is being published?' }).textContent,
   ).toContain('you will not see whether your changes are live');
+});
+
+const unsaved = () => screen.queryByRole('alertdialog', { name: 'Leave without saving?' });
+
+it('saves the last change before it goes on, without a question', async () => {
+  const brand: BrandView = { ...PAPER, theme: 'studio' };
+  vi.mocked(changeThemeAction).mockResolvedValue({ kind: 'done', brand });
+  await chooseRoom();
+  expect(await goToPeople()).toBe(true);
+  await waitFor(() => expect(navigation.push).toHaveBeenCalledWith('/admin/people'));
+  expect(changeThemeAction).toHaveBeenCalledExactlyOnceWith('studio', ['paper']);
+  expect([question(), unsaved()]).toEqual([null, null]);
+});
+
+it('asks when the last change could not be saved', async () => {
+  vi.mocked(changeThemeAction).mockResolvedValue({ kind: 'failed' });
+  await chooseRoom();
+  await goToPeople();
+  await waitFor(() => expect(unsaved()).toBeTruthy());
+  expect(navigation.push).not.toHaveBeenCalled();
+  await userEvent.click(within(unsaved()!).getByRole('button', { name: 'Leave' }));
+  expect(navigation.push).toHaveBeenCalledWith('/admin/people');
+});
+
+it('does not hold anyone for a save without an end', async () => {
+  vi.mocked(changeThemeAction).mockReturnValue(new Promise(() => undefined));
+  await chooseRoom();
+  await goToPeople();
+  await waitFor(() => expect(unsaved()).toBeTruthy(), { timeout: 4500 });
+});
+
+it('still sends a change when the page goes away before it was saved', async () => {
+  vi.mocked(changeThemeAction).mockResolvedValue({ kind: 'failed' });
+  await chooseRoom();
+  expect(changeThemeAction).not.toHaveBeenCalled();
+  cleanup();
+  expect(changeThemeAction).toHaveBeenCalledOnce();
 });

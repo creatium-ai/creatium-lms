@@ -16,3 +16,6 @@ d9c5f43b2838c4ed669be8f33140ed6b1734179a:apps/desktop/background/__tests__/panel
 
 # Synthetic upload attempt UUID in the original lesson file forwarding test.
 ef7bff2a2fa65587b07a54af34f8638f86a1ba9e:apps/web/app/_api/__tests__/lesson-files.test.ts:generic-api-key:85
+
+# A made-up attempt id named "key" in the test of company policies.
+b7283bfee9ed55c74c9437681b17d4b0f0689c73:packages/contracts/src/__tests__/company-policies.test.ts:generic-api-key:10

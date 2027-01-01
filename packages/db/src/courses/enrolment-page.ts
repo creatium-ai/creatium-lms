@@ -42,6 +42,8 @@ export interface EnrolmentProgress extends CourseDue {
   endsAt: Date | null;
   /** Left out unless somebody marked it as completed by hand. */
   completionMark?: CompletionMark;
+  /** Taking the course again to renew the certificate. `completedAt` is still the first time. */
+  renewing?: true;
   attempt: AttemptState | null;
 }
 
@@ -51,6 +53,9 @@ interface EnrolmentWithAttempt {
   unopened: boolean;
   due: DueJson;
   markedByName: string | null;
+  renewing: boolean;
+  /** Of every round, where `attempt` is the newest. */
+  timeSpentSeconds: number;
 }
 
 function stateFor(
@@ -60,6 +65,8 @@ function stateFor(
   const state = attemptStateOf(attempt);
   return state && unopened ? { ...state, unopened } : state;
 }
+const withTime = (attempt: AttemptState | null, timeSpentSeconds: number): AttemptState | null =>
+  attempt && { ...attempt, timeSpentSeconds };
 
 export const progressOf = ({
   enrolment,
@@ -67,6 +74,8 @@ export const progressOf = ({
   unopened,
   due,
   markedByName,
+  renewing,
+  timeSpentSeconds,
 }: EnrolmentWithAttempt): EnrolmentProgress => ({
   enrolmentId: enrolment.id,
   enrolledAt: enrolment.createdAt,
@@ -74,6 +83,7 @@ export const progressOf = ({
   completedAt: enrolment.completedAt,
   endsAt: enrolment.removedAt ? null : enrolment.endsAt,
   ...toMark(enrolment, markedByName),
-  attempt: stateFor(attempt, unopened),
+  ...(renewing && !enrolment.removedAt ? { renewing } : {}),
+  attempt: withTime(stateFor(attempt, unopened), timeSpentSeconds),
   ...toDue(due),
 });

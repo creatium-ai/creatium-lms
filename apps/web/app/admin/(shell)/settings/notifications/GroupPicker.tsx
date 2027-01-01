@@ -87,7 +87,7 @@ function GroupForm({ name, set, error, busy, submit, change }: ReturnType<typeof
         disabled={busy}
         onChange={(event) => set(event.target.value)}
       />
-      <SelectionWarning error={error} change={change} />
+      <SelectionWarning error={error} change={change} purpose="group" />
     </form>
   );
 }

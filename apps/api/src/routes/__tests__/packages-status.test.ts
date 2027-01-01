@@ -15,8 +15,11 @@ afterAll(() => Promise.all([on.close(), off.close()]));
 describe('GET /packages/status', () => {
   it('says whether this server takes packages, and nothing else', async () => {
     const author = await off.actor(['author']);
-    expect((await on.author.call('get', STATUS)).body).toEqual({ configured: true });
-    expect((await author.call('get', STATUS)).body).toEqual({ configured: false });
+    expect((await on.author.call('get', STATUS)).body).toEqual({
+      configured: true,
+      library: false,
+    });
+    expect((await author.call('get', STATUS)).body).toEqual({ configured: false, library: false });
   });
 
   it('answers 403 to someone who may not make courses, and 401 without a token', async () => {

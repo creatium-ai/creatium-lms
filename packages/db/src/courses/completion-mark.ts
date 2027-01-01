@@ -142,6 +142,17 @@ async function holdMarked(tx: Transaction, actor: AuditActor, who: ByHand) {
 }
 
 /**
+ * A renewal follows a completion. Where the mark was the only one, the renewal ends with it: marked
+ * again, the course would otherwise give one certificate for the mark and another for the renewal.
+ */
+async function endRenewal(tx: Transaction, { id, completedAt }: EnrolmentRow): Promise<void> {
+  if (completedAt === null) {
+    await tx.execute(sql`update course_renewals set finished_at = now()
+      where enrolment_id = ${id} and finished_at is null`);
+  }
+}
+
+/**
  * Takes a mark back. The course is then completed only if the person completed it themselves. With
  * `was`, the mark the sender saw, it is that mark or none: gone already is what was asked for. A
  * course they have only because they had completed this one goes with it.
@@ -167,7 +178,7 @@ export const takeBackMark = (
       return { status: 'mark_changed' };
     }
     const byThemselves = sql`(select min(a.completed_at) from attempts a
-      where a.enrolment_id = ${held.id} and a.item_id is null)`;
+      where a.enrolment_id = ${held.id} and a.item_id is null and a.past_item_id is null)`;
     const [enrolment] = await tx
       .update(enrolments)
       .set({
@@ -178,6 +189,7 @@ export const takeBackMark = (
       })
       .where(eq(enrolments.id, held.id))
       .returning();
+    await endRenewal(tx, enrolment);
     const details = { courseId };
     await recordAudit(tx, actor, { action: 'enrolment.mark_removed', targetId: userId, details });
     await giveAfterMarking(tx, enrolment);

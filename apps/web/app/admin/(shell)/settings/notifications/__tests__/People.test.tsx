@@ -162,6 +162,7 @@ it('removes only rejected people and keeps the message for review before sending
     .mockResolvedValue({ kind: 'sent' });
   await compose();
   const alert = await screen.findByRole(alertRole);
+  expect(alert.textContent).toContain('These people can no longer get this notification.');
   expect(alert.textContent).toContain(first!.email);
   expect(alert.textContent).toContain(third!.email);
   expect(alert.textContent).not.toContain(second!.email);
@@ -187,7 +188,9 @@ it('lets the admin retry a group save without losing the name or active people',
   await click(save);
   fill(/Group name/, group);
   await click(confirmSave);
-  expect((await screen.findByRole(alertRole)).textContent).toContain(second!.email);
+  const alert = (await screen.findByRole(alertRole)).textContent;
+  expect(alert).toContain('This person can no longer be in a group.');
+  expect(alert).toContain(second!.email);
   await click(remove);
   await click(confirmSave);
   await screen.findByText('Saved Morning.');

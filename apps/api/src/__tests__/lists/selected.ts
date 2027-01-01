@@ -35,6 +35,12 @@ export const SELECTED: readonly Selected[] = [
     rows: 'events',
     finds: (index) => index % 2 === 0,
   },
+  {
+    route: '/company-policies/:id/people',
+    filter: 'accepted=yes',
+    rows: 'people',
+    finds: (index) => index % 2 === 0,
+  },
   { route: '/courses', filter: 'search=asha', rows: 'courses', finds: ASHA },
   { route: '/courses', filter: 'search=आशा', rows: 'courses', finds: named('आशा') },
   { route: '/deleted-courses', filter: 'search=zoe', rows: 'deleted', finds: ZOE },
@@ -47,6 +53,12 @@ export const SELECTED: readonly Selected[] = [
   { route: '/people', filter: 'q=zoe', rows: 'people', finds: personNamed(ZOE) },
   { route: '/people', filter: 'status=invited', rows: 'people', finds: (index) => index % 2 === 1 },
   { route: '/progress/courses', filter: 'search=asha', rows: 'courses', finds: ASHA },
+  {
+    route: '/progress/courses/:courseId/gradebook',
+    filter: 'search=asha',
+    rows: 'enrolled',
+    finds: (index) => index < ROWS && personNamed(ASHA)(index),
+  },
   {
     route: '/progress/courses/:courseId/learners',
     filter: 'status=finished',

@@ -1,4 +1,4 @@
-import { act, cleanup, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
@@ -46,7 +46,7 @@ const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { na
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 const waits = () => screen.getByRole('status', { name: COPY.state }).textContent;
 const canPublish = () =>
-  !screen.getByRole<HTMLButtonElement>('button', { name: COPY.publish }).disabled;
+  screen.queryByRole<HTMLButtonElement>('button', { name: COPY.publish })?.disabled === false;
 const logo = () =>
   screen.getByText(COPY.yourLogo).closest('[data-over]')?.querySelector('img')?.getAttribute('src');
 const chooseLogo = async () => {
@@ -55,12 +55,20 @@ const chooseLogo = async () => {
   await userEvent.upload(field, new File(['x'], 'logo.png', { type: 'image/png' }));
   await waitFor(() => expect(logo()).toBe('data:image/webp;base64,AAAA'));
 };
+/** Colors and the theme save themselves. */
+const saves = async () => {
+  await screen.findByText(COPY.saved, {}, { timeout: 3000 });
+};
 const publishAll = async () => {
   await press(COPY.publish);
   await waitFor(() => expect(screen.getByText(COPY.published)).toBeTruthy());
 };
 
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(changeLookAction).mockResolvedValue({ kind: 'failed' });
+  vi.mocked(changeThemeAction).mockResolvedValue({ kind: 'failed' });
+});
 afterEach(cleanup);
 
 it('resets only the icon seen before publishing, even after a color save reveals a new icon', async () => {
@@ -73,10 +81,10 @@ it('resets only the icon seen before publishing, even after a color save reveals
   await press(resetNameOf('icon'));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   await userEvent.click(radio('Navy and orange'));
+  await saves();
   await press(COPY.publish);
   await waitFor(() => expect(changePictureAction).toHaveBeenCalledWith('icon', null, version));
   expect(screen.getByRole('alert').textContent).toContain('Reload');
-  expect(screen.getByRole('alert').textContent).toContain('Some changes were saved');
   await press(COPY.publish);
   await waitFor(() => expect(changePictureAction).toHaveBeenCalledTimes(2));
   expect(changePictureAction).toHaveBeenLastCalledWith('icon', null, version);
@@ -93,7 +101,7 @@ it('keeps the original version while an icon file is being read across another s
   const file = new File(['x'], 'icon.png', { type: 'image/png' });
   await userEvent.upload(screen.getByLabelText('Change Tab icon', { selector: 'input' }), file);
   await userEvent.click(radio('Navy and orange'));
-  await publishAll();
+  await saves();
   await act(async () => pending.resolve(BODY));
   await press(COPY.publish);
   await waitFor(() => expect(changePictureAction).toHaveBeenCalledWith('icon', BODY, version));
@@ -114,7 +122,7 @@ it('goes along with a color another tab published, when only the theme was chang
   vi.mocked(changeThemeAction).mockResolvedValueOnce({ kind: 'done', brand });
   renderInTheme(screenOf(OPENED));
   await userEvent.click(radio('Room'));
-  await publishAll();
+  await saves();
   expect([radio('Navy and orange').checked, waits(), canPublish()]).toEqual([true, '', false]);
   expect(changeLookAction).not.toHaveBeenCalled();
 });
@@ -132,14 +140,12 @@ it.each([true, false])('keeps a newer Second when saving Main (theme first: %s)'
   }
   await press('Main color, ' + PLUM.mainColor);
   const input = screen.getByLabelText('Color code');
-  await userEvent.clear(input);
-  await userEvent.type(input, NAVY.mainColor);
+  fireEvent.change(input, { target: { value: NAVY.mainColor } });
   await press('Done');
-  await publishAll();
-  expect(changeLookAction).toHaveBeenCalledExactlyOnceWith(
-    { mainColor: NAVY.mainColor },
-    theme ? NAVY.accentColor : PLUM.accentColor,
-  );
+  await saves();
+  expect(vi.mocked(changeLookAction).mock.calls.map((call) => call.slice(0, 2))).toEqual([
+    [{ mainColor: NAVY.mainColor }, theme ? NAVY.accentColor : PLUM.accentColor],
+  ]);
   expect(radio('Navy and orange').checked).toBe(true);
   expect(canPublish()).toBe(false);
 });
@@ -149,7 +155,7 @@ it('shows a logo another tab published, when only a color was changed here', asy
   vi.mocked(changeLookAction).mockResolvedValueOnce({ kind: 'done', brand });
   renderInTheme(screenOf(OPENED));
   await userEvent.click(radio('Navy and orange'));
-  await publishAll();
+  await saves();
   expect([logo(), waits(), canPublish()]).toEqual(['/logo?v=1', '', false]);
 });
 
@@ -162,7 +168,7 @@ it('does not take away a logo of another tab because one was dropped here and ta
   await press(resetNameOf('logo'));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   await userEvent.click(radio('Navy and orange'));
-  await publishAll();
+  await saves();
   expect([logo(), waits(), canPublish()]).toEqual(['/logo?v=1', '', false]);
   expect(changePictureAction).not.toHaveBeenCalled();
 });
@@ -174,11 +180,19 @@ it('keeps what was changed here, also where another tab published something else
   renderInTheme(screenOf(OPENED));
   await userEvent.click(radio('Room'));
   await userEvent.click(radio('Plum and coral'));
-  await press(COPY.publish);
-  await waitFor(() => expect(screen.getByRole('alert').textContent).not.toBe(''));
-  expect(vi.mocked(changeLookAction).mock.calls).toEqual([[PLUM]]);
+  await screen.findByText(COPY.notSaved, {}, { timeout: 3000 });
+  expect(vi.mocked(changeLookAction).mock.calls.map(([look]) => look)).toEqual([PLUM]);
   expect(radio('Plum and coral').checked).toBe(true);
-  expect(waits()).toBe(`1 change is not live yet: ${COPY.color}`);
+});
+
+it('never saves over a color someone else changed meanwhile, and offers to reload', async () => {
+  vi.mocked(changeLookAction).mockResolvedValue({ kind: 'brand_changed' });
+  renderInTheme(screenOf(OPENED));
+  await userEvent.click(radio('Plum and coral'));
+  expect(await screen.findByText(/Someone else changed this/, {}, { timeout: 3000 })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Reload this page' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: COPY.tryAgain })).toBeNull();
+  expect(radio('Plum and coral').checked).toBe(true);
 });
 
 it('stays with what was published when an older page is drawn after it', async () => {
@@ -186,7 +200,7 @@ it('stays with what was published when an older page is drawn after it', async (
   vi.mocked(changeThemeAction).mockResolvedValueOnce({ kind: 'done', brand });
   const { rerender } = renderInTheme(screenOf(OPENED));
   await userEvent.click(radio('Room'));
-  await publishAll();
+  await saves();
   rerender(screenOf({ ...OPENED, look: null }));
   expect([radio('Room').checked, waits(), canPublish()]).toEqual([true, '', false]);
 });

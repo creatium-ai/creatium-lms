@@ -95,17 +95,26 @@ async function beginEnrolled(
       finish: () => au.post(au.says('completed', COMPLETED)),
     };
   }
+  const { playing } = await openScorm({ courseId, itemId }, learner);
+  return {
+    learner,
+    file: () => request(world.content).get(`${playing.path}f/index.html`),
+    finish: () => commit(world, playing, 0, { 'cmi.core.lesson_status': 'completed' }),
+  };
+}
+
+async function openScorm(
+  { courseId, itemId }: { courseId: string; itemId: string },
+  learner: Actor,
+) {
   const response = await learner.call('post', `/me/courses/${courseId}/items/${itemId}/launch`);
   expect(response.status).toBe(200);
   const { attempt, scorm } = ItemLaunchResponse.parse(response.body);
   const { hostname: host, pathname: path } = new URL(scorm?.playerUrl ?? '');
   const playing = { attemptId: attempt.attemptId, host, path, page: 0 };
-  expect((await sessionOf(world, playing)).status).toBe(200);
-  return {
-    learner,
-    file: () => request(world.content).get(`${path}f/index.html`),
-    finish: () => commit(world, playing, 0, { 'cmi.core.lesson_status': 'completed' }),
-  };
+  const session = await sessionOf(world, playing);
+  expect(session.status).toBe(200);
+  return { playing, session };
 }
 
 it.each(['scorm', 'cmi5'] as const)(
@@ -137,14 +146,13 @@ it.each(['scorm', 'cmi5'] as const)(
   },
 );
 
-async function uploadShared(kind: Kind) {
+async function uploadShared(kind: Kind, bytes = kind === 'scorm' ? packageZip() : cmi5Zip()) {
   const { org, db, store } = world;
   const principal = await seedPrincipal(world, org, 'author');
   const { app } = testApp(
     (api) => registerLibraryPackageUploadRoute(api, () => db, store),
     signedInAs(principal),
   );
-  const bytes = kind === 'scorm' ? packageZip() : cmi5Zip();
   const response = await localRequest(
     app,
     'post',
@@ -322,6 +330,60 @@ it.each(['scorm', 'cmi5'] as const)(
     expect(await right.result(1)).toEqual(rightResult);
   },
 );
+
+it('replaces one shared SCORM lesson only for new attempts on that course', async () => {
+  const zip = (data: string) => packageZip([{ name: 'version.txt', data }]);
+  const libraryItemId = await uploadShared('scorm', zip('original'));
+  const changed = await copyForCourse(libraryItemId);
+  const sibling = await copyForCourse(libraryItemId);
+  const learner = await world.actor();
+  const newcomer = await world.actor();
+  const { db, author, org } = world;
+  for (const { courseId } of [changed, sibling]) {
+    expect((await author.call('post', `/courses/${courseId}/publish`)).status).toBe(200);
+  }
+  await db.insert(schema.enrolments).values([
+    { organisationId: org, courseId: changed.courseId, userId: learner.id },
+    { organisationId: org, courseId: changed.courseId, userId: newcomer.id },
+    { organisationId: org, courseId: sibling.courseId, userId: learner.id },
+  ]);
+  const { playing: first } = await openScorm(changed, learner);
+  const bookmark = { 'cmi.core.lesson_location': 'page-4' };
+  expect((await commit(world, first, 0, bookmark)).status).toBe(200);
+  expect((await author.call('post', `/library-items/${libraryItemId}/archive`)).status).toBe(200);
+  const path = `/courses/${changed.courseId}/items/${changed.itemId}/scorm-package`;
+  const replaced = await author.upload(path, zip('replacement'));
+  expect(replaced.status).toBe(201);
+  expect(UploadedScormItem.parse(replaced.body).itemId).toBe(changed.itemId);
+
+  const items = schema.courseItems;
+  const link = (id: string) =>
+    db.select({ libraryItemId: items.libraryItemId }).from(items).where(eq(items.id, id));
+  expect(await link(changed.itemId)).toEqual([{ libraryItemId: null }]);
+  expect(await link(sibling.itemId)).toEqual([{ libraryItemId }]);
+  const resumed = await openScorm(changed, learner);
+  expect(resumed.playing.attemptId).toBe(first.attemptId);
+  expect(resumed.session.body).toMatchObject({ stored: { lessonLocation: 'page-4' } });
+  const fresh = await openScorm(changed, newcomer);
+  const other = await openScorm(sibling, learner);
+  for (const [launch, version] of [
+    [resumed, 'original'],
+    [fresh, 'replacement'],
+    [other, 'original'],
+  ] as const) {
+    const file = await request(world.content).get(`${launch.playing.path}f/version.txt`);
+    expect(file.status).toBe(200);
+    expect(file.text).toBe(version);
+  }
+  const done = { 'cmi.core.lesson_status': 'completed' };
+  expect((await commit(world, resumed.playing, 0, done)).status).toBe(200);
+  const result = (id: string) => stored.attempt(db, id);
+  expect(await result(first.attemptId)).toMatchObject({ completedAt: expect.any(Date) });
+  for (const launch of [fresh, other]) {
+    expect(launch.session.body).toMatchObject({ stored: null });
+    expect(await result(launch.playing.attemptId)).toMatchObject({ completedAt: null });
+  }
+});
 
 async function mixedSharedCourse(scormId: string, cmi5Id: string, publish = true) {
   const { courseId, itemId: scormItem } = await copyForCourse(scormId);

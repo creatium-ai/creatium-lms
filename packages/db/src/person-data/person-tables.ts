@@ -152,6 +152,22 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     whose: own,
   },
   {
+    table: schema.companyPolicyAcceptances,
+    time: schema.companyPolicyAcceptances.acceptedAt,
+    file: 'person',
+    as: 'accepted_policies',
+    why: 'the policies of the company they accepted',
+    gives: columns('version accepted_at'),
+    leaves: [...PLACE, 'policy_id'],
+    // By the name it had when they read it.
+    reads: {
+      policy: sql`(select v.title from company_policy_versions v
+        where v.policy_id = company_policy_acceptances.policy_id
+          and v.version = company_policy_acceptances.version)`,
+    },
+    whose: own,
+  },
+  {
     table: schema.mailQueue,
     time: schema.mailQueue.createdAt,
     file: 'person',

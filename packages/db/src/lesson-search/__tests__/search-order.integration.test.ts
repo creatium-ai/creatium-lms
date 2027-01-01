@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { seedInModules } from '../../__tests__/course-item-seeds.js';
-import { ORDER_CASES } from '../../__tests__/lesson-order-cases.js';
+import { isGone, ORDER_CASES } from '../../__tests__/lesson-order-cases.js';
 import { seedOrderCase } from '../../__tests__/lesson-order-seeds.js';
 import { SCORM_ITEM } from '../../__tests__/module-seeds.js';
 import { PAGE_ITEM, seedPage } from '../../__tests__/page-seeds.js';
@@ -46,7 +46,7 @@ async function readable(who: Who, lessons: string[]): Promise<number[]> {
 describe('the search in a course whose lessons open in order', () => {
   it.each(ORDER_CASES)('leaves out the page of a locked lesson: $name', async (of) => {
     const who = await seedOrderCase(t.db, org, of, lessonOf);
-    const kept = of.modules.flat().flatMap((state, index) => (state === 'removed' ? [] : [index]));
+    const kept = of.modules.flat().flatMap((state, index) => (isGone(state) ? [] : [index]));
     const open = kept.filter((index) => !of.locked.includes(index));
     expect(await readable(who, who.lessons)).toEqual(open);
     // The launch keeps the same lessons shut.

@@ -24,7 +24,12 @@ const at = '2026-11-02T08:00:00.000Z';
 const mark = { id: 'mark-1', byName: 'Robin Vale', reason: 'Attended the class', markedAt: at };
 const attempt = { startedAt: at, lastActivityAt: at, completedAt: null };
 const lesson = { id: LESSON, title: 'Practice', attempt: null, mark: null };
-type Lesson = Partial<{ id: string; attempt: object; mark: object | null | undefined }>;
+type Lesson = Partial<{
+  id: string;
+  attempt: object;
+  mark: object | null | undefined;
+  earlier: true;
+}>;
 
 const read = vi.mocked(readLessonHistory);
 const answers = (...given: Lesson[]) =>
@@ -120,6 +125,19 @@ describe('marking a lesson from its history', () => {
     press('Mark as complete');
     expect(await screen.findByText('“Practice” is marked as complete.')).toBeTruthy();
     expect(markLessonAction).toHaveBeenLastCalledWith(WHO, 'On site');
+  });
+});
+
+describe('a lesson from before they renewed their certificate', () => {
+  it.each([
+    ['marked', { mark }],
+    ['finished', { attempt: { ...attempt, completedAt: at } }],
+  ])('can be marked again when it was %s, and not undone', async (_how, given) => {
+    answers({ ...given, earlier: true });
+    await show({ completedAt: at });
+    expect(screen.getByText('This is from before they renewed their certificate.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: MARK })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Undo/ })).toBeNull();
   });
 });
 

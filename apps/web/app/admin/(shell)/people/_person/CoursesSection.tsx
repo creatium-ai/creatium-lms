@@ -26,6 +26,7 @@ const NONE_IN: Readonly<Record<CourseTab, string>> = {
 /** Where older courses were not read, all that is known of a list that is empty. */
 const NONE_OF_NEWEST = 'None of their newest courses.';
 const DRAFT = ', draft';
+const RENEWING = ' · Renewing';
 /** Older ones were not looked at, so it is not said that there are none. */
 const NONE_FOUND = 'None of their newest enrollments are current. Older ones are not shown here.';
 const STATE: Readonly<Record<PersonCourseRow['state'], string>> = {
@@ -34,7 +35,7 @@ const STATE: Readonly<Record<PersonCourseRow['state'], string>> = {
   completed: 'Completed',
 };
 function CourseRow({ course }: { course: PersonCourseRow }): JSX.Element {
-  const { title, state, share, scores, draft } = course;
+  const { title, state, renewing, share, scores, draft } = course;
   return (
     <CourseLine>
       <CoursePicture course={{ ...course, thumbnailUrl: null }} />
@@ -42,6 +43,7 @@ function CourseRow({ course }: { course: PersonCourseRow }): JSX.Element {
         {title}
         <Small>
           {STATE[state]}
+          {renewing ? RENEWING : null}
           {draft ? DRAFT : null}
           {scores.length > 0 ? (
             <>

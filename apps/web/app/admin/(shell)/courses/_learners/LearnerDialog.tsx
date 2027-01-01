@@ -32,6 +32,7 @@ const Reached = ({ row }: { row: LearnerRow }): JSX.Element => (
         <LocalDate iso={row.completedAt} dayFirst />
       </>
     )}
+    {row.renewing ? ` · ${C.renewing}` : null}
   </>
 );
 

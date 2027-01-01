@@ -14,7 +14,7 @@ import type { CourseModules } from '../../../../_api/course-shape';
 import { fetchCourses } from '../../../../_api/courses';
 import { coursePath } from '../_course/model';
 import { COURSES_PATH } from '../_list/list-state';
-import { expiredChoice, failureOf, goneFile, type Failure } from './outcome';
+import { expiredChoice, failureOf, goneFile, nothingShown, type Failure } from './outcome';
 
 export type ModulesAnswer =
   | { kind: 'modules'; modules: CourseModules }
@@ -40,6 +40,9 @@ const titleAt = (path: string, sent: SaveModulesBody | undefined): string | null
 function conflictOf(failure: ApiFailure): Failure | undefined {
   if (failure.kind !== 'conflict') {
     return undefined;
+  }
+  if (nothingShown(failure)) {
+    return { kind: 'nothing_shown' };
   }
   if (failure.paths?.includes('modules')) {
     return { kind: 'required_lesson' };

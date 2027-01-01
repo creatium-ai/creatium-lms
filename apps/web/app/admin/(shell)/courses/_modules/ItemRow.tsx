@@ -80,6 +80,16 @@ function replaceLabel({ content, id }: DraftItem, takesPackages: boolean): strin
   return takesPackages && isPackage(content) ? C.replace : null;
 }
 
+/** What the menu of a lesson or a module calls taking it out of sight, or bringing it back. */
+export const hideEntry = (
+  hidden: boolean | undefined,
+  set: (hidden: boolean) => void,
+): MenuEntry => ({
+  id: 'hide',
+  label: hidden ? C.show : C.hide,
+  onSelect: () => set(!hidden),
+});
+
 interface ItemRowProps extends RowProps {
   item: DraftItem;
   module: DraftModule;
@@ -135,6 +145,7 @@ function entriesOf(
       onSelect: () => editor.ask({ kind: 'move', key: item.key }),
     },
     { kind: 'divider', id: 'removing' },
+    hideEntry(item.hidden, (hidden) => editor.hideItem(item, hidden)),
     {
       id: 'remove',
       label: C.remove,
@@ -146,7 +157,7 @@ function entriesOf(
 
 /** One item of a module, with everything that can be done with it in its menu. */
 export function ItemRow(props: ItemRowProps): JSX.Element {
-  const { item, start, drag, mark, busy } = props;
+  const { item, module, start, drag, mark, busy } = props;
   const entries = entriesOf(props, useTakesPackages());
   const about = aboutItem(item);
   const type = typeOf(item);
@@ -157,8 +168,13 @@ export function ItemRow(props: ItemRowProps): JSX.Element {
         <KindIcon kind={signOf(item)} />
       </KindTile>
       <S.ItemText>
-        <S.ItemName>{item.title}</S.ItemName>
+        <S.ItemName data-quiet={item.hidden || module.hidden || undefined}>{item.title}</S.ItemName>
         <S.Soft>
+          {item.hidden && (
+            <>
+              <span>{C.hidden}</span> &middot;{' '}
+            </>
+          )}
           {type}
           {item.optional && (
             <>

@@ -6,7 +6,7 @@ import {
   pgTable,
   text,
   timestamp,
-  unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { courseItems } from './course-modules.js';
@@ -28,9 +28,14 @@ export const lessonMarks = pgTable(
     /** Empty once that person is gone. */
     markedBy: uuid('marked_by').references(() => users.id, { onDelete: 'set null' }),
     markedAt: timestamp('marked_at', { withTimezone: true }).notNull().defaultNow(),
+    /** When the person began the course again to renew their certificate. It counts for nothing since. */
+    setAsideAt: timestamp('set_aside_at', { withTimezone: true }),
   },
   (t) => [
-    unique('lesson_marks_enrolment_item').on(t.enrolmentId, t.itemId),
+    uniqueIndex('lesson_marks_counted')
+      .on(t.enrolmentId, t.itemId)
+      .where(sql`${t.setAsideAt} is null`),
+    index('lesson_marks_enrolment').on(t.enrolmentId),
     index('lesson_marks_item').on(t.itemId),
     index('lesson_marks_organisation').on(t.organisationId),
     index('lesson_marks_marked_by')

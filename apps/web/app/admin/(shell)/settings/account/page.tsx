@@ -1,4 +1,6 @@
 import { AccountLms } from '../../../../_lms/LmsList';
+import { AccountPolicies } from '../../../../_policies/AccountPolicies';
+import { loadMyPolicies } from '../../../../_policies/my-policies';
 import { loadLmsRows } from '../../../../_lms/rows';
 import { readMySignIn } from '../../../../_api/my-sign-in';
 import { reasonOf } from '../../../../_api/admin-call';
@@ -15,7 +17,11 @@ interface Props {
 }
 
 export default adminPage('account', async ({ entry, me }, props: Props | undefined) => {
-  const [signIn, mine] = await Promise.all([readMySignIn(), loadLmsRows(me.manyLms)]);
+  const [signIn, mine, policies] = await Promise.all([
+    readMySignIn(),
+    loadLmsRows(me.manyLms),
+    loadMyPolicies(),
+  ]);
   // Back from signing in again: the form the person had asked for opens by itself.
   const asked = (await props?.searchParams)?.[OPEN_PASSWORD] === '1';
   return (
@@ -26,6 +32,7 @@ export default adminPage('account', async ({ entry, me }, props: Props | undefin
       openPassword={asked && signIn.ok && signIn.data.fresh}
     >
       {mine ? <AccountLms items={mine} /> : null}
+      {policies ? <AccountPolicies items={policies} /> : null}
     </AccountRead>
   );
 });

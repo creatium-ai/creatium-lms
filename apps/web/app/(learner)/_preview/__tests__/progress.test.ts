@@ -215,6 +215,22 @@ describe('how far an author is in a preview', () => {
       expect(waiting(progress.over(data))).toEqual([pricing]);
     });
 
+    it('keeps the order when a rule names one lesson twice', () => {
+      const twice = {
+        ...{ id: game, title: 'Practice', condition: 'you pass two of them' },
+        ...{ alternatives: [game, welcome] },
+        enough: [[game, welcome], [game], [welcome, game]],
+      };
+      const data = ordered(
+        changed(outline(), (item) => ({
+          ...item,
+          ...(item.id !== pricing && { optional: true }),
+          ...(item.id === pricing && { opensAfter: twice }),
+        })),
+      );
+      expect(waiting(new PreviewProgress().over(data))).toEqual([pricing, game]);
+    });
+
     it('opens one before its turn, also one that is closed for good', () => {
       const { progress, rule, left, finish } = ruled([]);
       finish(objections);
