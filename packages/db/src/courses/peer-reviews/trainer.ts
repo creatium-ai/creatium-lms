@@ -13,6 +13,7 @@ import { type Database } from '../../sign-in.js';
 import { personInScope, type UnitScope } from '../../unit-scope.js';
 import { findHandIn, type HandInToReview, type OfCourse } from '../hand-ins/for-review.js';
 import { holdCourse } from '../launch.js';
+import { tellReviewer } from './notice.js';
 import { pickReviewer } from './pick.js';
 import { countReviews, holdAttempts } from './settle.js';
 import { holdItem, type PeerTask, takingOf } from './taking.js';
@@ -173,7 +174,7 @@ async function covered(
   return new Set(rows.map(({ id }) => id));
 }
 
-/** Gives the work to one more learner: whoever owes a review, and then who gave the fewest. */
+/** Gives the work to one more learner: whoever owes a review, and then who gave the fewest. They are told. */
 export const giveToSomeone = (
   db: Database,
   actor: AuditActor,
@@ -198,5 +199,7 @@ export const giveToSomeone = (
     }
     const { organisationId } = of.scope;
     await tx.insert(peerReviews).values({ organisationId, handInId: first.id, reviewerAttemptId });
+    const { title: lesson } = found.lesson;
+    await tellReviewer(tx, { organisationId, courseId: of.courseId, lesson, reviewerAttemptId });
     return saved(tx, actor, of, { action: 'given', found });
   });

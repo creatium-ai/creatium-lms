@@ -4,6 +4,7 @@ import { finishedAt, setHidden } from '../../../__tests__/course-item-seeds.js';
 import { expiresIn, giveCertificates, renew } from '../../../__tests__/renewal-seeds.js';
 import { peerItem } from '../../../__tests__/peer-review-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../../__tests__/test-db.js';
+import { myNotifications } from '../../../notifications/read.js';
 import * as schema from '../../../schema.js';
 import { readCourseGrading } from '../../course-grades.js';
 import { findHandIn } from '../../hand-ins/index.js';
@@ -264,6 +265,25 @@ describe('a trainer', () => {
     const own = { ...a.trainer, id: ann.userId };
     const asked = { ...a.of, handInId: ann.handInId };
     expect(await giveToSomeone(t.db, own, asked)).toEqual({ status: 'own' });
+  });
+
+  it('tells who was asked by a trainer, once, and not whose work it is', async () => {
+    const a = await seedPeers(t.db, org, 2, 1);
+    await allHandIn(a.people);
+    const [ann, ben] = a.people;
+    await a.give(ann.handInId);
+    await a.give(ann.handInId);
+    const inbox = ({ userId: id }: Peer) =>
+      myNotifications(t.db, { organisationId: org, id }, { limit: 9 });
+    const told = await inbox(ben);
+    expect(told).toMatchObject([
+      { title: 'A work to review', opened: false, courseId: a.courseId },
+    ]);
+    expect(JSON.stringify(told)).not.toContain(ann.userId);
+    expect(await inbox(ann)).toEqual([]);
+    // Work that they take themselves is in front of them already.
+    await ann.take();
+    expect(await inbox(ann)).toEqual([]);
   });
 });
 
