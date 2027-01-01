@@ -33,6 +33,7 @@ export const AUDIT_ACTIONS = [
   'person.calendar_link_made',
   'person.calendar_link_renewed',
   'person.calendar_link_ended',
+  'person.notice_choice_changed',
   'role.exported',
   'role.given',
   'role.removed',

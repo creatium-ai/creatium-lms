@@ -8,7 +8,7 @@ import { personInScope, type UnitScope } from '../unit-scope.js';
 import { dayOf, TODAY } from './days.js';
 import { type DueLetter } from './letter.js';
 import { TEAM_LATE } from './settings.js';
-import { MANAGERS_ON, TEAM_MANAGER, weeklyKey } from './weekly.js';
+import { MANAGERS_ON, TEAM_MANAGER, wantsWeekly, weeklyKey } from './weekly.js';
 
 const PEOPLE_SHOWN = 20;
 /** Of each person. Somebody new can be late with a hundred, and the email would be cut off. */
@@ -45,7 +45,7 @@ const recipient = (db: Database, { claim, organisationId, userId }: TakenEmail) 
       join users m on m.id = q.user_id
       join organisations o on o.id = q.organisation_id and o.closed_at is null
       join due_reminder_settings s on s.organisation_id = o.id and ${MANAGERS_ON}
-      join role_assignments r on r.user_id = m.id and ${TEAM_MANAGER}
+      join role_assignments r on r.user_id = m.id and ${TEAM_MANAGER} and ${wantsWeekly()}
       where q.claim = ${claim} and q.state = 'sending' and q.kind = ${TEAM_LATE}
         and q.organisation_id = ${organisationId} and q.user_id = ${userId}
         and q.key = ${weeklyKey(sql`q.user_id`)}

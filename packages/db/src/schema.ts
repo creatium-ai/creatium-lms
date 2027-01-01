@@ -20,6 +20,7 @@ export * from './schema/courses.js';
 export * from './schema/course-catalog-settings.js';
 export * from './schema/active-courses.js';
 export * from './schema/calendar-links.js';
+export * from './schema/muted-notices.js';
 export * from './schema/made-pictures.js';
 export * from './schema/lesson-pages.js';
 export * from './schema/lesson-files.js';

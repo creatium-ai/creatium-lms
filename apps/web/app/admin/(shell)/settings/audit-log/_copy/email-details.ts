@@ -1,3 +1,10 @@
+const NOTICES: Readonly<Record<string, string>> = {
+  course_assigned: 'New courses',
+  course_due: 'Due dates',
+  team_late: 'Late people on their teams',
+  message: 'Messages',
+};
+
 /** The email settings recorded in the audit log. */
 export const EMAIL_DETAILS: Readonly<Record<string, (value: string[]) => string>> = {
   courseEmails: ([stands]) => `Course emails: ${stands}`,
@@ -5,4 +12,8 @@ export const EMAIL_DETAILS: Readonly<Record<string, (value: string[]) => string>
   managerEmails: ([stands]) => `Weekly emails to team managers: ${stands}`,
   daysBefore: (days) => `Days before the due date: ${days.join(', ') || 'none'}`,
   daysAfter: (days) => `Days after the due date: ${days.join(', ') || 'none'}`,
+  // What a person chose for themselves.
+  notice: ([notice = '']) => `About: ${NOTICES[notice] ?? notice}`,
+  channel: ([channel]) => `Sent by: ${channel}`,
+  choice: ([choice]) => `Now: ${choice}`,
 };

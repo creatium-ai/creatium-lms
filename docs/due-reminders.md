@@ -54,7 +54,8 @@ down on Monday, it can still send that week's email. It skips emails left over f
   **Analytics** goes by the course's own dates, so it can show fewer people as late.
 - Before each send, the LMS checks the manager's role and team members again. It skips closed
   companies, deactivated accounts, unpublished or deleted courses, completed courses, and courses
-  people can no longer take. If no one is late, it sends nothing.
+  people can no longer take. If no one is late, it sends nothing. A manager can
+  [turn the weekly email off](notice-choices.md) for themselves.
 - The email has a table with the person, the course and how late it is. It lists up to 20 people,
   starting with those who are the most days late, and up to 5 late courses for each. It says how many
   more there are and links to **Analytics**.
@@ -67,6 +68,7 @@ This is checked when a reminder is added, and again right before sending.
 
 - Anyone who completed the course, lost it, or whose access to it ended.
 - Anyone whose account is turned off, or whose company is closed.
+- People who [turned these emails off for themselves](notice-choices.md).
 - Anyone, for a course that is not published or has no due date of its own. A learning path alone
   gives a course no reminders.
 

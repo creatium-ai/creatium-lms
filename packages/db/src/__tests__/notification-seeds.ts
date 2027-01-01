@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  mutedNotices,
   notificationGroupMembers,
   notificationGroups,
   notificationPeople,
@@ -37,6 +38,8 @@ export async function seedInbox(
     name,
   );
   await seedPhone(db, organisationId, userId, sentAt);
+  const off = { notice: 'message', channel: 'phone', createdAt: sentAt } as const;
+  await db.insert(mutedNotices).values({ organisationId, userId, ...off });
   const [group] = await db.insert(notificationGroups).values({ organisationId, name }).returning();
   await db.insert(notificationGroupMembers).values({ organisationId, userId, groupId: group.id });
   await db.insert(notificationPeople).values({ organisationId, userId, notificationId: opened });
