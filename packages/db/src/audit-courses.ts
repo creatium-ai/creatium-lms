@@ -11,6 +11,8 @@ import {
   allLearnersExported,
   type CourseCreated,
   courseCreated,
+  type CourseDeleted,
+  courseDeleted,
   type FileCounts,
   fileCounts,
   type LearnersExported,
@@ -77,15 +79,6 @@ const ON_OWN_ROWS = [
 ] as const;
 const AUDITED_COURSE_FIELDS = [...COURSE_FIELDS, ...ON_OWN_ROWS] as const;
 type CourseChange = { changed: (typeof AUDITED_COURSE_FIELDS)[number][] };
-
-/** The rules and paths it was taken out of, so an admin finds in the log what they were. */
-export type CourseDeleted = Deleted & { ruleIds?: string[]; pathIds?: string[] };
-
-const courseDeleted = ({ name, ruleIds, pathIds }: CourseDeleted): CourseDeleted => ({
-  ...deleted({ name }),
-  ...(ruleIds && { ruleIds: ruleIds.map(id) }),
-  ...(pathIds && { pathIds: pathIds.map(id) }),
-});
 
 const none = (): Record<string, never> => ({});
 const courseChange = ({ changed }: CourseChange): CourseChange => ({

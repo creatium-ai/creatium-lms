@@ -1,3 +1,4 @@
+import { type Deleted, deleted } from './audit-names.js';
 import { count as countOf } from './audit-people.js';
 import { courseGroupName, groupSetName } from './audit-course-groups.js';
 import { id, oneOf } from './audit-roles.js';
@@ -61,4 +62,13 @@ const ORDERED_BY = ['button', 'new_course'] as const;
 export type PictureOrdered = { asked: (typeof ORDERED_BY)[number] };
 export const pictureOrdered = ({ asked }: PictureOrdered): PictureOrdered => ({
   asked: oneOf(ORDERED_BY, asked, 'what asked for a picture'),
+});
+
+/** The rules and paths it was taken out of, so an admin finds in the log what they were. */
+export type CourseDeleted = Deleted & { ruleIds?: string[]; pathIds?: string[] };
+
+export const courseDeleted = ({ name, ruleIds, pathIds }: CourseDeleted): CourseDeleted => ({
+  ...deleted({ name }),
+  ...(ruleIds && { ruleIds: ruleIds.map(id) }),
+  ...(pathIds && { pathIds: pathIds.map(id) }),
 });
