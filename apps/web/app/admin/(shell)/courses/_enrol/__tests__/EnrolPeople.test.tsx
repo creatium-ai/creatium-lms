@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectAssignmentReview } from '../../../../../../test/assignment-review';
 import { renderInTheme } from '../../../../../../test/render';
@@ -246,9 +246,86 @@ describe('enrolling people', () => {
     await dialog.findByText(/could not be reached, so nobody is shown/);
     fireEvent.click(dialog.getByRole('button', { name: 'Choose everyone shown' }));
     expect(dialog.queryByRole('button', { name: 'Enroll 2 people' })).toBeNull();
-    fireEvent.click(dialog.getByRole('button', { name: 'Try again' }));
+    const retry = dialog.getByRole('button', { name: 'Try again' });
+    retry.focus();
+    fireEvent.click(retry, { detail: 1 });
     await dialog.findByRole('checkbox', { name: /Grace Mbeki/ });
+    expect(document.activeElement).not.toBe(dialog.getByRole('searchbox'));
     expect(searchPeopleAction).toHaveBeenLastCalledWith({ q: 'sales' });
+  });
+
+  it.each(['people', 'empty', 'offline', 'moved on'])(
+    'keeps keyboard focus when retrying the first page: %s',
+    async (outcome) => {
+      const pending = Promise.withResolvers<Awaited<ReturnType<typeof searchPeopleAction>>>();
+      vi.mocked(searchPeopleAction)
+        .mockResolvedValueOnce({ kind: 'unreachable' })
+        .mockReturnValueOnce(pending.promise);
+      renderInTheme(
+        <EnrolPeople course={{ id: 'c1', title: 'Price talk' }} startOpen onSaid={said} />,
+      );
+      const retry = await screen.findByRole('button', { name: 'Try again' });
+      retry.focus();
+      fireEvent.click(retry, { detail: 0 });
+      const search = screen.getByRole('searchbox');
+      expect(document.activeElement).toBe(search);
+      const target =
+        outcome === 'moved on' ? screen.getByRole('button', { name: 'Cancel' }) : search;
+      if (outcome === 'moved on') {
+        target.focus();
+      }
+      await act(() =>
+        pending.resolve(
+          outcome === 'offline'
+            ? { kind: 'unreachable' }
+            : { kind: 'people', people: outcome === 'empty' ? [] : FIRST, next: null },
+        ),
+      );
+      expect(document.activeElement).toBe(target);
+      expect(searchPeopleAction).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it.each(['everyone', 'one person'])('does not add %s from a superseded search', async (who) => {
+    const dialog = await open();
+    const pending = Promise.withResolvers<Awaited<ReturnType<typeof searchPeopleAction>>>();
+    vi.mocked(searchPeopleAction).mockReturnValueOnce(pending.promise);
+    vi.mocked(enrolRoundAction).mockResolvedValueOnce([{ userId: 'p9', outcome: 'enrolled' }]);
+    fireEvent.change(dialog.getByRole('searchbox'), { target: { value: 'zoe' } });
+    expect(searchPeopleAction).toHaveBeenCalledOnce();
+    if (who === 'everyone') {
+      fireEvent.click(dialog.getByRole('button', { name: 'Choose everyone shown' }));
+    }
+    await waitFor(() => expect(searchPeopleAction).toHaveBeenLastCalledWith({ q: 'zoe' }));
+    if (who === 'one person') {
+      expect(dialog.queryByRole('checkbox', { name: /Grace Mbeki/ })).toBeNull();
+    }
+    pending.resolve({ kind: 'people', people: [person('p9', 'Zoe Park')], next: null });
+    fireEvent.click(await dialog.findByRole('checkbox', { name: /Zoe Park/ }));
+    fireEvent.click(dialog.getByRole('button', { name: /^Enroll \d/ }));
+    await waitFor(() => expect(enrolRoundAction).toHaveBeenCalledWith('c1', ['p9'], undefined));
+  });
+
+  it('drops the old cursor and ignores a late reply after clearing search', async () => {
+    vi.mocked(searchPeopleAction).mockResolvedValueOnce({
+      kind: 'people',
+      people: FIRST,
+      next: 'more',
+    });
+    const dialog = await open();
+    const pending = Promise.withResolvers<Awaited<ReturnType<typeof searchPeopleAction>>>();
+    vi.mocked(searchPeopleAction).mockReturnValueOnce(pending.promise);
+    fireEvent.change(dialog.getByRole('searchbox'), { target: { value: 'zoe' } });
+    expect(dialog.queryByRole('button', { name: 'Show more people' })).toBeNull();
+    await waitFor(() => expect(searchPeopleAction).toHaveBeenLastCalledWith({ q: 'zoe' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Clear search' }));
+    await dialog.findByRole('checkbox', { name: /Grace Mbeki/ });
+    expect(searchPeopleAction).toHaveBeenLastCalledWith({});
+    await act(async () =>
+      pending.resolve({ kind: 'people', people: [person('p9', 'Zoe Park')], next: null }),
+    );
+    expect(dialog.queryByRole('checkbox', { name: /Zoe Park/ })).toBeNull();
+    expect(dialog.getByRole('checkbox', { name: /Grace Mbeki/ })).toBeTruthy();
   });
 
   it('keeps both pages and their choices when the third page fails and is retried', async () => {

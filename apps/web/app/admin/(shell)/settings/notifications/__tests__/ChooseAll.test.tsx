@@ -189,6 +189,22 @@ it('retains the selection and retries a failed bulk request', async () => {
   expect(await use(27)).toBeTruthy();
 });
 
+it.each(['results', 'search'])('keeps focus on %s when the next page arrives', async (target) => {
+  const pending = Promise.withResolvers<ReturnType<typeof page>>();
+  show(26);
+  await find(choose(26));
+  action.mockReturnValueOnce(pending.promise);
+  await click('Next');
+  const field = screen.getByLabelText(search);
+  if (target === 'search') {
+    await userEvent.click(field);
+  }
+  await act(async () => pending.resolve({ items: [people[25]!], total: 26, nextCursor: null }));
+  expect(await screen.findByRole(checked, { name: /Member 25/ })).toBeTruthy();
+  const results = screen.getByRole('region', { name: 'People' });
+  expect(document.activeElement).toBe(target === 'search' ? field : results);
+});
+
 it('retries the same page and focuses its results', async () => {
   action.mockRejectedValueOnce(new Error());
   show(25);

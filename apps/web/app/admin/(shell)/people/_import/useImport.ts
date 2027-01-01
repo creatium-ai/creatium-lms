@@ -140,6 +140,8 @@ function showFound(shown: Shown, check: ImportCheckResponse, found: Found): void
     });
   } else if (found.kind === 'not_saved') {
     shown.stopWith({ title: C.NOT_SAVED_TITLE, text: C.NOT_SAVED, again: true });
+  } else if (found.kind === 'different_rows') {
+    shown.stopWith({ title: C.UNSURE_TITLE, text: C.DIFFERENT_ROWS, again: true });
   } else {
     const text = NO_ANSWER.has(found.why.code) ? C.UNSURE : refusalText(found.why);
     shown.stopWith({ title: C.UNSURE_TITLE, text, again: true });
@@ -167,8 +169,7 @@ async function importFile(
     return;
   }
   shown.show({ kind: 'finding' });
-  const { new: added, changed, existing } = check.counts;
-  const found = await findOut({ bytes, update }, signal, added + changed + existing);
+  const found = await findOut({ bytes, update }, signal, check);
   if (!signal.aborted) {
     showFound(shown, check, found);
   }
