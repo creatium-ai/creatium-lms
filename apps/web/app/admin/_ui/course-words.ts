@@ -13,5 +13,8 @@ export const COURSE_DID: Readonly<Record<string, string>> = {
   'course.item_restored': 'brought a lesson back into',
   'course.exported': 'exported',
   'course.learners_exported': 'exported the learners of',
+  'course.shared_with_lms': 'let another LMS open',
+  'course.lms_sharing_changed': 'changed how another LMS opens',
+  'course.lms_sharing_ended': 'stopped another LMS from opening',
   'course.category_renamed': 'renamed a course category of',
 };

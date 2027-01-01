@@ -36,6 +36,17 @@ The lesson opens in a new tab. It is done when the tool sends back a result.
 
 To assign a tool on its own, open **Library**, choose **Add to library**, then **Assessment**, and choose the tool.
 
+## Let another LMS open a course
+
+People who work in another LMS can open one of your courses from there, without a second sign-in.
+
+1. On **Outside tools**, choose **Share a course**. Name the other LMS and choose a published course.
+2. Enter our three addresses at the other LMS. Let it open the course in a new window.
+3. Choose **Set up** in the menu of the course, and copy what the other LMS shows: issuer, client ID, deployment ID and its three addresses.
+4. Tick **Send scores back** if it should know who finished.
+
+Each person from there gets an account of their own. It opens only that course, has no role, and is never joined to an account with the same email. After 8 hours they open the course again from their LMS. **Remove** ends the way in at once and keeps what people finished.
+
 ## What a tool learns about people
 
 Nothing, until you allow it. Set `CONTEXT_INSTALL_MODE=connected`, then tick name, email or role for each tool. A course that opens a coach or a roleplay has **What it may read** on its page. There you choose what it may read about a learner.

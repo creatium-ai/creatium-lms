@@ -253,6 +253,9 @@ describe('an audit record as a sentence', () => {
     ['course.announcement_changed', 'Asha Rao changed an announcement in Safety basics'],
     ['course.announcement_deleted', 'Asha Rao deleted an announcement from Safety basics'],
     ['course.exported', 'Asha Rao exported Safety basics'],
+    ['course.shared_with_lms', 'Asha Rao let another LMS open Safety basics'],
+    ['course.lms_sharing_changed', 'Asha Rao changed how another LMS opens Safety basics'],
+    ['course.lms_sharing_ended', 'Asha Rao stopped another LMS from opening Safety basics'],
     ['course.learners_exported', 'Asha Rao exported the learners of Safety basics'],
     ['course.picture_ordered', 'Asha Rao had a picture made for Safety basics'],
   ])('names the course that was changed (%s)', (action, expected) => {

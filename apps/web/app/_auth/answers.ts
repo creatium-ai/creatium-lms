@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { COMPANY_PARAM } from './oidc';
 
 export const PROBLEM_PATH = '/auth/problem';
-export type SignInProblem = 'failed' | 'unavailable' | 'not_configured';
+export type SignInProblem = 'failed' | 'unavailable' | 'not_configured' | 'other_lms';
 
 const SEE_OTHER = 303;
 

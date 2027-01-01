@@ -16,6 +16,8 @@ export interface Me {
   manyLms?: true;
   hasCatalog?: true;
   catalogCheckFailed?: true;
+  /** Set for somebody who came from another LMS: the one course they can open. */
+  onlyCourse?: string;
 }
 
 /** A role over one unit, with only the permissions this build knows a unit role can give. */

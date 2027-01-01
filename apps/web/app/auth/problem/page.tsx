@@ -9,6 +9,7 @@ const KINDS: Readonly<Record<SignInProblem, MessageKind>> = {
   failed: 'sign_in_failed',
   unavailable: 'sign_in_unavailable',
   not_configured: 'sign_in_not_configured',
+  other_lms: 'other_lms_failed',
 };
 
 export const metadata = { title: 'Sign in' };
