@@ -52,6 +52,9 @@ vi.mock('../../_api/learning', () => ({
 vi.mock('../../_api/my-skill-courses', () => ({
   readMySkillCourses: async () => ({ ok: true, data: { courses: [] } }),
 }));
+vi.mock('../../_api/skill-plans', () => ({
+  readMySkillPlan: async () => ({ ok: true, data: { plan: null } }),
+}));
 vi.mock('../../_api/my-paths', () => ({ listMyPaths: vi.fn(), readMyPath: vi.fn() }));
 
 const SKILL_ID = 'bab10bea-b66e-40d9-aa78-16a46718e1ff';
