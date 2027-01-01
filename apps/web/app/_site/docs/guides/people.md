@@ -42,6 +42,8 @@ A line with a value that cannot be used is left out, with the name of the field 
 
 If one of these fields is renamed or deleted after the check, nothing is saved, and you check the file again.
 
+When a field or a choice is deleted, lessons that are only for people with it open for everyone.
+
 ## Create their sign-in account too
 
 An invite can also create the account, so people pick their password from the link. Add these settings and start the LMS again. Leave this off if people sign in through a school, a company or LDAP.
