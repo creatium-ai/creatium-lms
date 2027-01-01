@@ -176,6 +176,17 @@ describe('changing the brand', () => {
       });
     });
 
+    it.each([null, 'atlas'] as const)(
+      'stops if the theme changes after reading %s',
+      async (theme) => {
+        reads({ theme });
+        vi.mocked(saveTheme).mockResolvedValue({ ok: false, kind: 'conflict' });
+        expect(await changeTheme('studio', ['paper', theme])).toEqual({ kind: 'brand_changed' });
+        expect(saveTheme).toHaveBeenCalledExactlyOnceWith({ theme: 'studio' }, undefined, theme);
+        expect(revalidatePath).not.toHaveBeenCalled();
+      },
+    );
+
     it('stops on a conflict after the read without trying to send both colors', async () => {
       reads({ look: SEEN });
       vi.mocked(saveLook).mockResolvedValue({ ok: false, kind: 'conflict' });

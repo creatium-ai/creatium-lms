@@ -7,6 +7,7 @@ import {
   BrandPicture,
   DesktopChoice,
   LearnerThemeChoice,
+  LearnerThemeId,
   type BrandPictureKind,
   type Permission,
   isUnnamedOrganisation,
@@ -144,10 +145,17 @@ function registerThemeRoute(api: Api, db: () => Database): void {
     method: 'put',
     path: '/admin/brand/theme',
     access: CHANGE,
+    query: z.strictObject({ seenTheme: LearnerThemeId.or(z.literal('none')).optional() }),
     body: LearnerThemeChoice,
     response: Brand,
-    handler: async ({ principal, requestId, body, log }) => {
-      await saveLearnerTheme(db(), actorOf(principal, requestId), body.theme);
+    handler: async ({ principal, requestId, body, query, log }) => {
+      const seen = query.seenTheme === 'none' ? null : query.seenTheme;
+      if (!(await saveLearnerTheme(db(), actorOf(principal, requestId), body.theme, seen))) {
+        throw new ApiError(
+          'conflict',
+          'The learner theme changed. Reload the page before trying again.',
+        );
+      }
       log({ level: 'info', msg: 'learner theme saved' });
       return brandOf(db(), principal.organisationId);
     },

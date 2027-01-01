@@ -87,8 +87,8 @@ export function pictureFailure(answer: ApiFailure): PictureFailure {
 
 async function outcomeOf(answer: ApiResult<Brand>, kind?: PictureKind): Promise<BrandResult> {
   if (!answer.ok) {
-    if (kind === 'icon' && answer.kind === 'conflict' && !answer.companyLimit) {
-      return { kind: 'icon_changed' };
+    if ((!kind || kind === 'icon') && answer.kind === 'conflict' && !answer.companyLimit) {
+      return { kind: kind === 'icon' ? 'icon_changed' : 'brand_changed' };
     }
     return pictureFailure(answer);
   }
@@ -165,9 +165,7 @@ export async function changeLook(
 
 async function saveColors(change: Partial<BrandLook>, seen?: BrandLook): Promise<BrandResult> {
   const answer = seen ? await saveLook(change, undefined, seen) : await saveLook(change);
-  return !answer.ok && answer.kind === 'conflict' && !answer.companyLimit
-    ? { kind: 'brand_changed' }
-    : outcomeOf(answer);
+  return outcomeOf(answer);
 }
 
 // Older APIs require both colors. Check both again before sending a pair.
@@ -203,8 +201,13 @@ export async function changeTheme(theme: unknown, seen?: unknown): Promise<Brand
     return INVALID;
   }
   const isOneOf = (themes: readonly unknown[]) => (brand: Brand) => themes.includes(brand.theme);
-  const stopped = before.data && (await meanwhile(isOneOf(before.data), isOneOf([theme])));
-  return stopped && stopped.kind !== 'ready' ? stopped : outcomeOf(await saveTheme(choice.data));
+  if (!before.data) {
+    return outcomeOf(await saveTheme(choice.data));
+  }
+  const checked = await meanwhile(isOneOf(before.data), isOneOf([theme]));
+  return checked.kind === 'ready'
+    ? outcomeOf(await saveTheme(choice.data, undefined, checked.brand.theme))
+    : checked;
 }
 
 /** Sets a picture; null goes back to having none. */

@@ -110,8 +110,14 @@ export const saveLook = (
 export const saveTheme = (
   body: LearnerThemeChoice,
   session?: ApiSession,
-): Promise<AdminResult<Brand>> =>
-  callAdminApi({ method: 'PUT', path: '/admin/brand/theme', body, shape: Brand }, session);
+  seen?: LearnerThemeId | null,
+): Promise<AdminResult<Brand>> => {
+  const query = seen === undefined ? undefined : { seenTheme: seen ?? 'none' };
+  return callAdminApi(
+    { method: 'PUT', path: '/admin/brand/theme', query, body, shape: Brand },
+    session,
+  );
+};
 
 const picturePath = (kind: PictureKind) =>
   kind === 'icon' ? '/admin/brand/v2/icon' : `/admin/brand/${BRAND_PICTURES[kind]}`;
