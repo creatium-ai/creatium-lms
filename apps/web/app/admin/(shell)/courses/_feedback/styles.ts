@@ -17,7 +17,7 @@ export const SoFar = styled('p')(({ theme }) => ({
   flexWrap: 'wrap',
   alignItems: 'baseline',
   gap: theme.maker.space.md,
-  margin: 0,
+  margin: '10px 0 0',
 }));
 
 export const Stack = styled('div')(({ theme }) => ({

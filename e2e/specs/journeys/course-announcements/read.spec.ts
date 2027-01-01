@@ -54,6 +54,30 @@ for (const theme of ['atlas', 'paper', 'studio'] as const) {
   });
 }
 
+for (const theme of ['atlas', 'paper'] as const) {
+  test(`in a course of one page the announcement is above the title in ${theme}`, async ({
+    page,
+    signInAs,
+    request,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'sets its own sizes');
+    const learner = new LearnerPage(page);
+    await pickTheme(request, await signInAs('it-admin'), theme);
+    const token = await signInAs('book-learner');
+    await announce(request, token, { courseId: MODULE_COURSES.book, count: 1 });
+    await learner.openCourse(MODULE_COURSES.book);
+    await atEverySize(page, async () => {
+      await expect(learner.main.getByRole('article').first()).toBeVisible();
+      const news = await learner.main.getByRole('region', { name: 'Announcement' }).boundingBox();
+      const title = await learner.main.getByRole('heading', { level: 1 }).boundingBox();
+      expect(news!.y + news!.height, 'the announcement ends above the title').toBeLessThanOrEqual(
+        title!.y,
+      );
+    });
+  });
+}
+
 test('a course without an announcement says nothing about them', async ({ page, signInAs }) => {
   const learner = new LearnerPage(page);
   await signInAs('modules-learner');
