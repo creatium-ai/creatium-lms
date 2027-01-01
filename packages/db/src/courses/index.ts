@@ -21,6 +21,8 @@ export { lastDeletionOf } from './last-deletion.js';
 export { restoreCourse, type CourseRestoreResult, type NotRestored } from './restore.js';
 export * from './categories.js';
 export * from './certificates.js';
+export { readCourseSkills, saveCourseSkills } from './course-skills.js';
+export * from './skill-evidence.js';
 export * from './certificate-download.js';
 export * from './catalog.js';
 export * from './catalog-settings.js';

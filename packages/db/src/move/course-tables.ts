@@ -119,6 +119,10 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     ),
   },
   {
+    table: schema.courseSkills,
+    moves: columns('course_id skill_id organisation_id'),
+  },
+  {
     table: schema.assessmentSkills,
     moves: columns('id organisation_id course_item_id library_item_id skill_id'),
   },

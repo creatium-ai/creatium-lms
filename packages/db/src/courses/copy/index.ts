@@ -6,6 +6,7 @@ import { coursePictures, courses, courseSurveys } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { holdAnyCategory } from '../category-lock.js';
 import { type CourseRow } from '../content-values.js';
+import { copyCourseSkills } from '../course-skills.js';
 import { notDeleted } from '../not-deleted.js';
 import { copyModules } from './modules.js';
 import { copyIdOf, type CopyResult, madeBefore } from './once.js';
@@ -96,6 +97,7 @@ export const copyCourse = (
     }
     await copyPicture(tx, course, copy);
     await copySurvey(tx, course, copy);
+    await copyCourseSkills(tx, course.id, copy.id);
     const items = await copyModules(tx, course.id, copy);
     await copyPackages(tx, actor, { from: course, to: copy, items });
     await recordAudit(tx, actor, {

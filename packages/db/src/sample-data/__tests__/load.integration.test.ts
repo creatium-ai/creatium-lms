@@ -283,6 +283,8 @@ describe('loading', () => {
       organisation_setups: counts['completed setup'],
       // None: no lesson of the sample opens an outside tool.
       assessment_skills: 0,
+      // None: a course supports the skills its author says.
+      course_skills: 0,
       // None: a field is what a company wants to know besides what the LMS keeps itself.
       own_fields: 0,
       own_field_options: 0,
