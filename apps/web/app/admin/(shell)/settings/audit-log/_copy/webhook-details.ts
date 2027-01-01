@@ -14,5 +14,5 @@ const WHOSE_IDS: Readonly<Record<string, string>> = {
 export const WEBHOOK_DETAILS: Readonly<Record<string, (value: string[]) => string>> = {
   webhookHost: ([host]) => `Sent to: ${host}`,
   webhookEvents: (events) => `Sent when: ${events.map(eventName).join(', ')}`,
-  webhookIds: ([whose]) => `Ids for people: ${WHOSE_IDS[whose] ?? whose}`,
+  webhookIds: ([whose = '']) => `Ids for people: ${WHOSE_IDS[whose] ?? whose}`,
 };
