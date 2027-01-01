@@ -82,6 +82,8 @@ async function hasScores(db: Database, { organisationId, courseId }: CourseKey):
         and e.removed_at is null and (i.id is null or ${isRequired()})
         and c.deleted_at is null
         and (s.score_scaled is not null or l.score_given is not null or o.score_given is not null
+          or exists (select 1 from grade_corrections g where g.attempt_id = a.id
+            and g.score is not null)
           or r.record::text ~ '"scaled": ?-?[0-9]'
           or exists (select 1 from hand_ins where hand_ins.attempt_id = a.id
             and hand_ins.score is not null and ${isNewestAnswer(sql`a.id`)}))

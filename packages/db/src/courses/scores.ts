@@ -14,6 +14,7 @@ import {
 } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { isNewestCorrection } from './grade-corrections/rows.js';
 import { isNewestAnswer } from './hand-ins/rows.js';
 import { currentAttempt } from './my-course.js';
 import { attemptItemId, itemOfAttempt, reportedKind } from './played.js';
@@ -25,6 +26,7 @@ const {
   courseModules,
   courses,
   enrolments,
+  gradeCorrections,
   handIns,
   ltiEarlierResults,
   ltiLineItems,
@@ -47,6 +49,8 @@ export interface KeptResult {
   > | null;
   /** What a trainer gave for the work handed in. They can still change it until they accept. */
   handIn: Pick<typeof handIns.$inferSelect, 'score' | 'decision'> | null;
+  /** From 0 to 100: what a trainer made of it. It counts in the place of all the others. */
+  corrected: number | null;
 }
 
 /** The course's own attempt, one for each item that was started, and those a renewal set aside. */
@@ -84,6 +88,7 @@ const RESULT = {
   lti: saidByTool(ltiResults),
   earlierLti: saidByTool(ltiEarlierResults),
   handIn: { score: handIns.score, decision: handIns.decision },
+  corrected: gradeCorrections.score,
 };
 
 const reported = or(
@@ -92,6 +97,7 @@ const reported = or(
   isNotNull(ltiResults.lineItemId),
   isNotNull(ltiEarlierResults.lineItemId),
   isNotNull(handIns.score),
+  isNotNull(gradeCorrections.score),
 );
 
 /** That of the lesson, or of the course that is the tool as a whole, for the tool it opens now. */
@@ -102,6 +108,13 @@ const currentLineItem = and(
     and(isNull(attemptItemId), eq(ltiLineItems.courseId, courses.id)),
   ),
   plays('lti'),
+);
+
+/** Of a lesson the course still has, whatever it plays. */
+const ofLesson = and(
+  eq(gradeCorrections.attemptId, attempts.id),
+  isNewestCorrection,
+  isNotNull(reportedKind),
 );
 
 /**
@@ -135,6 +148,7 @@ export async function listKeptResults(
       handIns,
       and(eq(handIns.attemptId, attempts.id), isNewestAnswer(attempts.id), plays('assignment')),
     )
+    .leftJoin(gradeCorrections, ofLesson)
     .where(
       and(
         eq(enrolments.organisationId, organisationId),

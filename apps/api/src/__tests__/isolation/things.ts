@@ -73,8 +73,9 @@ export interface Things {
   attempt: string;
   /** Waits for a review, in `dividedCourse`. */
   handIn: string;
-  /** The attempt it is in. */
+  /** The attempt it is in, and the assignment of that attempt. */
   handInAttempt: string;
+  handInLesson: string;
   /** At an assignment nothing was handed in for. */
   openAttempt: string;
   /** The caller's, playing a file that is in storage. */
@@ -170,6 +171,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     attempt: attempt.id,
     handIn: handIn.id,
     handInAttempt: handIn.attemptId as string,
+    handInLesson: (await first(schema.courseItems, ({ kind }) => kind === 'assignment')).id,
     video: video.id,
     ltiTool: (await first(schema.ltiTools)).id,
     ltiChoice: (await first(schema.ltiChoices)).id,

@@ -65,6 +65,7 @@ export {
 } from './launch.js';
 export * from './launch-result.js';
 export * from './hand-ins/index.js';
+export * from './grade-corrections/index.js';
 export * from './learners-file.js';
 export * from './learners-of-all.js';
 export * from './lesson-report.js';

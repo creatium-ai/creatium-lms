@@ -122,6 +122,14 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['reviewed_at', 'Reviewed'],
     ],
   },
+  corrected_scores: {
+    title: 'Scores that a trainer corrected',
+    columns: [
+      ['number', 'Correction'],
+      ['score', 'Score (0 to 100)'],
+      ['corrected_at', 'Corrected'],
+    ],
+  },
   outside_tool_scores: {
     title: 'Scores in outside tools',
     columns: [

@@ -16,6 +16,7 @@ export const GRADES_COPY = {
   grade: 'Course grade',
   none: 'No score yet',
   notCounted: 'Does not count',
+  corrected: 'Changed by your trainer',
 } as const;
 
 const SMALLEST = 0.01;

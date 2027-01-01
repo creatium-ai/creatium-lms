@@ -71,6 +71,7 @@ describe('what the log calls each change', () => {
       'enrolment.due_changed',
       'enrolment.end_changed',
       'enrolment.exported',
+      'enrolment.grade_corrected',
       'enrolment.hand_in_reviewed',
       'enrolment.mark_removed',
       'enrolment.marked_complete',

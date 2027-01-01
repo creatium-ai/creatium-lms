@@ -12,6 +12,7 @@ type Rules = Pick<Gradebook, 'lessons' | 'levels'> & { categories: Categories };
 /** One person: a line for each lesson, in the order of the columns. */
 export interface PersonGrades {
   key: string;
+  userId: string;
   name: string;
   lines: LessonLine[];
   /** The grade in each category, in their order. Null while there is none. */
@@ -38,6 +39,7 @@ const toPerson =
   ({ lessons, categories, levels }: Rules) =>
   (row: GradebookRow) => ({
     key: row.enrolmentId,
+    userId: row.userId,
     name: row.displayName ?? row.email ?? NO_NAME,
     lines: lessonLines(lessons, row.scores),
     totals: categoryLines(lessons, row.grade, categories).map(({ grade }) => grade),

@@ -59,7 +59,7 @@ function Shown({ courseId, book, busy }: { courseId: string; book: Book; busy: b
     );
   }
   return list.rows.length > 0 ? (
-    <GradesTable {...{ lessons, categories, enabled, busy }} rows={list.rows} />
+    <GradesTable {...{ courseId, lessons, categories, enabled, busy }} rows={list.rows} />
   ) : (
     <Card>
       <Empty courseId={courseId} state={list.state} />

@@ -3,7 +3,14 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { readPolicy, savePolicy } from './certificates.ts';
-import { gradebookFile, gradebookOf, readGrading, saveGrading } from './grades.ts';
+import {
+  correctLessonGrade,
+  gradebookFile,
+  gradebookOf,
+  readGrading,
+  readLessonGrade,
+  saveGrading,
+} from './grades.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   endOfDay,
@@ -1226,6 +1233,30 @@ const ROUTES: readonly Route[] = [
     access: REPORT,
     overUnits: true,
     run: (call, [id]) => withCourse(call, id, (course) => gradebook(call, course)),
+  },
+  {
+    method: 'GET',
+    pattern: at(`/progress${ONE}/gradebook/([^/]+)/lessons/([^/]+)`),
+    access: REPORT,
+    overUnits: true,
+    run: (call, [courseId, userId, lessonId]) =>
+      withCourse(call, courseId, (course) =>
+        learnersOf(call, course, (rows) =>
+          readLessonGrade({ token: call.token, courseId, userId, lessonId, rows }),
+        ),
+      ),
+  },
+  {
+    method: 'POST',
+    pattern: at(`/progress${ONE}/gradebook/([^/]+)/lessons/([^/]+)/corrections`),
+    access: REPORT,
+    overUnits: true,
+    run: (call, [courseId, userId, lessonId]) =>
+      withCourse(call, courseId, (course) =>
+        learnersOf(call, course, (rows) =>
+          correctLessonGrade({ token: call.token, courseId, userId, lessonId, rows }, call.body),
+        ),
+      ),
   },
   {
     method: 'GET',

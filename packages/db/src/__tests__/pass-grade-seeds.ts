@@ -11,10 +11,11 @@ import { type TestDb } from './test-db.js';
 /** Stands in for the API, which works grades out: the plain average, once every lesson has a score. */
 export const judgeByAverage = (): void =>
   judgeGradesWith(({ lessons, passPercent = 0 }, results) => {
-    const final = results.flatMap(({ lti, handIn }) => {
+    const final = results.flatMap(({ lti, handIn, corrected }) => {
       const given = handIn?.decision === 'accept' ? handIn.score : null;
       const isGraded = lti?.gradingProgress === 'FullyGraded';
-      const said = isGraded ? ((lti.scoreGiven ?? 0) * 100) / (lti.scoreMaximum ?? 1) : given;
+      const reported = isGraded ? ((lti.scoreGiven ?? 0) * 100) / (lti.scoreMaximum ?? 1) : given;
+      const said = corrected ?? reported;
       return said === null ? [] : said / 100;
     });
     const all = final.reduce((sum, score) => sum + score, 0);

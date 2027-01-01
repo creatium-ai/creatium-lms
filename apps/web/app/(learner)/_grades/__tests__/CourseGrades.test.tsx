@@ -38,6 +38,15 @@ describe('the grades of a learner', () => {
     ]);
   });
 
+  it('say that a trainer changed a score', async () => {
+    const [score] = grades.enabled ? grades.scores : [];
+    const scores = [{ ...score, scaled: 0.85, verdict: null, corrected: true }];
+    await show({ ok: true, data: { ...grades, scores } });
+    expect(screen.getAllByRole('listitem')[0]?.textContent).toBe(
+      'QuizCounts 25%. Changed by your trainer85%',
+    );
+  });
+
   it.each([
     ['grades are off', { ok: true, data: { enabled: false } }],
     ['they could not be read', { ok: false, failure: { code: 'internal' } }],

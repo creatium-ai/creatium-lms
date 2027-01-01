@@ -2,8 +2,11 @@ import 'server-only';
 import {
   CourseGrading,
   Gradebook,
+  LessonGrade,
   MyCourseGrades,
   type ChangeCourseGrades,
+  type CorrectGradeBody,
+  type LessonGradeParams,
 } from '@open-lms/contracts';
 import { callAdminApi } from './admin-call';
 import { callApi } from './call';
@@ -24,6 +27,17 @@ export const fetchGradebook = (courseId: string, query: string) =>
 
 export const fetchGradebookCsv = (courseId: string) =>
   callApiFile({ method: 'GET', path: `${bookOf(courseId)}/export` });
+
+const scoreOf = ({ courseId, userId, lessonId }: LessonGradeParams) =>
+  `${bookOf(courseId)}/${id(userId)}/lessons/${id(lessonId)}`;
+
+/** One score of the gradebook with every correction of it. */
+export const fetchLessonGrade = (of: LessonGradeParams) =>
+  callAdminApi({ path: scoreOf(of), shape: LessonGrade });
+
+/** Refused when somebody corrected it since it was read. */
+export const correctLessonGrade = (of: LessonGradeParams, body: CorrectGradeBody) =>
+  callAdminApi({ path: `${scoreOf(of)}/corrections`, method: 'POST', body, shape: LessonGrade });
 
 /** The learner's own grades in one course. */
 export const fetchMyGrades = (courseId: string) =>

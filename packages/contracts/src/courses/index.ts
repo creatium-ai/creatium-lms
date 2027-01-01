@@ -20,6 +20,7 @@ export * from './course-file.js';
 export * from './course-grade.js';
 export * from './grade-rules.js';
 export * from './gradebook.js';
+export * from './grade-corrections.js';
 export * from './course.js';
 export { type CourseWas } from './course-was.js';
 export * from './cover.js';

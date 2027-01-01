@@ -874,6 +874,14 @@ const requests: Record<string, With | With[]> = {
   'GET /progress/courses/:courseId/gradebook/export': at(
     (a) => `/progress/courses/${a.dividedCourse}/gradebook/export`,
   ),
+  'GET /progress/courses/:courseId/gradebook/:userId/lessons/:lessonId': at(
+    (a) => `/progress/courses/${a.dividedCourse}/gradebook/${a.lead}/lessons/${a.handInLesson}`,
+  ),
+  'POST /progress/courses/:courseId/gradebook/:userId/lessons/:lessonId/corrections': at(
+    (a) =>
+      `/progress/courses/${a.dividedCourse}/gradebook/${a.lead}/lessons/${a.handInLesson}/corrections`,
+    () => ({ score: 90, reason: 'Said aloud', seen: 1 }),
+  ),
   'GET /progress/courses/:courseId/hand-ins': [
     at((a) => `/progress/courses/${a.dividedCourse}/hand-ins`),
     at((a) => `/progress/courses/${a.dividedCourse}/hand-ins?show=reviewed`),

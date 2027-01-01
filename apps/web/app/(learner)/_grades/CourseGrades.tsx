@@ -91,14 +91,15 @@ interface LineProps {
   share: string;
   /** Null while there is none. */
   says: string | null;
+  isCorrected?: boolean;
   isCategory?: boolean;
 }
 
-const Line = ({ title, share, says, isCategory }: LineProps): JSX.Element => (
+const Line = ({ title, share, says, isCorrected, isCategory }: LineProps): JSX.Element => (
   <li data-category={isCategory || undefined}>
     <span>
       {title}
-      <small>{share}</small>
+      <small>{isCorrected ? `${share}. ${GRADES_COPY.corrected}` : share}</small>
     </span>
     <span data-none={says === null || undefined}>{says ?? GRADES_COPY.none}</span>
   </li>
@@ -109,7 +110,13 @@ type Counted = LessonLine & { share: string; categoryId?: string };
 const LessonLines = ({ lessons }: { lessons: readonly Counted[] }): JSX.Element => (
   <>
     {lessons.map(({ id, title, share, score }) => (
-      <Line key={id} title={title} share={share} says={score && scoreText(score)} />
+      <Line
+        key={id}
+        title={title}
+        share={share}
+        says={score && (score.corrected ? score.amount : scoreText(score))}
+        isCorrected={score?.corrected}
+      />
     ))}
   </>
 );

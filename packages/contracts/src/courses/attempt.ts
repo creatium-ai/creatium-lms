@@ -284,6 +284,8 @@ export const ReportedScore = z.object({
   verdict: z.enum(['passed', 'failed']).nullable(),
   /** False while the score may still change on its own: not finished, or not fully graded. */
   final: z.boolean(),
+  /** A trainer set it by hand, in the place of what the content reported. Left out otherwise. */
+  corrected: z.literal(true).optional(),
 });
 export type ReportedScore = z.infer<typeof ReportedScore>;
 

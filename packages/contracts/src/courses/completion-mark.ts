@@ -4,7 +4,8 @@ import { NO_CONTROL, oneLine } from './course.js';
 /** The longest reason, in characters. */
 export const MAX_MARK_REASON = 200;
 
-const Reason = z.string().trim().min(1).max(MAX_MARK_REASON).refine(oneLine, NO_CONTROL);
+/** Why a trainer changed something by hand, in one line. */
+export const Reason = z.string().trim().min(1).max(MAX_MARK_REASON).refine(oneLine, NO_CONTROL);
 // As for a due date: a year typed too short is a mistake, not a day long ago.
 const FIRST_DAY = '2000-01-01';
 const Day = z.iso

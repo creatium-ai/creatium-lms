@@ -13,7 +13,11 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/admin/analytics',
 }));
 vi.mock('../../../../../../_api/me', () => ({ loadMe: vi.fn() }));
-vi.mock('../../../../../../_api/course-grades', () => ({ fetchGradebook: vi.fn() }));
+vi.mock('../../../../../../_api/course-grades', () => ({
+  fetchGradebook: vi.fn(),
+  fetchLessonGrade: vi.fn(),
+  correctLessonGrade: vi.fn(),
+}));
 
 const [quiz, exam] = ['quiz', 'exam'];
 const score = { lessonId: quiz, scaled: 0.8, raw: null, verdict: 'passed', final: true } as const;
@@ -89,6 +93,16 @@ describe('the gradebook page', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Scores of Ada' });
     expect(dialog.textContent).toContain('Quiz80%, passed');
     expect(dialog.textContent).toContain('ExamNo score yet');
+  });
+
+  it('opens one person from the table too, and marks a score that a trainer set', async () => {
+    const [ada] = book().items;
+    answer(book({ items: [{ ...ada, scores: [{ ...score, verdict: null, corrected: true }] }] }));
+    await open();
+    expect(cells()[1]?.[1]).toBe('80% Corrected');
+    const table = screen.getByRole('table', { name: 'Scores by person and lesson' });
+    fireEvent.click(within(table).getByRole('button', { name: 'Ada' }));
+    expect(await screen.findByRole('dialog', { name: 'Scores of Ada' })).toBeTruthy();
   });
 
   it('has the grade in each category before the course grade, and its level', async () => {

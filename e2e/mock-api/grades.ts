@@ -1,12 +1,15 @@
 // Grades of courses, as the real API answers them. Every course has the same two scored lessons.
 import {
   ChangeCourseGrades,
+  CorrectGradeBody,
   courseGrade,
   gradeSettingsOf,
   type CourseGrading,
   type CourseGradeSettings,
+  type GradeCorrection,
   type GradebookRow,
   type GradedLesson,
+  type LessonGrade,
   type LessonScore,
   type MyCourseGrades,
 } from '@open-lms/contracts';
@@ -64,6 +67,30 @@ const scoreIn = (lesson: GradedLesson, scaled: number): LessonScore => ({
 const scoresAt = (index: number): LessonScore[] =>
   [scoreIn(LESSONS[0], 0.9), scoreIn(LESSONS[1], 0.4)].slice(0, 2 - (index % 3));
 
+/** By token, course, person and lesson, the newest first. */
+const corrections = new Map<string, GradeCorrection[]>();
+type OfPerson = Record<'token' | 'courseId' | 'userId', string>;
+const correctionsOf = ({ token, courseId, userId }: OfPerson, lessonId: string) =>
+  corrections.get([token, courseId, userId, lessonId].join(' ')) ?? [];
+
+const byTrainer = (lessonId: string, score: number): LessonScore => ({
+  lessonId,
+  scaled: score / 100,
+  raw: score,
+  verdict: null,
+  final: true,
+  corrected: true,
+});
+
+/** The scores as the lessons reported them, with what a trainer made of each. */
+const correctedIn = (who: OfPerson, scores: readonly LessonScore[]): LessonScore[] =>
+  LESSONS.flatMap(({ id }) => {
+    const score = correctionsOf(who, id)[0]?.score ?? null;
+    return score === null
+      ? scores.filter(({ lessonId }) => lessonId === id)
+      : [byTrainer(id, score)];
+  });
+
 const gradeOf = (grading: CourseGrading, scores: readonly LessonScore[]) =>
   courseGrade(
     gradeSettingsOf(grading),
@@ -76,11 +103,52 @@ export function gradebookOf(token: string, courseId: string, rows: readonly Enro
   const people = rows
     .filter(({ removedAt }) => removedAt === null)
     .map(({ enrolmentId, userId, displayName, email }, index): GradebookRow => {
-      const scores = scoresAt(index);
+      const scores = correctedIn({ token, courseId, userId }, scoresAt(index));
       return { enrolmentId, userId, displayName, email, scores, grade: gradeOf(grading, scores) };
     });
   const { hasScores: _seen, ...shown } = grading;
   return { ...shown, people };
+}
+
+type Asked = OfPerson & { lessonId: string; rows: readonly Enrolled[] };
+
+/** One score with its corrections. Undefined for a person or a lesson that is not in the book. */
+function lessonGradeOf({ rows, lessonId, ...who }: Asked): LessonGrade | undefined {
+  const index = rows
+    .filter(({ removedAt }) => removedAt === null)
+    .findIndex(({ userId }) => userId === who.userId);
+  if (index < 0 || !LESSONS.some(({ id }) => id === lessonId)) {
+    return undefined;
+  }
+  const found = scoresAt(index).find((score) => score.lessonId === lessonId);
+  const corrected = correctionsOf(who, lessonId);
+  if (!found) {
+    return { reported: null, corrections: corrected };
+  }
+  const { lessonId: _lesson, ...reported } = found;
+  return { reported, corrections: corrected };
+}
+
+export function readLessonGrade(asked: Asked): Answer {
+  const body = lessonGradeOf(asked);
+  return body ? { status: 200, body } : failure('not_found');
+}
+
+export function correctLessonGrade(asked: Asked, body: unknown): Answer {
+  const input = CorrectGradeBody.safeParse(body);
+  const now = lessonGradeOf(asked);
+  if (!input.success || !now) {
+    return failure(now ? 'validation_failed' : 'not_found');
+  }
+  const { seen, score, reason } = input.data;
+  if (seen !== now.corrections.length) {
+    return failure('conflict');
+  }
+  const made = { score, reason, correctedAt: new Date().toISOString(), byName: 'Mock trainer' };
+  const { token, courseId, userId, lessonId } = asked;
+  const all = [{ ...made, number: seen + 1 }, ...now.corrections];
+  corrections.set([token, courseId, userId, lessonId].join(' '), all);
+  return readLessonGrade(asked);
 }
 
 /** The gradebook as a file. The real one is tested where it is made. */
@@ -95,7 +163,8 @@ export function myGrades(courseId: string): MyCourseGrades {
   if (courseId !== MODULE_COURSES.grown) {
     return { enabled: false };
   }
-  const scores = scoresAt(1);
+  // A trainer changed the first one.
+  const scores = [byTrainer(LESSONS[0].id, 90)];
   const lessons = LESSONS.map((lesson, index) => ({ ...lesson, weight: 3 - 2 * index }));
   const rules = { enabled: true as const, lessons, passPercent: 70 };
   return {

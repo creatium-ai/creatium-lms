@@ -22,12 +22,15 @@ export interface CompletionAudit {
   'enrolment.mark_removed': MarkRemoved;
   /** They began the course again, to renew their certificate. */
   'enrolment.renewed': MarkRemoved;
+  /** A trainer corrected their score. What it was and why stays with the score. */
+  'enrolment.grade_corrected': MarkRemoved;
 }
 
 export const COMPLETION_DETAILS = {
   'enrolment.marked_complete': markedComplete,
   'enrolment.mark_removed': markRemoved,
   'enrolment.renewed': markRemoved,
+  'enrolment.grade_corrected': markRemoved,
 };
 
 const ON_PERSON = 'person';
@@ -35,4 +38,5 @@ export const COMPLETION_TARGETS = {
   'enrolment.marked_complete': ON_PERSON,
   'enrolment.mark_removed': ON_PERSON,
   'enrolment.renewed': ON_PERSON,
+  'enrolment.grade_corrected': ON_PERSON,
 } as const;
