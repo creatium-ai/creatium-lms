@@ -1,23 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import { type LessonFileType } from '@open-lms/contracts';
 import { type PackageFileRow, type ProbedVideo } from '@open-lms/db';
-import { lessonFileTypeOf } from '../lesson-files/type-of.js';
-import { unsupportedFile } from '../lesson-files/upload.js';
 import { listedFiles } from '../routes/package-import.js';
 import { contentOff } from '../scorm/off.js';
 import { packagePrefix } from '../scorm/package/import.js';
-import { PackageRefused } from '../scorm/package/problems.js';
 import { storeFiles } from '../scorm/package/store-files.js';
 import { type ObjectStore } from '../storage/object-store.js';
 import { storedFile } from '../storage/read-range.js';
-import { probeVideo, Refused } from '../videos/probe/index.js';
 import { type CheckedLessonFile } from './check-lesson-files.js';
 import { type CheckedPackage } from './check-packages.js';
 import { type CheckedFile } from './check-file.js';
 import { type CheckedVideo } from './check-videos.js';
 import { type Files } from './files.js';
 import { type Stores } from './entries.js';
-import { refusedFile, withPackage } from './refused.js';
+import { fileProblem, lessonFileIn, videoIn } from './look-at-uploads.js';
+import { withPackage } from './refused.js';
 
 /** Of one video or lesson file. */
 export interface Place {
@@ -122,13 +119,12 @@ async function storeVideo(
   const body = files.open(content.file);
   try {
     await store.put(storageKey, body, { length: size, contentType });
-    return await probeVideo(storedFile(store, storageKey, size));
   } catch (err) {
-    const isRefused = err instanceof Refused || err instanceof PackageRefused;
-    throw isRefused ? refusedFile(err.message, content.file) : err;
+    throw fileProblem(err, content.file);
   } finally {
     body.destroy();
   }
+  return videoIn(storedFile(store, storageKey, size), content.file);
 }
 
 async function storeVideos(
@@ -156,15 +152,11 @@ async function storeLessonFile(
   try {
     await store.put(storageKey, body, { length: size, contentType: 'application/octet-stream' });
   } catch (err) {
-    throw err instanceof PackageRefused ? refusedFile(err.message, file) : err;
+    throw fileProblem(err, file);
   } finally {
     body.destroy();
   }
-  const type = await lessonFileTypeOf(storedFile(store, storageKey, size));
-  if (!type) {
-    throw refusedFile(unsupportedFile().message, file);
-  }
-  return type;
+  return lessonFileIn(storedFile(store, storageKey, size), file);
 }
 
 async function storeLessonFiles(

@@ -472,6 +472,11 @@ const requests: Record<string, With | With[]> = {
     ),
   ],
   'GET /courses/:courseId/export': at((a) => `/courses/${a.course}/export`),
+  'POST /courses/import/check': at(
+    () => '/courses/import/check',
+    () => FILE,
+    'application/zip',
+  ),
   'POST /courses/import': at(
     () => '/courses/import',
     () => FILE,

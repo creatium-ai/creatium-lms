@@ -1,4 +1,5 @@
 import {
+  CheckedCourseFile,
   COURSE_FILE_TYPE,
   CourseParams,
   type ErrorCode,
@@ -10,7 +11,7 @@ import { z } from 'zod';
 import { type TakenHere } from '../course-file/check-videos.js';
 import { type Stores } from '../course-file/entries.js';
 import { type Asked, sendCourse } from '../course-file/export.js';
-import { importCourse } from '../course-file/import.js';
+import { checkCourseFile, importCourse } from '../course-file/import.js';
 import { type LtiSettings } from '../lti/settings.js';
 import { type Api } from '../http/route.js';
 import { type Log } from '../http/request-context.js';
@@ -61,6 +62,29 @@ function registerCourseExport(
   });
 }
 
+/** Says what such a file would make, and why it would not. It makes and keeps nothing. */
+function registerCourseFileCheck(
+  api: Api,
+  db: () => Database,
+  { maxVideoBytes, maxLessonFileBytes, settings, ...stores }: CourseFileOptions,
+): void {
+  const here = { maxVideoBytes, maxLessonFileBytes };
+  api.route({
+    method: 'post',
+    path: '/courses/import/check',
+    access: ACCESS,
+    query: ImportCourseQuery,
+    rawBody: COURSE_FILE_TYPE,
+    response: CheckedCourseFile,
+    errors: ['package_refused', 'company_storage_limit', ...ERRORS],
+    handler: ({ principal, requestId, query, raw, log }) => {
+      const actor = actorOf(principal, requestId);
+      const context = { db: db(), stores, actor, log, here, settings };
+      return checkCourseFile(context, raw, query.key);
+    },
+  });
+}
+
 /** Makes a new draft from such a file. It never changes a course that is there. */
 function registerCourseImport(
   api: Api,
@@ -103,5 +127,6 @@ export function registerCourseFileRoutes(
   options: CourseFileOptions,
 ): void {
   registerCourseExport(api, db, options);
+  registerCourseFileCheck(api, db, options);
   registerCourseImport(api, db, options);
 }

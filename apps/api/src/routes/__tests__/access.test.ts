@@ -51,6 +51,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['put', '/courses/:courseId/picture', 'courses.manage'],
   ['delete', '/courses/:courseId/picture', 'courses.manage'],
   ['get', '/courses/:courseId/export', 'courses.manage'],
+  ['post', '/courses/import/check', 'courses.manage'],
   ['post', '/courses/import', 'courses.manage'],
   ['get', '/courses/:courseId/modules', 'courses.manage'],
   ['put', '/courses/:courseId/modules', 'courses.manage'],

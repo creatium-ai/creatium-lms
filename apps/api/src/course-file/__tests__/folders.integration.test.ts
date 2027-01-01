@@ -1,3 +1,4 @@
+import { CheckedCourseFile } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import { FILE_ITEM, seedCourse, seedItem, seedLessonFile, seedModule } from '@open-lms/db/testing';
 import { asc, eq } from 'drizzle-orm';
@@ -46,6 +47,10 @@ it('a lesson with several files comes back with all of them, in order', async ()
       { file: 'files/3.pdf', name: 'Two.pdf' },
     ],
   });
+
+  const checked = await author.upload('/courses/import/check', zip, 'application/zip', 'post');
+  const [lesson] = CheckedCourseFile.parse(checked.body).modules?.[0]?.lessons ?? [];
+  expect(lesson).toMatchObject({ kind: 'file', fileCount: 3 });
 
   const { course } = await w.bringIn(author, zip);
   const [item] = await w.db

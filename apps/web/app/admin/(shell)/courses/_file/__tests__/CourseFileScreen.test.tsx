@@ -1,3 +1,4 @@
+import type { CheckedCourseFile } from '@open-lms/contracts';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aCourse, COURSE_ID } from '../../../../../../test/courses';
@@ -5,16 +6,32 @@ import { renderInTheme } from '../../../../../../test/render';
 import { zipFile } from '../../../../../../test/zip';
 import { CourseFileScreen } from '../CourseFileScreen';
 import { lookAtFile } from '../look';
-import { sendCourseFile, type FileEnd } from '../send';
+import { checkCourseFile, sendCourseFile, type FileEnd } from '../send';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
   usePathname: () => '/',
 }));
 vi.mock('../look', () => ({ lookAtFile: vi.fn() }));
-vi.mock('../send', () => ({ sendCourseFile: vi.fn() }));
+vi.mock('../send', () => ({ checkCourseFile: vi.fn(), sendCourseFile: vi.fn() }));
 
 const COURSE = aCourse({ published: false, content: null, moduleCounts: { modules: 2, items: 3 } });
+const LESSON = { title: 'Find the exits', kind: 'link' } as const;
+const CHECKED: CheckedCourseFile = {
+  title: 'Fire safety',
+  kind: null,
+  modules: [
+    { title: 'Before a fire', lessons: [LESSON, { ...LESSON, title: 'More', optional: true }] },
+    {
+      ...{ title: 'After', hidden: true, textBelow: 'Ask your manager for a tour.' },
+      lessons: [
+        { title: 'The talk', kind: 'video' },
+        { title: 'Plans', kind: 'file', fileCount: 3, textAbove: 'Print these.' },
+      ],
+    },
+  ],
+  toolsLeftOut: [],
+};
 const FILE = zipFile(['course.json']);
 // Files can be read this way in every browser, and not in jsdom.
 Blob.prototype.arrayBuffer ??= function (this: Blob) {
@@ -39,11 +56,24 @@ function sending() {
   return hold;
 }
 
-async function choose(container: HTMLElement, file = FILE): Promise<void> {
+async function look(container: HTMLElement, file = FILE): Promise<void> {
   const picker = container.querySelector('input[type="file"]') as HTMLInputElement;
   await act(async () => {
     fireEvent.change(picker, { target: { files: [file] } });
   });
+}
+
+const makeIt = () =>
+  act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Make a draft' }));
+  });
+/** Chooses a file, and makes the draft when it is a good one. */
+async function choose(container: HTMLElement, file = FILE): Promise<void> {
+  const before = vi.mocked(checkCourseFile).mock.calls.length;
+  await look(container, file);
+  if (vi.mocked(checkCourseFile).mock.calls.length > before) {
+    await makeIt();
+  }
 }
 
 async function made(toolsLeftOut: { module: string | null; title: string }[], course = COURSE) {
@@ -55,8 +85,103 @@ async function made(toolsLeftOut: { module: string | null; title: string }[], co
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(lookAtFile).mockResolvedValue(null);
+  vi.mocked(checkCourseFile).mockResolvedValue({ ok: true, checked: CHECKED });
 });
 afterEach(cleanup);
+
+describe('looking into the file of a course', () => {
+  it('shows what is in it and makes nothing until it is asked to', async () => {
+    const { container } = renderInTheme(<CourseFileScreen />);
+    await look(container);
+    const title = screen.getByRole('heading', { name: 'The file is good' });
+    expect(document.activeElement).toBe(title);
+    expect(screen.getByText('Fire safety')).toBeTruthy();
+    expect(screen.getByText('2 modules, 4 lessons, 1 optional')).toBeTruthy();
+    expect(screen.getByText('Before a fire, 2 lessons')).toBeTruthy();
+    expect(screen.getByText('After, 2 lessons, hidden')).toBeTruthy();
+    expect(screen.getByText('More (Web page, optional)')).toBeTruthy();
+    expect(screen.getByText('Plans (3 files)')).toBeTruthy();
+    expect(screen.getByText('Print these. (text)')).toBeTruthy();
+    expect(screen.getByText('Ask your manager for a tour. (text)')).toBeTruthy();
+    expect(screen.queryByText(/outside tool/)).toBeNull();
+    expect(sendCourseFile).not.toHaveBeenCalled();
+    vi.mocked(sendCourseFile).mockResolvedValue({
+      ok: true,
+      made: { course: COURSE, toolsLeftOut: [] },
+    });
+    await makeIt();
+    expect(vi.mocked(sendCourseFile).mock.calls[0]?.[0].file).toBe(FILE);
+    expect(screen.getByRole('heading', { name: 'The course is saved as a draft' })).toBeTruthy();
+  });
+
+  it('names what will be left out', async () => {
+    const toolsLeftOut = [{ module: 'After', title: 'Ask the tool' }];
+    vi.mocked(checkCourseFile).mockResolvedValue({
+      ok: true,
+      checked: { ...CHECKED, toolsLeftOut },
+    });
+    const { container } = renderInTheme(<CourseFileScreen />);
+    await look(container);
+    expect(screen.getByText(/will not be in the draft/)).toBeTruthy();
+    expect(screen.getByText('Ask the tool, in After')).toBeTruthy();
+  });
+
+  it('says when modules and lessons open', async () => {
+    const opens = { at: '2099-01-05T09:00:00.000Z' };
+    const lessons = [{ ...LESSON, opens: { afterDays: 3 } }];
+    vi.mocked(checkCourseFile).mockResolvedValue({
+      ok: true,
+      checked: { ...CHECKED, modules: [{ title: 'Before a fire', opens, lessons }] },
+    });
+    const { container } = renderInTheme(<CourseFileScreen />);
+    await look(container);
+    expect(container.querySelector('summary')?.textContent).toMatch(/1 lesson · Opens .*2099/);
+    expect(screen.getByText(/Opens 3 days after the start/)).toBeTruthy();
+  });
+
+  it('says what it could not look into yet', async () => {
+    const { container } = renderInTheme(<CourseFileScreen />);
+    await look(container);
+    expect(screen.queryByText(/only looked at when you make the draft/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Choose another file' }));
+    vi.mocked(checkCourseFile).mockResolvedValue({
+      ok: true,
+      checked: { ...CHECKED, uploadsLater: true },
+    });
+    await look(container);
+    expect(screen.getByText(/only looked at when you make the draft/)).toBeTruthy();
+  });
+
+  it('is asked with the key that the draft is made with', async () => {
+    vi.mocked(sendCourseFile).mockResolvedValue({ ok: false, code: 'unreachable', problems: [] });
+    const { container } = renderInTheme(<CourseFileScreen />);
+    await choose(container);
+    const asked = vi.mocked(checkCourseFile).mock.calls[0]?.[0].key;
+    expect(asked).toMatch(/^[\da-f-]{36}$/);
+    expect(vi.mocked(sendCourseFile).mock.calls[0]?.[0].key).toBe(asked);
+  });
+
+  it('goes back for another file, with the focus on it', async () => {
+    const { container } = renderInTheme(<CourseFileScreen />);
+    await look(container);
+    fireEvent.click(screen.getByRole('button', { name: 'Choose another file' }));
+    expect(screen.getByRole('button', { name: 'Choose a file' })).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Ready for another file.');
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it.each(['internal', 'unreachable'])(
+    'never says that a course may be there after %s',
+    async (code) => {
+      vi.mocked(checkCourseFile).mockResolvedValue({ ok: false, code, problems: [] });
+      const { container } = renderInTheme(<CourseFileScreen />);
+      await look(container);
+      expect(screen.getByRole('heading', { name: 'course.zip was not added' })).toBeTruthy();
+      expect(screen.queryByText(/may be in your list/)).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Make a draft' })).toBeNull();
+    },
+  );
+});
 
 describe('making a course from a file', () => {
   it('shows how far it is, that the course is being made, and the way to it', async () => {
