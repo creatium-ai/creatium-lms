@@ -23,7 +23,7 @@ const Line = styled('div')(({ theme }) => ({
 }));
 
 const COPY = {
-  nothing: 'No lesson here brings a score yet. SCORM, cmi5 and LTI lessons can.',
+  nothing: 'No lesson here brings a score yet. Assignments and SCORM, cmi5 and LTI lessons can.',
   hint: 'A higher weight counts more. Give 0 to a lesson that should not count, or that reports no percentage: the grade would wait for it.',
   nothingCounts: 'Give at least one lesson a weight above 0.',
   changesGrades: 'People already have scores here. Their grades change at once, their scores stay.',

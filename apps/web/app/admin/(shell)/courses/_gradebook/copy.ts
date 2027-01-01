@@ -13,7 +13,8 @@ export const GRADEBOOK_COPY = {
   recovered: 'That page link no longer works, so this is the first page.',
   refused: 'That search could not be run, so everyone is shown. Use up to 100 characters.',
   noLessons: 'No scores to show',
-  noLessonsBody: 'No lesson in this course brings a score. SCORM, cmi5 and LTI lessons can.',
+  noLessonsBody:
+    'No lesson in this course brings a score. Assignments and SCORM, cmi5 and LTI lessons can.',
   nobody: 'Nobody is enrolled yet',
   nobodyBody: 'People show here once they have the course.',
   noMatch: 'No people match that search',
