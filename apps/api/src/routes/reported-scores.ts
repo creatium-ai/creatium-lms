@@ -41,7 +41,8 @@ function reportedBy(kept: KeptResult): Reported | null {
   return handIn && fromTrainer(handIn);
 }
 
-function toScore(kept: KeptResult): ReportedScore[] {
+/** What one attempt reported, as everyone is told it. Empty when that is nothing. */
+export function toScore(kept: KeptResult): ReportedScore[] {
   const reported = reportedBy(kept);
   const says = reported && (reported.scaled ?? reported.raw ?? reported.verdict) !== null;
   return says ? [{ item: kept.item, ...reported }] : [];

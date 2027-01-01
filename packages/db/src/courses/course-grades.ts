@@ -1,16 +1,24 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
+import { lockRules } from '../enrolment-rules/due.js';
 import { courses, organisations } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { wholeOrganisation } from '../unit-scope.js';
-import { findGradedCourse, type GradedCourse } from './graded-lessons.js';
+import { findGradedCourse, type GradedCourse, type GradeExtras } from './graded-lessons.js';
 import { isNewestAnswer } from './hand-ins/rows.js';
 import { isRequired } from './items/shown.js';
+import { settleCourse } from './items/total.js';
 import { notDeleted } from './not-deleted.js';
 import { rowsOf } from './raw.js';
 
+interface LessonPolicy {
+  itemId: string;
+  weight: number;
+  categoryId?: string;
+}
+
 export type GradePolicy =
-  { enabled: false } | { enabled: true; weights: readonly { itemId: string; weight: number }[] };
+  { enabled: false } | ({ enabled: true; weights: readonly LessonPolicy[] } & GradeExtras);
 
 export interface CourseGradingRow extends GradedCourse {
   /** Somebody already has a score in it. */
@@ -22,22 +30,36 @@ interface CourseKey {
   courseId: string;
 }
 
-const policyOf = ({ enabled, lessons }: GradedCourse): GradePolicy =>
+const policyOf = ({
+  enabled,
+  lessons,
+  passPercent,
+  categories,
+  levels,
+}: GradedCourse): GradePolicy =>
   enabled
-    ? { enabled, weights: lessons.map(({ id, weight }) => ({ itemId: id, weight })) }
+    ? {
+        enabled,
+        weights: lessons.map(({ id: itemId, ...lesson }) => ({ ...lesson, itemId })),
+        passPercent,
+        categories,
+        levels,
+      }
     : { enabled };
 
+/** A policy as text that is the same for the same policy, whatever the order of its lessons. */
+const textOf = (policy: GradePolicy): string =>
+  policy.enabled
+    ? JSON.stringify([
+        policy.weights.map((row) => [row.itemId, row.weight, row.categoryId ?? null]).sort(),
+        policy.passPercent ?? null,
+        (policy.categories ?? []).map(({ id, name, weight }) => [id, name, weight]),
+        (policy.levels ?? []).map(({ name, from }) => [name, from]),
+      ])
+    : 'off';
+
 /** Also false where one names a lesson that the other does not. */
-function same(left: GradePolicy, right: GradePolicy): boolean {
-  if (!left.enabled || !right.enabled) {
-    return left.enabled === right.enabled;
-  }
-  const weights = new Map(left.weights.map(({ itemId, weight }) => [itemId, weight]));
-  return (
-    weights.size === right.weights.length &&
-    right.weights.every(({ itemId, weight }) => weights.get(itemId) === weight)
-  );
-}
+const same = (left: GradePolicy, right: GradePolicy): boolean => textOf(left) === textOf(right);
 
 /**
  * Whether someone enrolled now has a score in a lesson that can count, also one from before they
@@ -77,10 +99,17 @@ export async function readCourseGrading(
   return course && { ...course, hasScores: await hasScores(db, key) };
 }
 
-/** Held to the end. A save of its lessons holds the course too, so none comes or goes meanwhile. */
-async function holdLiveCourse(tx: Transaction, key: CourseKey): Promise<boolean> {
-  const held = await tx
-    .select({ id: courses.id })
+/**
+ * Held to the end. A save of its lessons holds the course too, so none comes or goes meanwhile. The
+ * enrolment rules lock comes first, as `settleCourse` asks.
+ */
+async function holdLiveCourse(
+  tx: Transaction,
+  key: CourseKey,
+): Promise<{ hasModules: boolean; published: boolean } | undefined> {
+  await lockRules(tx, key.organisationId);
+  const [held] = await tx
+    .select({ hasModules: courses.hasModules, published: courses.published })
     .from(courses)
     .innerJoin(organisations, eq(organisations.id, courses.organisationId))
     .where(
@@ -92,7 +121,7 @@ async function holdLiveCourse(tx: Transaction, key: CourseKey): Promise<boolean>
       ),
     )
     .for('no key update', { of: courses });
-  return held.length > 0;
+  return held;
 }
 
 /** A course that is one thing of its own has no item, and nothing to weigh. */
@@ -100,15 +129,23 @@ async function writePolicy(tx: Transaction, key: CourseKey, policy: GradePolicy)
   const { courseId, organisationId } = key;
   await tx
     .update(courses)
-    .set({ gradesEnabled: policy.enabled })
+    .set({
+      gradesEnabled: policy.enabled,
+      ...(policy.enabled && {
+        gradePassPercent: policy.passPercent ?? null,
+        gradeCategories: policy.categories ?? [],
+        gradeLevels: policy.levels ?? [],
+      }),
+    })
     .where(and(eq(courses.id, courseId), eq(courses.organisationId, organisationId), notDeleted));
   if (policy.enabled) {
-    await tx.execute(sql`update course_items i set grade_weight = w.weight
+    await tx.execute(sql`update course_items i set grade_weight = w.weight,
+        grade_category_id = w."categoryId"
       from jsonb_to_recordset(${JSON.stringify(policy.weights)}::jsonb)
-        as w("itemId" uuid, weight integer)
+        as w("itemId" uuid, weight integer, "categoryId" uuid)
       where i.id = w."itemId" and i.course_id = ${courseId}
         and i.organisation_id = ${organisationId} and i.removed_at is null
-        and i.grade_weight <> w.weight`);
+        and (i.grade_weight, i.grade_category_id) is distinct from (w.weight, w."categoryId")`);
   }
 }
 
@@ -127,24 +164,42 @@ function namesTheLessons({ lessons }: GradedCourse, policy: GradePolicy): boolea
   return ids.size === lessons.length && lessons.every(({ id }) => ids.has(id));
 }
 
+/** Only lessons can be put in categories, or be done without the course being completed. */
+const needsLessons = (policy: GradePolicy): boolean =>
+  policy.enabled && (policy.passPercent !== undefined || (policy.categories ?? []).length > 0);
+
+const hasPassGrade = (policy: GradePolicy): boolean =>
+  policy.enabled && policy.passPercent !== undefined;
+
+/** Why an edit cannot be saved over what there is now, or null where it can. */
+function refusal(current: GradedCourse, hasModules: boolean, edit: Edit) {
+  if (!hasModules && needsLessons(edit.settings)) {
+    return 'has_no_lessons' as const;
+  }
+  const isSeen = same(policyOf(current), edit.was) && namesTheLessons(current, edit.settings);
+  return isSeen ? null : ('changed_meanwhile' as const);
+}
+
 /**
- * Turns grades on or off and says what each lesson counts. No result changes: a grade is worked
- * out each time it is read. A retry of the same edit has no extra audit entry.
+ * Turns grades on or off and says how they are made. No result changes: a grade is worked out each
+ * time it is read. Whoever a pass grade kept from completing the course, and now does not, is
+ * finished in the same step; nobody loses a completion. A retry has no extra audit entry.
  */
 export function saveCourseGrading(db: Database, actor: AuditActor, edit: Edit) {
   return db.transaction(async (tx) => {
     const key = { courseId: edit.courseId, organisationId: actor.organisationId };
-    const isLive = await holdLiveCourse(tx, key);
-    const current = isLive ? await readCourseGrading(tx, key) : undefined;
-    if (!current) {
+    const held = await holdLiveCourse(tx, key);
+    const current = held ? await readCourseGrading(tx, key) : undefined;
+    if (!held || !current) {
       return null;
     }
     const now = policyOf(current);
     if (same(now, edit.settings)) {
       return current;
     }
-    if (!same(now, edit.was) || !namesTheLessons(current, edit.settings)) {
-      return 'changed_meanwhile' as const;
+    const refused = refusal(current, held.hasModules, edit);
+    if (refused) {
+      return refused;
     }
     await writePolicy(tx, key, edit.settings);
     await recordAudit(tx, actor, {
@@ -152,6 +207,9 @@ export function saveCourseGrading(db: Database, actor: AuditActor, edit: Edit) {
       targetId: key.courseId,
       details: { changed: ['grades'] },
     });
+    if (held.published && hasPassGrade(now)) {
+      await settleCourse(tx, key.courseId);
+    }
     return (await readCourseGrading(tx, key)) ?? null;
   });
 }

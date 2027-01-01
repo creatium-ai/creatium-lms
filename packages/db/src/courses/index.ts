@@ -76,6 +76,8 @@ export { findMyOutline, type MyItem, type MyModule, type MyOutline } from './ite
 export { type Opening } from './items/opening.js';
 export { shownIn } from './items/shown.js';
 export { settleCourse } from './items/total.js';
+export { judgeGradesWith, type PassRule } from './items/pass-grade.js';
+export { type GradeCategoryJson, type GradeLevelJson } from '../schema/course-rules.js';
 export { type PublishResult } from './modules/publish.js';
 export {
   launchCourse,

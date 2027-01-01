@@ -1,4 +1,17 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, type SQL, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { isNewestAnswer } from './hand-ins/rows.js';
@@ -41,6 +54,9 @@ const playedAttempt = and(
   eq(attempts.enrolmentId, enrolments.id),
   or(isNotNull(attempts.itemId), currentAttempt, lt(attempts.number, 0)),
 );
+
+/** `this_round` leaves out what is from before someone began to renew their certificate. */
+export type Rounds = 'all' | 'this_round';
 
 /** What a tool gave in this attempt, for the line item it has now. */
 const ofLine = (table: typeof ltiResults | typeof ltiEarlierResults): SQL | undefined =>
@@ -98,6 +114,7 @@ export async function listKeptResults(
   db: Database,
   organisationId: string,
   enrolmentIds: readonly string[],
+  rounds: Rounds = 'all',
 ): Promise<KeptResult[]> {
   if (enrolmentIds.length === 0) {
     return [];
@@ -122,6 +139,7 @@ export async function listKeptResults(
       and(
         eq(enrolments.organisationId, organisationId),
         inArray(enrolments.id, [...enrolmentIds]),
+        rounds === 'this_round' ? gt(attempts.number, 0) : undefined,
         reported,
       ),
     )

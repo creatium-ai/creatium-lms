@@ -1,12 +1,13 @@
 import {
+  completesCourse,
   courseGrade,
+  gradeSettingsOf,
   type CourseGradeResult,
-  type CourseGradeSettings,
   type LessonScore,
   type ReportedScore,
 } from '@open-lms/contracts';
-import { listMarkedLessons, type Database, type GradedCourse } from '@open-lms/db';
-import { withScores } from '../routes/reported-scores.js';
+import { listMarkedLessons, type Database, type GradedCourse, type PassRule } from '@open-lms/db';
+import { toScore, withScores } from '../routes/reported-scores.js';
 
 export interface Graded {
   scores: LessonScore[];
@@ -14,11 +15,6 @@ export interface Graded {
   markedComplete: string[];
   grade: CourseGradeResult;
 }
-
-const settingsOf = ({ enabled, lessons }: GradedCourse): CourseGradeSettings =>
-  enabled
-    ? { enabled, weights: lessons.map(({ id, weight }) => ({ itemId: id, weight })) }
-    : { enabled };
 
 function gradedOf(
   course: GradedCourse,
@@ -35,9 +31,23 @@ function gradedOf(
   const markedComplete = course.lessons
     .map(({ id }) => id)
     .filter((id) => marked?.has(id) && typeof byLesson.get(id) !== 'number');
-  const grade = courseGrade(settingsOf(course), byLesson, new Set(markedComplete));
+  const grade = courseGrade(gradeSettingsOf(course), byLesson, new Set(markedComplete));
   return { scores, markedComplete, grade };
 }
+
+/** The same grade as people are shown decides whether a course with a pass grade is completed. */
+export const passesCourse: PassRule = (course, results, marked) =>
+  completesCourse(
+    gradeSettingsOf(course),
+    gradedOf(course, results.flatMap(toScore), marked).grade,
+  );
+
+/** What a course says of its grade besides the lessons. */
+export const rulesOf = ({ passPercent, categories, levels }: GradedCourse) => ({
+  passPercent,
+  categories,
+  levels,
+});
 
 /** Adds to each enrolment in the course its scores and the course grade they make. */
 export async function withGrades<T extends { enrolmentId: string }>(

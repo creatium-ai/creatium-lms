@@ -46,7 +46,7 @@ function Empty({ courseId, state }: { courseId: string; state: SearchState }): J
 
 /** What stands where the table goes: the people, that there are none, or why they are missing. */
 function Shown({ courseId, book, busy }: { courseId: string; book: Book; busy: boolean }) {
-  const { list, lessons, enabled } = book;
+  const { list, lessons, categories, enabled } = book;
   if (list.kind === 'problem') {
     return (
       <div role="alert">
@@ -59,7 +59,7 @@ function Shown({ courseId, book, busy }: { courseId: string; book: Book; busy: b
     );
   }
   return list.rows.length > 0 ? (
-    <GradesTable {...{ lessons, enabled, busy }} rows={list.rows} />
+    <GradesTable {...{ lessons, categories, enabled, busy }} rows={list.rows} />
   ) : (
     <Card>
       <Empty courseId={courseId} state={list.state} />

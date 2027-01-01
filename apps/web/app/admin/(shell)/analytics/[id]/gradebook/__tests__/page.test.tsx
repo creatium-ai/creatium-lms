@@ -1,4 +1,4 @@
-import type { Gradebook } from '@open-lms/contracts';
+import type { Gradebook, GradebookRow } from '@open-lms/contracts';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COURSE_ID } from '../../../../../../../test/courses';
@@ -17,6 +17,15 @@ vi.mock('../../../../../../_api/course-grades', () => ({ fetchGradebook: vi.fn()
 
 const [quiz, exam] = ['quiz', 'exam'];
 const score = { lessonId: quiz, scaled: 0.8, raw: null, verdict: 'passed', final: true } as const;
+const ada: GradebookRow = {
+  enrolmentId: 'e1',
+  userId: 'u1',
+  displayName: 'Ada',
+  email: null,
+  scores: [score],
+  markedComplete: [],
+  grade: { status: 'pending', missing: [exam], soFar: 0.8 },
+};
 const book = (changes: Partial<Gradebook> = {}): Gradebook => ({
   course: { id: COURSE_ID, title: 'Fire safety' },
   enabled: true,
@@ -25,15 +34,7 @@ const book = (changes: Partial<Gradebook> = {}): Gradebook => ({
     { id: exam, title: 'Exam', weight: 1 },
   ],
   items: [
-    {
-      enrolmentId: 'e1',
-      userId: 'u1',
-      displayName: 'Ada',
-      email: null,
-      scores: [score],
-      markedComplete: [],
-      grade: { status: 'pending', missing: [exam], soFar: 0.8 },
-    },
+    ada,
     {
       enrolmentId: 'e2',
       userId: 'u2',
@@ -94,12 +95,12 @@ describe('the gradebook page', () => {
   });
 
   it('says which lesson was marked complete, beside a score that is not final', async () => {
-    const [ada, bo] = book().items;
+    const [, bo] = book().items;
     const open40 = { ...score, lessonId: exam, scaled: 0.4, verdict: null, final: false } as const;
     answer(
       book({
         items: [
-          { ...ada!, scores: [score, open40], markedComplete: [exam] },
+          { ...ada, scores: [score, open40], markedComplete: [exam] },
           { ...bo!, markedComplete: [quiz, exam], grade: { status: 'marked' } },
         ],
       }),
@@ -113,6 +114,23 @@ describe('the gradebook page', () => {
     const row = within(list).getByRole('button', { name: /bo@/, hidden: true });
     expect(row.textContent).toContain('No grade, marked complete');
     expect(row.textContent).not.toContain('Course grade');
+  });
+
+  it('has the grade in each category before the course grade, and its level', async () => {
+    const totals = [{ id: 'practice', score: 0.8, final: false }];
+    const levels = [{ name: 'Developing', from: 0 }];
+    answer(
+      book({
+        categories: [{ id: 'practice', name: 'Practice', weight: 1 }],
+        levels,
+        items: [{ ...ada, grade: { status: 'graded', score: 0.8, categories: totals } }],
+      }),
+    );
+    await open();
+    expect(cells()).toEqual([
+      ['Name', 'Quiz', 'Exam', 'Practice', 'Course grade'],
+      ['Ada', '80% Passed', 'No score yet', '80% so far', '80%, Developing'],
+    ]);
   });
 
   it('has no grade column while the course gives none, and says so', async () => {

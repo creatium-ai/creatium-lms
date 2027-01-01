@@ -4,6 +4,7 @@ import { styled } from '@mui/material/styles';
 import { Button, Switch } from '@open-lms/maker-ui';
 import { useId, type JSX } from 'react';
 import { CardTitle, PanelCard } from '../_course/panel-styles';
+import { GradeExtras } from './GradeExtras';
 import { LessonWeights } from './LessonWeights';
 import { useGrades, type GradesProps, type GradesState } from './use-grades';
 
@@ -87,6 +88,7 @@ export function GradeSettings(props: GradesProps): JSX.Element {
         </>
       ) : null}
       {weighs && problem === 'nothing_counts' ? <p role="alert">{COPY.nothingCounts}</p> : null}
+      <GradeExtras state={state} weighs={weighs} />
       {changed ? <SaveChanges state={state} /> : null}
       {outcome && OUTCOME[outcome]}
     </Body>

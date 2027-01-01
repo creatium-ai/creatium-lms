@@ -13,9 +13,10 @@ import {
   type Database,
 } from '@open-lms/db';
 import { changedMeanwhile } from '../http/changed-meanwhile.js';
+import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
-import { withGrades } from '../progress/course-grades.js';
+import { rulesOf, withGrades } from '../progress/course-grades.js';
 import { noSuchCourse } from './course-shapes.js';
 import { registerGradebookRoutes } from './gradebook.js';
 import { REFUSED } from './learning-refusals.js';
@@ -53,6 +54,12 @@ function registerGradeSettings(api: Api, db: () => Database): void {
       if (!saved) {
         throw noSuchCourse();
       }
+      if (saved === 'has_no_lessons') {
+        throw new ApiError(
+          'conflict',
+          'Only a course made of lessons has categories or a pass grade.',
+        );
+      }
       if (saved === 'changed_meanwhile') {
         throw changedMeanwhile('these grade settings', ['settings']);
       }
@@ -81,9 +88,17 @@ function registerMyGrades(api: Api, db: () => Database): void {
       if (!course.enabled) {
         return { enabled: false as const };
       }
-      const { enrolmentId } = mine.course;
+      const { enrolmentId, completedAt, renewing } = mine.course;
       const [own] = await withGrades(db(), organisationId, course, [{ enrolmentId }]);
-      return { enabled: true as const, lessons: course.lessons, ...own };
+      const completed = completedAt !== null && !renewing;
+      return {
+        enabled: true as const,
+        lessons: course.lessons,
+        ...rulesOf(course),
+        ...own,
+        completed,
+        ...(renewing && { renewing }),
+      };
     },
   });
 }

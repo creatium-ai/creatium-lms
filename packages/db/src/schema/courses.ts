@@ -16,7 +16,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { COMPLETION_RULES, COURSE_KINDS } from './course-kinds.js';
-import { courseRules, markRules } from './course-rules.js';
+import { courseRules, gradeColumns, markRules } from './course-rules.js';
 import { organisations } from './organisations.js';
 import { users } from './people.js';
 
@@ -68,8 +68,7 @@ export const courses = pgTable(
      * a course that is one thing of its own.
      */
     inOrder: boolean('in_order').notNull().default(false),
-    /** Whether the course gives a grade. What each lesson counts is in `course_items`. */
-    gradesEnabled: boolean('grades_enabled').notNull().default(false),
+    ...gradeColumns,
     /** One more after each change of its modules: a save from an older one is refused. */
     modulesRevision: integer('modules_revision').notNull().default(0),
     /** Set while it can still be brought back. `notDeleted` leaves it out of every read. */

@@ -4,6 +4,7 @@ import { giveAfterSettling } from '../../enrolment-rules/after-course.js';
 import { type Database } from '../../sign-in.js';
 import { rowsOf } from '../raw.js';
 import { OPEN_RENEWAL } from '../renewing.js';
+import { heldBackByGrade } from './pass-grade.js';
 import { isRequired } from './shown.js';
 
 /**
@@ -81,8 +82,11 @@ const REACHED: SQL = sql`lateral (
     where enrolment_id = e.id and set_aside_at is null) m
     using (item_id))`;
 
+const ALL_DONE = sql`n."count" > 0 and d.finished = n."count"`;
+
 // Written from what the items hold now, so the same call repairs a row that fell behind. A course
-// once finished stays finished, and the time of an item taken out or hidden was still spent.
+// once finished stays finished, and the time of an item taken out or hidden was still spent. With a
+// pass grade the lessons alone finish nobody: `pass-grade.ts` says whom they do not.
 async function addUp(
   db: Database,
   courseId: SQL,
@@ -111,8 +115,8 @@ async function addUp(
     total as (
       select d.enrolment_id, d.seconds, d.last_activity_at,
         case when n."count" = 0 then 0 else least(1, d.shares / n."count") end as progress,
-        case when n."count" > 0 and d.finished = n."count" then ${finishedAt} end
-          as completed_at
+        case when ${ALL_DONE} and d.enrolment_id <> all(${await heldBackByGrade(db, courseId, people)})
+          then ${finishedAt} end as completed_at
       from done d, (select count(*) as "count" from items) n
     ),
     ${MOVED_ON},
