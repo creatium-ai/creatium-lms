@@ -41,7 +41,9 @@ function waitingIn(judged: readonly Judged[]): Map<string, Judged[]> {
   for (const one of judged) {
     const given = managerOf(one);
     if (given && 'email' in given) {
-      waiting.set(given.email, [...(waiting.get(given.email) ?? []), one]);
+      const those = waiting.get(given.email) ?? [];
+      those.push(one);
+      waiting.set(given.email, those);
     }
   }
   return waiting;

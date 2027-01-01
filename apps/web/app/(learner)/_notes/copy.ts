@@ -25,6 +25,9 @@ export const NOTES_COPY = {
   theirs: 'Use that one',
   saveAgain: 'Save it again',
   letGo: 'Leave it deleted',
+  unsaved: 'Your note is not saved',
+  copy: 'Copy note',
+  close: 'Close',
   notRemoved: 'The note is not deleted. Try again.',
   changedFirst: 'This note was changed somewhere else. Read it before you delete it.',
   search: 'Search my notes',
@@ -47,6 +50,9 @@ export const STATUS_TEXT: Record<Exclude<SaveStatus, 'too_long' | 'changed'>, st
   signed_out: 'You are signed out. Copy this note, then sign in again.',
   failed: 'This note could not be saved. Copy it if you need it.',
 };
+
+export const statusText = (status: SaveStatus): string =>
+  status === 'too_long' || status === 'changed' ? '' : STATUS_TEXT[status];
 
 export const tooLongText = (length: number): string =>
   `${count(length)} of ${count(MAX_NOTE_LENGTH)} characters. Shorten it to save.`;

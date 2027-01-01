@@ -4,6 +4,7 @@ import { enrolments } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type AskedDays, type EndRefusal, hasPassed, nextDays, sameInstant } from './access-end.js';
 import { addedRecord, dueRecord, endRecord } from './enrolment-records.js';
+import { givenByList } from './given-by-list.js';
 import {
   enrol,
   type EnrolmentRow,
@@ -73,7 +74,10 @@ async function settle(
     throw new Refused(set);
   }
   const { enrolment, movesDue, movesEnd } = set;
-  if (changed) {
+  // A list that gave the course must not take it away any more, so this is on record as well.
+  const isFirstByHand =
+    changed || (await givenByList(tx, actor.organisationId, [enrolment])).length > 0;
+  if (isFirstByHand) {
     await recordAudit(tx, actor, addedRecord(enrolment));
   } else if (movesDue) {
     await recordAudit(tx, actor, dueRecord(enrolment));
@@ -82,7 +86,8 @@ async function settle(
 }
 
 /**
- * Enrols one person and keeps a record of who did it, unless they were enrolled by hand before.
+ * Enrols one person and keeps a record of who did it, unless they were enrolled by hand before. Who
+ * has the course from a list gets that record too, though nothing else changes.
  * A date left out stays as it is; null takes it away.
  */
 export const enrolByHand = (

@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { type TestDb } from '../../__tests__/test-db.js';
 import { takeEmail } from '../../mail-queue/index.js';
-import { courseCertificates, enrolments } from '../../schema.js';
+import { courseCertificates, courseRenewals, enrolments } from '../../schema.js';
 import { TEAM_FINISHED } from '../settings.js';
 import { monday, team } from './managers.js';
 
@@ -33,6 +33,16 @@ export async function finishedTeam(db: TestDb) {
       ...{ completedOn: dayOf(completedAt), company: 'Acme', course: 'First aid' },
     });
   };
+  /** The same while the course gives no certificates: only the renewal itself is there. */
+  const renewWithout = async (finishedAt: Date) => {
+    const [{ id }] = await db.select().from(enrolments).where(theirs(w.someone, w.course));
+    const [{ id: certificateId }] = await db
+      .select()
+      .from(courseCertificates)
+      .where(eq(courseCertificates.enrolmentId, id));
+    const ids = { organisationId: w.org, enrolmentId: id, certificateId };
+    await db.insert(courseRenewals).values({ ...ids, finishedAt });
+  };
   const take = async () => {
     await w.look();
     const email = await takeEmail(db, { kinds: [TEAM_FINISHED] });
@@ -43,7 +53,7 @@ export async function finishedTeam(db: TestDb) {
   };
   await w.settings({ managersSince: null, completionsSince: monday(2) });
   await change({ completedAt: lastWeek(1) });
-  return { ...w, change, finish, renew, take };
+  return { ...w, change, finish, renew, renewWithout, take };
 }
 
 export type FinishedTeam = Awaited<ReturnType<typeof finishedTeam>>;

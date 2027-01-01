@@ -26,6 +26,8 @@ export type SaveStatus =
 
 export const isSame = (one: Draft, other: Draft): boolean =>
   one.text === other.text && one.atSeconds === other.atSeconds;
+/** The words of the other place first, then the ones typed here. */
+export const bothOf = (theirs: Draft, here: Draft): string => `${theirs.text}\n\n${here.text}`;
 export const wordsOf = ({ text, atSeconds }: LearnerNote): Draft => ({ text, atSeconds });
 export const EMPTY: Draft = { text: '', atSeconds: null };
 

@@ -3,11 +3,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { deactivate } from '../../../__tests__/course-seeds.js';
 import {
   openTestDb,
+  personValues,
   seedOrganisation,
   seedUnit,
   type OpenTestDb,
 } from '../../../__tests__/test-db.js';
-import { courseGroups, orgUnitMembers } from '../../../schema.js';
+import { courseGroups, enrolments, orgUnitMembers, users } from '../../../schema.js';
 import { type UnitScope, wholeOrganisation } from '../../../unit-scope.js';
 import { type Among } from '../../course-scope.js';
 import { listCourseLearners } from '../../lists.js';
@@ -15,7 +16,7 @@ import { addCourseGroups, deleteCourseGroup } from '../change.js';
 import { listCoursePeople } from '../people.js';
 import { courseGroupName, courseGroupSetName, listCourseGroups } from '../read.js';
 import { addCourseGroupSet, changeCourseGroupSet, deleteCourseGroupSet } from '../sets.js';
-import { splitCourse } from '../split.js';
+import { MAX_PEOPLE_SPLIT, splitCourse } from '../split.js';
 import { type Classroom, recorded, seedClassroom, whyNot } from './world.js';
 
 let t: OpenTestDb;
@@ -157,6 +158,22 @@ describe('an even split', () => {
     const many = Array.from({ length: 99 }, (_, at) => ({ name: `G${at}`, personIds: [] }));
     await addCourseGroups(t.db, room.actor, room.courseId, many);
     expect(await whyNot(split(room, 2))).toBe('too_many');
+  });
+
+  it('is for as many people as one change may put in groups, and no more', async () => {
+    const room = await seedClassroom(t.db);
+    const { org: organisationId, courseId } = room;
+    const join = async (count: number) => {
+      const people = Array.from({ length: count }, () => personValues(organisationId));
+      const added = await t.db.insert(users).values(people).returning({ id: users.id });
+      await t.db
+        .insert(enrolments)
+        .values(added.map(({ id: userId }) => ({ organisationId, courseId, userId })));
+    };
+    await join(MAX_PEOPLE_SPLIT - Object.keys(room.people).length);
+    expect(await whyNot(split(room, 2))).toBe('done');
+    await join(1);
+    expect(await whyNot(split(room, 2))).toBe('too_many_people');
   });
 });
 

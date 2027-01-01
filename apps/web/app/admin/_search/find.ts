@@ -86,15 +86,30 @@ const teams = (text: string) =>
 const itemHref = (id: string, title: string): string =>
   `${LIBRARY_PATH}?${new URLSearchParams({ q: cutText(title, MAX_SEARCH), open: id }).toString()}`;
 
-/** An uploaded video is a course of its own, so it is found with the courses. */
-async function libraryItems(text: string): Promise<Awaited<ReturnType<typeof fetchLibrary>>> {
-  const asked = new URLSearchParams({ search: text, limit: String(MOST_HITS * 2) });
-  const answer = await fetchLibrary(asked.toString());
-  if (!answer.ok) {
-    return answer;
+type LibraryPage = Awaited<ReturnType<typeof fetchLibrary>>;
+const LIBRARY_PAGE = 50;
+/** So many pages are read at most. Whatever is beyond them is in the full list. */
+const LIBRARY_PAGES = 4;
+
+/**
+ * An uploaded video is a course of its own, so it is found with the courses. It is in the library
+ * too, newest first like the rest, so newer videos must not hide what is older.
+ */
+async function libraryItems(text: string): Promise<LibraryPage> {
+  const asked = new URLSearchParams({ search: text, limit: String(LIBRARY_PAGE) });
+  const items: Extract<LibraryPage, { ok: true }>['data']['items'] = [];
+  for (let page = 1; ; page += 1) {
+    const answer = await fetchLibrary(asked.toString());
+    if (!answer.ok) {
+      return answer;
+    }
+    items.push(...answer.data.items.filter(({ courseId }) => courseId === undefined));
+    const { nextCursor } = answer.data;
+    if (nextCursor === null || items.length > MOST_HITS || page === LIBRARY_PAGES) {
+      return { ok: true, data: { ...answer.data, items } };
+    }
+    asked.set('cursor', nextCursor);
   }
-  const items = answer.data.items.filter(({ courseId }) => courseId === undefined);
-  return { ok: true, data: { ...answer.data, items } };
 }
 
 const library = (text: string) =>

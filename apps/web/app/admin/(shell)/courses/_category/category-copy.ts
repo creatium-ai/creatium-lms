@@ -10,6 +10,8 @@ export const RENAME_COPY = {
   cancel: 'Cancel',
   name: 'Name',
   scope: 'Subcategories keep their current names and paths.',
+  assigned:
+    'Whoever the category is assigned to keeps its courses. If the new name is assigned to people already, they get these courses too.',
   needed: 'Give the category a name.',
 } as const;
 
@@ -25,6 +27,10 @@ export const mergeText = (other: CategoryInUse, count: number): string =>
   `${other.name} is in use. Its ${courses(other.count)} and ${
     count === 1 ? 'this 1 course' : `these ${count}`
   } become one category.`;
+
+/** For people who have both: only one of the two due dates can count. */
+export const mergedDueText = (other: CategoryInUse): string =>
+  `Where both are assigned to the same people, the due date of ${other.name} counts.`;
 
 export const renamedText = (from: string, { category, courses: count, merged }: Renamed): string =>
   `${from} is now ${merged ? `part of ${category}` : category}. ${courses(count)} changed.`;

@@ -120,6 +120,15 @@ it.each([
   expect(await w.look()).toBe(1);
 });
 
+it('finds a renewal that gave no certificate, as certificates were turned off', async () => {
+  await w.change({ completedAt: lastWeek(-400) });
+  await w.renew(lastWeek(-400));
+  expect(await w.look()).toBe(0);
+  await w.renewWithout(lastWeek(2));
+  await w.settings({ lookedAt: monday(1) });
+  expect(await w.look()).toBe(1);
+});
+
 it('finds somebody who finished a renewal last week', async () => {
   await w.change({ completedAt: lastWeek(-400) });
   expect(await w.look()).toBe(0);

@@ -3,7 +3,7 @@
 import { Button, Checkbox, Notice, TextArea } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { clockText } from '../_courses/course-row';
-import { atText, NOTES_COPY as C, STATUS_TEXT, tooLongText } from './copy';
+import { atText, NOTES_COPY as C, STATUS_TEXT, statusText, tooLongText } from './copy';
 import * as S from './styles';
 import { useNoteEditor, type EditorProps, type NoteEditing } from './use-note-editor';
 
@@ -28,6 +28,11 @@ function Changed({ view, saver }: NoteEditing): JSX.Element | null {
 }
 
 function Deleted({ saver, onGone }: NoteEditing & Pick<EditorProps, 'onGone'>): JSX.Element {
+  const letGo = () => {
+    // First, or leaving the field would save the words after all.
+    saver.letGo();
+    onGone();
+  };
   return (
     <Notice tone="warning" role="alert">
       {STATUS_TEXT.deleted}
@@ -35,16 +40,13 @@ function Deleted({ saver, onGone }: NoteEditing & Pick<EditorProps, 'onGone'>): 
         <Button size="sm" variant="secondary" onClick={() => saver.saveAgain()}>
           {C.saveAgain}
         </Button>
-        <Button size="sm" variant={QUIET} onClick={onGone}>
+        <Button size="sm" variant={QUIET} onClick={letGo}>
           {C.letGo}
         </Button>
       </S.Row>
     </Notice>
   );
 }
-
-const statusText = ({ status }: NoteEditing['view']): string =>
-  status === 'too_long' || status === 'changed' || status === 'deleted' ? '' : STATUS_TEXT[status];
 
 interface NoteEditorProps extends EditorProps {
   doneLabel: string;
@@ -78,7 +80,7 @@ export function NoteEditor({ doneLabel, autoFocus, ...props }: NoteEditorProps):
       <Changed {...editing} />
       {status === 'deleted' ? <Deleted {...editing} onGone={props.onGone} /> : null}
       <S.Row>
-        <S.Small role="status">{statusText(view)}</S.Small>
+        <S.Small role="status">{status === 'deleted' ? '' : statusText(status)}</S.Small>
         {note === null ? null : (
           <Button size="sm" variant={QUIET} onClick={editing.close}>
             {doneLabel}

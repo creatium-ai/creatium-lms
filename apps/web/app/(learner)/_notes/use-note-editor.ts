@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { useCloseWarning } from '../../_ui/useCloseWarning';
 import { changeNote, createNote, readNote } from '../_client/notes';
+import { isAtRisk, isSettled, leftNotes } from './left-notes';
 import { useMoments } from './moments';
 import type { SaveStatus } from './note-draft';
 import { NoteSaver } from './note-saver';
@@ -30,13 +31,13 @@ export interface EditorProps {
 }
 
 const CALLS = { create: createNote, change: changeNote, read: readNote };
-const SETTLED: ReadonlySet<SaveStatus> = new Set(['idle', 'saved', 'empty']);
 
 /** Saves while the person writes, and once more when they look away or leave. */
 function useSaver({ place, note, onKept }: EditorProps): [SaverView, NoteSaver] {
   const [saver] = useState(() => new NoteSaver(place ?? null, note ?? null, CALLS, onKept));
   const view = useSyncExternalStore(saver.subscribe, saver.view, saver.view);
   useEffect(() => {
+    leftNotes.release(saver);
     saver.stay();
     const flush = () => saver.flush();
     document.addEventListener('visibilitychange', flush);
@@ -45,11 +46,10 @@ function useSaver({ place, note, onKept }: EditorProps): [SaverView, NoteSaver] 
       document.removeEventListener('visibilitychange', flush);
       window.removeEventListener('pagehide', flush);
       saver.leave();
+      leftNotes.hold(saver);
     };
   }, [saver]);
-  // What only waits for its time is sent while the page closes, but not words behind a request.
-  const isLost = !SETTLED.has(view.status) && view.status !== 'saving';
-  useCloseWarning(view.behind || isLost);
+  useCloseWarning(isAtRisk(view));
   return [view, saver];
 }
 
@@ -73,7 +73,7 @@ function useWriting(saver: NoteSaver, view: SaverView, offered: number | null, o
 function useClosing(saver: NoteSaver, status: SaveStatus, onDone: () => void): () => void {
   const [isClosing, setClosing] = useState(false);
   const done = useEffectEvent(onDone);
-  const isReady = isClosing && SETTLED.has(status);
+  const isReady = isClosing && isSettled(status);
   useEffect(() => {
     if (isReady) {
       done();
