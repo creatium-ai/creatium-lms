@@ -2,9 +2,16 @@ import { eq } from 'drizzle-orm';
 import { createLocalJWKSet, jwtVerify, type JSONWebKeySet } from 'jose';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type LtiSharedCourse } from '@open-lms/contracts';
-import { schema } from '@open-lms/db';
-import { finishCourse, seedCourse } from '@open-lms/db/testing';
+import { type LaunchResponse, type LtiSharedCourse } from '@open-lms/contracts';
+import { launchCourse, schema } from '@open-lms/db';
+import {
+  ageAttempt,
+  finishCourse,
+  seedCaptions,
+  seedCourse,
+  seedCourseFile,
+  VIDEO_CONTENT,
+} from '@open-lms/db/testing';
 import { lti } from '@open-lms/standards';
 import { ltiOptions } from '../../__tests__/lti-tool.js';
 import { CAMPUS, otherLms, SETTINGS, shareCourse } from '../../__tests__/other-lms.js';
@@ -28,8 +35,8 @@ afterAll(async () => {
   await world.close();
 });
 
-const share = async (scores = false) => {
-  const courseId = await seedCourse(world.db, world.org);
+const share = async (scores = false, course: Parameters<typeof seedCourse>[2] = {}) => {
+  const courseId = await seedCourse(world.db, world.org, course);
   return { courseId, shared: await shareCourse(admin, courseId, scores) };
 };
 
@@ -168,6 +175,95 @@ describe('the way in', () => {
     }
   });
 });
+
+describe('learning in the one course', () => {
+  type Visitor = Awaited<ReturnType<typeof campus.visit>>;
+  const idOf = async (visitor: Visitor) =>
+    ((await visitor.call('get', '/me')).body as { id: string }).id;
+  const launch = async (visitor: Visitor, courseId: string) =>
+    (await visitor.call('post', `/me/courses/${courseId}/launch`)).body as LaunchResponse;
+
+  /** Another course of theirs, begun, as when an admin gave it to them. */
+  async function begun(userId: string) {
+    const courseId = await seedCourse(world.db, world.org, VIDEO_CONTENT);
+    const who = { organisationId: world.org, userId, courseId };
+    await world.db.insert(schema.enrolments).values(who);
+    const launched = await launchCourse(world.db, who);
+    if (launched.status !== 'launched') {
+      throw new Error(launched.status);
+    }
+    return { courseId, attemptId: launched.attempt.id, launchId: launched.launchId };
+  }
+
+  it('is finished by the person who says so', async () => {
+    const { courseId, shared } = await share();
+    const visitor = await campus.visit(shared.id);
+    const { attempt } = await launch(visitor, courseId);
+    const done = await visitor.call('post', `/me/attempts/${attempt.attemptId}/complete`);
+    expect(done.status).toBe(200);
+    expect(done.body).toMatchObject({ progress: 1 });
+  });
+
+  it('keeps how far a video is', async () => {
+    const { courseId, shared } = await share(false, VIDEO_CONTENT);
+    const visitor = await campus.visit(shared.id);
+    const { attempt, launchId } = await launch(visitor, courseId);
+    await ageAttempt(world.db, attempt.attemptId, 60);
+    const report = { launchId, positionSeconds: 30, watchedSeconds: 30 };
+    const kept = await visitor
+      .call('post', `/me/attempts/${attempt.attemptId}/progress`)
+      .send(report);
+    expect(kept.status).toBe(200);
+    expect((kept.body as { progress: number }).progress).toBeGreaterThan(0);
+  });
+
+  it('touches no attempt at another course', async () => {
+    const { shared } = await share();
+    const visitor = await campus.visit(shared.id);
+    const { attemptId, launchId } = await begun(await idOf(visitor));
+    const at = `/me/attempts/${attemptId}`;
+    const report = { launchId, positionSeconds: 30, watchedSeconds: 30 };
+    for (const answer of [
+      await visitor.call('post', `${at}/complete`),
+      await visitor.call('post', `${at}/progress`).send(report),
+    ]) {
+      expect(answer.status).toBe(404);
+    }
+  });
+
+  it('captions follow the one course', async () => {
+    const { shared } = await share();
+    const visitor = await campus.visit(shared.id);
+    const { courseId } = await begun(await idOf(visitor));
+    const { id: videoId } = await seedCourseFile(world.db, world.org, courseId);
+    await seedCaptions(world.db, world.org, videoId);
+    expect((await visitor.call('get', `/me/videos/${videoId}/captions/en`)).status).toBe(404);
+  });
+
+  it('gives its certificate as a file', async () => {
+    const { courseId, shared } = await share();
+    const author = await world.actor(['admin']);
+    const settings = { was: { enabled: false }, settings: { enabled: true, validForMonths: null } };
+    await author.call('put', `/courses/${courseId}/certificate-settings`, settings);
+    const visitor = await campus.visit(shared.id);
+    const { attempt } = await launch(visitor, courseId);
+    await visitor.call('post', `/me/attempts/${attempt.attemptId}/complete`);
+    const own = await visitor.call('get', `/me/courses/${courseId}/certificate`);
+    const { certificateId } = own.body as { certificateId: string };
+    const file = await visitor.call('get', `/me/certificates/${certificateId}/download`);
+    expect(file.status).toBe(200);
+    expect(file.type).toBe('application/pdf');
+  });
+});
+
+it('has one limit for each shared course', async () => {
+  const id = 'aaaaaaaa-3333-4333-8333-333333333333';
+  const answers = new Set<number>();
+  for (let call = 0; call < 601; call += 1) {
+    answers.add((await campus.start(call % 2 ? id : id.toUpperCase())).status);
+  }
+  expect([...answers]).toEqual([404, 429]);
+}, 60_000);
 
 describe('a score', () => {
   const job = () =>

@@ -23,6 +23,7 @@ export function registerLaunchResultRoute(api: Api, db: () => Database): void {
         organisationId: principal.organisationId,
         userId: principal.id,
         launchId: params.launchId,
+        onlyCourse: principal.onlyCourse,
         score: body.score,
       });
       if (result.status !== 'recorded') {

@@ -53,10 +53,13 @@ describe('somebody who came from another LMS', () => {
       'get /me/brand/fonts/:slot',
       'get /me/brand/icon',
       'get /me/brand/logo',
+      'get /me/certificates/:certificateId/download',
       'get /me/company-policies/:id',
       'get /me/company-policies/open',
       'get /me/videos/:videoId/captions/:language',
+      'post /me/attempts/:attemptId/complete',
       'post /me/attempts/:attemptId/playback',
+      'post /me/attempts/:attemptId/progress',
       'post /me/company-policies/:id/accept',
       'post /me/launches/:launchId/result',
     ]);

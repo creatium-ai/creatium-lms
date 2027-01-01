@@ -18,8 +18,12 @@ const BESIDE_THE_COURSE: ReadonlySet<string> = new Set([
   'get /me/company-policies/:id',
   'get /me/company-policies/open',
   'post /me/company-policies/:id/accept',
+  // These name no course, so each of them asks whether it is the one the person came for.
+  'get /me/certificates/:certificateId/download',
   'post /me/launches/:launchId/result',
+  'post /me/attempts/:attemptId/complete',
   'post /me/attempts/:attemptId/playback',
+  'post /me/attempts/:attemptId/progress',
   'get /me/videos/:videoId/captions/:language',
 ]);
 

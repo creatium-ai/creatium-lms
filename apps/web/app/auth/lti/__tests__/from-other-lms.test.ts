@@ -95,21 +95,21 @@ describe('the launch address', () => {
     return launch(post('launch', fields, `${pair}; lms_refresh_token=old`), context);
   };
 
-  it('opens the course as the person from there, and ends who was signed in before', async () => {
+  it('takes the answer, and changes nobody who is signed in', async () => {
     const response = await come({ state: STATE, id_token: 'signed' });
     expect(finishVisit).toHaveBeenCalledWith(SHARED, {
       state: STATE,
       idToken: 'signed',
       browserKey: KEY,
     });
-    expect(location(response)).toBe(`/courses/${COURSE}`);
+    expect(location(response)).toBe(`/auth/lti/${SHARED}/continue`);
     const set = cookies(response);
-    const token = set.filter((line) => line.includes('olv_token'));
-    expect(token).toHaveLength(1);
-    // It ends with the browser.
-    expect(token[0]).not.toMatch(/Max-Age|Expires/i);
-    expect(token[0]).toMatch(/HttpOnly/i);
-    expect(set.find((line) => line.startsWith('lms_refresh_token='))).toMatch(/Max-Age=0|1970/);
+    expect(set).toHaveLength(2);
+    const waiting = set.find((line) => line.startsWith('lms_visit_waiting='));
+    expect(waiting).toContain(`${COURSE}.olv_token`);
+    expect(waiting).toContain(`; Path=/auth/lti/${SHARED};`);
+    expect(waiting).toMatch(/HttpOnly/i);
+    expect(waiting).toMatch(/SameSite=lax/i);
     expect(set.find((line) => line.startsWith('lms_from_other_'))).toMatch(/Max-Age=0/);
   });
 

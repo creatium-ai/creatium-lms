@@ -1,9 +1,10 @@
-import type { Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
 import { controlOutsideTools } from '../../../helpers/outside-tools-api';
+import { COURSE_IDS } from '../../../mock-api/courses';
 import { AdminShellPage } from '../../../pages/admin-shell-page';
 
 const PATH = '/admin/settings/outside-tools';
@@ -103,4 +104,51 @@ test('a way in that did not come from the other LMS says what to do', async ({ p
   await expect(page.getByRole('heading', { name: 'The course did not open' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign in' })).toHaveCount(0);
   await expectNoA11yViolations(page);
+});
+
+test.describe('somebody who comes from another LMS', () => {
+  const AT = '/auth/lti/7c1d2a52-8f0e-4d5e-9a57-2f1f8f0c0a77';
+  const ASKED = 'is signed in here';
+  const isInCourse = (page: Page) =>
+    expect(page).toHaveURL(new RegExp(`/courses/${COURSE_IDS.fire}$`));
+
+  /** What the web app keeps once the other LMS has said who they are. */
+  async function sent(context: BrowserContext, baseURL: string | undefined): Promise<void> {
+    await context.addCookies([
+      {
+        name: 'lms_visit_waiting',
+        value: `${COURSE_IDS.fire}.learner~${crypto.randomUUID()}`,
+        domain: new URL(baseURL ?? '').hostname,
+        path: AT,
+      },
+    ]);
+  }
+
+  test('goes straight to the course where nobody is signed in', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await sent(context, baseURL);
+    await page.goto(`${AT}/continue`);
+    await isInCourse(page);
+  });
+
+  test('is asked before it changes who is signed in', async ({
+    page,
+    context,
+    baseURL,
+    signInAs,
+  }) => {
+    await signInAs('it-admin');
+    await sent(context, baseURL);
+    await page.goto(`${AT}/continue`);
+    await expect(page.getByRole('heading', { name: ASKED })).toBeVisible();
+    await expectNoA11yViolations(page);
+    await atEverySize(page, async () => {
+      await expect(page.getByRole('button', { name: 'Stay signed in' })).toBeInViewport();
+    });
+    await page.getByRole('button', { name: 'Sign out and open the course' }).click();
+    await isInCourse(page);
+  });
 });

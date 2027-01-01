@@ -6,6 +6,7 @@ import { lockedPeopleCapacity } from './capacity.js';
 import { type OwnValueGiven } from '../own-fields/value.js';
 import { ownValuesRefusal } from '../own-fields/values-write.js';
 import { expireLiveInvite } from '../invites/end.js';
+import { FROM_OTHER_LMS } from '../lti/from-other-lms.js';
 import { movedFields } from '../moved-since.js';
 import * as schema from '../schema.js';
 import { requireSeen } from '../seen-name.js';
@@ -126,7 +127,7 @@ function directoryChanges(
 }
 
 function emailRefusal(row: typeof users.$inferSelect, given: PersonChanges): Refusal | undefined {
-  if (row.externalId !== null) {
+  if (row.externalId !== null || row.source === FROM_OTHER_LMS) {
     return 'email_fixed';
   }
   const email = row.email.toLowerCase();

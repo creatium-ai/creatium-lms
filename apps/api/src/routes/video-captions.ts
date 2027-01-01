@@ -74,7 +74,7 @@ export function registerVideoCaptionRoutes(api: Api, db: () => Database): void {
     params: CaptionsParams,
     response: Captions,
     errors: ['not_found'],
-    handler: ({ principal: { organisationId, id: userId }, params }) =>
-      myCaptions(db(), { organisationId, userId }, params),
+    handler: ({ principal: { organisationId, id: userId, onlyCourse: courseId }, params }) =>
+      myCaptions(db(), { organisationId, userId, courseId }, params),
   });
 }

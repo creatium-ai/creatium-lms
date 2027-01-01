@@ -180,12 +180,14 @@ export function removeCaptions(
 export interface CaptionsRequest extends VideoOf {
   userId: string;
   language: string;
+  /** Only as a part of this course. */
+  courseId?: string;
 }
 
 /** For whoever may watch the video right now, by the same rule as the video itself. */
 export async function captionsFor(
   db: Database,
-  { organisationId, userId, videoId, language }: CaptionsRequest,
+  { organisationId, userId, videoId, language, courseId: only }: CaptionsRequest,
 ): Promise<string | undefined> {
   type Place = { courseId: string; itemId: string | null };
   return db.transaction(
@@ -197,6 +199,7 @@ export async function captionsFor(
           where t.video_id = ${videoId} and t.organisation_id = ${organisationId}
             and t.language = ${language} and v.id = t.video_id
             and e.user_id = ${userId} and e.organisation_id = ${organisationId}
+            and ${only === undefined ? sql`true` : sql`e.course_id = ${only}`}
           group by t.video_id, t.language`,
       );
       for (const { courseId, itemId } of found?.places ?? []) {

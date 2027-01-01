@@ -43,9 +43,9 @@ People who work in another LMS can open one of your courses from there, without 
 1. On **Outside tools**, choose **Share a course**. Name the other LMS and choose a published course.
 2. Enter our three addresses at the other LMS. Let it open the course in a new window.
 3. Choose **Set up** in the menu of the course, and copy what the other LMS shows: issuer, client ID, deployment ID and its three addresses.
-4. Tick **Send scores back** if it should know who finished.
+4. Tick **Send scores back** if it should know who finished. That includes people who finished before you ticked it.
 
-Each person from there gets an account of their own. It opens only that course, has no role, and is never joined to an account with the same email. After 8 hours they open the course again from their LMS. **Remove** ends the way in at once and keeps what people finished.
+Each person from there gets an account of their own. It opens only that course, has no role, and is never joined to an account with the same email. Courses for the whole company are not given to it. If somebody else is signed in to the browser, they are asked first. After 8 hours they open the course again from their LMS. **Remove** ends the way in at once and keeps what people finished.
 
 ## What a tool learns about people
 

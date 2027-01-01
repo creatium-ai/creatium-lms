@@ -161,6 +161,18 @@ describe('somebody who comes from another LMS', () => {
     expect(joined).toHaveLength(2);
   });
 
+  it('takes a name that comes later, and keeps the one it has', async () => {
+    const course = await shared();
+    const first = await comes(course);
+    expect(first.visitor?.displayName).toBeNull();
+    expect((await comes(course, 'person-7', { name: 'Asha Rao' })).visitor).toMatchObject({
+      id: first.visitor?.id,
+      displayName: 'Asha Rao',
+    });
+    const again = await comes(course, 'person-7', { name: 'Somebody Else' });
+    expect(again.visitor?.displayName).toBe('Asha Rao');
+  });
+
   it('is somebody else once the other LMS is another one', async () => {
     const course = await shared();
     const first = await comes(course);
@@ -263,18 +275,10 @@ describe('a score for the other LMS', () => {
     expect(await mine()).toHaveLength(1);
   });
 
-  it('is not sent unless the admin chose it, now as well as then', async () => {
+  it('is not sent unless the admin chose it, and then also for who came before', async () => {
     const silent = await shared();
     const { visitor } = await comes(silent);
     await finishCourse(t.db, { organisationId: org, userId: visitor?.id ?? '', courseId });
-    const [person] = await t.db
-      .select()
-      .from(ltiSharedPeople)
-      .where(eq(ltiSharedPeople.userId, visitor?.id ?? ''));
-    expect(person.lineItem).toBeNull();
-    await change(silent.id, { sendScores: true });
-    await comes((await findOpenSharedCourse(t.db, silent.id)) as OpenSharedCourse);
-    await change(silent.id, { sendScores: false });
     expect(await mine()).toEqual([]);
     await change(silent.id, { sendScores: true });
     expect(await mine()).toHaveLength(1);

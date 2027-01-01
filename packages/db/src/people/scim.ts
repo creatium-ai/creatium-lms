@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import { retryOnDeadlock } from '../groups/failures.js';
 import { recordAudit, type ScimActor } from '../audit.js';
+import { FROM_OTHER_LMS } from '../lti/from-other-lms.js';
 import { groupMembers, groups, users } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { lockPeople, runStep, type AccountScene, type Held, type Step } from './change.js';
@@ -95,7 +96,7 @@ export function createScimPerson(
 
 async function current({ tx, actor }: AccountScene, id: string): Promise<Held> {
   const [target] = await lockPeople(tx, actor.organisationId, [id]);
-  if (!target || target.row.scimDeletedAt) {
+  if (!target || target.row.scimDeletedAt || target.row.source === FROM_OTHER_LMS) {
     throw new ScimPersonRefused('not_found');
   }
   return target;

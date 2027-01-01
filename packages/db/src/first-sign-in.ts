@@ -4,7 +4,7 @@ import { type Transaction } from './audit.js';
 import { holdOpenCompany } from './company-access.js';
 import { acceptLiveInvite, isLive } from './invites/end.js';
 import { personInvites, users } from './schema.js';
-import { notFromOtherLms } from './lti/from-other-lms.js';
+import { FROM_OTHER_LMS, notFromOtherLms } from './lti/from-other-lms.js';
 import { type Database } from './sign-in.js';
 
 export interface FirstSignIn {
@@ -69,6 +69,7 @@ async function linkWaitingPerson(db: Transaction, signIn: FirstSignIn) {
     eq(candidate.email, sql`lower(${signIn.email})`),
     within ? eq(candidate.organisationId, within) : undefined,
     isNull(candidate.externalId),
+    ne(candidate.source, FROM_OTHER_LMS),
     ne(candidate.status, 'deactivated'),
   );
   const matches = db.select({ id: candidate.id }).from(candidate).where(waiting);

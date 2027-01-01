@@ -1,13 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import { and, eq, gt, isNull, lt, ne, sql } from 'drizzle-orm';
-import { nobodyIn } from '../audit-actor.js';
-import { recordAudit, type Transaction } from '../audit.js';
 import { openOrganisation } from '../company-access.js';
-import { CompanyLimitError } from '../company-limits.js';
-import { addedRecord } from '../courses/enrolment-records.js';
-import { enrol } from '../courses/enrolments.js';
 import { notDeleted } from '../courses/not-deleted.js';
-import { lockedPeopleCapacity } from '../people/capacity.js';
 import {
   courses,
   ltiSharedCourses as s,
@@ -16,7 +9,9 @@ import {
   users,
 } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { FROM_OTHER_LMS } from './from-other-lms.js';
+import { personOf, type FromOtherLms } from './shared-people.js';
+
+export { type FromOtherLms };
 
 /** How long the other LMS has to answer. */
 const ANSWER_MINUTES = 10;
@@ -104,61 +99,6 @@ export async function spendLtiVisit(
   return visit;
 }
 
-export interface FromOtherLms {
-  issuer: string;
-  subject: string;
-  name?: string;
-  lineItem?: string;
-}
-
-/** Their own account here, which no email and no sign-in account leads to. */
-async function makePerson(tx: Transaction, shared: OpenSharedCourse, name?: string) {
-  const { organisationId, courseId } = shared;
-  const room = await lockedPeopleCapacity(tx, organisationId);
-  if (room?.remaining === 0) {
-    throw new CompanyLimitError('people', room.limit);
-  }
-  const userId = randomUUID();
-  await tx.insert(users).values({
-    id: userId,
-    organisationId,
-    // Nobody can have an address that ends in .invalid, so no mail and no sign-in matches it.
-    email: `${userId}@from-other-lms.invalid`,
-    displayName: name ?? null,
-    status: 'active',
-    source: FROM_OTHER_LMS,
-    sourceId: userId,
-  });
-  const system = nobodyIn(organisationId);
-  await recordAudit(tx, system, { action: 'person.created', targetId: userId, details: {} });
-  const enrolled = await enrol(tx, { organisationId, userId, courseId });
-  if (enrolled.status !== 'enrolled') {
-    // Undoes the account too: without the course it would open nothing, now or later.
-    throw new Error('the course was deleted while somebody came in from another LMS');
-  }
-  await recordAudit(tx, system, addedRecord(enrolled.enrolment));
-  return userId;
-}
-
-/** Two first visits at once are one person: the second waits and finds what the first made. */
-async function personOf(tx: Transaction, shared: OpenSharedCourse, from: FromOtherLms) {
-  const { issuer, subject, name } = from;
-  const key = `lti_shared_people:${shared.id}:${issuer}:${subject}`;
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
-  const [known] = await tx
-    .select({ userId: p.userId, status: users.status })
-    .from(p)
-    .innerJoin(users, eq(users.id, p.userId))
-    .where(and(eq(p.sharedCourseId, shared.id), eq(p.issuer, issuer), eq(p.subject, subject)));
-  if (known) {
-    return known;
-  }
-  const userId = await makePerson(tx, shared, name);
-  const { id: sharedCourseId, organisationId } = shared;
-  await tx.insert(p).values({ organisationId, sharedCourseId, userId, issuer, subject });
-  return { userId, status: 'active' as const };
-}
-
 /**
  * Lets the person in: finds or makes their account, and opens the course for a few hours.
  * `gone`: an admin changed or removed the shared course since the request began.
@@ -179,9 +119,10 @@ export function openLtiVisit(
     if (status === 'deactivated') {
       return 'deactivated';
     }
+    // Kept also while no scores are sent: an admin may choose them later, for those who came before.
     await tx
       .update(p)
-      .set({ lineItem: shared.sendScores ? (from.lineItem ?? null) : null })
+      .set({ lineItem: from.lineItem ?? null })
       .where(eq(p.userId, userId));
     const expiresAt = sql`now() + make_interval(hours => ${OPEN_HOURS})`;
     await tx.update(v).set({ userId, tokenHash, expiresAt }).where(eq(v.id, visitId));

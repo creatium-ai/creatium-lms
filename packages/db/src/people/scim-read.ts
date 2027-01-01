@@ -1,4 +1,5 @@
 import { and, count, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { notFromOtherLms } from '../lti/from-other-lms.js';
 import { users, type ScimName } from '../schema.js';
 import { type Database } from '../sign-in.js';
 
@@ -34,7 +35,8 @@ export function asScimPerson(row: typeof users.$inferSelect): ScimPerson {
 
 export const login = sql<string>`lower(coalesce(${users.scimUserName}, ${users.email}))`;
 
-const visible = (org: string) => and(eq(users.organisationId, org), isNull(users.scimDeletedAt));
+const visible = (org: string) =>
+  and(eq(users.organisationId, org), isNull(users.scimDeletedAt), notFromOtherLms);
 
 export async function findScimPerson(db: Database, org: string, id: string) {
   const [row] = await db

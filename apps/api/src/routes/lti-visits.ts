@@ -33,8 +33,9 @@ export function registerLtiVisitRoutes(
   webOrigin: string | undefined,
 ): void {
   const mayCall = windowLimiter(PER_MINUTE, MINUTE_MS);
+  // One limit for each shared course.
   const limit = (sharedId: string, address: string): void => {
-    if (!mayCall(`${sharedId} ${address}`)) {
+    if (!mayCall(`${sharedId.toLowerCase()} ${address}`)) {
       throw new ApiError('too_many_requests', 'Too many requests. Please try again later.');
     }
   };
