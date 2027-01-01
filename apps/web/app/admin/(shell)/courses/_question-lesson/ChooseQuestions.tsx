@@ -15,6 +15,10 @@ interface ChooseProps {
   onChange: (chosen: readonly string[]) => void;
 }
 
+interface FailedProps extends Pick<Bank, 'retry'> {
+  failure: NonNullable<Bank['failure']>;
+}
+
 /** What is chosen, in the order it is asked. */
 function Chosen({ bank, chosen, onChange }: Omit<ChooseProps, 'error'>): JSX.Element | null {
   if (chosen.length === 0) {
@@ -44,23 +48,31 @@ function Chosen({ bank, chosen, onChange }: Omit<ChooseProps, 'error'>): JSX.Ele
   );
 }
 
+function NotFound({ bank }: Pick<ChooseProps, 'bank'>): JSX.Element {
+  const nothing = bank.search === '' ? C.empty : C.none;
+  return <S.Note role="status">{bank.loading ? C.loading : nothing}</S.Note>;
+}
+
+function Failed({ failure, retry }: FailedProps): JSX.Element {
+  const again = (
+    <Button size="sm" variant="secondary" onClick={retry}>
+      {C.retry}
+    </Button>
+  );
+  return (
+    <Notice tone="warning" role="alert" action={again}>
+      {findFailed(failure)}
+    </Notice>
+  );
+}
+
 function Found({ bank, chosen, onChange }: Omit<ChooseProps, 'error'>): JSX.Element {
   const { items, total, loading, failure } = bank;
   if (failure) {
-    const again = (
-      <Button size="sm" variant="secondary" onClick={bank.retry}>
-        {C.retry}
-      </Button>
-    );
-    return (
-      <Notice tone="warning" role="alert" action={again}>
-        {findFailed(failure)}
-      </Notice>
-    );
+    return <Failed failure={failure} retry={bank.retry} />;
   }
   if (items.length === 0) {
-    const nothing = bank.search === '' ? C.empty : C.none;
-    return <S.Note role="status">{loading ? C.loading : nothing}</S.Note>;
+    return <NotFound bank={bank} />;
   }
   const isFull = chosen.length >= MAX_SET_QUESTIONS;
   return (

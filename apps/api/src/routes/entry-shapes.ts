@@ -35,12 +35,18 @@ const toEntry = (found: FoundEntry) => ({
   ...(found.entry.approvedAt === null && { waiting: true as const }),
 });
 
+/** Said only where it is news: in a collection that everyone reads. */
+const staysPrivate = ({ entry, form }: FoundEntry) =>
+  entry.onlyAuthors && form.seenBy === 'everyone' ? { onlyAuthors: true as const } : {};
+
 export const toMyEntry = (found: FoundEntry, userId: string): CollectionEntry => ({
   ...toEntry(found),
   ...(found.writer.id === userId && { mine: true as const }),
+  ...staysPrivate(found),
 });
 
 export const toCourseEntry = (found: FoundEntry): CourseEntry => ({
   ...toEntry(found),
+  ...staysPrivate(found),
   lesson: found.lesson,
 });

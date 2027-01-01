@@ -161,6 +161,12 @@ async function keep(
   return result.passed === undefined ? null : noteResult(tx, attemptId, result.passed);
 }
 
+/** Where the learner is once the answer is kept: the last one can finish the lesson. */
+const since = (standing: Standing, attempt: AttemptState | null): Standing => ({
+  ...standing,
+  done: standing.done || (attempt !== null && attempt.completedAt !== null),
+});
+
 /** Keeps the answer to the question that is next. The last one ends the try. */
 export const answerQuestion = (db: Database, sent: SentAnswer): Promise<AnswerResult> =>
   asLearner<AnswerResult>(db, sent, async (tx, standing) => {
@@ -184,6 +190,5 @@ export const answerQuestion = (db: Database, sent: SentAnswer): Promise<AnswerRe
       return { status: 'not_next' };
     }
     const attempt = await keep(tx, sent, row, given);
-    const now = { ...standing, done: standing.done || (attempt?.completedAt ?? null) !== null };
-    return { ...answer, ...(await mineOf(tx, sent, now)), attempt };
+    return { ...answer, ...(await mineOf(tx, sent, since(standing, attempt))), attempt };
   });

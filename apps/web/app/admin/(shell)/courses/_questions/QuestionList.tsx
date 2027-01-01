@@ -105,6 +105,11 @@ function Pages({ view, pending, paging }: PagesProps): JSX.Element {
   );
 }
 
+interface ElsewhereProps {
+  recovered: boolean;
+  refused: boolean;
+}
+
 export interface QuestionListProps {
   view: QuestionsView;
   /** The address asked for a search the API would refuse. */
@@ -112,6 +117,15 @@ export interface QuestionListProps {
   /** A change is being saved. */
   saving: boolean;
   onAsk: AskQuestion;
+}
+
+/** Why the list is not at the place, or for the search, that the address asked for. */
+function Elsewhere({ recovered, refused }: ElsewhereProps): JSX.Element | null {
+  return recovered || refused ? (
+    <Notice tone="warning" role="status">
+      {recovered ? C.recovered : C.refusedSearch}
+    </Notice>
+  ) : null;
 }
 
 /** Search and category, then the questions, page by page. */
@@ -125,11 +139,7 @@ export function QuestionList(props: QuestionListProps): JSX.Element {
   return (
     <ListStack>
       <QuestionToolbar view={view} go={paging.change} />
-      {recovered || refusedSearch ? (
-        <Notice tone="warning" role="status">
-          {recovered ? C.recovered : C.refusedSearch}
-        </Notice>
-      ) : null}
+      <Elsewhere recovered={recovered} refused={refusedSearch} />
       <Results
         ref={paging.results}
         id={QUESTIONS_LIST_ID}

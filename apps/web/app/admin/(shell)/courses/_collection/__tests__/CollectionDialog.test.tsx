@@ -1,10 +1,11 @@
 import { MAX_ENTRY_FIELDS } from '@open-lms/contracts';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import type { DraftItem } from '../../_modules/draft';
 import { AnswersEntries } from '../AnswersEntries';
-import { COLLECTION_COPY as C, COLLECTION_ERRORS } from '../collection-copy';
+import { COLLECTION_COPY as C, COLLECTION_ERRORS, SEEN_LABEL } from '../collection-copy';
 import { CollectionDialog } from '../CollectionDialog';
 
 const id = (last: number): string => `6e6e6e6e-0000-4000-8000-${String(last).padStart(12, '0')}`;
@@ -62,6 +63,19 @@ describe('changing a collection', () => {
     open(lesson(1));
     turnOn();
     expect(screen.queryByText(C.approvedBy)).toBeNull();
+  });
+
+  it('says that old entries stay private, once everyone is to see the new ones', async () => {
+    const item = lesson(1);
+    const content = { ...item.content, seenBy: 'authors' } as DraftItem['content'];
+    open({ ...item, content });
+    expect(screen.queryByText(C.staysPrivate)).toBeNull();
+    await userEvent.click(screen.getByRole('combobox', { name: C.seenBy }));
+    await userEvent.click(screen.getByRole('option', { name: SEEN_LABEL.everyone }));
+    expect(screen.getByText(C.staysPrivate)).toBeTruthy();
+    cleanup();
+    open(item);
+    expect(screen.queryByText(C.staysPrivate)).toBeNull();
   });
 
   it('says that a removed field is hidden, and can bring it back', () => {

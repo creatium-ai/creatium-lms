@@ -69,11 +69,10 @@ function usePress(onRefused: (failure: ClientFailure) => Promise<Trouble | null>
   return { trouble, setTrouble, isBusy, press };
 }
 
-/** The questions of one lesson: where the learner is, and the one thing to do next. */
-export function useQuestions(attemptId: string, live: LivePlayable) {
-  const { mine, setMine, read, hasLeft } = useMine(attemptId, live.fail);
-  const [answered, setAnswered] = useState<Answered | null>(null);
-  const onRefused = async (failure: ClientFailure): Promise<Trouble | null> => {
+/** What a refusal means here. One that means the lesson is closed goes to the page around it. */
+const meaning =
+  (read: () => Promise<void>, fail: LivePlayable['fail']) =>
+  async (failure: ClientFailure): Promise<Trouble | null> => {
     if (failure.code === CONFLICT) {
       await read();
       return 'changed';
@@ -81,10 +80,15 @@ export function useQuestions(attemptId: string, live: LivePlayable) {
     if (isTransient(failure)) {
       return 'failed';
     }
-    live.fail(failure);
+    fail(failure);
     return null;
   };
-  const { trouble, setTrouble, isBusy, press } = usePress(onRefused);
+
+/** The questions of one lesson: where the learner is, and the one thing to do next. */
+export function useQuestions(attemptId: string, live: LivePlayable) {
+  const { mine, setMine, read, hasLeft } = useMine(attemptId, live.fail);
+  const [answered, setAnswered] = useState<Answered | null>(null);
+  const { trouble, setTrouble, isBusy, press } = usePress(meaning(read, live.fail));
   const begin = () => press(() => beginQuestions(attemptId), setMine);
   const keep = async (
     asked: RunningTry,
