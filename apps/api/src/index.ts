@@ -102,7 +102,10 @@ const aiProviders = await loadAiProviders(process.env, logTo(logger));
 const creatium = creatiumOf(process.env, aiProviders, logTo(logger));
 // The same install key opens mail passwords even when AI calls are switched off.
 const mail = { mailer, box: aiProviders.box };
-const webhooks = { box: aiProviders.box };
+const installMode = contextInstallMode(process.env);
+// A server that shares nothing about people tells add-ons nothing either.
+const toldAddons = installMode === 'connected' ? addons.hosts : [];
+const webhooks = { box: aiProviders.box, addonHosts: toldAddons };
 await mailer.start(savedMail(db, mail.box, logTo(logger)), logTo(logger));
 const { scorm, withContent } = await startScorm(process.env, db, logTo(logger), aiProviders.box);
 
@@ -136,7 +139,7 @@ const app = createApp({
   mcpOrigins: mcpAllowedOrigins(process.env),
   launchKey: launchSigning.key,
   launchSigningBroken: launchSigning.broken,
-  contextInstallMode: contextInstallMode(process.env),
+  contextInstallMode: installMode,
   connectors: connectors.on,
   connectorsBroken: connectors.broken,
   aiProviders,
@@ -146,7 +149,7 @@ const app = createApp({
   scimBaseUrl: scimBaseUrl(process.env),
   lti: {
     settings: lti,
-    installMode: contextInstallMode(process.env),
+    installMode,
     addonHosts: addons.hosts,
   },
   media,

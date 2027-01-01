@@ -39,6 +39,9 @@ an item offered in the library still opens cannot be removed. A tool's
 `POST /admin/lti/addons/read` says what is in the file and keeps nothing. `POST /admin/lti/addons` reads it
 again, takes only what the file asks for and the admin allows, and adds the tool and its webhook together.
 All addresses in the file must be on listed hosts, and cannot be changed by hand afterwards.
+`PUT /admin/lti/addons/:toolId/paused` stops one or lets it go on. Whether it is stopped, by an admin or
+because a host left the list, is asked at each launch, sign-in, token, service call, choice and webhook
+message (`addonStop` in `packages/db/src/addons/stopped.ts`).
 
 `POST /admin/lti/tools/:id/test` calls a saved tool's login address and key set and says whether
 they answer and whether a key there is usable. It says no more than that, for ten calls a minute:

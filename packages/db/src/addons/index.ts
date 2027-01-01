@@ -1,3 +1,5 @@
 export { installAddon, type NewAddon, type AddonRefusal } from './install.js';
-export { addonsOf, findAddonByDomain, type AddonRow } from './read.js';
+export { addonsOf, findAddonByDomain, type AddonRow, type ShownAddon } from './read.js';
+export { setAddonPaused } from './pause.js';
+export { addonStop, type AddonStop } from './stopped.js';
 export { type AddonAccessRow } from '../schema/addons.js';

@@ -98,7 +98,8 @@ Adding, changing, removing and testing a webhook is in the [audit log](audit-log
 address, and with whose ids it has when they are not its own. The rest of the address and the secret are
 not.
 
-`CONTEXT_INSTALL_MODE` is about learner data for coaches and tools. It does not change what webhooks send.
+`CONTEXT_INSTALL_MODE` is about learner data for coaches and tools. It does not change what webhooks send,
+except to an [add-on](add-ons.md), which is told nothing unless it is `connected` or while it is stopped.
 
 ## If the key of the server was lost
 

@@ -73,6 +73,7 @@ describe('how a settings page stands', () => {
     ['outside-tools', { items: [] }, 'None'],
     ['outside-tools', { items: [{}] }, '1 tool'],
     ['outside-tools', { items: [{}, {}] }, '2 tools'],
+    ['outside-tools', { items: [{}, { addon: { stopped: 'paused' } }] }, '2 tools, 1 stopped'],
     ['webhooks', { items: [] }, 'None'],
     ['webhooks', { items: [{}] }, '1 webhook'],
     ['webhooks', { items: [{}, {}] }, '2 webhooks'],

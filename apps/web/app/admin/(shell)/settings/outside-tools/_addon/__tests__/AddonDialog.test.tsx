@@ -93,7 +93,7 @@ it('offers no tick on a server that shares nothing about people', async () => {
 it.each<[AddonRead, RegExp]>([
   [{ kind: 'wrong', parts: ['jwks_uri'] }, /look at: jwks_uri/],
   [{ kind: 'not_listed', hosts: ['quiz.example.test'] }, /to allow quiz\.example\.test/],
-  [{ kind: 'there', name: 'Our quiz' }, /called Our quiz/],
+  [{ kind: 'there', name: 'Our quiz' }, /called Our quiz\. If you never got its secret, remove it/],
 ])('says why the file cannot be used: $kind', async (read, words) => {
   await choose(read);
   expect(await screen.findByText(words)).toBeTruthy();

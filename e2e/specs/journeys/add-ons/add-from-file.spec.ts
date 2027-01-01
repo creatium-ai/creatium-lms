@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
+import { addonAt, chooseAddonFile } from '../../../helpers/add-on-file';
 import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
 import { controlOutsideTools } from '../../../helpers/outside-tools-api';
@@ -8,34 +9,6 @@ import { expectSound } from '../../../helpers/sound';
 test.skip(noMockApi, 'signs in through the mock API');
 
 const PATH = '/admin/settings/outside-tools';
-const addonAt = (host: string) =>
-  JSON.stringify({
-    client_name: 'Quiz by Example',
-    initiate_login_uri: `https://${host}/login`,
-    redirect_uris: [`https://${host}/launch`],
-    jwks_uri: `https://${host}/keys`,
-    scope: 'https://purl.imsglobal.org/spec/lti-nrps/scope/contextmembership.readonly',
-    'https://purl.imsglobal.org/spec/lti-tool-configuration': {
-      domain: host,
-      description: 'Short quizzes after a lesson.',
-      target_link_uri: `https://${host}/launch`,
-      claims: ['sub', 'name', 'email'],
-    },
-    open_lms_addon: {
-      maker: 'Example Learning',
-      webhook: { url: `https://${host}/hook`, events: ['course.completed'] },
-    },
-  });
-
-const choose = (page: Page, text: string) =>
-  page
-    .getByRole('dialog')
-    .locator('input[type="file"]')
-    .setInputFiles({
-      name: 'quiz.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(text),
-    });
 const press = (page: Page, name: string) =>
   page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
 
@@ -52,14 +25,14 @@ test('an admin adds a tool from its file, and allows only some of what it asks f
   const dialog = page.getByRole('dialog');
 
   await test.step('a file that is no add-on, and one the server does not allow, are refused', async () => {
-    await choose(page, 'not a file of a tool');
+    await chooseAddonFile(page, 'not a file of a tool');
     await expect(dialog.getByText(/not an add-on we can use/)).toBeVisible();
-    await choose(page, addonAt('elsewhere.example.org'));
+    await chooseAddonFile(page, addonAt('elsewhere.example.org'));
     await expect(dialog.getByText(/to allow elsewhere\.example\.org/)).toBeVisible();
   });
 
   await test.step('it says who makes it and what it asks for, with nothing ticked', async () => {
-    await choose(page, addonAt('quiz.example.org'));
+    await chooseAddonFile(page, addonAt('quiz.example.org'));
     await expect(dialog.getByRole('heading', { name: 'Add Quiz by Example?' })).toBeVisible();
     await expect(dialog.getByText('Made by Example Learning')).toBeVisible();
     for (const box of await dialog.getByRole('checkbox').all()) {
@@ -87,7 +60,7 @@ test('an admin adds a tool from its file, and allows only some of what it asks f
     await expect(row).toContainText('Add-on by Example Learning');
     await expect(row).toContainText("Gets the learner's name");
     await page.getByRole('button', { name: 'Add from a file' }).click();
-    await choose(page, addonAt('quiz.example.org'));
+    await chooseAddonFile(page, addonAt('quiz.example.org'));
     await expect(dialog.getByText(/You have this add-on already/)).toBeVisible();
     await press(page, 'Cancel');
   });

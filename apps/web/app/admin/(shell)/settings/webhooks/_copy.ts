@@ -15,6 +15,8 @@ export const NEEDS_KEY =
   'This server has no key to keep a secret with yet, so no webhook can be added. Ask whoever runs it to set CONNECTOR_SECRETS_KEY.';
 export const SECRET_LOST =
   'Nothing is sent: the key of this server was changed, and the secret cannot be read any more. Remove this webhook and add it again.';
+export const ADDON_OFF =
+  'Nothing is sent: the add-on it belongs to is paused, or your server does not allow it. Messages wait for three days.';
 export const EMPTY = { title: 'No webhooks', body: 'Nothing is sent to other systems.' } as const;
 export const CANCEL = 'Cancel';
 

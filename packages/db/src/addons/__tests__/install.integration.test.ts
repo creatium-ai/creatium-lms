@@ -10,6 +10,7 @@ import { addonsOf, installAddon, type NewAddon } from '../index.js';
 const ADMINS = policy('roles');
 const NEW: NewAddon = {
   domain: 'tool.example.test',
+  hosts: ['tool.example.test'],
   maker: 'A made-up maker',
   asked: { fields: ['name'], roster: 'off', events: [] },
   tool: TOOL_VALUES,
@@ -41,7 +42,7 @@ const countTools = async () =>
 it('adds the tool, who makes it and its webhook, each in the log', async () => {
   const made = await install({ webhook: webhook() });
   const { id } = made as { id: string };
-  const [addon] = await addonsOf(t.db, admin.organisationId);
+  const [addon] = await addonsOf(t.db, admin.organisationId, NEW.hosts);
   expect(addon).toMatchObject({ toolId: id, asked: NEW.asked });
   const actions = async (about: string) =>
     (await auditAbout(t.db, about)).map(({ action }) => action).sort();

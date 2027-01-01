@@ -564,6 +564,7 @@ describe('the routes', () => {
       'get /progress/units': { permission: 'progress.read', over: 'unit' },
       'post /admin/lti/addons/read': 'platform.manage',
       'post /admin/lti/addons': 'platform.manage',
+      'put /admin/lti/addons/:toolId/paused': 'platform.manage',
       'post /admin/lti/tools': 'platform.manage',
       'get /admin/lti/tools': 'platform.manage',
       'get /lti-tools': 'courses.manage',

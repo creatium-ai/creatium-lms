@@ -2,6 +2,7 @@
 import {
   addonAbout,
   addonAsks,
+  AddonPausedBody,
   AddonFile,
   addonTool,
   InstallAddonBody,
@@ -14,7 +15,7 @@ import { failure, type Answer } from './answers.ts';
 
 const LISTED = 'quiz.example.org';
 const SECRET = 'whsec_bWFkZSB1cCBmb3IgdGhlIGJyb3dzZXIgdGVzdHM=';
-const PATH = /^\/admin\/lti\/addons(\/read)?$/;
+const PATH = /^\/admin\/lti\/addons(?:\/read|\/([^/]+)\/paused)?$/;
 export const isAddonsPath = (pathname: string): boolean => PATH.test(pathname);
 
 function fileOf(text: string): AddonFile | undefined {
@@ -39,8 +40,29 @@ function read(file: AddonFile | undefined, tools: readonly LtiTool[]): AddonRead
     : { kind: 'addon', name: addonTool(file).name, ...about, asks: addonAsks(file) };
 }
 
+/** An admin stops an add-on, or turns it back on. */
+function pause(id: string, body: unknown, tools: readonly LtiTool[]): Answer {
+  const given = AddonPausedBody.safeParse(body);
+  const addon = tools.find((tool) => tool.id === id)?.addon;
+  if (!given.success || !addon) {
+    return failure(addon ? 'validation_failed' : 'not_found');
+  }
+  addon.stopped = given.data.paused ? 'paused' : undefined;
+  return { status: 204, body: undefined };
+}
+
 /** `make` registers the tool as one that was typed in by hand. */
 export function onAddons(
+  pathname: string,
+  body: { file?: string; allow?: unknown },
+  tools: LtiTool[],
+  make: (input: LtiToolInput) => LtiTool,
+): Answer {
+  const id = PATH.exec(pathname)?.[1];
+  return id ? pause(id, body, tools) : onFile(pathname, body, tools, make);
+}
+
+function onFile(
   pathname: string,
   body: { file?: string; allow?: unknown },
   tools: LtiTool[],

@@ -10,6 +10,7 @@ import { LIVE_LINE_ITEMS } from './line-items.js';
 export interface PendingLaunch {
   choice?: boolean;
   launchId: string;
+  toolId: string;
   clientId: string;
   redirectUris: string[];
   subject: string;
@@ -23,7 +24,7 @@ export async function findPendingLtiLaunch(
 ): Promise<PendingLaunch | undefined> {
   const [row] = await rowsIn<PendingLaunch>(
     db,
-    sql`select l.id::text as "launchId", t.client_id::text as "clientId",
+    sql`select l.id::text as "launchId", t.id::text as "toolId", t.client_id::text as "clientId",
           t.redirect_uris as "redirectUris", s.subject::text as "subject",
           l.bind_hash as "bindHash"
         from lti_launches l

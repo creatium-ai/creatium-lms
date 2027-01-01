@@ -158,6 +158,9 @@ export type AddonRead = z.infer<typeof AddonRead>;
 export const InstallAddonBody = z.strictObject({ file: FileText, allow: AddonAccess });
 export type InstallAddonBody = z.infer<typeof InstallAddonBody>;
 
+/** `paused`: nothing of it works until an admin turns it back on. */
+export const AddonPausedBody = z.strictObject({ paused: z.boolean() });
+
 /** `secret`: of its webhook, when it has one. This is the only answer that holds it. */
 export const InstalledAddon = z.object({ tool: LtiTool, secret: z.string().min(1).optional() });
 export type InstalledAddon = z.infer<typeof InstalledAddon>;

@@ -3,7 +3,7 @@ import { halfCharacterAt, hasTooManyValues } from '../http/json-values.js';
 import { isListed } from './hosts.js';
 
 export type WrongFile = Extract<AddonRead, { kind: 'wrong' | 'not_listed' }>;
-export type ReadFile = { kind: 'file'; file: AddonFile } | WrongFile;
+export type ReadFile = { kind: 'file'; file: AddonFile; hosts: string[] } | WrongFile;
 
 const MOST_PARTS = 10;
 const wrong = (parts: string[] = []): WrongFile => ({
@@ -46,6 +46,9 @@ export function readAddonFile(text: string, listed: readonly string[]): ReadFile
   if (!read.success) {
     return wrong(read.error.issues.map(({ path }) => path.join('.')));
   }
-  const hosts = hostsOf(read.data).filter((host) => !isListed(host, listed));
-  return hosts.length > 0 ? { kind: 'not_listed', hosts } : { kind: 'file', file: read.data };
+  const hosts = hostsOf(read.data);
+  const missing = hosts.filter((host) => !isListed(host, listed));
+  return missing.length > 0
+    ? { kind: 'not_listed', hosts: missing }
+    : { kind: 'file', file: read.data, hosts };
 }

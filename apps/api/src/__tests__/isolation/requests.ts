@@ -1012,6 +1012,10 @@ const requests: Record<string, With | With[]> = {
     () => '/admin/lti/addons',
     () => ({ file: anAddonFile(), allow: { fields: [], roster: 'off', events: [] } }),
   ),
+  'PUT /admin/lti/addons/:toolId/paused': at(
+    (a) => `/admin/lti/addons/${a.ltiTool}/paused`,
+    () => ({ paused: true }),
+  ),
   'POST /admin/lti/tools': at(
     () => '/admin/lti/tools',
     () => TOOL,

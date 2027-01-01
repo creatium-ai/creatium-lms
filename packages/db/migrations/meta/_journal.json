@@ -876,6 +876,13 @@
       "when": 1798790000047,
       "tag": "0126_lti_addons",
       "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1798790001047,
+      "tag": "0127_addon_pause",
+      "breakpoints": true
     }
   ]
 }

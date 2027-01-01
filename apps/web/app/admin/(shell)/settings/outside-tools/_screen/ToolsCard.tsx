@@ -9,6 +9,8 @@ import { useAsk, type Ask } from '../../sign-in/_screen/useAsk';
 import { useChanges, type Changes } from '../../sign-in/_screen/useChanges';
 import { AddonDialog } from '../_addon/AddonDialog';
 import { OPEN } from '../_addon/copy';
+import { PauseDialog } from '../_addon/PauseDialog';
+import { notListed } from '../_addon/stop-copy';
 import * as C from '../_copy/screen';
 import type { ToolsView } from '../_state/load';
 import type { OutsideTool } from '../_state/tool';
@@ -40,6 +42,10 @@ function Dialogs({ ask, changes, sharesPersonData }: DialogsProps): JSX.Element 
   if (kind === 'addresses') {
     return <AddressesDialog open={open} tool={tool} onClose={close} />;
   }
+  if (kind === 'pause' || kind === 'resume') {
+    const asks = { open, tool, changes, onClose: close };
+    return <PauseDialog {...asks} isPause={kind === 'pause'} />;
+  }
   const About = kind === 'test' ? TestDialog : RemoveTool;
   return <About open={open} tool={tool} changes={changes} onClose={close} />;
 }
@@ -65,6 +71,7 @@ export function ToolsCard(props: ToolsCardProps): JSX.Element {
   const { tools, sharesPersonData, takesAddons, canMakeCourse } = props;
   const changes = useChanges();
   const ask = useAsk<Asked>();
+  const stopped = notListed(tools);
   return (
     <SectionCard
       title={C.TITLE}
@@ -73,6 +80,7 @@ export function ToolsCard(props: ToolsCardProps): JSX.Element {
     >
       <Stack>
         {sharesPersonData ? null : <Notice>{C.NOTHING_SHARED}</Notice>}
+        {stopped === null ? null : <Notice tone="warning">{stopped}</Notice>}
         <ChangeNotice changes={changes} shown={tools} />
         {tools.length > 0 ? (
           <ToolList

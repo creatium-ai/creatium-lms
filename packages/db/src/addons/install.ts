@@ -13,7 +13,7 @@ import {
 } from '../webhooks/settings.js';
 import { findAddonByDomain, type AddonRow } from './read.js';
 
-export type NewAddon = Pick<AddonRow, 'domain' | 'maker' | 'asked'> & {
+export type NewAddon = Pick<AddonRow, 'domain' | 'hosts' | 'maker' | 'asked'> & {
   description?: string;
   /** With only what the admin allowed of what was asked. */
   tool: LtiToolValues;

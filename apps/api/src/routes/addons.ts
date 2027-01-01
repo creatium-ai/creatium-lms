@@ -2,11 +2,13 @@ import { randomUUID } from 'node:crypto';
 import {
   addonAbout,
   addonAsks,
+  AddonPausedBody,
   AddonRead,
   addonTool,
   InstallAddonBody,
   InstalledAddon,
   isWithinAsks,
+  LtiToolParams,
   ReadAddonBody,
   WEBHOOK_LIMITS,
   type AddonAccess,
@@ -15,10 +17,12 @@ import {
 import {
   findAddonByDomain,
   installAddon,
+  setAddonPaused,
   type AddonRefusal,
   type Database,
   type LtiToolValues,
 } from '@open-lms/db';
+import { z } from 'zod';
 import { readAddonFile, type WrongFile } from '../addons/file.js';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
@@ -28,6 +32,7 @@ import { peoplePolicy } from '../people/policy.js';
 import { newWebhookSecret, webhookSecretOwner } from '../webhooks/message.js';
 import { checkedWebhookUrl, webhookBox, type Webhooks } from '../webhooks/settings.js';
 import { inOrder } from '../webhooks/shown.js';
+import { forbidden, noSuchTool } from './lti-tool-refusals.js';
 import { toLtiTool, toToolValues } from './lti-tool-shapes.js';
 
 const PATH = '/admin/lti/addons';
@@ -153,7 +158,7 @@ function registerInstall(api: Api, { db, lti, webhooks }: Around): void {
       const tool = await toToolValues({ ...addonTool(file), ...allowed }, settings);
       const webhook = await webhookOf(file, allow, principal.organisationId, webhooks);
       const added = await installAddon(db(), actorOf(principal, requestId), policy, {
-        ...{ ...addonAbout(file), asked: addonAsks(file) },
+        ...{ ...addonAbout(file), hosts: read.hosts, asked: addonAsks(file) },
         ...{ tool: tool as LtiToolValues, webhook: webhook?.kept },
       });
       if (typeof added === 'string') {
@@ -164,8 +169,31 @@ function registerInstall(api: Api, { db, lti, webhooks }: Around): void {
   });
 }
 
+/** An admin stops an add-on or lets it go on. Also while add-ons are off: then it is stopped anyway. */
+function registerPause(api: Api, { db }: Around): void {
+  api.route({
+    method: 'put',
+    path: `${PATH}/:toolId/paused`,
+    access: ACCESS,
+    params: LtiToolParams,
+    body: AddonPausedBody,
+    response: z.null(),
+    status: 204,
+    errors: ['not_found'],
+    handler: async ({ principal, requestId, params: { toolId }, body: { paused } }) => {
+      const actor = actorOf(principal, requestId);
+      const result = await setAddonPaused(db(), actor, policy, toolId, paused);
+      if (result !== 'done') {
+        throw result === 'not_found' ? noSuchTool() : forbidden();
+      }
+      return null;
+    },
+  });
+}
+
 /** Outside tools that come as one file. Off until whoever runs the server lists their hosts. */
 export function registerAddonRoutes(api: Api, around: Around): void {
   registerRead(api, around);
   registerInstall(api, around);
+  registerPause(api, around);
 }

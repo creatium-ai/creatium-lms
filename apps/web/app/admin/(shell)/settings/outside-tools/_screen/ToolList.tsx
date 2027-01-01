@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import type { JSX } from 'react';
 import { toolCoursePath } from '../../../courses/_tool/paths';
 import * as Rows from '../../sign-in/_screen/styles';
+import { STOPPED } from '../_addon/stop-copy';
 import * as C from '../_copy/screen';
 import type { OutsideTool } from '../_state/tool';
 import { ToolRows } from './styles';
@@ -26,6 +27,16 @@ type ToolRowProps = Pick<ToolListProps, 'sharesPersonData' | 'canMakeCourse' | '
   tool: OutsideTool;
 };
 
+/** One that is stopped cannot be tried out. Only an add-on can be paused. */
+function asksOf({ addon }: OutsideTool): RowAsk[] {
+  const isShown: Partial<Record<RowAsk, boolean>> = {
+    test: !addon?.stopped,
+    pause: addon !== undefined && !addon.stopped,
+    resume: addon?.stopped === 'paused',
+  };
+  return (Object.keys(C.MENU) as RowAsk[]).filter((kind) => isShown[kind] ?? true);
+}
+
 function ToolRow(props: ToolRowProps): JSX.Element {
   const { tool, sharesPersonData, canMakeCourse, onAsk } = props;
   const router = useRouter();
@@ -35,7 +46,7 @@ function ToolRow(props: ToolRowProps): JSX.Element {
     label: C.MAKE_COURSE,
     onSelect: () => router.push(toolCoursePath(tool.id)),
   };
-  const asks = (Object.keys(C.MENU) as RowAsk[]).map((kind) => ({
+  const asks = asksOf(tool).map((kind) => ({
     id: kind,
     label: C.MENU[kind],
     danger: kind === 'remove',
@@ -48,6 +59,7 @@ function ToolRow(props: ToolRowProps): JSX.Element {
         <Rows.Facts>
           <span>{new URL(tool.targetLinkUri).host}</span>
           {tool.addon ? <span>{C.addonBy(tool.addon.maker)}</span> : null}
+          {tool.addon?.stopped ? <span>{STOPPED[tool.addon.stopped]}</span> : null}
           <span>{C.toldAbout(tool, sharesPersonData)}</span>
           {people ? <span>{people}</span> : null}
         </Rows.Facts>

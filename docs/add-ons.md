@@ -4,8 +4,6 @@ An add-on is an [outside tool](architecture/lti.md) that comes as one file from 
 file, sees on one page what the add-on wants, and ticks what it may have. The add-on runs on the server of
 its maker: none of its code runs in the LMS, and it never gets a session, a cookie or access to the database.
 
-**Do not turn this on yet.** Pausing and removing an add-on in one place comes with the next change.
-
 ## Turn it on
 
 Add-ons are off for the whole server. Whoever runs it lists the hosts of the makers it allows:
@@ -47,6 +45,35 @@ If the secret was lost on its way, remove the tool and add the file again.
 
 What the admin allowed is in the audit log (`addon.installed`). The addresses and the key of an add-on cannot be
 changed by hand. Its name, its custom parameters and what it may know can.
+
+## Pause or remove one
+
+Both are in the menu of the add-on on **Outside tools**. The page names what stops and what stays before anything
+happens.
+
+|                                      | Paused                      | Removed                           |
+| ------------------------------------ | --------------------------- | --------------------------------- |
+| Opening it, by learners and authors  | Stops                       | Stops                             |
+| Its scores, and reading who is there | Refused, its access ends    | Refused, its access ends          |
+| Webhook messages                     | Wait for three days at most | Deleted with the webhook          |
+| Lessons, and what learners finished  | Stay                        | Stay                              |
+| What you allowed, and its addresses  | Stay                        | Gone: a new install gets new ones |
+| What it already knows about people   | Stays with its maker        | Stays with its maker              |
+
+An add-on that a course or the library still opens cannot be removed. Pause it, and change the course first. A
+learner whose course needs a paused add-on cannot finish it until you turn the add-on back on.
+
+## When a host leaves the list
+
+An add-on stops as soon as the API runs with a list that lacks one of the hosts in its file, in both directions:
+nobody can open it, it gets no access and its scores are refused, and nothing is sent to it. That is so for every
+company on the server. The admin sees it on **Outside tools**, on **Webhooks** and in the overview of the
+settings. Put the host back and it goes on as before, unless an admin has paused it. With an empty list, all
+add-ons stop.
+
+When `CONTEXT_INSTALL_MODE` is not `connected`, an add-on opens without names and its webhook sends nothing.
+
+Tools that were added by hand do not follow the list and cannot be paused.
 
 ## The file
 

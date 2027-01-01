@@ -36,6 +36,8 @@ Some tools come as one file, called an add-on. Whoever runs the server has to al
 
 Its code runs at its maker, never in your LMS.
 
+To stop it for a while, choose **Pause** in its menu. Nobody can open it then, and it is told nothing. Its lessons and scores stay.
+
 ## Use it in a course
 
 1. In the course's content, choose **Add lesson**, then **Outside tool**.

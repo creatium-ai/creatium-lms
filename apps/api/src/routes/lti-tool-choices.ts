@@ -6,6 +6,7 @@ import {
   LtiToolChoices,
 } from '@open-lms/contracts';
 import {
+  addonsOf,
   findLtiTool,
   openChoice,
   readChoice,
@@ -13,6 +14,7 @@ import {
   toolsWithResults,
   type Database,
 } from '@open-lms/db';
+import { isStopped } from '../addons/stopped.js';
 import { type Api } from '../http/route.js';
 import { type LtiContext } from '../lti/context.js';
 import { hashOf, newSecret } from '../lti/http.js';
@@ -21,15 +23,22 @@ import { mayOpenAt, toolsAreOff } from '../lti/opens-at.js';
 
 const AUTHOR = 'courses.manage';
 
-async function choicesOf(db: Database, organisationId: string): Promise<LtiToolChoices['items']> {
-  const [tools, withResults] = await Promise.all([
+async function choicesOf(
+  db: Database,
+  organisationId: string,
+  addonHosts: readonly string[],
+): Promise<LtiToolChoices['items']> {
+  const [tools, withResults, addons] = await Promise.all([
     listLtiTools(db, organisationId),
     toolsWithResults(db, organisationId),
+    addonsOf(db, organisationId, addonHosts),
   ]);
+  const stopped = new Set(addons.flatMap((addon) => (addon.stopped ? addon.toolId : [])));
   return tools.map(({ id, name, deepLinkUrl }) => ({
     id,
     name,
-    ...(deepLinkUrl && { canChoose: true }),
+    ...(deepLinkUrl && !stopped.has(id) && { canChoose: true }),
+    ...(stopped.has(id) && { isStopped: true as const }),
     hasResults: withResults.has(id),
   }));
 }
@@ -42,10 +51,11 @@ export function registerLtiToolChoices(api: Api, db: () => Database, lti: () => 
     path: '/lti-tools',
     access: AUTHOR,
     response: LtiToolChoices,
-    handler: async ({ principal }) => ({
-      items: await choicesOf(db(), principal.organisationId),
-      isOff: toolsAreOff(lti),
-    }),
+    handler: async ({ principal }) => {
+      const isOff = toolsAreOff(lti);
+      const addonHosts = isOff ? [] : lti().addonHosts;
+      return { items: await choicesOf(db(), principal.organisationId, addonHosts), isOff };
+    },
   });
 }
 
@@ -65,7 +75,8 @@ function registerPicker(api: Api, lti: () => LtiContext) {
       if (
         !tool?.deepLinkUrl ||
         !mayOpenAt(lti)(tool.deepLinkUrl) ||
-        !mayOpenAt(lti)(tool.loginUrl)
+        !mayOpenAt(lti)(tool.loginUrl) ||
+        (await isStopped(ctx, tool.id, 'choice'))
       ) {
         throw noSuchTool();
       }

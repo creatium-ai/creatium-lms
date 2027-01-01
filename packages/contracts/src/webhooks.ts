@@ -63,6 +63,8 @@ export const Webhook = z.object({
   createdAt: z.iso.datetime(),
   /** The server's key was changed and its secret no longer opens: nothing is sent. */
   secretLost: z.literal(true).optional(),
+  /** It is of an add-on that is stopped, or that this server tells nothing. Only in the list. */
+  stopped: z.literal(true).optional(),
 });
 export type Webhook = z.infer<typeof Webhook>;
 

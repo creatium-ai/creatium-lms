@@ -187,6 +187,12 @@ describe('a webhook', () => {
     expect(screen.getByText(C.SECRET_LOST)).toBeTruthy();
   });
 
+  it('says that an add-on is stopped, and offers no test of it', () => {
+    show(one({ webhook: { ...HOOK, stopped: true } }));
+    expect(screen.getByText(C.ADDON_OFF)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: C.withHost(C.TEST.open, HOOK.url) })).toBeNull();
+  });
+
   it('says how a test went', async () => {
     const failed: WebhookDelivery = { ...SENT, event: 'test', state: 'failed', httpStatus: null };
     vi.mocked(testWebhookAction)

@@ -29,9 +29,13 @@ export const ltiAddons = pgTable(
     toolId: uuid('tool_id').primaryKey(),
     organisationId: uuid('organisation_id').notNull(),
     domain: text('domain').notNull(),
+    /** Every host its file names. Each has to stay on the list of the server, or it stops. */
+    hosts: text('hosts').array().notNull(),
     maker: text('maker').notNull(),
     description: text('description'),
     asked: jsonb('asked').$type<AddonAccessRow>().notNull(),
+    /** Set while an admin has stopped it. */
+    pausedAt: timestamp('paused_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -44,6 +48,7 @@ export const ltiAddons = pgTable(
     }).onDelete('cascade'),
     check('lti_addons_domain_length', sql`char_length(${t.domain}) between 1 and 253`),
     check('lti_addons_maker_length', sql`char_length(${t.maker}) between 1 and 200`),
+    check('lti_addons_hosts_some', sql`cardinality(${t.hosts}) between 1 and 50`),
     check('lti_addons_asked_object', sql`jsonb_typeof(${t.asked}) = 'object'`),
   ],
 );

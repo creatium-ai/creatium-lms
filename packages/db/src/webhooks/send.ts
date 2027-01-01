@@ -1,4 +1,5 @@
 import { and, eq, isNull, lt, sql } from 'drizzle-orm';
+import { isStoppedTool } from '../addons/stopped.js';
 import { openOrganisation } from '../company-access.js';
 import { rowsOf } from '../courses/raw.js';
 import { webhookDeliveries as deliveries } from '../schema.js';
@@ -41,17 +42,22 @@ export interface DeliveryOutcome {
 
 /**
  * Who may be told now: nobody while the company is closed, and not with the ids of a directory sync
- * that is not in use any more. What is not sent waits, and is given up like any other message.
+ * that is not in use any more, and no add-on that is stopped. What is not sent waits, and is given up
+ * like any other message. `addonHosts`: the hosts add-ons may have. Without them none is told.
  */
-const mayBeTold = sql`${openOrganisation(sql`w.organisation_id`)}
-  and (not w.directory_ids or ${syncsPeople(sql`w.organisation_id`)})`;
+const mayBeTold = (addonHosts: readonly string[]) => sql`${openOrganisation(sql`w.organisation_id`)}
+  and (not w.directory_ids or ${syncsPeople(sql`w.organisation_id`)})
+  and not ${isStoppedTool(sql`w.tool_id`, addonHosts)}`;
 
 /** The webhooks with something to send now. */
-export const webhooksToSend = async (db: Database): Promise<string[]> => {
+export const webhooksToSend = async (
+  db: Database,
+  addonHosts: readonly string[] = [],
+): Promise<string[]> => {
   const found = await rowsOf<{ id: string }>(
     db,
     sql`select w.id::text as "id" from webhooks w
-      where ${mayBeTold} and exists (
+      where ${mayBeTold(addonHosts)} and exists (
         select 1 from webhook_deliveries d
         where d.webhook_id = w.id and d.ended_at is null and d.send_at <= now())
       order by random()`,
@@ -69,7 +75,12 @@ type TakenRow = Omit<TakenDelivery, 'personId'> & {
  * Takes the oldest that it is time for. The try is counted first, so a server that stops in the
  * middle leaves it to be tried again after the lease. The receiver knows it by its id.
  */
-const takeRows = (db: Database, webhookId: string, limit: number): Promise<TakenRow[]> =>
+const takeRows = (
+  db: Database,
+  webhookId: string,
+  limit: number,
+  addonHosts: readonly string[],
+): Promise<TakenRow[]> =>
   rowsOf<TakenRow>(
     db,
     sql`with due as materialized (
@@ -80,7 +91,7 @@ const takeRows = (db: Database, webhookId: string, limit: number): Promise<Taken
       update webhook_deliveries d set tries = d.tries + 1,
         send_at = now() + make_interval(mins => ${LEASE_MINUTES})
       from due, webhooks w
-      where d.id = due.id and w.id = d.webhook_id and ${mayBeTold}
+      where d.id = due.id and w.id = d.webhook_id and ${mayBeTold(addonHosts)}
       returning d.id::text as "id", d.organisation_id::text as "organisationId",
         d.webhook_id::text as "webhookId", d.event, d.user_id::text as "userId",
         d.course_id::text as "courseId", d.course_title as "courseTitle",
@@ -94,8 +105,9 @@ export async function takeWebhookDeliveries(
   db: Database,
   webhookId: string,
   limit: number,
+  addonHosts: readonly string[] = [],
 ): Promise<TakenDelivery[]> {
-  const rows = await takeRows(db, webhookId, limit);
+  const rows = await takeRows(db, webhookId, limit, addonHosts);
   const people = new Set(rows.flatMap(({ userId }) => userId ?? []));
   const ids = rows.length === 0 ? undefined : await webhookPersonIds(db, rows[0], [...people]);
   return rows.flatMap(({ userId, ...row }) => {

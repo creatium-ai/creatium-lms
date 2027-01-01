@@ -1,11 +1,12 @@
 import { and, desc, eq, gt, sql } from 'drizzle-orm';
-import { recordAudit } from '../audit.js';
+import { addonStop } from '../addons/stopped.js';
+import { recordAudit, type Transaction } from '../audit.js';
 import { hostOf } from '../audit-webhooks.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { webhookDeliveries as deliveries } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { LEASE_MINUTES, type TakenDelivery } from './send.js';
-import { changingWebhooks, findWebhook, type WebhookRefusal } from './settings.js';
+import { changingWebhooks, findWebhook, type WebhookRefusal, type WebhookRow } from './settings.js';
 
 const TEST = 'test';
 /** Tests of a company in ten minutes. The address is somebody else's server. */
@@ -30,12 +31,30 @@ export async function readWebhookDeliveries(
     .limit(limit);
 }
 
+/** Why no test can be sent to it now. */
+async function testRefused(
+  tx: Transaction,
+  { organisationId, toolId }: WebhookRow,
+  addonHosts: readonly string[],
+): Promise<'stopped' | 'too_many' | undefined> {
+  if (toolId && (await addonStop(tx, toolId, addonHosts))) {
+    return 'stopped';
+  }
+  const lately = and(
+    eq(deliveries.organisationId, organisationId),
+    eq(deliveries.event, TEST),
+    gt(deliveries.createdAt, sql`now() - interval '10 minutes'`),
+  );
+  return (await tx.$count(deliveries, lately)) >= TESTS ? 'too_many' : undefined;
+}
+
 /** A message that is about nobody, taken already: whoever asked for it sends it. */
 export const addTestDelivery = (
   db: Database,
   actor: PeopleActor,
   policy: PeoplePolicy,
   id: string,
+  addonHosts: readonly string[] = [],
 ): Promise<TakenDelivery | WebhookRefusal> =>
   changingWebhooks(db, actor, policy, async (tx) => {
     const { organisationId } = actor;
@@ -43,13 +62,9 @@ export const addTestDelivery = (
     if (!webhook) {
       return 'not_found';
     }
-    const lately = and(
-      eq(deliveries.organisationId, organisationId),
-      eq(deliveries.event, TEST),
-      gt(deliveries.createdAt, sql`now() - interval '10 minutes'`),
-    );
-    if ((await tx.$count(deliveries, lately)) >= TESTS) {
-      return 'too_many';
+    const refused = await testRefused(tx, webhook, addonHosts);
+    if (refused) {
+      return refused;
     }
     const [row] = await tx
       .insert(deliveries)

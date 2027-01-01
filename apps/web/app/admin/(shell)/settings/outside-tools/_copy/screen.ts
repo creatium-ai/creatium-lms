@@ -27,6 +27,8 @@ export const MENU = {
   addresses: 'Our addresses',
   edit: 'Edit',
   test: 'Test connection',
+  pause: 'Pause',
+  resume: 'Turn back on',
   remove: 'Remove',
 } as const;
 export const MAKE_COURSE = 'Add to library';

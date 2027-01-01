@@ -13,6 +13,12 @@ import { type LtiOptions } from '../../lti/context.js';
 import { secretBox } from '../../modules/secrets/secret-box.js';
 
 const PATH = '/admin/lti/addons';
+const TOOL_VALUES = {
+  ...{ name: 'By hand', loginUrl: 'https://tool.example.test/login', custom: {} },
+  ...{ redirectUris: ['https://tool.example.test/launch'], allowedFields: [] },
+  targetLinkUri: 'https://tool.example.test/launch',
+  jwksUrl: 'https://tool.example.test/jwks',
+};
 const NOTHING = { fields: [], roster: 'off', events: [] };
 const SOME = { fields: ['name'], roster: 'names', events: ['course.completed'] };
 const box = secretBox(randomBytes(32));
@@ -176,6 +182,55 @@ describe('an add-on', () => {
     await change({ name: 'Quiz', loginUrl: 'https://addon.example.test/login' }).expect(200);
     const [row] = await t.db.select().from(schema.ltiTools).where(eq(schema.ltiTools.id, id));
     expect(row).toMatchObject({ name: 'Quiz', loginUrl: 'https://addon.example.test/login' });
+  });
+
+  it('is paused and turned back on by an admin of its company, each once in the log', async () => {
+    const { id } = (await install(SOME).expect(201)).body.tool;
+    const pause = (paused: boolean, toolId = id, by = admin) =>
+      request(server())
+        .put(`${PATH}/${toolId}/paused`)
+        .set({ authorization: `Bearer ${by.token}` })
+        .send({ paused });
+    await pause(true, id, await signIn.caller(org, 'author')).expect(403);
+    const other = await signIn.caller(await seedOrganisation(t.db), 'it_admin');
+    await pause(true, id, other).expect(404);
+    await pause(true).expect(204);
+    await pause(true).expect(204);
+    expect((await tools()).body.items[0].addon.stopped).toBe('paused');
+    await pause(false).expect(204);
+    expect((await tools()).body.items[0].addon).not.toHaveProperty('stopped');
+    const log = of(await t.db.select().from(schema.auditEvents)).map(({ action }) => action);
+    expect(log.filter((action) => /^addon\.(paused|resumed)$/.test(action)).sort()).toEqual([
+      'addon.paused',
+      'addon.resumed',
+    ]);
+  });
+
+  it('cannot be paused when it was added by hand', async () => {
+    const values = { ...TOOL_VALUES, organisationId: org };
+    const [{ id }] = await t.db.insert(schema.ltiTools).values(values).returning();
+    await request(server())
+      .put(`${PATH}/${id}/paused`)
+      .set({ authorization: `Bearer ${admin.token}` })
+      .send({ paused: true })
+      .expect(404);
+  });
+
+  it('is told nothing once its host is off the list, and the webhook page says so', async () => {
+    await install(SOME).expect(201);
+    const webhooksWith = (addonHosts: string[]) =>
+      request(server({ webhooks: { box, resolve: outsideAddress, addonHosts } }));
+    const auth = { authorization: `Bearer ${admin.token}` };
+    const list = async (hosts: string[]) =>
+      (await webhooksWith(hosts).get('/admin/webhooks').set(auth).expect(200)).body.items[0];
+    expect(await list(['addon.example.test'])).not.toHaveProperty('stopped');
+    const stopped = await list([]);
+    expect(stopped.stopped).toBe(true);
+    const refused = await webhooksWith([])
+      .post(`/admin/webhooks/${stopped.id}/test`)
+      .set(auth)
+      .expect(409);
+    expect(refused.body.error.details[0].path).toBe('addon');
   });
 
   it('is installed by nobody without the right for outside tools', async () => {

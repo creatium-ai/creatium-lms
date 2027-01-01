@@ -126,7 +126,14 @@ export const LtiTool = z.object({
   /** An older API leaves it out. */
   roster: LtiRoster.optional(),
   /** It was installed from a file, which gives its addresses. Said only in the list. */
-  addon: z.object({ maker: z.string(), domain: z.string() }).optional(),
+  addon: z
+    .object({
+      maker: z.string(),
+      domain: z.string(),
+      /** Nothing of it works now: an admin paused it, or the server no longer allows its hosts. */
+      stopped: z.enum(['paused', 'not_listed']).optional(),
+    })
+    .optional(),
   platform: LtiPlatformDetails,
   createdAt: Timestamp,
   updatedAt: Timestamp,
@@ -168,6 +175,8 @@ export const LtiToolChoices = z.object({
       hasResults: z.boolean().optional(),
       /** Whether this tool offers a content picker to authors. */
       canChoose: z.boolean().optional(),
+      /** An add-on that is stopped: nobody can open it now. */
+      isStopped: z.literal(true).optional(),
     }),
   ),
   isOff: z.boolean().optional(),

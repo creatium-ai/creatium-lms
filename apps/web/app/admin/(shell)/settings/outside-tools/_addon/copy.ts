@@ -32,10 +32,14 @@ export const ASK = {
   busy: 'Adding',
 } as const;
 
+/** Also said when the answer to an earlier try was lost, and its secret with it. */
+const NEW_SECRET =
+  'If you never got its secret, remove it and add the file again: that gives a new one.';
+
 /** What is wrong with the chosen file, with what its maker has to know. */
 export function fileProblem(read: Exclude<AddonRead, Addon>): string {
   if (read.kind === 'there') {
-    return `You have this add-on already. It is called ${read.name}.`;
+    return `You have this add-on already. It is called ${read.name}. ${NEW_SECRET}`;
   }
   if (read.kind === 'not_listed') {
     return `Your server does not allow this add-on. Ask whoever runs it to allow ${read.hosts.join(', ')}.`;
@@ -48,7 +52,7 @@ export function fileProblem(read: Exclude<AddonRead, Addon>): string {
 const INSIDE = 'Its webhook has an address inside a private network, so it was not added.';
 /** Why it was not added, by what the API names. */
 export const NOT_ADDED: Readonly<Record<string, string>> & { other: string } = {
-  there: 'You have this add-on already.',
+  there: `You have this add-on already. ${NEW_SECRET}`,
   hosts: 'Your server no longer allows this add-on. Ask whoever runs it.',
   webhook: 'The address of its webhook is in your list of webhooks. Remove it there first.',
   limit:

@@ -86,7 +86,7 @@ function registerList(api: Api, db: () => Database, lti: () => LtiContext): void
       const { organisationId } = principal;
       const tools = await listLtiTools(db(), organisationId);
       const addons = new Map(
-        (await addonsOf(db(), organisationId)).map((one) => [one.toolId, one]),
+        (await addonsOf(db(), organisationId, addonHosts)).map((one) => [one.toolId, one]),
       );
       return {
         items: tools.map((tool) => toLtiTool(tool, settings, addons.get(tool.id))),

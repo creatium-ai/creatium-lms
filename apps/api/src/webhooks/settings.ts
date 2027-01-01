@@ -11,6 +11,8 @@ import { hostAsNumbers, WEBHOOK_RULES, type Post } from './post.js';
 export interface Webhooks {
   /** Keeps the secrets. Without it no webhook can be added and nothing is sent. */
   box?: SecretBox;
+  /** The hosts of the add-ons that may be told something. Left out: none is. */
+  addonHosts?: readonly string[];
   /** Stand in for the network in tests. */
   post?: Post;
   resolve?: typeof lookup;

@@ -6,6 +6,7 @@ import {
   type LtiToolRow,
 } from '@open-lms/db';
 import { lti } from '@open-lms/standards';
+import { isStopped } from '../addons/stopped.js';
 import { type LtiContext } from './context.js';
 import { readsRoster } from './claims.js';
 import { codeOf } from '../errors.js';
@@ -25,9 +26,9 @@ function refuseClient(res: Response): void {
 // Read before the signature is checked, only to know whose keys to check it with.
 async function claimedTool(ctx: LtiContext, assertion: string): Promise<LtiToolRow | undefined> {
   const clientId = lti.claimedClientId(assertion);
-  return clientId && UUID.test(clientId)
-    ? await findLtiToolByClientId(ctx.db(), clientId)
-    : undefined;
+  const tool =
+    clientId && UUID.test(clientId) ? await findLtiToolByClientId(ctx.db(), clientId) : undefined;
+  return tool && !(await isStopped(ctx, tool.id, 'token')) ? tool : undefined;
 }
 
 type Verified = { tool: LtiToolRow; jti: string; expiresAt: Date };

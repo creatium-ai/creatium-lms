@@ -111,6 +111,7 @@ export async function seedEveryLtiTable(db: TestDb, organisationId: string): Pro
   await db.insert(schema.ltiAddons).values({
     ...ids,
     domain: 'tool.example.test',
+    hosts: ['tool.example.test'],
     maker: 'A maker of tools',
     asked: { fields: [], roster: 'off', events: [] },
   });

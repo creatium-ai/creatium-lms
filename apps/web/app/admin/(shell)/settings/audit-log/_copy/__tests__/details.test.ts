@@ -85,6 +85,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   ],
   'lti_tool.removed': ['lti_tool', {}],
   'lti_tool.roster_read': ['lti_tool', { courseId: ID }],
+  'addon.paused': ['lti_tool', {}],
+  'addon.resumed': ['lti_tool', {}],
   'addon.installed': [
     'lti_tool',
     { addonDomain: 'quiz.example.test', toldFields: ['name', 'email'], readsPeople: 'names' },

@@ -26,6 +26,7 @@ interface Sending {
   db: Database;
   box: SecretBox;
   post: Post;
+  addonHosts?: readonly string[];
 }
 
 async function tried({ box, post }: Sending, taken: TakenDelivery): Promise<Posted> {
@@ -47,7 +48,7 @@ export async function deliver(sending: Sending, taken: TakenDelivery) {
 /** The messages of one address, until there are none, one did not arrive, or the time is over. */
 async function tellOne(sending: Sending, webhookId: string, mayGoOn: () => boolean) {
   while (mayGoOn()) {
-    const batch = await takeWebhookDeliveries(sending.db, webhookId, BATCH);
+    const batch = await takeWebhookDeliveries(sending.db, webhookId, BATCH, sending.addonHosts);
     const sent = await Promise.all(batch.map((taken) => deliver(sending, taken)));
     // An address that is down is left alone until the next round.
     if (batch.length < BATCH || sent.some(({ arrived }) => !arrived)) {
@@ -58,7 +59,7 @@ async function tellOne(sending: Sending, webhookId: string, mayGoOn: () => boole
 
 /** One round over every address with something to send. Safe on several servers at once. */
 export async function sendWebhooks(sending: Sending, mayGoOn: () => boolean): Promise<void> {
-  const ids = await webhooksToSend(sending.db);
+  const ids = await webhooksToSend(sending.db, sending.addonHosts);
   const lane = async () => {
     for (let id = ids.pop(); id !== undefined && mayGoOn(); id = ids.pop()) {
       await tellOne(sending, id, mayGoOn);
@@ -73,7 +74,7 @@ export async function sendWebhooks(sending: Sending, mayGoOn: () => boolean): Pr
  */
 export function startWebhooks(
   db: Database,
-  { box, post = webhookPost() }: Webhooks,
+  { box, addonHosts, post = webhookPost() }: Webhooks,
   log: Log,
   everyMs = EVERY_MS,
 ) {
@@ -81,7 +82,7 @@ export function startWebhooks(
   const work = async () => {
     const until = Date.now() + ROUND_MS;
     if (box) {
-      await sendWebhooks({ db, box, post }, () => !stopped && Date.now() < until);
+      await sendWebhooks({ db, box, post, addonHosts }, () => !stopped && Date.now() < until);
     }
     const late = await endLateWebhookDeliveries(db);
     if (late > 0) {

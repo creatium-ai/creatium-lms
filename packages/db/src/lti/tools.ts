@@ -10,10 +10,11 @@ import * as schema from '../schema.js';
 import { requireSeen } from '../seen-name.js';
 import { type Database } from '../sign-in.js';
 import { removeWebhooksOfTool } from '../webhooks/of-tool.js';
+import { dropTokens } from './drop-tokens.js';
 import { changedMeanwhile, type LtiToolChangedMeanwhile, type LtiToolSeen } from './tool-seen.js';
 import { ltiToolUse, type LtiToolUse } from './tool-use.js';
 
-const { ltiAccessTokens, ltiTools } = schema;
+const { ltiTools } = schema;
 
 export type LtiToolRow = typeof ltiTools.$inferSelect;
 export type LtiToolValues = Pick<
@@ -108,11 +109,6 @@ function changedFields(before: LtiToolRow, changes: Partial<LtiToolValues>): Lti
   );
 }
 
-// Tokens were issued on the old key's word; a new key means the tool proves itself again.
-async function dropTokens(tx: Transaction, toolId: string): Promise<void> {
-  await tx.delete(ltiAccessTokens).where(eq(ltiAccessTokens.toolId, toolId));
-}
-
 export type LtiToolChange =
   | { status: 'changed'; tool: LtiToolRow }
   | { status: 'not_allowed' }
@@ -169,6 +165,7 @@ async function writeTool(
   }
   const [tool] = await tx.update(ltiTools).set(changes).where(eq(ltiTools.id, id)).returning();
   if (changed.some((field) => KEY_FIELDS.includes(field))) {
+    // They were given on the old key's word.
     await dropTokens(tx, id);
   }
   await recordAudit(tx, actor, { action: 'lti_tool.changed', targetId: id, details: { changed } });

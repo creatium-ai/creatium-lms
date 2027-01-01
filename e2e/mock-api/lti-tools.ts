@@ -148,7 +148,7 @@ async function answerAdmin(
 ): Promise<Answer> {
   const [, id, test] = TOOL_PATH.exec(url.pathname) ?? [];
   const method = req.method ?? 'GET';
-  const hasBody = method === 'PATCH' || (method === 'POST' && !test);
+  const hasBody = method === 'PATCH' || method === 'PUT' || (method === 'POST' && !test);
   const body = hasBody ? await readJson(req) : {};
   const tools = toolsOf(token);
   if (isAddonsPath(url.pathname)) {

@@ -5,7 +5,7 @@ import {
   type LtiPlatformKey,
 } from '@open-lms/contracts';
 import {
-  type AddonRow,
+  type ShownAddon,
   type LtiToolRow,
   type LtiToolValues,
   type PlatformKeyRow,
@@ -74,7 +74,13 @@ export async function toToolValues(
   return { ...rest, ...(key ? await keyColumns(key) : {}) };
 }
 
-export function toLtiTool(row: LtiToolRow, settings: LtiSettings, addon?: AddonRow): LtiTool {
+const toAddon = ({ maker, domain, stopped }: ShownAddon) => ({
+  maker,
+  domain,
+  ...(stopped && { stopped }),
+});
+
+export function toLtiTool(row: LtiToolRow, settings: LtiSettings, addon?: ShownAddon): LtiTool {
   const { publicUrl } = settings;
   return {
     id: row.id,
@@ -89,7 +95,7 @@ export function toLtiTool(row: LtiToolRow, settings: LtiSettings, addon?: AddonR
     custom: row.custom,
     allowedFields: row.allowedFields,
     roster: row.roster,
-    ...(addon && { addon: { maker: addon.maker, domain: addon.domain } }),
+    ...(addon && { addon: toAddon(addon) }),
     platform: {
       issuer: publicUrl,
       clientId: row.clientId,

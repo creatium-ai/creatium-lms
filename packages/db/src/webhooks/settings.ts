@@ -19,7 +19,9 @@ export type WebhookRefusal =
   | 'no_directory'
   | 'too_many'
   | 'already_there'
-  | 'changed_meanwhile';
+  | 'changed_meanwhile'
+  /** It is of an add-on that is stopped. */
+  | 'stopped';
 
 export interface NewWebhook {
   id: string;
