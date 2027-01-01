@@ -83,7 +83,7 @@ function stepIn(plans: Plans, skillId: string, step: SkillPlanStep, by: Side): S
   return next;
 }
 
-// What a learner finds: their reviewer suggested a level for one skill.
+// What a learner with measured skills finds: their reviewer suggested a level for one of them.
 const mine = new WeakMap<Session, Plans>();
 function plansOf(session: Session): Plans {
   const known = mine.get(session);
@@ -92,12 +92,14 @@ function plansOf(session: Session): Plans {
   }
   const plans: Plans = new Map();
   const note = 'Ready for larger deals';
-  stepIn(
-    plans,
-    SKILL_IDS.negotiation,
-    { step: 'target', revision: 0, targetLevel: 4, note },
-    'reviewer',
-  );
+  if (session.profile.skills.length > 0) {
+    stepIn(
+      plans,
+      SKILL_IDS.negotiation,
+      { step: 'target', revision: 0, targetLevel: 4, note },
+      'reviewer',
+    );
+  }
   mine.set(session, plans);
   return plans;
 }
