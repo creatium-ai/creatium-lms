@@ -1,0 +1,166 @@
+/* Rows of text between thin lines, in the colors of the look around them. */
+.page {
+  color: var(--ink);
+}
+
+.page h2 {
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 500;
+  color: var(--teal, var(--ink));
+}
+
+.rows > li {
+  border-top: 1px solid var(--line);
+}
+
+.rows[class] {
+  gap: 0;
+}
+
+.row {
+  display: grid;
+  gap: 4px;
+  min-height: 44px;
+  padding: 12px 4px;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.row strong {
+  font-weight: 500;
+  color: var(--teal, var(--ink));
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-soft);
+}
+
+.facts strong {
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.soft {
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--ink-soft);
+}
+
+.soft:empty,
+.menu > p:empty {
+  display: none;
+}
+
+.link {
+  display: inline-grid;
+  align-items: center;
+  justify-self: start;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--teal, var(--ink));
+}
+
+.paging,
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.buttons {
+  justify-content: end;
+}
+
+.written {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding-block: 12px;
+}
+
+.written header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.menu {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.text {
+  font-size: 16px;
+  line-height: 24px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.text a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.write {
+  display: grid;
+  gap: 12px;
+}
+
+.reports {
+  display: grid;
+  gap: 8px;
+}
+
+.report {
+  display: grid;
+  gap: 8px;
+  padding-block: 8px 12px;
+}
+
+/* A long text is cut here: the post itself shows all of it. */
+.report .text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+/* The three dots beside a text, light on Room's dark glass. */
+:global([data-learner-theme='studio']) .menu [aria-haspopup='menu'] {
+  color: var(--ink-soft);
+}
+
+:global([data-learner-theme='studio'])
+  .menu
+  [aria-haspopup='menu']:is(:hover, :focus-visible, [aria-expanded='true']) {
+  color: var(--ink);
+  background: var(--line);
+}
+
+/* The menu is outside the page's own part. Red does not read in Room's dark one. */
+:root:has([data-learner-theme='studio'] .page) [role='menuitem'][data-danger='true'] {
+  color: #fff;
+}
+
+/* What is under a field stands on Room's dark glass. */
+:global([data-learner-theme='studio']) .write [id$='-error'] {
+  color: var(--ink);
+}
+
+@media (hover: hover) {
+  .link:hover,
+  .row:hover strong {
+    text-decoration: underline;
+  }
+}

@@ -1,3 +1,4 @@
+import { COMMUNITY_TABLES } from './community-tables.js';
 import { KEPT_BACK_TABLES } from './kept-back-tables.js';
 import { LEARNING_TABLES } from './learning-tables.js';
 import { NOTIFICATION_TABLES } from './notification-tables.js';
@@ -13,6 +14,7 @@ import { PERSON_FILES, type GivenTable } from './types.js';
 export const GIVEN_TABLES: readonly GivenTable[] = [
   ...PERSON_TABLES,
   ...NOTIFICATION_TABLES,
+  ...COMMUNITY_TABLES,
   ...LEARNING_TABLES,
   ...SAVED_TABLES,
 ].sort(

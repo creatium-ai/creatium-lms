@@ -3,7 +3,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { z } from 'zod';
 import { useFreshAfterLeaving } from '../../../_ui/useFreshAfterLeaving';
-import { coursePath } from '../../_ui/routes';
+import { coursePath, postPath } from '../../_ui/routes';
 import { useUnread } from './Bell';
 import { markRead, readMore } from './client';
 
@@ -48,6 +48,14 @@ function useRequest(first: InboxPage) {
     }
   }
   return { page, setPage, firstAdded, setFirstAdded, pending, status, run };
+}
+
+/** What a notice is about, when it can still be opened. */
+export function placeOf({ courseId, communityPostId }: LearnerNotification): string | null {
+  if (communityPostId) {
+    return postPath(communityPostId);
+  }
+  return courseId ? coursePath(courseId) : null;
 }
 
 const asRead = (items: LearnerNotification[], one?: LearnerNotification) =>
@@ -114,8 +122,9 @@ export function useInbox(first: InboxPage) {
         unread.opened(!item);
         onRead?.();
       }
-      if (item?.courseId) {
-        router.push(coursePath(item.courseId));
+      const to = item && placeOf(item);
+      if (to) {
+        router.push(to);
       }
       return item ? 'Marked as read.' : 'All notifications marked as read.';
     }, 'Could not mark as read. Try again.');

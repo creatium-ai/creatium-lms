@@ -103,6 +103,7 @@ The long versions, with every setting and command.
 - [Assign courses from a spreadsheet](assign-from-a-spreadsheet.md)
 - [Update courses from another system](courses-from-another-system.md)
 - [Write a book with chapters](books.md)
+- [Community](community.md)
 - [A course as a file](course-file.md)
 - [Analytics](analytics.md) and the [audit log](audit-log.md)
 - [Looks for the learner's pages](learner-themes.md)

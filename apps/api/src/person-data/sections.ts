@@ -131,6 +131,18 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['accepted_at', 'Accepted'],
     ],
   },
+  community: {
+    title: 'Posts and replies in Community',
+    columns: [
+      ['kind', 'What'],
+      ['course', 'Course'],
+      ['title', 'Title'],
+      ['body', 'Text'],
+      ['created_at', 'Written'],
+      ['edited_at', 'Edited'],
+    ],
+  },
+  community_reports: { title: 'Reported in Community', columns: [['created_at', 'Reported']] },
   notification_groups: { title: 'Notification groups', columns: [['group', 'Group'], SINCE] },
   notification_people: { title: 'Chosen for notifications', columns: [['created_at', 'Chosen']] },
   notices_off: {

@@ -7,6 +7,7 @@ import * as schema from '../schema.js';
 import { createScimToken } from '../scim-tokens.js';
 import { seedCompanyPolicy } from './company-policy-seeds.js';
 import { launchCmi5, seedCmi5Package } from './cmi5-seeds.js';
+import { seedCommunity } from './community-seeds.js';
 import { LINK_CONTENT, seedEnrolment } from './course-seeds.js';
 import { FILE_ITEM, seedLessonFile } from './file-seeds.js';
 import { seedEveryLtiTable } from './lti-seeds.js';
@@ -231,6 +232,10 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   const told = await seedEnrolment(db, org);
   await seedCmi5Package(db, org, told.courseId);
   await launchCmi5(db, told);
+  await seedCommunity(db, org, lead, told.userId);
+  await db
+    .insert(schema.communityCourses)
+    .values({ organisationId: org, courseId: told.courseId, enabled: false, version: 1 });
   await db
     .insert(schema.packageLeftovers)
     .values({ organisationId: org, storagePrefix: `scorm/${org}/deleted/` });

@@ -7,6 +7,7 @@ import * as schema from '../schema.js';
 import { mappingSource } from '../sign-in-groups.js';
 import { seedCompanyPolicy } from './company-policy-seeds.js';
 import { launchCmi5, seedCmi5Package, textDocument } from './cmi5-seeds.js';
+import { seedCommunityPost } from './community-seeds.js';
 import { seedCourse } from './course-seeds.js';
 import { joinUnit, seedRule } from './enrolment-rules.js';
 import { seedAssignment, seedPath } from './learning-paths.js';
@@ -123,6 +124,20 @@ async function askForCourse(db: TestDb, { organisationId, person }: Around) {
   await db
     .insert(schema.courseRequests)
     .values({ organisationId, userId: person.id, courseId, waitingSince: new Date() });
+}
+
+/** What they wrote for everybody, with an address of somebody else in it, and what they deleted. */
+async function writeInCommunity(db: TestDb, { organisationId, person, mentor }: Around) {
+  const authorId = person.id;
+  await seedCommunityPost(db, organisationId, {
+    authorId,
+    title: 'Is the oven free?',
+    body: `I also asked ${mentor.email}`,
+  });
+  const gone = { title: null, body: null, deletedAt: new Date() };
+  await seedCommunityPost(db, organisationId, { authorId, ...gone });
+  const postId = await seedCommunityPost(db, organisationId, { authorId: mentor.id });
+  await db.insert(schema.communityReports).values({ organisationId, postId, reporterId: authorId });
 }
 
 async function giveCourses(db: TestDb, { organisationId, person }: Around, groupId: string) {
@@ -343,6 +358,7 @@ export async function seedPersonData(
   const around = { organisationId, person, admin, mentor };
   const { unit, group } = await placeInCompany(db, around);
   const attempted = await giveCourses(db, around, group);
+  await writeInCommunity(db, around);
   await askForCourse(db, around);
   await joinCourseGroup(db, around, attempted.courseId);
   await seedInbox(db, organisationId, person.id, attempted.courseId);

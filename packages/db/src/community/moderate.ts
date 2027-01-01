@@ -1,0 +1,152 @@
+import { and, eq, sql } from 'drizzle-orm';
+import { type AuditEvent, recordAudit, type Transaction } from '../audit.js';
+import { holdOpenCompany } from '../company-access.js';
+import { openScene, stillAllowed } from '../people/change.js';
+import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
+import { communityPosts, communityReports } from '../schema.js';
+import { type Database } from '../sign-in.js';
+import { emptyHeld } from './own.js';
+import { getCommunitySettings } from './settings.js';
+import { type HeldPost, holdPost } from './space.js';
+
+/** How many posts stay at the top of one list. */
+export const PINNED = 3;
+
+/** `full`: as many posts as can be are pinned already. */
+export type ModerationResult = 'done' | 'not_found' | 'not_allowed' | 'full';
+type Did = Extract<AuditEvent['action'], `community.${string}`>;
+/** What was done, for the record. `done`: it stood so already, which is recorded nowhere. */
+type Step = (
+  tx: Transaction,
+  held: HeldPost,
+) => Promise<Did | Exclude<ModerationResult, 'not_allowed'>>;
+
+const RESULTS = ['done', 'not_found', 'full'] as const;
+const isResult = (outcome: string): outcome is (typeof RESULTS)[number] =>
+  (RESULTS as readonly string[]).includes(outcome);
+
+/**
+ * One change by somebody who runs the space. Whether they still may is asked again here, with the
+ * company held. The settings are held too: two people who pin at once come one after the other.
+ */
+const moderate = (
+  db: Database,
+  actor: PeopleActor,
+  policy: PeoplePolicy,
+  { id, step }: { id: string; step: Step },
+): Promise<ModerationResult> =>
+  db.transaction(async (tx): Promise<ModerationResult> => {
+    const scene = await openScene(tx, actor, policy);
+    await holdOpenCompany(tx, actor.organisationId, 'share');
+    if (!scene || !(await stillAllowed(scene))) {
+      return 'not_allowed';
+    }
+    await getCommunitySettings(tx, actor.organisationId, 'no key update');
+    const held = await holdPost(tx, actor, id);
+    const outcome = held ? await step(tx, held) : 'not_found';
+    if (isResult(outcome)) {
+      return outcome;
+    }
+    await recordAudit(tx, actor, { action: outcome, targetId: actor.organisationId, details: {} });
+    return 'done';
+  });
+
+/** Takes away a post with all its replies, or one reply. */
+export const removeCommunityPost = (
+  db: Database,
+  actor: PeopleActor,
+  policy: PeoplePolicy,
+  id: string,
+) =>
+  moderate(db, actor, policy, {
+    id,
+    step: async (tx, held) => {
+      await emptyHeld(tx, actor.organisationId, held);
+      return 'community.post_removed';
+    },
+  });
+
+const ofPost = (actor: PeopleActor, id: string) =>
+  and(eq(communityPosts.organisationId, actor.organisationId), eq(communityPosts.id, id));
+
+/** Nobody can reply to a closed post. What is there stays readable. */
+export const closeCommunityPost = (
+  db: Database,
+  actor: PeopleActor,
+  policy: PeoplePolicy,
+  { id, closed }: { id: string; closed: boolean },
+) =>
+  moderate(db, actor, policy, {
+    id,
+    step: async (tx, held) => {
+      if (held.postId !== held.id) {
+        return 'not_found';
+      }
+      if (held.closed === closed) {
+        return 'done';
+      }
+      const closedAt = closed ? sql`now()` : null;
+      await tx.update(communityPosts).set({ closedAt }).where(ofPost(actor, held.id));
+      return closed ? 'community.post_closed' : 'community.post_opened';
+    },
+  });
+
+const countPinned = (tx: Transaction, organisationId: string) =>
+  tx.$count(
+    communityPosts,
+    and(
+      eq(communityPosts.organisationId, organisationId),
+      sql`${communityPosts.courseId} is null and ${communityPosts.pinnedAt} is not null`,
+    ),
+  );
+
+/** Keeps a post at the top of the list, for as long as somebody lets it. */
+export const pinCommunityPost = (
+  db: Database,
+  actor: PeopleActor,
+  policy: PeoplePolicy,
+  { id, pinned }: { id: string; pinned: boolean },
+) =>
+  moderate(db, actor, policy, {
+    id,
+    step: async (tx, held) => {
+      if (held.postId !== held.id) {
+        return 'not_found';
+      }
+      if (held.pinned === pinned) {
+        return 'done';
+      }
+      if (pinned && (await countPinned(tx, actor.organisationId)) >= PINNED) {
+        return 'full';
+      }
+      const pinnedAt = pinned ? sql`now()` : null;
+      await tx.update(communityPosts).set({ pinnedAt }).where(ofPost(actor, held.id));
+      return pinned ? 'community.post_pinned' : 'community.post_unpinned';
+    },
+  });
+
+/** Leaves the post as it is and takes it off the list of reports. Not for one's own post. */
+export const closeCommunityReports = (
+  db: Database,
+  actor: PeopleActor,
+  policy: PeoplePolicy,
+  id: string,
+) =>
+  moderate(db, actor, policy, {
+    id,
+    step: async (tx, held) => {
+      if (held.authorId === actor.id) {
+        return 'not_found';
+      }
+      const gone = await tx
+        .delete(communityReports)
+        .where(
+          and(
+            eq(communityReports.organisationId, actor.organisationId),
+            eq(communityReports.postId, held.id),
+          ),
+        )
+        .returning({ id: communityReports.id });
+      return gone.length > 0 ? 'community.reports_closed' : 'not_found';
+    },
+  });

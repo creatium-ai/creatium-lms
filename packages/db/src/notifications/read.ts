@@ -1,4 +1,5 @@
 import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { mayRead } from '../community/space.js';
 import { holdOpenCompany } from '../company-access.js';
 import { stillOpen } from '../courses/access.js';
 import { notDeletedIn } from '../courses/not-deleted.js';
@@ -25,6 +26,7 @@ interface LearnerRow {
   when: string;
   opened: boolean;
   courseId: string | null;
+  communityPostId: string | null;
 }
 interface Page {
   after?: { at: string; id: string };
@@ -82,14 +84,20 @@ export async function myNotifications(db: Database, person: Person, page: Page) 
         where c.organisation_id=r.organisation_id and c.id=n.course_id
           and c.published and ${notDeletedIn('c')} and e.user_id=r.user_id
           and e.removed_at is null and ${stillOpen()}
-      ) as "courseId"
+      ) as "courseId", (
+        select p.id from community_posts p where p.id=n.community_post_id and ${mayRead(person)}
+      ) as "communityPostId"
     from notification_receipts r join notifications n
       on n.id=r.notification_id and n.organisation_id=r.organisation_id
     where r.organisation_id=${person.organisationId} and r.user_id=${person.id}
       ${holds(page)} ${before(learnerOrder, page)}
     order by r.sent_at desc,r.notification_id desc limit ${page.limit}`,
   );
-  return rows.map(({ courseId, ...row }) => ({ ...row, ...(courseId && { courseId }) }));
+  return rows.map(({ courseId, communityPostId, ...row }) => ({
+    ...row,
+    ...(courseId && { courseId }),
+    ...(communityPostId && { communityPostId }),
+  }));
 }
 
 const mine = (person: Person) =>

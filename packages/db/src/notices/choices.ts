@@ -56,6 +56,13 @@ const GIVEN: Readonly<Record<Notice, readonly Given[]>> = {
         where d.organisation_id = ${organisationId} and d.user_id = ${id})`,
     },
   ],
+  community: [
+    {
+      channel: 'inbox',
+      when: ({ organisationId }) => sql`exists (select 1 from community_settings s
+        where s.organisation_id = ${organisationId} and s.enabled)`,
+    },
+  ],
 };
 
 const rowOf = (person: Person, notice: Notice, { channel, when }: Given): SQL => {

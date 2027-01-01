@@ -1,5 +1,5 @@
-import { INBOX_PATH, LEARNER_HOME, NOTES_PATH } from '../_ui/routes';
-import type { Section } from './types';
+import { COMMUNITY_PATH, INBOX_PATH, LEARNER_HOME, NOTES_PATH } from '../_ui/routes';
+import type { LearnerPerson, Section } from './types';
 
 /** The learner menu. Every theme draws these same items, in its own way. */
 export interface MenuItem {
@@ -13,7 +13,15 @@ export const NAVIGATION: readonly MenuItem[] = [
   { section: 'home', label: 'Home', href: LEARNER_HOME },
   { section: 'courses', label: 'Courses', href: '/courses' },
   { section: 'progress', label: 'Progress', href: '/analytics' },
+  { section: 'community', label: 'Community', href: COMMUNITY_PATH },
 ];
+
+/** The menu of one person: Community is there only while the company has it on. */
+export const menuFor = (
+  person: LearnerPerson,
+  menu: readonly MenuItem[] = NAVIGATION,
+): readonly MenuItem[] =>
+  menu.filter(({ section }) => section !== 'community' || person.hasCommunity === true);
 
 const SUBPAGE = 'true';
 export interface OpenSection {

@@ -109,6 +109,8 @@ export const LISTS: readonly List[] = [
   { route: '/me/courses', who: 'learner', key: 'enrolmentId' },
   { route: '/me/courses/:courseId/announcements', who: 'learner', of: course },
   { route: '/me/learning-paths', who: 'learner' },
+  { route: '/me/community', who: 'learner', filters: ['search=asha'] },
+  { route: '/me/community/:id', who: 'learner', of: ({ post }) => post },
   { route: '/me/notifications', who: 'learner', filters: ['search=asha'] },
   {
     route: '/me/lesson-search',

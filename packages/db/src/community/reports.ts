@@ -1,0 +1,78 @@
+import { and, eq, sql } from 'drizzle-orm';
+import { type Transaction } from '../audit.js';
+import { rowsOf, timeText } from '../courses/raw.js';
+import { communityReports } from '../schema.js';
+import { type Database } from '../sign-in.js';
+import { authorOf, type CommunityAuthor, type CommunityMe, withAuthor } from './names.js';
+import { COMMUNITY_LIMITS, holdPost, holdWriter, mayRead } from './space.js';
+
+const SHOWN = 50;
+
+async function overLimit(tx: Transaction, me: CommunityMe): Promise<boolean> {
+  const count = await tx.$count(
+    communityReports,
+    and(
+      eq(communityReports.organisationId, me.organisationId),
+      eq(communityReports.reporterId, me.id),
+      sql`${communityReports.createdAt} > now() - interval '1 day'`,
+    ),
+  );
+  return count >= COMMUNITY_LIMITS.reportsInDay;
+}
+
+/** Tells the admins about a post or a reply of somebody else. Telling twice is told once. */
+export function reportCommunityPost(
+  db: Database,
+  me: CommunityMe,
+  id: string,
+): Promise<'reported' | 'not_found' | 'limit'> {
+  return db.transaction(async (tx) => {
+    const held = (await holdWriter(tx, me)) ? await holdPost(tx, me, id) : undefined;
+    if (!held || held.authorId === me.id) {
+      return 'not_found';
+    }
+    const row = { organisationId: me.organisationId, postId: held.id, reporterId: me.id };
+    const told = and(eq(communityReports.postId, held.id), eq(communityReports.reporterId, me.id));
+    if ((await tx.$count(communityReports, told)) > 0) {
+      return 'reported';
+    }
+    if (await overLimit(tx, me)) {
+      return 'limit';
+    }
+    await tx.insert(communityReports).values(row);
+    return 'reported';
+  });
+}
+
+export interface CommunityReportRow {
+  id: string;
+  postId: string;
+  title: string;
+  text: string;
+  isReply: boolean;
+  author: CommunityAuthor;
+  people: number;
+  at: string;
+}
+
+/**
+ * What was reported and still waits, with the oldest first. Nobody finds a report about something
+ * they wrote themselves: it is for the other admins.
+ */
+export const listCommunityReports = (
+  db: Database,
+  me: CommunityMe,
+): Promise<CommunityReportRow[]> =>
+  rowsOf<CommunityReportRow>(
+    db,
+    sql`select p.id::text as id, post.id::text as "postId", post.title, p.body as text,
+        p.parent_id is not null as "isReply", ${authorOf} as author, told.people,
+        ${timeText(sql`told.at`)} as at
+      from community_posts p ${withAuthor}
+      join community_posts post on post.id = coalesce(p.parent_id, p.id)
+        and post.organisation_id = p.organisation_id
+      join (select post_id, count(*)::int as people, min(created_at) as at from community_reports
+        where organisation_id = ${me.organisationId} group by post_id) told on told.post_id = p.id
+      where ${mayRead(me)} and p.author_id is distinct from ${me.id}
+      order by told.at, p.id limit ${SHOWN}`,
+  );

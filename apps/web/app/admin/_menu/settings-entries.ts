@@ -92,6 +92,16 @@ export const SETTINGS_ENTRIES: readonly AdminMenuEntry[] = [
     summary: 'Send a message to learners now or later.',
   },
   {
+    key: 'community',
+    label: 'Community',
+    path: '/admin/settings/community',
+    icon: 'talk',
+    permission: PLATFORM,
+    section: 'settings',
+    tab: 'company',
+    summary: 'Let people ask questions and help each other.',
+  },
+  {
     key: 'audit',
     label: 'Audit log',
     path: '/admin/settings/audit-log',

@@ -7,19 +7,21 @@ export const NoticeKey = z.enum([
   'team_late',
   'team_finished',
   'message',
+  'community',
 ]);
 export type NoticeKey = z.infer<typeof NoticeKey>;
 
-export const NoticeChannel = z.enum(['email', 'phone']);
+export const NoticeChannel = z.enum(['email', 'phone', 'inbox']);
 export type NoticeChannel = z.infer<typeof NoticeChannel>;
 
-/** The way each one goes out. Everything stays on the person's own pages as well. */
+/** The way each one goes out. `inbox` is the list of notifications on the person's own pages. */
 export const NOTICE_CHANNELS: Readonly<Record<NoticeKey, readonly NoticeChannel[]>> = {
   course_assigned: ['email'],
   course_due: ['email'],
   team_late: ['email'],
   team_finished: ['email'],
   message: ['phone'],
+  community: ['inbox'],
 };
 
 /** One press of one switch. The others stay as they are. */

@@ -5,7 +5,7 @@ import { ChevronLeftIcon } from '@open-lms/maker-ui';
 import { useEffect, useRef, useState } from 'react';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
 import { LEARNER_HOME } from '../../_ui/routes';
-import { useInbox, type InboxPage } from './useInbox';
+import { placeOf, useInbox, type InboxPage } from './useInbox';
 import styles from './inbox.module.css';
 
 const minute = 60000;
@@ -43,7 +43,7 @@ interface RowProps {
   now: Date | null;
 }
 function Row({ item, actions, now }: RowProps) {
-  const inactive = item.opened && !item.courseId;
+  const inactive = item.opened && placeOf(item) === null;
   const words = (
     <>
       <span className={styles.title}>
@@ -58,6 +58,7 @@ function Row({ item, actions, now }: RowProps) {
       <span className={styles.message}>{item.message}</span>
       <time dateTime={item.when}>{now ? whenText(item.when, now) : item.when.slice(0, 10)}</time>
       {item.courseId && <span className={styles.open}>Open course</span>}
+      {item.communityPostId && <span className={styles.open}>Open post</span>}
     </>
   );
   return (

@@ -105,6 +105,8 @@ export const LearnerNotification = z.object({
   when: z.string(),
   opened: z.boolean(),
   courseId: id.optional(),
+  /** A post of Community with a new reply, while the person may read it. */
+  communityPostId: id.optional(),
 });
 export type LearnerNotification = z.infer<typeof LearnerNotification>;
 

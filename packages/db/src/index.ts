@@ -26,6 +26,7 @@ export * from './desktop-app.js';
 export * from './brand.js';
 export * from './brand-fonts/index.js';
 export * from './calendar-links.js';
+export * from './community/index.js';
 export * from './notices/index.js';
 export * from './connectors/index.js';
 export * from './consents.js';

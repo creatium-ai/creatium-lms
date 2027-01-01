@@ -12,6 +12,7 @@ import { answerBrand, isBrandPath, pendingReads } from './brand.ts';
 import { answerSignUp, isSignUpPath } from './company-sign-up.ts';
 import { answerCatalog, catalogMenu, isCatalogPath } from './catalog.ts';
 import { answerCaptions, isCaptionsPath } from './captions.ts';
+import { answerCommunity, communityMenu, isCommunityPath } from './community.ts';
 import { answerCompany, isCompanyPath } from './company.ts';
 import { allowed, SIGN_IN_PATH } from './connections.ts';
 import { answerConnectorApps, isConnectorAppsPath } from './connector-apps.ts';
@@ -97,7 +98,7 @@ function answerMe(req: IncomingMessage, res: ServerResponse): void {
     const persona = PEOPLE[key as keyof typeof PEOPLE];
     const displayName = sessionFor(token)?.displayName ?? persona.displayName;
     const person = personIn(token, { ...meNow(token, persona), displayName });
-    send(res, 200, { ...person, ...catalogMenu(token) });
+    send(res, 200, { ...person, ...catalogMenu(token), ...communityMenu(token) });
   } else if (Object.hasOwn(FAILURES, key)) {
     fail(res, FAILURES[key as keyof typeof FAILURES]);
   } else {
@@ -137,6 +138,7 @@ const AREAS: readonly Area[] = [
   { holds: isPeoplePath, answer: answerPeople },
   { holds: isAiCoachPath, answer: answerAiCoach },
   { holds: isBrandPath, answer: answerBrand },
+  { holds: isCommunityPath, answer: answerCommunity },
   { holds: isCompanyPath, answer: answerCompany },
   { holds: isUploadsPath, answer: answerUploads },
   { holds: isPackagesPath, answer: answerPackages },

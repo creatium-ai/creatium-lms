@@ -112,6 +112,13 @@ it('shows the message and marks one read before opening its course', async () =>
   expect(screen.queryByText(all)).toBeNull();
 });
 
+it('opens the post of a notice about a reply, also when it was read before', async () => {
+  show([{ ...item, opened: true, communityPostId: 'def' }]);
+  press(/Open post/);
+  await waitFor(() => expect(navigation.push).toHaveBeenCalledWith('/community/def'));
+  expect(fetcher).not.toHaveBeenCalled();
+});
+
 it('ignores a course link if the inbox closed during the read', async () => {
   const reply = Promise.withResolvers<Response>();
   fetcher.mockReturnValue(reply.promise);

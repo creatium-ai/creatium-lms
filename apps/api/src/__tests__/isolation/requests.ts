@@ -78,6 +78,12 @@ const POLICY = {
   publish: true,
 };
 const inbox = '/me/notifications';
+const COMMUNITY = '/me/community';
+const ownPost = (a: Things) => `${COMMUNITY}/${a.ownCommunityPost}`;
+const onePost = (a: Things) => `${COMMUNITY}/${a.communityPost}`;
+const runPost = (a: Things) => `/community/posts/${a.communityPost}`;
+const NEW_POST = crypto.randomUUID();
+const NEW_REPLY = crypto.randomUUID();
 const announcements = (course: string) => `/courses/${course}/announcements`;
 const APP = '/admin/connector-apps/google_drive';
 
@@ -1087,6 +1093,35 @@ const requests: Record<string, With | With[]> = {
     () => '/admin/course-emails',
     () => ({ enabled: false }),
   ),
+  'GET /admin/community': at(() => '/admin/community'),
+  'PUT /admin/community': at(
+    () => '/admin/community',
+    () => ({ enabled: false, version: 1 }),
+  ),
+  'GET /community/reports': at(() => '/community/reports'),
+  'DELETE /community/reports/:id': at((a) => `/community/reports/${a.communityPost}`),
+  'DELETE /community/posts/:id': at(runPost),
+  'PUT /community/posts/:id/closed': at(
+    (a) => `${runPost(a)}/closed`,
+    () => ({ closed: true }),
+  ),
+  'PUT /community/posts/:id/pinned': at(
+    (a) => `${runPost(a)}/pinned`,
+    () => ({ pinned: true }),
+  ),
+  'GET /me/community': [at(() => COMMUNITY), at(() => `${COMMUNITY}?search=flour`)],
+  'POST /me/community': at(
+    () => COMMUNITY,
+    () => ({ id: NEW_POST, title: 'Hello', text: 'Hello' }),
+  ),
+  'GET /me/community/:id': at(onePost),
+  'PUT /me/community/:id': at(ownPost, () => ({ text: 'Hello again', version: 1 })),
+  'DELETE /me/community/:id': at(ownPost),
+  'POST /me/community/:id/replies': at(
+    (a) => `${onePost(a)}/replies`,
+    () => ({ id: NEW_REPLY, text: 'Hello' }),
+  ),
+  'POST /me/community/:id/report': at((a) => `${onePost(a)}/report`),
   'GET /admin/notifications': at(() => notifications),
   'GET /admin/notifications/people': [
     at((a) => notifications + '/people?courseId=' + a.course),

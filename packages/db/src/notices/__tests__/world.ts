@@ -10,6 +10,7 @@ const CHANNEL = {
   team_late: 'email',
   team_finished: 'email',
   message: 'phone',
+  community: 'inbox',
 } as const satisfies Record<Notice, string>;
 
 /** Somebody turns one notice on or off for themselves. */
