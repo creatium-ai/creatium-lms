@@ -3,7 +3,7 @@ import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { type Database } from '../sign-in.js';
 import { type PersonAndCourse } from './assign-file.js';
 import { addedRecord } from './enrolment-records.js';
-import { rowsOf } from './raw.js';
+import { rowsOf, timeText } from './raw.js';
 
 /** People and courses as rows, for a `with asked as (...)`. */
 export const pairs = (asked: readonly PersonAndCourse[]): SQL => sql`
@@ -23,16 +23,19 @@ export const latestOf = (organisationId: string): SQL => sql`
   order by change.target_id, change.details ->> 'courseId',
     change.created_at desc, change.id desc`;
 
+type Given = PersonAndCourse & { dueAt: string | null };
+
 /** Those of `asked` who have the course now, and only because a list gave it. */
 export const givenByList = (
   db: Database | Transaction,
   organisationId: string,
   asked: readonly PersonAndCourse[],
-): Promise<PersonAndCourse[]> =>
-  rowsOf<PersonAndCourse>(
+): Promise<Given[]> =>
+  rowsOf<Given>(
     db,
     sql`with asked as (${pairs(asked)}), latest as (${latestOf(organisationId)})
-        select held.user_id::text as "userId", held.course_id::text as "courseId"
+        select held.user_id::text as "userId", held.course_id::text as "courseId",
+          ${timeText(sql`held.due_at`)} as "dueAt"
         from asked
         join enrolments held on held.user_id = asked.user_id and held.course_id = asked.course_id
           and held.organisation_id = ${organisationId}
@@ -52,7 +55,9 @@ export async function keepFromLists(
 ): Promise<void> {
   const given = asked.length === 0 ? [] : await givenByList(tx, actor.organisationId, asked);
   if (given.length > 0) {
-    const records = given.map((one) => addedRecord({ ...one, dueAt: null, endsAt: null }));
+    const records = given.map(({ dueAt, ...one }) =>
+      addedRecord({ ...one, dueAt: dueAt === null ? null : new Date(dueAt), endsAt: null }),
+    );
     await recordAudit(tx, actor, records);
   }
 }
