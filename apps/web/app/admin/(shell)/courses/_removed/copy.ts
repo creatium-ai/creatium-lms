@@ -12,7 +12,7 @@ export const REMOVED_COPY = {
   lead: `A lesson you remove is kept for ${REMOVED_ITEM_DAYS} days. Restored, it goes to the end of the last module.`,
   restore: 'Restore',
   restorePublished: 'Restore to published course',
-  published: 'Restored lessons are visible to learners right away.',
+  published: 'Learners see a restored lesson right away, unless it is hidden.',
   removed: 'Removed',
   keptUntil: 'Kept until',
   started: 'What people did in it comes back too.',
@@ -63,7 +63,7 @@ export function answerText(lesson: string, result: RestoreLessonResult): string 
     case 'in_the_way':
       return `“${lesson}” was not restored. ${IN_THE_WAY[result.why]}`;
     case 'restore_needs_confirmation':
-      return `“${lesson}” was not restored. This course was published. Choose Restore to published course to make the lesson visible to learners. ${listNow(result.list)}`;
+      return `“${lesson}” was not restored. This course was published. Choose Restore to published course to bring the lesson back there. ${listNow(result.list)}`;
     case 'removed_again':
       return `“${lesson}” was not restored. It was restored and removed again since you opened this list, so it may have changed. ${listNow(result.list)}`;
     case 'gone':
