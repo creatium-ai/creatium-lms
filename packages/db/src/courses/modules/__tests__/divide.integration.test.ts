@@ -76,6 +76,7 @@ describe('a course from before modules', () => {
               videoId: null,
               handInWays: null,
               instructions: null,
+              peerReview: null,
               started: false,
             },
           ],
