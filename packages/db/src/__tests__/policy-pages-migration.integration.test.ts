@@ -91,9 +91,9 @@ describe('upgrading a database that has policies', () => {
     const both = { body: WORDS, doc: PAGE };
     const one = 'one_content';
     for (const words of [both, {}]) {
-      expect(
-        await constraintOf(t.db.insert(companyPolicies).values({ ...policy, ...words })),
-      ).toBe(`company_policies_${one}`);
+      expect(await constraintOf(t.db.insert(companyPolicies).values({ ...policy, ...words }))).toBe(
+        `company_policies_${one}`,
+      );
       expect(
         await constraintOf(
           t.db.insert(companyPolicyVersions).values({ ...version, version: 3, ...words }),

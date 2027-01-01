@@ -291,7 +291,9 @@ function inOrder(value: unknown): unknown {
   }
   const parts = Object.entries(value).map(([name, part]) => [
     name,
-    name === 'marks' ? (part as object[]).map((mark) => JSON.stringify(mark)).sort() : inOrder(part),
+    name === 'marks'
+      ? (part as object[]).map((mark) => JSON.stringify(mark)).sort()
+      : inOrder(part),
   ]);
   return Object.fromEntries(parts);
 }
