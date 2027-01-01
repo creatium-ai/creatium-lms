@@ -344,6 +344,80 @@ describe('reading a video transcript', () => {
     expect(screen.queryByRole('navigation', { name: 'Transcript pages' })).toBeNull();
   });
 
+  async function renewCaptions(captions?: ('de' | 'en' | 'fr')[]) {
+    const data = playback({ url: '/media/videos/renewed', ...(captions && { captions }) });
+    vi.mocked(renewPlayback).mockResolvedValueOnce({ ok: true, data });
+    await act(async () => {
+      fireEvent.error(video());
+    });
+  }
+
+  it('falls back to a remaining language when renewal drops the selected track', async () => {
+    const { german, english } = await captioned();
+    const player = video();
+    await toggleTranscript();
+    german.load('Old line');
+    english.load('Remaining line');
+    screen.getByRole('button', { name: /Old line/ }).focus();
+    await renewCaptions(['en']);
+    german.load('Late line');
+    expect(video()).toBe(player);
+    expect([...player.querySelectorAll('track')]).toEqual([english.element]);
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByText(/Old line|Late line/)).toBeNull();
+    expect(screen.getByText('Remaining line')).toBeTruthy();
+    expect(document.activeElement).toBe(player);
+  });
+
+  it('keeps a surviving selection and cue focus when renewal drops another track', async () => {
+    const { english } = await captioned();
+    await toggleTranscript();
+    screen.getByRole('combobox', { name: 'Transcript language' }).focus();
+    await userEvent.keyboard('{Enter}{ArrowDown}{Enter}');
+    english.load('Still here');
+    const cue = screen.getByRole('button', { name: /Still here/ });
+    cue.focus();
+    await renewCaptions(['en']);
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(english.track.mode).toBe('hidden');
+    expect(document.activeElement).toBe(cue);
+  });
+
+  it('adds a new language on renewal without disturbing the current line or outside focus', async () => {
+    const { german } = await captioned();
+    await toggleTranscript();
+    german.load('First line');
+    const cue = screen.getByText('First line');
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    // jsdom does not create a TextTrack for the new French track.
+    Object.defineProperty(HTMLTrackElement.prototype, 'track', {
+      configurable: true,
+      value: { mode: 'disabled' },
+    });
+    try {
+      outside.focus();
+      await renewCaptions(['de', 'en', 'fr']);
+      expect(video().querySelector('track[srclang="fr"]')).toBeTruthy();
+      expect(screen.getByText('First line')).toBe(cue);
+      expect(document.activeElement).toBe(outside);
+    } finally {
+      outside.remove();
+      Reflect.deleteProperty(HTMLTrackElement.prototype, 'track');
+    }
+  });
+
+  it('returns focus to the player when renewal removes the last captions', async () => {
+    const { german } = await captioned();
+    await toggleTranscript();
+    german.load('Old line');
+    screen.getByRole('button', { name: /Old line/ }).focus();
+    await renewCaptions();
+    expect(video().querySelector('track')).toBeNull();
+    expect(screen.queryByText('Transcript')).toBeNull();
+    expect(document.activeElement).toBe(video());
+  });
+
   it('drops the transcript when another file without captions replaces the video', async () => {
     const { german } = await captioned();
     await toggleTranscript();
