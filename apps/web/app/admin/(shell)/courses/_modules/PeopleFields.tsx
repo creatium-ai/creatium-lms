@@ -2,7 +2,7 @@
 
 import { styled } from '@mui/material/styles';
 import { Button, PlusIcon, Select } from '@open-lms/maker-ui';
-import type { JSX } from 'react';
+import { useContext, type JSX } from 'react';
 import { Hint, Length, Legend } from '../_form/styles';
 import { MATCHES } from './conditions';
 import {
@@ -13,6 +13,7 @@ import {
   type PeopleRow,
   type PeopleValues,
 } from './people';
+import { PartsContext } from './parts';
 import { PeopleCondition } from './PeopleCondition';
 import { usePeopleChoices, type PeopleView } from './usePeopleChoices';
 
@@ -57,6 +58,7 @@ export function PeopleFields(props: PeopleFieldsProps): JSX.Element {
   const { values, isChecked, wrongId, onChange } = props;
   const { rows, match, locked } = values;
   const { view, retry } = usePeopleChoices(rows.length > 0);
+  const { restIsForSome = false } = useContext(PartsContext);
   if (locked) {
     return <Hint>{C.locked}</Hint>;
   }
@@ -77,6 +79,7 @@ export function PeopleFields(props: PeopleFieldsProps): JSX.Element {
         />
       ))}
       {rows.length > 0 ? <About view={view} onRetry={retry} /> : null}
+      {rows.length > 0 && restIsForSome ? <Hint role="status">{C.leftOut}</Hint> : null}
       <Start>
         <Button
           variant="tertiary"

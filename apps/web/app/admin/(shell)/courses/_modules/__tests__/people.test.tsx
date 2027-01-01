@@ -10,6 +10,7 @@ import { KeptOpening, openingValues, checkOpening, type DraftOpening } from '../
 import { openingAgain } from '../merge-marks';
 import { ModuleSettings } from '../ModuleSettings';
 import { OpeningLine } from '../OpeningLine';
+import { coursePartsOf, PartsContext } from '../parts';
 import { PEOPLE_COPY as C } from '../people';
 import { peopleChoicesAction } from '../people-action';
 
@@ -117,6 +118,25 @@ describe('the line in the list', () => {
   });
 });
 
+describe('a course in which everything else is for some people', () => {
+  const rest = (...lessons: object[]) => {
+    const items = lessons.map((lesson, at) => anItem(at + 1, `Part ${at}`, lesson));
+    const draft = draftOf(theModules({ modules: [{ id: moduleId(1), title: 'Basics', items }] }));
+    const key = draft[0]!.items[0]!.key;
+    return coursePartsOf(draft, { kind: 'change', key }).restIsForSome;
+  };
+
+  it('is one without another required lesson for everyone', () => {
+    const night = { opensFor: isFor('all', NIGHT).people };
+    const gone = { opensFor: isFor('all', { group: GROUP, name: null }).people };
+    expect(rest({})).toBe(true);
+    expect(rest({}, night, { optional: true }, { hidden: true })).toBe(true);
+    expect(rest({}, night, {})).toBe(false);
+    // For everyone again, as its group was removed.
+    expect(rest({}, gone)).toBe(false);
+  });
+});
+
 describe('the settings of a module', () => {
   const click = (name: string) => userEvent.click(screen.getByRole('button', { name }));
   const pick = async (name: string) => userEvent.click(await screen.findByRole('option', { name }));
@@ -137,6 +157,22 @@ describe('the settings of a module', () => {
     open();
     expect(peopleChoicesAction).not.toHaveBeenCalled();
     expect(screen.queryByText(C.others)).toBeNull();
+  });
+
+  it.each([true, false])('warn when nobody else has a lesson to do: %s', async (restIsForSome) => {
+    renderInTheme(
+      <PartsContext.Provider value={{ parts: new Map(), choices: [], restIsForSome }}>
+        <ModuleSettings
+          module={course()[0]!}
+          onSave={vi.fn()}
+          onClose={vi.fn()}
+          returnFocus={createRef<HTMLElement>()}
+        />
+      </PartsContext.Provider>,
+    );
+    expect(screen.queryByText(C.leftOut)).toBeNull();
+    await click(C.add);
+    expect(screen.queryByText(C.leftOut) !== null).toBe(restIsForSome);
   });
 
   it('take a group, and a field with one of its choices', async () => {

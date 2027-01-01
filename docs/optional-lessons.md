@@ -42,7 +42,8 @@ A lesson or a module can open for some people only (`opens_for`): who is in a gr
 - In the API it is `opensFor`, beside `opens`: `{ "match": "any", "conditions": [{ "group": "<id>" }, { "field": "<id>", "is": "<id of a choice, or text>" }] }`. Left out, it stays as it is. Null removes it.
 - An author reads the groups with `people.read`, and the fields that `GET /own-fields` gives them. Of a rule with anything else in it they only read `"hidden": true`, and cannot change it (409, `opensFor`).
 - A copy of a course keeps it. A course file does not have it: groups and fields are of one company.
-- When somebody joins or leaves a group, their progress is counted again with the next thing they do in the course, or the next save of the course.
+- When somebody joins or leaves a group, or a field of theirs changes, their progress is counted again with the next thing they do in the course. Without that, the `course-places` job does it: every minute it goes through the next 2,000 learners who are still taking such a course. Who finished the course stays finished.
+- The settings warn an author when no other required lesson is for everyone: some people then have nothing that they have to do, and cannot finish the course.
 
 ## Database
 

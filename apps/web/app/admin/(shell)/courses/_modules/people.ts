@@ -22,6 +22,7 @@ export const PEOPLE_COPY = {
   again: 'Try again',
   letGo: 'For everyone again: the group or field was removed',
   some: 'some people',
+  leftOut: 'No lesson is left that everyone has to do, so some people cannot finish this course.',
 } as const;
 
 /** What an author can choose from: what the API lets them see, and nothing else. */

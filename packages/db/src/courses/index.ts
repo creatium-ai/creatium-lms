@@ -79,6 +79,12 @@ export { type Opening } from './items/opening.js';
 export { type OpensFor, type PeopleCondition } from './items/for-people.js';
 export { type OpeningCondition, type OpensWhen } from './items/opens-when.js';
 export { type NamedCondition, type Names, namesIn, type SeesPeople } from './people-rules/names.js';
+export {
+  type CountedUpTo,
+  countLearnersAgain,
+  type LearnersToCount,
+  learnersToCount,
+} from './people-rules/count-again.js';
 export { lessonsNotFor } from './people-rules/not-for.js';
 export { hasCircle, namesUnknown, type WaitingModules } from './modules/circle.js';
 export { shownIn } from './items/shown.js';

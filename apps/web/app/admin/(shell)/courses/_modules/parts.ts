@@ -7,6 +7,7 @@ import { valueOf } from './conditions';
 import { askedAbout } from './module-asked';
 import type { Draft, DraftItem, DraftModule } from './draft';
 import type { DraftOpening } from './opening';
+import { peopleText } from './people';
 
 /** The kinds of lesson that can report a score. */
 const SCORED: readonly ShownKind[] = ['scorm', 'cmi5', 'lti', 'questions'];
@@ -39,6 +40,8 @@ export interface PartChoice extends Part {
 export interface CourseParts {
   parts: Parts;
   choices: readonly PartChoice[];
+  /** Beside what is in the dialog, no required lesson is for everyone. */
+  restIsForSome?: boolean;
 }
 
 export const PartsContext = createContext<CourseParts>({ parts: new Map(), choices: [] });
@@ -135,7 +138,28 @@ function choicesOf(draft: Draft, asking: Asking, parts: Parts): PartChoice[] {
   });
 }
 
+const isForSome = ({ opens }: { opens?: DraftOpening }): boolean =>
+  opens?.people !== undefined && peopleText(opens.people) !== null;
+
+/** So whoever the dialog leaves out has nothing that they have to do. */
+function isRestForSome(draft: Draft, asking: Asking): boolean {
+  const { module, item } = askedAbout(draft, asking);
+  const isAsked = (one: DraftModule): boolean =>
+    asking.kind === 'module_settings' && one === module;
+  return draft
+    .filter((one) => !one.hidden && !isAsked(one) && !isForSome(one))
+    .flatMap(({ items }) => items)
+    .filter((one) => one.key !== item?.key && !one.optional && !one.hidden)
+    .every(isForSome);
+}
+
 export function coursePartsOf(draft: Draft, asking: Asking | null): CourseParts {
   const parts = partsOf(listed(draft));
-  return { parts, choices: asking ? choicesOf(draft, asking, parts) : [] };
+  return asking
+    ? {
+        parts,
+        choices: choicesOf(draft, asking, parts),
+        restIsForSome: isRestForSome(draft, asking),
+      }
+    : { parts, choices: [] };
 }
