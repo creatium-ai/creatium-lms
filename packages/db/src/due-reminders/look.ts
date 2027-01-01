@@ -2,6 +2,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { soonestDuesOf } from '../courses/due.js';
 import { rowsOf } from '../courses/raw.js';
+import { isMuted } from '../notices/muted.js';
 import { type Database } from '../sign-in.js';
 import { dayOf, keyOf, RECENT_REMINDERS, remindedToday, remindersOver } from './days.js';
 import { COURSE_DUE, TEAM_FINISHED, TEAM_LATE } from './settings.js';
@@ -54,6 +55,13 @@ const NEWEST = sql`(
     where ${dayOf(sql`due.at`)} + days >= ${dayOf(sql`s.looked_at`)}
     order by days desc limit 1)`;
 
+const muted = (): SQL =>
+  isMuted(
+    { organisationId: sql`s.organisation_id`, userId: sql`due.user_id` },
+    COURSE_DUE,
+    'email',
+  );
+
 /**
  * The key says what was sent, so each is added once, however often this runs. Sort before inserting
  * so an empty queue is not scanned again as it fills.
@@ -72,7 +80,7 @@ const addReminders = (
     from due_reminder_settings s
     cross join due
     cross join lateral ${NEWEST} reminder
-    where s.organisation_id = ${organisationId}
+    where s.organisation_id = ${organisationId} and not ${muted()}
       ${weekly ? sql`and not ${remindedToday(sql`due.user_id`, COURSE_DUE)}` : sql.empty()}
     ${weekly ? sql`union all ${managerReminders(organisationId)}` : sql.empty()}
     order by user_id

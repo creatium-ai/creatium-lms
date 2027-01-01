@@ -55,6 +55,7 @@ For both emails:
   in on the web. A role given directly always counts.
 - Before each send, the LMS checks the manager's role and team members again. If no one is left to
   name, it sends nothing.
+- A manager can [turn either email off](notice-choices.md) for themselves, and still get the other.
 
 ### Who is late
 
@@ -86,6 +87,7 @@ This is checked when a reminder is added, and again right before sending.
 
 - Anyone who completed the course, lost it, or whose access to it ended.
 - Anyone whose account is turned off, or whose company is closed.
+- People who [turned these emails off for themselves](notice-choices.md).
 - Anyone, for a course that is not published or has no due date of its own. A learning path alone
   gives a course no reminders.
 

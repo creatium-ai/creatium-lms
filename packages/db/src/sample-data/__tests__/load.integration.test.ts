@@ -276,6 +276,7 @@ describe('loading', () => {
       notification_people: 0,
       notification_receipts: 0,
       push_devices: 0,
+      muted_notices: 0,
       mail_queue: 0,
       // None: an organisation without a row has the defaults.
       mcp_settings: 0,

@@ -1,11 +1,12 @@
 import 'server-only';
 import { cache } from 'react';
-import type { CalendarLink } from '@open-lms/contracts';
+import type { CalendarLink, NoticeChoices } from '@open-lms/contracts';
 import type { MyCourseList } from '../../_api/my-course';
 import type { ApiResult } from '../../_api/call';
 import { readCalendarLink } from '../../_api/calendar-link';
 import { listMyConnections } from '../../_api/connections';
 import { listMyCourses, readMyProfile, readMySummary } from '../../_api/learning';
+import { readNoticeChoices } from '../../_api/notice-choices';
 import { connectorOf } from '../_connections/connection-copy';
 import { usesSample } from '../_home/uses-sample';
 import type { Connector, Course, CourseTotals, Learning, Upskill } from './model';
@@ -85,3 +86,9 @@ export async function loadConnectors(): Promise<ApiResult<readonly Connector[]>>
 /** Since when the person's calendar app may read their due dates. Sample courses have no calendar. */
 export const loadCalendarLink = async (): Promise<ApiResult<CalendarLink | undefined>> =>
   usesSample() ? { ok: true, data: undefined } : readCalendarLink();
+
+/** The emails and alerts the person gets. None when they cannot be read: the page stands without. */
+export async function loadNoticeChoices(): Promise<NoticeChoices['items'] | undefined> {
+  const answer = usesSample() ? null : await readNoticeChoices().catch(() => null);
+  return answer?.ok && answer.data.items.length > 0 ? answer.data.items : undefined;
+}

@@ -80,6 +80,11 @@ const requests: Record<string, With | With[]> = {
     () => ({ displayName: 'New name' }),
   ),
   'GET /me/calendar-link': at(() => '/me/calendar-link'),
+  'GET /me/notice-choices': at(() => '/me/notice-choices'),
+  'PUT /me/notice-choices': at(
+    () => '/me/notice-choices',
+    () => ({ notice: 'course_due', channel: 'email', on: false }),
+  ),
   'GET /me/devices': at(() => devices),
   'PUT /me/devices': at(
     () => devices,

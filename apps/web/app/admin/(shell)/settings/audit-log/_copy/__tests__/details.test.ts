@@ -40,6 +40,10 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.calendar_link_made': ['person', {}],
   'person.calendar_link_renewed': ['person', {}],
   'person.calendar_link_ended': ['person', {}],
+  'person.notice_choice_changed': [
+    'person',
+    { notice: 'course_due', channel: 'email', choice: 'off' },
+  ],
   'person.removed': ['person', {}],
   'person.restored': ['person', {}],
   'person.created': ['person', {}],
@@ -291,6 +295,11 @@ describe('the details of a record', () => {
       'Changed: key',
     ]);
     expect(linesOf({ status: 'invited' })).toEqual(['Has not signed in yet']);
+    expect(linesOf({ notice: 'course_due', channel: 'email', choice: 'off' })).toEqual([
+      'About: Due dates',
+      'Sent by: email',
+      'Now: off',
+    ]);
     expect(linesOf({})).toEqual([]);
   });
 

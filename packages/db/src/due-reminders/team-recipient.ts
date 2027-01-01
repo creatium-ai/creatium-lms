@@ -4,7 +4,7 @@ import { readForEmail, type TakenEmail } from '../mail-queue/index.js';
 import { type Database } from '../sign-in.js';
 import { personInScope, type UnitScope } from '../unit-scope.js';
 import { type DueLetter } from './letter.js';
-import { TEAM_MANAGER, weeklyKey, weeklyOn, type WeeklyKind } from './weekly.js';
+import { TEAM_MANAGER, wantsWeekly, weeklyKey, weeklyOn, type WeeklyKind } from './weekly.js';
 
 export const PEOPLE_SHOWN = 20;
 /** Of each person. Somebody new can have a hundred, and the email would be cut off. */
@@ -35,7 +35,7 @@ const recipient = (db: Database, kind: WeeklyKind, { claim, organisationId, user
       join users m on m.id = q.user_id
       join organisations o on o.id = q.organisation_id and o.closed_at is null
       join due_reminder_settings s on s.organisation_id = o.id and ${weeklyOn(kind)}
-      join role_assignments r on r.user_id = m.id and ${TEAM_MANAGER}
+      join role_assignments r on r.user_id = m.id and ${TEAM_MANAGER} and ${wantsWeekly(kind)}
       where q.claim = ${claim} and q.state = 'sending' and q.kind = ${kind}
         and q.organisation_id = ${organisationId} and q.user_id = ${userId}
         and q.key = ${weeklyKey(sql`q.kind`, sql`q.user_id`)}

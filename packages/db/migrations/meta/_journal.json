@@ -897,6 +897,13 @@
       "when": 1798788711489,
       "tag": "0129_completion_emails",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1798788728499,
+      "tag": "0130_muted_notices",
+      "breakpoints": true
     }
   ]
 }

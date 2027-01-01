@@ -1,6 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { rowsOf } from '../courses/raw.js';
+import { isMuted } from '../notices/muted.js';
 import { mappingSource } from '../sign-in-groups.js';
 import { peopleByUnit } from '../unit-scope.js';
 import { finishedLastWeek } from './finished.js';
@@ -26,6 +27,14 @@ export const TEAM_MANAGER = sql`r.role = 'manager' and r.org_unit_id is not null
   and (r.source not like ${mappingSource('%')}
     or r.signed_in_at > now() - make_interval(hours => ${GROUP_SIGN_IN_HOURS}))`;
 
+/** Nobody who turned this weekly email off for themselves. */
+export const wantsWeekly = (kind: WeeklyKind): SQL =>
+  sql`not ${isMuted(
+    { organisationId: sql`r.organisation_id`, userId: sql`r.user_id` },
+    kind,
+    'email',
+  )}`;
+
 export const weeklyKey = (kind: SQL, manager: SQL) =>
   sql`${kind} || ' ' || ${manager} || ' ' || to_char(${MONDAY} at time zone 'UTC', 'YYYY-MM-DD')`;
 
@@ -43,7 +52,8 @@ const managersOf = (organisationId: string, kind: WeeklyKind, who: SQL) => sql`
   join users m on m.id = r.user_id
   join ${peopleByUnit(organisationId)} p on p.ancestor_id = r.org_unit_id
   join (${who}) who on who.user_id = p.user_id
-  where r.organisation_id = ${organisationId} and ${TEAM_MANAGER} and p.user_id <> r.user_id`;
+  where r.organisation_id = ${organisationId} and ${TEAM_MANAGER} and p.user_id <> r.user_id
+    and ${wantsWeekly(kind)}`;
 
 /** Use the dates already found for the learners. A manager needs only one late person, once. */
 export const managerReminders = (organisationId: string) =>
