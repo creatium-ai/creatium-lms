@@ -16,6 +16,7 @@ import {
 } from '@open-lms/db/testing';
 import { type MultipartStore } from '../../storage/multipart-store.js';
 import { type ObjectStore } from '../../storage/object-store.js';
+import { libraryPackage } from './library-package.js';
 import { keepRealCmi5Records } from './played-package.js';
 
 /** The same in both organisations: it opens a course of the caller's own only. */
@@ -53,6 +54,8 @@ export interface Things {
   assignment: string;
   certificate: string;
   libraryItem: string;
+  /** A SCORM package in the library, for any course. */
+  libraryPackage: string;
   /** Kept in the library, so nobody is reading it. */
   page: string;
   pagePicture: string;
@@ -86,7 +89,7 @@ export interface Things {
 /** What `seedEveryTable` leaves to be found. */
 type Found = Omit<
   Things,
-  'launch' | 'playedCourse' | 'playedVideo' | 'deletedCourse' | 'removedItem'
+  'launch' | 'playedCourse' | 'playedVideo' | 'deletedCourse' | 'removedItem' | 'libraryPackage'
 >;
 
 export type Db = OpenTestDb['db'];
@@ -319,6 +322,7 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
     launch: await launchCoach(db, organisationId, lead),
     deletedCourse: await deletedCourse(db, organisationId),
     removedItem: await removedItem(db, organisationId, things.dividedCourse),
+    libraryPackage: await libraryPackage(db, organisationId, lead),
   };
 }
 

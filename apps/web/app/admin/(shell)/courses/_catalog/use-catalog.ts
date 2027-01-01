@@ -4,9 +4,12 @@ import { draftOf, editOf, isEdited, sameSettings, type Draft } from './model';
 
 const SAVING = 'saving';
 const UNKNOWN = 'unknown';
+/** They may no longer change it, so there is nothing left to try. */
+const REFUSED = 'refused';
 export type Status =
   | typeof SAVING
   | typeof UNKNOWN
+  | typeof REFUSED
   | 'saved'
   | 'failed'
   /** The last day is missing or over. */
@@ -14,11 +17,19 @@ export type Status =
   | 'renewed'
   | 'not_renewed';
 
+/** Nothing can be changed while it saves, or once nobody knows what is saved. */
+export const isLocked = (status: Status | null): boolean =>
+  status === SAVING || status === UNKNOWN || status === REFUSED;
+
+/** What the setting is now, or null when nobody could tell. */
+export type CatalogRead = CatalogSettings | typeof REFUSED | null;
+
 export interface CatalogProps {
   courseId: string;
+  /** One read by the page. The next read is a new object, also when it says the same. */
   initial: CatalogSettings;
-  /** Each answers what is kept now, or null when nobody can say. */
-  read: (id: string) => Promise<CatalogSettings | null>;
+  read: (id: string) => Promise<CatalogRead>;
+  /** What is kept now, or null when nobody can say. */
   save: (id: string, change: CatalogEdit) => Promise<CatalogSettings | null>;
   renew: (id: string, was: string) => Promise<CatalogSettings | null>;
 }
@@ -32,12 +43,13 @@ function useDraft(initial: CatalogSettings) {
   const edited = isEdited(draft, saved);
   // Someone else may have changed it. An edit that is not saved yet stays, and Cancel goes back
   // to what is saved now. A save on its way reads the outcome itself.
-  if (!sameSettings(initial, onPage)) {
+  if (initial !== onPage) {
     setOnPage(initial);
     if (status !== SAVING) {
       setSaved(initial);
       setDraft(edited ? draft : draftOf(initial));
-      setStatus(status === 'saved' || status === 'renewed' ? status : null);
+      const isNews = !sameSettings(initial, saved);
+      setStatus(!isNews && (status === 'saved' || status === 'renewed') ? status : null);
     }
   }
   const edit = (change: Partial<Draft>) => {
@@ -69,6 +81,8 @@ async function saveDraft(editing: Editing, { courseId, save, read }: CatalogProp
   const current = confirmed ?? (await read(courseId).catch(() => null));
   if (current === null) {
     setStatus(UNKNOWN);
+  } else if (current === REFUSED) {
+    keep(saved, REFUSED);
   } else if (isEdited(draft, current)) {
     setSaved(current);
     setStatus('failed');
@@ -87,7 +101,9 @@ async function makeNewCode(editing: Editing, { courseId, renew, read }: CatalogP
   const made = await renew(courseId, was).catch(() => null);
   // The answer can get lost after the change, and someone else may have made one.
   const current = made ?? (await read(courseId).catch(() => null));
-  if (current === null || current.code?.text === was) {
+  if (current === REFUSED) {
+    setStatus(REFUSED);
+  } else if (current === null || current.code?.text === was) {
     setStatus('not_renewed');
   } else {
     keep(current, current.code ? 'renewed' : 'failed');

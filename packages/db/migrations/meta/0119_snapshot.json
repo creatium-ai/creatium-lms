@@ -1,5 +1,5 @@
 {
-  "id": "3f187101-2d0f-4255-a654-9a2ea0ba6644",
+  "id": "a86d103f-6670-4ebc-b47e-0f1055c88636",
   "prevId": "ae79022e-0763-430d-8ce9-b79daa437e9b",
   "version": "7",
   "dialect": "postgresql",
@@ -3775,25 +3775,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "join_code": {
-          "name": "join_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "join_code_until": {
-          "name": "join_code_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "join_code_listed": {
-          "name": "join_code_listed",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
         }
       },
       "indexes": {
@@ -3815,28 +3796,6 @@
           ],
           "isUnique": false,
           "where": "\"course_catalog_settings\".\"enabled\"",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "join_code_in_company": {
-          "name": "join_code_in_company",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "join_code",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"course_catalog_settings\".\"join_code\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -5267,6 +5226,13 @@
           "notNull": true,
           "default": false
         },
+        "hidden": {
+          "name": "hidden",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "kind": {
           "name": "kind",
           "type": "text",
@@ -5767,6 +5733,13 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "hidden": {
+          "name": "hidden",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "created_at": {
           "name": "created_at",

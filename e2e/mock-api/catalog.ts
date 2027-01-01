@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   CatalogEdit,
+  CatalogQuery,
   JoinByCode,
   JoinCodeRenewal,
   joinCodeOf,
@@ -83,23 +84,30 @@ async function setting(req: IncomingMessage, token: string, id: string, isCode: 
   return ok(next);
 }
 
-function list(session: Session, offers: Offer[]): Answer {
-  const listed = offers.filter(({ set }) => set.enabled || set.code?.listed);
-  const courses = listed
-    .map(({ course, set }) => ({ ...course, needsCode: !set.enabled }))
-    .filter(({ id }) => !session.enrolments.some((row) => row.course.id === id))
-    .map(({ id, title, description, category, coverPhoto, needsCode }) => ({
-      id,
-      title,
-      description,
-      category,
-      coverPhoto,
-      // As in the list of their own courses: this API serves learners no uploaded picture.
-      coverVersion: null,
-      ...(needsCode && { needsCode: true as const }),
-    }));
-  const hasCodes = offers.some(({ set }) => set.code) && { hasCodes: true as const };
-  return ok({ available: listed.length > 0, ...hasCodes, courses } satisfies CourseCatalog);
+/** As the API: a caller that does not ask for codes hears nothing of them. */
+function list(session: Session, offers: Offer[], url: URL): Answer {
+  const query = CatalogQuery.safeParse(Object.fromEntries(url.searchParams));
+  if (!query.success) {
+    return failure('validation_failed');
+  }
+  const { cursor = '0', limit, codes } = query.data;
+  const end = Number(cursor) + limit;
+  const open = offers
+    .filter(({ set }) => set.enabled || (codes && set.code?.listed))
+    .filter(({ course }) => !session.enrolments.some((row) => row.course.id === course.id))
+    .sort((one, other) => one.course.title.localeCompare(other.course.title));
+  const items = open.slice(Number(cursor), end).map(({ course, set }) => ({
+    id: course.id,
+    title: course.title,
+    category: course.category,
+    coverPhoto: course.coverPhoto,
+    // As in the list of their own courses: this API serves learners no uploaded picture.
+    coverVersion: null,
+    ...(!set.enabled && { needsCode: true as const }),
+  }));
+  const nextCursor = open.length > end ? String(end) : null;
+  const hasCodes = codes && offers.some(({ set }) => set.code) && { hasCodes: true as const };
+  return ok({ items, nextCursor, ...hasCodes } satisfies CourseCatalog);
 }
 
 function join(session: Session, course?: Course): Answer {
@@ -155,7 +163,13 @@ export function catalogMenu(token: string) {
   return offersFor(token).length ? { hasCatalog: true as const } : {};
 }
 
-async function learner(req: IncomingMessage, token: string, id?: string): Promise<Answer> {
+interface Asked {
+  req: IncomingMessage;
+  url: URL;
+  id?: string;
+}
+
+async function learner(token: string, { req, url, id }: Asked): Promise<Answer> {
   const stopped = stoppedSession(token);
   if (stopped) {
     return personaFailure(stopped);
@@ -170,7 +184,7 @@ async function learner(req: IncomingMessage, token: string, id?: string): Promis
   }
   return id
     ? join(session, offers.find(({ course, set }) => set.enabled && course.id === id)?.course)
-    : list(session, offers);
+    : list(session, offers, url);
 }
 
 const CODE = 'code';
@@ -192,5 +206,5 @@ export async function answerCatalog(req: IncomingMessage, res: ServerResponse, u
   }
   const course = mine.exec(url.pathname)?.[1];
   const valid = req.method === methodOf(course);
-  send(res, valid ? await learner(req, who.token, course) : missing());
+  send(res, valid ? await learner(who.token, { req, url, id: course }) : missing());
 }

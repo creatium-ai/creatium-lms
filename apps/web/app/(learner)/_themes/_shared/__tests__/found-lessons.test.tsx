@@ -145,6 +145,38 @@ describe.each([
     expect(group()).toBeNull();
     expect(screen.getByText(NOTHING)).toBeTruthy();
   });
+
+  const replacement = lesson({ itemId: COURSE, title: 'Box cutters' });
+  it.each([
+    ['a new first match', page([replacement, lesson()]), '2 lessons found.'],
+    ['no matches', page([]), NOTHING],
+  ] as const)(
+    'keeps the search and moves focus when a stale cursor restarts with %s',
+    async (_, result, status) => {
+      const failure = { code: 'validation_failed', status: 400, requestId: null } as const;
+      answers(page([lesson()], 'gone'), { ok: false, failure }, result);
+      show();
+      type('box');
+      await wait();
+      const more = screen.getByRole('button', { name: 'Show more lessons' });
+      more.focus();
+      fireEvent.click(more);
+      await wait(0);
+
+      expect(vi.mocked(findLessons).mock.calls).toEqual([
+        ['box', null],
+        ['box', 'gone'],
+        ['box', null],
+      ]);
+      const input = screen.getByRole('searchbox');
+      expect(screen.getByDisplayValue('box')).toBe(input);
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(statuses()).toEqual([status]);
+      const target =
+        status === NOTHING ? input : screen.getByRole('link', { name: replacement.title });
+      expect(document.activeElement).toBe(target);
+    },
+  );
 });
 
 describe('the lessons found', () => {
@@ -176,19 +208,6 @@ describe('the lessons found', () => {
     expect(document.activeElement?.textContent).toBe('Box cutters');
     expect(screen.getByText('2 lessons found.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Show more lessons' })).toBeNull();
-  });
-
-  it('start again when the list cannot go on, as after a save of the last lesson shown', async () => {
-    const failure = { code: 'validation_failed', status: 400, requestId: null } as const;
-    const now = lesson({ itemId: COURSE, title: 'Box cutters' });
-    answers(page([lesson()], 'gone'), { ok: false, failure }, page([now, lesson()]));
-    show();
-    type('box');
-    await wait();
-    await press('Show more lessons');
-    expect(vi.mocked(findLessons).mock.lastCall).toEqual(['box', null]);
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByText('2 lessons found.')).toBeTruthy();
   });
 
   it('keeps the matches if restarting after an expired cursor fails, then replaces them', async () => {

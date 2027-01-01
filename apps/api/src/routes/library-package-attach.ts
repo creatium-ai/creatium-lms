@@ -27,7 +27,7 @@ function refused(status: Exclude<AttachStatus, 'attached'>): ApiError {
   return refusedPlace(status);
 }
 
-/** The editor can register this alongside its dedicated package picker. */
+/** Adds every lesson of a library package to a module, or none of them. */
 export function registerLibraryPackageAttach(
   api: Api,
   db: () => Database,

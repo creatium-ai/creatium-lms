@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { JoinCodeEnd } from '../due-date.js';
+import { PageQuery, pageOf } from './paging.js';
 
 /** `until`: after this instant the code opens nothing. `listed`: people see the course without it. */
 export const JoinCodeRule = z.strictObject({
@@ -33,21 +34,26 @@ export type CatalogEdit = z.infer<typeof CatalogEdit>;
 export const JoinCodeRenewal = z.strictObject({ was: z.string().min(1).max(64) });
 export type JoinCodeRenewal = z.infer<typeof JoinCodeRenewal>;
 
-export const CourseCatalog = z.strictObject({
-  available: z.boolean(),
+/**
+ * `codes`: the caller can ask for a code. A web app from before codes does not say so. It gets only
+ * the courses that it can enroll people in, in the shape it knows.
+ */
+export const CatalogQuery = PageQuery.extend({ codes: z.literal('true').optional() });
+export type CatalogQuery = z.infer<typeof CatalogQuery>;
+
+/** The courses a person can join, by title. A list needs no more of a course than this. */
+export const CourseCatalog = pageOf(
+  z.strictObject({
+    id: z.guid(),
+    title: z.string(),
+    category: z.string().nullable(),
+    coverPhoto: z.string().nullable(),
+    coverVersion: z.guid().nullable(),
+    needsCode: z.literal(true).optional(),
+  }),
+).extend({
   /** Some course can be joined with a code. It may be one that is not listed. */
   hasCodes: z.literal(true).optional(),
-  courses: z.array(
-    z.strictObject({
-      id: z.guid(),
-      title: z.string(),
-      category: z.string().nullable(),
-      description: z.string().nullable(),
-      coverPhoto: z.string().nullable(),
-      coverVersion: z.guid().nullable(),
-      needsCode: z.literal(true).optional(),
-    }),
-  ),
 });
 export type CourseCatalog = z.infer<typeof CourseCatalog>;
 export const CatalogJoined = z.strictObject({ status: z.enum(['joined', 'already_enrolled']) });

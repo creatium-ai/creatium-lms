@@ -30,6 +30,8 @@ const read = (courseId = course) => readCatalogSetting(t.db, { courseId, organis
 const save = (edit: Partial<Parameters<typeof saveCatalogSetting>[2]>, who = actor()) =>
   saveCatalogSetting(t.db, who, { courseId: course, enabled: false, was: false, ...edit });
 const codeOf = async (courseId = course) => (await read(courseId))?.code?.text ?? '';
+const listed = (who = person, codes = true) => myCatalog(t.db, who, { limit: 10, codes });
+const NONE = { items: [], next: null };
 const join = (code: string, who = person, courseId?: string) =>
   joinByCode(t.db, who, { code, courseId });
 const expire = () =>
@@ -173,11 +175,7 @@ describe('joining with a code', () => {
   it('works once, also for a course that is not listed', async () => {
     await save({ code: HIDDEN });
     const code = await codeOf();
-    expect(await myCatalog(t.db, person)).toEqual({
-      available: false,
-      hasCodes: true,
-      courses: [],
-    });
+    expect(await listed()).toEqual({ ...NONE, hasCodes: true });
     expect(await hasCatalog(t.db, person)).toBe(true);
     expect(await isOffered(t.db, person, course)).toBe(false);
     expect(await join(code)).toEqual({ status: 'joined', courseId: course });
@@ -186,11 +184,12 @@ describe('joining with a code', () => {
 
   it('is asked for on a listed course, which nobody joins without it', async () => {
     await save({ code: LISTED });
-    expect(await myCatalog(t.db, person)).toMatchObject({
-      available: true,
+    expect(await listed()).toMatchObject({
       hasCodes: true,
-      courses: [{ id: course, needsCode: true }],
+      items: [{ id: course, needsCode: true }],
     });
+    // A web app from before codes does not ask for them, and hears nothing it can't read.
+    expect(await listed(person, false)).toEqual(NONE);
     expect(await isOffered(t.db, person, course)).toBe(true);
     expect(await joinListedCourse(t.db, person, course)).toBe('unavailable');
     const other = await seedCourse(t.db, org);
@@ -202,7 +201,7 @@ describe('joining with a code', () => {
     await save({ code: LISTED });
     await expire();
     expect(await join(await codeOf())).toBeNull();
-    expect(await myCatalog(t.db, person)).toEqual({ available: false, courses: [] });
+    expect(await listed()).toEqual(NONE);
     expect(await hasCatalog(t.db, person)).toBe(false);
   });
 
@@ -242,7 +241,7 @@ describe('joining with a code', () => {
     const id = await seedPerson(t.db, other, { status: 'active' });
     const stranger = { organisationId: other, id, requestId: null };
     expect(await join(code, stranger)).toBeNull();
-    expect(await myCatalog(t.db, stranger)).toEqual({ available: false, courses: [] });
+    expect(await listed(stranger)).toEqual(NONE);
     const theirs = await seedCourse(t.db, other);
     const row = { courseId: theirs, organisationId: other, joinCode: code };
     await t.db.insert(courseCatalogSettings).values(row);

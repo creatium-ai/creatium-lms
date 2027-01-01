@@ -26,8 +26,10 @@ export function renewJoinCode(courseId: string, body: JoinCodeRenewal) {
 
 const catalog = '/me/catalog';
 
-export function fetchCatalog() {
-  return callApi({ method: 'GET', path: catalog, shape: CourseCatalog });
+/** A page of the courses the signed-in person can join. `codes`: also those that ask for a code. */
+export function fetchCatalog(cursor?: string, codes = true) {
+  const query = { cursor, codes: codes ? 'true' : undefined };
+  return callApi({ method: 'GET', path: catalog, query, shape: CourseCatalog });
 }
 
 export function enrollInCourse(id: string) {

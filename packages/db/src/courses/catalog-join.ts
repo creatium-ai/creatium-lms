@@ -7,8 +7,10 @@ import {
   type CatalogCourse,
   type CatalogResult,
 } from './catalog.js';
+import type { CourseListKey } from './course-list.js';
 import { codeOpen } from './join-code.js';
 import { notDeletedIn } from './not-deleted.js';
+import { toPage, type Page } from './paging.js';
 import { rowsOf } from './raw.js';
 
 type CatalogPerson = Pick<CatalogLearner, 'id' | 'organisationId'>;
@@ -24,8 +26,6 @@ function offeredFor(who: CatalogPerson, policy: SQL) {
     and ${openOrganisation(sql`u.organisation_id`)} and c.published and ${notDeletedIn('c')} and ${policy}`;
 }
 
-const listedFor = (who: CatalogPerson) => offeredFor(who, isListed);
-
 async function exists(db: Database, who: CatalogPerson, policy: SQL): Promise<boolean> {
   const [row] = await rowsOf<{ available: boolean }>(
     db,
@@ -38,36 +38,52 @@ async function exists(db: Database, who: CatalogPerson, policy: SQL): Promise<bo
 export const hasCatalog = (db: Database, who: CatalogPerson): Promise<boolean> =>
   exists(db, who, sql`(s.enabled or ${codeOpen})`);
 
+/** Someone who was taken off a course is not offered it again. */
+const neverEnrolled = sql`not exists(
+  select 1 from enrolments e where e.course_id=c.id and e.user_id=u.id)`;
+
 /** Whether the list of `myCatalog` has this course: only then may its picture be seen. */
 export async function isOffered(db: Database, who: CatalogPerson, courseId: string) {
   const [row] = await rowsOf<{ id: string }>(
     db,
-    sql`select c.id ${listedFor(who)} and c.id=${courseId}
-    and not exists(select 1 from enrolments e where e.course_id=c.id and e.user_id=u.id)`,
+    sql`select c.id ${offeredFor(who, isListed)} and c.id=${courseId} and ${neverEnrolled}`,
   );
   return row !== undefined;
 }
 
-export async function myCatalog(db: Database, who: CatalogLearner) {
-  const rows = await rowsOf<CatalogCourse & { enrolled: boolean; needsCode: boolean }>(
+export type ListedCourse = Omit<CatalogCourse, 'description'> & { needsCode?: true };
+
+interface CatalogPage {
+  after?: CourseListKey;
+  limit: number;
+  /** Also the courses that ask for a code. */
+  codes?: boolean;
+}
+
+/** A page of the courses this person can join, by title without regard to case. */
+export async function myCatalog(
+  db: Database,
+  who: CatalogPerson,
+  { after, limit, codes = false }: CatalogPage,
+): Promise<Page<ListedCourse, CourseListKey> & { hasCodes?: true }> {
+  const later = after
+    ? sql`and (lower(c.title), c.id) > (${after.title}, ${after.id}::uuid)`
+    : sql``;
+  const rows = await rowsOf<ListedCourse & { sortTitle: string; asks: boolean }>(
     db,
     sql`
-    select c.id, c.title, c.category, c.description, c.cover_photo as "coverPhoto",
-      c.cover_version as "coverVersion", not s.enabled as "needsCode",
-      exists(select 1 from enrolments e where e.course_id=c.id and e.user_id=u.id) as enrolled
-    ${listedFor(who)}
-    order by lower(c.title),c.id`,
+    select c.id, c.title, c.category, c.cover_photo as "coverPhoto",
+      c.cover_version as "coverVersion", lower(c.title) as "sortTitle", not s.enabled as asks
+    ${offeredFor(who, codes ? isListed : sql`s.enabled`)} and ${neverEnrolled} ${later}
+    order by lower(c.title),c.id limit ${limit + 1}`,
   );
-  return {
-    available: rows.length > 0,
-    ...((await exists(db, who, codeOpen)) && { hasCodes: true as const }),
-    courses: rows
-      .filter((row) => !row.enrolled)
-      .map(({ enrolled: _enrolled, needsCode, ...course }) => ({
-        ...course,
-        ...(needsCode && { needsCode: true as const }),
-      })),
-  };
+  const page = toPage(rows, limit, ({ sortTitle, id }) => ({ title: sortTitle, id }));
+  const items = page.items.map(({ sortTitle: _sortTitle, asks, ...course }) => ({
+    ...course,
+    ...(asks && { needsCode: true as const }),
+  }));
+  const hasCodes = codes && (await exists(db, who, codeOpen));
+  return { ...page, items, ...(hasCodes && { hasCodes: true as const }) };
 }
 
 /** Hold the policy throughout the insert so a stale page cannot bypass a later opt-out. */

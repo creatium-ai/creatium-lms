@@ -82,8 +82,11 @@ describe('the code of a course', () => {
       expect([read.status, made.status]).toEqual([403, 403]);
       expect(read.text + made.text).not.toContain(code);
     }
-    const list = await as(learner).get('/me/catalog').expect(200);
-    expect(list.body).toMatchObject({ hasCodes: true, courses: [{ id: course, needsCode: true }] });
+    const list = await as(learner).get('/me/catalog?codes=true').expect(200);
+    expect(list.body).toMatchObject({ hasCodes: true, items: [{ id: course, needsCode: true }] });
+    // A web app from before codes reads the answer strictly, so it gets what it knows.
+    const before = await as(learner).get('/me/catalog').expect(200);
+    expect(before.body).toEqual({ items: [], nextCursor: null });
     expect(list.text).not.toContain(code);
   });
 

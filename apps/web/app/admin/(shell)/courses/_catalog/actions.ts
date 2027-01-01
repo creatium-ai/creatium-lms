@@ -13,13 +13,20 @@ import {
   saveCatalogSetting,
 } from '../../../../_api/course-catalog';
 import { coursePath } from '../_course/model';
+import type { CatalogRead } from './use-catalog';
 
 const idOf = (courseId: string) => CourseParams.safeParse({ courseId }).data?.courseId;
 
-export async function readCatalogSetting(id: string): Promise<CatalogSettings | null> {
+export async function readCatalogSetting(id: string): Promise<CatalogRead> {
   const courseId = idOf(id);
-  const result = courseId && (await fetchCatalogSetting(courseId));
-  return result && result.ok ? result.data : null;
+  if (!courseId) {
+    return null;
+  }
+  const result = await fetchCatalogSetting(courseId);
+  if (result.ok) {
+    return result.data;
+  }
+  return result.kind === 'forbidden' || result.kind === 'not_found' ? 'refused' : null;
 }
 
 export async function changeCatalogSetting(

@@ -7,7 +7,7 @@ import { useState, type JSX } from 'react';
 import { TouchButton, TouchCopyButton } from '../../../_ui/TouchButton';
 import { DUE_COPY } from '../_due/due-copy';
 import { isOver } from './model';
-import type { CatalogCard } from './use-catalog';
+import { isLocked, type CatalogCard } from './use-catalog';
 
 const Fields = styled('div')(({ theme }) => ({
   display: 'grid',
@@ -42,7 +42,6 @@ function CurrentCode({ saved, edited, status, makeNew }: Props): JSX.Element {
     return <p>You get the code when you save.</p>;
   }
   const shown = shownJoinCode(code.text);
-  const busy = status === 'saving' || status === 'unknown';
   const confirm = (): void => {
     setAsking(false);
     void makeNew();
@@ -55,7 +54,7 @@ function CurrentCode({ saved, edited, status, makeNew }: Props): JSX.Element {
         <TouchButton
           size="sm"
           variant="tertiary"
-          disabled={busy || edited}
+          disabled={isLocked(status) || edited}
           onClick={() => setAsking(true)}
         >
           New code
@@ -78,7 +77,7 @@ function CurrentCode({ saved, edited, status, makeNew }: Props): JSX.Element {
 /** For a course that people join with a code: the code, who sees the course, and its last day. */
 export function CodeFields(props: Props): JSX.Element {
   const { draft, status, edit } = props;
-  const disabled = status === 'saving' || status === 'unknown';
+  const disabled = isLocked(status);
   return (
     <Fields>
       <CurrentCode {...props} />

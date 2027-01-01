@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { hideItem, seedInModules } from '../../__tests__/course-item-seeds.js';
+import { hideItem, seedInModules, setHidden } from '../../__tests__/course-item-seeds.js';
 import { seedEnrolment } from '../../__tests__/course-seeds.js';
 import { seedLtiLearner, seedLtiTool, startedLaunch } from '../../__tests__/lti-seeds.js';
 import { SCORM_ITEM, seedItem, seedModule } from '../../__tests__/module-seeds.js';
@@ -93,6 +93,8 @@ describe('what the content of an enrolment reported', () => {
       await plays(who, itemId, result);
     }
     await hideItem(t.db, out);
+    // An author can hide a lesson, and its results stay in the reports.
+    await setHidden(t.db, second);
     expect(await resultsOf(who.id)).toMatchObject([
       { item: { id: first, title: 'First' }, scorm: PASSED },
       { item: { id: second, title: 'Second' }, scorm: FAILED },

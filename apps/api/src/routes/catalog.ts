@@ -1,4 +1,5 @@
 import {
+  CatalogQuery,
   CatalogSettings,
   CatalogEdit,
   CourseParams,
@@ -12,12 +13,13 @@ import {
   myCatalog,
   joinListedCourse,
 } from '@open-lms/db';
+import { decodeCursor, encodeCursor } from '../cursor.js';
 import { ApiError } from '../errors.js';
 import type { Api } from '../http/route.js';
 import { changedMeanwhile } from '../http/changed-meanwhile.js';
 import { actorOf } from '../people/answer.js';
 import { registerJoinByCode } from './catalog-code.js';
-import { noSuchCourse } from './course-shapes.js';
+import { CourseListKey, noSuchCourse } from './course-shapes.js';
 
 const PATH = '/courses/:courseId/catalog';
 function policies(api: Api, db: () => Database) {
@@ -78,9 +80,14 @@ export function registerCatalogRoutes(api: Api, db: () => Database) {
     method: 'get',
     path: '/me/catalog',
     access: 'signed-in',
+    query: CatalogQuery,
     response: CourseCatalog,
-    handler: ({ principal, requestId }) =>
-      myCatalog(db(), { organisationId: principal.organisationId, id: principal.id, requestId }),
+    handler: async ({ principal: { organisationId, id }, query: { cursor, limit, codes } }) => {
+      const after = decodeCursor(CourseListKey, cursor);
+      const asked = { after, limit, codes: codes !== undefined };
+      const { next, ...page } = await myCatalog(db(), { organisationId, id }, asked);
+      return { ...page, nextCursor: encodeCursor(next) };
+    },
   });
   api.route({
     method: 'put',

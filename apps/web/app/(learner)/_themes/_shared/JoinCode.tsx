@@ -17,6 +17,7 @@ import {
   type CodeAnswer,
   type JoinWithCode,
 } from '../../_courses/join-code';
+import { ENROLL } from '../../_courses/offers';
 import { coursePath } from '../../_ui/routes';
 import styles from './enroll.module.css';
 
@@ -141,6 +142,7 @@ function AskForCode({ course, className, label }: AskProps): JSX.Element | null 
     <>
       <button
         type="button"
+        {...(course && { [ENROLL]: true })}
         className={className}
         aria-label={course && `${label}: ${course.title}`}
         onClick={() => setOpen(true)}

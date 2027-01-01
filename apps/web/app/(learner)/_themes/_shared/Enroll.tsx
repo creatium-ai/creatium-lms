@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import type { ShownOffer } from '../../_courses/offers';
+import { ENROLL, type ShownOffer } from '../../_courses/offers';
 import { JoinCourse } from './JoinCode';
 import styles from './enroll.module.css';
 
@@ -21,6 +21,7 @@ export function EnrollButton({ offer, onEnroll, className }: EnrollProps): JSX.E
   return state === 'unavailable' ? null : (
     <button
       type="button"
+      {...{ [ENROLL]: true }}
       className={look}
       aria-disabled={isWaiting || undefined}
       aria-label={`${isWaiting ? 'Enrolling' : 'Enroll'} in ${title}`}

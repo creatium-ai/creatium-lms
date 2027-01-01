@@ -824,8 +824,15 @@
     {
       "idx": 119,
       "version": "7",
-      "when": 1798766435832,
-      "tag": "0119_join_code",
+      "when": 1798751094256,
+      "tag": "0119_hidden_lessons",
+      "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1798780928892,
+      "tag": "0120_join_code",
       "breakpoints": true
     }
   ]

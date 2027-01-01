@@ -204,3 +204,18 @@ it('saves, renames and removes a group and gives only totals for the send', asyn
   });
   expect((await call(post, notice + '/remind')).status).toBe(409);
 });
+
+it('says before sending how many people are not on the linked course', async () => {
+  const courseId = await seedCourse(t.db, org, { published: false });
+  const learner = await seedPerson(t.db, org, { displayName, status: active });
+  await t.db.insert(schema.enrolments).values({ organisationId: org, courseId, userId: learner });
+  const ask = (linked: string) =>
+    call(post, root + '/reach', {
+      audience: { kind: 'people', ids: [id, learner] },
+      courseId: linked,
+    });
+  const answer = await ask(courseId);
+  expect(answer.status).toBe(200);
+  expect(answer.body).toEqual({ published: false, recipients: 2, notOnCourse: 1 });
+  expect((await ask(crypto.randomUUID())).status).toBe(404);
+});

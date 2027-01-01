@@ -33,7 +33,7 @@ describe.each(THEMES)('joining with a code, in $name', ({ id: theme, Courses }) 
       <WithCodes join={join} hasCodes={given.hasCodes}>
         <Courses
           first={{ items: given.own, nextCursor: null }}
-          offers={given.offers}
+          offers={{ items: given.offers, nextCursor: null }}
           enroll={vi.fn()}
         />
       </WithCodes>,
