@@ -1,7 +1,7 @@
 'use client';
 
 import { Breadcrumbs, PageHeader } from '@open-lms/maker-ui';
-import { useState, type JSX } from 'react';
+import type { JSX } from 'react';
 import { ShellLink, VisuallyHidden } from '../../../_ui/parts';
 import { NEW_COURSE } from '../_copy/courses';
 import { FILE_COPY as C } from '../_copy/course-file';
@@ -10,13 +10,11 @@ import { LeaveQuestion } from '../_leave/LeaveQuestion';
 import { ADD_PATH, COURSES_PATH } from '../_list/list-state';
 import { Choosing, Refused, saidOf } from '../_package/Choosing';
 import { PACKAGE_COPY } from '../_package/package-copy';
-import { useUpload } from '../_package/useUpload';
 import { Working } from '../_package/Working';
 import { useScreenOn } from '../_upload/browser';
-import { fileKeys } from './keys';
 import { Made } from './Made';
-import { runCourseFile, type FileDone } from './run';
-import { sendCourseFile } from './send';
+import { Ready } from './Ready';
+import { useCourseFile } from './useCourseFile';
 
 const TRAIL = [
   { label: 'Courses', href: COURSES_PATH },
@@ -24,33 +22,41 @@ const TRAIL = [
   { label: C.title },
 ];
 
-/** Makes a draft from the file of a course. */
+/** The one thing there is to do or to wait for now. */
+function Now({ upload }: { upload: ReturnType<typeof useCourseFile> }): JSX.Element {
+  const { stage, said, words, choose, makeOf, forget, retry, cancel, again } = upload;
+  switch (stage.kind) {
+    case 'choosing':
+      return <Choosing {...C} onChoose={choose} onWrong={forget} takeFocus={said !== ''} />;
+    case 'ready':
+      return <Ready {...stage} onMake={() => makeOf(stage.file)} onAnother={again} />;
+    case 'done':
+      return <Made {...stage.made} />;
+    default:
+      return <Working stage={stage} onRetry={retry} onCancel={cancel} checking={words.checking} />;
+  }
+}
+
+/** Shows what is in the file of a course, and makes a draft from it. */
 export function CourseFileScreen(): JSX.Element {
-  const [keys] = useState(fileKeys);
-  const { stage, refused, said, choose, forget, retry, cancel } = useUpload<FileDone>((run) =>
-    runCourseFile({ ...run, send: sendCourseFile, keys }),
-  );
+  const upload = useCourseFile();
+  const { stage, refused, said, words } = upload;
   const during = stage.kind === 'sending' || stage.kind === 'checking' ? stage.kind : null;
+  const isOver = stage.kind === 'done' || stage.kind === 'ready';
   useScreenOn(during !== null);
   return (
     <Page>
       <PageHeader
         title={C.title}
-        description={stage.kind === 'done' ? undefined : C.lead}
+        description={isOver ? undefined : C.lead}
         breadcrumbs={<Breadcrumbs items={TRAIL} linkComponent={ShellLink} />}
       />
       {refused ? <Refused {...refused} /> : null}
-      {stage.kind === 'choosing' ? (
-        <Choosing {...C} onChoose={choose} onWrong={forget} takeFocus={said !== ''} />
-      ) : null}
-      {stage.kind === 'done' ? <Made {...stage.made} /> : null}
-      {stage.kind === 'choosing' || stage.kind === 'done' ? null : (
-        <Working stage={stage} onRetry={retry} onCancel={cancel} checking={C.checking} />
-      )}
-      <VisuallyHidden role="status">{saidOf(stage, said, C.checking.title)}</VisuallyHidden>
+      <Now upload={upload} />
+      <VisuallyHidden role="status">{saidOf(stage, said, words.checking.title)}</VisuallyHidden>
       {during ? (
         <LeaveQuestion
-          {...C.leaving[during]}
+          {...words.leaving[during]}
           confirmLabel={PACKAGE_COPY.leave}
           cancelLabel={PACKAGE_COPY.stay}
         />

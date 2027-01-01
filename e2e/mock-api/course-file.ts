@@ -2,7 +2,7 @@
 // (apps/api/src/course-file). The ZIP has the names of the real files, and nothing in them.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { buffer } from 'node:stream/consumers';
-import type { ErrorBody, ErrorCode, ImportedCourse } from '@open-lms/contracts';
+import type { CheckedCourseFile, ErrorBody, ErrorCode, ImportedCourse } from '@open-lms/contracts';
 import { zipOf } from '../helpers/zip-files.ts';
 import { courseNow, draftNow } from './admin-courses.ts';
 import { counted, saveModules } from './admin-modules.ts';
@@ -32,6 +32,7 @@ export interface CourseFileControl {
 
 const EXPORT = /^\/courses\/([^/]+)\/export$/;
 const IMPORT = '/courses/import';
+const CHECK = `${IMPORT}/check`;
 const CONTROL = '/__course-file/control';
 const CREATED = 201;
 const LOOK_AGAIN_MS = 50;
@@ -42,7 +43,7 @@ const states = new Map<string, CourseFileControl>();
 const made = new Map<string, Answer>();
 
 export const isCourseFilePath = (pathname: string): boolean =>
-  pathname === IMPORT || pathname === CONTROL || EXPORT.test(pathname);
+  [IMPORT, CHECK, CONTROL].includes(pathname) || EXPORT.test(pathname);
 
 function no(code: Refused, problems: readonly string[] = []): Answer {
   const message = `mock ${code}: this text must never reach the page`;
@@ -68,6 +69,22 @@ function make(token: string, toolsLeftOut: ImportedCourse['toolsLeftOut']): Answ
   saveModules(token, course, false, { revision: 0, modules: [{ title: 'Before a fire', items }] });
   const body: ImportedCourse = { course: counted(token, course), toolsLeftOut };
   return { status: CREATED, body };
+}
+
+/** What the same file says before it is made. It cannot know what its key made. */
+function answerCheck(token: string): Answer {
+  const { refuse, toolsLeftOut = [] } = states.get(token) ?? {};
+  if (refuse && refuse.code !== 'conflict') {
+    return no(refuse.code, refuse.problems);
+  }
+  const lessons = [{ title: FROM_FILE.firstLesson, kind: 'link' as const }];
+  const body: CheckedCourseFile = {
+    title: FROM_FILE.title,
+    kind: null,
+    modules: [{ title: 'Before a fire', lessons }],
+    toolsLeftOut,
+  };
+  return { status: 200, body };
 }
 
 function lost(req: IncomingMessage, token: string): null {
@@ -136,6 +153,9 @@ export async function answerCourseFile(
     send(res, personaFailure(caller));
   } else if (!permissionsNow(caller.token).includes('courses.manage')) {
     send(res, no('forbidden'));
+  } else if (url.pathname === CHECK) {
+    const isFile = (await buffer(req)).equals(COURSE_ZIP);
+    send(res, isFile ? answerCheck(caller.token) : no('package_refused', ['file']));
   } else if (url.pathname === IMPORT) {
     const answer = await takeFile(req, caller.token, url.searchParams.get('key'));
     if (answer) {

@@ -1,5 +1,5 @@
 import 'server-only';
-import { CourseParams, ImportCourseQuery } from '@open-lms/contracts';
+import { CheckedCourseFile, CourseParams, ImportCourseQuery } from '@open-lms/contracts';
 import { z } from 'zod';
 import { askApi, readAnswer, type ApiCallContext, type ApiResult } from './call';
 import { ImportedCourse } from './course-file-answer';
@@ -19,6 +19,18 @@ export async function openCourseFile(
   const asked = await askApi({ method: 'GET', path, timeoutMs: HOUR_MS }, context);
   return asked.ok && !asked.data.ok ? readAnswer(asked.data, z.never()) : asked;
 }
+
+/** Hands on the file of a course to be looked into. Nothing is made of it. */
+export const forwardFileToCheck = (
+  request: Request,
+  context?: ApiCallContext,
+): Promise<ApiResult<CheckedCourseFile>> =>
+  forwardZip(
+    request,
+    { path: '/courses/import/check', method: 'POST' },
+    CheckedCourseFile,
+    context,
+  );
 
 /** Hands on the file of a course, and waits while the API makes a draft of it. */
 export async function forwardCourseFile(
