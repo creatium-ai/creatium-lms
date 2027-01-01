@@ -14,6 +14,8 @@ export interface SourceModule extends Opening {
   id: string;
   title: string;
   hidden: boolean;
+  /** Shown after its last lesson. It comes along with the whole module. */
+  textBelow: string | null;
   items: ItemToCopy[];
 }
 
@@ -42,6 +44,7 @@ async function asOneModule(tx: Transaction, course: CourseRow): Promise<SourceMo
     id,
     title,
     hidden: false,
+    textBelow: null,
     ...NO_OPENING,
     items: items.map(({ started: _started, kind, ...item }) => ({
       ...item,
@@ -49,6 +52,7 @@ async function asOneModule(tx: Transaction, course: CourseRow): Promise<SourceMo
       kind: kind as CourseItemKindName,
       ltiParams: item.ltiParams ?? null,
       moreFileIds: item.moreFileIds ?? [],
+      textAbove: item.textAbove ?? null,
       optional: false,
       hidden: false,
       ...NO_OPENING,
@@ -71,10 +75,11 @@ export async function partsOf(tx: Transaction, course: CourseRow): Promise<Sourc
   }
   const modules = await modulesIn(tx, course.id);
   const items = await itemsIn(tx, course.id, true);
-  return modules.map(({ id, title, hidden, ...module }) => ({
+  return modules.map(({ id, title, hidden, textBelow, ...module }) => ({
     id,
     title,
     hidden,
+    textBelow,
     ...openingOf(module),
     items: items
       .filter(({ moduleId }) => moduleId === id)

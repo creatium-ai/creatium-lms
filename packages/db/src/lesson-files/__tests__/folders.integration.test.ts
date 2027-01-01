@@ -74,7 +74,7 @@ describe('a lesson with several files', () => {
     await save(courseId, undefined, { revision: 1, id });
     const kept = { moreFileIds: [files[1]], completionRule: 'on_open' };
     expect(await itemOf(courseId)).toMatchObject(kept);
-    await save(courseId, [], { revision: 1, id });
+    expect(await save(courseId, [], { revision: 2, id })).toMatchObject({ status: 'saved' });
     const alone = { moreFileIds: [], completionRule: 'on_confirm' };
     expect(await itemOf(courseId)).toMatchObject(alone);
   });
@@ -101,7 +101,7 @@ describe('a lesson with several files', () => {
     const link = { ...LINK_CONTENT, title: 'Link' };
     const made = await seedInModules(t.db, org, [{ ...item, completionRule: 'on_open' }, link]);
     const { courseId, id: enrolmentId, items } = made;
-    const attempt = { organisationId: org, enrolmentId, itemId: items[0], number: 1 };
+    const attempt = { organisationId: org, enrolmentId, itemId: items[0], number: 2 };
     await t.db.insert(attempts).values(attempt);
     const gone = { removedAt: new Date(), moduleId: null };
     await t.db.update(courseItems).set(gone).where(eq(courseItems.id, items[0]));

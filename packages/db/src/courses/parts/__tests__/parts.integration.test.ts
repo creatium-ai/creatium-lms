@@ -126,6 +126,19 @@ describe('parts of another course', () => {
     expect(await stored.course(t.db, from.courseId)).toMatchObject({ modulesRevision: 0 });
   });
 
+  it('bring the texts an author wrote before a lesson and after a module', async () => {
+    await t.db
+      .update(courseModules)
+      .set({ textBelow: 'Well done' })
+      .where(eq(courseModules.id, from.id));
+    await seedItem(t.db, from, 0, { title: 'First', textAbove: 'Start here' });
+    expect(await add({ moduleIds: [from.id] })).toMatchObject({ status: 'added' });
+    const [, copied] = await modulesOf(into.courseId);
+    expect(copied.textBelow).toBe('Well done');
+    const [lesson] = await storedModules.itemsOf(t.db, into.courseId);
+    expect(lesson.textAbove).toBe('Start here');
+  });
+
   it('keep whether they are optional and hidden, and come along once', async () => {
     await seedItem(t.db, into, 0);
     const hidden = await seedModule(t.db, from, 1, 'Hidden');
