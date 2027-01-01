@@ -2,6 +2,7 @@
 import {
   addonAbout,
   addonAsks,
+  addonCustom,
   AddonPausedBody,
   AddonFile,
   addonTool,
@@ -37,7 +38,10 @@ function read(file: AddonFile | undefined, tools: readonly LtiTool[]): AddonRead
   const there = tools.find(({ addon }) => addon?.domain === about.domain);
   return there
     ? { kind: 'there', name: there.name }
-    : { kind: 'addon', name: addonTool(file).name, ...about, asks: addonAsks(file) };
+    : {
+        ...{ kind: 'addon', name: addonTool(file).name, ...about },
+        ...{ asks: addonAsks(file), ...addonCustom(file) },
+      };
 }
 
 /** An admin stops an add-on, or turns it back on. */

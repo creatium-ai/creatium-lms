@@ -129,6 +129,12 @@ export const addonAbout = (file: AddonFile) => {
   return { domain, maker: file.open_lms_addon.maker, ...(description && { description }) };
 };
 
+/** The values of its maker that are kept and sent back. Nothing when it has none. */
+export const addonCustom = (file: AddonFile) => {
+  const { custom } = addonTool(file);
+  return Object.keys(custom).length > 0 ? { custom } : {};
+};
+
 const FileText = z.string().min(1).max(ADDON_LIMITS.file);
 export const ReadAddonBody = z.strictObject({ file: FileText });
 
@@ -141,6 +147,8 @@ export const AddonRead = z.discriminatedUnion('kind', [
     maker: z.string(),
     description: z.string().optional(),
     asks: AddonAccess,
+    /** What its file wants sent back each time it opens. Left out when there is nothing. */
+    custom: z.record(z.string(), z.string()).optional(),
     /** This server tells add-ons nothing about people, so nothing of it can be allowed. */
     nothingShared: z.literal(true).optional(),
     /** The server has no key to keep the secret of a webhook with. */
@@ -159,7 +167,12 @@ export const InstallAddonBody = z.strictObject({ file: FileText, allow: AddonAcc
 export type InstallAddonBody = z.infer<typeof InstallAddonBody>;
 
 /** `paused`: nothing of it works until an admin turns it back on. */
-export const AddonPausedBody = z.strictObject({ paused: z.boolean() });
+export const AddonPausedBody = z.strictObject({
+  paused: z.boolean(),
+  /** As it is turned back on: what waited for it is not sent. Left out: it is. */
+  dropWaiting: z.boolean().optional(),
+});
+export type AddonPausedBody = z.infer<typeof AddonPausedBody>;
 
 /** `secret`: of its webhook, when it has one. This is the only answer that holds it. */
 export const InstalledAddon = z.object({ tool: LtiTool, secret: z.string().min(1).optional() });

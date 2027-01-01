@@ -26,7 +26,7 @@ export const installAddon = (
 // The API answers with no body, which reads as null.
 export const pauseAddon = (
   id: string,
-  body: z.infer<typeof AddonPausedBody>,
+  body: AddonPausedBody,
   session?: ApiSession,
 ): Promise<ApiResult<null>> =>
   callAdminApi(

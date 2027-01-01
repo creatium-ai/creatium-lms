@@ -6,9 +6,13 @@ import { changed, reasonOf, refused, type Refused } from '../_actions/outcome';
 export type PauseResult = { kind: 'paused' } | Refused;
 
 /** Stops an add-on, or turns it back on. */
-export async function setPaused(id: unknown, isPaused: unknown): Promise<PauseResult> {
+export async function setPaused(
+  id: unknown,
+  isPaused: unknown,
+  drops?: unknown,
+): Promise<PauseResult> {
   const params = LtiToolParams.safeParse({ toolId: id });
-  const body = AddonPausedBody.safeParse({ paused: isPaused });
+  const body = AddonPausedBody.safeParse({ paused: isPaused, dropWaiting: drops });
   if (!params.success || !body.success) {
     return refused('failed');
   }

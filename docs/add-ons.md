@@ -41,6 +41,9 @@ Its [webhook](webhooks.md) covers the whole company, and has the same random ids
 name or an email in a message. An add-on that also gets names can tell who a message is about, and the page says
 so. Nothing about people can be allowed where `CONTEXT_INSTALL_MODE` is not `connected`.
 
+Values of its own that the file wants sent back each time it opens (`custom_parameters`) are in one closed line of
+the page, **Extra values it asks for**.
+
 If the secret was lost on its way, remove the tool and add the file again.
 
 What the admin allowed is in the audit log (`addon.installed`). The addresses and the key of an add-on cannot be
@@ -63,6 +66,9 @@ happens.
 An add-on that a course or the library still opens cannot be removed. Pause it, and change the course first. A
 learner whose course needs a paused add-on cannot finish it until you turn the add-on back on.
 
+When you turn one back on, the messages that still wait are sent. Tick **Do not send the messages that still
+wait** to drop them instead.
+
 ## When a host leaves the list
 
 An add-on stops as soon as the API runs with a list that lacks one of the hosts in its file, in both directions:
@@ -71,9 +77,16 @@ company on the server. The admin sees it on **Outside tools**, on **Webhooks** a
 settings. Put the host back and it goes on as before, unless an admin has paused it. With an empty list, all
 add-ons stop.
 
-When `CONTEXT_INSTALL_MODE` is not `connected`, an add-on opens without names and its webhook sends nothing.
+When `CONTEXT_INSTALL_MODE` is not `connected`, an add-on opens without names and its webhook sends
+nothing. What waits for it is given up after three days.
 
 Tools that were added by hand do not follow the list and cannot be paused.
+
+## When a company moves to another server
+
+An add-on moves with its pause, and the new server's own list decides. If `LTI_ADDON_HOSTS` of the new server
+lacks one of its hosts, it is stopped there. Its webhook stays behind, as its secret opens only on the old
+server: add the address again at **Webhooks** and choose the add-on. Its maker needs the new addresses too.
 
 ## The file
 

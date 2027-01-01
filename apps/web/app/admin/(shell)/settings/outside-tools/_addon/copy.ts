@@ -28,6 +28,8 @@ export const ASK = {
     'It gets the random ID, the course and the time. If you also allow names or email addresses, it can tell who it is about.',
   nothingShared:
     'This server tells add-ons nothing about people, so it gets no more than that. Whoever runs your server can change that.',
+  extras: 'Extra values it asks for',
+  extrasHint: 'They are kept here and sent back to it each time it opens.',
   submit: 'Add tool',
   busy: 'Adding',
 } as const;
@@ -49,7 +51,8 @@ export function fileProblem(read: Exclude<AddonRead, Addon>): string {
   return `This file is not an add-on we can use.${parts}`;
 }
 
-const INSIDE = 'Its webhook has an address inside a private network, so it was not added.';
+const NOT_REACHED =
+  'The address of its webhook cannot be reached from the internet, so it was not added.';
 /** Why it was not added, by what the API names. */
 export const NOT_ADDED: Readonly<Record<string, string>> & { other: string } = {
   there: `You have this add-on already. ${NEW_SECRET}`,
@@ -57,7 +60,7 @@ export const NOT_ADDED: Readonly<Record<string, string>> & { other: string } = {
   webhook: 'The address of its webhook is in your list of webhooks. Remove it there first.',
   limit:
     'You have as many webhooks as there can be. Remove one, or do not tick what it is told about everyone.',
-  'body.url': INSIDE,
+  'body.url': NOT_REACHED,
   CONNECTOR_SECRETS_KEY: NEEDS_KEY,
   other: 'It was not added. Choose the file again.',
 };

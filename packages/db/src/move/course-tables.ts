@@ -18,6 +18,13 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     ),
   },
   {
+    // With its pause and its hosts, so the list of the new server decides whether it works there.
+    table: schema.ltiAddons,
+    moves: columns(
+      'tool_id organisation_id domain hosts maker description asked paused_at created_at',
+    ),
+  },
+  {
     table: schema.videos,
     moves: columns(
       `id organisation_id course_id module_id item_id uploaded_by state storage_key file_name

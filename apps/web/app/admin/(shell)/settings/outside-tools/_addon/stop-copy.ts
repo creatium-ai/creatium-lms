@@ -8,7 +8,8 @@ export const PAUSE = {
 export const pauseTitle = (name: string): string => `Pause ${name}?`;
 
 export const RESUME = {
-  text: 'It opens again, and it gets what you allowed before. Messages that still wait are sent.',
+  text: 'It opens again, and it gets what you allowed before. Messages that still wait are sent, unless you choose otherwise.',
+  drop: 'Do not send the messages that still wait',
   confirm: 'Turn back on',
   done: 'The add-on is back on.',
 } as const;

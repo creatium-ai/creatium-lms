@@ -84,6 +84,19 @@ it('has no tick set, and sends only what is ticked', async () => {
   await waitFor(() => expect(screen.queryByText(secret)).toBeNull());
 });
 
+it('has the values of its maker in one line that is closed', async () => {
+  await choose({ ...ADDON, custom: { level: 'two' } });
+  const extras = (await screen.findByText('Extra values it asks for')).closest('details');
+  expect(extras?.open).toBe(false);
+  expect(extras?.textContent).toContain('leveltwo');
+});
+
+it('has no such line without them', async () => {
+  await choose(ADDON);
+  await screen.findByText(/Made by Example Learning/);
+  expect(screen.queryByText('Extra values it asks for')).toBeNull();
+});
+
 it('offers no tick on a server that shares nothing about people', async () => {
   await choose({ ...ADDON, nothingShared: true });
   expect(await screen.findByText(/tells add-ons nothing about people/)).toBeTruthy();

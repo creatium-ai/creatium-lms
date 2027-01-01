@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   addonAbout,
   addonAsks,
+  addonCustom,
   AddonPausedBody,
   AddonRead,
   addonTool,
@@ -128,6 +129,7 @@ function registerRead(api: Api, { db, lti, webhooks }: Around): void {
         name: addonTool(read.file).name,
         ...about,
         asks: addonAsks(read.file),
+        ...addonCustom(read.file),
         ...(installMode !== 'connected' && { nothingShared: true as const }),
         ...(!webhooks.box && { needsKey: true as const }),
       };
@@ -180,9 +182,9 @@ function registerPause(api: Api, { db }: Around): void {
     response: z.null(),
     status: 204,
     errors: ['not_found'],
-    handler: async ({ principal, requestId, params: { toolId }, body: { paused } }) => {
+    handler: async ({ principal, requestId, params: { toolId }, body }) => {
       const actor = actorOf(principal, requestId);
-      const result = await setAddonPaused(db(), actor, policy, toolId, paused);
+      const result = await setAddonPaused(db(), actor, policy, toolId, body);
       if (result !== 'done') {
         throw result === 'not_found' ? noSuchTool() : forbidden();
       }

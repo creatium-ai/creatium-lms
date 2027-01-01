@@ -13,6 +13,10 @@ export async function installAddonAction(input: unknown): Promise<InstallResult>
   return installFromFile(input);
 }
 
-export async function pauseAddonAction(id: unknown, isPaused: unknown): Promise<PauseResult> {
-  return setPaused(id, isPaused);
+export async function pauseAddonAction(
+  id: unknown,
+  isPaused: unknown,
+  drops?: unknown,
+): Promise<PauseResult> {
+  return setPaused(id, isPaused, drops);
 }

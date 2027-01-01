@@ -42,6 +42,8 @@ test('an admin adds a tool from its file, and allows only some of what it asks f
     await atEverySize(page, async () => {
       await expect(dialog.getByRole('checkbox', { name: 'Course completed' })).toBeVisible();
     });
+    await dialog.getByText('Extra values it asks for').click();
+    await expect(dialog.getByText('level', { exact: true })).toBeVisible();
     await expectSound(page);
   });
 

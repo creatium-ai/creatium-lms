@@ -12,6 +12,7 @@ export const addonAt = (host: string): string =>
       domain: host,
       description: 'Short quizzes after a lesson.',
       target_link_uri: `https://${host}/launch`,
+      custom_parameters: { level: 'two' },
       claims: ['sub', 'name', 'email'],
     },
     open_lms_addon: {

@@ -107,6 +107,24 @@ function Wishes(props: ConsentProps): JSX.Element {
   );
 }
 
+/** What its maker wants sent back, which says nothing about anybody here. */
+function Extras({ custom }: Pick<Addon, 'custom'>): JSX.Element | null {
+  return custom ? (
+    <S.Closed>
+      <summary>{ASK.extras}</summary>
+      <S.Soft>{ASK.extrasHint}</S.Soft>
+      <dl>
+        {Object.entries(custom).map(([name, value]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </S.Closed>
+  ) : null;
+}
+
 /** The one page that says who makes the add-on, what it gets, and what it asks for. */
 export function Consent(props: ConsentProps): JSX.Element {
   const { addon } = props;
@@ -120,6 +138,7 @@ export function Consent(props: ConsentProps): JSX.Element {
         {addon.description ? <S.Soft>{addon.description}</S.Soft> : null}
         <S.Soft>{ASK.always}</S.Soft>
         <Wishes {...props} />
+        <Extras custom={addon.custom} />
       </Stack>
     </Said>
   );

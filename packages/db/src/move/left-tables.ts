@@ -34,8 +34,6 @@ export const LEFT_TABLES: readonly LeftTable[] = [
   { table: schema.ltiLaunches, is: 'stays', why: OPENS },
   { table: schema.ltiAccessTokens, is: 'stays', why: OPENS },
   { table: schema.ltiAssertions, is: 'stays', why: OPENS },
-  // Its tool moves, as an outside tool like any other.
-  { table: schema.ltiAddons, is: 'stays', why: 'each server has its own list of add-ons' },
   { table: schema.webhooks, is: 'stays', why: SEALED },
   { table: schema.webhookSubjects, is: 'stays', why: 'belong to the webhooks, which stay' },
   { table: schema.webhookDeliveries, is: 'stays', why: 'are sent, or were, by this server' },

@@ -39,6 +39,8 @@ test('an admin pauses an add-on, turns it back on and removes it', async ({
 
   await test.step('it is turned back on', async () => {
     await ask('Turn back on');
+    await dialog.getByRole('checkbox', { name: /^Do not send the messages/ }).check();
+    await expectSound(page);
     await dialog.getByRole('button', { name: 'Turn back on' }).click();
     await expect(row).not.toContainText('Paused');
   });

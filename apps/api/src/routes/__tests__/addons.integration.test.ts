@@ -4,7 +4,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { schema } from '@open-lms/db';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '@open-lms/db/testing';
-import { anAddonFile } from '../../__tests__/addon-file.js';
+import { ADDON, anAddonFile } from '../../__tests__/addon-file.js';
 import { ltiOptions } from '../../__tests__/lti-tool.js';
 import { startSignIn, type Caller, type SignIn } from '../../__tests__/sign-in.js';
 import { outsideAddress } from '../../__tests__/webhooks.js';
@@ -92,6 +92,14 @@ describe('an add-on', () => {
       },
     });
     expect((await tools()).body.items).toEqual([]);
+  });
+
+  it('says which values of its maker are kept and sent back', async () => {
+    const part = 'https://purl.imsglobal.org/spec/lti-tool-configuration';
+    const custom = { level: 'two', region: 'eu' };
+    const file = anAddonFile({ [part]: { ...ADDON[part], custom_parameters: custom } });
+    expect((await read(file).expect(200)).body.custom).toEqual(custom);
+    expect((await install(NOTHING, {}, file).expect(201)).body.tool.custom).toEqual(custom);
   });
 
   it('gets only what was allowed, with a webhook that uses the ids of its lessons', async () => {

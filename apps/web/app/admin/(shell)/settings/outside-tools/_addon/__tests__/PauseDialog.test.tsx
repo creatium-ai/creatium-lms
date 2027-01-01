@@ -60,6 +60,7 @@ it('names what stops and what stays before it pauses one', async () => {
   await menu(addon());
   await choose('Pause');
   expect(screen.getByText(PAUSE.text)).toBeTruthy();
+  expect(screen.queryByRole('checkbox')).toBeNull();
   expect(pauseAddonAction).not.toHaveBeenCalled();
   await actor.click(screen.getByRole('button', { name: 'Pause' }));
   expect(pauseAddonAction).toHaveBeenCalledWith(TOOL_ID, true);
@@ -71,8 +72,18 @@ it('turns one back on', async () => {
   expect(screen.getByText(/^Paused:/)).toBeTruthy();
   await choose('Turn back on');
   await actor.click(screen.getByRole('button', { name: 'Turn back on' }));
-  expect(pauseAddonAction).toHaveBeenCalledWith(TOOL_ID, false);
+  expect(pauseAddonAction).toHaveBeenCalledWith(TOOL_ID, false, false);
   expect((await screen.findAllByText(RESUME.done)).length).toBeGreaterThan(0);
+});
+
+it('drops what waited only when that is ticked', async () => {
+  await menu(addon('paused'));
+  await choose('Turn back on');
+  const box = screen.getByRole<HTMLInputElement>('checkbox', { name: RESUME.drop });
+  expect(box.checked).toBe(false);
+  await actor.click(box);
+  await actor.click(screen.getByRole('button', { name: 'Turn back on' }));
+  expect(pauseAddonAction).toHaveBeenCalledWith(TOOL_ID, false, true);
 });
 
 it('says what goes and what stays before it removes one', async () => {
