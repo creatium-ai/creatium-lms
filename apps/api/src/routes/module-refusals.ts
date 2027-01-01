@@ -38,5 +38,13 @@ export const REFUSALS: Record<SaveRefusal, () => ApiError> = {
     'Some lessons or modules wait for each other, so nobody could open them. Change what one of them waits for.',
     'opens',
   ),
+  people_hidden: conflict(
+    'This opens for some people by a group or a field that you cannot see, so you cannot change it.',
+    'opensFor',
+  ),
+  no_such_people: conflict(
+    'Choose a group, or a list or text field, that is there and that you can see.',
+    'opensFor',
+  ),
   not_launchable: conflict('A published course needs an item, and every video needs its length'),
 };

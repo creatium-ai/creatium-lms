@@ -95,6 +95,7 @@ async function writeModules(tx: Transaction, course: Owner, plan: ModulePlan): P
         opensAt: sent(courseModules.opensAt),
         opensAfterDays: sent(courseModules.opensAfterDays),
         opensWhen: sent(courseModules.opensWhen),
+        opensFor: sent(courseModules.opensFor),
         position: sent(courseModules.position),
         updatedAt: sql`now()`,
       },
@@ -110,6 +111,7 @@ const PLACED = {
   opensAt: sent(courseItems.opensAt),
   opensAfterDays: sent(courseItems.opensAfterDays),
   opensWhen: sent(courseItems.opensWhen),
+  opensFor: sent(courseItems.opensFor),
 };
 
 async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Promise<void> {

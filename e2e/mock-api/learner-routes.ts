@@ -503,6 +503,12 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
       .flatMap((held) => itemsOf(held))
       .filter(({ course }) => course.id === itemId)
       .forEach(({ course }) => void (course.waitsFor = waitsFor)),
+  // An author gives a lesson to a group that this learner is not in.
+  'for-others': (session, { courseId, itemId }) =>
+    heldIn(session, courseId)
+      .flatMap((held) => itemsOf(held))
+      .filter(({ course }) => course.id === itemId)
+      .forEach(({ course }) => Object.assign(course, { forOthers: true, optional: true })),
   'optional-item': (session, { courseId, itemId }) =>
     heldIn(session, courseId)
       .flatMap(({ modules }) => modules?.flatMap(({ items }) => items) ?? [])

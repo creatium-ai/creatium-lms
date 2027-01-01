@@ -4,6 +4,7 @@ import { Cmi5Package } from './cmi5.js';
 import { CourseContent, ItemContentInput } from './content.js';
 import { Course, CourseParams, NO_CONTROL, oneLine, Title, YesOrNo } from './course.js';
 import { ItemPackage } from './item-package.js';
+import { OpensFor, ShownOpensFor } from './opens-for.js';
 import { ScormPackage } from './scorm.js';
 
 export const MAX_COURSE_MODULES = 50;
@@ -90,6 +91,8 @@ export const CourseItem = z.object({
   hidden: z.boolean().optional(),
   /** Left out when it is open from the start. */
   opens: LessonOpening.optional(),
+  /** Left out when it is for everyone in the course. */
+  opensFor: ShownOpensFor.optional(),
   id: z.guid(),
   title: z.string(),
   description: z.string().nullable(),
@@ -108,6 +111,7 @@ export const CourseModule = z.object({
   /** Learners see neither it nor the items in it. Left out when they do. */
   hidden: z.boolean().optional(),
   opens: LessonOpening.optional(),
+  opensFor: ShownOpensFor.optional(),
   items: z.array(CourseItem),
 });
 export type CourseModule = z.infer<typeof CourseModule>;
@@ -154,6 +158,8 @@ export const SavedItem = z
     hidden: z.boolean().optional(),
     /** The same. Null, it is open from the start. */
     opens: LessonOpening.nullable().optional(),
+    /** The same. Null, it is for everyone. */
+    opensFor: OpensFor.nullable().optional(),
     id: z.guid().optional(),
     /** Only a copy from the library can leave it out: it is then called what it is called there. */
     title: Title.optional(),
@@ -191,6 +197,7 @@ export const SavedModule = z.strictObject({
   title: Title,
   hidden: z.boolean().optional(),
   opens: LessonOpening.nullable().optional(),
+  opensFor: OpensFor.nullable().optional(),
   items: z.array(SavedItem).max(MAX_MODULE_ITEMS),
 });
 export type SavedModule = z.infer<typeof SavedModule>;

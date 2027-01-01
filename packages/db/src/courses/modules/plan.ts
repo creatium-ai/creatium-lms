@@ -63,6 +63,7 @@ const MODULE_FIELDS = [
   'opensAt',
   'opensAfterDays',
   'opensWhen',
+  'opensFor',
   'position',
 ] as const;
 const ITEM_FIELDS = [
@@ -72,6 +73,7 @@ const ITEM_FIELDS = [
   'opensAt',
   'opensAfterDays',
   'opensWhen',
+  'opensFor',
   'position',
   'kind',
   'title',

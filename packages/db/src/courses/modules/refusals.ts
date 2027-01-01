@@ -6,6 +6,8 @@ import { holdPages } from '../../lesson-pages/hold.js';
 import { haveAllPages } from '../../lesson-pages/read.js';
 import { type CourseRow } from '../authoring.js';
 import { shownIn } from '../items/shown.js';
+import { type SeesPeople } from '../people-rules/names.js';
+import { peopleRefusal } from '../people-rules/refusal.js';
 import { hasCircle, namesUnknown, type WaitingModules } from './circle.js';
 import { type HeldItems } from './fill.js';
 import { packageRefusal } from './own-packages.js';
@@ -40,7 +42,7 @@ export function refusalOfItems(
 }
 
 /** Refuses conditions that name nothing in this course, and those that wait for each other. */
-export function refusalOfConditions(
+function refusalOfConditions(
   { modules }: Ready,
   before: WaitingModules,
 ): SaveModulesResult | undefined {
@@ -48,6 +50,21 @@ export function refusalOfConditions(
     return { status: 'unknown' };
   }
   return hasCircle(modules) ? { status: 'waits_in_circle' } : undefined;
+}
+
+/** Refuses a change of when something opens, or for whom, that cannot be or is not theirs to make. */
+export async function refusalOfOpening(
+  tx: Transaction,
+  { organisationId }: CourseRow,
+  ready: Ready,
+  { before, sees }: { before: WaitingModules; sees?: SeesPeople },
+): Promise<SaveModulesResult | undefined> {
+  const refused = refusalOfConditions(ready, before);
+  if (refused) {
+    return refused;
+  }
+  const status = await peopleRefusal(tx, organisationId, { now: ready.modules, before }, sees);
+  return status && { status };
 }
 
 /** Refuses an assessment of a skill that is gone. The others are held until it is saved. */

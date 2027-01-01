@@ -4,6 +4,7 @@ import { giveAfterSettling } from '../../enrolment-rules/after-course.js';
 import { type Database } from '../../sign-in.js';
 import { rowsOf } from '../raw.js';
 import { OPEN_RENEWAL } from '../renewing.js';
+import { isForThem } from './for-people.js';
 import { isRequired } from './shown.js';
 
 /**
@@ -68,8 +69,22 @@ interface Finished {
  */
 const AFTER_LOSING_IT = sql`greatest(now(), d.removed_at + interval '1 microsecond')`;
 
+/** The required items. `is_limited`: it, or its module, is for some people only. */
+const requiredOf = (courseId: SQL): SQL => sql`
+  select i.id, i.module_id, i.opens_for, i.opens_for is not null or exists (
+    select 1 from course_modules m where m.id = i.module_id and m.opens_for is not null
+  ) as is_limited
+  from course_items i where i.course_id = ${courseId} and ${isRequired()}`;
+
+/** How many of them are for the learner of `d`. Only the limited ones are asked about each time. */
+const COUNT_FOR_THEM = sql`
+  select (select count(*) from items where not items.is_limited) + count(*) as "count"
+  from items i join enrolments e on e.id = d.enrolment_id
+  where i.is_limited and ${isForThem(sql`i`, sql`e`)}`;
+
 // Written from what the items hold now, so the same call repairs a row that fell behind. A course
-// once finished stays finished, and the time of an item taken out or hidden was still spent.
+// once finished stays finished, and the time of an item taken out or hidden was still spent. What is
+// for other people is not waited for.
 async function addUp(
   db: Database,
   courseId: SQL,
@@ -79,9 +94,7 @@ async function addUp(
   const [finished] = await rowsOf<Finished>(
     db,
     sql`
-    with items as (
-      select i.id from course_items i where i.course_id = ${courseId} and ${isRequired()}
-    ),
+    with items as (${requiredOf(courseId)}),
     done as (
       select e.id as enrolment_id, e.removed_at,
         coalesce(sum(case when a.completed_at is not null then 1 else a.progress end)
@@ -100,7 +113,7 @@ async function addUp(
         case when n."count" = 0 then 0 else least(1, d.shares / n."count") end as progress,
         case when n."count" > 0 and d.finished = n."count" then ${finishedAt} end
           as completed_at
-      from done d, (select count(*) as "count" from items) n
+      from done d cross join lateral (${COUNT_FOR_THEM}) n
     ),
     ${MOVED_ON},
     ${FIRST_COMPLETION}

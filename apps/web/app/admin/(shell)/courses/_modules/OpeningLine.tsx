@@ -6,6 +6,7 @@ import { useIsClient } from '../../../../_ui/useIsClient';
 import { afterText, CONDITION_COPY } from './conditions';
 import { afterStart, type DraftOpening } from './opening';
 import { PartsContext, type Parts } from './parts';
+import { PEOPLE_COPY, peopleText } from './people';
 
 export interface OpeningLineProps {
   opens: DraftOpening;
@@ -15,6 +16,7 @@ export interface OpeningLineProps {
 }
 
 type Opens = NonNullable<DraftOpening>;
+const DOT = ' \u00b7 ';
 
 /** The date of it. Nothing once that has come, or without one. */
 function dayOf(opens: Opens, isClient: boolean): JSX.Element | string | null {
@@ -34,18 +36,34 @@ function restOf({ when }: Opens, hasDay: boolean, parts: Parts): string {
   }
   const first = afterText(when, parts);
   if (first === null) {
-    return `${hasDay ? ' \u00b7 ' : ''}${CONDITION_COPY.letGo}`;
+    return `${hasDay ? DOT : ''}${CONDITION_COPY.letGo}`;
   }
   return `${hasDay ? ', and' : 'Opens'} after ${first}`;
 }
 
-/** When a lesson or a module opens, in the lists of its author. Nothing when it is open. */
+/** Whom it opens for, after the rest or without it. */
+function whomOf({ people }: Opens, isAlone: boolean): string {
+  if (!people) {
+    return '';
+  }
+  const names = peopleText(people);
+  if (names === null) {
+    return `${isAlone ? '' : DOT}${PEOPLE_COPY.letGo}`;
+  }
+  return isAlone ? `Opens for ${names}` : `${DOT}for ${names}`;
+}
+
+/** When a lesson or a module opens and for whom, in the lists of its author. Nothing when it is open. */
 export function OpeningLine(props: OpeningLineProps): JSX.Element | null {
   const { opens, before = '', after = '' } = props;
   const { parts } = useContext(PartsContext);
   const isClient = useIsClient();
-  const day = opens ? dayOf(opens, isClient) : null;
-  const rest = opens ? restOf(opens, day !== null, parts) : '';
+  if (!opens) {
+    return null;
+  }
+  const day = dayOf(opens, isClient);
+  const first = restOf(opens, day !== null, parts);
+  const rest = first + whomOf(opens, day === null && first === '');
   return day === null && rest === '' ? null : (
     <span>
       {before}

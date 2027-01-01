@@ -2,7 +2,7 @@ import type { ItemPackage, SavedItem, SavedModule } from '@open-lms/contracts';
 import type { CourseModules, ShownContent } from '../../../../_api/course-shape';
 import { withKnown } from './conditions';
 import { marksOf, sameMarks } from './marks';
-import type { DraftOpening } from './opening';
+import { draftOpening, type DraftOpening } from './opening';
 import { moduleName, NO_NAME, ownName } from '../../../../_api/module-name';
 import { sentContent } from './sent-content';
 
@@ -87,13 +87,17 @@ export function draftOf({ modules }: Pick<CourseModules, 'modules'>): Draft {
   if (modules.length === 0) {
     return FIRST_DRAFT;
   }
-  return modules.map(({ id, title, hidden, opens, items }) => ({
+  return modules.map(({ id, title, hidden, opens, opensFor, items }) => ({
     key: id,
     id,
     title: ownName(title),
     ...(hidden && { hidden }),
-    ...(opens && { opens }),
-    items: items.map((item) => ({ key: item.id, ...item })),
+    ...draftOpening(opens, opensFor),
+    items: items.map(({ opens: own, opensFor: whom, ...item }) => ({
+      key: item.id,
+      ...item,
+      ...draftOpening(own, whom),
+    })),
   }));
 }
 

@@ -1,4 +1,5 @@
 import { sql, type SQL } from 'drizzle-orm';
+import { isForThem } from './for-people.js';
 import { isRequired, isShown } from './shown.js';
 import { isOver, percentOf, SCORED_KINDS } from './score.js';
 
@@ -35,8 +36,8 @@ const doneBy = (enrolment: SQL, item: SQL): SQL => sql`exists (select 1 from att
 const percentAsked = sql`least((rule->>'percent')::int,
   case when wanted.kind = 'questions' then (wanted.question_set->>'passPercent')::int end)`;
 
-// A lesson learners do not see, or that gives no score any more, asks for nothing. Nobody could
-// ever do it, so it must not keep anyone out.
+// A lesson learners do not see, that is for other people, or that gives no score any more, asks for
+// nothing. They could never do it, so it must not keep them out.
 const lessonAsked = (item: SQL, enrolment: SQL): SQL => sql`
   select wanted.title, false as is_module, ${percentAsked} as percent,
     jsonb_build_array(wanted.id) as ids,
@@ -46,10 +47,10 @@ const lessonAsked = (item: SQL, enrolment: SQL): SQL => sql`
     end as met
   from course_items wanted
   where wanted.id = (rule->>'lesson')::uuid and wanted.course_id = ${item}.course_id
-    and ${isShown(sql`wanted`)}
+    and ${isShown(sql`wanted`)} and ${isForThem(sql`wanted`, enrolment)}
     and (rule->>'percent' is null or wanted.kind in ${SCORED_KINDS})`;
 
-// Done when its required lessons are. Without any it asks for nothing.
+// Done when its required lessons for this learner are. Without any it asks for nothing.
 const moduleAsked = (item: SQL, enrolment: SQL): SQL => sql`
   select min(part.title), true, null::int,
     coalesce(jsonb_agg(wanted.id order by wanted.position)
@@ -57,6 +58,7 @@ const moduleAsked = (item: SQL, enrolment: SQL): SQL => sql`
     bool_and(${doneBy(enrolment, sql`wanted`)})
   from course_modules part
   join course_items wanted on wanted.module_id = part.id and ${isRequired(sql`wanted`)}
+    and ${isForThem(sql`wanted`, enrolment)}
   where part.id = (rule->>'module')::uuid and part.course_id = ${item}.course_id
   group by part.id`;
 

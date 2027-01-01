@@ -47,6 +47,9 @@ function conflictOf(failure: ApiFailure): Failure | undefined {
   if (failure.paths?.includes('opens')) {
     return { kind: 'waits_in_circle' };
   }
+  if (failure.paths?.includes('opensFor')) {
+    return { kind: 'people_gone' };
+  }
   if (failure.paths?.includes('modules')) {
     return { kind: 'required_lesson' };
   }

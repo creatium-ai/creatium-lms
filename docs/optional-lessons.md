@@ -31,6 +31,19 @@ A lesson or a module can also wait for other things of the same course (`opens_w
 - A copy of a course keeps the conditions, on its own lessons. Lessons copied into another course keep those on what was copied with them. In a course file they name lessons and modules by their number.
 - In the API they are in `opens.when`, for example `{ "when": { "match": "all", "conditions": [{ "lesson": "<id>", "percent": 80 }] } }`, alone or beside `at` or `afterDays`. What is sent in `opens` replaces all of it: a client that sends only a date removes the conditions. Left out, `opens` stays as it is.
 
+### For some people
+
+A lesson or a module can open for some people only (`opens_for`): who is in a group, or who has something in one of the company's own fields. That is a choice of a list, or the same text. With more than one, all of them or any of them. `items/for-people` is the one rule, and `items/opening` joins it to the date and to what comes first. What a lesson and its module ask for must both be met.
+
+- Everyone else sees the lesson in its place, closed, with "Opens for some people". Nobody is told which group or field that is.
+- For them it is as an optional lesson: it does not count for the course, and no other lesson waits for it.
+- Who started a lesson keeps it, also after they leave the group.
+- A group, a field or a choice that was removed asks for nothing. The author sees that in the list. When nothing is left, the lesson is for everyone again.
+- In the API it is `opensFor`, beside `opens`: `{ "match": "any", "conditions": [{ "group": "<id>" }, { "field": "<id>", "is": "<id of a choice, or text>" }] }`. Left out, it stays as it is. Null removes it.
+- An author reads the groups with `people.read`, and the fields that `GET /own-fields` gives them. Of a rule with anything else in it they only read `"hidden": true`, and cannot change it (409, `opensFor`).
+- A copy of a course keeps it. A course file does not have it: groups and fields are of one company.
+- When somebody joins or leaves a group, their progress is counted again with the next thing they do in the course, or the next save of the course.
+
 ## Database
 
 Under `packages/db/src/courses`

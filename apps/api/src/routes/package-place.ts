@@ -13,6 +13,7 @@ import {
   type LessonsRefusal,
   type PackageSeen,
   type PackageTarget,
+  type SeesPeople,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { toCourseModules } from './course-modules.js';
@@ -59,12 +60,13 @@ export async function modulesNow(
   db: Database,
   organisationId: string,
   courseId: string,
+  sees?: SeesPeople,
 ): Promise<CourseModules> {
   const found = await findCourseModules(db, organisationId, courseId);
   if (!found) {
     throw noSuchCourse();
   }
-  return toCourseModules(db, organisationId, found);
+  return toCourseModules(db, organisationId, found, sees);
 }
 
 /** Asked before an upload is read: nobody waits for one that has nowhere to go. */

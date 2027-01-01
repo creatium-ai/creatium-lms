@@ -180,8 +180,8 @@ export async function copiedIn(
         return { module, item };
       }
       const copy = 'item' in found ? copyOf(found.item, each) : copyOfUpload(found.course, each);
-      const { optional, hidden, opensAt, opensAfterDays, opensWhen } = each;
-      items.push({ ...copy, optional, hidden, opensAt, opensAfterDays, opensWhen });
+      const { optional, hidden, opensAt, opensAfterDays, opensWhen, opensFor } = each;
+      items.push({ ...copy, optional, hidden, opensAt, opensAfterDays, opensWhen, opensFor });
     }
     modules.push({ ...rest, items });
   }

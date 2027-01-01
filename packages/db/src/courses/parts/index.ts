@@ -68,14 +68,15 @@ const isLater = (one: Opening, other: Opening): boolean =>
     one.opensAfterDays > other.opensAfterDays);
 
 /**
- * A lesson taken without its module opens as it did: on the later of the two days, and after what
- * it waits for, or else its module. A day and a number of days cannot be compared, and then its own
- * counts.
+ * A lesson taken without its module opens as it did: on the later of the two days, after what it
+ * waits for and for its people, or else those of its module. A day and a number of days cannot be
+ * compared, and then its own counts.
  */
 const openingIn = (module: Opening, item: Opening): Opening => {
   const hasOwn = item.opensAt !== null || item.opensAfterDays !== null;
   const { opensAt, opensAfterDays } = hasOwn && !isLater(module, item) ? item : module;
-  return { opensAt, opensAfterDays, opensWhen: item.opensWhen ?? module.opensWhen };
+  const opensWhen = item.opensWhen ?? module.opensWhen;
+  return { opensAt, opensAfterDays, opensWhen, opensFor: item.opensFor ?? module.opensFor };
 };
 
 /** Undefined when something chosen is not in the course. */

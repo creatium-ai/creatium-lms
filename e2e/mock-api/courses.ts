@@ -41,6 +41,8 @@ export interface MockCourse {
   opensAt?: string;
   /** The lesson to finish first. With `percent`, only a score opens it, and the mock gives none. */
   waitsFor?: { id: string; percent?: number };
+  /** A lesson that is for other people. Like an optional one, it does not count. */
+  forOthers?: boolean;
   prerequisite?: boolean;
 }
 

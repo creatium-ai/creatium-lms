@@ -1,8 +1,43 @@
-import { LessonOpening, MAX_OPENS_AFTER_DAYS, USUAL_YEARS } from '@open-lms/contracts';
+import {
+  LessonOpening,
+  MAX_OPENS_AFTER_DAYS,
+  ShownOpensFor,
+  USUAL_YEARS,
+} from '@open-lms/contracts';
+import { z } from 'zod';
 import { whenOf, whenValues, wrongIn, type WhenValues } from './conditions';
+import { bareOf, peopleOf, peopleValues, wrongWho, type PeopleValues } from './people';
 
-/** When a lesson or a module opens, as a draft has it. Null or left out: from the start. */
-export type DraftOpening = LessonOpening | null | undefined;
+const people = { people: ShownOpensFor.optional() };
+const [At, AfterDays, When] = LessonOpening.options;
+
+/** When a lesson or a module opens and for whom, in one. The API has the two apart. */
+export const KeptOpening = z.union([
+  At.extend(people),
+  AfterDays.extend(people),
+  When.extend(people),
+  z.strictObject({ when: z.undefined().optional(), people: ShownOpensFor }),
+]);
+
+/** As a draft has it. Null or left out: from the start, for everyone. */
+export type DraftOpening = z.infer<typeof KeptOpening> | null | undefined;
+
+/** What the API tells about it, as a draft has it. */
+export const draftOpening = (
+  opens: LessonOpening | undefined,
+  opensFor: ShownOpensFor | undefined,
+): { opens?: NonNullable<DraftOpening> } => {
+  if (!opensFor) {
+    return opens ? { opens } : {};
+  }
+  return { opens: { ...opens, people: opensFor } };
+};
+
+/** When it opens, without for whom. */
+export function datesOf(opens: DraftOpening): LessonOpening | null {
+  const { people: _people, ...dates } = opens ?? {};
+  return Object.keys(dates).length > 0 ? (dates as LessonOpening) : null;
+}
 
 export const OPENING_COPY = {
   label: 'Opens',
@@ -30,6 +65,7 @@ export interface OpeningValues {
   days: string;
   /** What comes before it, besides. */
   when: WhenValues;
+  people: PeopleValues;
 }
 
 const LOCAL_LENGTH = '2027-01-05T09:00'.length;
@@ -41,7 +77,8 @@ function localOf(iso: string): string {
 }
 
 export function openingValues(opens: DraftOpening): OpeningValues {
-  const empty = { local: '', days: '', when: whenValues(opens?.when) };
+  const rest = { when: whenValues(opens?.when), people: peopleValues(opens?.people) };
+  const empty = { local: '', days: '', ...rest };
   if (opens && 'at' in opens) {
     return { ...empty, way: 'day', local: localOf(opens.at) };
   }
@@ -89,25 +126,38 @@ function checkDate(values: OpeningValues, was: DraftOpening): OpeningCheck {
 /** Whether the date is what has to be put right first. */
 export const isDateWrong = (values: OpeningValues): boolean => !checkDate(values, null).ok;
 
-/** What was typed: a date, what comes before it, both or neither. */
+/** Whether the lessons before it are what has to be put right first. */
+export const isWhenWrong = ({ when }: OpeningValues): boolean => when.rows.some(wrongIn);
+
+/** What was typed: a date, what comes before it, and for whom. Each of them can be left out. */
 export function checkOpening(values: OpeningValues, was: DraftOpening): OpeningCheck {
   const date = checkDate(values, was);
   if (!date.ok) {
     return date;
   }
-  const error = values.when.rows.map(wrongIn).find(Boolean);
+  const { rows } = values.people;
+  const error = [...values.when.rows.map(wrongIn), ...rows.map(wrongWho)].find(Boolean);
   if (error) {
     return { ok: false, error };
   }
   const when = whenOf(values.when);
-  if (when) {
-    return { ok: true, opens: { ...date.opens, when } };
+  const whom = peopleOf(values.people);
+  const opens = { ...date.opens, ...(when && { when }), ...(whom && { people: whom }) };
+  if (Object.keys(opens).length > 0) {
+    return { ok: true, opens: opens as DraftOpening };
   }
-  return { ok: true, opens: date.opens ?? (was ? null : undefined) };
+  return { ok: true, opens: was ? null : undefined };
 }
 
+export const sameDates = (one: DraftOpening, other: DraftOpening): boolean =>
+  JSON.stringify(datesOf(one)) === JSON.stringify(datesOf(other));
+
+/** Another name of the same group or field is no change. */
+export const samePeople = (one: DraftOpening, other: DraftOpening): boolean =>
+  JSON.stringify(bareOf(one?.people)) === JSON.stringify(bareOf(other?.people));
+
 export const sameOpening = (one: DraftOpening, other: DraftOpening): boolean =>
-  JSON.stringify(one ?? null) === JSON.stringify(other ?? null);
+  sameDates(one, other) && samePeople(one, other);
 
 /** Of a lesson that opens so many days after each learner began. */
 export const afterStart = (days: number): string =>

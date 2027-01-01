@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCourse, seedEnrolment, stored, unnamed } from '../../../__tests__/course-seeds.js';
@@ -130,6 +131,16 @@ describe('parts of another course', () => {
     const items = await storedModules.itemsOf(t.db, into.courseId);
     const copyOf = (name: string) => items.find(({ title }) => title === name);
     expect(copyOf('Alone')?.opensWhen).toEqual(after(copyOf('First')!.id).opensWhen);
+  });
+
+  it('stay for the same people, those of their module when they leave it', async () => {
+    const whole = await seedModule(t.db, from, 1, 'Whole');
+    const alone = await seedItem(t.db, whole, 0, { title: 'Alone' });
+    const opensFor = { match: 'all' as const, conditions: [{ group: randomUUID() }] };
+    await t.db.update(courseModules).set({ opensFor }).where(eq(courseModules.id, whole.id));
+    await add({ itemIds: [alone] });
+    const [copied] = await storedModules.itemsOf(t.db, into.courseId);
+    expect(copied).toMatchObject({ title: 'Alone', opensFor });
   });
 
   it('go after what is there: modules as modules, lessons in the module named', async () => {

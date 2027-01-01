@@ -11,6 +11,7 @@ import {
 import { stillOpen } from '../access.js';
 import { type LaunchRequest } from '../launch.js';
 import { type MyCourse } from '../my-course.js';
+import { FOR_OTHERS } from './for-people.js';
 import { closedUntil } from './opening.js';
 import { isShown, THE_ITEM } from './shown.js';
 import { applyWaits, toScoreAgain } from './waits.js';
@@ -198,12 +199,16 @@ function waitingForLessons(lessons: OrderedLesson[], inOrder: boolean) {
 
 /**
  * What each lesson of a course waits for. One with a date to come waits for that day whatever its
- * learner does, so it names itself, and no lesson that would open it.
+ * learner does, so it names itself, and no lesson that would open it. One for other people never
+ * opens and holds up nobody.
  */
-export function waitingIn(lessons: OrderedLesson[], inOrder: boolean) {
+export function waitingIn(all: OrderedLesson[], inOrder: boolean) {
+  const lessons = all.map((one) => (one.others ? { ...one, optional: true } : one));
   const waiting = waitingForLessons(lessons, inOrder);
-  for (const { id, title, opensAt } of lessons) {
-    if (opensAt) {
+  for (const { id, title, opensAt, others } of lessons) {
+    if (others) {
+      waiting.set(id, { id, title, alternatives: [], condition: FOR_OTHERS });
+    } else if (opensAt) {
       waiting.set(id, { id, title, alternatives: [], ...dateOf(opensAt, waiting.get(id)) });
     }
   }

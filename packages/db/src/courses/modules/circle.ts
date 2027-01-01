@@ -1,8 +1,10 @@
+import { type OpensFor } from '../items/for-people.js';
 import { type OpeningCondition, type OpensWhen } from '../items/opens-when.js';
 
 interface Waiting {
   id?: string;
   opensWhen?: OpensWhen | null;
+  opensFor?: OpensFor | null;
 }
 
 /** The modules of a course as they will be, as far as one can wait for another. */

@@ -43,6 +43,8 @@ the chapter it goes to. Use an LMS version that supports books to open or import
 - Who made the course, and when. The file has no names of people and no ids of the LMS.
 - What a coach or roleplay may read about a learner. It is decided for each course.
 - Older versions of a package, and lessons that were taken out.
+- The groups and fields of people that a lesson or a module opens for. It opens for everyone in the
+  course that is made from the file, until an author chooses again.
 - The link of a lesson to its item in the library. The lesson comes along with what it opens, and is on
   its own from then on: later changes to the item do not reach it.
 - Lessons that open an outside tool (LTI). A tool is registered in each LMS, so the new course does not

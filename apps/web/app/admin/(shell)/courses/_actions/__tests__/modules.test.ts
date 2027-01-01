@@ -46,6 +46,13 @@ describe('saving the modules', () => {
     expect(contentFailure(result, true)).toContain('wait for each other');
   });
 
+  it('explains that the people a lesson is for cannot be chosen', async () => {
+    vi.mocked(saveModules).mockResolvedValue({ ok: false, kind: 'conflict', paths: ['opensFor'] });
+    const result = await saveCourseModules(COURSE_ID, { revision: 4, modules: [] });
+    assert(result.kind === 'people_gone');
+    expect(contentFailure(result, true)).toContain('a group or field that was removed');
+  });
+
   it('drops what the pages kept once they are saved', async () => {
     vi.mocked(saveModules).mockResolvedValue({ ok: true, data: theModules() });
     const result = await saveCourseModules(COURSE_ID, { revision: 4, modules: [] });

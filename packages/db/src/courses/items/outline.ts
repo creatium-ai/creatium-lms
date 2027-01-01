@@ -149,6 +149,7 @@ export async function modulesOf(
       const lesson = toMyItem(item, attempt);
       module.items.push({
         ...lesson,
+        ...(rule.others && { optional: true }),
         ...hasRule(rule),
         ...(of.enrolmentId === null && opensAt && { opensAt }),
       });

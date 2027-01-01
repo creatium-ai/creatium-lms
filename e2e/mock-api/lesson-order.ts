@@ -22,7 +22,12 @@ function dayFrom(lesson: MockEnrolment['course'], before?: LessonBefore) {
 
 /** The lesson that one of a course has to wait for, if it has to. */
 export function opensAfter(course: MockEnrolment, itemId: string): LessonBefore | undefined {
-  const own = itemsOf(course).find(({ course: item }) => item.id === itemId)?.course;
+  const lesson = itemsOf(course).find(({ course: item }) => item.id === itemId);
+  const own = lesson?.course;
+  if (own?.forOthers && !lesson?.attempt) {
+    const condition = 'Opens for some people';
+    return { id: own.id, title: own.title, alternatives: [], condition };
+  }
   const opensAt = own && dayOf(own);
   if (own && opensAt) {
     return { id: own.id, title: own.title, alternatives: [], opensAt };

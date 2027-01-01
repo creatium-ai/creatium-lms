@@ -25,6 +25,7 @@ import { actorOf } from '../people/answer.js';
 import { toCourseModules } from './course-modules.js';
 import { EnrolmentListKey, iso, noSuchCourse, notOpenable, toolRemoved } from './course-shapes.js';
 import { REFUSALS as SAVE_REFUSALS } from './module-refusals.js';
+import { seesPeople } from './people-rules.js';
 
 const ACCESS = 'courses.manage';
 const PATH = '/courses/:courseId/removed-items';
@@ -117,7 +118,7 @@ export function registerRemovedItems(api: Api, db: () => Database, lti: () => Lt
       const result = await restoreItem(db(), actorOf(principal, requestId), place, mayOpenAt(lti));
       const course = restored(result);
       log({ level: 'info', msg: 'removed lesson restored', ...params });
-      return toCourseModules(db(), principal.organisationId, course);
+      return toCourseModules(db(), principal.organisationId, course, seesPeople(principal));
     },
   });
 }

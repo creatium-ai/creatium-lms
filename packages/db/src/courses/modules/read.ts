@@ -62,6 +62,7 @@ const itemsOf = (tx: Transaction, courseId: string) =>
         opensAt: courseItems.opensAt,
         opensAfterDays: courseItems.opensAfterDays,
         opensWhen: courseItems.opensWhen,
+        opensFor: courseItems.opensFor,
         skillIds: courseSkillIds,
         kind: courseItems.kind,
         title: courseItems.title,
@@ -100,6 +101,7 @@ async function dividedInto(tx: Transaction, courseId: string): Promise<ReadModul
       opensAt: courseModules.opensAt,
       opensAfterDays: courseModules.opensAfterDays,
       opensWhen: courseModules.opensWhen,
+      opensFor: courseModules.opensFor,
     })
     .from(courseModules)
     .where(eq(courseModules.courseId, courseId))

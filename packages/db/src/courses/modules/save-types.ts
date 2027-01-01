@@ -1,3 +1,5 @@
+import { type SeesPeople } from '../people-rules/names.js';
+import { type PeopleRefusal } from '../people-rules/refusal.js';
 import { type ItemAt, type SentModule } from './library.js';
 import { type ModuleCounts } from './plan.js';
 import { type ReadModules } from './read.js';
@@ -13,6 +15,8 @@ export interface SavedModules {
   wasPublished?: boolean;
   /** The addresses this install opens a tool at. Left out: only https. */
   mayOpenAt?: MayOpenAt;
+  /** What the author may read about people. Left out: nothing. */
+  sees?: SeesPeople;
 }
 
 /**
@@ -41,7 +45,8 @@ export type SaveRefusal =
   | 'no_such_page'
   | 'no_such_question'
   | 'ordered_package_already_in_course'
-  | 'no_package';
+  | 'no_package'
+  | PeopleRefusal;
 
 /**
  * `counts` is null when the list was the same as before, so nothing was written. `finished` is how

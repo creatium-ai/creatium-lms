@@ -11,6 +11,7 @@ import {
   toolRefused,
   toolsOff,
   WAITS_IN_CIRCLE,
+  PEOPLE_GONE,
 } from '../_copy/reasons';
 import { quoted } from './editor-copy';
 import type { Clashes } from './merge';
@@ -95,6 +96,7 @@ const REASONS: Partial<Record<Failure['kind'], string>> = {
   required_lesson: REQUIRED_LESSON,
   nothing_shown: NOTHING_SHOWN,
   waits_in_circle: WAITS_IN_CIRCLE,
+  people_gone: PEOPLE_GONE,
   published_meanwhile: PUBLISHED_MEANWHILE,
   unreachable:
     'No answer came back, so your changes may be saved or not. Save again: nothing is added twice.',

@@ -62,9 +62,13 @@ export const NOTHING_SHOWN = 'Learners cannot see any lesson of this course. Sho
 export const WAITS_IN_CIRCLE =
   'Some lessons or modules wait for each other, so nobody could open them. Change what one of them opens after, then save again.';
 
+export const PEOPLE_GONE =
+  'A lesson or module opens for a group or field that was removed, or that you cannot see. Choose another one, then save again.';
+
 const ALWAYS = {
   nothing_shown: NOTHING_SHOWN,
   waits_in_circle: WAITS_IN_CIRCLE,
+  people_gone: PEOPLE_GONE,
   required_lesson: REQUIRED_LESSON,
   choice_expired: CHOICE_EXPIRED,
   signed_out: 'Your session has ended. Reload the page to sign in again.',

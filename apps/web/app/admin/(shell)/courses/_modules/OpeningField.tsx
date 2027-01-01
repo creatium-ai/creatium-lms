@@ -4,7 +4,15 @@ import { MAX_OPENS_AFTER_DAYS } from '@open-lms/contracts';
 import { Select, TextField } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { ConditionFields } from './ConditionFields';
-import { isDateWrong, OPENING_COPY as C, type OpeningValues, type Way, WAYS } from './opening';
+import {
+  isDateWrong,
+  isWhenWrong,
+  OPENING_COPY as C,
+  type OpeningValues,
+  type Way,
+  WAYS,
+} from './opening';
+import { PeopleFields } from './PeopleFields';
 
 export const OPENING_ID = 'lesson-opening';
 
@@ -53,11 +61,13 @@ function DateField({
 
 /**
  * When learners can open a lesson or a module: from the start, on a day, or some days in, and what
- * they do first. An error is about the date, or else about the first of those that is not right.
+ * they do first, and for whom it is. An error is about the date, or else about the first of those
+ * that is not right.
  */
 export function OpeningField(props: OpeningFieldProps): JSX.Element {
   const { values, error, onChange } = props;
   const isDate = isDateWrong(values);
+  const isChecked = error !== undefined && !isDate;
   return (
     <>
       <Select
@@ -73,9 +83,15 @@ export function OpeningField(props: OpeningFieldProps): JSX.Element {
       />
       <ConditionFields
         values={values.when}
-        isChecked={error !== undefined && !isDate}
+        isChecked={isChecked}
         wrongId={isDate ? undefined : OPENING_ID}
         onChange={(when) => onChange({ ...values, when })}
+      />
+      <PeopleFields
+        values={values.people}
+        isChecked={isChecked}
+        wrongId={isDate || isWhenWrong(values) ? undefined : OPENING_ID}
+        onChange={(people) => onChange({ ...values, people })}
       />
     </>
   );

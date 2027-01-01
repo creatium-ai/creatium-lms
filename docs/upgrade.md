@@ -182,7 +182,7 @@ course can stay unfinished for somebody who has done every required lesson.
 learners and counts it.
 
 **Don't set when a lesson or a module opens until no older API is running.** An older API opens it at once. This also
-goes for a lesson that waits for another one or for a score.
+goes for a lesson that waits for another one or for a score, and for one that opens for some people.
 
 **Don't send or schedule a notification for chosen people or a saved group, and don't send a
 reminder, until no older API is running.** An older API marks a scheduled one as sent, but nobody

@@ -29,6 +29,14 @@ test('a learner reads what opens a closed lesson', async ({ page, request, signI
     await expect(learner.button(/^Open the page/)).toHaveCount(0);
   });
 
+  await test.step('a lesson for other people', async () => {
+    const courseId = COURSE;
+    await change(request, token, { action: 'for-others', courseId, itemId: lesson(3) });
+    await page.goto(`/courses/${courseId}/items/${lesson(3)}`);
+    await expect(learner.main.getByText('Opens for some people').first()).toBeVisible();
+    await expect(learner.button(/^Open the page/)).toHaveCount(0);
+  });
+
   await test.step('a score to reach first', async () => {
     await page.goto(`/courses/${COURSE}/items/${lesson(6)}`);
     await expect(learner.main.getByText(/you score at least 80% in/).first()).toBeVisible();
