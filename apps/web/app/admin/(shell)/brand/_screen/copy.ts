@@ -23,6 +23,17 @@ export const COPY = {
     cancelLabel: 'Stay here',
   },
   about: 'How your site looks to everyone.',
+  leavingUnsaved: {
+    title: 'Leave without saving?',
+    message: 'Your last change is not saved, and it will be lost.',
+    confirmLabel: 'Leave',
+    cancelLabel: 'Stay here',
+  },
+  saving: 'Saving',
+  saved: 'Saved',
+  notSaved: 'Not saved.',
+  tryAgain: 'Try again',
+  undoNames: { look: 'Undo colors', theme: 'Undo theme' },
   state: 'What is live',
   notLive: 'Not live yet',
   live: 'Live now',
@@ -98,16 +109,40 @@ export function wordsFor(failure: BrandFailure, someSaved = false): string {
     const changed = 'The tab icon changed. Reload the page to see the current icon.';
     return someSaved ? `Some changes were saved. ${changed}` : changed;
   }
+  if (failure.kind === 'brand_changed') {
+    return 'Someone else changed this. Reload the page to see it.';
+  }
   if (failure.kind === 'company_limit') {
     return failure.message;
   }
   return failure.kind === 'company_changed' && someSaved ? PARTLY_SAVED : failureOf(failure.kind);
 }
 
+const NEEDS_RELOAD: readonly BrandFailure['kind'][] = [
+  'company_changed',
+  'icon_changed',
+  'brand_changed',
+];
+const needsReload = ({ kind }: BrandFailure): boolean => NEEDS_RELOAD.includes(kind);
+
+/** Those that need other words where nothing is published. */
+const OWN_WORDS: Partial<Record<BrandFailure['kind'], string>> = {
+  failed: COPY.notSaved,
+  invalid: `${COPY.notSaved} Choose another color.`,
+  unreachable: 'No answer came back, so it may not be saved.',
+};
+
+/** What stands beside a change that could not save itself. */
+export const notSavedOf = (failure: BrandFailure): NonNullable<Message> => ({
+  tone: 'failed',
+  text: OWN_WORDS[failure.kind] ?? `${COPY.notSaved} ${wordsFor(failure)}`,
+  reload: needsReload(failure),
+});
+
 /** What the page says when publishing did not work. */
 export const messageOf = (failure: BrandFailure, someSaved: boolean): NonNullable<Message> => ({
   tone: 'failed',
   text: wordsFor(failure, someSaved),
-  reload: failure.kind === 'company_changed' || failure.kind === 'icon_changed',
+  reload: needsReload(failure),
   unsure: failure.kind === 'unreachable',
 });

@@ -2,6 +2,8 @@
 
 Only required lessons count toward progress. Optional attempts still record completion, time and activity. File names below omit extensions.
 
+A hidden lesson, or any lesson in a hidden module, does not count and does not exist for learners. `items/shown` is the one rule for both; every learner query uses it. Hiding goes through the same save as `optional`, so it can finish a course in the same way. Nothing a learner did is deleted.
+
 ## Database
 
 Under `packages/db/src/courses`

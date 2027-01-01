@@ -1,7 +1,9 @@
 // Launch, search, video previews and captions all follow the same lesson order.
 
-/** How far the person is in a lesson, or that the author took it out. */
-export type Lesson = 'new' | 'begun' | 'done' | 'removed';
+/** How far the person is in a lesson, or that the author took it out or hid it. */
+export type Lesson = 'new' | 'begun' | 'done' | 'removed' | 'hidden';
+
+export const isGone = (lesson: Lesson): boolean => lesson === 'removed' || lesson === 'hidden';
 
 export interface OrderCase {
   name: string;
@@ -29,6 +31,8 @@ export const ORDER_CASES: OrderCase[] = [
   { name: 'completed behind an unfinished one', modules: [['new', 'done', 'new']], locked: [2] },
   { name: 'all completed', modules: [['done', 'done']], locked: [] },
   { name: 'a lesson taken out', modules: [['done', 'removed', 'new', 'new']], locked: [3] },
+  { name: 'a hidden lesson', modules: [['done', 'hidden', 'new', 'new']], locked: [3] },
+  { name: 'the first one is hidden', modules: [['hidden', 'new'], ['new']], locked: [2] },
   { name: 'the next module waits', modules: [['done', 'new'], ['new']], locked: [2] },
   { name: 'the module before is completed', modules: [['done'], ['new', 'new']], locked: [2] },
   {

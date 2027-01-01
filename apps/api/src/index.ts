@@ -34,6 +34,7 @@ import { storageAnswers } from './readiness.js';
 import { loadSampleCourses } from './sample-courses/settings.js';
 import { runningWork } from './running-work.js';
 import { scimBaseUrl } from './scim/settings.js';
+import { libraryPackagesOn } from './routes/library-packages.js';
 import { startScorm } from './scorm/start.js';
 import { stopApi } from './stopping.js';
 import { moveInDeps } from './move-in/settings.js';
@@ -141,6 +142,7 @@ const app = createApp({
   videoLimits: videoLimits(process.env),
   lessonFileMaxBytes: lessonFileMaxBytes(process.env),
   scorm,
+  libraryPackages: libraryPackagesOn(process.env),
   invites,
   mail,
   sampleCourses,

@@ -5,6 +5,7 @@ import {
   notInLibrary,
   pageChanged,
   PUBLISHED_MEANWHILE,
+  NOTHING_SHOWN,
   REQUIRED_LESSON,
   SKILL_REMOVED,
   toolRefused,
@@ -91,6 +92,7 @@ const REASONS: Partial<Record<Failure['kind'], string>> = {
   gone: 'This course is no longer there. Someone may have deleted it.',
   no_such_skill: SKILL_REMOVED,
   required_lesson: REQUIRED_LESSON,
+  nothing_shown: NOTHING_SHOWN,
   published_meanwhile: PUBLISHED_MEANWHILE,
   unreachable:
     'No answer came back, so your changes may be saved or not. Save again: nothing is added twice.',

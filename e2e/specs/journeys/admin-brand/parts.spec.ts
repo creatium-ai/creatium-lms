@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { pickFile } from '../../../helpers/files';
-import { publishBrand, setColor } from '../../../helpers/brand';
+import { expectSaved, publishBrand, setColor } from '../../../helpers/brand';
 import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectTouchTarget } from '../../../helpers/targets';
@@ -82,7 +82,8 @@ test('a color can be taken by its name, including in forced colors', async ({ pa
   await expect(tip).toBeVisible();
   await navy.check();
   await expect(navy).toBeChecked();
-  await expect(brand.publish).toBeEnabled();
+  await expectSaved(page, 'colors');
+  await expect(brand.publish).toHaveCount(0);
   await expect(page.getByRole('img', { name: 'A button and a link in this color' })).toHaveCount(0);
   await setColor(page, '#7A1F2B');
   const dot = page.getByRole('button', { name: 'Main color, #7A1F2B' }).locator('i');
@@ -138,7 +139,7 @@ test('a tab icon stays in the draft until published, then follows the company', 
   await expect(tab).toHaveAttribute('href', saved!);
 });
 
-test('keyboard palettes and a custom Second survive Publish at 320px and 200% zoom', async ({
+test('keyboard palettes and a custom Second are saved at 320px and 200% zoom', async ({
   page,
   signInAs,
 }) => {
@@ -166,13 +167,14 @@ test('keyboard palettes and a custom Second survive Publish at 320px and 200% zo
     await expect(radios.nth(1)).toBeChecked();
     await expect(colors.locator('input:focus-visible + i')).toHaveCSS('outline-style', 'dashed');
     await expect(page.getByRole('button', { name: 'Second color, #E07A3F' })).toBeVisible();
-    await brand.undo.click();
+    await brand.undoSaved('colors').click();
+    await expect(radios.first()).toBeChecked();
   }
   await radios.nth(1).check();
   await setColor(page, '#D9A73E', 'Second');
   await expect(page.getByRole('button', { name: 'Second color, #D8A63D' })).toBeFocused();
   await expect(colors.getByRole('radio', { checked: true })).toHaveCount(0);
-  await publishBrand(page);
+  await expectSaved(page, 'colors');
   await page.reload();
   await expect(page.getByRole('button', { name: 'Main color, #1F3A68' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Second color, #D8A63D' })).toBeVisible();

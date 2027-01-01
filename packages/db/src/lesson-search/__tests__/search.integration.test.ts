@@ -1,6 +1,12 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { hideItem, seedInModules, type InModules } from '../../__tests__/course-item-seeds.js';
+import {
+  hideItem,
+  seedInModules,
+  setHidden,
+  setModuleHidden,
+  type InModules,
+} from '../../__tests__/course-item-seeds.js';
 import { LINK_CONTENT, seedCourse, seedEnrolment } from '../../__tests__/course-seeds.js';
 import { LINK_ITEM } from '../../__tests__/module-seeds.js';
 import { PAGE_ITEM, sampleBook, seedPage } from '../../__tests__/page-seeds.js';
@@ -204,6 +210,8 @@ describe('what a search in lessons never finds', () => {
       },
     ],
     ['the lesson was removed', (who) => hideItem(t.db, who.items[0])],
+    ['the lesson was hidden', (who) => setHidden(t.db, who.items[0])],
+    ['its module was hidden', (who) => setModuleHidden(t.db, who.module.id)],
     ['access has ended', (who) => setEnd(t.db, who, ENDED)],
   ])('is a lesson once %s', async (_what, change) => {
     const who = await withPage('Secret words');

@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
+import { expectSaved } from '../../../helpers/brand';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { itemId, MODULE_COURSES } from '../../../mock-api/module-courses';
 import { LearnerModulesPage } from '../../../pages/learner-modules-page';
@@ -79,8 +80,7 @@ test('so does the way back from a lesson that is not there, in both themes', asy
     await page.goto('/admin/brand');
     await page.getByRole('radio', { name: 'Paper' }).focus();
     await page.keyboard.press('ArrowRight');
-    await page.getByRole('button', { name: 'Publish', exact: true }).click();
-    await expect(page.getByText('Published. People see it')).toBeVisible();
+    await expectSaved(page, 'theme');
     // The page is still reading itself again: leaving now would count as a request that failed.
     await page.waitForLoadState('networkidle');
     await signInAs('modules-learner');
