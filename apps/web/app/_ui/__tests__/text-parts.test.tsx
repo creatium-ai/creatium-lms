@@ -24,10 +24,18 @@ describe('the addresses in a plain text', () => {
     'ftp://example.test/a',
     'https://',
     'https://bank.test@example.test/',
+    'https://:bank.test@example.test/',
     'nothttps://example.test',
     'example.test',
   ])('are no links when they are of another kind: %s', (text) => {
     expect(links(text)).toEqual([]);
+  });
+
+  it('are found at once in a text that is made to be slow', () => {
+    const text = `https://example.test/${'.'.repeat(1300)}a${')'.repeat(600)}`;
+    const start = performance.now();
+    expect(links(text).map(([first]) => first)).toEqual([text.replace(/\)+$/, '')]);
+    expect(performance.now() - start).toBeLessThan(200);
   });
 
   it('leave every character of the text in its place', () => {
@@ -62,6 +70,13 @@ describe('the beginning of a text', () => {
       parts: [{ text: 'One two…' }],
       isWhole: false,
     });
+  });
+
+  it('is cut anywhere where a language has no spaces, but not through an emoji', () => {
+    const japanese = '新しいレッスンがあります。'.repeat(30);
+    expect(beginning(japanese, 280).parts).toEqual([{ text: `${japanese.slice(0, 280)}…` }]);
+    const smiles = '😀'.repeat(70);
+    expect(beginning(smiles, 101).parts).toEqual([{ text: `${'😀'.repeat(50)}…` }]);
   });
 
   it('never cuts an address in two', () => {
