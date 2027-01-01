@@ -33,6 +33,14 @@ describe('the glossary of a course for a learner', () => {
     expect(screen.queryByText(C.title)).toBeNull();
   });
 
+  it('still shows what the person has waiting once suggestions are off', () => {
+    show({ terms: [], mine: [{ ...term('Markup'), declined: false }] });
+    press(C.open);
+    expect(terms()).toEqual(['Markup']);
+    expect(screen.getByText(C.waiting)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: C.suggest })).toBeNull();
+  });
+
   it('lists the terms, and offers no suggesting where that is off', () => {
     show();
     press(C.open);

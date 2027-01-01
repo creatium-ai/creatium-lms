@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
 import { holdCompanyStorage } from '../../company-storage.js';
-import { coursePictures, courses, courseSurveys } from '../../schema.js';
+import { coursePictures, courses, courseSurveys, courseTerms } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { holdAnyCategory } from '../category-lock.js';
 import { type CourseRow } from '../content-values.js';
@@ -51,6 +51,34 @@ async function copySurvey(tx: Transaction, from: CourseRow, to: CourseRow): Prom
 }
 
 /**
+ * The words it explains, but nothing that waits or was declined. They are the author's here: who
+ * once suggested one is not said again, and nobody can suggest more until the author allows it.
+ */
+async function copyGlossary(tx: Transaction, from: CourseRow, to: CourseRow): Promise<void> {
+  const terms = await tx
+    .select({ term: courseTerms.term, meaning: courseTerms.meaning })
+    .from(courseTerms)
+    .where(and(eq(courseTerms.courseId, from.id), eq(courseTerms.state, 'accepted')));
+  if (terms.length > 0) {
+    const place = {
+      organisationId: to.organisationId,
+      courseId: to.id,
+      state: 'accepted',
+    } as const;
+    await tx
+      .insert(courseTerms)
+      .values(terms.map((words) => ({ id: randomUUID(), ...words, ...place })));
+  }
+}
+
+/** What an author put around the lessons. */
+async function copyAround(tx: Transaction, from: CourseRow, to: CourseRow): Promise<void> {
+  await copyPicture(tx, from, to);
+  await copySurvey(tx, from, to);
+  await copyGlossary(tx, from, to);
+}
+
+/**
  * Makes a draft with everything an author put in a course of the actor's company: all of it, or
  * nothing. Nothing of its learners comes along: no enrolments, rules, due dates, progress or
  * scores. Nor does what it may read about a learner, which is decided for each course.
@@ -94,8 +122,7 @@ export const copyCourse = (
     if (!copy) {
       return copyId === undefined ? undefined : madeBefore(tx, actor, copyId);
     }
-    await copyPicture(tx, course, copy);
-    await copySurvey(tx, course, copy);
+    await copyAround(tx, course, copy);
     const items = await copyModules(tx, course.id, copy);
     await copyPackages(tx, actor, { from: course, to: copy, items });
     await recordAudit(tx, actor, {
