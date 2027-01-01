@@ -8,6 +8,7 @@ import {
   Connectors,
   DownloadMyData,
   GoogleSignIn,
+  LanguageCard,
   MyBadges,
   MyLms,
   MyPolicies,
@@ -26,6 +27,7 @@ export function Settings({
   policies,
   priorLearning,
   notices,
+  language,
   ...own
 }: SettingsProps): JSX.Element {
   return (
@@ -35,6 +37,7 @@ export function Settings({
         <p className={ui.lead}>Connect your work so practice matches your day</p>
       </div>
       <Connectors {...own} />
+      {language ? <LanguageCard {...language} /> : null}
       <GoogleSignIn since={google} />
       {lms ? <MyLms items={lms} /> : null}
       <CalendarCard calendar={calendar} />

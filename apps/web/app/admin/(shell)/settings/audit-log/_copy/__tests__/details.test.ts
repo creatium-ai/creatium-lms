@@ -147,6 +147,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'course.video_detached': ['course', { videoId: ID }],
   'unit.role_given': ['person', { ...ROLE, unitId: ID }],
   'unit.role_removed': ['person', { ...ROLE, unitId: ID }],
+  'organisation.language_changed': ['organisation', { language: 'es' }],
   'course_emails.changed': ['organisation', { courseEmails: 'on' }],
   'reminders.changed': [
     'organisation',

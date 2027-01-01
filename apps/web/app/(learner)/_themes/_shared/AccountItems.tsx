@@ -1,5 +1,5 @@
 import { BookIcon, CalendarIcon, createIcon, ShieldIcon } from '@open-lms/maker-ui';
-import type { JSX, MouseEvent } from 'react';
+import type { JSX, MouseEvent, ReactNode } from 'react';
 import { MY_LMS_PATH, MY_LMS_TITLE } from '../../../_lms/paths';
 import { ADMIN_HOME } from '../../../admin/_menu/menu';
 import { AdminIcon } from '../../../admin/_ui/AdminIcon';
@@ -22,6 +22,28 @@ interface LinksProps {
   onChosen: () => void;
 }
 
+interface RowProps {
+  to: string;
+  onChosen: () => void;
+  children: ReactNode;
+}
+
+const Row = ({ to, onChosen, children }: RowProps): JSX.Element => (
+  <ShellLink className={useLook().accountMenu.row} href={to} onClick={onChosen}>
+    {children}
+  </ShellLink>
+);
+
+const SignOut = ({ path }: { path: string }): JSX.Element => (
+  <form action={path} method="post">
+    <input type="hidden" name="returnTo" value={LEARNER_HOME} />
+    <button type="submit" className={useLook().accountMenu.row}>
+      <SignOutIcon {...ICON} />
+      Sign out
+    </button>
+  </form>
+);
+
 /** After Cancel these rows move up, under the second press of a double click. */
 function ignoreSecondPress(event: MouseEvent): void {
   if (event.detail > 1) {
@@ -36,19 +58,19 @@ export function Links({ person, signOutPath, onChosen }: LinksProps): JSX.Elemen
   const { messages } = useUnread();
   return (
     <div onMouseDownCapture={ignoreSecondPress} onClickCapture={ignoreSecondPress}>
-      <ShellLink className={styles.row} href={href} onClick={onChosen}>
+      <Row to={href} onChosen={onChosen}>
         <Icon {...ICON} />
         {label}
-      </ShellLink>
-      <ShellLink className={styles.row} href={CALENDAR_PATH} onClick={onChosen}>
+      </Row>
+      <Row to={CALENDAR_PATH} onChosen={onChosen}>
         <CalendarIcon {...ICON} />
         {CALENDAR_TITLE}
-      </ShellLink>
+      </Row>
       {messages ? (
-        <ShellLink className={styles.row} href={MESSAGES_PATH} onClick={onChosen}>
+        <Row to={MESSAGES_PATH} onChosen={onChosen}>
           <AdminIcon name="talk" size={ICON.size} />
           Messages
-        </ShellLink>
+        </Row>
       ) : null}
       {person.hasAdminAccess ? (
         <ShellLink className={styles.row} href={ADMIN_HOME}>
@@ -62,15 +84,7 @@ export function Links({ person, signOutPath, onChosen }: LinksProps): JSX.Elemen
           {MY_LMS_TITLE}
         </ShellLink>
       ) : null}
-      {signOutPath === null ? null : (
-        <form action={signOutPath} method="post">
-          <input type="hidden" name="returnTo" value={LEARNER_HOME} />
-          <button type="submit" className={styles.row}>
-            <SignOutIcon {...ICON} />
-            Sign out
-          </button>
-        </form>
-      )}
+      {signOutPath === null ? null : <SignOut path={signOutPath} />}
     </div>
   );
 }

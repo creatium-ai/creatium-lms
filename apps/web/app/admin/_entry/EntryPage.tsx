@@ -10,12 +10,13 @@ import {
 } from 'react';
 import { CoverLight } from '../../_brand/CoverLight';
 import { hasCompanyLook } from '../../_brand/palette';
+import { useTexts } from '../../_language/LanguageProvider';
 import { AdminTheme } from '../_look/AdminTheme';
 import { takeStateFocus } from '../_ui/state-focus';
 import { BrandName, type EntryBrand } from './BrandName';
-import { ENTRY_COPY as C } from './copy';
 import * as S from './entry-styles';
 import { SIGN_IN_PHOTO } from './photo';
+import { ENTRY_WORDS } from './words';
 
 export interface EntryPageProps {
   brand: EntryBrand;
@@ -50,6 +51,7 @@ function useLookReady(address: string | undefined): void {
 
 /** The frame of sign-in and of the admin's sign-up: the photo and one card. */
 export function EntryPage(props: EntryPageProps): JSX.Element {
+  const C = useTexts(ENTRY_WORDS);
   const { brand, label, title = C.title, lead = C.lead, children } = props;
   const main = useRef<HTMLElement>(null);
   const stockLook = brand.photo ? null : (brand.look ?? null);

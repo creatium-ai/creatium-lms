@@ -1,6 +1,12 @@
 import { type ErrorRequestHandler, type Express } from 'express';
 import { z } from 'zod';
-import { BRAND_PICTURES, BrandPicture, CompanySignIn, CompanySlug } from '@open-lms/contracts';
+import {
+  AppLanguage,
+  BRAND_PICTURES,
+  BrandPicture,
+  CompanySignIn,
+  CompanySlug,
+} from '@open-lms/contracts';
 import {
   findBrandPicture,
   findOrganisationBySlug,
@@ -33,14 +39,10 @@ const saysOwnSignIn = async (db: Database, id: string): Promise<boolean> =>
 
 type TakesPeople = (organisationId: string) => Promise<boolean>;
 
-// No limit on tries: one shared by everyone would let a stranger close every company's sign-in.
-async function lookup(db: () => Database, raw: string) {
-  const slug = CompanySlug.safeParse(raw);
-  const row = slug.success ? await findOrganisationBySlug(db(), slug.data) : undefined;
-  if (!row) {
-    throw addressNotFound();
-  }
-  return row;
+/** Left out while the company has chosen none. */
+function languageOf(language: string | null) {
+  const known = AppLanguage.safeParse(language);
+  return known.success ? { language: known.data } : {};
 }
 
 async function signInOf(
@@ -48,13 +50,25 @@ async function signInOf(
   slug: string,
   takesPeople: TakesPeople,
 ): Promise<CompanySignIn> {
-  const { id, name, look, logo, icon, signIn } = await lookup(db, slug);
+  const { id, name, language, look, logo, icon, signIn } = await lookup(db, slug);
   const [own, joining] = await Promise.all([saysOwnSignIn(db(), id), takesPeople(id)]);
   return {
     ...{ name, look, logo, icon, signIn },
     ...(own ? { ownSignIn: true as const } : {}),
     ...(joining ? { joining: true as const } : {}),
+    ...languageOf(language),
   };
+}
+
+// No limit on tries: one shared by everyone would let a stranger close every company's sign-in.
+// `db` is asked for only once the address is one that can be.
+async function lookup(db: () => Database, raw: string) {
+  const slug = CompanySlug.safeParse(raw);
+  const row = slug.success ? await findOrganisationBySlug(db(), slug.data) : undefined;
+  if (!row) {
+    throw addressNotFound();
+  }
+  return row;
 }
 
 /** The name, colours and optional pictures visible on the company's sign-in page. Off unless COMPANY_ADDRESSES is true. */

@@ -121,6 +121,7 @@
         "frontPage",
         "signInTitle",
         "signInText",
+        "languages",
         "coach",
         "theme"
       ],
@@ -142,6 +143,7 @@
         },
         "signInTitle": { "type": "string" },
         "signInText": { "type": "string" },
+        "languages": { "type": "string" },
         "coach": {
           "type": "object",
           "additionalProperties": false,

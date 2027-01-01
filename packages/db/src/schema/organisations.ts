@@ -29,6 +29,8 @@ export const organisations = pgTable(
     learnerTheme: text('learner_theme', { enum: LEARNER_THEME_IDS }),
     /** Null: the standard background, text size and spacing. */
     learnerLayout: jsonb('learner_layout').$type<LearnerLayoutRow>(),
+    /** The language of everyone who has not chosen one. No check, as above: null and an unknown one mean English. */
+    language: text('language'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

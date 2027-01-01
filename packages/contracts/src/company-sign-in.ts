@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Brand } from './brand.js';
+import { AppLanguage } from './languages.js';
 
 /** A company address shares the first part of its path with the rest of the site. */
 export const RESERVED_COMPANY_SLUGS: ReadonlySet<string> = new Set([
@@ -89,5 +90,7 @@ export const CompanySignIn = Brand.pick({
   ownSignIn: z.literal(true).optional(),
   /** People with a work address may join by themselves. Which addresses is not said. */
   joining: z.literal(true).optional(),
+  /** Left out until the company chose one. */
+  language: AppLanguage.optional().catch(undefined),
 });
 export type CompanySignIn = z.infer<typeof CompanySignIn>;

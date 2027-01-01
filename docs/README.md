@@ -110,6 +110,7 @@ The long versions, with every setting and command.
 - [A course as a file](course-file.md)
 - [Analytics](analytics.md) and the [audit log](audit-log.md)
 - [Looks for the learner's pages](learner-themes.md)
+- [Languages](languages.md)
 - [Connectors](connectors.md) and [ready-made apps](ready-made-apps.md)
 - [AI provider](ai-provider.md)
 - [Add-ons](add-ons.md), outside tools that an admin adds from one file

@@ -9,6 +9,7 @@ import {
   CalendarCard,
   Connectors,
   GoogleSignIn,
+  LanguageCard,
   MyBadges,
   MyLms,
   MyPolicies,
@@ -42,6 +43,7 @@ export function Settings({
   policies,
   priorLearning,
   notices,
+  language,
   ...own
 }: SettingsProps): JSX.Element {
   const showsApps = useShowsApps(own.connectors.length);
@@ -51,6 +53,7 @@ export function Settings({
       <div className={styles.columns}>
         <div className={styles.own}>
           <Profile />
+          {language ? <LanguageCard {...language} /> : null}
           <GoogleSignIn since={google} />
           {lms ? <MyLms items={lms} /> : null}
           <CalendarCard calendar={calendar} />

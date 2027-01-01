@@ -4,6 +4,8 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { initialsOf } from '@open-lms/maker-ui';
 import { useContext, useState, type JSX, type ReactNode } from 'react';
 import { DesktopLink } from '../../../_desktop/DesktopLink';
+import { useTexts } from '../../../_language/LanguageProvider';
+import { LANGUAGE_WORDS } from '../../../_language/words';
 import { MY_LMS_PATH, MY_LMS_TITLE } from '../../../_lms/paths';
 import { MINE as MY_BADGES } from '../../../_badges/copy';
 import { MINE } from '../../../_policies/copy';
@@ -21,6 +23,7 @@ import {
   DownloadMyData,
   GoogleSignIn,
   MyBadges,
+  LanguageCard,
   MyLms,
   MyPolicies,
   PriorLearning,
@@ -121,11 +124,21 @@ function FromCompany({ badges, notices, policies, priorLearning, phone }: Parts)
   );
 }
 
+function Language({ language, phone }: Parts): JSX.Element | null {
+  const { title } = useTexts(LANGUAGE_WORDS);
+  return language ? (
+    <Disclosure label={title} inline={!phone}>
+      <LanguageCard {...language} />
+    </Disclosure>
+  ) : null;
+}
+
 function Services(parts: Parts): JSX.Element {
   const { google, lms, calendar, desktopApp, phone } = parts;
   const showSignIn = useShowsApps(google ? 1 : 0);
   return (
     <div className={styles.services}>
+      <Language {...parts} />
       {showSignIn && (
         <Disclosure label="Sign-in" inline={!phone} titled>
           <GoogleSignIn since={google} />

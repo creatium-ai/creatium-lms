@@ -1,8 +1,10 @@
 import type {
+  AppLanguage,
   BrandLook,
   CalendarLink,
   LearnerThemeId,
   MyCompanyPolicy,
+  MyLanguage,
   NoticeChoices,
   PriorLearning,
 } from '@open-lms/contracts';
@@ -96,7 +98,14 @@ export interface LoadingProps {
   hasCoach?: boolean;
 }
 
+/** What the person and their company chose, and what there is to choose from. */
+export interface LanguageSetting extends MyLanguage {
+  offered: readonly AppLanguage[];
+}
+
 export interface SettingsProps {
+  /** Left out where the install has one language. */
+  language?: LanguageSetting;
   desktopApp?: boolean;
   connectors: readonly Connector[];
   /** The name of the account the person just came back from connecting. */

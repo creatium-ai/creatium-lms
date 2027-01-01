@@ -2,19 +2,23 @@ import 'server-only';
 import type { MyLms } from '@open-lms/contracts';
 import { companyAddresses } from '../_api/company';
 import { readMyLms } from '../_api/my-lms';
+import type { Texts } from '../_language/texts';
 import { signInSettings } from '../_auth/settings';
 import { ROLE_LABELS } from '../admin/_menu/access';
+import { ROLE_COPY } from './copy';
 import type { LmsRow } from './row';
 
-const LEARNER = 'Learner';
+type RoleTexts = Texts<typeof ROLE_COPY>;
+const ROLES = Object.keys(ROLE_LABELS) as (keyof typeof ROLE_LABELS)[];
 
-const labelsOf = (roles: readonly string[]): string[] =>
-  Object.entries(ROLE_LABELS).flatMap(([role, label]) => (roles.includes(role) ? [label] : []));
+/** In the order of the roles, whatever the order they come in. */
+const labelsOf = (held: readonly string[], texts: RoleTexts): string[] =>
+  ROLES.flatMap((role) => (held.includes(role) ? [texts[role]] : []));
 
-function rowOf(lms: MyLms, host: string): LmsRow {
+function rowOf(lms: MyLms, host: string, texts: RoleTexts): LmsRow {
   const { id, name, slug, logo, roles, unitRoles, open } = lms;
-  const everywhere = labelsOf(roles);
-  const labels = [...new Set([...everywhere, ...labelsOf(unitRoles)])];
+  const everywhere = labelsOf(roles, texts);
+  const labels = [...new Set([...everywhere, ...labelsOf(unitRoles, texts)])];
   const address = companyAddresses() ? slug : null;
   return {
     id,
@@ -26,14 +30,14 @@ function rowOf(lms: MyLms, host: string): LmsRow {
       address && logo
         ? `/learner-api/companies/${address}/logo?v=${encodeURIComponent(logo)}`
         : null,
-    role: labels.join(', ') || LEARNER,
-    runs: everywhere.includes(ROLE_LABELS.admin),
+    role: labels.join(', ') || texts.learner,
+    runs: everywhere.includes(texts.admin),
   };
 }
 
-export function rowsOf(items: readonly MyLms[]): LmsRow[] {
+export function rowsOf(items: readonly MyLms[], texts: RoleTexts = ROLE_COPY): LmsRow[] {
   const host = new URL(signInSettings()?.webUrl ?? 'http://localhost').host;
-  return items.map((lms) => rowOf(lms, host));
+  return items.map((lms) => rowOf(lms, host, texts));
 }
 
 /**

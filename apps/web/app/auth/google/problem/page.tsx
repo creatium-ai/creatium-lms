@@ -2,11 +2,16 @@ import type { JSX } from 'react';
 import { companySignUp } from '../../../_api/company';
 import { GOOGLE_PROBLEMS, type GoogleProblem } from '../../../_auth/google-problem';
 import { safeReturnTo } from '../../../_auth/return-to';
-import { COMPANY_SIGN_UP_PATH, ENTRY_COPY } from '../../../admin/_entry/copy';
+import { pageTexts } from '../../../_language/page-language';
+import { COMPANY_SIGN_UP_PATH } from '../../../admin/_entry/copy';
 import { GoogleProblemCard } from '../../../admin/_entry/GoogleProblemCard';
 import { entryBrand } from '../../../admin/_entry/state-screen';
+import { ENTRY_WORDS } from '../../../admin/_entry/words';
 
-export const metadata = { title: ENTRY_COPY.signIn, robots: { index: false, follow: false } };
+export const generateMetadata = async () => ({
+  title: (await pageTexts(ENTRY_WORDS)).signIn,
+  robots: { index: false, follow: false },
+});
 export const dynamic = 'force-dynamic';
 
 const isProblem = (value: unknown): value is GoogleProblem =>
