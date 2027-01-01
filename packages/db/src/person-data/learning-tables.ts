@@ -64,6 +64,18 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     large: 10,
   },
   {
+    table: schema.learnerNotes,
+    time: schema.learnerNotes.createdAt,
+    file: 'learning',
+    as: 'lesson_notes',
+    why: 'the notes they wrote for themselves',
+    gives: columns('text at_seconds created_at updated_at'),
+    leaves: [...IN_COURSE, ...columns('id item_id version')],
+    reads: { ...COURSE, lesson: itemTitle(sql`item_id`) },
+    whose: own,
+    onlyForOneself: true,
+  },
+  {
     table: schema.enrolmentRuleCoverage,
     time: schema.enrolmentRuleCoverage.since,
     file: 'learning',

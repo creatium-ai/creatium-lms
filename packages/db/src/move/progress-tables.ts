@@ -21,6 +21,12 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
        issued_at withdrawn_at shared`,
     ),
   },
+  {
+    table: schema.learnerNotes,
+    moves: columns(
+      `id organisation_id user_id course_id item_id text at_seconds version created_at updated_at`,
+    ),
+  },
   { table: schema.surveyAsked, moves: columns('enrolment_id organisation_id outcome') },
   {
     table: schema.surveyAnswers,

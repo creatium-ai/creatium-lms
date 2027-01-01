@@ -138,6 +138,13 @@ async function giveCourses(db: TestDb, { organisationId, person }: Around, group
     recipient: person.name,
     issuedAt: new Date(),
   });
+  await db.insert(schema.learnerNotes).values({
+    ...place,
+    id: randomUUID(),
+    courseId,
+    text: 'Ask about the rye oven',
+    atSeconds: 83,
+  });
   await db.insert(schema.surveyAnswers).values([
     {
       ...place,
