@@ -106,7 +106,11 @@ async function placeInCompany(db: TestDb, { organisationId, person, admin }: Aro
   return { unit, group: group.id };
 }
 
-async function giveCourses(db: TestDb, { organisationId, person }: Around, groupId: string) {
+async function giveCourses(
+  db: TestDb,
+  { organisationId, person, mentor }: Around,
+  groupId: string,
+) {
   const place = { organisationId, userId: person.id };
   const courseId = await seedCourse(db, organisationId, { title: `Bread <b>${counter}</b>` });
   const rule = await seedRule(db, organisationId, courseId, { kind: 'group', groupId });
@@ -164,6 +168,19 @@ async function giveCourses(db: TestDb, { organisationId, person }: Around, group
   await db
     .insert(schema.launchResults)
     .values({ launchId: randomUUID(), organisationId, attemptId: attempt.id, score: 0.8 });
+  await db.insert(schema.handIns).values({
+    id: randomUUID(),
+    organisationId,
+    attemptId: attempt.id,
+    number: 1,
+    format: 'text',
+    body: `The plan of ${person.name}`,
+    decision: 'accept',
+    comment: 'A clear plan.',
+    score: 90,
+    reviewedAt: new Date(),
+    reviewedBy: mentor.id,
+  });
   return { courseId, attemptId: attempt.id };
 }
 

@@ -193,6 +193,55 @@ it('offers another try when the run that was asked again has failed again', asyn
   expect(screen.queryByText(pending)).toBeNull();
 });
 
+it('ignores a late retry receipt when a newer run has already failed', async () => {
+  const { rerender } = renderInTheme(<Jobs items={[failedMail]} />);
+  const old = Promise.withResolvers<Response>();
+  send.mockReturnValueOnce(old.promise);
+  await userEvent.click(button()!);
+  const newer = crypto.randomUUID();
+  rerender(<Jobs items={[{ ...failedMail, runId: newer }]} />);
+  await act(async () => old.resolve(Response.json({ result: 'requested' })));
+  expect(screen.queryByText(pending)).toBeNull();
+  send.mockResolvedValueOnce(Response.json({ result: 'requested' }));
+  await userEvent.click(button()!);
+  expect(send).toHaveBeenLastCalledWith(
+    api + '/mail/retry',
+    expect.objectContaining({ body: JSON.stringify({ runId: newer }) }),
+  );
+});
+
+it('keeps a newer retry busy when the previous run returns an error', async () => {
+  const { rerender } = renderInTheme(<Jobs items={[failedMail]} />);
+  const old = Promise.withResolvers<Response>();
+  const current = Promise.withResolvers<Response>();
+  send.mockReturnValueOnce(old.promise).mockReturnValueOnce(current.promise);
+  await userEvent.click(button()!);
+  rerender(<Jobs items={[{ ...failedMail }]} />);
+  expect(button()?.getAttribute('aria-busy')).toBe('true');
+  rerender(<Jobs items={[{ ...failedMail, runId: crypto.randomUUID() }]} />);
+  await userEvent.click(button()!);
+  expect(send).toHaveBeenCalledTimes(2);
+  await act(async () => old.reject(new Error('offline')));
+  expect(button()?.getAttribute('aria-busy')).toBe('true');
+  await userEvent.click(button()!);
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText(/Could not confirm/)).toBeNull();
+  await act(async () => current.resolve(Response.json({ result: 'requested' })));
+  expect(await screen.findByText(pending)).toBeTruthy();
+});
+
+it('shows an unconfirmed retry after a thrown action and unlocks on refresh', async () => {
+  const { rerender } = renderInTheme(<Jobs items={[failedMail]} />);
+  vi.mocked(loadMe).mockRejectedValueOnce(new Error('offline'));
+  await userEvent.click(button()!);
+  expect(await screen.findByText(/Could not confirm/)).toBeTruthy();
+  expect(send).not.toHaveBeenCalled();
+  rerender(<Jobs items={[{ ...failedMail }]} />);
+  send.mockResolvedValueOnce(Response.json({ result: 'requested' }));
+  await userEvent.click(button()!);
+  expect(await screen.findByText(pending)).toBeTruthy();
+});
+
 it('keeps focus on the button when a newer run has failed, and asks for that one', async () => {
   const { rerender } = renderInTheme(<Jobs items={[failedMail]} />);
   const user = userEvent.setup();

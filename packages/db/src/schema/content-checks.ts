@@ -32,6 +32,8 @@ type ContentColumns = Record<
 > & {
   /** Only an item of a course has one: its uploaded video. */
   videoId?: AnyPgColumn;
+  /** Only an item of a course has it: what to do in an assignment. */
+  instructions?: AnyPgColumn;
   /** Set on an item that left its course. It lets go of its file, so the clean-up can take it. */
   removedAt?: AnyPgColumn;
   /** Only an item of a course has one: what a poll asks. */
@@ -111,10 +113,18 @@ const pageFitsKind = (table: string, t: ContentColumns) =>
   );
 
 /** The library has no polls. */
-const pollRule = (t: ContentColumns) =>
+const orPoll = (t: ContentColumns) =>
   t.poll
     ? sql`
     or (${t.kind} = 'poll' and ${t.completionRule} = 'on_answer'
+      and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)`
+    : sql``;
+
+/** Only a course has assignments, and only a trainer completes one. */
+const orAssignment = (t: ContentColumns) =>
+  t.instructions
+    ? sql`
+    or (${t.kind} = 'assignment' and ${t.completionRule} = 'on_result'
       and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)`
     : sql``;
 
@@ -134,7 +144,7 @@ export const contentChecks = (table: string, t: ContentColumns) => [
     or (${t.kind} = 'lti' and ${t.completionRule} = 'tool_reports'
       and ${t.contentUrl} is not null and ${t.durationSeconds} is null and ${t.completionPercent} is null)
     or (${t.kind} in ('page', 'file') and ${t.completionRule} = 'on_confirm'
-      and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)${pollRule(t)}`,
+      and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)${orAssignment(t)}${orPoll(t)}`,
   ),
   pageFitsKind(table, t),
   check(`${table}_file_fits_kind`, fileFitsKind(t)),

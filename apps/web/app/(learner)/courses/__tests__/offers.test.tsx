@@ -1,5 +1,5 @@
 import type { MyCourse } from '@open-lms/contracts';
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { attemptProgress, myCourse } from '../../../../test/learning';
 import { personWith, signedInAs } from '../../../../test/me';
@@ -103,7 +103,7 @@ it.each(['paper', 'atlas'])(
     fireEvent.click(pick);
     expect(screen.getByRole(button, { name: 'All', pressed: true })).toBeTruthy();
     const link = await offerLink();
-    expect(document.activeElement).toBe(link);
+    await waitFor(() => expect(document.activeElement).toBe(link));
     expect(document.querySelector('ul [data-course] a')).toBe(link);
     press(notEnrolled);
     expect(screen.queryByText(OFFER)).toBeNull();
@@ -133,7 +133,7 @@ it.each(['dueAt', 'pathDueAt'])('shows progress and a new %s after enrollment', 
   expect(row?.textContent).toContain('In progress');
   expect(row?.textContent).toContain('42%');
   expect(row?.querySelector('time')?.dateTime).toBe(dueAt);
-  expect(document.activeElement).toBe(link);
+  await waitFor(() => expect(document.activeElement).toBe(link));
   press(makeActive);
   expect(screen.getAllByText(OFFER)).toHaveLength(1);
   expect(document.activeElement?.closest('[aria-current]')?.textContent).toContain('42%');
@@ -195,7 +195,7 @@ it('moves the focus to the first course to join once they could be read', async 
   const { rerender } = await open();
   screen.getByRole(button, { name: 'Try again' }).focus();
   rerender(await CoursesPage({}));
-  expect(document.activeElement).toBe(enrollButton());
+  await waitFor(() => expect(document.activeElement).toBe(enrollButton()));
 });
 
 it('asks for none where the company offers none', async () => {

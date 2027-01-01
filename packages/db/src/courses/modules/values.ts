@@ -27,6 +27,9 @@ export type ItemContentValues = Omit<PlacedContent, 'kind'> &
     fileId?: string | null;
     /** Only an uploaded video has one, and no address. */
     videoId?: string | null;
+    /** Only an assignment has them. The ways are written as `text,link`. */
+    instructions?: string | null;
+    handInWays?: string | null;
     /** Only a poll has one. */
     poll?: PollJson | null;
   };
@@ -45,6 +48,8 @@ export function itemColumns({
   pageId = null,
   fileId = null,
   videoId = null,
+  instructions = null,
+  handInWays = null,
   poll = null,
   ...content
 }: ItemContentValues) {
@@ -56,13 +61,22 @@ export function itemColumns({
     pageId,
     fileId,
     videoId,
+    instructions,
+    handInWays,
     poll,
     ...(skillIds.length > 0 && { skillIds }),
   };
 }
 
 /** What is not at an address of its own: it was uploaded, or written here. */
-const WITHOUT_ADDRESS: readonly CourseKindName[] = ['scorm', 'cmi5', 'page', 'file', 'poll'];
+const WITHOUT_ADDRESS: readonly CourseKindName[] = [
+  'scorm',
+  'cmi5',
+  'page',
+  'file',
+  'assignment',
+  'poll',
+];
 
 interface Playing {
   kind: CourseKindName;
@@ -93,6 +107,7 @@ export const OPENED_ITEM_KINDS = [
   'page',
   'file',
   'lti',
+  'assignment',
   'poll',
 ] as const;
 
@@ -150,6 +165,9 @@ export interface ItemValues extends Selection {
   fileId: string | null;
   /** Only an uploaded video has one: its file. */
   videoId: string | null;
+  /** Only an assignment has them. The ways are written as `text,link`. */
+  instructions?: string | null;
+  handInWays?: string | null;
   /** Only a poll has one: what it asks. */
   poll?: PollJson | null;
 }

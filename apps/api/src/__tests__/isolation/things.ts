@@ -5,11 +5,13 @@ import { type PgColumn } from 'drizzle-orm/pg-core';
 import { type Express } from 'express';
 import { deleteCourse, schema } from '@open-lms/db';
 import {
+  ASSIGNMENT_ITEM,
   COACH_CONTENT,
   LINK_CONTENT,
   seedCaptions,
   seedCourse,
   seedCourseFile,
+  seedItem,
   unnamed,
   VIDEO_CONTENT,
   type OpenTestDb,
@@ -72,6 +74,12 @@ export interface Things {
   pollCourse: string;
   pollItem: string;
   attempt: string;
+  /** Waits for a review, in `dividedCourse`. */
+  handIn: string;
+  /** The attempt it is in. */
+  handInAttempt: string;
+  /** At an assignment nothing was handed in for. */
+  openAttempt: string;
   /** The caller's, playing a file that is in storage. */
   playedCourse: string;
   /** The file it plays, which has captions in English. */
@@ -116,6 +124,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     (row) => row.userId === lead && row.courseId === course.id,
   );
   const attempt = await first(schema.attempts, (row) => row.enrolmentId === enrolment.id);
+  const handIn = await first(schema.handIns);
   const video = await first(schema.videos, (row) => row.state === 'uploading');
   const lineItem = await first(schema.ltiLineItems);
   const pageItem = await first(schema.courseItems, ({ kind }) => kind === 'page');
@@ -165,6 +174,8 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     assignment: (await first(schema.learningPathAssignments)).id,
     libraryItem: (await first(schema.libraryItems)).id,
     attempt: attempt.id,
+    handIn: handIn.id,
+    handInAttempt: handIn.attemptId as string,
     video: video.id,
     ltiTool: (await first(schema.ltiTools)).id,
     ltiChoice: (await first(schema.ltiChoices)).id,
@@ -202,7 +213,8 @@ async function join(db: Db, organisationId: string, things: Found): Promise<void
   await db.insert(schema.roleAssignments).values({ ...held, role: 'manager', orgUnitId: unit });
   await db
     .insert(schema.enrolments)
-    .values({ organisationId, userId: lead, courseId: dividedCourse });
+    .values({ organisationId, userId: lead, courseId: dividedCourse })
+    .onConflictDoNothing();
   await db
     .update(schema.courses)
     .set({ published: true })
@@ -229,6 +241,21 @@ async function launchCoach(db: Db, organisationId: string, userId: string): Prom
     .insert(schema.attempts)
     .values({ organisationId, enrolmentId: enrolment.id, state: { launchId } });
   return launchId;
+}
+
+/** An assignment that the person has begun, with nothing handed in. */
+async function openAssignment(db: Db, organisationId: string, things: Found): Promise<string> {
+  const { dividedCourse: courseId, module: id, handInAttempt } = things;
+  const itemId = await seedItem(db, { id, organisationId, courseId }, 9, ASSIGNMENT_ITEM);
+  const [{ enrolmentId }] = await db
+    .select()
+    .from(schema.attempts)
+    .where(eq(schema.attempts.id, handInAttempt));
+  const [attempt] = await db
+    .insert(schema.attempts)
+    .values({ organisationId, enrolmentId, itemId, number: 9 })
+    .returning();
+  return attempt.id;
 }
 
 /** An uploaded video the person may watch. */
@@ -325,6 +352,7 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
     ...things,
     ...(await videoToWatch(db, organisationId, lead)),
     launch: await launchCoach(db, organisationId, lead),
+    openAttempt: await openAssignment(db, organisationId, things),
     deletedCourse: await deletedCourse(db, organisationId),
     removedItem: await removedItem(db, organisationId, things.dividedCourse),
     libraryPackage: await libraryPackage(db, organisationId, lead),

@@ -16,46 +16,23 @@ import {
   type PictureOrdered,
   pictureOrdered,
 } from './audit-course-files.js';
+import { type HandInReviewed, handInReviewed } from './audit-hand-ins.js';
 import { type SurveyChange, surveyChange } from './audit-course-survey.js';
 import { type ItemRestored, itemRestored } from './audit-course-modules.js';
 import { countsToRecord, type ModulesChanged, modulesChanged } from './audit-module-counts.js';
 import { type Deleted, deleted } from './audit-names.js';
+import {
+  type Cmi5Package,
+  cmi5Package,
+  type ScormPackage,
+  scormPackage,
+} from './audit-packages.js';
 import { count as countOf } from './audit-people.js';
 import { id, oneOf } from './audit-roles.js';
 import { type DueKind, dueKind, type RuleOnCourse, ruleOnCourse } from './audit-rules.js';
-import { SCORM_VERSIONS } from './schema.js';
 
 export { countsToRecord, type ModulesChanged, modulesChanged };
-
-/** `itemId` is there when the package went to an item of a course made of modules. */
-export type Cmi5Package = { version: string; itemId?: string };
-export type ScormPackage = Cmi5Package & { scormVersion: string; prerequisite?: string };
-
-function versionNumber(value: unknown): string {
-  if (typeof value !== 'string' || !/^[1-9]\d{0,8}$/.test(value)) {
-    throw new Error('audit: a version is recorded by its number only');
-  }
-  return value;
-}
-
-export const cmi5Package = (given: Cmi5Package): Cmi5Package => ({
-  version: versionNumber(given.version),
-  ...(given.itemId === undefined ? {} : { itemId: id(given.itemId) }),
-});
-
-export const scormPackage = (given: ScormPackage): ScormPackage => ({
-  ...cmi5Package(given),
-  ...(given.prerequisite === undefined
-    ? {}
-    : {
-        prerequisite: oneOf(
-          ['followed', 'unsupported'] as const,
-          given.prerequisite,
-          'a prerequisite decision',
-        ),
-      }),
-  scormVersion: oneOf(SCORM_VERSIONS, given.scormVersion, 'a SCORM version'),
-});
+export { type Cmi5Package, cmi5Package, type ScormPackage, scormPackage };
 
 /** `content` is all that a course without modules plays: its kind, address and completion rule. */
 export const COURSE_FIELDS = [
@@ -153,6 +130,7 @@ export interface CourseAudit extends CompletionAudit, news.AnnouncementAudit {
   'enrolment.added': EnrolmentGiven;
   'enrolment.removed': EnrolmentTaken;
   'enrolment.due_changed': EnrolmentGiven;
+  'enrolment.hand_in_reviewed': HandInReviewed;
   'enrolment.end_changed': EnrolmentEnd;
   'enrolment.exported': AllLearnersExported;
   'enrolment_rule.created': RuleOnCourse;
@@ -182,6 +160,7 @@ export const COURSE_DETAILS = {
   'enrolment.removed': enrolmentTaken,
   'enrolment.due_changed': enrolmentGiven,
   ...COMPLETION_DETAILS,
+  'enrolment.hand_in_reviewed': handInReviewed,
   'enrolment.end_changed': enrolmentEnd,
   'enrolment.exported': allLearnersExported,
   'enrolment_rule.created': ruleOnCourse,
@@ -211,6 +190,7 @@ export const COURSE_TARGETS = {
   'enrolment.removed': 'person',
   'enrolment.due_changed': 'person',
   ...COMPLETION_TARGETS,
+  'enrolment.hand_in_reviewed': 'person',
   'enrolment.end_changed': 'person',
   'enrolment.exported': 'organisation',
   'enrolment_rule.created': 'course',

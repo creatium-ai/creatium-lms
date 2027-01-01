@@ -1,8 +1,10 @@
 import { type CaptionLanguage, type CoverPhoto } from '@open-lms/contracts';
-import { type CourseContents, type PlayedPackage, type PollJson } from '@open-lms/db';
+import { type CourseContents, type PlayedPackage } from '@open-lms/db';
 import { seal } from '../lti/sealing.js';
+import { toAssignment } from '../routes/assignment-values.js';
 import { toLinkShown } from '../routes/link-shown.js';
 import { type ContentInFile, type CourseFile, headerOf, type ItemContentInFile } from './format.js';
+import { pollInFile } from './poll-in-file.js';
 import {
   foldersOf,
   type NamedFile,
@@ -117,19 +119,22 @@ function sealedChoice(row: Row, key?: Buffer) {
   return seal(row.ltiParams, 'choice:' + row.organisationId, key);
 }
 
-const pollInFile = ({ options, ...poll }: PollJson): InFile => ({
-  kind: 'poll',
-  ...poll,
-  options: options.map(({ text }) => ({ text })),
-});
+/** What an author wrote for learners to answer: a poll or an assignment. */
+function askedIn(row: Row): InFile | null {
+  if ('poll' in row && row.poll) {
+    return pollInFile(row.poll);
+  }
+  return row.kind === 'assignment' && 'instructions' in row ? toAssignment(row) : null;
+}
 
 function contentOf(row: Row, itemId: string | null, names: Names): InFile | null {
   if (row.kind === 'lti') {
     const choice = sealedChoice(row, names.toolKey);
     return { kind: 'tool', ...(choice && { choice }) };
   }
-  if ('poll' in row && row.poll) {
-    return pollInFile(row.poll);
+  const asked = askedIn(row);
+  if (asked) {
+    return asked;
   }
   const page = pageOf(row, names);
   if (row.kind === 'scorm' || row.kind === 'cmi5') {

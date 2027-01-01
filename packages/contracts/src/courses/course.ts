@@ -3,9 +3,11 @@ import { AskTotal, ListTotal } from '../list-total.js';
 import { ContentUrl, CourseContent, CourseContentInput, CourseKind } from './content.js';
 import { CourseWas } from './course-was.js';
 import { CourseCover, CoverPhoto } from './cover.js';
-import { manyLines, NO_CONTROL, oneLine } from './one-line.js';
 import { pageOf, PageQuery } from './paging.js';
+import { manyLines, NO_CONTROL, oneLine } from './plain-text.js';
 import { canBeSeen, NOT_SEEN } from '../seen-name.js';
+
+export { manyLines, NO_CONTROL, oneLine };
 
 export const MAX_TITLE_LENGTH = 200;
 export const MAX_DESCRIPTION_LENGTH = 5000;
@@ -13,8 +15,6 @@ export const MAX_SEARCH_LENGTH = 100;
 export const MAX_CATEGORY_LENGTH = 60;
 export const MAX_OBJECTIVES = 8;
 export const MAX_OBJECTIVE_LENGTH = 160;
-
-export { manyLines, NO_CONTROL, oneLine };
 
 export const Title = z.string().trim().min(1).max(MAX_TITLE_LENGTH).refine(oneLine, NO_CONTROL);
 /** For what is made. A change is held against the title there is, see `requireSeen`. */

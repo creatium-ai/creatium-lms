@@ -143,7 +143,7 @@ class ProgressReporter implements Reporter {
     }
     const body = figuresOf(this.world.reading());
     // Saying the same again adds nothing; one in flight is followed up once it is answered.
-    const repeat = same(body, this.lastSent) && this.failures === 0;
+    const repeat = same(body, this.lastSent);
     if (urgent ? repeat : this.inFlight > 0) {
       this.again = this.again || !(urgent || repeat);
       return;
@@ -208,6 +208,8 @@ class ProgressReporter implements Reporter {
       this.show();
       return;
     }
+    // Retry the failed figures, but only once if hide and pagehide arrive together.
+    this.lastSent = null;
     this.failures += 1;
     this.after(retrySeconds(this.failures, this.world.jitter()));
     this.show();

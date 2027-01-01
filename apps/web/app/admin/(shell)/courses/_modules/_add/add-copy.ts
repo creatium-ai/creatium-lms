@@ -39,6 +39,7 @@ export const TILE: Readonly<Record<Tiled, { name: string; format: string }>> = {
   assessment: { name: 'Assessment', format: 'Link' },
   simulation: { name: 'Simulation', format: LINKED },
   poll: { name: 'Poll', format: 'Ask one question' },
+  assignment: { name: 'Assignment', format: 'Learners hand in work' },
 };
 
 export const TITLE: Readonly<Record<Exclude<Choice, 'page'>, string>> = {
@@ -51,6 +52,7 @@ export const TITLE: Readonly<Record<Exclude<Choice, 'page'>, string>> = {
   assessment: 'Add an assessment',
   simulation: 'Add a simulation',
   poll: 'Add a poll',
+  assignment: 'Add an assignment',
   tool: 'Add an outside tool',
   library: 'From the library',
 };
@@ -72,6 +74,7 @@ export const addChosen = (count: number): string =>
 
 export const ADD_TOOL = 'Add tool';
 export const ADD_POLL = 'Add poll';
+export const ADD_ASSIGNMENT = 'Add assignment';
 
 /** "Coach, link". */
 export const RECEIPT = {

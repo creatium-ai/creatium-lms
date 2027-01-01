@@ -40,6 +40,14 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
     moves: columns('launch_id organisation_id attempt_id score recorded_at'),
   },
   {
+    table: schema.handIns,
+    moves: columns(
+      `id organisation_id attempt_id number format body handed_in_at decision comment score
+       reviewed_at reviewed_by`,
+    ),
+    atATime: LARGE,
+  },
+  {
     table: schema.scormAttempts,
     moves: columns(
       `attempt_id organisation_id package_id launch_id opened_at base live page applied finished

@@ -20,6 +20,7 @@ export type LessonKind =
   | 'Assessment'
   | 'Simulation'
   | 'Poll'
+  | 'Assignment'
   | 'Outside tool'
   | 'From the library';
 

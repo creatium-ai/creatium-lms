@@ -11,6 +11,7 @@ import {
 } from '@open-lms/contracts';
 import { deleteCourse, schema } from '@open-lms/db';
 import {
+  ASSIGNMENT_ITEM,
   COACH_ITEM,
   FILE_ITEM,
   hideItem,
@@ -96,6 +97,7 @@ const KINDS: Record<CourseKind, { answer: number; item: () => Promise<NewItem> }
   roleplay: { answer: 409, item: async () => ROLEPLAY_ITEM },
   file: { answer: 409, item: fileItem },
   poll: { answer: 200, item: async () => pollItem(pollOf()) },
+  assignment: { answer: 409, item: async () => ASSIGNMENT_ITEM },
 };
 
 describe('the outline of a course in the preview', () => {

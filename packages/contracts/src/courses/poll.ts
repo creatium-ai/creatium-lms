@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { NO_CONTROL, oneLine } from './one-line.js';
+import { NO_CONTROL, oneLine } from './plain-text.js';
 
 export const MAX_POLL_QUESTION_LENGTH = 200;
 export const MIN_POLL_OPTIONS = 2;

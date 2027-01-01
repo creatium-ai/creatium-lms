@@ -4,6 +4,7 @@ import { ConfirmDialog } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { useTakesPackages } from '../_package/PackagesStatus';
 import { AddDialog } from './_add/AddDialog';
+import { ChangeItem } from './ChangeItem';
 import { itemAt, placeOf } from './changes';
 import {
   calledIn,
@@ -18,14 +19,11 @@ import {
   type DraftModule,
 } from './draft';
 import { EDITOR_COPY as C } from './editor-copy';
-import { ItemDialog } from './ItemDialog';
 import { ReplaceFileDialog } from '../_lesson-file/ReplaceFileDialog';
 import { MoveDialog } from './MoveDialog';
 import { PackInPage } from './PackInPage';
-import { PollItemDialog } from './PollItemDialog';
 import { ReplaceDialog } from './ReplaceDialog';
 import type { PackageAsk, Packing } from '../_write/packing';
-import { ToolItemDialog } from './ToolItemDialog';
 import { VideoDialog } from './VideoDialog';
 import { Writer } from '../_write/Writer';
 import type { Editor } from './useEditor';
@@ -85,19 +83,24 @@ type ItemProps = AskedProps & { item: DraftItem; module: DraftModule };
 const inOneLine = (sentences: readonly (string | false)[]): string =>
   sentences.filter(Boolean).join(' ');
 
+function removeWarning(item: DraftItem, takesPackages: boolean): string | false {
+  if (item.id !== null) {
+    return C.comesBack;
+  }
+  if (!needsUpload(item)) {
+    return false;
+  }
+  return isPackage(item.content) ? C.removePackage(takesPackages) : C.removeVideo;
+}
+
 function AskRemoveItem({ editor, item }: ItemProps): JSX.Element {
   const takesPackages = useTakesPackages();
-  const { started, content } = item;
   return (
     <ConfirmDialog
       open
       tone="danger"
       title={C.removeItemTitle(item.title)}
-      message={inOneLine([
-        started && C.openedItem,
-        isPackage(content) && C.removePackage(takesPackages),
-        needsUpload(item) && isUploadedVideo(content) && C.removeVideo,
-      ])}
+      message={inOneLine([item.started && C.openedItem, removeWarning(item, takesPackages)])}
       confirmLabel={C.remove}
       onClose={editor.close}
       onConfirm={() => editor.removeItem(item)}
@@ -117,6 +120,7 @@ function AskRemoveModule({ draft, editor, module }: ModuleProps): JSX.Element {
       message={inOneLine([
         C.removeModule(items.length),
         items.some(({ started }) => started) && C.openedModule,
+        items.some(({ id }) => id !== null) && C.comeBack,
       ])}
       confirmLabel={C.remove}
       onClose={editor.close}
@@ -146,26 +150,12 @@ function Replace({ editor, item, module, packages }: ItemProps): JSX.Element {
   );
 }
 
-/** Each kind of lesson has its own fields. */
-function ChangeItem({ stored = [], editor, item, module }: ItemProps): JSX.Element {
-  const dialog = { item, module, onClose: editor.close, returnFocus: editor.back };
-  const onSave = editor.changeItem;
-  switch (item.content.kind) {
-    case 'lti':
-      return <ToolItemDialog {...dialog} onSave={onSave} />;
-    case 'poll':
-      return <PollItemDialog {...dialog} stored={itemAt(stored, item.key)} onSave={onSave} />;
-    default:
-      return <ItemDialog {...dialog} onSave={onSave} />;
-  }
-}
-
 function AboutItem(props: ItemProps): JSX.Element {
   const { draft, editor, item, module } = props;
   const dialog = { draft, item, module, onClose: editor.close, returnFocus: editor.back };
   switch (editor.asking?.kind) {
     case 'change':
-      return <ChangeItem {...props} />;
+      return <ChangeItem {...dialog} stored={props.stored} onSave={editor.changeItem} />;
     case 'move':
       return (
         <MoveDialog

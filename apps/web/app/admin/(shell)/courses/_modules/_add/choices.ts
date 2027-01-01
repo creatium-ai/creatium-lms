@@ -4,7 +4,8 @@ import type { LinkActivity } from '@open-lms/contracts';
 export type LinkedKind = LinkActivity | 'link';
 
 /** What the first step asks. */
-export type Choice = LinkedKind | 'page' | 'file' | 'poll' | 'package' | 'tool' | 'library';
+export type Choice =
+  LinkedKind | 'page' | 'file' | 'package' | 'tool' | 'poll' | 'assignment' | 'library';
 
 export const TO_READ = [
   'page',
@@ -24,9 +25,17 @@ export const PRACTICE_LINKS = [
 
 export const TO_PRACTICE = [...PRACTICE_LINKS, 'poll'] as const satisfies readonly Choice[];
 
-export type Tiled = (typeof TO_READ | typeof TO_PRACTICE)[number];
+export type Tiled = (typeof TO_READ | typeof TO_PRACTICE)[number] | 'assignment';
 
-const OTHERS: readonly Choice[] = ['page', 'file', 'poll', 'package', 'tool', 'library'];
+const OTHERS: readonly Choice[] = [
+  'page',
+  'file',
+  'package',
+  'tool',
+  'poll',
+  'assignment',
+  'library',
+];
 
 export const isLinked = (choice: Choice | null): choice is LinkedKind =>
   choice !== null && !OTHERS.includes(choice);

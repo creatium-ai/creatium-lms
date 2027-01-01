@@ -12,7 +12,9 @@ import { draftOf, FIRST_DRAFT, type Draft } from '../../draft';
 import { EDITOR_COPY, LIMIT_COPY } from '../../editor-copy';
 import { ModulesEditor } from '../../ModulesEditor';
 import { AddDialog } from '../AddDialog';
+import { ASSIGNMENT_COPY as A, ASSIGNMENT_ERRORS } from '../../../_assignment/assignment-copy';
 import {
+  ADD_ASSIGNMENT,
   ADD_COPY as C,
   ADD_LABEL,
   ADDRESS_ERRORS,
@@ -86,6 +88,7 @@ describe('the first step', () => {
       TILE.link.name,
       TILE.assessment.name,
       TILE.simulation.name,
+      TILE.assignment.name,
       TILE.page.name + TILE.page.format,
       TILE.video.name + TILE.video.format,
       TILE.file.name + TILE.file.format,
@@ -127,6 +130,32 @@ describe('the first step', () => {
     expect(button(`${TILE.coach.name} ${TILE.coach.format}`)).toBeTruthy();
     expect(button(`${ROW.tool} Connected service`)).toBeTruthy();
     expect(button(LIBRARY_CARD)).toBeTruthy();
+  });
+
+  it('takes an assignment, and has empty fields for the next one', async () => {
+    await open();
+    await press(new RegExp(`^${TILE.assignment.name}`));
+    expect(screen.getByRole('dialog', { name: TITLE.assignment })).toBeTruthy();
+    await press(ADD_ASSIGNMENT);
+    expect(screen.getByText(ASSIGNMENT_ERRORS.title)).toBeTruthy();
+    expect(screen.getByText(ASSIGNMENT_ERRORS.instructions)).toBeTruthy();
+    expect(lessons()).toEqual([]);
+
+    type(A.title, 'Plan a talk');
+    type(A.instructions, 'Ten minutes long.');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'A link' }));
+    await press(ADD_ASSIGNMENT);
+    expect(lessons()).toMatchObject([
+      {
+        title: 'Plan a talk',
+        content: {
+          kind: 'assignment',
+          instructions: 'Ten minutes long.',
+          accepts: ['text', 'link'],
+        },
+      },
+    ]);
+    expect(box(A.title).value).toBe('');
   });
 
   it.each([

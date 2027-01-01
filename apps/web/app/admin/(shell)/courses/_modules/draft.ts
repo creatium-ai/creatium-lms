@@ -1,6 +1,7 @@
 import type { ItemContentInput, ItemPackage, SavedItem, SavedModule } from '@open-lms/contracts';
 import type { CourseModules, ShownContent } from '../../../../_api/course-shape';
 import { moduleName, NO_NAME, ownName } from '../../../../_api/module-name';
+import { isSentWhole } from './sent-whole';
 
 /** An item while the course is being put together. */
 export interface DraftItem {
@@ -210,7 +211,7 @@ export function changedTo(
 
 /** What an item opens as it is sent. An upload changes by another one: only its page is sent. */
 function sentContent(content: ShownContent): ItemContentInput | undefined {
-  if (content.kind === 'link' || content.kind === 'page' || content.kind === 'poll') {
+  if (isSentWhole(content)) {
     return content;
   }
   if (content.kind === 'file') {

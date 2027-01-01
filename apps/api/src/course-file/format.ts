@@ -1,4 +1,5 @@
 import {
+  AssignmentInput,
   CaptionLanguage,
   Category,
   ContentUrl,
@@ -13,14 +14,12 @@ import {
   MAX_COURSE_ITEMS,
   MAX_COURSE_MODULES,
   MAX_MODULE_ITEMS,
-  MAX_POLL_OPTIONS,
-  MIN_POLL_OPTIONS,
   NewTitle,
-  PollInput,
   UploadLessonFileQuery,
 } from '@open-lms/contracts';
 import { z } from 'zod';
 import { MAX_COURSE_JSON } from './limits.js';
+import { PollInFile } from './poll-in-file.js';
 
 /**
  * What `course.json` in the file of a course says. The other files have numbers for names, and it
@@ -35,9 +34,12 @@ const VIDEO_LESSON_VERSION = 3;
 const FILE_LESSON_VERSION = 4;
 export const ORDER_VERSION = 5;
 const OPTIONAL_VERSION = 6;
+/** Knows what is hidden. */
 const HIDDEN_VERSION = 7;
-/** The newest that is read here. It knows what a poll asks. */
-export const NEWEST_VERSION = 9;
+const ASSIGNMENT_VERSION = 8;
+const POLL_VERSION = 9;
+/** The newest that is read here. */
+export const NEWEST_VERSION = POLL_VERSION;
 
 const inFolder = (pattern: RegExp) => z.string().regex(pattern, 'Not a file of a course file');
 
@@ -90,18 +92,6 @@ const UploadedFile = z.strictObject({
   name: UploadLessonFileQuery.shape.fileName,
 });
 
-/** What a poll asks, without a word of what anyone answered. Its answers get new ids. */
-const Poll = PollInput.extend({
-  options: z
-    .array(PollInput.shape.options.element.omit({ id: true }))
-    .min(MIN_POLL_OPTIONS)
-    .max(MAX_POLL_OPTIONS)
-    .refine(
-      (all) => new Set(all.map(({ text }) => text.toLowerCase())).size === all.length,
-      'Two answers are the same',
-    ),
-});
-
 /** A sealed choice can be restored only where its original registration is still live. */
 const Tool = z.strictObject({
   kind: z.literal('tool'),
@@ -123,7 +113,18 @@ export type ContentInFile = z.infer<typeof CourseContent>;
 /** What a module can have. A coach or roleplay only opens as a whole course. */
 const ItemContent = z.discriminatedUnion(
   'kind',
-  [ItemLink, Video, UploadedVideo, UploadedFile, ItemScorm, Cmi5, Page, Tool, Poll],
+  [
+    ItemLink,
+    Video,
+    UploadedVideo,
+    UploadedFile,
+    ItemScorm,
+    Cmi5,
+    Page,
+    Tool,
+    AssignmentInput,
+    PollInFile,
+  ],
   { error: 'A module has no lessons of this kind' },
 );
 export type ItemContentInFile = z.infer<typeof ItemContent>;
@@ -189,32 +190,31 @@ export const HEADER = { format: FORMAT, version: 1 } as const;
 const hasOrder = (content: ContentInFile | ItemContentInFile | null) =>
   content?.kind === 'scorm' && content.prerequisites === true;
 
+const KIND_VERSION: Partial<Record<ItemContentInFile['kind'], number>> = {
+  'video-file': VIDEO_LESSON_VERSION,
+  file: FILE_LESSON_VERSION,
+  assignment: ASSIGNMENT_VERSION,
+  poll: POLL_VERSION,
+};
+
 /** The first version that knows what a lesson plays. */
 function versionOf(content: ItemContentInFile): number {
   if (hasOrder(content)) {
     return ORDER_VERSION;
   }
-  if (content.kind === 'poll') {
-    return NEWEST_VERSION;
-  }
-  if (content.kind === 'file') {
-    return FILE_LESSON_VERSION;
-  }
-  if (content.kind === 'video-file') {
-    return VIDEO_LESSON_VERSION;
-  }
-  return content.kind === 'scorm' && content.page ? WRAPPED_SCORM_VERSION : HEADER.version;
+  const isWrapped = content.kind === 'scorm' && content.page !== undefined;
+  return isWrapped ? WRAPPED_SCORM_VERSION : (KIND_VERSION[content.kind] ?? HEADER.version);
 }
 
 /** Says no newer version than it needs, so that an older LMS takes every file it can read. */
 export function headerOf(modules: CourseFile['modules'], own: CourseFile['content'] = null) {
   const lessons = (modules ?? []).flatMap((module) => module.lessons);
-  const isHidden = [...(modules ?? []), ...lessons].some(({ hidden }) => hidden);
+  const hides = [...(modules ?? []), ...lessons].some(({ hidden }) => hidden);
   const versions = lessons.map(({ content, optional }) =>
     Math.max(versionOf(content), optional ? OPTIONAL_VERSION : HEADER.version),
   );
   const ownVersion = hasOrder(own) ? ORDER_VERSION : HEADER.version;
-  const hiddenVersion = isHidden ? HIDDEN_VERSION : HEADER.version;
+  const hiddenVersion = hides ? HIDDEN_VERSION : HEADER.version;
   return { ...HEADER, version: Math.max(ownVersion, hiddenVersion, ...versions) };
 }
 

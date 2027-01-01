@@ -15,11 +15,13 @@ import { loadFeedback } from '../_feedback/load';
 import { loadGradesCard } from '../_grades/load';
 import { ComingPicture } from '../_cover/ComingPicture';
 import { isPictureComing } from '../_cover/load-making';
+import { hasAssignment, loadHandIns } from '../_hand-ins/load';
 import { amongOf, statusOf } from '../_learners/learner-filter';
 import { loadLearners } from '../_learners/load';
 import type { AddressParams } from '../_list/list-state';
 import { loadMayRead } from '../_mayread/load';
-import { loadModules } from '../_modules/load';
+import { loadModules, type ModulesView } from '../_modules/load';
+import { loadRemoved } from '../_removed/load';
 import { loadOtherTools } from '../_tool/load';
 
 interface PageProps {
@@ -87,6 +89,10 @@ async function loadParts(course: Course, abilities: Abilities, query: AddressPar
   return { ...own, address, tools, assistants, feedback };
 }
 
+/** What learners handed in, for whoever may read how they are doing. */
+const loadWork = async (courseId: string, content: ModulesView, { readProgress }: Abilities) =>
+  readProgress && hasAssignment(content) ? loadHandIns(courseId) : undefined;
+
 export default adminPage('courses', async ({ me }, props: PageProps | undefined) => {
   const [params, query] = await Promise.all([props?.params, props?.searchParams]);
   const view = await loadCourseView(params?.id);
@@ -96,13 +102,15 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     return <CourseScreen {...shared} assigned={null} learners={null} />;
   }
   const { course } = view;
-  const [parts, content, numbers, mayRead, coming] = await Promise.all([
+  const [parts, content, removed, numbers, mayRead, coming] = await Promise.all([
     loadParts(course, abilities, query ?? {}, me.organisationId),
     loadModules(course),
+    loadRemoved(course),
     loadNumbers(course, abilities),
     loadMayRead(course, me.permissions),
     isPictureComing(course),
   ]);
+  const handIns = await loadWork(course.id, content, abilities);
   return (
     <>
       <CourseScreen
@@ -111,7 +119,9 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
         view={parts.assigned?.kind === 'missing' ? parts.assigned : view}
         {...parts}
         content={content}
+        removed={removed}
         {...numbers}
+        handIns={handIns}
         atLearners={asksLearners(query ?? {})}
         mayRead={mayRead}
       />

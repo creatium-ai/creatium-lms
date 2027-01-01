@@ -6,6 +6,7 @@ import { calledIn, type Draft, type DraftItem, type DraftModule } from '../draft
 import { LIMIT_COPY } from '../editor-copy';
 import type { PackageUpload } from '../../_package/usePackageUpload';
 import type { VideoItem } from '../useVideoItem';
+import { useAddAssignment, type AddAssignment } from '../../_assignment/useAssignment';
 import { isLinked, type Choice } from './choices';
 import { useDirectLessons, type DirectState } from './useDirectLessons';
 import { useAddForm, type AddForm } from './useAddForm';
@@ -73,26 +74,28 @@ interface SubmitProps {
   file: NewFile;
   tool: AddTool;
   poll: AddPoll;
+  assignment: AddAssignment;
   limit: string | null;
 }
 
+/** What goes in only while there is room, by the step that it has. */
+const NEEDS_ROOM = ['file', 'poll', 'assignment'] as const;
+
 /** Adds what the step that is open has. */
-const submitOf =
-  ({ steps, form, direct, file, tool, poll, limit }: SubmitProps) =>
-  (event: FormEvent) => {
-    event.preventDefault();
-    if (direct.review) {
-      void direct.add();
-    } else if (isLinked(steps.choice) && !form.isUpload) {
-      form.submit();
-    } else if (steps.choice === 'file' && limit === null) {
-      file.submit();
-    } else if (steps.choice === 'tool') {
-      tool.submit();
-    } else if (steps.choice === 'poll' && limit === null) {
-      poll.submit();
-    }
-  };
+const submitOf = (props: SubmitProps) => (event: FormEvent) => {
+  event.preventDefault();
+  const { steps, form, direct, tool, limit } = props;
+  const made = NEEDS_ROOM.find((choice) => choice === steps.choice);
+  if (direct.review) {
+    void direct.add();
+  } else if (isLinked(steps.choice) && !form.isUpload) {
+    form.submit();
+  } else if (made && limit === null) {
+    props[made].submit();
+  } else if (steps.choice === 'tool') {
+    tool.submit();
+  }
+};
 
 /** Everything the dialog is made of, and what its buttons do. */
 export function useAdding(props: AddDialogProps) {
@@ -108,8 +111,9 @@ export function useAdding(props: AddDialogProps) {
   const steps = useSteps(start);
   const tool = useAddTool({ draft, form, isWanted: steps.choice === 'tool', onSave: save });
   const poll = useAddPoll({ draft, form, onSave: save });
+  const assignment = useAddAssignment({ draft, form, onSave: save });
   const limit = limitOf(draft, module);
-  const onSubmit = submitOf({ steps, form, direct, file, tool, poll, limit });
+  const onSubmit = submitOf({ steps, form, direct, file, tool, poll, assignment, limit });
   const stored = [upload.stage.kind, video.state.stage.kind];
   const state = {
     formId,
@@ -119,6 +123,7 @@ export function useAdding(props: AddDialogProps) {
     form,
     tool,
     poll,
+    assignment,
     picking,
     direct,
     steps,

@@ -8,6 +8,7 @@ import { KindIcon } from '../../_outline/KindIcon';
 import { aboutFile } from '../../_lesson-file/file-copy';
 import { LessonIcon } from './ChooseStep';
 import { isLinked, TO_PRACTICE, type Choice, type Tiled } from './choices';
+import type { AddAssignment } from '../../_assignment/useAssignment';
 import type { AddForm } from './useAddForm';
 import type { AddPoll } from './useAddPoll';
 import type { AddTool } from './useAddTool';
@@ -23,6 +24,7 @@ interface ReceiptProps {
   tool: AddTool;
   poll: AddPoll;
   file: NewFile;
+  assignment: AddAssignment;
   /** The module it goes to. */
   into: string;
   /** Why nothing more fits, or null. */
@@ -69,6 +71,10 @@ function about(props: ReceiptProps): About {
       ? { what: R.chosen(chosen.length), where: chosen.map(({ title }) => title).join(', ') }
       : { what: R.choose, where: R.place('', into) };
   }
+  if (choice === 'assignment') {
+    const { title } = props.assignment.values;
+    return { what: TILE.assignment.name, where: R.place(title.trim(), into) };
+  }
   return aboutLesson(props);
 }
 
@@ -79,7 +85,10 @@ const isPractice = (choice: Choice | null): boolean =>
   TO_PRACTICE.some((practice) => practice === choice);
 
 /** Whether something of the next one is there already. */
-function isTypingIn({ choice, form, file, tool, poll }: ReceiptProps): boolean {
+function isTypingIn({ choice, form, file, tool, poll, assignment }: ReceiptProps): boolean {
+  if (choice === 'assignment') {
+    return assignment.isTyped;
+  }
   if (choice === 'file') {
     return file.upload.stage.kind !== 'choosing';
   }

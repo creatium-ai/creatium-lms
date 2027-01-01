@@ -155,6 +155,7 @@ export const Head = styled('div')(({ theme }) => ({
  * phone, so there they have the line under it.
  */
 export const Ways = styled('div')(({ theme }) => ({
+  '&:empty': { display: 'none' },
   display: 'flex',
   flexWrap: 'wrap',
   alignItems: 'center',

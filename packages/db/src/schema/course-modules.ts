@@ -31,6 +31,7 @@ export const ITEM_KINDS = [
   'page',
   'file',
   'lti',
+  'assignment',
   'poll',
 ] as const;
 
@@ -95,6 +96,20 @@ const copiedFrom = (t: Record<'libraryItemId' | 'courseId' | 'organisationId', A
     .where(sql`${t.libraryItemId} is not null`),
 ];
 
+/** `file` is for later: the form does not offer it yet. */
+const assignmentChecks = (t: Record<'kind' | 'instructions' | 'handInWays', AnyPgColumn>) => [
+  check(
+    'course_items_assignment_fits_kind',
+    sql`(${t.instructions} is not null) = (${t.kind} = 'assignment')
+      and (${t.handInWays} is not null) = (${t.kind} = 'assignment')`,
+  ),
+  check('course_items_instructions_length', sql`char_length(${t.instructions}) between 1 and 5000`),
+  check(
+    'course_items_hand_in_ways_known',
+    sql`${t.handInWays} ~ '^(text|link|file)(,(text|link|file)){0,2}$'`,
+  ),
+];
+
 /** The uploaded file an item plays. It belongs to the same organisation. */
 const playedFile = (t: Record<'videoId' | 'kind' | 'organisationId', AnyPgColumn>) => [
   // Without a cascade: a file is kept while an item names it.
@@ -147,6 +162,9 @@ export const courseItems = pgTable(
     /** Only a tool lesson has one: the tool its address belongs to. */
     ltiToolId: uuid('lti_tool_id'),
     ltiParams: text('lti_params'),
+    /** Only an assignment has them: what to do, and what learners can hand in, as `text,link`. */
+    instructions: text('instructions'),
+    handInWays: text('hand_in_ways'),
     /** Only a poll has one: what it asks. What people answered is in `poll_answers`. */
     poll: jsonb('poll').$type<PollJson>(),
     ...linkShownColumns(),
@@ -178,7 +196,7 @@ export const courseItems = pgTable(
     check('course_items_description_length', sql`char_length(${t.description}) <= 500`),
     check(
       'course_items_kind_known',
-      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti', 'poll')`,
+      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti', 'assignment', 'poll')`,
     ),
     index('course_items_removed')
       .on(t.removedAt)
@@ -197,5 +215,6 @@ export const courseItems = pgTable(
     check('course_items_poll_fits_kind', sql`(${t.poll} is not null) = (${t.kind} = 'poll')`),
     ...namedByItem('course_items', t),
     ...contentChecks('course_items', t),
+    ...assignmentChecks(t),
   ],
 );

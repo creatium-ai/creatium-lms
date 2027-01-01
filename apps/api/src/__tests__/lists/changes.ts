@@ -232,6 +232,7 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
   '/people/:id/job-title': TARGETS,
   '/progress/courses': COURSES,
   '/progress/courses/:courseId/gradebook': ENROLMENTS,
+  '/progress/courses/:courseId/hand-ins': { remove: removeFrom('hand_ins') },
   '/progress/courses/:courseId/learners': ENROLMENTS,
   '/progress/learning-paths': PATHS,
   '/progress/learning-paths/:pathId/learners': {

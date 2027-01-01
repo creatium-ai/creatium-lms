@@ -86,6 +86,8 @@ const itemsOf = (tx: Transaction, courseId: string) =>
         pageId: courseItems.pageId,
         fileId: courseItems.fileId,
         videoId: courseItems.videoId,
+        instructions: courseItems.instructions,
+        handInWays: courseItems.handInWays,
         poll: courseItems.poll,
         answered: isAnswered(tx),
         started: exists(
@@ -111,6 +113,14 @@ async function dividedInto(tx: Transaction, courseId: string): Promise<ReadModul
   }));
 }
 
+const ONLY_AN_ITEM_HAS = {
+  pageId: null,
+  fileId: null,
+  instructions: null,
+  handInWays: null,
+  poll: null,
+};
+
 /** A course that was never divided, as one module with one item. Both have the course's id. */
 function asOneModule(course: CourseRow, started: boolean): ReadModule[] {
   const { id, title, kind, completionRule } = course;
@@ -122,14 +132,7 @@ function asOneModule(course: CourseRow, started: boolean): ReadModule[] {
   // What only a whole course has yet.
   const own = { ltiToolId, videoId, ...(course.ltiParams && { ltiParams: course.ltiParams }) };
   const content = { ...own, kind, contentUrl, completionRule, completionPercent, durationSeconds };
-  const shown = {
-    ...content,
-    launchTargetId,
-    ...linkColumns({}),
-    pageId: null,
-    fileId: null,
-    poll: null,
-  };
+  const shown = { ...content, launchTargetId, ...linkColumns({}), ...ONLY_AN_ITEM_HAS };
   const item = { id, title, description: null, optional: false, hidden: false, ...shown, started };
   return [{ id, title: null, items: [item] }];
 }

@@ -179,7 +179,7 @@ function OpenForm(props: {
 
 type LinkPlayerProps = PlayerProps & { focusOpen?: boolean };
 
-/** A course that is a page on another site. It opens in a new tab. */
+/** A page that opens in a new tab, including pages on this site. */
 export function LinkPlayer({ live, focusOpen = false }: LinkPlayerProps): JSX.Element {
   const say = useWords();
   const isFramed = useLessonFrame() !== null;
@@ -191,7 +191,7 @@ export function LinkPlayer({ live, focusOpen = false }: LinkPlayerProps): JSX.El
     course.course.completion?.rule === 'on_confirm' && course.state === 'in_progress';
   return (
     <Panel>
-      <LessonMark course={course} plain={say('This course is a page on another site')} />
+      <LessonMark course={course} plain={say('Open this course')} />
       <Lines>
         <p>It opens in a new tab{host === null ? '' : ` at ${host}`}.</p>
         <p data-more={!isFramed || undefined}>{ruleLine(course)}</p>

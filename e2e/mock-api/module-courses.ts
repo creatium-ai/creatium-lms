@@ -38,8 +38,10 @@ export const MODULE_COURSES = {
   files: course('10'),
   /** A page written as a book. */
   book: course('11'),
+  /** Work to hand in, then a page. */
+  assignment: course('13'),
   /** A poll, then a page elsewhere. */
-  poll: course('13'),
+  poll: course('14'),
 } as const;
 
 const NUMBER = {
@@ -54,7 +56,8 @@ const NUMBER = {
   filmed: 9,
   files: 10,
   book: 11,
-  poll: 13,
+  assignment: 13,
+  poll: 14,
 } as const;
 /** The id of an item by its place in the course, counted from 1 over all modules. */
 export const itemId = (key: keyof typeof NUMBER, place: number): string =>
@@ -321,6 +324,25 @@ export const pollCourses = (): MockEnrolment[] => [
       items: [
         { title: 'What helps you', content: helpPoll() },
         { title: 'How a call goes', content: page('a-call') },
+      ],
+    },
+  ]),
+];
+
+export const assignmentCourses = (): MockEnrolment[] => [
+  made('assignment', { title: 'Speaking up' }, [
+    {
+      title: 'Your talk',
+      items: [
+        {
+          title: 'Plan a talk',
+          content: {
+            kind: 'assignment',
+            instructions: 'Plan a talk of ten minutes. Say how it starts and how it ends.',
+            accepts: ['text', 'link'],
+          },
+        },
+        { title: 'Before you go on', content: page('before-you-go-on') },
       ],
     },
   ]),

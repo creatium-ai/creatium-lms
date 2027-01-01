@@ -118,8 +118,8 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     moves: columns(
       `id organisation_id course_id module_id optional hidden kind title description position content_url
        duration_seconds completion_rule completion_percent launch_target_id lti_tool_id lti_params
-       poll activity open_in may_record page_id file_id video_id library_item_id grade_weight
-       removed_at created_at
+       instructions hand_in_ways poll activity open_in may_record page_id file_id video_id
+       library_item_id grade_weight removed_at created_at
        updated_at`,
     ),
   },
