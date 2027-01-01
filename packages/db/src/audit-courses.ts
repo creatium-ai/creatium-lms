@@ -17,6 +17,7 @@ import {
   pictureOrdered,
 } from './audit-course-files.js';
 import { type HandInReviewed, handInReviewed } from './audit-hand-ins.js';
+import { type CategoryRenamed, categoryRenamed } from './audit-course-categories.js';
 import { type SurveyChange, surveyChange } from './audit-course-survey.js';
 import { type ItemRestored, itemRestored } from './audit-course-modules.js';
 import { countsToRecord, type ModulesChanged, modulesChanged } from './audit-module-counts.js';
@@ -62,23 +63,6 @@ const courseDeleted = ({ name, ruleIds, pathIds }: CourseDeleted): CourseDeleted
   ...deleted({ name }),
   ...(ruleIds && { ruleIds: ruleIds.map(id) }),
   ...(pathIds && { pathIds: pathIds.map(id) }),
-});
-
-/** A category has no id and no row of its own: its names are all there is to record. */
-export type CategoryRenamed = { category: string; previousCategory: string; courses: string };
-const MAX_CATEGORY = 60;
-
-function categoryName(value: unknown): string {
-  if (typeof value !== 'string' || value === '' || [...value].length > MAX_CATEGORY) {
-    throw new Error('audit: a category is recorded by its name');
-  }
-  return value;
-}
-
-const categoryRenamed = (given: CategoryRenamed): CategoryRenamed => ({
-  category: categoryName(given.category),
-  previousCategory: categoryName(given.previousCategory),
-  courses: countOf(given.courses),
 });
 
 const KEEPERS = ['rule', 'path'] as const;

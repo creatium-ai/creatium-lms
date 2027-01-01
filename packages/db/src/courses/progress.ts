@@ -1,6 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { type Database } from '../sign-in.js';
 import { stillOpen } from './access.js';
+import { type AttemptRefusal, type AttemptResult } from './attempt-result.js';
 import { AN_ITEM, THE_COURSE, type Content } from './attempt-content.js';
 import {
   ATTEMPT_COLUMNS,
@@ -8,13 +9,14 @@ import {
   RETURNING_ATTEMPT,
   toAttemptState,
   type AttemptRow,
-  type AttemptState,
 } from './attempt-state.js';
 import { holdAttempt } from './items/total.js';
 import { hasOneFileSince, spentOnThis, whilePlaying } from './played-file.js';
 import { rowsOf } from './raw.js';
 import { seenWith, type AddSeen, type SeenParts } from './seen.js';
 import { resumeState } from './resume-state.js';
+
+export type { AttemptRefusal, AttemptResult };
 
 /** How often a video player is asked to report while it plays. */
 export const REPORT_EVERY_SECONDS = 30;
@@ -49,23 +51,6 @@ export interface ProgressReport extends AttemptOwner {
   /** Adds the parts this player showed. Without it all play time counts, as it did before. */
   addSeen?: AddSeen;
 }
-
-/**
- * `wrong_rule`: the course is not completed this way. `changed`: asking again settles it.
- * `superseded`: the course was launched again, so this player's reports no longer count.
- * `item_not_found`: the course is there, and this item was taken out of it.
- */
-export type AttemptRefusal =
-  | 'not_found'
-  | 'not_enrolled'
-  | 'not_published'
-  | 'item_not_found'
-  | 'access_ended'
-  | 'wrong_rule'
-  | 'changed'
-  | 'superseded';
-
-export type AttemptResult = { status: 'ok'; attempt: AttemptState } | { status: AttemptRefusal };
 
 const isOpenAndMine = (owner: AttemptOwner, content: Content): SQL => sql`
   attempts.id = ${owner.attemptId} and attempts.organisation_id = ${owner.organisationId}

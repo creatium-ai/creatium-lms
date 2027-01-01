@@ -1,14 +1,43 @@
+import { sql } from 'drizzle-orm';
 import { columns } from '../move/types.js';
 import * as schema from '../schema.js';
+import { itemTitle } from './names.js';
 import { ofAttempt, own, PLACE } from './person-tables.js';
-import { type GivenTable } from './types.js';
+import { type GivenTable, type PersonKey } from './types.js';
 
 const OF_A_TOOL = columns(
   `attempt_id score_given score_maximum activity_progress grading_progress scored_at updated_at`,
 );
 
-/** What a person handed in, and the scores that outside tools gave them. */
+/** Somebody else is not given what a person picked in a poll that told them no name is shown. */
+const pollAnswersOf = (person: PersonKey) =>
+  person.isSelf
+    ? ofAttempt(person)
+    : sql`${ofAttempt(person)} and attempt_id in (select a.id from attempts a
+        join course_items i on i.id = coalesce(a.item_id, a.past_item_id)
+        where (i.poll ->> 'withNames')::boolean)`;
+const POLL_ITEM = sql`(select coalesce(a.item_id, a.past_item_id) from attempts a
+  where a.id = attempt_id)`;
+
+/** What a person picked in polls and handed in, and the scores that outside tools gave them. */
 export const RESULT_TABLES: readonly GivenTable[] = [
+  {
+    table: schema.pollAnswers,
+    time: null,
+    file: 'learning',
+    as: 'poll_answers',
+    why: 'what they picked in polls. A poll without names is only in the file they make themselves',
+    gives: columns('attempt_id'),
+    leaves: columns('organisation_id option_ids counted_option_ids'),
+    reads: {
+      lesson: itemTitle(POLL_ITEM),
+      question: sql`(select i.poll ->> 'question' from course_items i where i.id = ${POLL_ITEM})`,
+      picked: sql`(select jsonb_agg(o.one ->> 'text' order by o.at) from course_items i,
+        jsonb_array_elements(i.poll -> 'options') with ordinality as o(one, at)
+        where i.id = ${POLL_ITEM} and poll_answers.option_ids ? (o.one ->> 'id'))`,
+    },
+    whose: pollAnswersOf,
+  },
   {
     table: schema.handIns,
     time: schema.handIns.handedInAt,

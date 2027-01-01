@@ -182,10 +182,10 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'move/files.ts packageFiles',
     'move/files.ts titleOfMovedFile',
     // What happened to a person keeps its name in the file of their data.
-    'person-data/learning-tables.ts LEARNING_TABLES',
-    'person-data/learning-tables.ts pollAnswersOf',
     'person-data/names.ts courseTitle',
     'person-data/names.ts itemTitle',
+    'person-data/result-tables.ts RESULT_TABLES',
+    'person-data/result-tables.ts pollAnswersOf',
   ],
 };
 
