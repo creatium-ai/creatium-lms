@@ -9,6 +9,12 @@ export { createCourseOnce, type CourseTryResult } from './create-try.js';
 export { type CourseSeen } from './changed-meanwhile.js';
 export { copyCourse } from './copy/index.js';
 export {
+  addCourseParts,
+  type CourseParts,
+  type PartsRefusal,
+  type PartsResult,
+} from './parts/index.js';
+export {
   deleteCourse,
   type CourseDeleteResult,
   type CourseSeenToDelete,

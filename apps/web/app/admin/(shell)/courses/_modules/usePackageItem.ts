@@ -17,6 +17,8 @@ export type Ready =
 
 /** What the page around the modules does for an upload, of a package or of a video. */
 export interface PackageHost {
+  /** The course it goes to, where there is one yet. */
+  courseId?: string | null;
   /** What happens before the file is sent and who sees it then, said before it is chosen. */
   note: string | null;
   /** No learner sees what is saved, so "Done" on a new page saves the course too. */

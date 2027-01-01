@@ -441,6 +441,7 @@ describe('the routes', () => {
       'post /courses/:courseId/publish': 'courses.manage',
       'post /courses/:courseId/unpublish': 'courses.manage',
       'delete /courses/:courseId': 'courses.manage',
+      'post /courses/:courseId/modules/:moduleId/parts': 'courses.manage',
       'get /courses/:courseId/removed-items': 'courses.manage',
       'post /courses/:courseId/removed-items/:itemId/restore': 'courses.manage',
       'get /deleted-courses': 'courses.manage',
