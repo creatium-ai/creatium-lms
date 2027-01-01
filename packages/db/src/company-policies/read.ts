@@ -21,11 +21,17 @@ export function contentOf({ body, url, doc }: Words): PolicyContent {
 export const isAsked = (organisationId: string) =>
   and(eq(users.organisationId, organisationId), ne(users.status, 'deactivated'));
 
+/**
+ * Whether a version that was accepted still counts. Of a policy no longer used each one does: nobody
+ * can accept a newer one.
+ */
+export const counts = sql`(accepted.version >= ${p.acceptFrom} or ${p.stoppedAt} is not null)`;
+
 /** Whether this person accepted the policy, in a version that still counts. */
 export const hasAccepted = (userId: SQL): SQL<boolean> => sql<boolean>`exists (
   select 1 from company_policy_acceptances accepted
   where accepted.user_id = ${userId} and accepted.policy_id = ${p.id}
-    and accepted.version >= ${p.acceptFrom})`;
+    and ${counts})`;
 
 const asked = sql`from users person
   where person.organisation_id = ${p.organisationId} and person.status <> 'deactivated'`;

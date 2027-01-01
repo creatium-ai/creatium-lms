@@ -52,6 +52,21 @@ describe('a policy that is no longer used', () => {
     expect(await findCompanyPolicy(t.db, admin.organisationId, id)).toMatchObject({ accepted: 1 });
   });
 
+  it('keeps who accepted only an earlier version, with that version', async () => {
+    const policy = await madePolicy(t.db, admin);
+    await accept(policy.id);
+    await save(t.db, admin, policy, { title: 'Other', acceptAgain: true });
+    const of = { organisationId: admin.organisationId, policyId: policy.id };
+    const yes = async () =>
+      (await listPolicyPeople(t.db, of, { accepted: true, limit: 10 })).people;
+    expect(await yes()).toEqual([]);
+    await stop(policy.id, 1);
+    expect(await yes()).toMatchObject([{ id: admin.id, acceptedVersion: 1 }]);
+    expect(await findCompanyPolicy(t.db, admin.organisationId, policy.id)).toMatchObject({
+      accepted: 1,
+    });
+  });
+
   it('leaves room for another one, and is last in the list', async () => {
     const [first] = [await madePolicy(t.db, admin), await madePolicy(t.db, admin)];
     for (let at = 2; at < LIMIT; at++) {

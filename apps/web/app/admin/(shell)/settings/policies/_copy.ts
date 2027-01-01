@@ -137,7 +137,7 @@ export const SHOWS: readonly { value: Show; label: string }[] = (['all', 'yes', 
   (value) => ({ value, label: PEOPLE[value] }),
 );
 
-export const NOBODY: Readonly<Record<Show, string>> = {
+const NOBODY: Readonly<Record<Show, string>> = {
   all: 'There is nobody here yet.',
   yes: 'Nobody has accepted it yet.',
   no: 'Everyone has accepted it.',
@@ -148,7 +148,14 @@ export const peopleText = (total: number): string =>
 
 /** For a policy that asks nobody now: only those who accepted it are shown. */
 export const acceptedBefore = ({ accepted }: CompanyPolicySummary): string =>
-  `${peopleText(accepted)} accepted it. Nobody is asked now.`;
+  accepted === 0
+    ? 'Nobody is asked now.'
+    : `${peopleText(accepted)} accepted it. Nobody is asked now.`;
+
+export const nobodyText = (policy: CompanyPolicySummary, show: Show): string =>
+  isAsked(policy)
+    ? NOBODY[show]
+    : 'Nobody here now has accepted it. The CSV also lists those who have left.';
 
 export const acceptedOn = (at: string, version: number | null): string =>
   `${dayText(at)}, version ${version ?? 1}`;

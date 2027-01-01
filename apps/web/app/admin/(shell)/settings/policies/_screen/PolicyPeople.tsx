@@ -46,7 +46,7 @@ function PeopleRows({ policy, view }: { policy: CompanyPolicy; view: PeopleView 
       ))}
     </Rows.WideRows>
   ) : (
-    <S.Soft>{C.NOBODY[state.show ?? 'all']}</S.Soft>
+    <S.Soft>{C.nobodyText(policy, state.show ?? 'all')}</S.Soft>
   );
 }
 

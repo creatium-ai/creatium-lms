@@ -10,7 +10,7 @@ const docOf = (text: string): PageDoc => ({
 const POLICY: CompanyPolicy = {
   ...{ id: '11111111-1111-4111-8111-111111111111', title: 'Rules', mustAccept: true },
   ...{ content: { kind: 'text', text: 'Be kind.' }, version: 1, revision: 1 },
-  ...{ publishedAt: '2026-12-30T10:00:00.000Z', accepted: 0, people: 4 },
+  ...{ publishedAt: '2026-12-30T10:00:00.000Z', accepted: 0, people: 4, stoppedAt: null },
 };
 
 describe('a policy of plain text', () => {

@@ -37,7 +37,7 @@ const beside = () => given.mock.calls.at(-1)?.[0] as Record<'person' | 'coach' |
 beforeEach(() => {
   resetRequest();
   given.mockReset();
-  vi.mocked(loadMe).mockResolvedValue(signedInAs('learner'));
+  vi.mocked(loadMe).mockResolvedValue(signedInAs());
   vi.mocked(loadCoach).mockResolvedValue(COACH as never);
 });
 afterEach(cleanup);

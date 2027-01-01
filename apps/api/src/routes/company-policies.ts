@@ -8,7 +8,6 @@ import {
   NewCompanyPolicyBody,
   PolicyPeople,
   PolicyPeopleQuery,
-  SAY_ACCEPT_AGAIN,
   StopPolicyBody,
 } from '@open-lms/contracts';
 import {
@@ -21,14 +20,13 @@ import {
   listPolicyPeople,
   stopCompanyPolicy,
   type CompanyPolicyOutcome,
-  type CompanyPolicyRefusal,
   type CompanyPolicyRow,
   type Database,
 } from '@open-lms/db';
 import { z } from 'zod';
 import { policyPeopleCsv } from '../company-policies/people-csv.js';
+import { REFUSALS } from '../company-policies/refusals.js';
 import { withWords } from '../company-policies/words.js';
-import { ApiError } from '../errors.js';
 import { encodeMemberCursor, memberPositionOf } from '../groups/cursor.js';
 import { CSV_TYPE, sendCsv } from '../http/csv.js';
 import { type Api } from '../http/route.js';
@@ -41,27 +39,6 @@ const POLICY = '/company-policies/:id';
 const access = 'platform.manage';
 const rules = peoplePolicy(access);
 const limit = COMPANY_POLICY_LIMITS.policies;
-
-const conflict = (message: string, path?: string) => (): ApiError =>
-  new ApiError('conflict', message, path === undefined ? undefined : [{ path, message }]);
-const SAY = 'Say whether people have to accept this version again';
-
-const REFUSALS: Record<CompanyPolicyRefusal, () => ApiError> = {
-  not_allowed: () => new ApiError('forbidden', 'You are not allowed to do this'),
-  not_found: () => new ApiError('not_found', 'There is no such policy'),
-  too_many: conflict(`You can have up to ${limit} policies`, 'limit'),
-  made_otherwise: conflict('This policy was made already, but not like this', 'body.key'),
-  changed: conflict('Someone else changed this policy, so nothing was saved', 'body.revision'),
-  published: conflict('A policy that was published cannot be deleted', 'version'),
-  draft: conflict('Only a policy that was published can be stopped', 'version'),
-  stopped: conflict('This policy is no longer used, so it cannot be changed', 'stoppedAt'),
-  say_accept_again: () =>
-    new ApiError('validation_failed', 'Some of the input is not valid', [
-      { path: SAY_ACCEPT_AGAIN, message: SAY },
-    ]),
-  busy: conflict('Someone else is changing the policies right now. Try again.'),
-};
-export const noSuchPolicy = REFUSALS.not_found;
 
 const toPolicy = ({ publishedAt, stoppedAt, ...policy }: CompanyPolicyRow): CompanyPolicy => ({
   ...withWords(policy),
@@ -178,7 +155,7 @@ function registerPeople(api: Api, db: () => Database): void {
     handler: async ({ principal: { organisationId }, params, query }) => {
       const of = { organisationId, policyId: params.id };
       if (!(await findCompanyPolicy(db(), organisationId, params.id))) {
-        throw noSuchPolicy();
+        throw REFUSALS.not_found();
       }
       const accepted = query.accepted && query.accepted === 'yes';
       const after = await memberPositionOf(db(), organisationId, query.cursor);

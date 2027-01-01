@@ -31,10 +31,14 @@ it.each([
   expect(api).toHaveBeenCalledWith(POLICY.id, { accepted: 'yes', cursor: undefined });
 });
 
+it('still asks for one no longer used when nobody here accepted it: they may have left', async () => {
+  await loadPeopleOf({ ...POLICY, ...STOPPED }, {});
+  expect(api).toHaveBeenCalledWith(POLICY.id, { accepted: 'yes', cursor: undefined });
+});
+
 it.each([
   ['a draft', { version: 0 }],
   ['one to read only that nobody accepted', { mustAccept: false }],
-  ['one no longer used that nobody accepted', STOPPED],
 ])('shows nobody for %s', async (_what, more) => {
   expect(await loadPeopleOf({ ...POLICY, ...more }, {})).toBeNull();
   expect(api).not.toHaveBeenCalled();

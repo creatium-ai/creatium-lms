@@ -4,7 +4,7 @@ import { afterPosition } from '../groups/read.js';
 import { type GroupListPosition } from '../groups/types.js';
 import { companyPolicies, users } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { hasAccepted, isAsked } from './read.js';
+import { counts, hasAccepted, isAsked } from './read.js';
 import { type PolicyPeopleFilter, type PolicyPersonRow } from './types.js';
 
 const p = companyPolicies;
@@ -20,7 +20,7 @@ const hasLeft = sql<boolean>`(${users.status} = 'deactivated')`;
 const newest = (column: SQL) => sql`(
   select ${column} from company_policy_acceptances accepted
   where accepted.user_id = ${users.id} and accepted.policy_id = ${p.id}
-    and (accepted.version >= ${p.acceptFrom} or ${hasLeft})
+    and (${counts} or ${hasLeft})
   order by accepted.version desc limit 1)`;
 
 const COLUMNS = {

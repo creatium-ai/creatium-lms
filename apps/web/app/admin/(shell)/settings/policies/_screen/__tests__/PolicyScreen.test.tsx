@@ -342,6 +342,13 @@ describe('who accepted it', () => {
     expect(screen.getByRole('button', { name: 'Download CSV' })).toBeTruthy();
   });
 
+  it('still gives the file when all who accepted one no longer used have left', () => {
+    const stopped = { ...POLICY, stoppedAt: '2027-01-01T10:00:00.000Z', accepted: 0 };
+    show(stopped, { ...PEOPLE, rows: [] } as PeopleView);
+    expect(screen.getByText(/The CSV also lists those who have left/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Download CSV' })).toBeTruthy();
+  });
+
   it('is not there for a draft', () => {
     show(DRAFT);
     expect(screen.queryByText('Download CSV')).toBeNull();
