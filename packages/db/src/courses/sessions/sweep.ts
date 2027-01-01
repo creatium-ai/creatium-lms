@@ -2,12 +2,12 @@ import { sql } from 'drizzle-orm';
 import { isHeldOpen, openOrganisation } from '../../company-access.js';
 import { type Database } from '../../sign-in.js';
 import { rowsOf } from '../raw.js';
-import { type DateOf, holdDate, isComing, mayAttend } from './rows.js';
+import { type DateOf, holdDate, isComing, isOver } from './rows.js';
 import { settleDate } from './settle.js';
 
 const A_RUN = 100;
 
-/** Dates to come with someone on them who lost the course, or a free place and someone waiting. */
+/** Dates to come with a sign-up on them that is over, or a free place and someone waiting. */
 const unsettled = (db: Database) =>
   rowsOf<DateOf>(
     db,
@@ -21,7 +21,7 @@ const unsettled = (db: Database) =>
             join attempts a on a.id = s.attempt_id
             join enrolments e on e.id = a.enrolment_id
             join users u on u.id = e.user_id
-            where s.date_id = d.id and s.mark is null and not ${mayAttend})
+            where s.date_id = d.id and ${isOver})
           or (exists (select 1 from session_sign_ups s
               where s.date_id = d.id and s.state = 'waiting')
             and (d.places is null or d.places > (select count(*) from session_sign_ups s

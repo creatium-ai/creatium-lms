@@ -61,6 +61,10 @@ for (const theme of ['atlas', 'paper', 'studio'] as const) {
 
     await learner.button('Join the waitlist').click();
     await expect(learner.main.getByText('You are on the waitlist')).toBeVisible();
+    await expect(learner.main.getByText('You are signed up')).toBeVisible();
+    await expect(
+      learner.main.getByText('You keep your place on the other date until this one is yours.'),
+    ).toBeVisible();
     await learner.button('Leave the waitlist').click();
     await expectNoA11yViolations(page);
     await page
@@ -68,8 +72,6 @@ for (const theme of ['atlas', 'paper', 'studio'] as const) {
       .getByRole('button', { name: 'Leave the waitlist' })
       .click();
     await expect(learner.main.getByText('You are on the waitlist')).toHaveCount(0);
-
-    await learner.button('Sign up').first().click();
     await expect(learner.main.getByText('You are signed up')).toBeVisible();
     await change(request, token, { action: 'mark-present', itemId: LESSON });
     await learner.open(PATH);

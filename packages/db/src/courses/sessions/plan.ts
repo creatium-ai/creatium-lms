@@ -1,7 +1,8 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
+import { type AuditActor, type Transaction } from '../../audit.js';
 import { courseItems, courses, sessionDates } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
+import { recordDate } from './dates-log.js';
 import {
   type DateOf,
   differing,
@@ -42,18 +43,6 @@ async function holdLesson(tx: Transaction, wanted: NewSessionDate) {
     .for('no key update', { of: courseItems });
   return lesson as typeof lesson | undefined;
 }
-
-const recordDate = (
-  tx: Transaction,
-  actor: AuditActor,
-  what: 'added' | 'changed' | 'canceled',
-  { courseId, itemId, startsAt }: { courseId: string; itemId: string; startsAt: Date },
-) =>
-  recordAudit(tx, actor, {
-    action: `course.session_date_${what}`,
-    targetId: courseId,
-    details: { itemId, startsAt: startsAt.toISOString() },
-  });
 
 export const addSessionDate = (
   db: Database,

@@ -143,6 +143,79 @@ describe('a full date', () => {
   });
 });
 
+describe('waiting for another date', () => {
+  /** The first learner has the only place of one date. The second has another, and waits for it. */
+  async function waits() {
+    const s = await seedSession(t.db, org);
+    const [full, sure] = [await s.date({ places: 1 }), await s.date({ places: 1, inHours: 96 })];
+    await s.first.choose(full);
+    const second = await s.another();
+    await second.choose(sure);
+    await second.choose(full, true);
+    return { s, full, sure, second };
+  }
+  const isAt = (attemptId: string, state: string) => [{ attemptId, state }];
+
+  it('keeps the place they have, until the other one is theirs', async () => {
+    const { s, full, sure, second } = await waits();
+    expect(await s.line(sure)).toEqual(isAt(second.attemptId, 'going'));
+    const third = await s.another();
+    await third.choose(sure, true);
+    await s.first.choose(null);
+    expect(await s.line(full)).toEqual(isAt(second.attemptId, 'going'));
+    // And their old place goes to who waited for that one.
+    expect(await s.line(sure)).toEqual(isAt(third.attemptId, 'going'));
+    expect([await second.news(), await third.news()]).toEqual([[PLACE], [PLACE]]);
+  });
+
+  it('can end without the place, and the place can go while they wait', async () => {
+    const { s, full, sure, second } = await waits();
+    await second.leave(full);
+    expect([await s.line(full), await s.line(sure)]).toEqual([
+      isAt(s.first.attemptId, 'going'),
+      isAt(second.attemptId, 'going'),
+    ]);
+    await second.choose(full, true);
+    await second.leave(sure);
+    expect(await s.line(sure)).toEqual([]);
+    expect(await s.line(full)).toHaveLength(2);
+  });
+
+  it('is for one date at a time, and ends with a free one', async () => {
+    const { s, full, sure, second } = await waits();
+    const other = await s.date({ places: 1 });
+    await (await s.another()).choose(other);
+    await second.choose(other, true);
+    expect([(await s.line(full)).length, (await s.line(sure)).length]).toEqual([1, 1]);
+    const free = await s.date();
+    await second.choose(free);
+    expect([(await s.line(other)).length, (await s.line(sure)).length]).toEqual([1, 0]);
+    expect(await s.line(free)).toEqual(isAt(second.attemptId, 'going'));
+  });
+
+  it('ends once they were there on the date they had', async () => {
+    const { s, full, sure, second } = await waits();
+    await s.begin(sure);
+    const { id: signUpId } = await s.signUpOf(second.attemptId, sure);
+    await s.mark(sure, { signUpId, mark: 'present' });
+    await s.first.choose(null);
+    expect(await s.line(full)).toEqual([]);
+    expect(await second.news()).toEqual([]);
+  });
+
+  it('leaves a second place to the sweep when somebody held that date', async () => {
+    const { s, full, sure, second } = await waits();
+    // As it is left when the date of the old place could not be held at once.
+    await t.db
+      .update(schema.sessionSignUps)
+      .set({ state: 'going' })
+      .where(eq(schema.sessionSignUps.attemptId, second.attemptId));
+    expect(await settleSessions(t.db)).toBe(1);
+    expect(await s.line(sure)).toEqual([]);
+    expect(await s.line(full)).toHaveLength(2);
+  });
+});
+
 describe('the sweep', () => {
   it('gives on the place of someone taken out or deactivated', async () => {
     const s = await seedSession(t.db, org);

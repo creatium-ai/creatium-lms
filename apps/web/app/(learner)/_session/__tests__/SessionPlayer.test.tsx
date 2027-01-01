@@ -38,6 +38,7 @@ const date = (last: number, over: Partial<MySessionDate> = {}): MySessionDate =>
   ...over,
 });
 const going = { mine: { state: 'going', mark: null } } as const;
+const waiting = { mine: { state: 'waiting', mark: null } } as const;
 const ok = (...dates: MySessionDate[]) =>
   ({ ok: true, data: { dates, canChoose: true } satisfies MySessions }) as const;
 const refused = (code: string, status: number) =>
@@ -117,7 +118,41 @@ describe('a classroom session for a learner', () => {
     expect(chooseSession).not.toHaveBeenCalled();
     const asked = within(screen.getByRole('alertdialog', { name: C.cancelTitle }));
     await press(asked.getByRole('button', { name: C.cancel }));
-    expect(chooseSession).toHaveBeenCalledWith(ATTEMPT_ID, { dateId: null });
+    expect(chooseSession).toHaveBeenCalledWith(ATTEMPT_ID, {
+      dateId: null,
+      leaves: date(4).id,
+    });
+  });
+
+  it('says that a place is kept until the date they wait for is theirs', async () => {
+    vi.mocked(readSessions).mockResolvedValue(ok(date(4, going), date(5, { placesLeft: 0 })));
+    vi.mocked(chooseSession).mockResolvedValue(
+      ok(date(4, going), date(5, { placesLeft: 0, ...waiting })),
+    );
+    await show();
+    const full = await line('Room 5');
+    expect(full.getByText(C.keeps)).toBeTruthy();
+    await press(full.getByRole('button', { name: C.wait }));
+    expect(screen.getByRole('heading', { name: C.yourDates })).toBeTruthy();
+    expect((await line('Room 4')).getByText('You are signed up')).toBeTruthy();
+    const waits = await line('Room 5');
+    expect(waits.getByText('You are on the waitlist')).toBeTruthy();
+    expect(waits.getByText(C.keeps)).toBeTruthy();
+  });
+
+  it('leaves only the waitlist, and says what ends it for someone without a place', async () => {
+    vi.mocked(readSessions).mockResolvedValue(ok(date(4), date(5, { placesLeft: 0, ...waiting })));
+    await show();
+    const waits = await line('Room 5');
+    expect(waits.getByText(C.ends)).toBeTruthy();
+    expect((await line('Room 4')).getByRole('button', { name: C.signUp })).toBeTruthy();
+    await press(waits.getByRole('button', { name: C.leave }));
+    const asked = within(screen.getByRole('alertdialog', { name: C.leaveTitle }));
+    await press(asked.getByRole('button', { name: C.leave }));
+    expect(chooseSession).toHaveBeenCalledWith(ATTEMPT_ID, {
+      dateId: null,
+      leaves: date(5).id,
+    });
   });
 
   it('shows how the dates are now when someone was first', async () => {

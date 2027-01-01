@@ -43,9 +43,24 @@ export const differing = <K extends keyof SessionDateValues>(
 export const isComing = (date: SQL = sql`d`): SQL =>
   sql`(${date}.canceled_at is null and ${date}.starts_at > now())`;
 
-/** Who may still take a place. `e` and `u` are the enrolment and the person of the sign-up. */
-export const mayAttend = sql`(e.removed_at is null and ${stillOpen()}
+/**
+ * Who may still take a place. `a`, `e` and `u` are the attempt, the enrolment and the person of the
+ * sign-up. A renewal sets an attempt aside: a sign-up of the round before it stands for nobody.
+ */
+export const mayAttend = sql`(a.number > 0 and e.removed_at is null and ${stillOpen()}
   and u.status <> 'deactivated' and u.scim_deleted_at is null)`;
+
+/**
+ * Whether sign-up `s` on a date to come ends, with `a`, `e` and `u` as above. They can no longer
+ * attend, they wait and the lesson is done, or the date they waited for has become theirs: that
+ * sign-up is later than the one of the place they kept meanwhile.
+ */
+export const isOver = sql`(s.mark is null and (not ${mayAttend}
+  or (s.state = 'waiting' and a.completed_at is not null)
+  or exists (select 1 from session_sign_ups later
+    join session_dates ahead on ahead.id = later.date_id
+    where later.attempt_id = s.attempt_id and later.id <> s.id and later.state = 'going'
+      and later.signed_up_at > s.signed_up_at and ${isComing(sql`ahead`)})))`;
 
 export const countOf = (state: SignUpRow['state']) =>
   sql<number>`(select count(*)::int from session_sign_ups counted

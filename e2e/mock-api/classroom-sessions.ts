@@ -105,16 +105,25 @@ function choose(raw: unknown, attemptId: string): LearnerAnswer | undefined {
   if (!body.success) {
     return NOT_VALID;
   }
-  const { dateId, waitlist } = body.data;
+  const { dateId, waitlist, leaves } = body.data;
   const dates = datesOf(attemptId);
   const canTake = ({ id: one, placesLeft }: MySessionDate) =>
     one === dateId && (placesLeft !== 0 || waitlist);
   if (dateId !== null && !dates.some(canTake)) {
     return refuse(409, 'conflict');
   }
+  // Who waits keeps the place they have. Giving up can be about one date of two.
+  const waits = dates.some((date) => date.id === dateId && date.placesLeft === 0);
+  const stays = ({ id: one, mine: has }: MySessionDate) =>
+    dateId === null ? leaves !== undefined && one !== leaves : waits && has?.state === 'going';
   held.set(
     attemptId,
-    dates.map((date) => (date.id === dateId ? taken(date) : left(date))),
+    dates.map((date) => {
+      if (date.id === dateId) {
+        return taken(date);
+      }
+      return stays(date) ? date : left(date);
+    }),
   );
   return undefined;
 }
@@ -171,6 +180,7 @@ const sample = (courseId: string): Classroom => ({
   lesson: {
     id: id(10),
     title: 'Practice day',
+    signedUp: 0,
     coming: [],
     past: [
       {
@@ -254,18 +264,22 @@ const roomOf = (token: string, courseId: string | undefined): Classroom | undefi
 async function inCourse(
   req: IncomingMessage,
   { pathname }: URL,
-  { token, canPlan }: { token: string; canPlan: boolean },
+  { token, ...may }: { token: string; canPlan: boolean; canSeePeople: boolean },
 ): Promise<Answer> {
   const ofDate = ONE_DATE.exec(pathname);
   if (ofDate) {
     const room = roomOf(token, ofDate[1]);
+    const asksPeople = ofDate[3] === 'people' || ofDate[3] === 'attendance';
+    if (!(asksPeople ? may.canSeePeople : may.canPlan)) {
+      return failure('forbidden');
+    }
     return room ? onDate(room, req, [...ofDate]) : failure('not_found');
   }
   const ofLesson = LESSONS.exec(pathname);
   const room = roomOf(token, ofLesson?.[1]);
   if (ofLesson?.[2] === undefined) {
     const lessons = room ? [room.lesson] : [];
-    return { status: 200, body: { lessons, canPlan, canMark: true } };
+    return { status: 200, body: { lessons, ...may, canMark: may.canSeePeople } };
   }
   return room ? addDate(room, await readJson(req)) : failure('not_found');
 }
@@ -277,10 +291,11 @@ async function answerCourse(req: IncomingMessage, url: URL): Promise<Answer> {
   }
   const permissions = permissionsNow(caller.token);
   const canPlan = permissions.includes('courses.manage');
-  if (!canPlan && !permissions.includes('progress.read')) {
+  const canSeePeople = permissions.includes('progress.read');
+  if (!canPlan && !canSeePeople) {
     return failure('forbidden');
   }
-  return inCourse(req, url, { token: caller.token, canPlan });
+  return inCourse(req, url, { token: caller.token, canPlan, canSeePeople });
 }
 
 export const isClassroomPath = (pathname: string): boolean =>

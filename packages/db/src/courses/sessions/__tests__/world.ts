@@ -39,6 +39,9 @@ export async function seedSession(db: TestDb, org: string, others: InModules['it
       attemptId: owner.attemptId,
       choose: (dateId: string | null, waitlist = false) =>
         chooseSession(db, { ...owner, dateId, waitlist }),
+      /** Gives up this date, and keeps another one. */
+      leave: (dateId: string) =>
+        chooseSession(db, { ...owner, dateId: null, waitlist: false, leaves: dateId }),
       read: () => mySessions(db, owner),
       news: async () => {
         const rows = await db
@@ -51,6 +54,9 @@ export async function seedSession(db: TestDb, org: string, others: InModules['it
       },
     };
   };
+
+  /** The first learner once more, who opened the lesson again in the round of a renewal. */
+  const again = () => learner(who.userId, who.id);
 
   const another = async () => {
     const userId = await seedPerson(db, org, { status: 'active' });
@@ -105,6 +111,7 @@ export async function seedSession(db: TestDb, org: string, others: InModules['it
     scope,
     date,
     first: await learner(who.userId, who.id),
+    again,
     another,
     line,
     signUpOf,

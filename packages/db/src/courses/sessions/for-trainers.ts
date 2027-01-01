@@ -16,7 +16,7 @@ import { notDeleted } from '../not-deleted.js';
 import { type Page, toPage } from '../paging.js';
 import { countedInReports } from '../progress-counts.js';
 import { timeText } from '../raw.js';
-import { countOf, ofLesson, type SessionDateRow, type SignUpRow } from './rows.js';
+import { countOf, isComing, ofLesson, type SessionDateRow, type SignUpRow } from './rows.js';
 
 /** How many dates that began are listed, of one lesson. */
 const LAST_DATES = 50;
@@ -30,6 +30,8 @@ export interface CountedDate {
 export interface SessionLessonRow {
   id: string;
   title: string;
+  /** How many people are on dates to come, each once, with a place or waiting. */
+  signedUp: number;
   coming: CountedDate[];
   past: CountedDate[];
 }
@@ -49,6 +51,10 @@ const pastDates = (db: Database, itemId: string) =>
   datesOf(db, itemId, sql`not ${isLater}`)
     .orderBy(desc(sessionDates.startsAt), desc(sessionDates.id))
     .limit(LAST_DATES);
+
+const signedUp = sql<number>`(select count(distinct s.attempt_id)::int from session_sign_ups s
+  join session_dates d on d.id = s.date_id
+  where d.item_id = ${courseItems.id} and ${isComing()})`;
 
 /** The classroom sessions a course has now, with their dates. Undefined for a course out of reach. */
 export async function courseSessions(
@@ -71,7 +77,7 @@ export async function courseSessions(
     return undefined;
   }
   const lessons = await db
-    .select({ id: courseItems.id, title: courseItems.title })
+    .select({ id: courseItems.id, title: courseItems.title, signedUp })
     .from(courseItems)
     .innerJoin(courses, eq(courses.id, courseItems.courseId))
     .innerJoin(courseModules, eq(courseModules.id, courseItems.moduleId))

@@ -31,7 +31,7 @@ async function open(me: Me) {
 
 beforeEach(() => {
   vi.mocked(fetchCourseLearners).mockReset();
-  const data = { lessons: [], canPlan: false, canMark: true };
+  const data = { lessons: [], canPlan: false, canSeePeople: true, canMark: true };
   vi.mocked(fetchSessions).mockReset().mockResolvedValue({ ok: true, data });
   vi.mocked(fetchLessonReport).mockReset().mockResolvedValue({ items: [] });
   answer({ ok: true, data: { items: [aLearner()], nextCursor: null } });
@@ -43,8 +43,8 @@ describe('classroom sessions', () => {
     await open(managerOfATeam());
     expect(screen.queryByText('Classroom sessions')).toBeNull();
     cleanup();
-    const lesson = { id: COURSE_ID, title: 'Meet the trainer', coming: [], past: [] };
-    const data = { lessons: [lesson], canPlan: false, canMark: true };
+    const lesson = { id: COURSE_ID, title: 'Meet the trainer', signedUp: 0, coming: [], past: [] };
+    const data = { lessons: [lesson], canPlan: false, canSeePeople: true, canMark: true };
     vi.mocked(fetchSessions).mockResolvedValue({ ok: true, data });
     await open(managerOfATeam());
     expect(screen.getByText('Meet the trainer')).toBeTruthy();

@@ -89,7 +89,8 @@ describe('the dates of a classroom session', () => {
     const list = await author.call('get', `/courses/${course.courseId}/sessions`);
     expect(CourseSessions.parse(list.body)).toMatchObject({
       canPlan: true,
-      canMark: true,
+      canSeePeople: false,
+      canMark: false,
       lessons: [{ coming: [{ id, place: 'Room 6', canceled: true, going: 0 }], past: [] }],
     });
   });
@@ -113,6 +114,7 @@ describe('the dates of a classroom session', () => {
     expect(codeOf(refused)).toEqual([403, 'forbidden']);
     expect(CourseSessions.parse((await manager.call('get', path)).body)).toMatchObject({
       canPlan: false,
+      canSeePeople: true,
       canMark: true,
     });
   });
@@ -139,6 +141,24 @@ describe('a learner', () => {
     );
     await first.choose(null);
     expect((await second.seen()).dates[0]).toMatchObject({ mine: { state: 'going' } });
+  });
+
+  it('keeps a place while they wait for another date, and can leave only the waitlist', async () => {
+    const course = await sessionCourse();
+    const [full, open] = [idOf(await course.add()), idOf(await course.add({ places: 3 }))];
+    const [first, second] = [await learnerIn(course), await learnerIn(course)];
+    await first.choose(full);
+    await second.choose(open);
+    const states = async () => (await second.seen()).dates.map(({ id, mine }) => [id, mine?.state]);
+    await second.choose(full, { waitlist: true });
+    expect(new Map((await states()) as [string, string][])).toEqual(
+      new Map([
+        [full, 'waiting'],
+        [open, 'going'],
+      ]),
+    );
+    await second.choose(null, { leaves: full });
+    expect(Object.fromEntries(await states())).toEqual({ [full]: undefined, [open]: 'going' });
   });
 
   it('has a file for a calendar with a place, and none without', async () => {
@@ -189,7 +209,7 @@ describe('attendance', () => {
       const res = await learner.who.call('get', `/me/courses/${course.courseId}/outline`);
       return MyOutline.parse(res.body).modules[0].items[0].state;
     };
-    return { ...learner, course, people, mark, finished };
+    return { ...learner, course, date, people, mark, finished };
   }
 
   it('completes the lesson when present, and not any more once changed', async () => {
@@ -210,9 +230,20 @@ describe('attendance', () => {
     const lead = await w.actor();
     const role = { organisationId: w.org, userId: lead.id, orgUnitId: unit };
     await w.db.insert(schema.roleAssignments).values({ ...role, role: 'manager' });
-    const [{ signUpId }] = await people(author);
+    const [{ signUpId }] = await people(await w.actor(['manager']));
     expect(await people(lead)).toEqual([]);
     expect(codeOf(await mark(lead, { signUpId, mark: 'present' }))).toEqual([404, 'not_found']);
+  });
+
+  it('is not for an author who sees no progress: they have only the numbers', async () => {
+    const { course, mark, date } = await onPastDate();
+    const forbidden = [403, 'forbidden'];
+    expect(codeOf(await author.call('get', `${date}/people`))).toEqual(forbidden);
+    expect(codeOf(await mark(author, { mark: 'present' }))).toEqual(forbidden);
+    const list = await author.call('get', `/courses/${course.courseId}/sessions`);
+    expect(CourseSessions.parse(list.body).lessons).toMatchObject([
+      { signedUp: 0, past: [{ going: 1, waiting: 0 }] },
+    ]);
   });
 
   it('is read and never marked by an auditor', async () => {

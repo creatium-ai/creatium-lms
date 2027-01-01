@@ -35,16 +35,17 @@ import { actorOf } from '../people/answer.js';
 import { noSuchCourse } from './course-shapes.js';
 import { toDateValues, toSessionLesson, toSessionPerson } from './session-shapes.js';
 
-// Whoever works on the course plans its dates. They and whoever sees how a person is doing read
-// who is on them and mark who was there, unless they only audit.
+// Whoever works on the course plans its dates and reads how many people are on each. Who they are,
+// and who was there, is for those who see how these people are doing, as in the gradebook. Someone
+// who only audits marks nobody.
 const PLANS = 'courses.manage';
 const FOLLOWS = 'progress.read';
-const READS = anyOf(PLANS, overUnits(FOLLOWS));
-const MARKS = anyOf(PLANS, changesOverUnits(FOLLOWS));
+const SEES = overUnits(FOLLOWS);
+const MARKS = changesOverUnits(FOLLOWS);
 const PATH = '/courses/:courseId/sessions';
 const DATE = '/courses/:courseId/session-dates/:dateId';
 
-/** Everyone for an author, and for anyone else the people whose progress they see. */
+/** Every course for an author, and for anyone else those of the people they see. */
 function reachOf(principal: Principal, scopes: Scopes): UnitScope {
   return principal.permissions.includes(PLANS)
     ? wholeOrganisation(principal.organisationId)
@@ -130,7 +131,7 @@ function registerReading(api: Api, db: () => Database): void {
   api.route({
     method: 'get',
     path: PATH,
-    access: READS,
+    access: anyOf(PLANS, SEES),
     params: CourseParams,
     response: CourseSessions,
     errors: ['not_found'],
@@ -143,6 +144,7 @@ function registerReading(api: Api, db: () => Database): void {
       return {
         lessons: lessons.map(toSessionLesson),
         canPlan: allows(PLANS, principal),
+        canSeePeople: allows(SEES, principal),
         canMark: allows(MARKS, principal),
       };
     },
@@ -151,12 +153,11 @@ function registerReading(api: Api, db: () => Database): void {
   api.route({
     method: 'get',
     path: `${DATE}/people`,
-    access: READS,
+    access: SEES,
     params: SessionDateParams,
     query: PageQuery,
     response: SessionPeople,
-    handler: async ({ principal, scopes, params, query: { cursor, limit } }) => {
-      const scope = reachOf(principal, scopes);
+    handler: async ({ principal, scope, params, query: { cursor, limit } }) => {
       const after = decodeCursor(LineCursor, cursor);
       const page = await listSessionPeople(db(), { scope, ...params, limit, after });
       const mayMark = allows(MARKS, principal);
@@ -183,8 +184,8 @@ export function registerCourseSessions(api: Api, db: () => Database): void {
     body: MarkAttendanceBody,
     response: AttendanceMarked,
     errors: ['not_found', 'conflict'],
-    handler: async ({ principal, scopes, params, body, requestId, log }) => {
-      const asked = { scope: reachOf(principal, scopes), ...params, ...body };
+    handler: async ({ principal, scope, params, body, requestId, log }) => {
+      const asked = { scope, ...params, ...body };
       const result = await markAttendance(db(), actorOf(principal, requestId), asked);
       if (result.status !== 'saved') {
         throw NOT_MARKED[result.status]();

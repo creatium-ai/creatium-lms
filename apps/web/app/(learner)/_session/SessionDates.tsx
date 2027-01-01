@@ -59,9 +59,11 @@ const Group = ({ title, children }: { title: string; children: ReactNode }): JSX
   );
 };
 
-interface MineProps {
+interface DateProps {
   date: MySessionDate;
   sessions: Sessions;
+  /** The learner has a place on a date to come, which waiting for another one does not give up. */
+  hasPlace: boolean;
 }
 
 interface AskToLeaveProps {
@@ -87,15 +89,16 @@ const hasBegun = ({ startsAt }: MySessionDate): boolean => Date.parse(startsAt) 
 const canLeave = (date: MySessionDate): boolean =>
   date.mine?.mark === null && !date.canceled && !hasBegun(date);
 
-/** The learner's own date, and giving it up, which is asked once more. */
-function Mine({ date, sessions }: MineProps): JSX.Element {
+/** A date of the learner, and giving it up, which is asked once more. */
+function Mine({ date, sessions, hasPlace }: DateProps): JSX.Element {
   const [asking, setAsking] = useState(false);
   const { saving, choose } = sessions;
   const waits = date.mine?.state === 'waiting';
   const isOpen = canLeave(date);
+  const isThis = saving?.leaves === date.id;
   const leave = () => {
     setAsking(false);
-    void choose({ dateId: null });
+    void choose({ dateId: null, leaves: date.id });
   };
   return (
     <S.OneDate>
@@ -104,11 +107,12 @@ function Mine({ date, sessions }: MineProps): JSX.Element {
         state={stateText(date)}
         calendar={isOpen && !waits ? calendarFile(sessions.attemptId, date.id) : undefined}
       />
+      {isOpen && waits ? <S.Quiet>{hasPlace ? C.keeps : C.ends}</S.Quiet> : null}
       {isOpen ? (
         <Button
           variant="secondary"
-          loading={saving?.dateId === null}
-          disabled={saving !== null && saving.dateId !== null}
+          loading={isThis}
+          disabled={saving !== null && !isThis}
           busyLabel={C.saving}
           onClick={() => setAsking(true)}
         >
@@ -121,7 +125,7 @@ function Mine({ date, sessions }: MineProps): JSX.Element {
 }
 
 /** A date to choose. A full one offers its waitlist. */
-function Open({ date, sessions, hasPlace }: MineProps & { hasPlace: boolean }): JSX.Element {
+function Open({ date, sessions, hasPlace }: DateProps): JSX.Element {
   const { saving, choose, now } = sessions;
   const isFull = date.placesLeft === 0;
   const label = hasPlace ? C.change : C.signUp;
@@ -129,6 +133,7 @@ function Open({ date, sessions, hasPlace }: MineProps & { hasPlace: boolean }): 
   return (
     <S.OneDate>
       <About date={date} />
+      {now?.canChoose && isFull && hasPlace ? <S.Quiet>{C.keeps}</S.Quiet> : null}
       {now?.canChoose ? (
         <Button
           variant="secondary"
@@ -154,17 +159,16 @@ export function SessionDates({
 }): JSX.Element {
   const mine = dates.filter((date) => date.mine !== null);
   const others = dates.filter((date) => date.mine === null);
-  // A new date takes the place of one that is still to come.
-  const hasPlace = mine.some((date) => !date.canceled && !date.mine?.mark && !hasBegun(date));
+  const hasPlace = mine.some((date) => date.mine?.state === 'going' && canLeave(date));
   if (dates.length === 0) {
     return <S.Quiet>{C.none}</S.Quiet>;
   }
   return (
     <>
       {mine.length > 0 ? (
-        <Group title={C.yours}>
+        <Group title={mine.length > 1 ? C.yourDates : C.yours}>
           {mine.map((date) => (
-            <Mine key={date.id} date={date} sessions={sessions} />
+            <Mine key={date.id} date={date} sessions={sessions} hasPlace={hasPlace} />
           ))}
         </Group>
       ) : null}

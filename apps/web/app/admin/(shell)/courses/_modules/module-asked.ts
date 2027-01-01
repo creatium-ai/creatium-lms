@@ -1,6 +1,6 @@
 import type { Asking } from './asking';
 import { itemAt, placeOf } from './changes';
-import type { Draft, DraftItem, DraftModule } from './draft';
+import { isPackage, needsUpload, type Draft, type DraftItem, type DraftModule } from './draft';
 
 interface About {
   /** Left out once it was taken out. */
@@ -27,3 +27,9 @@ export function askedAbout(draft: Draft, asking: Asking): About {
     }
   }
 }
+
+/** Uploads, saved packages and classroom sessions, and lessons that learners opened. */
+export const asksFirst = (item: DraftItem): boolean =>
+  needsUpload(item) ||
+  item.started ||
+  (item.id !== null && (isPackage(item.content) || item.content.kind === 'session'));

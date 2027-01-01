@@ -99,11 +99,11 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/courses/:courseId/sessions/:itemId/dates', 'courses.manage'],
   ['put', '/courses/:courseId/session-dates/:dateId', 'courses.manage'],
   ['post', '/courses/:courseId/session-dates/:dateId/cancel', 'courses.manage'],
-  ['get', '/courses/:courseId/session-dates/:dateId/people', anyOf('courses.manage', OVER_UNITS)],
+  ['get', '/courses/:courseId/session-dates/:dateId/people', OVER_UNITS],
   [
     'post',
     '/courses/:courseId/session-dates/:dateId/attendance',
-    anyOf('courses.manage', changesOverUnits('progress.read')),
+    changesOverUnits('progress.read'),
   ],
   ['get', '/progress/courses', OVER_UNITS],
   ['get', '/progress/courses/:courseId/learners', OVER_UNITS],

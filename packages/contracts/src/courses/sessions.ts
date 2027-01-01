@@ -92,6 +92,8 @@ export type SessionDate = z.infer<typeof SessionDate>;
 export const SessionLesson = z.object({
   id: z.guid(),
   title: z.string(),
+  /** How many people are on dates to come, each once, with a place or waiting. */
+  signedUp: z.int(),
   coming: z.array(SessionDate),
   past: z.array(SessionDate),
 });
@@ -101,6 +103,8 @@ export const CourseSessions = z.object({
   lessons: z.array(SessionLesson),
   /** The caller may add, change and cancel dates. */
   canPlan: z.boolean(),
+  /** The caller may see who is on a date. Without it, only the numbers are theirs to read. */
+  canSeePeople: z.boolean(),
   /** The caller may mark who was there. */
   canMark: z.boolean(),
 });
@@ -179,10 +183,13 @@ export const MySessionDateParams = AttemptParams.extend({ dateId: z.guid() });
 
 /**
  * The date the learner chooses, in place of the one they had; null gives theirs up. `waitlist`: a
- * full date puts them on its waitlist. Without it a full one is refused, and they keep what they had.
+ * full date puts them on its waitlist, and they keep the place they have until the other one is
+ * theirs. Without it a full one is refused, and they keep what they had.
  */
 export const ChooseSessionBody = z.strictObject({
   dateId: z.guid().nullable(),
   waitlist: z.boolean().default(false),
+  /** With null: gives up only this date. Without it they give up all they had. */
+  leaves: z.guid().optional(),
 });
 export type ChooseSessionBody = z.infer<typeof ChooseSessionBody>;

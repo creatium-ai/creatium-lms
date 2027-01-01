@@ -78,6 +78,19 @@ export function countText({ going, waiting, places }: SessionDate): string {
   return `${going}${room} signed up${waiting > 0 ? `, ${waiting} waiting` : ''}`;
 }
 
+/** Of a lesson that is removed. Null when it is not known how many people are signed up. */
+export function signedUpText(count: number | null): string {
+  const ends = 'Dates to come are canceled, also if you bring the lesson back.';
+  if (count === null) {
+    return `Anyone signed up for a date to come is told once you save. ${ends}`;
+  }
+  if (count === 0) {
+    return `Nobody is signed up for a date to come. ${ends}`;
+  }
+  const people = count === 1 ? '1 person is' : `${count} people are`;
+  return `${people} signed up for a date to come. They are told once you save. ${ends}`;
+}
+
 export const whereText = ({ place, link }: SessionDate): string =>
   [place, link === null ? null : 'Online'].filter(Boolean).join(', ');
 

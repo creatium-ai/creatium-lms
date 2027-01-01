@@ -9,6 +9,7 @@ import { renderInTheme } from '../../../../../../test/render';
 import { LINK_COPY } from '../../_form/link-shown';
 import type { LibraryPick } from '../../_library/pick/find-items';
 import { PACKAGE_COPY as P } from '../../_package/package-copy';
+import { signedUpText } from '../../_sessions/copy';
 import { ADD_LABEL, TILE, TITLE } from '../_add/add-copy';
 import { applyChange } from '../changes';
 import { draftOf, FIRST_DRAFT, savedOf, type Draft } from '../draft';
@@ -18,6 +19,8 @@ import type { PackageHost } from '../usePackageItem';
 
 const library = vi.hoisted(() => ({ findItemsAction: vi.fn() }));
 vi.mock('../../_library/pick/actions', () => library);
+const sessions = vi.hoisted(() => ({ readSignedUp: vi.fn() }));
+vi.mock('../../_sessions/actions', () => sessions);
 vi.mock('../../_cover/defaults', () => ({
   DEFAULT_PICTURES: [{ name: 'desk-forest', src: '/one.webp', shows: 'One' }],
 }));
@@ -326,6 +329,37 @@ describe('the items of a module', () => {
     await fromMenu(C.itemActions('Game'), C.remove);
     const question = screen.getByRole('alertdialog').textContent;
     expect(question).toContain(`${C.openedItem} ${C.comesBack}`);
+  });
+});
+
+describe('a classroom session that is taken out', () => {
+  const COURSE = 'course-1';
+  const session = (place: number, title: string) =>
+    anItem(place, title, { content: { kind: 'session' } });
+
+  it('asks first, and says how many people are signed up and told', async () => {
+    const item = session(1, 'Practice day');
+    sessions.readSignedUp.mockResolvedValue({ [item.id]: 3, other: 5 });
+    show(opened(item), { courseId: COURSE });
+    await fromMenu(C.itemActions('Practice day'), C.remove);
+    expect(sessions.readSignedUp).toHaveBeenCalledWith(COURSE);
+    expect(await screen.findByText(new RegExp(signedUpText(3)))).toBeTruthy();
+    expect(outline()).toEqual(['One: Practice day']);
+  });
+
+  it('counts all of a module, and says that people are told when the number is not known', async () => {
+    const items = [session(1, 'Practice day'), session(2, 'Review day')];
+    sessions.readSignedUp.mockResolvedValue(
+      Object.fromEntries(items.map(({ id }, place) => [id, place + 1])),
+    );
+    show(opened(...items), { courseId: COURSE });
+    await fromMenu(C.moduleActions(1, 'One'), C.remove);
+    expect(await screen.findByText(new RegExp(signedUpText(3)))).toBeTruthy();
+    cleanup();
+    sessions.readSignedUp.mockResolvedValue(null);
+    show(opened(...items), { courseId: COURSE });
+    await fromMenu(C.moduleActions(1, 'One'), C.remove);
+    expect(await screen.findByText(new RegExp(signedUpText(null)))).toBeTruthy();
   });
 });
 

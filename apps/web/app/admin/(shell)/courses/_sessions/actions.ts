@@ -3,6 +3,7 @@
 import {
   AddSessionDateBody,
   ChangeSessionDateBody,
+  CourseParams,
   MarkAttendanceBody,
   SessionDateParams,
   SessionLessonParams,
@@ -43,6 +44,15 @@ export async function changeDate(
 export async function cancelDate(which: SessionDateParams): Promise<SessionOutcome> {
   const params = SessionDateParams.safeParse(which);
   return params.success ? outcomeOf(await api.cancelSessionDate(params.data)) : UNREADABLE;
+}
+
+/** How many people are on dates to come, by classroom session. Null when it could not be read. */
+export async function readSignedUp(courseId: string): Promise<Record<string, number> | null> {
+  const params = CourseParams.safeParse({ courseId });
+  const answer = params.success ? await api.fetchSessions(params.data.courseId) : null;
+  return answer?.ok
+    ? Object.fromEntries(answer.data.lessons.map(({ id, signedUp }) => [id, signedUp]))
+    : null;
 }
 
 /** A page of the people on a date. Null when it could not be read. */

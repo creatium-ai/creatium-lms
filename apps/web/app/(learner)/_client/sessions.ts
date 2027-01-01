@@ -7,6 +7,8 @@ export interface SessionChoice {
   /** Null gives up the date the learner had. */
   dateId: string | null;
   waitlist?: boolean;
+  /** Gives up only this one of the dates the learner had. */
+  leaves?: string;
 }
 
 export const readSessions = (attemptId: string): Promise<ClientResult<MySessions>> =>

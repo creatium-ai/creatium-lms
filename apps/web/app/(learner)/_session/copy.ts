@@ -2,6 +2,7 @@ import type { MySessionDate } from '@open-lms/contracts';
 
 export const SESSION_COPY = {
   yours: 'Your date',
+  yourDates: 'Your dates',
   others: 'Other dates',
   dates: 'Dates',
   none: 'No dates yet. Look again later.',
@@ -14,6 +15,8 @@ export const SESSION_COPY = {
   cancelText: 'Someone else can take it. You can sign up again while there are places.',
   leaveTitle: 'Leave the waitlist?',
   leaveText: 'You lose your place in the line.',
+  keeps: 'You keep your place on the other date until this one is yours.',
+  ends: 'Signing up for another date takes you off this waitlist.',
   keep: 'Keep it',
   join: 'Join online',
   calendar: 'Add to calendar',

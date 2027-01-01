@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openRealPostgres, type RealPostgres } from '../../../__tests__/real-postgres.js';
 import { seedOrganisation, type TestDb } from '../../../__tests__/test-db.js';
+import { settleSessions } from '../index.js';
 import { seedSession } from './world.js';
 
 const url = process.env.TEST_POSTGRES_URL;
@@ -60,6 +61,24 @@ describe.runIf(url)('sessions at the same moment', () => {
     await other.choose(late);
     const said = await Promise.all([one.choose(late), other.choose(early)]);
     expect(said.map(({ status }) => status)).toEqual(['found', 'found']);
+  });
+
+  it('let people who wait for the date of each other move up without blocking', async () => {
+    const s = await seedSession(db, org);
+    const [one, other, third, fourth] = await crowd(s, 4);
+    const [early, late] = [await s.date({ places: 2 }), await s.date({ places: 2, inHours: 90 })];
+    await one.choose(early);
+    await third.choose(early);
+    await other.choose(late);
+    await fourth.choose(late);
+    await one.choose(late, true);
+    await other.choose(early, true);
+    await Promise.all([third.choose(null), fourth.choose(null)]);
+    await settleSessions(db);
+    expect([await s.line(early), await s.line(late)]).toEqual([
+      [{ attemptId: other.attemptId, state: 'going' }],
+      [{ attemptId: one.attemptId, state: 'going' }],
+    ]);
   });
 
   it('leave one sign-up of a person who chooses two dates at once', async () => {

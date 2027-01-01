@@ -1,9 +1,10 @@
-import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, eq, gt, isNull, sql, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import { giveAfterMarking } from '../../enrolment-rules/after-course.js';
 import {
   attempts,
   courseCertificates as awards,
+  courseRenewals,
   enrolments,
   sessionSignUps,
 } from '../../schema.js';
@@ -43,6 +44,18 @@ const withdraw = (tx: Transaction, enrolmentId: string, completedAt: SQL) =>
       ),
     );
 
+/** A renewal that this completion finished runs again. Being present later gives the certificate. */
+const renewAgain = (tx: Transaction, enrolmentId: string, finishedAt: SQL) =>
+  tx
+    .update(courseRenewals)
+    .set({ finishedAt: null })
+    .where(
+      and(
+        eq(courseRenewals.enrolmentId, enrolmentId),
+        sql`${courseRenewals.finishedAt} = ${finishedAt}`,
+      ),
+    );
+
 /** The course is open again, and so is what came with its completion: a certificate, the next course. */
 async function reopenCourse(tx: Transaction, { signUp, enrolmentId }: PersonOnDate): Promise<void> {
   const gaveIt = sql`(select given.course_done_at from session_sign_ups given
@@ -53,6 +66,7 @@ async function reopenCourse(tx: Transaction, { signUp, enrolmentId }: PersonOnDa
     .where(
       and(
         eq(attempts.enrolmentId, enrolmentId),
+        gt(attempts.number, 0),
         isNull(attempts.itemId),
         sql`${attempts.completedAt} = ${gaveIt}`,
       ),
@@ -62,6 +76,7 @@ async function reopenCourse(tx: Transaction, { signUp, enrolmentId }: PersonOnDa
     return;
   }
   await withdraw(tx, enrolmentId, gaveIt);
+  await renewAgain(tx, enrolmentId, gaveIt);
   // One marked as completed by hand stays completed: that mark says so.
   const [enrolment] = await tx
     .update(enrolments)
@@ -79,7 +94,10 @@ async function reopenCourse(tx: Transaction, { signUp, enrolmentId }: PersonOnDa
   }
 }
 
-/** Takes back the completion that this mark gave, and no other. */
+/**
+ * Takes back the completion that this mark gave, and no other. What a renewal set aside is the
+ * record of an earlier round and stays as it is, and so does the certificate of that round.
+ */
 export async function reopen(tx: Transaction, person: PersonOnDate): Promise<void> {
   const { signUp, enrolmentId } = person;
   const [other] = await presentElsewhere(tx, signUp);
@@ -102,6 +120,7 @@ export async function reopen(tx: Transaction, person: PersonOnDate): Promise<voi
     .where(
       and(
         eq(attempts.id, signUp.attemptId),
+        gt(attempts.number, 0),
         sql`${attempts.completedAt} = (select given.lesson_done_at from session_sign_ups given
           where given.id = ${signUp.id})`,
       ),

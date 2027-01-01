@@ -2,10 +2,10 @@
 
 import type { SessionDate } from '@open-lms/contracts';
 import { Button, ConfirmDialog, Dialog, Notice } from '@open-lms/maker-ui';
-import { useState, type JSX } from 'react';
+import { useState, type JSX, type ReactNode } from 'react';
 import { SessionTime } from '../../../../_ui/SessionTime';
 import { cancelDate } from './actions';
-import { SESSIONS_COPY as C } from './copy';
+import { countText, SESSIONS_COPY as C } from './copy';
 import { PeopleList } from './PeopleList';
 import * as S from './styles';
 import { whyNot } from './useDate';
@@ -58,11 +58,11 @@ function Cancel({ courseId, date, onClose }: PeopleDialogProps): JSX.Element {
   );
 }
 
-/** One date: who is on it and who was there, and changing or canceling it. */
-export function PeopleDialog(props: PeopleDialogProps): JSX.Element {
-  const { courseId, lesson, date, canPlan, onChange, onClose } = props;
-  const people = usePeople({ courseId, dateId: date.id });
-  const { problem, marking } = people;
+type FrameProps = PeopleDialogProps & { busy: boolean; children: ReactNode };
+
+/** One date: what is known of its people, and changing or canceling it. */
+function Frame({ busy, children, ...props }: FrameProps): JSX.Element {
+  const { lesson, date, canPlan, onChange, onClose } = props;
   return (
     <Dialog
       open
@@ -70,7 +70,7 @@ export function PeopleDialog(props: PeopleDialogProps): JSX.Element {
       size="form"
       title={lesson}
       description={<SessionTime startsAt={date.startsAt} endsAt={date.endsAt} />}
-      busy={marking !== null}
+      busy={busy}
       onClose={onClose}
       actions={
         canPlan ? (
@@ -87,10 +87,27 @@ export function PeopleDialog(props: PeopleDialogProps): JSX.Element {
         )
       }
     >
-      <S.Stack>
-        <div role="alert">{problem ? <Notice tone="warning">{problem}</Notice> : null}</div>
-        <PeopleList people={people} count={date.going + date.waiting} />
-      </S.Stack>
+      <S.Stack>{children}</S.Stack>
     </Dialog>
   );
 }
+
+/** Who is on a date and who was there. */
+export function PeopleDialog(props: PeopleDialogProps): JSX.Element {
+  const { courseId, date } = props;
+  const people = usePeople({ courseId, dateId: date.id });
+  const { problem, marking } = people;
+  return (
+    <Frame {...props} busy={marking !== null}>
+      <div role="alert">{problem ? <Notice tone="warning">{problem}</Notice> : null}</div>
+      <PeopleList people={people} count={date.going + date.waiting} />
+    </Frame>
+  );
+}
+
+/** The same date for someone who plans it and may not see how its people are doing. */
+export const NumbersDialog = (props: PeopleDialogProps): JSX.Element => (
+  <Frame {...props} busy={false}>
+    <S.Quiet>{countText(props.date)}</S.Quiet>
+  </Frame>
+);

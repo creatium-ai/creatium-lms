@@ -14,8 +14,6 @@ import {
 import {
   calledIn,
   emptyModule,
-  isPackage,
-  needsUpload,
   nextKey,
   type Draft,
   type DraftItem,
@@ -24,6 +22,7 @@ import {
 import { markOf, type Drag } from './drop';
 import { LIMIT_COPY, SAID } from './editor-copy';
 import type { Written } from '../_write/useWriting';
+import { asksFirst } from './module-asked';
 import { pageItem } from './page-item';
 import { REASON, useFocusAfter } from './useFocusAfter';
 
@@ -122,11 +121,9 @@ function itemActions({ draft, apply, act, tell, ask, close }: Desk) {
       close();
     },
     removeItem,
-    /** Confirms uploads, saved packages, and lessons that learners opened. */
+    /** Confirms uploads, saved packages and sessions, and lessons that learners opened. */
     startRemoveItem: (item: DraftItem) =>
-      needsUpload(item) || (isPackage(item.content) && item.id !== null) || item.started
-        ? ask({ kind: 'remove_item', key: item.key })
-        : removeItem(item),
+      asksFirst(item) ? ask({ kind: 'remove_item', key: item.key }) : removeItem(item),
   };
 }
 

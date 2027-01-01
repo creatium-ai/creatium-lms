@@ -1,6 +1,6 @@
 'use client';
 
-import type { SessionDate, SessionLesson } from '@open-lms/contracts';
+import type { CourseSessions, SessionDate, SessionLesson } from '@open-lms/contracts';
 import {
   Button,
   Lozenge,
@@ -15,7 +15,7 @@ import { SessionTime } from '../../../../_ui/SessionTime';
 import { countText, SESSIONS_COPY as C, whereText } from './copy';
 import { DateDialog } from './DateDialog';
 import type { SessionsView } from './load';
-import { PeopleDialog } from './PeopleDialog';
+import { NumbersDialog, PeopleDialog } from './PeopleDialog';
 import * as S from './styles';
 
 /** The dialog that is open: the people of a date, or its fields. No date: a new one. */
@@ -26,7 +26,7 @@ interface Asking {
 }
 type Ask = (asking: Asking) => void;
 
-const toRow = (date: SessionDate, onOpen: () => void): RowListItem => ({
+const toRow = (date: SessionDate, onOpen: (() => void) | undefined): RowListItem => ({
   key: date.id,
   title: <SessionTime startsAt={date.startsAt} endsAt={date.endsAt} />,
   caption: `${whereText(date)}. ${countText(date)}`,
@@ -34,15 +34,29 @@ const toRow = (date: SessionDate, onOpen: () => void): RowListItem => ({
   onClick: onOpen,
 });
 
+type May = Pick<CourseSessions, 'canPlan' | 'canSeePeople'>;
+
+const canChange = ({ canPlan }: May, { coming }: SessionLesson, date: SessionDate): boolean =>
+  canPlan && !date.canceled && coming.some(({ id }) => id === date.id);
+
 interface LessonProps {
   lesson: SessionLesson;
-  canPlan: boolean;
+  may: May;
   ask: Ask;
 }
 
-function Lesson({ lesson, canPlan, ask }: LessonProps): JSX.Element {
+function Lesson({ lesson, may, ask }: LessonProps): JSX.Element {
+  const { canPlan, canSeePeople } = may;
+  // For someone who only plans, a date that is over has nothing behind it.
   const rows = (dates: readonly SessionDate[]) =>
-    dates.map((date) => toRow(date, () => ask({ kind: 'people', lesson, date })));
+    dates.map((date) =>
+      toRow(
+        date,
+        canSeePeople || canChange(may, lesson, date)
+          ? () => ask({ kind: 'people', lesson, date })
+          : undefined,
+      ),
+    );
   return (
     <S.Lesson>
       <S.Head>
@@ -75,11 +89,11 @@ function Lesson({ lesson, canPlan, ask }: LessonProps): JSX.Element {
 interface OpenProps {
   courseId: string;
   asking: Asking;
-  canPlan: boolean;
+  may: May;
   ask: (asking: Asking | null) => void;
 }
 
-function Open({ courseId, asking, canPlan, ask }: OpenProps): JSX.Element {
+function Open({ courseId, asking, may, ask }: OpenProps): JSX.Element {
   const router = useRouter();
   const { kind, lesson, date } = asking;
   const close = () => ask(null);
@@ -92,13 +106,13 @@ function Open({ courseId, asking, canPlan, ask }: OpenProps): JSX.Element {
     const about = { courseId, itemId: lesson.id, was: date };
     return <DateDialog {...about} onSaved={closeAndRead} onClose={close} />;
   }
-  const isComing = lesson.coming.some(({ id }) => id === date.id);
+  const OneDate = may.canSeePeople ? PeopleDialog : NumbersDialog;
   return (
-    <PeopleDialog
+    <OneDate
       courseId={courseId}
       lesson={lesson.title}
       date={date}
-      canPlan={canPlan && isComing && !date.canceled}
+      canPlan={canChange(may, lesson, date)}
       onChange={() => ask({ kind: 'fields', lesson, date })}
       onClose={closeAndRead}
     />
@@ -128,16 +142,16 @@ export function SessionsSection({ courseId, view }: SessionsSectionProps): JSX.E
       ) : (
         <S.Stack>
           {view.lessons.map((lesson) => (
-            <Lesson key={lesson.id} lesson={lesson} canPlan={view.canPlan} ask={setAsking} />
+            <Lesson key={lesson.id} lesson={lesson} may={view} ask={setAsking} />
           ))}
         </S.Stack>
       )}
-      {asking ? (
+      {asking && view ? (
         <Open
           key={`${asking.kind}-${asking.date?.id ?? 'new'}`}
           courseId={courseId}
           asking={asking}
-          canPlan={view?.canPlan ?? false}
+          may={view}
           ask={setAsking}
         />
       ) : null}

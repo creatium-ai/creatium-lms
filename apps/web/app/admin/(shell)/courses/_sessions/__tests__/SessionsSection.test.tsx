@@ -37,8 +37,9 @@ const coming: SessionDate = {
 };
 const past = { ...coming, id: id(4), startsAt: '2020-05-04T08:00:00.000Z', place: 'Room 9' };
 const view = (over: Partial<CourseSessions> = {}): CourseSessions => ({
-  lessons: [{ id: ITEM, title: 'Meet the trainer', coming: [coming], past: [past] }],
+  lessons: [{ id: ITEM, title: 'Meet the trainer', signedUp: 3, coming: [coming], past: [past] }],
   canPlan: true,
+  canSeePeople: true,
   canMark: true,
   ...over,
 });
@@ -127,6 +128,16 @@ describe('the dates of a classroom session', () => {
     await open(/Room 4/);
     expect(screen.queryByRole('button', { name: C.change })).toBeNull();
     expect(screen.queryByRole('button', { name: C.cancelDate })).toBeNull();
+  });
+
+  it('show an author who sees no progress the numbers, and nobody by name', async () => {
+    await show(view({ canSeePeople: false, canMark: false }));
+    expect(screen.queryByRole('button', { name: /Room 9/ })).toBeNull();
+    await open(/Room 4/);
+    const dialog = within(screen.getByRole('dialog', { name: 'Meet the trainer' }));
+    expect(dialog.getByText('2 of 8 signed up, 1 waiting')).toBeTruthy();
+    expect(dialog.getByRole('button', { name: C.change })).toBeTruthy();
+    expect(readPeople).not.toHaveBeenCalled();
   });
 
   it('can be read again when they did not load', async () => {

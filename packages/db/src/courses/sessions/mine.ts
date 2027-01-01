@@ -63,11 +63,14 @@ export async function mySessions(db: Database, owner: AttemptOwner): Promise<MyS
     : datesFor(db, owner.attemptId, found);
 }
 
-/** What the learner is on and can still leave. At most one, which `choose` sees to. */
+/**
+ * What the learner is on and can still leave: at most one place, and one date they wait for, which
+ * `choose` sees to.
+ */
 const openSignUps = (tx: Transaction, attemptId: string) =>
-  rowsOf<{ id: string; dateId: string }>(
+  rowsOf<Pick<SignUpRow, 'id' | 'dateId' | 'state'>>(
     tx,
-    sql`select s.id::text as "id", s.date_id::text as "dateId"
+    sql`select s.id::text as "id", s.date_id::text as "dateId", s.state as "state"
         from session_sign_ups s join session_dates d on d.id = s.date_id
         where s.attempt_id = ${attemptId} and s.mark is null and ${isComing()}`,
   );
@@ -98,6 +101,8 @@ export interface Choice extends AttemptOwner {
   /** Null gives up what the learner had. */
   dateId: string | null;
   waitlist: boolean;
+  /** With null: only this date is given up, and not all they had. */
+  leaves?: string;
 }
 
 /** Puts the learner on the date, which the caller holds and has settled. */
@@ -105,41 +110,42 @@ async function takePlace(
   tx: Transaction,
   { organisationId, attemptId, waitlist }: Choice,
   date: SessionDateRow,
-): Promise<'full' | undefined> {
+): Promise<'full' | SignUpRow['state']> {
   const full = await isFull(tx, date);
   if (full && !waitlist) {
     return 'full';
   }
+  const state = full ? 'waiting' : 'going';
   await tx.insert(sessionSignUps).values({
     organisationId,
     dateId: date.id,
     attemptId,
-    state: full ? 'waiting' : 'going',
+    state,
     // Later than that of everyone who held the date before, which the start of this is not.
     signedUpAt: sql`clock_timestamp()`,
   });
-  return undefined;
+  return state;
 }
 
-type HeldDates = Awaited<ReturnType<typeof holdDates>>;
-type OpenSignUps = Awaited<ReturnType<typeof openSignUps>>;
-
-interface Choosing {
-  choice: Choice & { dateId: string };
-  before: OpenSignUps;
-  held: HeldDates;
+interface Choosing<C = Choice> {
+  choice: C;
+  held: Awaited<ReturnType<typeof holdDates>>;
   lesson: Standing;
 }
 
 /** Puts the learner on the date. `stays`: that is where the learner was already. */
-async function enter(tx: Transaction, { choice, before, held, lesson }: Choosing) {
+async function enter(
+  tx: Transaction,
+  { choice, held, lesson }: Choosing<Choice & { dateId: string }>,
+) {
   const { attemptId, dateId } = choice;
   const wanted = held.find(({ date }) => date.id === dateId);
   if (!wanted?.coming) {
     return 'gone';
   }
   if (await isOn(tx, dateId, attemptId)) {
-    return before.some((row) => row.dateId === dateId) ? 'stays' : 'gone';
+    const open = await openSignUps(tx, attemptId);
+    return open.some((row) => row.dateId === dateId) ? 'stays' : 'gone';
   }
   if (lesson.done) {
     return 'done';
@@ -149,9 +155,24 @@ async function enter(tx: Transaction, { choice, before, held, lesson }: Choosing
   return takePlace(tx, choice, wanted.date);
 }
 
-/** Gives up what the learner was on, and passes the places on to those who wait. */
-async function leave(tx: Transaction, { before, held, lesson }: Omit<Choosing, 'choice'>) {
-  for (const { id, dateId } of before) {
+/**
+ * Gives up what the new choice takes the place of, and passes the places on to those who wait. To
+ * wait for a date gives up no place: that stays theirs until the other one is.
+ */
+async function leave(
+  tx: Transaction,
+  { choice, held, lesson }: Choosing,
+  got: SignUpRow['state'] | undefined,
+): Promise<void> {
+  const [entered, only] = [choice.dateId?.toLowerCase(), choice.leaves?.toLowerCase()];
+  // Read now: a place may have moved on while this waited for the dates.
+  const open = (await openSignUps(tx, choice.attemptId)).filter(
+    ({ dateId, state }) =>
+      dateId !== entered &&
+      (got !== 'waiting' || state === 'waiting') &&
+      (got !== undefined || only === undefined || dateId === only),
+  );
+  for (const { id, dateId } of open) {
     await tx.delete(sessionSignUps).where(eq(sessionSignUps.id, id));
     const date = held.find((one) => one.date.id === dateId && one.coming)?.date;
     if (date) {
@@ -169,19 +190,23 @@ async function choose(
   const dateId = choice.dateId?.toLowerCase();
   const ids = [...before.map((row) => row.dateId), ...(dateId ? [dateId] : [])];
   const held = ids.length > 0 ? await holdDates(tx, lesson.itemId, ids) : [];
-  const choosing = { before, held, lesson };
-  const answer = dateId && (await enter(tx, { ...choosing, choice: { ...choice, dateId } }));
-  if (answer) {
-    return answer === 'stays' ? undefined : answer;
+  const answer = dateId
+    ? await enter(tx, { held, lesson, choice: { ...choice, dateId } })
+    : undefined;
+  if (answer === 'gone' || answer === 'full' || answer === 'done') {
+    return answer;
   }
-  await leave(tx, choosing);
+  if (answer !== 'stays') {
+    await leave(tx, { held, lesson, choice }, answer);
+  }
   return undefined;
 }
 
 /**
- * Signs the caller up for one date in place of the one they had, or gives that up. The attempt and
- * the enrolment are held, and then the dates, so the last place is given once. A refusal leaves
- * them on the date they had.
+ * Signs the caller up for one date in place of the one they had, or gives that up. Who waits for a
+ * full date keeps the place they have until the other one is theirs. The attempt and the enrolment
+ * are held, and then the dates, so the last place is given once. A refusal leaves them on the date
+ * they had.
  */
 export const chooseSession = (db: Database, choice: Choice): Promise<ChooseResult> =>
   db.transaction(async (tx) => {

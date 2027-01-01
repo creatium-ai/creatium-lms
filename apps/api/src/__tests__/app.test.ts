@@ -551,10 +551,13 @@ describe('the routes', () => {
       'put /courses/:courseId/session-dates/:dateId': 'courses.manage',
       'post /courses/:courseId/session-dates/:dateId/cancel': 'courses.manage',
       'get /courses/:courseId/session-dates/:dateId/people': {
-        anyOf: ['courses.manage', { permission: 'progress.read', over: 'unit' }],
+        permission: 'progress.read',
+        over: 'unit',
       },
       'post /courses/:courseId/session-dates/:dateId/attendance': {
-        anyOf: ['courses.manage', { permission: 'progress.read', over: 'unit', changes: true }],
+        permission: 'progress.read',
+        over: 'unit',
+        changes: true,
       },
       'get /progress/courses': { permission: 'progress.read', over: 'unit' },
       'get /progress/courses/:courseId/lessons': { permission: 'progress.read', over: 'unit' },
