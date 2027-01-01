@@ -33,7 +33,7 @@ export const Pages = styled('nav')(({ theme }) => ({
   padding: theme.maker.space.xs,
   border: `1px solid ${theme.maker.border.default}`,
   borderRadius: 20,
-  background: theme.maker.surface.base,
+  background: theme.maker.surface.card,
   [WIDE]: { maxHeight: 'calc(100svh - 200px)' },
 }));
 

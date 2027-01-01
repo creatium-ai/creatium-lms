@@ -17,7 +17,7 @@ const line = (name: string) => screen.getByRole('button', { name });
 
 it('begins with the first page, and a heading is no page to open', () => {
   show();
-  expect(frame().getAttribute('src')).toBe(PAGES[1].url);
+  expect(frame().getAttribute('src')).toBe(PAGES[1]?.url);
   expect(line('Alarms').getAttribute('aria-current')).toBe('page');
   const menu = within(screen.getByRole('navigation', { name: 'Pages' }));
   expect(menu.getAllByRole('button')).toHaveLength(2);
@@ -27,7 +27,7 @@ it('begins with the first page, and a heading is no page to open', () => {
 it('opens the page that was chosen, and marks it', () => {
   show();
   fireEvent.click(line('Exits'));
-  expect(frame().getAttribute('src')).toBe(PAGES[2].url);
+  expect(frame().getAttribute('src')).toBe(PAGES[2]?.url);
   expect(line('Exits').getAttribute('aria-current')).toBe('page');
   expect(line('Alarms').getAttribute('aria-current')).toBeNull();
 });
@@ -37,5 +37,5 @@ it('opens a page anew when it is chosen again, as a link in it may have led else
   const before = frame();
   fireEvent.click(line('Alarms'));
   expect(frame()).not.toBe(before);
-  expect(frame().getAttribute('src')).toBe(PAGES[1].url);
+  expect(frame().getAttribute('src')).toBe(PAGES[1]?.url);
 });

@@ -4,7 +4,7 @@ import type { CourseEntry } from '@open-lms/contracts';
 import { ConfirmDialog, Notice } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
 import { unlessOld } from '../../../../_update/old-page';
-import { removeEntryAction } from './actions';
+import { removeEntryAction, type EntryOutcome, type Lost } from './actions';
 import { ENTRIES_COPY as C, troubleOf } from './copy';
 
 interface RemoveDialogProps {
@@ -22,7 +22,7 @@ export function RemoveDialog(props: RemoveDialogProps): JSX.Element {
     setRemoving(true);
     setWrong(null);
     const removing = removeEntryAction({ courseId, entryId: entry.id });
-    const outcome = await unlessOld(removing, { kind: 'lost' } as const);
+    const outcome = await unlessOld<EntryOutcome | Lost>(removing, { kind: 'lost' });
     setRemoving(false);
     // Someone else removed it first, which is what was asked for.
     if (outcome?.kind === 'saved' || outcome?.kind === 'gone') {

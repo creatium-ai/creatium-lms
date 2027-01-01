@@ -4,7 +4,7 @@ import type { CourseEntry } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { refreshAfterChange, unlessOld } from '../../../../_update/old-page';
-import { approveEntryAction } from './actions';
+import { approveEntryAction, type EntryOutcome, type Lost } from './actions';
 import { saidApproved, saidRemoved, troubleOf, writerOf } from './copy';
 import type { EntryList } from './useCourseEntries';
 
@@ -23,7 +23,7 @@ export function useAnswers(courseId: string, list: EntryList) {
   const approve = async (entry: CourseEntry): Promise<void> => {
     setApproving(entry.id);
     const asked = approveEntryAction({ courseId, entryId: entry.id }, entry.changedAt);
-    const outcome = await unlessOld(asked, { kind: 'lost' } as const);
+    const outcome = await unlessOld<EntryOutcome | Lost>(asked, { kind: 'lost' });
     setApproving(null);
     if (outcome) {
       after(outcome.kind === 'saved' ? saidApproved(writerOf(entry)) : troubleOf(outcome.kind));
