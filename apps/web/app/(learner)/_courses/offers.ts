@@ -1,4 +1,4 @@
-import type { CourseCatalog } from '@open-lms/contracts';
+import type { CourseCatalog, OfferState } from '@open-lms/contracts';
 import { coursePath } from '../_ui/routes';
 import type { CourseRow } from './course-row';
 import { coverOf } from './cover';
@@ -10,22 +10,47 @@ export interface CourseOffer {
   title: string;
   /** The address of its picture. */
   cover: string;
+  /** What the button does, or what the person did already. Left out: they can just enroll. */
+  way?: OfferState;
+  /** Only who has its code may join. */
+  needsCode?: true;
 }
 
-export type OfferList = ListPage<CourseOffer>;
+export interface OfferList extends ListPage<CourseOffer> {
+  /** Some course can be joined with a code. */
+  hasCodes?: true;
+}
+
+/** On the button of each course to join, to find the first of them. */
+export const ENROLL = 'data-enroll';
 
 export const NO_OFFERS: OfferList = { items: [], nextCursor: null };
 
-export const offersOf = ({ items, nextCursor }: CourseCatalog): OfferList => ({
-  items: items.map((course) => ({ id: course.id, title: course.title, cover: coverOf(course) })),
+export const offersOf = ({ items, nextCursor, hasCodes }: CourseCatalog): OfferList => ({
+  items: items.map((course) => ({
+    id: course.id,
+    title: course.title,
+    cover: coverOf(course),
+    ...(course.join && { way: course.join }),
+    ...(course.needsCode && { needsCode: true as const }),
+  })),
   nextCursor,
+  ...(hasCodes && { hasCodes }),
 });
 
-/** A row carries an existing enrollment. A refusal means the account needs attention. */
-export type EnrollAnswer = CourseRow | 'enrolled' | 'unavailable' | 'failed' | 'refused';
-export type Enroll = (courseId: string) => Promise<EnrollAnswer>;
+/** After a request was taken back. `open`: they can just enroll. `code`: they need the code again. */
+export type WayNow = OfferState | 'open' | 'code';
 
-export interface ShownOffer extends CourseOffer {
+/** They asked or wait, and the button takes that back. */
+export const isAsking = (way: WayNow | undefined): boolean =>
+  way === 'requested' || way === 'waitlisted';
+
+/** A row carries an existing enrollment. A refusal means the account needs attention. */
+export type EnrollAnswer = CourseRow | WayNow | 'enrolled' | 'unavailable' | 'failed' | 'refused';
+export type Enroll = (courseId: string, leaving?: boolean) => Promise<EnrollAnswer>;
+
+export interface ShownOffer extends Omit<CourseOffer, 'way'> {
+  way?: WayNow;
   state: 'waiting' | 'failed' | 'unavailable' | null;
   /** The person's own course, once they enrolled. It keeps its place until the page loads again. */
   row: CourseRow | null;

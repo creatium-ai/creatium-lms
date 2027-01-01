@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Course } from './course.js';
 import { CourseKind } from './course-kind.js';
+import { LessonOpening } from './modules.js';
 
 /** The file of a whole course, as it is downloaded and taken in again. */
 export const COURSE_FILE_TYPE = 'application/zip';
@@ -27,6 +28,8 @@ const CheckedLesson = z.object({
   kind: CourseKind,
   optional: z.boolean().optional(),
   hidden: z.boolean().optional(),
+  /** When learners can open it. Left out when that is from the start. */
+  opens: LessonOpening.optional(),
 });
 
 /** What a course file would make. Nothing is made, and nothing of the file is kept. */
@@ -40,11 +43,14 @@ export const CheckedCourseFile = z.object({
       z.object({
         title: z.string(),
         hidden: z.boolean().optional(),
+        opens: LessonOpening.optional(),
         lessons: z.array(CheckedLesson),
       }),
     )
     .nullable(),
   toolsLeftOut: ToolsLeftOut,
+  /** Its videos or documents are packed, so what they are is only seen when the draft is made. */
+  uploadsLater: z.boolean().optional(),
 });
 export type CheckedCourseFile = z.infer<typeof CheckedCourseFile>;
 

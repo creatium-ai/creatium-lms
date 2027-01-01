@@ -20,29 +20,33 @@ export async function openCourseFile(
   return asked.ok && !asked.data.ok ? readAnswer(asked.data, z.never()) : asked;
 }
 
-/** Hands on the file of a course to be looked into. Nothing is made of it. */
-export const forwardFileToCheck = (
+/** Hands on the file of a course with its key, and with nothing else from the address. */
+async function forwardWithKey<T>(
   request: Request,
+  path: string,
+  shape: z.ZodType<T>,
   context?: ApiCallContext,
-): Promise<ApiResult<CheckedCourseFile>> =>
-  forwardZip(
-    request,
-    { path: '/courses/import/check', method: 'POST' },
-    CheckedCourseFile,
-    context,
-  );
-
-/** Hands on the file of a course, and waits while the API makes a draft of it. */
-export async function forwardCourseFile(
-  request: Request,
-  context?: ApiCallContext,
-): Promise<ApiResult<ImportedCourse>> {
+): Promise<ApiResult<T>> {
   const { searchParams } = new URL(request.url);
   const query = ImportCourseQuery.safeParse({ key: searchParams.get('key') ?? undefined });
   if (!query.success) {
     return { ok: false, failure: { code: 'validation_failed', status: 400, requestId: null } };
   }
   const { key } = query.data;
-  const path = `/courses/import${key ? `?key=${key}` : ''}`;
-  return forwardZip(request, { path, method: 'POST' }, ImportedCourse, context);
+  const to = { path: `${path}${key ? `?key=${key}` : ''}`, method: 'POST' } as const;
+  return forwardZip(request, to, shape, context);
 }
+
+/** To be looked into. Nothing is made of it. */
+export const forwardFileToCheck = (
+  request: Request,
+  context?: ApiCallContext,
+): Promise<ApiResult<CheckedCourseFile>> =>
+  forwardWithKey(request, '/courses/import/check', CheckedCourseFile, context);
+
+/** Waits while the API makes a draft of it. */
+export const forwardCourseFile = (
+  request: Request,
+  context?: ApiCallContext,
+): Promise<ApiResult<ImportedCourse>> =>
+  forwardWithKey(request, '/courses/import', ImportedCourse, context);

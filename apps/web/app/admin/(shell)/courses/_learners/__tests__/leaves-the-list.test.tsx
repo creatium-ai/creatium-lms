@@ -98,6 +98,30 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe('the words about a removed learner', () => {
+  const REMOVED = 'Grace Mbeki was removed. What they did is kept.';
+
+  it.each([
+    ['the list still shows them as removed', () => [aLearner({ removedAt: PAST })]],
+    ['the list leaves them out', () => []],
+  ])('go once they are enrolled again, where %s', async (_case, without) => {
+    vi.mocked(removeLearnerAction).mockResolvedValue({ kind: 'done' });
+    leaves(without());
+    await remove();
+    expect(await screen.findByText(REMOVED)).toBeTruthy();
+    act(() => show([grace]));
+    expect(screen.queryByText(REMOVED)).toBeNull();
+  });
+
+  it('stay until the page is read again, and when others are enrolled', async () => {
+    vi.mocked(removeLearnerAction).mockResolvedValue({ kind: 'done' });
+    await remove();
+    expect(await screen.findByText(REMOVED)).toBeTruthy();
+    act(() => show([aLearner({ userId: crypto.randomUUID(), enrolmentId: crypto.randomUUID() })]));
+    expect(screen.getByText(REMOVED)).toBeTruthy();
+  });
+});
+
 describe('the focus, once a change is saved', () => {
   it('moves to the list when the learner was removed from it', async () => {
     vi.mocked(removeLearnerAction).mockResolvedValue({ kind: 'done' });

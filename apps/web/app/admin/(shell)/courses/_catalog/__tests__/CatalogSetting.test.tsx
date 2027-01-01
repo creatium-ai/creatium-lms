@@ -26,7 +26,7 @@ const saveButton = () => screen.getByRole(button, { name: 'Save changes' });
 const save = () => fireEvent.click(saveButton());
 async function show(enabled: boolean) {
   api.mockResolvedValueOnce({ ok: true, data: { enabled } });
-  renderInTheme(await loadCatalogCard(COURSE_ID));
+  renderInTheme(await loadCatalogCard(COURSE_ID, false));
 }
 beforeEach(() => {
   api.mockReset();
@@ -35,15 +35,37 @@ afterEach(cleanup);
 describe('catalog setting', () => {
   it('offers a retry when the setting could not load', async () => {
     api.mockResolvedValueOnce({ ok: false, kind: 'unavailable', reason: 'network' });
-    renderInTheme(await loadCatalogCard(COURSE_ID));
+    renderInTheme(await loadCatalogCard(COURSE_ID, false));
     expect(screen.getByRole(alertRole).textContent).toContain('enrollment setting');
     expect(screen.queryByRole(switchRole)).toBeNull();
     fireEvent.click(screen.getByRole(button, { name: 'Try again' }));
     expect(refresh).toHaveBeenCalledOnce();
   });
-  it('limits enrollment to people who have never been enrolled', async () => {
-    await show(false);
-    expect(screen.getByText(/only people who have never been enrolled/i)).toBeTruthy();
+  it.each([
+    [true, 'Only people who have never been enrolled in it can join.'],
+    [
+      false,
+      'Once you publish this course, only people who have never been enrolled in it can join.',
+    ],
+  ])('says who can join, for a course that is published: %s', async (published, words) => {
+    api.mockResolvedValueOnce({ ok: true, data: { enabled: false } });
+    renderInTheme(await loadCatalogCard(COURSE_ID, published));
+    expect(screen.getByText(words)).toBeTruthy();
+  });
+  it('says what ends before it is turned off', async () => {
+    await show(true);
+    expect(screen.queryByText(/taken off the list/)).toBeNull();
+    fireEvent.click(toggle());
+    expect(screen.getByText(/asked to join or waits for a place is taken off/)).toBeTruthy();
+  });
+  it('says the same for a course that people join with a code', async () => {
+    const code = { text: 'ABCD2345', until: null, listed: true };
+    api.mockResolvedValueOnce({ ok: true, data: { enabled: false, code } });
+    renderInTheme(await loadCatalogCard(COURSE_ID, false));
+    fireEvent.click(screen.getByRole('radio', { name: 'Anyone' }));
+    expect(screen.queryByText(/taken off the list/)).toBeNull();
+    fireEvent.click(toggle());
+    expect(screen.getByText(/asked to join or waits for a place is taken off/)).toBeTruthy();
   });
   it('groups the switch under the Enrollment heading on Details', async () => {
     await show(false);
@@ -53,11 +75,11 @@ describe('catalog setting', () => {
   });
   it('is hidden without permission and never sends an invalid course or forged assignment', async () => {
     api.mockResolvedValueOnce({ ok: false, kind: 'forbidden' });
-    expect(await loadCatalogCard(COURSE_ID)).toBeNull();
-    expect(await changeCatalogSetting('bad', { enabled: true, was: false })).toBe(false);
+    expect(await loadCatalogCard(COURSE_ID, false)).toBeNull();
+    expect(await changeCatalogSetting('bad', { enabled: true, was: false })).toBeNull();
     expect(
       await changeCatalogSetting(COURSE_ID, { enabled: true, was: false, userId: 'other' }),
-    ).toBe(false);
+    ).toBeNull();
     expect(api).toHaveBeenCalledOnce();
   });
 });
@@ -99,9 +121,11 @@ describe('focus after editing', () => {
 const card = (enabled: boolean, answers: Partial<ComponentProps<typeof CatalogSetting>> = {}) => (
   <CatalogSetting
     courseId={COURSE_ID}
+    published={false}
     initial={{ enabled }}
     read={vi.fn()}
     save={vi.fn()}
+    renew={vi.fn()}
     {...answers}
   />
 );
@@ -163,7 +187,7 @@ describe('catalog recovery', () => {
 });
 describe('when the page reads the setting again', () => {
   it('follows it back to what the page said before the last save', async () => {
-    const answers = { save: async () => true };
+    const answers = { save: async () => ({ enabled: true }) };
     const { rerender } = renderInTheme(card(false, answers));
     fireEvent.click(toggle());
     save();
@@ -176,10 +200,10 @@ describe('when the page reads the setting again', () => {
   });
   it('keeps an edit that is not saved when that read fails', async () => {
     api.mockResolvedValueOnce({ ok: true, data: { enabled: false } });
-    const { rerender } = renderInTheme(await loadCatalogCard(COURSE_ID));
+    const { rerender } = renderInTheme(await loadCatalogCard(COURSE_ID, false));
     fireEvent.click(toggle());
     api.mockResolvedValueOnce({ ok: false, kind: 'unavailable', reason: 'network' });
-    rerender(await loadCatalogCard(COURSE_ID));
+    rerender(await loadCatalogCard(COURSE_ID, false));
     expectChecked(true);
     expect(saveButton()).toBeTruthy();
     expect(screen.queryByRole(alertRole)).toBeNull();

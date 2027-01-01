@@ -67,8 +67,11 @@ describe('the file of a course', () => {
       seen = `${req.method} ${req.url} ${req.headers['content-type']}`;
       req.resume().on('end', () => res.end(JSON.stringify(checked)));
     });
-    expect(await forwardFileToCheck(sent('?key=1'), context)).toEqual({ ok: true, data: checked });
-    expect(seen).toBe('POST /courses/import/check application/zip');
+    const key = crypto.randomUUID();
+    expect(await forwardFileToCheck(sent(`?key=${key}&more=1`), context)).toEqual({
+      ...{ ok: true, data: checked },
+    });
+    expect(seen).toBe(`POST /courses/import/check?key=${key} application/zip`);
   });
 
   it('is handed on with its key, and with nothing else from the address', async () => {

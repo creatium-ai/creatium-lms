@@ -26,6 +26,7 @@ export function previewOf({ course, tools }: CheckedFile): CheckedCourseFile {
       modules?.map((module) => ({
         title: module.title,
         ...(module.hidden && { hidden: true }),
+        ...(module.opens && { opens: module.opens }),
         lessons: module.lessons
           .filter((lesson) => comesAlong(lesson.content))
           .map((lesson) => ({
@@ -33,6 +34,7 @@ export function previewOf({ course, tools }: CheckedFile): CheckedCourseFile {
             kind: kindOf(lesson.content),
             ...(lesson.optional && { optional: true }),
             ...(lesson.hidden && { hidden: true }),
+            ...(lesson.opens && { opens: lesson.opens }),
           })),
       })) ?? null,
     toolsLeftOut: toolsIn(course, tools),

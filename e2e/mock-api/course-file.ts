@@ -71,13 +71,14 @@ function make(token: string, toolsLeftOut: ImportedCourse['toolsLeftOut']): Answ
   return { status: CREATED, body };
 }
 
-/** What the same file says before it is made. It cannot know what its key made. */
+/** What the same file says before it is made. It asks for no room, so its key changes nothing. */
 function answerCheck(token: string): Answer {
   const { refuse, toolsLeftOut = [] } = states.get(token) ?? {};
   if (refuse && refuse.code !== 'conflict') {
     return no(refuse.code, refuse.problems);
   }
-  const lessons = [{ title: FROM_FILE.firstLesson, kind: 'link' as const }];
+  const opens = { afterDays: 3 };
+  const lessons = [{ title: FROM_FILE.firstLesson, kind: 'link' as const, opens }];
   const body: CheckedCourseFile = {
     title: FROM_FILE.title,
     kind: null,

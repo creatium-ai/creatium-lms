@@ -19,7 +19,7 @@ const MAKE_WORDS = { checking: C.checking, leaving: C.leaving };
 export function useCourseFile() {
   const [keys] = useState(fileKeys);
   const [isMaking, setMaking] = useState(false);
-  const check = useUpload<FileReady>((run) => runCheck({ ...run, send: checkCourseFile }), {
+  const check = useUpload<FileReady>((run) => runCheck({ ...run, send: checkCourseFile, keys }), {
     ...PACKAGE_COPY,
     next: C.next,
   });

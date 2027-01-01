@@ -116,6 +116,24 @@ describe('a course from a file', () => {
     ]);
   });
 
+  it('keeps the day a module and a lesson open', async () => {
+    const files = place();
+    await expectFiles(t.db, org, [files]);
+    const made = wholeCourse(files);
+    const opensAt = new Date('2095-01-05T09:00:00Z');
+    Object.assign(made.modules![0]!.items[1]!, { opensAt });
+    Object.assign(made.modules![1]!, { opensAfterDays: 3 });
+    await add(made);
+    expect(await storedModules.modulesOf(t.db, made.id)).toMatchObject([
+      { opensAt: null, opensAfterDays: null },
+      { opensAt: null, opensAfterDays: 3 },
+    ]);
+    expect(await storedModules.itemsOf(t.db, made.id)).toMatchObject([
+      { opensAt: null, opensAfterDays: null },
+      { opensAt, opensAfterDays: null },
+    ]);
+  });
+
   it('plays its uploaded video, with captions', async () => {
     const file = videoFile(org);
     await expectFiles(t.db, org, [file.storageKey]);

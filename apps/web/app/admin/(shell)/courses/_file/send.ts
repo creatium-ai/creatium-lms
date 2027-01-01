@@ -14,7 +14,7 @@ export type SendCourseFile = (
 export type CheckEnd = { ok: true; checked: CheckedCourseFile } | NotStored;
 
 export type SendToCheck = (
-  file: File,
+  what: { file: File; key: string },
   onSent: (bytes: number) => void,
   signal: AbortSignal,
 ) => Promise<CheckEnd>;
@@ -22,8 +22,8 @@ export type SendToCheck = (
 const ADDRESS = '/admin-api/courses/from-file';
 
 /** Sends the file to be looked into. The LMS keeps nothing of it. */
-export const checkCourseFile: SendToCheck = async (file, onSent, signal) => {
-  const to = { url: `${ADDRESS}/check`, type: COURSE_FILE_TYPE, bytes: file };
+export const checkCourseFile: SendToCheck = async ({ file, key }, onSent, signal) => {
+  const to = { url: `${ADDRESS}/check?key=${key}`, type: COURSE_FILE_TYPE, bytes: file };
   const end = await putFile(to, onSent, signal);
   if (end.kind !== 'answered') {
     return noAnswer(end);

@@ -21,9 +21,10 @@ import { Files } from './files.js';
 import { type LtiSettings } from '../lti/settings.js';
 import { restoreChoices } from './tool-choices.js';
 import { toolsIn } from './format.js';
+import { lookAtUploads } from './look-at-uploads.js';
 import { previewOf } from './preview.js';
 import { COURSE_FILE_LIMITS } from './limits.js';
-import { idOfTry } from './once.js';
+import { idOfTry, isMadeWith } from './once.js';
 import { InnerPackageRefused, refusedFile, refusedZip } from './refused.js';
 import { requireStores } from './store-uploads.js';
 
@@ -112,16 +113,28 @@ async function withUpload<T>(
   }
 }
 
-/** What a file would make, after every check that an import makes before it stores anything. */
+/**
+ * What a file would make, after every check that an import makes. `key` is that of the import to
+ * come: where its course is there already, no room is needed any more.
+ */
 export async function checkCourseFile(
   context: ImportContext,
   raw: RawBody,
+  key?: string,
 ): Promise<CheckedCourseFile> {
-  await checkCompanyStorage(context.db, context.actor.organisationId, raw.length ?? 1);
+  const { db, actor } = context;
+  const isMade = await isMadeWith(db, actor, key);
+  if (!isMade) {
+    await checkCompanyStorage(db, actor.organisationId, raw.length ?? 1);
+  }
   return withUpload(context, raw, async (path) => {
     const checked = await readFile(context, path);
+    if (isMade) {
+      return previewOf(checked);
+    }
     await checkFits(context, checked);
-    return previewOf(checked);
+    const isWhole = await lookAtUploads(path, checked);
+    return { ...previewOf(checked), ...(!isWhole && { uploadsLater: true }) };
   });
 }
 

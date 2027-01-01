@@ -117,6 +117,41 @@ describe('looking into the file of a course', () => {
     expect(screen.getByText('Ask the tool, in After')).toBeTruthy();
   });
 
+  it('says when modules and lessons open', async () => {
+    const opens = { at: '2099-01-05T09:00:00.000Z' };
+    const lessons = [{ ...LESSON, opens: { afterDays: 3 } }];
+    vi.mocked(checkCourseFile).mockResolvedValue({
+      ok: true,
+      checked: { ...CHECKED, modules: [{ title: 'Before a fire', opens, lessons }] },
+    });
+    const { container } = renderInTheme(<CourseFileScreen />);
+    await look(container);
+    expect(container.querySelector('summary')?.textContent).toMatch(/1 lesson · Opens .*2099/);
+    expect(screen.getByText(/Opens 3 days after the start/)).toBeTruthy();
+  });
+
+  it('says what it could not look into yet', async () => {
+    const { container } = renderInTheme(<CourseFileScreen />);
+    await look(container);
+    expect(screen.queryByText(/only looked at when you make the draft/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Choose another file' }));
+    vi.mocked(checkCourseFile).mockResolvedValue({
+      ok: true,
+      checked: { ...CHECKED, uploadsLater: true },
+    });
+    await look(container);
+    expect(screen.getByText(/only looked at when you make the draft/)).toBeTruthy();
+  });
+
+  it('is asked with the key that the draft is made with', async () => {
+    vi.mocked(sendCourseFile).mockResolvedValue({ ok: false, code: 'unreachable', problems: [] });
+    const { container } = renderInTheme(<CourseFileScreen />);
+    await choose(container);
+    const asked = vi.mocked(checkCourseFile).mock.calls[0]?.[0].key;
+    expect(asked).toMatch(/^[\da-f-]{36}$/);
+    expect(vi.mocked(sendCourseFile).mock.calls[0]?.[0].key).toBe(asked);
+  });
+
   it('goes back for another file, with the focus on it', async () => {
     const { container } = renderInTheme(<CourseFileScreen />);
     await look(container);

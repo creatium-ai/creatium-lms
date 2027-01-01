@@ -65,7 +65,7 @@ const readPacked = ({ editor }: { editor: Editor }): boolean =>
   hasPackage(cleanDoc(editor.getJSON()));
 
 /** Leave a selected equation or footnote so its edit panel does not hide the requested tool. */
-function usePanel(editor: Editor) {
+export function usePanel(editor: Editor) {
   const [panel, showPanel] = useState<Panel | null>(null);
   const [times, setTimes] = useState(0);
   const setPanel = (next: Panel | null) => {
@@ -154,15 +154,13 @@ function Asked({ panel, times, ...rest }: AskedProps): JSX.Element | null {
   }
 }
 
+interface DeskProps extends Pick<DeskState, 'editor' | 'panel' | 'setPanel' | 'times'> {
+  picker?: ReactNode;
+  children: ReactNode;
+}
+
 /** The toolbar, and what one of its tools asks for. */
-export function Desk({
-  editor,
-  panel,
-  setPanel,
-  times,
-  picker,
-  children,
-}: DeskState & { children: ReactNode }): JSX.Element {
+export function Desk({ editor, panel, setPanel, times, picker, children }: DeskProps): JSX.Element {
   const chosen = useEditorState({ editor, selector: () => chosenPart(editor) });
   return (
     <S.Desk>

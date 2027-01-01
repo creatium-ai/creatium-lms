@@ -2,7 +2,15 @@ import { Button, Dialog, RadioGroup } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
 import { ASK, FORM } from '../_copy';
 import { Soft } from './styles';
-import type { PolicyFormState } from './usePolicyForm';
+import type { PolicyFormState, PublishAsk } from './usePolicyForm';
+
+/** What is said when there is nothing to choose. */
+function whatHappens(asked: PublishAsk | null, mustAccept: boolean): string {
+  if (asked === 'turnedOn') {
+    return ASK.others;
+  }
+  return mustAccept ? ASK.everyone : ASK.reading;
+}
 
 /** Said before people see new words, and asks who has to accept them. */
 export function PublishDialog({ form }: { form: PolicyFormState }): JSX.Element {
@@ -13,7 +21,7 @@ export function PublishDialog({ form }: { form: PolicyFormState }): JSX.Element 
     <Dialog
       open={ask.open}
       phone="sheet"
-      title={ask.asked === 'next' ? ASK.next : ASK.first}
+      title={ASK[ask.asked ?? 'first']}
       onClose={ask.close}
       actions={
         <>
@@ -21,7 +29,7 @@ export function PublishDialog({ form }: { form: PolicyFormState }): JSX.Element 
             {ASK.cancel}
           </Button>
           <Button onClick={() => confirm(asks ? again === 'yes' : undefined)}>
-            {FORM.publish}
+            {ask.asked === 'turnedOn' ? ASK.askThem : FORM.publish}
           </Button>
         </>
       }
@@ -29,7 +37,7 @@ export function PublishDialog({ form }: { form: PolicyFormState }): JSX.Element 
       {asks ? (
         <RadioGroup label={ASK.again} options={ASK.choices} value={again} onChange={setAgain} />
       ) : (
-        <Soft>{draft.mustAccept ? ASK.everyone : ASK.reading}</Soft>
+        <Soft>{whatHappens(ask.asked, draft.mustAccept)}</Soft>
       )}
     </Dialog>
   );

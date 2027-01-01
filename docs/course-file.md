@@ -52,10 +52,15 @@ title heading. Use an LMS version that supports books to open or import one. A b
 ## Looking into it first
 
 The page checks a file before it makes anything. It shows the name of the course, its modules and
-lessons with their types, and the lessons that will be left out because they open an outside tool.
+lessons with their types and when they open, and the lessons that will be left out because they open an outside tool.
 
 - The check is the one an import makes, so a damaged file is refused here with the same reason. The
   import checks again, as the LMS can change in between.
+- It looks into videos, PDFs, Word files and slide decks too. In a zip that was packed again by another
+  program these can be compressed. They are then checked for damage here, but what they are is only looked
+  at when the draft is made. The page says so, and in the API `uploadsLater` is `true`.
+- `POST /courses/import/check?key=<uuid>` takes the key of the import to come. If the course of that key
+  was made already, the company needs no room for it any more.
 - Nothing is made, and the LMS keeps nothing of the file. To make the draft the browser sends it again.
 - A company that has all its course categories is told when the draft is made, not before.
 
@@ -121,7 +126,8 @@ The LMS writes the lowest version that says what the course has, so that older i
 an update. Version 2 has a SCORM package inside a written lesson. Version 3 has an uploaded video as a
 lesson of a module. Version 4 has a PDF, Word file or slide deck as a lesson. Version 5 has a SCORM
 package that says which lessons to finish first. Version 6 has an optional lesson. Version 7 has a
-hidden lesson or module. Other courses still use version 1. All seven can be imported.
+hidden lesson or module. Version 8 has a day that a lesson or a module opens. Other courses still use
+version 1. All eight can be imported.
 
 A file in which every lesson is optional is refused. When the only required lesson opened an outside tool
 that is left out, the draft is made and the answer names the tool. Make another lesson required before you

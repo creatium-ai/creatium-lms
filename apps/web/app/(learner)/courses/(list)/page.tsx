@@ -10,8 +10,10 @@ import { learnerFailure, learnerPage, learnerTitle } from '../../_guard/learner-
 import { loadCourses, loadDueDates } from '../../_learning/load';
 import { currentTheme } from '../../_themes/current';
 import { RememberEmpty } from '../../_themes/known-empty';
+import type { LearnerTheme } from '../../_themes/types';
 import { MY_COURSES_TITLE } from '../../_ui/routes';
-import { enroll } from './actions';
+import { WithCodes } from '../../_courses/WithCodes';
+import { enroll, joinWithCode } from './actions';
 import { OffersFocus } from './OffersFocus';
 
 interface Props {
@@ -20,12 +22,14 @@ interface Props {
 
 export const generateMetadata = learnerTitle(MY_COURSES_TITLE);
 
-function OffersFailed() {
+function OffersFailed({ Panel }: Pick<LearnerTheme, 'Panel'>) {
   return (
-    <div role="alert">
-      <p>We could not load the courses you can join.</p>
-      <RetryButton statusAlign="start" />
-    </div>
+    <Panel>
+      <div role="alert">
+        <p>We could not load the courses you can join.</p>
+        <RetryButton statusAlign="start" />
+      </div>
+    </Panel>
   );
 }
 
@@ -44,25 +48,24 @@ export default learnerPage<Props>(async ({ me }, { searchParams }) => {
   // It can be on a later page of the list, which nobody asked for yet.
   const found = asked === null ? null : await findCourse(asked, result.data.items);
   const { Courses, Panel } = await currentTheme();
-  const empty = hasNoCourses(result.data, offers ?? NO_OFFERS);
+  const listed = offers ?? NO_OFFERS;
+  const empty = hasNoCourses(result.data, listed);
   return (
     <>
-      {offers === null ? (
-        <Panel>
-          <OffersFailed />
-        </Panel>
-      ) : null}
+      {offers === null ? <OffersFailed Panel={Panel} /> : null}
       {offers === null && empty ? (
         <VisuallyHidden as="h1">{MY_COURSES_TITLE}</VisuallyHidden>
       ) : (
-        <Courses
-          first={result.data}
-          due={loadDueDates()}
-          asked={asked}
-          askedCourse={found}
-          offers={offers ?? NO_OFFERS}
-          enroll={enroll}
-        />
+        <WithCodes join={joinWithCode} hasCodes={listed.hasCodes === true}>
+          <Courses
+            first={result.data}
+            due={loadDueDates()}
+            asked={asked}
+            askedCourse={found}
+            offers={listed}
+            enroll={enroll}
+          />
+        </WithCodes>
       )}
       <OffersFocus failed={offers === null} />
       <RememberEmpty screen="courses" isEmpty={offers !== null && empty} />

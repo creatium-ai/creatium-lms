@@ -68,7 +68,7 @@ export async function catalogCourses(
 export type CatalogResult = 'joined' | 'already_enrolled' | 'unavailable';
 
 /** An existing rule, path or manual enrolment must never be rewritten by a learner. */
-async function existing(
+export async function existing(
   db: Database,
   learner: CatalogLearner,
   courseId: string,

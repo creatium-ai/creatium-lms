@@ -73,12 +73,14 @@ function registerCourseFileCheck(
     method: 'post',
     path: '/courses/import/check',
     access: ACCESS,
+    query: ImportCourseQuery,
     rawBody: COURSE_FILE_TYPE,
     response: CheckedCourseFile,
     errors: ['package_refused', 'company_storage_limit', ...ERRORS],
-    handler: ({ principal, requestId, raw, log }) => {
+    handler: ({ principal, requestId, query, raw, log }) => {
       const actor = actorOf(principal, requestId);
-      return checkCourseFile({ db: db(), stores, actor, log, here, settings }, raw);
+      const context = { db: db(), stores, actor, log, here, settings };
+      return checkCourseFile(context, raw, query.key);
     },
   });
 }

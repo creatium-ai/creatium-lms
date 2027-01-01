@@ -51,6 +51,8 @@ export const FILE_COPY = {
   },
   readyTitle: 'The file is good',
   ready: 'Nothing is made yet. The file is sent once more when you make the draft.',
+  uploadsLater:
+    'This zip was packed again, so its videos and documents are only looked at when you make the draft. One that cannot be used stops the draft then.',
   inside: 'What is in it',
   make: 'Make a draft',
   another: 'Choose another file',

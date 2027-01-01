@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, type JSX } from 'react';
 import { moduleName } from '../../../../_api/module-name';
 import { FILE_COPY as C } from '../_copy/course-file';
 import { holdsText, kindLabel } from '../_copy/courses';
+import { OpeningLine } from '../_modules/OpeningLine';
 import { Reasons, Technical } from '../_package/styles';
 import * as U from '../_upload/styles';
 import { ToolsLeftOut } from './Made';
@@ -13,6 +14,7 @@ import { ToolsLeftOut } from './Made';
 type Module = NonNullable<CheckedCourseFile['modules']>[number];
 type Lesson = Module['lessons'][number];
 
+const DOT = ' \u00b7 ';
 const TOOLS = { course: C.willToolGo, lessons: C.willToolsGo };
 
 /** "Web page, optional, hidden". */
@@ -42,11 +44,17 @@ function Inside({ modules }: { modules: readonly Module[] }): JSX.Element {
       {modules.map((module, index) => (
         // Two modules can have one name, and their order never changes.
         <Technical key={index} open={modules.length === 1}>
-          <summary>{aboutModule(module, index + 1)}</summary>
+          <summary>
+            {aboutModule(module, index + 1)}
+            <OpeningLine opens={module.opens} before={DOT} />
+          </summary>
           {module.lessons.length === 0 ? null : (
             <Reasons>
               {module.lessons.map((lesson, at) => (
-                <li key={at}>{`${lesson.title} (${aboutLesson(lesson)})`}</li>
+                <li key={at}>
+                  {`${lesson.title} (${aboutLesson(lesson)})`}
+                  <OpeningLine opens={lesson.opens} before={DOT} />
+                </li>
               ))}
             </Reasons>
           )}
@@ -86,6 +94,7 @@ export function Ready({ checked, onMake, onAnother }: ReadyProps): JSX.Element {
       {about ? <U.Soft>{about}</U.Soft> : null}
       {modules && modules.length > 0 ? <Inside modules={modules} /> : null}
       <ToolsLeftOut toolsLeftOut={checked.toolsLeftOut} words={TOOLS} />
+      {checked.uploadsLater ? <U.Soft>{C.uploadsLater}</U.Soft> : null}
       <U.Soft>{C.ready}</U.Soft>
       <U.Buttons>
         <Button onClick={onMake}>{C.make}</Button>
