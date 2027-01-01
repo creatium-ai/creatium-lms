@@ -244,6 +244,12 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
   },
   '/progress/people/:id/courses': ENROLMENTS,
   '/progress/units': UNITS,
+  '/saved-reports/:id/rows': {
+    move: (id, to) => sql`update users set display_name = ${PLACE[to]}
+      where id = (select user_id from enrolments where id = ${id})`,
+    startsAgain: true,
+    ...ENROLMENTS,
+  },
   '/assessment-skills': renamed('skills'),
   '/skills': renamed('skills'),
 };

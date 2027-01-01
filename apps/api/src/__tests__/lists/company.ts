@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { schema } from '@open-lms/db';
-import { LINK_CONTENT, seedCompanyPolicy, seedCourse } from '@open-lms/db/testing';
+import { LINK_CONTENT, seedCompanyPolicy, seedCourse, seedSavedReport } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../world.js';
 import { ALIKE, at, each, idOf, idsOf, KEPT, nameOf, skillNameOf, uniqueNameOf } from './alike.js';
 import { enrol, giveCourse, givePaths, seedCourses, seedPaths } from './course-rows.js';
@@ -40,6 +40,7 @@ export interface ListedCompany {
   question: string;
   /** Published, and accepted by every second person. */
   policy: string;
+  report: string;
   path: string;
   group: string;
   unit: string;
@@ -227,6 +228,10 @@ export async function openListedCompany(): Promise<ListedCompany> {
   const rows = { people, groups, courses, deleted, enrolled, paths, items, events, steps };
   const acceptedBy = people.filter((_, i) => i % 2 === 0);
   const policy = await seedCompanyPolicy(db, organisationId, { acceptedBy });
+  const report = await seedSavedReport(db, organisationId, admin.id, {
+    status: 'all',
+    courseId: courses[KEPT],
+  });
   const question = crypto.randomUUID();
   const about = {
     course: courses[KEPT],
@@ -235,6 +240,7 @@ export async function openListedCompany(): Promise<ListedCompany> {
     unit,
     question,
     policy,
+    report,
   };
   const company = {
     world,

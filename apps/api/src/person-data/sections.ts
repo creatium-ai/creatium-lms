@@ -1,4 +1,5 @@
 import { LESSON_SECTIONS } from './lesson-sections.js';
+import { REPORT_SECTIONS } from './report-sections.js';
 import {
   SINCE,
   HOW,
@@ -123,6 +124,7 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['accepted_at', 'Accepted'],
     ],
   },
+  ...REPORT_SECTIONS,
   notification_groups: { title: 'Notification groups', columns: [['group', 'Group'], SINCE] },
   notification_people: { title: 'Chosen for notifications', columns: [['created_at', 'Chosen']] },
   devices: {

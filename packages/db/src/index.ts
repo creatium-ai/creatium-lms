@@ -47,6 +47,7 @@ export { companyStorageBytes, checkCompanyStorage, localCompanyFonts } from './c
 export * from './company-access.js';
 export * from './company-policies/index.js';
 export * from './company-registration/index.js';
+export * from './saved-reports/index.js';
 export * from './people/index.js';
 export * from './person-data/index.js';
 export * from './invites/index.js';

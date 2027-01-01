@@ -94,6 +94,10 @@ describe('an auditor', () => {
       '/progress/people/:id/courses',
       '/progress/summary',
       '/progress/units',
+      '/saved-reports',
+      '/saved-reports/:id',
+      '/saved-reports/:id/export',
+      '/saved-reports/:id/rows',
     ]);
   });
 });

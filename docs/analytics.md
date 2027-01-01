@@ -127,19 +127,42 @@ The period does not count here: the file says how people stand at the moment it 
 holds up to 10,000 lines. With more, no file is made, and the page asks to choose one team or only
 Overdue. Each export is in the audit log, with the filter, the team and how many lines the file holds.
 
+## Saved reports
+
+**Saved reports** at the top of the page keeps a list of people and courses to open again, such as
+everyone who is overdue in one team. A report has a name, whom it shows (the status, and a team or a
+group), one course or all of them, and its columns. It keeps these choices, never the people: each time it
+is opened it says how things stand at that moment.
+
+- **Whoever opens a report sees only the people they may see**, also in a report that somebody else
+  made, on the screen and in the file. Both have the same words in the same order.
+- **Only the person who made it can change it.** Shared, it can be opened by everyone with
+  `progress.read` who may see its team or group. To others it does not exist. Somebody with
+  `platform.manage` can delete a shared report of another person, also of one who has left.
+- **When its team, group or course is gone**, or is no longer theirs to see, a report lists nobody.
+  It never turns into one about everyone.
+- An auditor opens what others share, and saves nothing.
+
+A person can have 50 reports, and a company 200 shared ones. A report goes away with the account of who
+made it. Making, changing, deleting and exporting one is in the audit log, without its name.
+
 ## API
 
-| Route                                                    | Gives                                                                         |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `GET /progress/summary?days=30&unit=<id>`                | The figures, each day, and the period before                                  |
-| `GET /progress/units?parentId=<id>&q=`                   | Teams, with enrollments and how many are completed                            |
-| `GET /learning-events?personId=<id>&courseId=<id>`       | The learning log, by page. Also `kind`, `from`, `to`, `limit` and `cursor`    |
-| `GET /progress/courses?unit=<id>`                        | Courses, with learners and how many have completed                            |
-| `GET /progress/courses/<id>/learners?status=late`        | Filter learners by `all`, `finished`, `late`, `not_finished` or `not_started` |
-| `GET /progress/courses/<id>/learners/export?status=late` | The same people as a CSV file                                                 |
-| `GET /progress/courses/<id>/gradebook?search=ada`        | Everyone who has the course now, with their scores and course grade           |
-| `GET /progress/courses/<id>/gradebook/export`            | The whole gradebook as a CSV file                                             |
-| `GET /progress/learners/export?status=late&unit=<id>`    | The people of every course as a CSV file                                      |
+| Route                                                     | Gives                                                                         |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `GET /progress/summary?days=30&unit=<id>`                 | The figures, each day, and the period before                                  |
+| `GET /progress/units?parentId=<id>&q=`                    | Teams, with enrollments and how many are completed                            |
+| `GET /learning-events?personId=<id>&courseId=<id>`        | The learning log, by page. Also `kind`, `from`, `to`, `limit` and `cursor`    |
+| `GET /progress/courses?unit=<id>`                         | Courses, with learners and how many have completed                            |
+| `GET /progress/courses/<id>/learners?status=late`         | Filter learners by `all`, `finished`, `late`, `not_finished` or `not_started` |
+| `GET /progress/courses/<id>/learners/export?status=late`  | The same people as a CSV file                                                 |
+| `GET /progress/courses/<id>/gradebook?search=ada`         | Everyone who has the course now, with their scores and course grade           |
+| `GET /progress/courses/<id>/gradebook/export`             | The whole gradebook as a CSV file                                             |
+| `GET /progress/learners/export?status=late&unit=<id>`     | The people of every course as a CSV file                                      |
+| `GET /saved-reports` and `/saved-reports/<id>`            | The reports the caller can open, and the choices of one                       |
+| `GET /saved-reports/<id>/rows`                            | What it says now, a page at a time                                            |
+| `GET /saved-reports/<id>/export`                          | The same lines as a CSV file                                                  |
+| `POST /me/saved-reports`, `PUT` and `DELETE` with `/<id>` | Makes, changes or deletes a report                                            |
 
 The gradebook has the latest score of each lesson. A course grade is final once every lesson that
 counts has reported a percentage, so a new lesson, or one that only says passed or failed, puts it back

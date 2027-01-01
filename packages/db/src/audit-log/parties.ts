@@ -168,6 +168,7 @@ const LOOKUPS = new Map<string, Lookup>([
   ['notification_group', namesOf(schema.notificationGroups)],
   ['notification', titlesOf(schema.notifications)],
   ['company_policy', titlesOf(schema.companyPolicies)],
+  ['saved_report', namesOf(schema.savedReports)],
   ['scim_token', tokens],
   ['lti_tool', tools],
   ['lti_platform_key', platformKeys],
