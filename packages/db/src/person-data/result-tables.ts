@@ -64,6 +64,18 @@ export const RESULT_TABLES: readonly GivenTable[] = [
     whose: ofAttempt,
   },
   {
+    table: schema.handInFiles,
+    time: schema.handInFiles.createdAt,
+    file: 'learning',
+    as: 'assignment_files',
+    why: 'the files they sent with that work, as base64',
+    gives: columns('id attempt_id hand_in_id name content_type bytes created_at'),
+    leaves: ['organisation_id'],
+    reads: { bytes: sql`encode(bytes, 'base64')` },
+    whose: ofAttempt,
+    large: 1,
+  },
+  {
     table: schema.ltiResults,
     time: schema.ltiResults.scoredAt,
     file: 'learning',

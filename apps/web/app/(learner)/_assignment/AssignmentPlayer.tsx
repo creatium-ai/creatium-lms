@@ -49,8 +49,9 @@ interface MineProps extends Pick<PlayerProps, 'live'> {
  * What the learner handed in, and the next version where one is asked for: under what the trainer
  * said of the last one, so that is read first.
  */
-function Mine({ live, attemptId, task: { accepts }, readTask }: MineProps): JSX.Element {
-  const work = useHandIns(attemptId, live, { accepts, readTask });
+function Mine({ live, attemptId, task, readTask }: MineProps): JSX.Element {
+  const { accepts, files } = task;
+  const work = useHandIns(attemptId, live, { accepts, files, readTask });
   const { mine, read, trouble, handedIn } = work;
   const result = useResultFocus(handedIn);
   if (mine === undefined) {
@@ -68,14 +69,16 @@ function Mine({ live, attemptId, task: { accepts }, readTask }: MineProps): JSX.
       </Notice>
     );
   }
-  const form = mine.canHandIn ? <HandInForm work={work} accepts={accepts} /> : null;
+  const form = mine.canHandIn ? (
+    <HandInForm work={work} accepts={accepts} filesAt={files ? attemptId : null} />
+  ) : null;
   const asksForChanges = mine.items.at(0)?.review?.decision === 'revise';
   return (
     <>
       <Trouble trouble={trouble} />
       <VisuallyHidden role="status">{handedIn > 0 ? C.handedIn : null}</VisuallyHidden>
       {asksForChanges ? null : form}
-      <HandedIn versions={mine.items} newestState={result} />
+      <HandedIn versions={mine.items} attemptId={attemptId} newestState={result} />
       {asksForChanges ? form : null}
     </>
   );

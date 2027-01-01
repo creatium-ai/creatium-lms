@@ -53,6 +53,14 @@ export const LESSON_SECTIONS: Readonly<Record<string, Section>> = {
       ['corrected_at', 'Corrected'],
     ],
   },
+  assignment_files: {
+    title: 'Files handed in for assignments',
+    columns: [
+      ['name', 'File'],
+      ['content_type', 'Kind'],
+      ['created_at', 'Sent'],
+    ],
+  },
   outside_tool_scores: {
     title: 'Scores in outside tools',
     columns: [

@@ -37,6 +37,7 @@ const work: HandInForReview = {
       work: { format: 'link', url: 'https://example.org/talk' },
       handedInAt: AT,
       review: null,
+      files: [{ id: id(6), name: 'Talk.pdf', type: 'application/pdf', size: 2048 }],
     },
     {
       id: id(5),
@@ -74,6 +75,10 @@ describe('the hand-ins of a course', () => {
     expect(within(dialog()).getByText('Say how it ends.')).toBeTruthy();
     const link = within(dialog()).getByRole('link', { name: 'https://example.org/talk' });
     expect(link.getAttribute('rel')).toContain('noopener');
+    const file = within(dialog()).getByRole('link', { name: 'Talk.pdf' });
+    expect(file.getAttribute('href')).toContain(
+      `/admin-api/courses/${COURSE}/hand-ins/${row.id}/files/${id(6)}`,
+    );
   });
 
   it('accepts with a score, closes, and reads the list again', async () => {

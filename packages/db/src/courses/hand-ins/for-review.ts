@@ -1,5 +1,13 @@
 import { and, asc, desc, eq, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
-import { attempts, courseItems, courses, enrolments, handIns, users } from '../../schema.js';
+import {
+  attempts,
+  courseItems,
+  courses,
+  enrolments,
+  handInFiles,
+  handIns,
+  users,
+} from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type UnitScope } from '../../unit-scope.js';
 import { courseInScope, enrolledIn } from '../course-scope.js';
@@ -9,6 +17,7 @@ import { type Page, toPage } from '../paging.js';
 import { itemOfAttempt } from '../played.js';
 import { countedInReports } from '../progress-counts.js';
 import { timeText } from '../raw.js';
+import { type HandInFileBytes, type WithFiles, withFiles } from './file-list.js';
 import { type HandInRow, ofEarlierRound, versionsOf } from './rows.js';
 
 export interface OfCourse {
@@ -123,7 +132,7 @@ export async function countAssignments(
 
 export interface HandInToReview extends HandInOf {
   instructions: string;
-  versions: HandInRow[];
+  versions: WithFiles<HandInRow>[];
 }
 
 /** One hand-in with every version of the same work, in its round. Undefined for one the reader may not see. */
@@ -139,6 +148,26 @@ export async function findHandIn(
     .select({ instructions: courseItems.instructions })
     .from(courseItems)
     .where(eq(courseItems.id, found.lesson.id));
-  const versions = await versionsOf(db, found.handIn);
+  // A file that was not handed in is not for them.
+  const { versions } = await withFiles(db, found.handIn, await versionsOf(db, found.handIn));
   return { ...found, instructions: item.instructions ?? '', versions };
+}
+
+/** A file of someone's work, for those who may see that work right now. */
+export async function readHandInFile(
+  db: Database,
+  { handInId, fileId, ...of }: OfCourse & { handInId: string; fileId: string },
+): Promise<HandInFileBytes | undefined> {
+  const { name, contentType, bytes } = handInFiles;
+  const [file] = await db
+    .select({ name, contentType, bytes })
+    .from(handInFiles)
+    .innerJoin(handIns, eq(handIns.id, handInFiles.handInId))
+    .innerJoin(attempts, eq(attempts.id, handIns.attemptId))
+    .innerJoin(enrolments, eq(enrolments.id, attempts.enrolmentId))
+    .innerJoin(users, eq(users.id, enrolments.userId))
+    .innerJoin(courses, eq(courses.id, enrolments.courseId))
+    .innerJoin(courseItems, itemOfAttempt)
+    .where(and(mayBeSeen(of), eq(handIns.id, handInId), eq(handInFiles.id, fileId)));
+  return file;
 }

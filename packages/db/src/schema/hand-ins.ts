@@ -45,6 +45,8 @@ export const handIns = pgTable(
   },
   (t) => [
     unique('hand_ins_attempt_number_unique').on(t.attemptId, t.number),
+    // For the files of a version, which are of the same attempt.
+    unique('hand_ins_id_attempt_unique').on(t.id, t.attemptId),
     // For the delete of a person, which looks for the reviews they wrote.
     index('hand_ins_reviewed_by')
       .on(t.reviewedBy)

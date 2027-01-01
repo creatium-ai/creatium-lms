@@ -1,7 +1,13 @@
 import { openingOf } from '../items/opening.js';
 import type { CopiedItem, CopiedModule } from './library.js';
 import type { ReadItem, ReadModule } from './read.js';
-import { type IncomingItem, type IncomingModule, itemColumns, keepsFile } from './values.js';
+import {
+  type IncomingItem,
+  type IncomingModule,
+  itemColumns,
+  type ItemContentValues,
+  keepsFile,
+} from './values.js';
 
 /** The items that are there, by id. */
 export type HeldItems = ReadonlyMap<string, ReadItem>;
@@ -14,12 +20,20 @@ const marksOf = (sent: Marked, before: Marked = {}) => ({
   ...openingOf(sent, before),
 });
 
+const FILES = ',file';
+
+/** A page from before learners could add files says nothing of them, which turns nothing off. */
+const waysOf = ({ filesNotSaid, handInWays }: ItemContentValues, before: ReadItem | undefined) =>
+  filesNotSaid && handInWays && before?.handInWays?.endsWith(FILES)
+    ? { handInWays: `${handInWays}${FILES}` }
+    : {};
+
 /** The item as it should be, or undefined when it keeps something the course does not have. */
 function filledIn({ content, ...item }: CopiedItem, held: HeldItems): IncomingItem | undefined {
   const before = held.get(item.id ?? '');
   const marks = marksOf(item, before);
   if (content && !keepsFile(content)) {
-    return { ...item, ...marks, ...itemColumns(content) };
+    return { ...item, ...marks, ...itemColumns(content), ...waysOf(content, before) };
   }
   if (!before) {
     return undefined;

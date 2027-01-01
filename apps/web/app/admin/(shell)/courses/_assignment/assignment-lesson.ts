@@ -9,10 +9,14 @@ import { itemOf, oneLine, type DraftItem } from '../_modules/draft';
 import { checkOpening, openingError, openingValues, type OpeningValues } from '../_modules/opening';
 import { ASSIGNMENT_ERRORS } from './assignment-copy';
 
+const KIND = 'assignment';
+
 export interface AssignmentValues {
   title: string;
   instructions: string;
   accepts: readonly HandInWay[];
+  /** Files can come beside them. */
+  files: boolean;
   /** The course is done without it. */
   optional: boolean;
   opens: OpeningValues;
@@ -27,6 +31,7 @@ export const EMPTY_ASSIGNMENT: AssignmentValues = {
   title: '',
   instructions: '',
   accepts: ['text'],
+  files: false,
   optional: false,
   opens: openingValues(null),
 };
@@ -36,9 +41,10 @@ export const assignmentValuesOf = ({ title, content, ...item }: DraftItem): Assi
   title,
   optional: item.optional ?? false,
   opens: openingValues(item.opens),
-  ...(content.kind === 'assignment' && {
+  ...(content.kind === KIND && {
     instructions: content.instructions,
     accepts: content.accepts,
+    files: content.files ?? false,
   }),
 });
 
@@ -60,13 +66,24 @@ const errorsOf = (isTitled: boolean, wrong: ReadonlySet<unknown>): AssignmentErr
   ...(wrong.has('accepts') && { accepts: ASSIGNMENT_ERRORS.accepts }),
 });
 
+/** Said where they are on, and where they were: the server leaves what is not said as it is. */
+const filesOf = ({ files }: AssignmentValues, was: DraftItem | null) => {
+  const had = was?.content.kind === KIND && was.content.files !== undefined;
+  return files || had ? { files } : {};
+};
+
 /** The lesson as typed, or what is missing. */
 export function checkAssignment({ values, was, key }: Checking): Checked {
   const title = oneLine(values.title);
   const isTitled = isRightTitle(title, was);
   const { accepts, optional } = values;
   const instructions = withoutControl(values.instructions);
-  const content = AssignmentInput.safeParse({ kind: 'assignment', instructions, accepts });
+  const content = AssignmentInput.safeParse({
+    kind: KIND,
+    instructions,
+    accepts,
+    ...filesOf(values, was),
+  });
   const opening = checkOpening(values.opens, was?.opens);
   if (isTitled && content.success && opening.ok) {
     const description = was?.description ?? null;

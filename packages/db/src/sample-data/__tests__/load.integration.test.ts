@@ -229,6 +229,7 @@ describe('loading', () => {
       lesson_marks: 0,
       hand_ins: 0,
       grade_corrections: 0,
+      hand_in_files: 0,
       // None: without a row the organisation has the theme's own look.
       learner_backgrounds: 0,
       sign_in_pictures: 0,

@@ -57,7 +57,10 @@ export const ASSIGNMENT_ITEM = {
   handInWays: 'text,link',
 } satisfies ItemValues;
 
-/** Someone's attempt at an assignment, with one version handed in that waits, and a score by hand. */
+/** The bytes of a small PDF. */
+export const HANDED_IN_PDF = Buffer.from('%PDF-1.7\nMy talk\n%%EOF\n');
+
+/** An attempt at an assignment: one version with its file that waits, and a score by hand. */
 export async function seedHandIn(
   db: Database,
   {
@@ -85,6 +88,14 @@ export async function seedHandIn(
   await db
     .insert(schema.gradeCorrections)
     .values({ organisationId, attemptId: attempt.id, number: 1, score: 80, reason: 'Said aloud' });
+  const place = { organisationId, attemptId: attempt.id, handInId: version.id };
+  await db.insert(schema.handInFiles).values({
+    ...place,
+    id: randomUUID(),
+    name: 'My talk.pdf',
+    contentType: 'application/pdf',
+    bytes: HANDED_IN_PDF,
+  });
   return { attemptId: attempt.id, handInId: version.id };
 }
 

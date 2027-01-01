@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CourseParams } from './course.js';
+import { HAND_IN_FILE_LIMITS, HandInFile } from './hand-in-files.js';
 import { pageOf, PageQuery } from './paging.js';
 import { LinkHandIn, TextHandIn } from './peer-review.js';
 import { SeenText } from './plain-text.js';
@@ -15,7 +16,12 @@ export const HandedInWork = z.discriminatedUnion('format', [TextHandIn, LinkHand
 export type HandedInWork = z.infer<typeof HandedInWork>;
 
 /** `id` is made by the page. Sent again with it, the same work is handed in once. */
-export const HandInWorkBody = z.strictObject({ id: z.guid(), work: HandedInWork });
+export const HandInWorkBody = z.strictObject({
+  id: z.guid(),
+  work: HandedInWork,
+  /** Files that were kept for it. Any other one that was kept and not handed in is thrown away. */
+  files: z.array(z.guid()).max(HAND_IN_FILE_LIMITS.files).optional(),
+});
 export type HandInWorkBody = z.infer<typeof HandInWorkBody>;
 
 /** One version of someone's work. A newer one never takes its place. */
@@ -27,6 +33,8 @@ export const HandIn = z.object({
     z.object({ format: z.literal('text'), text: z.string() }),
     z.object({ format: z.literal('link'), url: z.string() }),
   ]),
+  /** Left out where there are none. */
+  files: z.array(HandInFile).optional(),
   handedInAt: Timestamp,
   earlierRound: EarlierRound,
   /** Null while it waits for a trainer. The score changes no skill level. */
@@ -44,6 +52,8 @@ export type HandIn = z.infer<typeof HandIn>;
 /** What the caller handed in for one assignment in every round, the newest version first. */
 export const MyHandIns = z.object({
   items: z.array(HandIn),
+  /** Kept for the next version and not handed in. Left out where there are none. */
+  files: z.array(HandInFile).optional(),
   /** In this round nothing waits for a trainer, and nothing was accepted. */
   canHandIn: z.boolean(),
 });

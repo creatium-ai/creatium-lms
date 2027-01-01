@@ -12,6 +12,7 @@ import {
   type MyHandIns,
 } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
+import { answerHandInFiles, draftsOf, takeDrafts } from './hand-in-files.ts';
 import { withItems, type MockEnrolment } from './courses.ts';
 import {
   complete,
@@ -36,12 +37,49 @@ const of = (attemptId: string): HandIn[] => versions.get(attemptId) ?? [];
 
 const mine = (attemptId: string): MyHandIns => {
   const items = of(attemptId);
+  const files = draftsOf(attemptId);
   const newest = items.at(0);
-  return { items, canHandIn: newest === undefined || newest.review?.decision === 'revise' };
+  const canHandIn = newest === undefined || newest.review?.decision === 'revise';
+  return { items, canHandIn, ...(files.length > 0 && { files }) };
 };
 
 const itemOf = (session: Session, attemptId: string): MockEnrolment | undefined =>
   withItems(session.enrolments).find((held) => held.attempt?.attemptId === attemptId);
+
+/** Keeps, removes or sends a file of someone at an assignment. False for another address. */
+export const answerMyHandInFiles = (
+  req: IncomingMessage,
+  res: ServerResponse,
+  url: URL,
+  session: Session | undefined,
+): boolean =>
+  answerHandInFiles(req, res, url, {
+    isTheirs: (attemptId) => session !== undefined && itemOf(session, attemptId) !== undefined,
+    mine,
+    send: ({ status, body }) => {
+      res.writeHead(status, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(body));
+    },
+  });
+
+/** Takes one more version, once for each press. False when it cannot be handed in now. */
+function takeVersion(attemptId: string, { id: pressed, work, files: ids }: HandInWorkBody) {
+  const before = of(attemptId);
+  if (before.some((version) => version.id === pressed)) {
+    return true;
+  }
+  const files = mine(attemptId).canHandIn ? takeDrafts(attemptId, ids ?? []) : undefined;
+  if (!files) {
+    return false;
+  }
+  const version: HandIn = {
+    ...{ id: pressed, number: before.length + 1, work, review: null },
+    handedInAt: new Date().toISOString(),
+    ...(files.length > 0 && { files }),
+  };
+  versions.set(attemptId, [version, ...before]);
+  return true;
+}
 
 /** Reads what a learner handed in, or takes one more version. */
 export function answerMyHandIns(
@@ -61,17 +99,7 @@ export function answerMyHandIns(
   if (!body.success) {
     return NOT_VALID;
   }
-  const { id: pressed, work } = body.data;
-  if (!of(attemptId).some((version) => version.id === pressed)) {
-    if (!mine(attemptId).canHandIn) {
-      return refuse(409, 'conflict');
-    }
-    const number = of(attemptId).length + 1;
-    const handedInAt = new Date().toISOString();
-    const version: HandIn = { id: pressed, number, work, handedInAt, review: null };
-    versions.set(attemptId, [version, ...of(attemptId)]);
-  }
-  return told(mine(attemptId));
+  return takeVersion(attemptId, body.data) ? told(mine(attemptId)) : refuse(409, 'conflict');
 }
 
 const answered = (version: HandIn, { decision, comment, score }: ReviewHandInBody): HandIn => ({

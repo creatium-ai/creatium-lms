@@ -125,6 +125,7 @@ describe('lessons that play uploaded videos', () => {
     expect([both(film).version, both(task).version]).toEqual([8, 9]);
     const poll = { kind: 'poll', question: 'Which?', options: [{ text: 'One' }, { text: 'Two' }] };
     expect(versionWith(poll, task)).toBe(10);
+    expect(versionWith({ ...task, files: true }, poll)).toBe(11);
   });
 
   it('are refused where uploaded videos are not set up', async () => {

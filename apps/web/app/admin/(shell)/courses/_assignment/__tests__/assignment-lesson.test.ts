@@ -8,6 +8,7 @@ const VALUES = {
   title: ' Plan a talk ',
   instructions: ' Plan a talk of ten minutes. ',
   accepts: ['link' as const],
+  files: false,
   optional: false,
 };
 const made = () => {
@@ -46,6 +47,7 @@ describe('an assignment as an author types it', () => {
       title: 'Plan a talk',
       instructions: 'Plan a talk of ten minutes.',
       accepts: ['link'],
+      files: false,
       optional: false,
       opens: EMPTY_ASSIGNMENT.opens,
     });
@@ -66,6 +68,19 @@ describe('an assignment as an author types it', () => {
     expect(checkAssignment({ values: after('soon'), was: null, key: 'k1' })).toEqual({
       ok: false,
       errors: { opens: OPENING_COPY.daysWrong },
+    });
+  });
+
+  it('says that files can come, and that they no longer can', () => {
+    expect(made().content).not.toHaveProperty('files');
+    const on = checkAssignment({ values: { ...VALUES, files: true }, was: null, key: 'k1' });
+    if (!on.ok) {
+      throw new Error('it should be right');
+    }
+    expect(on.item.content).toMatchObject({ files: true });
+    expect(assignmentValuesOf(on.item).files).toBe(true);
+    expect(checkAssignment({ values: VALUES, was: on.item, key: 'k1' })).toMatchObject({
+      item: { content: { files: false } },
     });
   });
 

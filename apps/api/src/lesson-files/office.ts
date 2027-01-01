@@ -24,10 +24,16 @@ const OPENS = new Set([
 ]);
 const OPEN_XML = 'application/vnd.openxmlformats-officedocument.';
 
+/** Word, PowerPoint and Excel. Only the first two can be a lesson. */
+export type OfficeType =
+  | Exclude<LessonFileType, 'application/pdf'>
+  | 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
 /** The part each type mostly opens with, by its name in lower case. Some programs name it otherwise. */
-const MAIN_PARTS: ReadonlyMap<string, LessonFileType> = new Map([
+const MAIN_PARTS: ReadonlyMap<string, OfficeType> = new Map([
   ['word/document.xml', `${OPEN_XML}wordprocessingml.document`],
   ['ppt/presentation.xml', `${OPEN_XML}presentationml.presentation`],
+  ['xl/workbook.xml', `${OPEN_XML}spreadsheetml.sheet`],
 ]);
 
 const MACROS = /macroenabled|vbaproject/i;
@@ -73,7 +79,7 @@ class Parts {
   }
 
   /** The main parts that are there under the name they mostly have. */
-  get usual(): [string, LessonFileType][] {
+  get usual(): [string, OfficeType][] {
     return [...MAIN_PARTS].filter(([name]) => this.find(name));
   }
 }
@@ -174,10 +180,10 @@ function typeOfPart(types: readonly TypeOf[], name: string): string | undefined 
 }
 
 /**
- * Whether a zip is a Word file or a slide deck: its own list of parts says so of the part that a
- * reader opens, and that is there. Throws for every other archive.
+ * Whether a zip is a Word file, a slide deck or an Excel file: its own list of parts says so of
+ * the part that a reader opens, and that is there. Throws for every other archive.
  */
-export async function officeType(file: ByteSource): Promise<LessonFileType> {
+export async function officeType(file: ByteSource): Promise<OfficeType> {
   const parts = await partsOf(file);
   const name = await mainOf(file, parts);
   const entry = parts.get(name);

@@ -15,11 +15,15 @@ export const AssignmentInput = z.strictObject({
     .array(HandInWay)
     .min(1, 'Choose what learners hand in')
     .transform((ways) => HAND_IN_WAYS.filter((way) => ways.includes(way))),
+  /** Files can come beside them. Left out, an assignment that is there stays as it is. */
+  files: z.boolean().optional(),
 });
 
 export const AssignmentContent = z.object({
   kind: z.literal('assignment'),
   instructions: z.string(),
   accepts: z.array(HandInWay),
+  /** Learners can add files. Left out where they can't. */
+  files: z.boolean().optional(),
 });
 export type AssignmentContent = z.infer<typeof AssignmentContent>;

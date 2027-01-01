@@ -1,9 +1,13 @@
-import { type LessonFileType } from '@open-lms/contracts';
+import { type HandInFileType } from '@open-lms/contracts';
 
-const ENDINGS: Record<LessonFileType, string> = {
-  'application/pdf': '.pdf',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation': '.pptx',
+/** The first one is added to a name that has none of them. */
+const ENDINGS: Record<HandInFileType, readonly string[]> = {
+  'application/pdf': ['.pdf'],
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': ['.pptx'],
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'],
+  'image/png': ['.png'],
+  'image/jpeg': ['.jpg', '.jpeg'],
 };
 
 /**
@@ -20,9 +24,10 @@ const POLICY = [
 ].join('; ');
 
 /** The name as uploaded, with the ending of what the file is: `report.exe` is kept as a PDF. */
-function savedAs(fileName: string, contentType: LessonFileType): string {
-  const ending = ENDINGS[contentType];
-  return fileName.toLowerCase().endsWith(ending) ? fileName : `${fileName}${ending}`;
+function savedAs(fileName: string, contentType: HandInFileType): string {
+  const endings = ENDINGS[contentType];
+  const name = fileName.toLowerCase();
+  return endings.some((ending) => name.endsWith(ending)) ? fileName : `${fileName}${endings[0]}`;
 }
 
 /**
@@ -40,15 +45,17 @@ function named(name: string): string {
 
 export interface SentFile {
   fileName: string;
-  contentType: LessonFileType;
+  contentType: HandInFileType;
 }
 
-/** A browser shows a PDF by itself. The other two it can only save. */
+/** What a browser shows by itself, with nothing in it that runs. The others it can only save. */
+const SHOWN: readonly HandInFileType[] = ['application/pdf', 'image/png', 'image/jpeg'];
+
 export function lessonFileHeaders(
   { fileName, contentType }: SentFile,
   download: boolean,
 ): Record<string, string> {
-  const shown = contentType === 'application/pdf' && !download;
+  const shown = SHOWN.includes(contentType) && !download;
   return {
     'Cache-Control': 'private, no-store',
     'Content-Disposition': `${shown ? 'inline' : 'attachment'}; ${named(savedAs(fileName, contentType))}`,

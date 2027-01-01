@@ -1,6 +1,7 @@
 import {
   CourseHandIns,
   CourseParams,
+  HandInFileParams,
   HandInForReview,
   HandInParams,
   HandInsQuery,
@@ -12,6 +13,7 @@ import {
   findHandIn,
   type HandInToReview,
   listHandIns,
+  readHandInFile,
   reviewHandIn,
   type ReviewResult,
 } from '@open-lms/db';
@@ -21,6 +23,7 @@ import { allows, changesOverUnits, overUnits, type Api } from '../http/route.js'
 import { afterLearning, giveNextIn } from '../next-courses/give.js';
 import { actorOf } from '../people/answer.js';
 import { EnrolmentListKey, noSuchCourse } from './course-shapes.js';
+import { handInFile, sendingFile } from './hand-in-file.js';
 import { roundOf, toHandIn, toHandInLearner, toHandInListRow } from './hand-in-shapes.js';
 
 // Whoever may read how a person is doing reads what they handed in, and nobody else. They answer
@@ -88,9 +91,24 @@ function registerReading(api: Api, db: () => Database): void {
   });
 }
 
+function registerHandInFile(api: Api, db: () => Database): void {
+  /** A file of one version. Who may see that work is asked right before it is read. */
+  api.route({
+    ...sendingFile,
+    path: `${PATH}/:handInId/files/:fileId`,
+    access: ACCESS,
+    params: HandInFileParams,
+    handler: async ({ scope, params }) => {
+      const file = await readHandInFile(db(), { scope, ...params });
+      return handInFile(file);
+    },
+  });
+}
+
 /** The hand-ins of a course, for people who read the progress of who handed them in. */
 export function registerHandIns(api: Api, db: () => Database): void {
   registerReading(api, db);
+  registerHandInFile(api, db);
 
   /** Answers the newest version, once. Accepting completes the lesson for that learner. */
   api.route({

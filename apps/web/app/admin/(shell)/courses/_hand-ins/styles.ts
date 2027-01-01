@@ -31,6 +31,7 @@ export const Version = styled('section')(({ theme }) => ({
   minWidth: 0,
   paddingBottom: theme.maker.space.lg,
   borderBottom: `1px solid ${theme.maker.border.default}`,
+  '& li > a': { color: theme.maker.text.link },
 }));
 
 export const Heading = styled('h3')(({ theme }) => ({

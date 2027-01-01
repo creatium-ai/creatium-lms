@@ -33,6 +33,8 @@ export type ItemContentValues = Omit<PlacedContent, 'kind'> &
     handInWays?: string | null;
     /** Only a poll has one. */
     poll?: PollJson | null;
+    /** The author did not say whether files can come too: an item that is there stays as it is. */
+    filesNotSaid?: true;
   };
 
 /** Content without an address: the item keeps its uploaded file, and the share to watch changes. */
@@ -52,6 +54,7 @@ export function itemColumns({
   instructions = null,
   handInWays = null,
   poll = null,
+  filesNotSaid: _said,
   ...content
 }: ItemContentValues) {
   const skillIds = selected({ kind, ...content });

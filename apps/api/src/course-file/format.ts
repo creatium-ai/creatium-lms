@@ -42,8 +42,9 @@ const HIDDEN_VERSION = 7;
 const OPENING_VERSION = 8;
 const ASSIGNMENT_VERSION = 9;
 const POLL_VERSION = 10;
+const ASSIGNMENT_FILES_VERSION = 11;
 /** The newest that is read here. */
-export const NEWEST_VERSION = POLL_VERSION;
+export const NEWEST_VERSION = ASSIGNMENT_FILES_VERSION;
 
 const Lesson = z.strictObject({
   optional: z.boolean().optional(),
@@ -113,6 +114,9 @@ const KIND_VERSION: Partial<Record<ItemContentInFile['kind'], number>> = {
 function versionOf(content: ItemContentInFile): number {
   if (hasOrder(content)) {
     return ORDER_VERSION;
+  }
+  if (content.kind === 'assignment' && content.files) {
+    return ASSIGNMENT_FILES_VERSION;
   }
   const isWrapped = content.kind === 'scorm' && content.page !== undefined;
   return isWrapped ? WRAPPED_SCORM_VERSION : (KIND_VERSION[content.kind] ?? HEADER.version);

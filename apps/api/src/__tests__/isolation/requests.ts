@@ -993,6 +993,17 @@ const requests: Record<string, With | With[]> = {
     (a) => `/me/attempts/${a.openAttempt}/hand-ins`,
     () => ({ id: LAUNCH, work: { format: 'text', text: 'My plan' } }),
   ),
+  'GET /me/attempts/:attemptId/hand-in-files/:fileId': at(
+    (a) => `/me/attempts/${a.handInAttempt}/hand-in-files/${a.handInFile}`,
+  ),
+  'PUT /me/attempts/:attemptId/hand-in-files/:fileId': at(
+    (a) => `/me/attempts/${a.openAttempt}/hand-in-files/${LAUNCH}?fileName=Plan.pdf`,
+    () => Buffer.from('%PDF-1.7 %%EOF'),
+    'application/octet-stream',
+  ),
+  'DELETE /me/attempts/:attemptId/hand-in-files/:fileId': at(
+    (a) => `/me/attempts/${a.handInAttempt}/hand-in-files/${a.handInFile}`,
+  ),
   'POST /courses/:courseId/video-uploads': at(
     (a) => `/courses/${a.videoCourse}/video-uploads`,
     () => ({ fileName: 'a.mp4', byteSize: 100 }),
@@ -1083,6 +1094,9 @@ const requests: Record<string, With | With[]> = {
   ],
   'GET /progress/courses/:courseId/hand-ins/:handInId': at(
     (a) => `/progress/courses/${a.dividedCourse}/hand-ins/${a.handIn}`,
+  ),
+  'GET /progress/courses/:courseId/hand-ins/:handInId/files/:fileId': at(
+    (a) => `/progress/courses/${a.dividedCourse}/hand-ins/${a.handIn}/files/${a.handInFile}`,
   ),
   'POST /progress/courses/:courseId/hand-ins/:handInId/review': at(
     (a) => `/progress/courses/${a.dividedCourse}/hand-ins/${a.handIn}/review`,

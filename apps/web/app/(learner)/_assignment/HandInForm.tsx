@@ -4,6 +4,7 @@ import type { HandInWay } from '@open-lms/contracts';
 import { Button, RadioGroup, TextArea, TextField } from '@open-lms/maker-ui';
 import type { FormEvent, JSX } from 'react';
 import { ASSIGNMENT_COPY as C, TROUBLE, WAY_LABEL } from './copy';
+import { FilesPart } from './FilesPart';
 import * as S from './styles';
 import type { HandIns } from './use-hand-ins';
 
@@ -45,11 +46,13 @@ const FIELD = { text: TextWork, link: LinkWork } as const;
 interface HandInFormProps {
   work: HandIns;
   accepts: readonly HandInWay[];
+  /** Where files can come beside the answer. */
+  filesAt: string | null;
 }
 
 /** One version to hand in. Where there is more than one way, the learner chooses. */
-export function HandInForm({ work, accepts }: HandInFormProps): JSX.Element {
-  const { draft, change, isSending, mine } = work;
+export function HandInForm({ work, accepts, filesAt }: HandInFormProps): JSX.Element {
+  const { draft, change, isSending, mine, files } = work;
   const Field = FIELD[draft.way];
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -68,7 +71,16 @@ export function HandInForm({ work, accepts }: HandInFormProps): JSX.Element {
         />
       ) : null}
       <Field {...work} />
-      <Button type="submit" size="lg" loading={isSending} busyLabel={C.sending}>
+      {filesAt === null ? null : (
+        <FilesPart files={files} attemptId={filesAt} disabled={isSending} />
+      )}
+      <Button
+        type="submit"
+        size="lg"
+        loading={isSending}
+        busyLabel={C.sending}
+        disabled={files.isBusy}
+      >
         {mine?.items.some(({ earlierRound }) => !earlierRound) ? C.sendAgain : C.send}
       </Button>
     </S.Form>

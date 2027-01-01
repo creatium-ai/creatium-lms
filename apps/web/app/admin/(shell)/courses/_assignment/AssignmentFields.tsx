@@ -71,6 +71,7 @@ export function AssignmentFields({ form, into }: AssignmentFieldsProps): JSX.Ele
         onChange={(event) => set({ instructions: event.target.value })}
       />
       <Ways {...form} />
+      <Switch label={C.files} checked={values.files} onChange={(files) => set({ files })} />
       <Switch
         label={C.optional}
         checked={values.optional}
