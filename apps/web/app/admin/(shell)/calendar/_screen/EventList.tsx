@@ -7,7 +7,9 @@ import * as C from '../_copy';
 import * as S from './styles';
 
 export type Asked =
-  { kind: 'form'; event: CalendarEvent | null } | { kind: 'delete'; event: CalendarEvent };
+  | { kind: 'form'; event: CalendarEvent | null }
+  | { kind: 'delete'; event: CalendarEvent }
+  | { kind: 'import' };
 
 interface RowProps {
   event: CalendarEvent;

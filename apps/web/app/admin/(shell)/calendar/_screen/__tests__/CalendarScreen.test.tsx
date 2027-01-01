@@ -98,6 +98,7 @@ it('offers someone who plans for courses alone nothing but a course', async () =
   expect(dialog().queryByText('Who it is for')).toBeNull();
   await press('Add');
   expect(dialog().getByText(WRONG.course)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Import a file', hidden: true })).toBeNull();
 });
 
 it('deletes the event it showed, after one question', async () => {

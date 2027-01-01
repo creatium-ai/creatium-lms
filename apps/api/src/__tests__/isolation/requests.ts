@@ -59,6 +59,10 @@ const POLICY = {
   publish: true,
 };
 const events = '/calendar-events';
+const ICS = [
+  ...['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:town-hall', 'SUMMARY:Town hall'],
+  ...['DTSTART;VALUE=DATE:20350107', 'END:VEVENT', 'END:VCALENDAR'],
+].join('\r\n');
 const EVENT = {
   title: 'Town hall',
   allDay: true,
@@ -244,6 +248,19 @@ const requests: Record<string, With | With[]> = {
     (a) => ({ ...EVENT, revision: 0, audience: { kind: 'course', courseId: a.course } }),
   ),
   'DELETE /calendar-events/:id': at((a) => `${events}/${a.calendarEvent}?revision=0`),
+  'POST /calendar-events/import/check': at(
+    () => `${events}/import/check?timeZone=UTC`,
+    () => ICS,
+    'text/calendar',
+  ),
+  'POST /calendar-events/import': at(
+    (a) => {
+      const audience = JSON.stringify({ kind: 'course', courseId: a.course });
+      return `${events}/import?timeZone=UTC&seen=${'0'.repeat(64)}&audience=${encodeURIComponent(audience)}`;
+    },
+    () => ICS,
+    'text/calendar',
+  ),
   'GET /me/calendar': at(() => '/me/calendar'),
   'GET /company-policies': at(() => policies),
   'POST /company-policies': at(

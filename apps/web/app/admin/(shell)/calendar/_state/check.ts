@@ -71,7 +71,8 @@ function wordsOf({ title, place, link, note }: EventDraft) {
 const idsOf = (chosen: readonly Chosen[], kind: Chosen['kind']): string[] =>
   chosen.filter((one) => one.kind === kind).map(({ id }) => id);
 
-function audienceOf({ who, chosen, course }: EventDraft): Checked<CalendarAudience> {
+export type AudienceDraft = Pick<EventDraft, 'who' | 'chosen' | 'course'>;
+export function audienceOf({ who, chosen, course }: AudienceDraft): Checked<CalendarAudience> {
   if (who === 'everyone') {
     return { ok: true, value: { kind: who } };
   }

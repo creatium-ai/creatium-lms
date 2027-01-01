@@ -17,6 +17,7 @@ import { ChangeNotice } from '../../settings/sign-in/_screen/ChangeNotice';
 import { useChanges, type Changes } from '../../settings/sign-in/_screen/useChanges';
 import { deleteEventAction } from '../_actions';
 import * as C from '../_copy';
+import { ImportDialog } from '../_import/ImportDialog';
 import { EventDialog } from './EventDialog';
 import { EventList, type Asked } from './EventList';
 import { tell } from './useEvent';
@@ -37,6 +38,9 @@ function Dialogs({ asked, forAll, changes, close }: AskedProps): JSX.Element | n
   }
   if (asked.kind === 'form') {
     return <EventDialog was={asked.event} forAll={forAll} changes={changes} onClose={close} />;
+  }
+  if (asked.kind === 'import') {
+    return <ImportDialog changes={changes} onClose={close} />;
   }
   const { id, revision } = asked.event;
   const remove = async (): Promise<void> => {
@@ -84,9 +88,16 @@ export function CalendarScreen({ entry, when, forAll, view }: CalendarScreenProp
         title={entry.label}
         description={<Fact>{C.LEAD}</Fact>}
         actions={
-          <Button startIcon={<PlusIcon />} onClick={() => ask({ kind: 'form', event: null })}>
-            {C.ADD}
-          </Button>
+          <>
+            {forAll ? (
+              <Button variant="secondary" onClick={() => ask({ kind: 'import' })}>
+                {C.IMPORT}
+              </Button>
+            ) : null}
+            <Button startIcon={<PlusIcon />} onClick={() => ask({ kind: 'form', event: null })}>
+              {C.ADD}
+            </Button>
+          </>
         }
       />
       <LinkTabs label={entry.label} tabs={C.TABS} current={when} />

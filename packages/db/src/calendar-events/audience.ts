@@ -43,6 +43,28 @@ export async function holdAudience(
   return foundGroups.length === groupIds.length && foundUnits.length === unitIds.length;
 }
 
+// Below the most values that one statement of Postgres can have.
+const AT_ONCE = 1000;
+
+/** The groups and teams of new events, which all have the same. */
+export async function addAudience(
+  tx: Transaction,
+  organisationId: string,
+  eventIds: readonly string[],
+  audience: EventAudience,
+): Promise<void> {
+  if (audience.kind !== 'chosen') {
+    return;
+  }
+  const rows = eventIds.flatMap((eventId) => [
+    ...audience.groupIds.map((groupId) => ({ organisationId, eventId, groupId })),
+    ...audience.unitIds.map((orgUnitId) => ({ organisationId, eventId, orgUnitId })),
+  ]);
+  for (let from = 0; from < rows.length; from += AT_ONCE) {
+    await tx.insert(calendarEventAudience).values(rows.slice(from, from + AT_ONCE));
+  }
+}
+
 /** The groups and teams of an event, in place of those it had. */
 export async function keepAudience(
   tx: Transaction,
@@ -52,16 +74,7 @@ export async function keepAudience(
 ): Promise<void> {
   const a = calendarEventAudience;
   await tx.delete(a).where(and(eq(a.eventId, eventId), eq(a.organisationId, organisationId)));
-  if (audience.kind !== 'chosen') {
-    return;
-  }
-  const of = { organisationId, eventId };
-  await tx
-    .insert(a)
-    .values([
-      ...audience.groupIds.map((groupId) => ({ ...of, groupId })),
-      ...audience.unitIds.map((orgUnitId) => ({ ...of, orgUnitId })),
-    ]);
+  await addAudience(tx, organisationId, [eventId], audience);
 }
 
 const sorted = (ids: readonly string[]): string => [...ids].sort().join();

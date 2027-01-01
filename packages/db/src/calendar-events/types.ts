@@ -61,3 +61,32 @@ export interface CalendarEventRefused {
   refused: CalendarEventRefusal;
 }
 export type CalendarEventOutcome = { ok: true; event: CalendarEventRow } | CalendarEventRefused;
+
+/** One event of a file, or one time of an event that repeats. */
+export interface ImportedEvent extends EventWords {
+  timeZone: string;
+  /** The name of the event in its file, made short. */
+  uid: string;
+  /** Which time of a repeated event. Empty for one that does not repeat. */
+  part: string;
+  /** Of all that the file says about it. */
+  hash: string;
+}
+
+export interface ImportedFile {
+  events: readonly ImportedEvent[];
+  /** The events that the file tells all of. What is here of them and not in the file goes away. */
+  whole: readonly string[];
+}
+
+/** An event that a file adds, changes or takes away. Others are here already. */
+export interface ImportStep {
+  state: 'new' | 'changed' | 'gone';
+  event: EventWords & { timeZone: string };
+}
+export interface ImportPlan {
+  /** Of all that it would do. It is another one once the calendar was changed. */
+  key: string;
+  counts: Record<ImportStep['state'] | 'same', number>;
+  steps: ImportStep[];
+}

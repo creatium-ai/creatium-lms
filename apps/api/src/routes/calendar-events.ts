@@ -31,9 +31,9 @@ const EVENT = '/calendar-events/:id';
 /** Whoever manages courses plans for the people of a course. */
 const access = 'courses.manage';
 /** Whoever may write to everybody may plan for everybody, and for groups and teams. */
-const FOR_ALL = 'platform.manage';
+export const FOR_ALL = 'platform.manage';
 
-const rights: EventRights = {
+export const EVENT_RIGHTS: EventRights = {
   plan: peoplePolicy(access),
   planForAll: peoplePolicy(FOR_ALL).mayAct,
 };
@@ -52,6 +52,8 @@ const REFUSALS: Record<CalendarEventRefusal, () => ApiError> = {
   busy: conflict('Someone else is changing the calendar right now. Try again.'),
 };
 
+export const eventRefusal = (refused: CalendarEventRefusal): ApiError => REFUSALS[refused]();
+
 const scopeOf = ({ organisationId, permissions }: Principal) => ({
   organisationId,
   all: permissions.includes(FOR_ALL),
@@ -68,7 +70,7 @@ const toEvent = (event: CalendarEventRow): CalendarEvent => withTimes(event);
 
 function eventOr(outcome: CalendarEventOutcome): CalendarEvent {
   if (!outcome.ok) {
-    throw REFUSALS[outcome.refused]();
+    throw eventRefusal(outcome.refused);
   }
   return toEvent(outcome.event);
 }
@@ -105,7 +107,7 @@ function registerEvents(api: Api, db: () => Database): void {
     handler: async ({ principal, requestId, body: { id, ...event } }) => {
       const asked = { id, limit, event: given(event) };
       const actor = actorOf(principal, requestId);
-      return eventOr(await createCalendarEvent(db(), actor, rights, asked));
+      return eventOr(await createCalendarEvent(db(), actor, EVENT_RIGHTS, asked));
     },
   });
 }
@@ -121,7 +123,7 @@ function registerEvent(api: Api, db: () => Database): void {
     handler: async ({ principal, requestId, params, body: { revision, ...event } }) => {
       const asked = { id: params.id, revision, limit, event: given(event) };
       const actor = actorOf(principal, requestId);
-      return eventOr(await changeCalendarEvent(db(), actor, rights, asked));
+      return eventOr(await changeCalendarEvent(db(), actor, EVENT_RIGHTS, asked));
     },
   });
 
@@ -136,9 +138,9 @@ function registerEvent(api: Api, db: () => Database): void {
     handler: async ({ principal, requestId, params, query: { revision } }) => {
       const asked = { id: params.id, revision };
       const actor = actorOf(principal, requestId);
-      const outcome = await deleteCalendarEvent(db(), actor, rights, asked);
+      const outcome = await deleteCalendarEvent(db(), actor, EVENT_RIGHTS, asked);
       if (!outcome.ok) {
-        throw REFUSALS[outcome.refused]();
+        throw eventRefusal(outcome.refused);
       }
       return null;
     },

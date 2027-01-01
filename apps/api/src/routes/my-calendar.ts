@@ -2,6 +2,7 @@ import { MyCalendar, type MyCalendarEntry } from '@open-lms/contracts';
 import { myComingEvents, myDueCourses, type Database } from '@open-lms/db';
 import { dueDayOf } from '../calendar/due-day.js';
 import { type Api } from '../http/route.js';
+import { registerCalendarImportRoutes } from './calendar-import.js';
 import { registerCalendarEventRoutes, withTimes } from './calendar-events.js';
 
 const startOf = (entry: MyCalendarEntry): string =>
@@ -38,5 +39,6 @@ function registerMyCalendarRoute(api: Api, db: () => Database): void {
 /** The events as they are planned, and the calendar of each person. */
 export function registerCompanyCalendarRoutes(api: Api, db: () => Database): void {
   registerCalendarEventRoutes(api, db);
+  registerCalendarImportRoutes(api, db);
   registerMyCalendarRoute(api, db);
 }
