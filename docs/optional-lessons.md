@@ -45,7 +45,7 @@ A lesson or a module can open for some people only (`opens_for`): who is in a gr
 - A lesson that is taken out keeps the rule of its module too, for when it is restored. When the two do not fit in one, it comes back hidden, with its own rule, until an author shows it.
 - A course file does not have it: groups and fields are of one company. The page says so when a course is made from a file or a backup.
 - The list to choose from has the first 2,000 groups by name, and says when there are more.
-- When somebody joins or leaves a group, or a field of theirs changes, their progress is counted again with the next thing they do in the course. Without that, the `course-places` job does it: every minute it goes through the next 2,000 learners who are still taking such a course. Who finished the course stays finished.
+- When somebody joins or leaves a group, or a field of theirs changes, their progress is counted again with the next thing they do in the course. Without that, the `course-places` job does it: every minute it goes through the next 2,000 learners who still have such a course and are taking it. Who finished the course stays finished.
 - The settings warn an author when no other required lesson is for everyone: some people then have nothing that they have to do, and cannot finish the course.
 
 ## Database

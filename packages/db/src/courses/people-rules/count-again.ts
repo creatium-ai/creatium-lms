@@ -21,7 +21,8 @@ export type CountedUpTo = Pick<Row, 'courseId' | 'enrolmentId'> | null;
 
 /**
  * The next learners who are still taking such a course. Nobody tells when a group or a field of a
- * person changes, as many things can do that, so they are looked through in turn.
+ * person changes, as many things can do that, so they are looked through in turn. Not who lost the
+ * course: leaving a group can take it away with its lessons, and that must not finish it.
  */
 export async function learnersToCount(
   db: Database,
@@ -42,7 +43,7 @@ export async function learnersToCount(
       where e.course_id in (
           select course_id from course_items where opens_for is not null
           union select course_id from course_modules where opens_for is not null)
-        and ${NOT_FINISHED} and ${openOrganisation(sql`e.organisation_id`)} and ${from}
+        and e.removed_at is null and ${NOT_FINISHED} and ${openOrganisation(sql`e.organisation_id`)} and ${from}
       order by e.course_id, e.id limit ${limit}`,
   );
   const courses = new Map<string, LearnersToCount>();

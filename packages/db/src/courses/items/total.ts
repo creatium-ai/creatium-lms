@@ -177,12 +177,13 @@ export async function addUpEnrolment(
 export const settleCourse = (tx: Transaction, courseId: string): Promise<number> =>
   settle(tx, courseId, NOT_FINISHED);
 
-/** The same for some of its learners. The caller holds what `settleCourse` asks for. */
+/** The same for some of its learners, if they still have the course. The caller holds what `settleCourse` asks for. */
 export const settleLearners = (
   tx: Transaction,
   courseId: string,
   enrolmentIds: readonly string[],
-): Promise<number> => settle(tx, courseId, sql`${NOT_FINISHED} and ${among(enrolmentIds)}`);
+): Promise<number> =>
+  settle(tx, courseId, sql`e.removed_at is null and ${NOT_FINISHED} and ${among(enrolmentIds)}`);
 
 async function settle(tx: Transaction, courseId: string, people: SQL): Promise<number> {
   // Held before they are read: an item finished at this moment has then landed, or waits for this.

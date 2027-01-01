@@ -12,7 +12,7 @@ import * as schema from '../../../schema.js';
 import { launchItem } from '../../items/launch.js';
 import { countLearnersAgain, learnersToCount } from '../count-again.js';
 
-const { attempts, courses, groupMembers, groups } = schema;
+const { attempts, courses, enrolments, groupMembers, groups } = schema;
 const opened = { completionRule: 'on_open' } as const;
 let t: OpenTestDb;
 let org: string;
@@ -96,6 +96,22 @@ it('goes through a few learners at a time, and then starts again', async () => {
   const second = await look(first.upTo, 1);
   expect(second.finished).toEqual([1]);
   expect(await look(second.upTo, 1)).toEqual({ finished: [], upTo: null });
+});
+
+it('does not finish who lost the course with the group', async () => {
+  const who = await oneLeft();
+  const setRemoved = (removedAt: Date | null) =>
+    t.db.update(enrolments).set({ removedAt }).where(eq(enrolments.id, who.id));
+  const seen = await learnersToCount(t.db, null);
+  await leave(who);
+  await setRemoved(new Date());
+  expect(await look()).toEqual({ finished: [], upTo: null });
+  // Also when they lost it just after they were looked up.
+  expect(await countLearnersAgain(t.db, seen.courses[0])).toBe(0);
+  expect(await finishedAt(t.db, who.id)).toBeNull();
+  // With the course back they are counted as anyone.
+  await setRemoved(null);
+  expect(await look()).toMatchObject({ finished: [1] });
 });
 
 it('leaves out courses that are not open to learners', async () => {
