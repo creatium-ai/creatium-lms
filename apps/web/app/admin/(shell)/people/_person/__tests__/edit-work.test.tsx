@@ -107,15 +107,20 @@ describe('the form of a person', () => {
     expect(action.mock.calls[0]?.[1]).toEqual({ kind: 'edit', changes });
   });
 
-  it('says at the manager why it was refused, and keeps the form', async () => {
+  it.each([
+    ['manager_self', /^Nobody can be their own direct manager/],
+    ['manager_loop', /^They already report to this person/],
+    ['manager_gone', /^This person was deactivated or removed/],
+  ])('says once, at the manager, why it was refused: %s', async (reason, said) => {
     action.mockResolvedValue({
-      ...{ kind: 'refused', reason: 'manager_loop', person: personOf(NONE) },
+      ...{ kind: 'refused', reason, person: personOf(NONE) },
       keys: ['directManagerId'],
     });
     await edit(NONE);
     await choose(/Otto Lang/);
     await click('Save');
-    expect(screen.getAllByText(/^They already report to this person/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(said)).toHaveLength(1);
+    expect(screen.getByRole('button', { description: said })).toBe(field());
     expect(field().textContent).toContain('Otto Lang');
   });
 

@@ -37,6 +37,9 @@ const ON_THE_FIELD: readonly Reason[] = [
   'own_moved',
   'own_taken',
   'own_choice_gone',
+  'manager_self',
+  'manager_loop',
+  'manager_gone',
 ];
 
 const alert = (text: ReactNode, action?: ReactNode): JSX.Element => (
