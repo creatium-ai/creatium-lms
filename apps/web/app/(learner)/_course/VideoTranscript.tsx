@@ -55,9 +55,15 @@ interface LinesProps {
   element: HTMLTrackElement;
 }
 
+function transcriptPage(requested: number, count: number) {
+  const pages = Math.ceil(count / PAGE_SIZE);
+  const page = Math.min(requested, pages);
+  return { page, pages, start: (page - 1) * PAGE_SIZE };
+}
+
 function Lines({ player, element }: LinesProps): JSX.Element {
   const cues = useCues(element);
-  const [page, setPage] = useState(1);
+  const [requestedPage, setPage] = useState(1);
   if (cues === null) {
     return <Quiet role="status">Loading transcript...</Quiet>;
   }
@@ -71,7 +77,7 @@ function Lines({ player, element }: LinesProps): JSX.Element {
   if (cues.length === 0) {
     return <Quiet role="status">No transcript lines available.</Quiet>;
   }
-  const start = (page - 1) * PAGE_SIZE;
+  const { page, pages, start } = transcriptPage(requestedPage, cues.length);
   const items = cues.slice(start, start + PAGE_SIZE).map((cue, index) => ({
     key: String(start + index),
     title: <bdi lang={element.srclang}>{cue.getCueAsHTML().textContent}</bdi>,
@@ -83,11 +89,11 @@ function Lines({ player, element }: LinesProps): JSX.Element {
   }));
   return (
     <>
-      {cues.length > PAGE_SIZE ? (
+      {pages > 1 ? (
         <CompactPager
           labels={{ nav: 'Transcript pages' }}
           page={page}
-          pages={Math.ceil(cues.length / PAGE_SIZE)}
+          pages={pages}
           onPageChange={setPage}
         />
       ) : null}

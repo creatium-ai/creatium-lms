@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
-import { listCaptions } from '../../videos/captions.js';
+import { listCaptionTimes } from '../../videos/captions.js';
 import { videoFiles } from '../../videos/files.js';
 import { type VideoRow } from '../../videos/uploads.js';
 import { type CourseToPreview, previewItem } from './course.js';
@@ -15,7 +15,7 @@ export interface VideoToPreview extends CourseToPreview {
 /** The uploaded file a lesson plays, and the languages it has captions in. */
 export interface PreviewVideo {
   file: VideoRow;
-  captions: string[];
+  captionSavedAt: Record<string, string>;
 }
 
 export async function previewVideo(
@@ -29,7 +29,10 @@ export async function previewVideo(
   if (!file || file.state !== 'ready') {
     return undefined;
   }
-  return { file, captions: (await listCaptions(tx, { organisationId, videoId: file.id })) ?? [] };
+  return {
+    file,
+    captionSavedAt: (await listCaptionTimes(tx, { organisationId, videoId: file.id })) ?? {},
+  };
 }
 
 /** The captions of that file in one language. */

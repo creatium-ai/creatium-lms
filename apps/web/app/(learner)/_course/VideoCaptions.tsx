@@ -2,6 +2,13 @@ import { CAPTION_LANGUAGES, type Playback } from '@open-lms/contracts';
 import { useLayoutEffect, useRef, useState, type JSX } from 'react';
 import { useCalls } from './calls';
 
+function versioned(address: string, savedAt?: string): string {
+  if (!savedAt) {
+    return address;
+  }
+  return `${address}${address.includes('?') ? '&' : '?'}v=${encodeURIComponent(savedAt)}`;
+}
+
 /**
  * The captions of an uploaded video, for the button of the browser's own player. None is marked as
  * the one to show, so they stay off unless this person's browser asks for captions.
@@ -18,7 +25,7 @@ export function VideoCaptions({ playback }: { playback: Playback | null }): JSX.
       kind="captions"
       srcLang={language}
       label={CAPTION_LANGUAGES[language].ownName}
-      src={captionsAddress(playback, language)}
+      src={versioned(captionsAddress(playback, language), playback.captionSavedAt?.[language])}
     />
   ));
 }
