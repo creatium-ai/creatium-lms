@@ -66,3 +66,18 @@ it('accepts a link change and its replay after the first response is lost', asyn
   expect((await save()).status).toBe(200);
   expect(await read()).toMatchObject({ ltiToolId: original, contentUrl: content.url });
 });
+
+it('keeps newly published content until the author reviews the live course', async () => {
+  const { path, was, read } = await start();
+  expect((await other.call('post', path + '/publish')).status).toBe(200);
+  const before = await read();
+  const content = opens(original, 'reviewed');
+  const save = (wasPublished: boolean) =>
+    author.call('patch', path, { content, was, wasPublished });
+  const refused = await save(false);
+  expect(refused.status).toBe(409);
+  expect(refused.body).toMatchObject({ error: { details: [{ path: 'wasPublished' }] } });
+  expect(await read()).toEqual(before);
+  expect((await save(true)).status).toBe(200);
+  expect(await read()).toMatchObject({ published: true, contentUrl: content.url });
+});

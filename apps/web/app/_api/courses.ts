@@ -103,7 +103,7 @@ export const createToolCourse = (body: CreateCourseBody, session?: ApiSession): 
 /** Lets a course open another outside tool, or another link in it. */
 export const changeCourseTool = (
   id: string,
-  body: Pick<UpdateCourseBody, 'was'> & { content: CourseContentInput },
+  body: Pick<UpdateCourseBody, 'was' | 'wasPublished'> & { content: CourseContentInput },
   session?: ApiSession,
 ): ToolSaved => {
   return telling(

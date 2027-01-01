@@ -6,7 +6,7 @@ import type { ApiFailure } from '../../../../_api/admin-call';
 import { changeCourseTool, fetchCourse } from '../../../../_api/courses';
 import { coursePath } from '../_course/model';
 import { isTooLongAddress } from '../_form/course-form';
-import { expiredChoice, failureOf, type Failure } from './outcome';
+import { expiredChoice, failureOf, isPublishedMeanwhile, type Failure } from './outcome';
 
 type CheckFailure = Failure | { kind: 'not_checked'; requestId: string | null };
 
@@ -18,6 +18,7 @@ export type ChangeToolResult =
   | CheckFailure;
 
 const Chosen = z.strictObject({
+  wasPublished: z.boolean().optional(),
   was: z.strictObject({ toolId: z.guid(), url: z.string().max(20_000) }).optional(),
   toolId: z.guid(),
   choiceId: z.guid().optional(),
@@ -29,6 +30,9 @@ const comparisonOf = (was: z.infer<typeof Chosen>['was']): CourseWas | undefined
   was && { content: { kind: 'lti', ...was } };
 
 const refusedBy = (answer: ApiFailure): ChangeToolResult => {
+  if (isPublishedMeanwhile(answer)) {
+    return { kind: 'published_meanwhile' };
+  }
   if (expiredChoice(answer)) {
     return { kind: 'choice_expired' };
   }
@@ -81,6 +85,7 @@ export async function changeTool(id: unknown, input: unknown): Promise<ChangeToo
   const answer = await changeCourseTool(courseId, {
     content: content.data,
     was: comparisonOf(chosen.data.was),
+    wasPublished: chosen.data.wasPublished,
   });
   if (!answer.ok && answer.kind === 'tools_off') {
     return { kind: answer.kind, title: null };

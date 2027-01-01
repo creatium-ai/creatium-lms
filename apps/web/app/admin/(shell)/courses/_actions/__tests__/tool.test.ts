@@ -21,6 +21,21 @@ beforeEach(() => {
 });
 
 describe('changing the tool of a course', () => {
+  it('keeps the draft guard even when preflight finds the course published', async () => {
+    vi.mocked(changeCourseTool).mockResolvedValueOnce({
+      ok: false,
+      kind: 'conflict',
+      paths: ['wasPublished'],
+    });
+    const input = { ...chosen(), wasPublished: false };
+    expect(await changeTool(COURSE_ID, input)).toEqual({ kind: 'published_meanwhile' });
+    expect(changeCourseTool).toHaveBeenCalledWith(
+      COURSE_ID,
+      expect.objectContaining({ wasPublished: false }),
+    );
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
   it('passes the original link, not the newer course from the preflight', async () => {
     const was = chosen('https://tool.example.org/original');
     const input = { ...chosen('https://tool.example.org/edited'), was };
