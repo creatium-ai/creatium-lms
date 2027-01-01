@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { AddonRead, AddonUpdate } from '@open-lms/contracts';
@@ -43,13 +43,15 @@ const show = (takesAddons?: true) =>
     />,
   );
 const box = (name: RegExp) => screen.queryByRole('checkbox', { name });
-const press = (name: string) => actor.click(screen.getByRole('button', { name }));
+// The page behind it has an "Add tool" of its own, which nobody can reach while this is open.
+const dialog = () => within(screen.getByRole('dialog'));
+const press = (name: string) => actor.click(dialog().getByRole('button', { name }));
 
 /** Chooses a file the API says this of. */
 async function choose(read: AddonRead): Promise<void> {
   vi.mocked(readAddonAction).mockResolvedValue(read);
   show(true);
-  await press('Add from a file');
+  await actor.click(screen.getByRole('button', { name: 'Add from a file' }));
   const file = new File(['{}'], 'quiz.json', { type: 'application/json' });
   file.text = () => Promise.resolve('{}');
   fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
@@ -57,6 +59,8 @@ async function choose(read: AddonRead): Promise<void> {
 }
 
 beforeEach(() => {
+  // jsdom has no layout, so nothing to scroll.
+  Element.prototype.scrollIntoView = vi.fn();
   vi.mocked(readAddonAction).mockReset();
   vi.mocked(installAddonAction).mockReset();
   vi.mocked(updateAddonAction).mockReset();
@@ -118,7 +122,7 @@ it.each<[AddonRead, RegExp]>([
 ])('says why the file cannot be used: $kind', async (read, words) => {
   await choose(read);
   expect(await screen.findByText(words)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Add tool' })).toBeNull();
+  expect(dialog().queryByRole('button', { name: 'Add tool' })).toBeNull();
 });
 
 it('stays on the question when it was not added, and says why', async () => {
