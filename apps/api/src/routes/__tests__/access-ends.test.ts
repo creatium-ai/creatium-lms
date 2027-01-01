@@ -1,6 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  CourseProgress,
   ErrorBody,
   ItemLaunchResponse,
   MyCourse,
@@ -11,7 +12,7 @@ import { schema } from '@open-lms/db';
 import { ageAttempt, seedInModules, VIDEO_ITEM } from '@open-lms/db/testing';
 import { openWorld, type World } from '../../__tests__/world.js';
 
-const { enrolments } = schema;
+const { auditEvents, enrolments } = schema;
 
 let w: World;
 
@@ -74,6 +75,52 @@ describe('a course whose access ends', () => {
     const answer = (await learner.call('get', base)).body as object;
     expect(answer).not.toHaveProperty('endsAt');
     expect(answer).not.toHaveProperty('ended');
+  });
+
+  it('keeps the other admin’s due date when retrying an access extension alone', async () => {
+    const { learner, courseId, base } = await learning();
+    const editor = await w.actor(['admin']);
+    const other = await w.actor(['admin']);
+    const path = `/courses/${courseId}/enrolments/${learner.id}`;
+    const dueAt = '2990-05-12T23:59:59.000Z';
+    const july = '2990-07-01T23:59:59.000Z';
+    const august = '2990-08-01T23:59:59.000Z';
+    const extend = (endsAtWas: string | null) =>
+      editor.call('patch', path, { endsAt: august, endsAtWas });
+    const edits = () =>
+      w.db
+        .select()
+        .from(auditEvents)
+        .where(and(eq(auditEvents.actorId, editor.id), eq(auditEvents.targetId, learner.id)));
+    const check = async (endsAt: string) => {
+      const rows = await w.db.select().from(enrolments).where(eq(enrolments.userId, learner.id));
+      expect(rows).toMatchObject([{ courseId, dueAt: new Date(dueAt), endsAt: new Date(endsAt) }]);
+      const report = await editor.call('get', `/progress/courses/${courseId}/learners`);
+      const people = CourseProgress.parse(report.body).items.filter(
+        (row) => row.userId === learner.id,
+      );
+      expect(people).toMatchObject([{ ownDueAt: dueAt, endsAt }]);
+      const course = MyCourse.parse((await learner.call('get', base)).body);
+      expect(course).toMatchObject({ dueAt, endsAt, available: true });
+    };
+
+    const changed = { due: { kind: 'fixed', at: dueAt }, endsAt: july, endsAtWas: null };
+    expect((await other.call('patch', path, changed)).status).toBe(200);
+    expect((await extend(null)).status).toBe(409);
+    await check(july);
+    expect(await edits()).toEqual([]);
+
+    expect((await extend(july)).status).toBe(200);
+    await check(august);
+    expect(await edits()).toHaveLength(1);
+    expect((await extend(july)).status).toBe(200);
+    await check(august);
+    expect(await edits()).toMatchObject([
+      {
+        action: 'enrolment.end_changed',
+        details: { courseId, from: '2990-07-01', to: '2990-08-01' },
+      },
+    ]);
   });
 
   it('resumes saved video progress after an admin renews access with the current dates', async () => {
