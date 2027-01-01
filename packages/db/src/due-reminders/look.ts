@@ -4,8 +4,8 @@ import { soonestDuesOf } from '../courses/due.js';
 import { rowsOf } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
 import { dayOf, keyOf, RECENT_REMINDERS, remindedToday, remindersOver } from './days.js';
-import { COURSE_DUE } from './settings.js';
-import { dropPastWeeks, FIRST_LOOK, managerReminders } from './weekly.js';
+import { COURSE_DUE, TEAM_FINISHED, TEAM_LATE } from './settings.js';
+import { addFinished, dropPastWeeks, firstLook, managerReminders } from './weekly.js';
 
 const LOOK_EVERY_MINUTES = 60;
 // So no statement takes longer in a larger company. Adding a reminder costs more than finding it.
@@ -105,19 +105,21 @@ export function queueReminders(
   minutes = LOOK_EVERY_MINUTES,
 ): Promise<number> {
   return db.transaction(async (tx) => {
-    const [mine] = await rowsOf<{ weekly: boolean }>(
+    const [mine] = await rowsOf<{ late: boolean; finished: boolean }>(
       tx,
-      sql`select ${FIRST_LOOK} as weekly from due_reminder_settings s
+      sql`select ${firstLook(TEAM_LATE)} as late, ${firstLook(TEAM_FINISHED)} as finished
+        from due_reminder_settings s
         where s.organisation_id = ${organisationId}
         and ${isTime(minutes)} for no key update of s skip locked`,
     );
     if (!mine) {
       return 0;
     }
-    if (mine.weekly) {
+    if (mine.late || mine.finished) {
       await dropPastWeeks(tx, organisationId);
     }
-    const count = await remindAll(tx, organisationId, mine.weekly);
+    const reminders = await remindAll(tx, organisationId, mine.late);
+    const count = reminders + (mine.finished ? await addFinished(tx, organisationId) : 0);
     await tx.execute(sql`update due_reminder_settings set looked_at = now()
       where organisation_id = ${organisationId}`);
     return count;

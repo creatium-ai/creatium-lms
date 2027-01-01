@@ -37,27 +37,46 @@ A course email and a reminder can come on the same day. They are two emails.
 
 ## Weekly emails to team managers
 
-Under **Settings → Email**, turn on **Due date reminders** and check **Also email team managers
-once a week**. The box starts unchecked, even for companies that already send learner reminders.
-Turning off either setting stops weekly emails. You can do this even if email stops working.
+Under **Settings → Email**, turn on **Due date reminders**. Under **Weekly emails to team managers**
+there are two boxes: **Who is late** and **Who finished a course**. Both start unchecked, even for
+companies that already send learner reminders. Unchecking a box stops that email, and turning off the
+reminders stops both. You can do this even if email stops working.
 
-The week starts on Monday at midnight UTC. Both settings must be on then. At its first check that
-week, the LMS queues one email for each active team manager who has someone late. If the LMS was
-down on Monday, it can still send that week's email. It skips emails left over from earlier weeks.
+The week starts on Monday at midnight UTC. The box and the reminders must be on then. At its first
+check that week, the LMS queues one email of each kind for each active team manager who has someone
+to read about. If the LMS was down on Monday, it can still send that week's email. It skips emails
+left over from earlier weeks.
+
+For both emails:
 
 - The email covers all the manager's teams and the teams below them. It leaves out the manager.
   A company-wide role alone gets no weekly email.
 - A role from a [sign-in group](group-role-mappings.md) counts for 7 days after the person last signed
   in on the web. A role given directly always counts.
+- Before each send, the LMS checks the manager's role and team members again. If no one is left to
+  name, it sends nothing.
+
+### Who is late
+
 - The earliest due date counts, even if it comes from a [learning path](learning-paths.md) and the
   course has no date of its own. A person can still be late after learner reminders end.
   **Analytics** goes by the course's own dates, so it can show fewer people as late.
-- Before each send, the LMS checks the manager's role and team members again. It skips closed
-  companies, deactivated accounts, unpublished or deleted courses, completed courses, and courses
-  people can no longer take. If no one is late, it sends nothing.
+- It leaves out deactivated accounts, unpublished or deleted courses, completed courses, and courses
+  people can no longer take.
 - The email has a table with the person, the course and how late it is. It lists up to 20 people,
   starting with those who are the most days late, and up to 5 late courses for each. It says how many
   more there are and links to **Analytics**.
+
+### Who finished a course
+
+- It is about the week before, Monday to Sunday in UTC, also when it goes out later than Monday. So
+  nobody is left out between two emails, and nobody is named twice.
+- The email has a table with the person, the course and the day. It lists up to 20 people by name, and
+  up to 5 courses for each. It says how many more there are and links to **Analytics**.
+- A course marked as completed by hand counts on the day that was chosen. A mark made after the email
+  went out, for a day before it, is in no email. A mark taken back before sending is not in it.
+- Finishing a course again to renew a certificate counts on the day of the renewal.
+- It leaves out deactivated accounts, deleted courses, and courses taken away from the person.
 
 A manager can also get a separate learner reminder on the same day.
 
@@ -83,13 +102,14 @@ may arrive. The LMS does not retry it while reminders are off.
 
 ## In the API
 
-`GET` and `PUT /admin/reminders` return `enabled`, `managers`, `daysBefore` and `daysAfter`.
-`PUT` requires all four. Turning reminders off keeps the choice of `managers` and the days. Each day is
+`GET` and `PUT /admin/reminders` return `enabled`, `managers` (who is late), `completions` (who
+finished), `daysBefore` and `daysAfter`. `PUT` requires all five. Turning reminders off keeps the two
+choices about managers and the days. Each day is
 a whole number from 1 to 60. There are at most 3 before and 3 after, each once, and at least one in
-all. The delivery counts include both kinds of reminder. Each person counts once per outcome
+all. The delivery counts include all three kinds of email. Each person counts once per outcome
 in the last 7 days.
 
-`PUT` replaces all four. With `was`, the same four as the caller last saw them, it does so only
+`PUT` replaces all five. With `was`, the same five as the caller last saw them, it does so only
 while they still stand. Otherwise the answer is 409 with the path `was`, and nothing is saved. The
 page always sends it, so one that was opened earlier can't turn on again what a colleague turned off.
 
@@ -119,8 +139,8 @@ so each reminder is added once.
 `looked_at` in `due_reminder_settings` says until when it was looked. The next look begins with that
 day. `readDueLetter` reads what the email says when it is sent.
 
-The weekly check uses the same batches. The `team_late` key holds the manager's ID and the
-Monday in UTC. The queue stores no course or learner details for it. `readManagerLetter` reads
-them within the manager's current teams. If the check stops before it commits, the next check
+The weekly check uses the same batches. The keys `team_late` and `team_finished` hold the manager's ID and the
+Monday in UTC. The queue stores no course or learner details for them. `readManagerLetter` and
+`readFinishedLetter` read them within the manager's current teams. If the check stops before it commits, the next check
 starts over. If sending stops after a worker takes an email, the queue marks it as uncertain
 and does not send it again.

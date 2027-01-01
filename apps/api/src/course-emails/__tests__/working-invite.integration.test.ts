@@ -26,7 +26,12 @@ beforeAll(async () => {
   admin = await world.actor(['it_admin']);
   const on = [
     await admin.call('put', '/admin/course-emails', { enabled: true }),
-    await admin.call('put', '/admin/reminders', { enabled: true, managers: false, ...DAYS }),
+    await admin.call('put', '/admin/reminders', {
+      enabled: true,
+      managers: false,
+      completions: false,
+      ...DAYS,
+    }),
   ];
   expect(on.map(({ status }) => status)).toEqual([200, 200]);
 });

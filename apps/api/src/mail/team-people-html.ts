@@ -1,15 +1,16 @@
 import { escapeHtml } from './escape.js';
 import { MAIL_FONT, MAIL_THEME } from './theme.js';
 
-/** A late course, or the line that says how many more there are: that one has no `late`. */
-interface LateCourse {
+/** A course, or the line that says how many more there are: that one has no `value`. */
+interface TeamCourse {
   title: string;
-  late?: string;
+  /** How late it is, or the day it was finished. */
+  value?: string;
 }
 
-export interface LatePerson {
+export interface TeamPerson {
   name: string;
-  courses: LateCourse[];
+  courses: TeamCourse[];
 }
 
 const T = MAIL_THEME;
@@ -17,7 +18,8 @@ const T = MAIL_THEME;
 const TYPE = `font-family:${MAIL_FONT};font-size:14px;line-height:22px;`;
 const MUTED = `${TYPE}color:${T.muted};`;
 const HEADER = 'font-weight:600;';
-// A name can be one long word. "Late" goes without this, or a phone could break inside "34 days".
+// A name can be one long word. The last column goes without this, or a phone could break
+// inside "34 days".
 const WRAP = 'overflow-wrap:anywhere;word-break:break-word;';
 
 const heading = (label: string, right: number, width = ''): string =>
@@ -25,14 +27,14 @@ const heading = (label: string, right: number, width = ''): string =>
 
 // Set widths, or a long title would squeeze the name to a letter a line on a phone. 76px holds
 // "1234 days" on one line, and "Less than 1 day" on two.
-const HEADINGS = `<thead><tr>
+const headings = (last: string): string => `<thead><tr>
 ${heading('Person', 12, ' width="30%"')}
 ${heading('Course', 12)}
-${heading('Late', 0, ' width="76"')}
+${heading(last, 0, ' width="76"')}
 </tr></thead>`;
 
 /** The number stays with its unit, also in programs that ignore `white-space`. */
-const unbroken = (late: string): string => escapeHtml(late).replace(/ (?=\S+$)/, '&nbsp;');
+const unbroken = (value: string): string => escapeHtml(value).replace(/ (?=\S+$)/, '&nbsp;');
 
 /** Each person has one line above and a little room around it; their courses stay together. */
 function edges(at: number, count: number) {
@@ -46,17 +48,17 @@ function edges(at: number, count: number) {
   };
 }
 
-function courseCells({ title, late }: LateCourse, { line, style }: ReturnType<typeof edges>) {
+function courseCells({ title, value }: TeamCourse, { line, style }: ReturnType<typeof edges>) {
   const cell = (html: string, css: string, span = '') =>
     `<td${span} class="muted${line}" align="left" valign="top" style="${MUTED}${css}">${html}</td>`;
   // Over both columns: an empty cell is read out as "blank", and Outlook can drop its line.
-  return late === undefined
+  return value === undefined
     ? cell(escapeHtml(title), WRAP + style(0), ' colspan="2"')
-    : cell(escapeHtml(title), WRAP + style(12)) + cell(unbroken(late), style(0));
+    : cell(escapeHtml(title), WRAP + style(12)) + cell(unbroken(value), style(0));
 }
 
 /** The name is the header of all rows of this person: seen once, and read out with each course. */
-function personRows({ name, courses }: LatePerson): string {
+function personRows({ name, courses }: TeamPerson): string {
   const count = courses.length;
   const span = count > 1 ? ` rowspan="${count}"` : '';
   // It reaches from the first row to the last, so it has the edges of both.
@@ -69,10 +71,10 @@ function personRows({ name, courses }: LatePerson): string {
     .join('\n');
 }
 
-/** Who is late with what. A real table with header cells, so without the role of a layout table. */
-export const latePeopleTable = (people: readonly LatePerson[]): string =>
+/** Who is late with what, or who finished what. `last` is the heading of the last column. A real table with header cells, so without the role of a layout table. */
+export const teamPeopleTable = (people: readonly TeamPerson[], last: string): string =>
   `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;table-layout:fixed">
-${HEADINGS}
+${headings(last)}
 <tbody>
 ${people.map(personRows).join('\n')}
 </tbody>

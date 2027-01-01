@@ -1006,7 +1006,10 @@ const requests: Record<string, With | With[]> = {
   'GET /admin/reminders': at(() => '/admin/reminders'),
   'PUT /admin/reminders': at(
     () => '/admin/reminders',
-    () => ({ enabled: false, managers: false, daysBefore: [7], daysAfter: [] }),
+    () => ({
+      ...{ enabled: false, managers: false, completions: false },
+      ...{ daysBefore: [7], daysAfter: [] },
+    }),
   ),
   'POST /admin/scim/tokens': at(
     () => '/admin/scim/tokens',

@@ -99,7 +99,13 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'course_emails.changed': ['organisation', { courseEmails: 'on' }],
   'reminders.changed': [
     'organisation',
-    { reminders: 'on', daysBefore: ['7', '1'], daysAfter: [], managerEmails: 'off' },
+    {
+      reminders: 'on',
+      daysBefore: ['7', '1'],
+      daysAfter: [],
+      managerEmails: 'off',
+      completionEmails: 'on',
+    },
   ],
   'ai_coach.changed': [
     'organisation',
@@ -486,9 +492,11 @@ describe('the details of a record', () => {
     ]);
   });
 
-  it.each(['on', 'off'])('says when weekly emails to team managers are %s', (managerEmails) => {
-    expect(linesOf({ managerEmails }, {}, 'organisation')).toEqual([
-      `Weekly emails to team managers: ${managerEmails}`,
+  it.each(['on', 'off'])('says when weekly emails to team managers are %s', (stands) => {
+    const details = { managerEmails: stands, completionEmails: stands };
+    expect(linesOf(details, {}, 'organisation')).toEqual([
+      `Weekly emails to team managers about who is late: ${stands}`,
+      `Weekly emails to team managers about who finished: ${stands}`,
     ]);
   });
 
