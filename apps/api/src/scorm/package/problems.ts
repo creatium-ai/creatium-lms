@@ -18,7 +18,10 @@ export type PackageProblemCode =
   | 'multi_au_unsupported'
   | 'too_many_lessons'
   | 'no_sco'
-  | 'launch_file_missing';
+  | 'launch_file_missing'
+  | 'h5p_file_type'
+  | 'h5p_library_missing'
+  | 'h5p_not_set_up';
 
 export interface PackageProblem {
   code: PackageProblemCode;

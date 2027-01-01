@@ -14,6 +14,8 @@ export interface ScormContent {
   settings: ContentSettings;
   /** Seals who looks at a package in the preview of a course. Without it packages have none. */
   box?: SecretBox;
+  /** Whether the player for H5P content is installed. Without it no H5P file is taken. */
+  playsH5p?: boolean;
 }
 
 interface ScormOpening {

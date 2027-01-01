@@ -1,13 +1,16 @@
 import { ownName, placeName } from '../../../../_api/module-name';
-import { CONTENT_PACKAGE } from '../_copy/kinds';
+import { CONTENT_PACKAGE, H5P_LABEL } from '../_copy/kinds';
 import { readableSize } from '../_upload/amounts';
 import type { AddedLessons } from './lessons';
 import type { AddedPackage } from './send';
 
+/** The player of H5P loads nothing from other sites. */
+const NOT_FROM_OUTSIDE = 'Videos from YouTube or other sites do not play inside H5P.';
+
 export const PACKAGE_COPY = {
   upload: 'Upload a package',
   replace: 'Replace the package',
-  lead: 'Choose the zip your course tool made. It is kept on this LMS.',
+  lead: 'Choose the zip or .h5p file your course tool made. It is kept on this LMS.',
   replaceLead:
     'People in the middle of the course finish on the package they started with. Everyone else gets the new one.',
   itemLead: (item: string): string =>
@@ -22,12 +25,16 @@ export const PACKAGE_COPY = {
   unreadBody:
     'We cannot see which package it has now, so you cannot upload one yet. Try again in a moment.',
   file: 'Package file',
-  hint: 'A zip for SCORM 1.2, SCORM 2004, cmi5 or IMS content, up to 512 MB, with one lesson in it.',
-  moduleHint: 'A zip for SCORM 1.2, SCORM 2004, cmi5 or IMS content, up to 512 MB.',
-  drop: 'Drag a zip here',
+  hint:
+    'A zip for SCORM 1.2, SCORM 2004, cmi5 or IMS content, or an .h5p file, up to 512 MB, with one lesson in it. ' +
+    NOT_FROM_OUTSIDE,
+  moduleHint:
+    'A zip for SCORM 1.2, SCORM 2004, cmi5 or IMS content, or an .h5p file, up to 512 MB. ' +
+    NOT_FROM_OUTSIDE,
+  drop: 'Drag the file here',
   choose: 'Choose a file',
   notZip: (fileName: string): string =>
-    `${fileName} is not a zip. Choose the zip your course tool made.`,
+    `${fileName} is not a zip or an .h5p file. Choose the file your course tool made.`,
   looking: 'Looking inside the file',
   saving: 'Saving your changes first',
   stayHere: 'Keep this page open until it is done. If you leave, you start again.',
@@ -90,11 +97,19 @@ export const PACKAGE_COPY = {
 /** The page before the upload, which names what the package becomes. */
 const count = (files: number): string => (files === 1 ? '1 file' : `${files} files`);
 
+const STANDARD = {
+  '1.2': 'SCORM 1.2',
+  '2004': 'SCORM 2004',
+  ims: CONTENT_PACKAGE,
+  h5p: H5P_LABEL,
+  h5p_silent: H5P_LABEL,
+} as const;
+
 function standardOf(added: AddedPackage): string {
   if (!('scormVersion' in added)) {
     return 'cmi5';
   }
-  return added.scormVersion === 'ims' ? CONTENT_PACKAGE : `SCORM ${added.scormVersion}`;
+  return STANDARD[added.scormVersion];
 }
 
 /** "SCORM 2004, 12 files, 3 MB unpacked". */

@@ -22,6 +22,8 @@ export interface TakenHere {
   maxVideoBytes: number;
   /** Of a PDF, Word file or slide deck. */
   maxLessonFileBytes: number;
+  /** Whether H5P content can be played. */
+  playsH5p?: boolean;
 }
 
 const tooLarge = (size: number, { maxVideoBytes }: TakenHere, name: string) => {

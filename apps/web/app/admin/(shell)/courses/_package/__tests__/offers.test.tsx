@@ -59,7 +59,7 @@ describe.each(OFFERED)('with packages %s', (status, isOffered) => {
     showing(status, editor(FIRST_DRAFT));
     await press(C.addItemTo('Module 1'));
     expect(screen.getByRole('button', { name: /^Video/ })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^SCORM or cmi5/ }) !== null).toBe(isOffered);
+    expect(screen.queryByRole('button', { name: /^SCORM, cmi5 or H5P/ }) !== null).toBe(isOffered);
   });
 
   it('an empty module names what can go in it', () => {

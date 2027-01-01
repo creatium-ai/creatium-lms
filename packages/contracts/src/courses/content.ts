@@ -231,8 +231,10 @@ export const CourseContent = z.discriminatedUnion('kind', [
     kind: z.literal('scorm'),
     /** An item can have a page around its package. */
     pageId: z.guid().optional(),
-    /** A content package: it is done when opened, and never has a score. Left out for SCORM. */
+    /** Nothing in it says when it is completed, so it is done when opened. Left out for SCORM. */
     untracked: z.literal(true).optional(),
+    /** Interactive content made with H5P. */
+    format: z.literal('h5p').optional(),
   }),
   z.object({ kind: z.literal('cmi5') }),
   /** Only an item can be one. What is written in it comes with a launch. */

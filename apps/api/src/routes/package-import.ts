@@ -82,11 +82,15 @@ interface Target extends AskedPlace {
   log: Log;
 }
 
+/** The rule that is broken, and the library when one is missing: whoever sent the file can find it. */
+const placeOf = ({ code, path }: PackageRefused['problems'][number]): string =>
+  code === 'h5p_library_missing' && path ? `${code}/${path}` : code;
+
 export const refusal = ({ code, problems }: PackageRefused): ApiError =>
   new ApiError(
     code === 'too_large' ? 'payload_too_large' : 'package_refused',
     problems[0].message,
-    problems.map((problem) => ({ path: problem.code, message: problem.message })),
+    problems.map((problem) => ({ path: placeOf(problem), message: problem.message })),
   );
 
 const leftover =

@@ -4,6 +4,7 @@ import { cmi5Packages } from '../../schema.js';
 import type * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { isPackageKind, type PackageKind, packageNow, PACKAGES } from '../copy/contents.js';
+import { isH5p } from '../scorm/rule.js';
 
 type ScormPackages = typeof schema.scormPackages;
 
@@ -11,6 +12,8 @@ export type ShownPackage = Pick<ScormPackages['$inferSelect'], 'id' | 'title' | 
   prerequisiteNote?: string;
   /** Cmi5 content that is over once it is finished, also without a pass: see `isOver`. */
   finishIsEnough?: true;
+  /** Left out for everything but H5P. */
+  format?: 'h5p';
 };
 /** The newest package of each kind a lesson had. It plays the one of its own kind. */
 export type ShownPackages = Partial<Record<PackageKind, ShownPackage>>;
@@ -60,6 +63,12 @@ const finishIsEnough = sql<
 
 const KINDS = Object.keys(PACKAGES) as PackageKind[];
 
+/** Said only of H5P: everything else is what its kind is called. */
+const formatOf = (kind: PackageKind) =>
+  kind === 'scorm'
+    ? sql<'h5p' | null>`case when ${isH5p(sql`${PACKAGES.scorm.scormVersion}`)} then 'h5p' end`
+    : sql<null>`null`;
+
 /** What the lessons of a course play, by their ids. A course that is one part has its own id. */
 export async function packagesPlayed(
   db: Database,
@@ -73,20 +82,25 @@ export async function packagesPlayed(
     const note =
       kind === 'scorm' ? sql<string | null>`${packages.lessonOrder}->>'note'` : sql<null>`null`;
     const enough = kind === 'cmi5' ? finishIsEnough : sql<null>`null`;
+    const format = formatOf(kind);
     const newest = await db
-      .selectDistinctOn([itemId], { itemId, note, enough, played: { id, title, createdAt } })
+      .selectDistinctOn([itemId], {
+        ...{ itemId, note, enough, format },
+        played: { id, title, createdAt },
+      })
       .from(packages)
       .where(and(eq(packages.organisationId, organisationId), eq(packages.courseId, courseId)))
       .orderBy(itemId, desc(packages.version));
     for (const row of newest) {
       const at = row.itemId ?? courseId;
-      const prerequisiteNote = row.note;
+      const { note: prerequisiteNote, format: madeWith } = row;
       played.set(at, {
         ...played.get(at),
         [kind]: {
           ...row.played,
           ...(prerequisiteNote && { prerequisiteNote }),
           ...(row.enough && { finishIsEnough: true as const }),
+          ...(madeWith && { format: madeWith }),
         },
       });
     }

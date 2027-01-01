@@ -39,7 +39,7 @@ export const TILE: Readonly<Record<Tiled, { name: string; format: string }>> = {
   video: { name: 'Video', format: 'Link or upload' },
   file: { name: 'File', format: 'PDF, Word or slides' },
   link: { name: 'Web page', format: LINKED },
-  package: { name: 'SCORM or cmi5', format: 'Upload' },
+  package: { name: 'SCORM, cmi5 or H5P', format: 'Upload' },
   coach: { name: 'Coach', format: 'Link' },
   roleplay: { name: 'Roleplay', format: 'Link' },
   assessment: { name: 'Assessment', format: 'Link' },

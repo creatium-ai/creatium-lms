@@ -1,6 +1,6 @@
 import type { Database } from '@open-lms/db';
 import type { Api } from '../http/route.js';
-import type { ObjectStore } from '../storage/object-store.js';
+import type { ScormContent } from '../scorm/launch.js';
 import { registerLibraryPackageAttach } from './library-package-attach.js';
 import { registerLibraryPackageUploadRoute } from './library-package-upload.js';
 
@@ -13,8 +13,8 @@ export const libraryPackagesOn = (env: Env): boolean => env.LIBRARY_PACKAGES ===
 export function registerLibraryPackages(
   api: Api,
   db: () => Database,
-  store: ObjectStore | undefined,
+  scorm: ScormContent | undefined,
 ): void {
-  registerLibraryPackageUploadRoute(api, db, store);
-  registerLibraryPackageAttach(api, db, store);
+  registerLibraryPackageUploadRoute(api, db, scorm?.store, scorm?.playsH5p);
+  registerLibraryPackageAttach(api, db, scorm?.store);
 }

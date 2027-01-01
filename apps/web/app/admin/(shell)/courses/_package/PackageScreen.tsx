@@ -138,7 +138,7 @@ function useWasRead(isUnread: boolean): boolean {
   return wasRead;
 }
 
-/** Uploads a SCORM or cmi5 package into a course, or a new one in place of the one it has. */
+/** Uploads a SCORM, cmi5 or H5P package into a course, or a new one in place of the one it has. */
 export function PackageScreen({ course, isUnread = false }: PackageScreenProps): JSX.Element {
   const takesPackages = useTakesPackages();
   if (useWasRead(isUnread) && takesPackages) {

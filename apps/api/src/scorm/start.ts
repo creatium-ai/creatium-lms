@@ -7,6 +7,7 @@ import { createContentApp } from './content/app.js';
 import { splitByHost } from './content/by-host.js';
 import { loadPlayerScript } from './content/player-script.js';
 import { contentSettings, separatesPackages } from './content/settings.js';
+import { loadH5pPlayer } from './h5p/player.js';
 import { type ScormContent } from './launch.js';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -41,11 +42,12 @@ export async function startScorm(
     }
     const store = s3Store(storage);
     const player = await loadPlayerScript();
-    const content = createContentApp({ db, store, settings, player, log, box });
+    const h5p = await loadH5pPlayer();
+    const content = createContentApp({ db, store, settings, player, h5p, log, box });
     const apart = separatesPackages(settings);
     log({ level: 'info', msg: 'scorm courses on', contentOrigin: settings.origin, apart });
     return {
-      scorm: { store, settings, box },
+      scorm: { store, settings, box, playsH5p: h5p !== undefined },
       withContent: (api) => splitByHost(settings, content, api),
     };
   } catch (err) {

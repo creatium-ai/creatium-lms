@@ -10,6 +10,8 @@ export type LibraryKindName = LibraryItemRow['kind'];
 export interface LibraryItemRecord extends LibraryItemRow, Selection {
   /** How many courses have it now. One that has it twice counts once. */
   usedInCourses: number;
+  /** It is a package made with H5P. */
+  isH5p?: boolean;
   /** The PDF, Word file or slide deck it is, read together with it. */
   file: LessonFileRow | null;
 }

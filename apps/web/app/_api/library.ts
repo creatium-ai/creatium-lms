@@ -19,7 +19,11 @@ const Other = z
   .object({ kind: z.string().refine((kind) => !isKnown(kind)) })
   .transform((): { kind: 'other' } => ({ kind: 'other' }));
 
-const Scorm = z.object({ kind: z.literal('scorm'), untracked: z.literal(true).optional() });
+const Scorm = z.object({
+  kind: z.literal('scorm'),
+  untracked: z.literal(true).optional(),
+  format: z.literal('h5p').optional(),
+});
 const Cmi5 = z.object({ kind: z.literal('cmi5') });
 export const LibraryItem = ApiLibraryItem.extend({
   content: z.union([LibraryContent, Scorm, Cmi5, Other]),

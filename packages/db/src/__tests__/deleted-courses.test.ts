@@ -76,6 +76,10 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   ],
   'the package belongs to a library item, independently of any course': [
     'library/attach-package.ts entriesOf',
+    'library/read.ts madeWithH5p',
+  ],
+  'its callers found the courses with the condition, or just brought them back': [
+    'courses/scorm/h5p-courses.ts coursesOfH5p',
   ],
   'part of a launch, which holds the course and needs an enrolment': [
     'courses/attempt-content.ts AN_ITEM',

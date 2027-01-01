@@ -26,6 +26,7 @@ import { noSuchCourse, notOpenable, toContent } from './course-shapes.js';
 import { shownMarks } from './lesson-opening.js';
 import { fileGone, pageChangedSince } from './file-values.js';
 import { REFUSALS } from './module-refusals.js';
+import { madeWith } from './link-shown.js';
 import { packageTeller } from './package-seen.js';
 import { peopleTeller, seesPeople } from './people-rules.js';
 import { toSentModule } from './sent-modules.js';
@@ -66,11 +67,11 @@ export async function toCourseModules(
         ...shownMarks({ hidden, opensAt, opensAfterDays, opensWhen }),
         ...whom(opensFor),
         ...(textBelow && { textBelow }),
-        items: module.items.map((item) => ({
-          ...toItem(item, files),
-          ...whom(item.opensFor),
-          package: packageOf(item),
-        })),
+        items: module.items.map((row) => {
+          const [item, played] = [toItem(row, files), packageOf(row)];
+          const content = madeWith(item.content, played?.format);
+          return { ...item, content, ...whom(row.opensFor), package: played };
+        }),
       }),
     ),
   };

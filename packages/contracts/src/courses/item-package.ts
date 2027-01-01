@@ -8,6 +8,8 @@ export const ItemPackage = z.object({
   prerequisiteNote: z.string().optional(),
   /** It is over once it is finished, whatever its score. Left out when it has to be passed. */
   finishIsEnough: z.literal(true).optional(),
+  /** Interactive content made with H5P. Left out for every other package. */
+  format: z.literal('h5p').optional(),
   createdAt: z.iso.datetime(),
 });
 export type ItemPackage = z.infer<typeof ItemPackage>;

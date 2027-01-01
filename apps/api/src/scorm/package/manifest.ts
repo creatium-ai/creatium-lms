@@ -2,6 +2,7 @@ import { type PackagePage } from '@open-lms/contracts';
 import { fileOfHref, type LessonGroup } from '@open-lms/db';
 import { scorm } from '@open-lms/standards';
 import { readContentPackage } from './content-package.js';
+import { H5P_JSON, readH5p } from './h5p.js';
 import { type PackageManifest } from './import.js';
 import { allScos, lessonGroups, type Sco, type Tree } from './lessons.js';
 import { addRules } from './prerequisites.js';
@@ -23,7 +24,9 @@ export type LaunchSettings =
     }
   | ({ scormVersion: '2004' } & scorm.Scorm2004ItemLaunch)
   // Not SCORM at all: an IMS content package, which has a menu and reports nothing.
-  | { scormVersion: 'ims'; menu: PackagePage[] };
+  | { scormVersion: 'ims'; menu: PackagePage[] }
+  // Made with H5P. The silent ones never say that they are completed.
+  | { scormVersion: 'h5p' | 'h5p_silent' };
 
 /** One SCO, and the settings its item gives. */
 export interface Lesson {
@@ -166,4 +169,5 @@ function readPackageManifest(xml: string, limits: PackageLimits): PackageLaunch 
 export const SCORM_MANIFEST: PackageManifest<PackageLaunch> = {
   name: MANIFEST,
   read: readPackageManifest,
+  other: { name: H5P_JSON, read: readH5p },
 };
