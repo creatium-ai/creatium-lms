@@ -114,10 +114,11 @@ function learners(api: Api, db: () => Database) {
         throw noSuchCourse();
       }
       const { isIn, way } = left;
-      return {
-        status: isIn ? 'already_enrolled' : 'taken_back',
-        ...(!isIn && way && way !== 'join' ? { join: way } : {}),
-      };
+      if (isIn) {
+        return { status: 'already_enrolled' as const };
+      }
+      const status = 'taken_back' as const;
+      return way && way !== 'join' ? { status, join: way } : { status };
     },
   });
 }

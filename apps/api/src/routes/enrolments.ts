@@ -91,7 +91,7 @@ function registerChange(api: Api, db: () => Database): void {
       if (result.status !== 'changed') {
         throw notChanged(result.status);
       }
-      if (change.endsAt) {
+      if (change.end?.at) {
         await placeMayBeFree(db(), log, result.enrolment);
       }
       return toEnrolment(result.enrolment);
