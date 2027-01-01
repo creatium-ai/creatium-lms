@@ -13,7 +13,9 @@ import {
   MAX_COURSE_ITEMS,
   MAX_COURSE_MODULES,
   MAX_MODULE_ITEMS,
+  MAX_SESSION_DATES,
   NewTitle,
+  SessionDateInFile,
   UploadLessonFileQuery,
 } from '@open-lms/contracts';
 import { z } from 'zod';
@@ -32,8 +34,10 @@ const VIDEO_LESSON_VERSION = 3;
 const FILE_LESSON_VERSION = 4;
 export const ORDER_VERSION = 5;
 const OPTIONAL_VERSION = 6;
-/** The newest that is read here. It knows what is hidden. */
-export const NEWEST_VERSION = 7;
+const HIDDEN_VERSION = 7;
+const SESSION_VERSION = 10;
+/** The newest that is read here. */
+export const NEWEST_VERSION = SESSION_VERSION;
 
 const inFolder = (pattern: RegExp) => z.string().regex(pattern, 'Not a file of a course file');
 
@@ -92,6 +96,12 @@ const Tool = z.strictObject({
   choice: z.string().max(MAX_COURSE_JSON).optional(),
 });
 
+/** A classroom session with the dates that were to come. Nobody who signed up is in the file. */
+const Session = z.strictObject({
+  kind: z.literal('session'),
+  dates: z.array(SessionDateInFile).max(MAX_SESSION_DATES),
+});
+
 const CourseContent = z.discriminatedUnion('kind', [
   Link,
   Video,
@@ -107,7 +117,7 @@ export type ContentInFile = z.infer<typeof CourseContent>;
 /** What a module can have. A coach or roleplay only opens as a whole course. */
 const ItemContent = z.discriminatedUnion(
   'kind',
-  [ItemLink, Video, UploadedVideo, UploadedFile, ItemScorm, Cmi5, Page, Tool],
+  [ItemLink, Video, UploadedVideo, UploadedFile, ItemScorm, Cmi5, Page, Tool, Session],
   { error: 'A module has no lessons of this kind' },
 );
 export type ItemContentInFile = z.infer<typeof ItemContent>;
@@ -178,6 +188,9 @@ function versionOf(content: ItemContentInFile): number {
   if (hasOrder(content)) {
     return ORDER_VERSION;
   }
+  if (content.kind === 'session') {
+    return SESSION_VERSION;
+  }
   if (content.kind === 'file') {
     return FILE_LESSON_VERSION;
   }
@@ -190,15 +203,13 @@ function versionOf(content: ItemContentInFile): number {
 /** Says no newer version than it needs, so that an older LMS takes every file it can read. */
 export function headerOf(modules: CourseFile['modules'], own: CourseFile['content'] = null) {
   const lessons = (modules ?? []).flatMap((module) => module.lessons);
-  if ([...(modules ?? []), ...lessons].some(({ hidden }) => hidden)) {
-    return { ...HEADER, version: NEWEST_VERSION };
-  }
-  if (lessons.some((lesson) => lesson.optional)) {
-    return { ...HEADER, version: OPTIONAL_VERSION };
-  }
   const versions = lessons.map(({ content }) => versionOf(content));
-  const ownVersion = hasOrder(own) ? ORDER_VERSION : HEADER.version;
-  return { ...HEADER, version: Math.max(ownVersion, ...versions) };
+  const marks = [
+    hasOrder(own) && ORDER_VERSION,
+    lessons.some(({ optional }) => optional) && OPTIONAL_VERSION,
+    [...(modules ?? []), ...lessons].some(({ hidden }) => hidden) && HIDDEN_VERSION,
+  ].map(Number);
+  return { ...HEADER, version: Math.max(HEADER.version, ...marks, ...versions) };
 }
 
 /** Whether it says it is a course file, of whichever version. */

@@ -1,6 +1,14 @@
 import { sql } from 'drizzle-orm';
 import { schema } from '@open-lms/db';
-import { LINK_CONTENT, seedCompanyPolicy, seedCourse } from '@open-lms/db/testing';
+import {
+  LINK_CONTENT,
+  seedCompanyPolicy,
+  seedCourse,
+  seedItem,
+  seedModule,
+  seedSessionDate,
+  SESSION_ITEM,
+} from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../world.js';
 import { ALIKE, at, each, idOf, idsOf, KEPT, nameOf, skillNameOf, uniqueNameOf } from './alike.js';
 import { enrol, giveCourse, givePaths, seedCourses, seedPaths } from './course-rows.js';
@@ -34,6 +42,8 @@ export interface ListedCompany {
   course: string;
   /** A draft with recently removed lessons, with ties in removal time. */
   removedItemsCourse: string;
+  /** A course and one date of its classroom session, with everybody on it. */
+  session: [string, string];
   /** Asked after that course. Everybody wrote something. */
   question: string;
   /** Published, and accepted by every second person. */
@@ -122,6 +132,40 @@ async function seedRemovedItems(db: Db, organisationId: string): Promise<string>
     })),
   );
   return courseId;
+}
+
+/** Everybody signed up for one date at a few moments only, and every second person waits. */
+async function seedSession(
+  db: Db,
+  organisationId: string,
+  people: string[],
+): Promise<[string, string]> {
+  const none = { kind: null, contentUrl: null, completionRule: null };
+  const courseId = await seedCourse(db, organisationId, { ...none, hasModules: true });
+  const module = await seedModule(db, { organisationId, courseId });
+  const itemId = await seedItem(db, module, 0, SESSION_ITEM);
+  const dateId = await seedSessionDate(db, { organisationId, itemId });
+  const enrolled = await db
+    .insert(s.enrolments)
+    .values(people.map((userId) => ({ organisationId, courseId, userId })))
+    .returning({ enrolmentId: s.enrolments.id });
+  const begun = enrolled.map(({ enrolmentId }) => ({
+    organisationId,
+    enrolmentId,
+    itemId,
+    number: 2,
+  }));
+  const attempts = await db.insert(s.attempts).values(begun).returning({ id: s.attempts.id });
+  await db.insert(s.sessionSignUps).values(
+    attempts.map(({ id: attemptId }, i) => ({
+      organisationId,
+      dateId,
+      attemptId,
+      state: i % 2 === 0 ? ('going' as const) : ('waiting' as const),
+      signedUpAt: at(i),
+    })),
+  );
+  return [courseId, dateId];
 }
 
 /** Every second one is answered with a name. The others say neither who wrote nor when. */
@@ -214,6 +258,7 @@ export async function openListedCompany(): Promise<ListedCompany> {
     job,
     rows,
     removedItemsCourse,
+    session: await seedSession(db, organisationId, people),
     ...about,
   };
   await seedSurvey(db, company, people);

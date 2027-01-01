@@ -67,6 +67,11 @@ export interface Things {
   /** An item of the divided course that plays a file in storage. */
   videoItem: string;
   attempt: string;
+  /** A classroom session in `dividedCourse`, a date of it, and the caller's place on that. */
+  sessionItem: string;
+  sessionDate: string;
+  sessionAttempt: string;
+  signUp: string;
   /** The caller's, playing a file that is in storage. */
   playedCourse: string;
   /** The file it plays, which has captions in English. */
@@ -111,6 +116,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     (row) => row.userId === lead && row.courseId === course.id,
   );
   const attempt = await first(schema.attempts, (row) => row.enrolmentId === enrolment.id);
+  const signUp = await first(schema.sessionSignUps);
   const video = await first(schema.videos, (row) => row.state === 'uploading');
   const lineItem = await first(schema.ltiLineItems);
   const pageItem = await first(schema.courseItems, ({ kind }) => kind === 'page');
@@ -156,6 +162,10 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     assignment: (await first(schema.learningPathAssignments)).id,
     libraryItem: (await first(schema.libraryItems)).id,
     attempt: attempt.id,
+    sessionItem: (await first(schema.courseItems, ({ kind }) => kind === 'session')).id,
+    sessionDate: signUp.dateId as string,
+    sessionAttempt: signUp.attemptId as string,
+    signUp: signUp.id,
     video: video.id,
     ltiTool: (await first(schema.ltiTools)).id,
     ltiChoice: (await first(schema.ltiChoices)).id,
@@ -193,7 +203,8 @@ async function join(db: Db, organisationId: string, things: Found): Promise<void
   await db.insert(schema.roleAssignments).values({ ...held, role: 'manager', orgUnitId: unit });
   await db
     .insert(schema.enrolments)
-    .values({ organisationId, userId: lead, courseId: dividedCourse });
+    .values({ organisationId, userId: lead, courseId: dividedCourse })
+    .onConflictDoNothing();
   await db
     .update(schema.courses)
     .set({ published: true })

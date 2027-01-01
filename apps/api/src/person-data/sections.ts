@@ -105,6 +105,16 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['recorded_at', 'Recorded'],
     ],
   },
+  session_sign_ups: {
+    title: 'Classroom sessions',
+    columns: [
+      ['lesson', 'Lesson'],
+      ['starts_at', 'Start'],
+      ['place', 'Place'],
+      ['state', 'Sign-up'],
+      ['mark', 'Attendance'],
+    ],
+  },
   outside_tool_scores: {
     title: 'Scores in outside tools',
     columns: [

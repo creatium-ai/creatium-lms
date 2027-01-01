@@ -2,6 +2,7 @@ import { type CaptionLanguage, type CoverPhoto } from '@open-lms/contracts';
 import { type CourseContents, type PlayedPackage } from '@open-lms/db';
 import { seal } from '../lti/sealing.js';
 import { toLinkShown } from '../routes/link-shown.js';
+import { toDateInFile } from '../routes/session-shapes.js';
 import { type ContentInFile, type CourseFile, headerOf, type ItemContentInFile } from './format.js';
 import {
   foldersOf,
@@ -27,6 +28,7 @@ interface Names {
   /** By the id of the file. */
   files: ReadonlyMap<string, NamedFile>;
   identifiers: Identifiers;
+  dates: CourseContents['sessionDates'];
 }
 
 function packageContent(
@@ -122,6 +124,10 @@ function contentOf(row: Row, itemId: string | null, names: Names): InFile | null
     const choice = sealedChoice(row, names.toolKey);
     return { kind: 'tool', ...(choice && { choice }) };
   }
+  if (row.kind === 'session') {
+    const dates = names.dates.filter((date) => date.itemId === itemId);
+    return { kind: 'session', dates: dates.map(toDateInFile) };
+  }
   const page = pageOf(row, names);
   if (row.kind === 'scorm' || row.kind === 'cmi5') {
     return packageContent(names, row.kind, itemId, page);
@@ -183,6 +189,7 @@ export function describe(
     videos: new Map(namedVideos(videos).map((video) => [video.id, video])),
     files: new Map(namedFiles(lessonFiles).map((file) => [file.id, file])),
     identifiers,
+    dates: contents.sessionDates,
   };
   const lessonsIn = (moduleId: string) =>
     items

@@ -514,6 +514,8 @@ describe('the routes', () => {
       'post /me/attempts/:attemptId/progress': 'signed-in',
       'post /me/attempts/:attemptId/complete': 'signed-in',
       'post /me/attempts/:attemptId/playback': 'signed-in',
+      'get /me/attempts/:attemptId/sessions': 'signed-in',
+      'put /me/attempts/:attemptId/sessions': 'signed-in',
       'get /me/courses/:courseId/video-preview': 'signed-in',
       'get /me/courses/:courseId/items/:itemId/video-preview': 'signed-in',
       'get /me/videos/:videoId/captions/:language': 'signed-in',
@@ -527,6 +529,18 @@ describe('the routes', () => {
       'post /me/desktop-link': 'signed-in',
       'post /me/calendar-link': 'signed-in',
       'delete /me/calendar-link': 'signed-in',
+      'get /courses/:courseId/sessions': {
+        anyOf: ['courses.manage', { permission: 'progress.read', over: 'unit' }],
+      },
+      'post /courses/:courseId/sessions/:itemId/dates': 'courses.manage',
+      'put /courses/:courseId/session-dates/:dateId': 'courses.manage',
+      'post /courses/:courseId/session-dates/:dateId/cancel': 'courses.manage',
+      'get /courses/:courseId/session-dates/:dateId/people': {
+        anyOf: ['courses.manage', { permission: 'progress.read', over: 'unit' }],
+      },
+      'post /courses/:courseId/session-dates/:dateId/attendance': {
+        anyOf: ['courses.manage', { permission: 'progress.read', over: 'unit', changes: true }],
+      },
       'get /progress/courses': { permission: 'progress.read', over: 'unit' },
       'get /progress/courses/:courseId/lessons': { permission: 'progress.read', over: 'unit' },
       'get /progress/courses/:courseId/learners': { permission: 'progress.read', over: 'unit' },

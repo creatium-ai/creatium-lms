@@ -128,7 +128,7 @@ export function toContent(
   file?: VideoRow,
   lessonFile?: LessonFileRow,
 ): CourseContent | null {
-  if (course.kind === 'scorm' || course.kind === 'cmi5') {
+  if (course.kind === 'scorm' || course.kind === 'cmi5' || course.kind === 'session') {
     return { kind: course.kind, ...(course.pageId && { pageId: course.pageId }) };
   }
   if (course.kind === 'page' || course.kind === 'file') {

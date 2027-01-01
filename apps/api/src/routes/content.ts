@@ -14,6 +14,7 @@ import { registerCourseModuleRoutes } from './course-modules.js';
 import { registerRemovedItems } from './removed-items.js';
 import { registerCoursePictureRoutes } from './course-pictures.js';
 import { registerCoursePreviewRoutes } from './course-preview.js';
+import { registerCourseSessions } from './course-sessions.js';
 import { registerCourseSurveyRoutes } from './course-survey.js';
 import { registerAssignFile } from './assign-file.js';
 import { registerCourseRoutes } from './courses.js';
@@ -121,6 +122,7 @@ export function registerContentRoutes(
   registerPackages(api, db, options);
   registerLearningRoutes(api, db, lti, scorm);
   registerProgressReportRoutes(api, db);
+  registerCourseSessions(api, db);
   registerLessonReport(api, db);
   registerProgressSummaryRoutes(api, db);
   registerEnrolmentRuleRoutes(api, db);

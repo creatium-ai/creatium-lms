@@ -12,6 +12,7 @@ import {
 import { toFileValues } from '../routes/file-values.js';
 import { toValues } from '../routes/library.js';
 import { toPageValues } from '../routes/page-values.js';
+import { SESSION_VALUES, toDateValues } from '../routes/session-shapes.js';
 
 import { type CheckedFile } from './check-file.js';
 import { type CheckedPackage } from './check-packages.js';
@@ -64,6 +65,8 @@ class Lessons {
         return this.videoValues(content);
       case 'file':
         return toFileValues({ fileId: placeOf(this.made.places.lessonFiles, content.file).id });
+      case 'session':
+        return SESSION_VALUES;
       default:
         return toValues(content) as ItemContentValues;
     }
@@ -132,7 +135,8 @@ const modulesOf = ({ modules }: CourseFile, lessons: Lessons): CourseFromFile['m
       const id = randomUUID();
       const about = { id, title, ...marks, description: description || null };
       const values = isTool(content) ? lessons.choice(content) : lessons.valuesOf(content, id);
-      return values ? [{ ...about, content: values }] : [];
+      const dates = content.kind === 'session' && { dates: content.dates.map(toDateValues) };
+      return values ? [{ ...about, content: values, ...dates }] : [];
     }),
   })) ?? null;
 
