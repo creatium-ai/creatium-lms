@@ -36,7 +36,7 @@ afterEach(() => {
 });
 
 async function late(displayName: string, orgUnitId: string, courseId: string): Promise<void> {
-  const email = `${displayName}@example.test`;
+  const email = `${displayName.toLowerCase()}@example.test`;
   const userId = await seedPerson(t.db, org, { displayName, email, status: 'active' });
   const place = { organisationId: org, userId };
   await t.db.insert(orgUnitMembers).values({ ...place, orgUnitId });

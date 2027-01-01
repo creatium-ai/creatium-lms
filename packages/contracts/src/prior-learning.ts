@@ -95,6 +95,10 @@ export type PriorLearning = z.infer<typeof PriorLearning>;
 export const MyPriorLearning = z.strictObject({ items: z.array(PriorLearning) });
 export type MyPriorLearning = z.infer<typeof MyPriorLearning>;
 
+/** After one was added: its id too, as two can be added at the same moment. */
+export const AddedPriorLearning = MyPriorLearning.extend({ added: z.guid() });
+export type AddedPriorLearning = z.infer<typeof AddedPriorLearning>;
+
 export const PersonPriorLearning = MyPriorLearning.extend({
   /** False for one's own, and for somebody who only audits. */
   canReview: z.boolean(),

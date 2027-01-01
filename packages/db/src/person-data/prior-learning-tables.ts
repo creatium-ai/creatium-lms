@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { columns } from '../move/types.js';
 import * as schema from '../schema.js';
+import { cleanColumns } from './clean.js';
 import { own, PLACE } from './person-tables.js';
 import { type GivenTable } from './types.js';
 
@@ -17,6 +18,7 @@ export const PRIOR_LEARNING_TABLES: readonly GivenTable[] = [
     ),
     leaves: [...PLACE, ...columns('id reviewed_by revision')],
     whose: own,
+    clean: cleanColumns('title', 'issuer', 'link', 'reason'),
   },
   {
     table: schema.priorLearningFiles,
@@ -31,6 +33,7 @@ export const PRIOR_LEARNING_TABLES: readonly GivenTable[] = [
       bytes: sql`encode(bytes, 'base64')`,
     },
     whose: own,
+    clean: cleanColumns('title'),
     large: 1,
   },
 ];

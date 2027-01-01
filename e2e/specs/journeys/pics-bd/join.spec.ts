@@ -40,8 +40,8 @@ test('pictures of an admin who turns it on and sees who waits', async ({ page, s
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   const told = page.getByRole('region', { name: 'Joining by work email' }).getByRole('status');
   await expect(told).toHaveText('Saved.');
+  // Somebody waits, so the row is open already.
   await page.reload();
-  await open();
   const waiting = page.getByRole('heading', { name: 'Waiting for you' });
   await expect(waiting).toBeVisible();
   await takePicture(page, 'join-6-who-waits', waiting);

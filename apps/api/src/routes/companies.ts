@@ -34,9 +34,9 @@ const saysOwnSignIn = async (db: Database, id: string): Promise<boolean> =>
 type TakesPeople = (organisationId: string) => Promise<boolean>;
 
 // No limit on tries: one shared by everyone would let a stranger close every company's sign-in.
-async function lookup(db: Database, raw: string) {
+async function lookup(db: () => Database, raw: string) {
   const slug = CompanySlug.safeParse(raw);
-  const row = slug.success ? await findOrganisationBySlug(db, slug.data) : undefined;
+  const row = slug.success ? await findOrganisationBySlug(db(), slug.data) : undefined;
   if (!row) {
     throw addressNotFound();
   }
@@ -44,12 +44,12 @@ async function lookup(db: Database, raw: string) {
 }
 
 async function signInOf(
-  db: Database,
+  db: () => Database,
   slug: string,
   takesPeople: TakesPeople,
 ): Promise<CompanySignIn> {
   const { id, name, look, logo, icon, signIn } = await lookup(db, slug);
-  const [own, joining] = await Promise.all([saysOwnSignIn(db, id), takesPeople(id)]);
+  const [own, joining] = await Promise.all([saysOwnSignIn(db(), id), takesPeople(id)]);
   return {
     ...{ name, look, logo, icon, signIn },
     ...(own ? { ownSignIn: true as const } : {}),
@@ -72,7 +72,7 @@ export function registerCompanyRoutes(
     ...read,
     path: '/companies/:slug',
     response: CompanySignIn,
-    handler: ({ params }) => signInOf(db(), params.slug, takesPeople),
+    handler: ({ params }) => signInOf(db, params.slug, takesPeople),
   });
   for (const kind of PUBLIC_PICTURES) {
     api.route({
@@ -80,7 +80,7 @@ export function registerCompanyRoutes(
       path: `/companies/:slug/${BRAND_PICTURES[kind]}`,
       response: BrandPicture,
       handler: async ({ params }) => {
-        const { id } = await lookup(db(), params.slug);
+        const { id } = await lookup(db, params.slug);
         const picture = await findBrandPicture(db(), id, kind);
         if (!picture) {
           throw addressNotFound();

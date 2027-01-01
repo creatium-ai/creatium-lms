@@ -1,5 +1,6 @@
 import { expect, test } from '../../../fixtures/learner';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
+import { expectWhiteReads } from '../../../helpers/contrast';
 import { atEverySize } from '../../../helpers/every-size';
 import { pickTheme } from '../../../helpers/learner-theme';
 import { noMockApi } from '../../../helpers/mock-api';
@@ -47,6 +48,18 @@ for (const theme of ['atlas', 'paper', 'studio'] as const) {
     await atEverySize(page, () => expect(learner.main.getByText(WORDS)).toBeVisible());
   });
 }
+
+test('the card under a course in Room is dark enough for its white words', async ({
+  page,
+  signInAs,
+  request,
+}) => {
+  const learner = new LearnerPage(page);
+  await pickTheme(request, await signInAs('it-admin'), 'studio');
+  await giveWiki(request, await signInAs('modules-learner'), { courseId, doc });
+  await learner.openCourse(courseId);
+  await expectWhiteReads(learner.main.getByRole('region', { name: 'Course wiki' }));
+});
 
 test('a course without a wiki says nothing about one', async ({ page, signInAs }) => {
   const learner = new LearnerPage(page);

@@ -79,6 +79,19 @@ describe('asking for a report by email', () => {
     ]);
   });
 
+  it('takes over the roles of a new sign-in that gives the same answer', async () => {
+    const id = await shared('Late');
+    await email(reader, id);
+    const [before] = await schedules();
+    expect(before.codeRoles).toBe(false);
+    const again = { id, every: 'week', limit: LIMIT, codeRoles: true } as const;
+    expect(await emailSavedReport(t.db, reader, readerOf, again)).toMatchObject({ ok: true });
+    expect(await emailSavedReport(t.db, reader, readerOf, again)).toMatchObject({ ok: true });
+    expect(await schedules()).toEqual([{ ...before, codeRoles: true }]);
+    const said = (await auditAbout(t.db, id)).slice(1);
+    expect(said.map(({ details }) => details)).toEqual([{ every: 'week' }, { every: 'week' }]);
+  });
+
   it('is refused for a report they cannot open, and over the limit', async () => {
     const hidden = await made(t.db, owner);
     expect(await email(reader, hidden.id)).toEqual({ ok: false, refused: 'not_found' });

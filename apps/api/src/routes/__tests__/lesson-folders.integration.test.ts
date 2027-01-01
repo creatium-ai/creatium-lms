@@ -131,7 +131,7 @@ describe('a lesson with several files', () => {
     });
     expect(refused.status).toBe(404);
     expect(refused.body).toMatchObject({
-      error: { issues: [{ path: 'modules.0.items.0.content.fileId' }] },
+      error: { details: [{ path: 'modules.0.items.0.content.fileId' }] },
     });
   });
 });

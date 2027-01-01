@@ -1,6 +1,7 @@
 import 'server-only';
 import {
   KeptPriorFile,
+  AddedPriorLearning,
   MyPriorLearning,
   type NewPriorLearning,
   PersonPriorLearning,
@@ -25,7 +26,7 @@ export const readMyPriorLearning = () =>
   callApi({ method: 'GET', path: MINE, shape: MyPriorLearning });
 
 export const addMyPriorLearning = (body: NewPriorLearning) =>
-  callApi({ method: 'POST', path: MINE, body, shape: MyPriorLearning });
+  callApi({ method: 'POST', path: MINE, body, shape: AddedPriorLearning });
 
 export const removeMyPriorLearning = (id: string) =>
   callApi({ method: 'DELETE', path: `${MINE}/${id}`, shape: MyPriorLearning });

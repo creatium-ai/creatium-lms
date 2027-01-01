@@ -286,8 +286,13 @@ const COURSES: Removal[] = [
     steps: (c) => [
       saved(c, ({ module, item }) => module !== 'Finish' && !['Try it', 'Read it'].includes(item)),
     ],
-    // Where a lesson that was taken out can be brought back.
-    keptIn: ({ courses: { ids } }) => [`/courses/${ids['By hand']}/removed-items`],
+    // Where a lesson that was taken out can be brought back. And the learning log keeps what
+    // happened, for an audit: only who may read it finds the lesson named there.
+    keptIn: ({ courses: { ids } }) => [
+      `/courses/${ids['By hand']}/removed-items`,
+      '/learning-events',
+      `/learning-events?courseId=${ids['By hand']}`,
+    ],
     gone: ({ courses: { divided } }) => {
       const [start, finish] = divided.modules;
       const lessons = [start.items[1], start.items[2], finish.items[0]];

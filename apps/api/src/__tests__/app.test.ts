@@ -20,7 +20,7 @@ import { loadPrincipal } from '../auth/principal.js';
 import { createTokenVerifier } from '../auth/token.js';
 import { ensureFirstAdmin } from '../first-admin.js';
 import { testAccess } from '../mcp/__tests__/access-fixture.js';
-import { type RouteInfo } from '../http/route.js';
+import { overUnits, type RouteInfo } from '../http/route.js';
 
 const up = () => Promise.resolve(true);
 const down = () => Promise.resolve(false);

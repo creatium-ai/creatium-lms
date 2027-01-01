@@ -221,10 +221,9 @@ END $$;
 CREATE CONSTRAINT TRIGGER badges_path_course_out AFTER DELETE ON public.learning_path_courses
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.badges_on_path_course();
 --> statement-breakpoint
--- A course that is added can complete nothing, but for the first one of a path that had none.
+-- A course that is added can complete a path that had none, or none that people can open.
 CREATE CONSTRAINT TRIGGER badges_path_course_in AFTER INSERT ON public.learning_path_courses
-  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.position = 0)
-  EXECUTE FUNCTION public.badges_on_path_course();
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.badges_on_path_course();
 --> statement-breakpoint
 CREATE FUNCTION public.badges_on_published() RETURNS trigger
 LANGUAGE plpgsql AS $$

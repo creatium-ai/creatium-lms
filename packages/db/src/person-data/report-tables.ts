@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { columns } from '../move/types.js';
 import * as schema from '../schema.js';
+import { cleanColumns } from './clean.js';
 import { own } from './person-tables.js';
 import { type GivenTable } from './types.js';
 
@@ -17,6 +18,7 @@ export const REPORT_TABLES: readonly GivenTable[] = [
       'id organisation_id owner_id status unit_id group_id course_id fields revision',
     ),
     whose: ({ userId }) => sql`owner_id = ${userId}`,
+    clean: cleanColumns('name'),
   },
   {
     table: schema.reportSchedules,

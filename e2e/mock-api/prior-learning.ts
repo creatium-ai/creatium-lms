@@ -2,6 +2,7 @@
 // As in the real API, a review of an older one is refused, and nothing here changes a level.
 import { randomUUID } from 'node:crypto';
 import {
+  type AddedPriorLearning,
   type KeptPriorFile,
   NewPriorLearning,
   PriorLearningReview,
@@ -41,8 +42,9 @@ export function addMine(session: Session, input: unknown): LearnerAnswer {
   if (!body.success) {
     return NOT_VALID;
   }
-  mine.set(session, [added(body.data), ...itemsOf(session)]);
-  return list(session);
+  const one = added(body.data);
+  mine.set(session, [one, ...itemsOf(session)]);
+  return ok<AddedPriorLearning>({ items: itemsOf(session), added: one.id });
 }
 
 export function removeMine(session: Session, id: string): LearnerAnswer {

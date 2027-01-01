@@ -57,7 +57,6 @@ const SERVICES: ReadonlySet<string> = new Set([
   'rediffmail.com',
   'rocketmail.com',
   'rogers.com',
-  'sbcglobal.net',
   'seznam.cz',
   'sfr.fr',
   'shaw.ca',

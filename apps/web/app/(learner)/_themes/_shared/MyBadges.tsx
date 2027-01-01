@@ -22,7 +22,7 @@ export function MyBadges({ items, colors }: OwnBadges): JSX.Element {
       {canShare ? <p className={styles.about}>{PAGE_COPY.anyone}</p> : null}
       <ul className={connectors.list}>
         {items.map(({ id, name, about, shape, givenAt, pageKey }) => (
-          <li key={id} className={connectors.row}>
+          <li key={id} className={`${connectors.row} ${styles.badge}`}>
             <BadgePicture shape={shape} colors={colors} size={40} />
             <span className={ui.text}>
               <b>{name}</b>

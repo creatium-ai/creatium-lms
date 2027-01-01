@@ -1,16 +1,16 @@
-import type { SavedReport } from '@open-lms/contracts';
-import { EmptyState, FileIcon, Notice, Table } from '@open-lms/maker-ui';
+import type { ReportRow, SavedReport } from '@open-lms/contracts';
+import { EmptyState, FileIcon, Notice, RowList, Table } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { useListNavigation, usePreviousPage } from '../../../../_list/navigation';
 import { Pager } from '../../../../_list/Pager';
 import { usePaging, type Paging } from '../../../../_list/paging';
 import { ProblemCard } from '../../../../_list/ProblemCard';
-import { ListStack, Results } from '../../../../_list/styles';
+import { ListStack, NarrowOnly, Results, WideOnly } from '../../../../_list/styles';
 import { VisuallyHidden } from '../../../../_ui/parts';
 import { linesText, REPORT } from '../_copy';
 import { rowsHref, type ReportState } from '../_state/address';
 import type { RowsView } from '../_state/rows';
-import { columnsOf } from './cells';
+import { columnsOf, rowOf } from './cells';
 import * as S from './styles';
 
 /** Room for each column, so that a wide report scrolls sideways instead of squeezing. */
@@ -22,6 +22,34 @@ interface ShownProps {
   pending: boolean;
   paging: Paging<ReportState>;
 }
+
+type LinesProps = Pick<ShownProps, 'report' | 'pending'> & { rows: readonly ReportRow[] };
+
+/** The lines of a report: a table where there is room, a list with every column on a phone. */
+const Lines = ({ report: { name, fields }, rows, pending }: LinesProps): JSX.Element => (
+  <>
+    <WideOnly>
+      <Table
+        caption={name}
+        columns={columnsOf(fields)}
+        rows={rows}
+        getRowId={({ enrolmentId }) => enrolmentId}
+        busy={pending}
+        minWidth={fields.length * COLUMN_WIDTH}
+      />
+    </WideOnly>
+    <NarrowOnly aria-busy={pending || undefined}>
+      <RowList
+        aria-label={name}
+        items={rows.map((row) => {
+          const { title, lines } = rowOf(fields, row);
+          const caption = lines.map((line) => <S.Line key={line}>{line}</S.Line>);
+          return { key: row.enrolmentId, title, caption };
+        })}
+      />
+    </NarrowOnly>
+  </>
+);
 
 function Shown({ report, view, pending, paging }: ShownProps): JSX.Element {
   const { state, next, rows } = view;
@@ -37,14 +65,7 @@ function Shown({ report, view, pending, paging }: ShownProps): JSX.Element {
   }
   return (
     <>
-      <Table
-        caption={report.name}
-        columns={columnsOf(report.fields)}
-        rows={rows}
-        getRowId={({ enrolmentId }) => enrolmentId}
-        busy={pending}
-        minWidth={report.fields.length * COLUMN_WIDTH}
-      />
+      <Lines report={report} rows={rows} pending={pending} />
       <Pager
         label={REPORT.pager}
         countText={linesText(rows.length)}

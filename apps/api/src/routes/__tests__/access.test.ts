@@ -20,11 +20,6 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/courses/:courseId/catalog/code', 'enrolments.manage'],
   ['post', '/me/catalog/code', 'signed-in'],
   ['get', '/me/catalog', 'signed-in'],
-  ['get', '/me/prior-learning', 'signed-in'],
-  ['post', '/me/prior-learning', 'signed-in'],
-  ['delete', '/me/prior-learning/:priorLearningId', 'signed-in'],
-  ['get', '/me/prior-learning/:priorLearningId/file', 'signed-in'],
-  ['put', '/me/prior-learning/:priorLearningId/file', 'signed-in'],
   ['put', '/me/catalog/:courseId', 'signed-in'],
   ['delete', '/me/catalog/:courseId', 'signed-in'],
   ['get', '/courses/:courseId/join-rules', 'enrolments.manage'],
@@ -80,7 +75,6 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   // What is written around a package, and a picture in a page that the learner reads.
   ['get', '/me/courses/:courseId/items/:itemId/pictures/:pictureId', 'signed-in'],
   ['get', '/me/courses/:courseId/items/:itemId/page', 'signed-in'],
-  ['post', '/me/courses/:courseId/items/:itemId/explanation', 'signed-in'],
   ['patch', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
   ['post', '/enrolments/several/check', 'enrolments.manage'],
   ['post', '/enrolments/several', 'enrolments.manage'],
@@ -111,12 +105,9 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['delete', '/me/notes/:noteId', 'signed-in'],
   ['post', '/me/courses/:courseId/launch', 'signed-in'],
   ['post', '/me/courses/:courseId/items/:itemId/launch', 'signed-in'],
+  ['post', '/me/courses/:courseId/items/:itemId/explanation', 'signed-in'],
   ['post', '/me/attempts/:attemptId/progress', 'signed-in'],
   ['post', '/me/attempts/:attemptId/complete', 'signed-in'],
-  ['get', '/saved-reports', OVER_UNITS],
-  ['get', '/saved-reports/:id', OVER_UNITS],
-  ['get', '/saved-reports/:id/rows', OVER_UNITS],
-  ['get', '/saved-reports/:id/export', OVER_UNITS],
   ['get', '/progress/courses', OVER_UNITS],
   ['get', '/progress/courses/:courseId/learners', OVER_UNITS],
   ['get', '/progress/courses/:courseId/learners/:userId/lessons', OVER_UNITS],
@@ -124,13 +115,6 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['get', '/progress/learners/export', OVER_UNITS],
   ['get', '/progress/people/:id/courses', OVER_UNITS],
   ['get', '/progress/at-risk', OVER_UNITS],
-  ['get', '/progress/people/:id/prior-learning', OVER_UNITS],
-  ['get', '/progress/people/:id/prior-learning/:priorLearningId/file', OVER_UNITS],
-  [
-    'post',
-    '/progress/people/:id/prior-learning/:priorLearningId/review',
-    changesOverUnits('progress.read'),
-  ],
   ['get', '/courses/:courseId/skills', 'courses.manage'],
   ['put', '/courses/:courseId/skills', 'courses.manage'],
   ['get', '/me/skills/:skillId/courses', 'signed-in'],
@@ -182,12 +166,28 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['get', '/me/courses/:courseId/grades', 'signed-in'],
   ['get', '/me/courses/:courseId/certificate', 'signed-in'],
   ['post', '/me/courses/:courseId/certificate/renewal', 'signed-in'],
+  ['get', '/me/prior-learning', 'signed-in'],
+  ['post', '/me/prior-learning', 'signed-in'],
+  ['delete', '/me/prior-learning/:priorLearningId', 'signed-in'],
+  ['put', '/me/prior-learning/:priorLearningId/file', 'signed-in'],
+  ['get', '/me/prior-learning/:priorLearningId/file', 'signed-in'],
+  ['get', '/progress/people/:id/prior-learning/:priorLearningId/file', OVER_UNITS],
+  ['get', '/progress/people/:id/prior-learning', OVER_UNITS],
+  [
+    'post',
+    '/progress/people/:id/prior-learning/:priorLearningId/review',
+    changesOverUnits('progress.read'),
+  ],
   ['get', '/admin/mail', 'platform.manage'],
   ['put', '/admin/mail', 'platform.manage'],
   ['delete', '/admin/mail', 'platform.manage'],
   ['post', '/admin/mail/test', 'platform.manage'],
   ['get', '/admin/jobs', 'platform.manage'],
   ['post', '/admin/jobs/:job/retry', 'platform.manage'],
+  ['get', '/saved-reports', OVER_UNITS],
+  ['get', '/saved-reports/:id', OVER_UNITS],
+  ['get', '/saved-reports/:id/rows', OVER_UNITS],
+  ['get', '/saved-reports/:id/export', OVER_UNITS],
   ['post', '/courses/:courseId/video-uploads', 'courses.manage'],
   ['get', '/courses/:courseId/video-uploads', 'courses.manage'],
   ['post', '/courses/:courseId/modules/:moduleId/video-uploads', 'courses.manage'],
@@ -205,7 +205,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
 ];
 
 const OURS =
-  /^\/(admin\/(mail|jobs)|category-rules|courses|enrolments|learning-events|learning-paths|packages|video-uploads|me\/(active-course|catalog|courses|learning-paths|lesson-search|notes|skills|attempts)|progress)(\/|$)/;
+  /^\/(admin\/(mail|jobs)|category-rules|courses|enrolments|learning-events|learning-paths|packages|saved-reports|video-uploads|me\/(active-course|catalog|courses|learning-paths|lesson-search|notes|prior-learning|skills|attempts)|progress)(\/|$)/;
 const concrete = (path: string) => path.replace(/:\w+/g, ID);
 
 let w: World;

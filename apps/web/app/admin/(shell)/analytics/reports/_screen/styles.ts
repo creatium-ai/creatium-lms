@@ -17,6 +17,9 @@ export const Columns = styled('div')(({ theme }) => ({
   },
 }));
 
+/** One column of a report, under the first one on a phone. */
+export const Line = styled('span')({ display: 'block' });
+
 /** One choice, no wider than its words need. */
 export const Narrow = styled('div')({ width: '100%', maxWidth: 320 });
 

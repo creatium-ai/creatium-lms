@@ -1,5 +1,7 @@
 import { expect, test } from '../../../fixtures/learner';
+import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
+import { pickTheme } from '../../../helpers/learner-theme';
 import { certifiedPerson } from '../../../mock-api/prior-learning';
 import { LearnerPage } from '../../../pages/learner-page';
 
@@ -35,6 +37,21 @@ test('a learner adds a certificate with a file, and removes it', async ({ page, 
   await dialog.getByRole('button', { name: 'Remove' }).first().click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
   await expect(card.getByRole('listitem')).toHaveCount(0);
+});
+
+test('every word of the form reads well in Room', async ({ page, signInAs, request }) => {
+  const learner = new LearnerPage(page);
+  await pickTheme(request, await signInAs('it-admin'), 'studio');
+  await signInAs('learner');
+  await learner.open('/settings');
+  await learner.main.getByRole('button', { name: 'Add a certificate' }).click();
+  const form = page.getByRole('dialog', { name: 'Add a certificate' });
+  await expectNoA11yViolations(page);
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form.getByText('Add a link or a file.')).toBeVisible();
+  await form.locator('input[type=file]').setInputFiles(FILE);
+  await expect(form.getByText(FILE.name)).toBeVisible();
+  await expectNoA11yViolations(page);
 });
 
 test('a reviewer declines a certificate with a reason', async ({ page, signInAs }) => {

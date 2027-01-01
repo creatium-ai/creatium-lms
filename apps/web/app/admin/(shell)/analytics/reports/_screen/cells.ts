@@ -30,3 +30,10 @@ export const columnsOf = (fields: readonly ReportField[]): TableColumn<ReportRow
     pinned: index === 0,
     cell: ({ cells }) => cellText(field, cells[index] ?? null),
   }));
+
+/** The same for a phone: the first column as the title, and each other one named on its own line. */
+export function rowOf(fields: readonly ReportField[], { cells }: ReportRow) {
+  const [title = '', ...rest] = fields.map((field, at) => cellText(field, cells[at] ?? null));
+  const lines = rest.map((text, at) => `${columnText(fields[at + 1] as ReportField)}: ${text}`);
+  return { title, lines };
+}

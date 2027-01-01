@@ -69,6 +69,19 @@ async function canHold(tx: Transaction, organisationId: string, userId: string):
   return found.length > 0;
 }
 
+/** Whether it is on. Undefined for a badge the company does not have. */
+async function isActive(
+  tx: Transaction,
+  organisationId: string,
+  badgeId: string,
+): Promise<boolean | undefined> {
+  const [badge] = await tx
+    .select({ active: badges.active })
+    .from(badges)
+    .where(and(eq(badges.id, badgeId), eq(badges.organisationId, organisationId)));
+  return (badge as typeof badge | undefined)?.active;
+}
+
 /** Gives a badge by hand. Somebody who has it keeps the one they have. */
 export const giveBadge = (
   db: Database,
@@ -78,15 +91,9 @@ export const giveBadge = (
 ): Promise<{ ok: true } | BadgeRefused> =>
   changingBadges<{ ok: true }>(db, actor, policy, async (tx) => {
     const { organisationId } = actor;
-    const [badge] = await tx
-      .select({ active: badges.active })
-      .from(badges)
-      .where(and(eq(badges.id, badgeId), eq(badges.organisationId, organisationId)));
-    if (!badge) {
-      return refused('not_found');
-    }
-    if (!badge.active) {
-      return refused('inactive');
+    const active = await isActive(tx, organisationId, badgeId);
+    if (!active) {
+      return refused(active === undefined ? 'not_found' : 'inactive');
     }
     if (!(await canHold(tx, organisationId, userId))) {
       return refused('no_person');
@@ -118,6 +125,9 @@ export const takeBadgeBack = (
 ): Promise<{ ok: true } | BadgeRefused> =>
   changingBadges<{ ok: true }>(db, actor, policy, async (tx) => {
     const { organisationId } = actor;
+    if ((await isActive(tx, organisationId, badgeId)) === undefined) {
+      return refused('not_found');
+    }
     const taken = await tx
       .update(a)
       .set({ takenBackAt: new Date(), takenBackByAdmin: true })

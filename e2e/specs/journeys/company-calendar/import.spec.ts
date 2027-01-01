@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
+import { expectInside } from '../../../helpers/inside';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
 
@@ -50,6 +51,13 @@ test('a calendar file is looked at, imported, and brings nothing twice', async (
     await expect(list.getByRole('listitem')).toHaveCount(2);
     await expect(list).toContainText('Company holiday');
     await expectSound(page);
+    // Three buttons, and the window is still no wider than a phone.
+    const width = (await dialog(page).boundingBox())?.width;
+    expect(width).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+    for (const name of ['Cancel', 'Choose another file', 'Import']) {
+      const button = dialog(page).getByRole('button', { name, exact: true });
+      await expectInside(button, dialog(page));
+    }
     await press(page, 'Import');
     await expect(dialog(page)).toHaveCount(0);
     await expect(events(page).getByRole('listitem')).toHaveCount(2);

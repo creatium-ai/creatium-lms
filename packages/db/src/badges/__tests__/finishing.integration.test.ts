@@ -210,6 +210,19 @@ describe('finishing a learning path', () => {
     expect(await names()).toEqual(['Empty']);
   });
 
+  it('gives it when a finished course joins a path that had only an unpublished one', async () => {
+    await finish(course);
+    const draft = await seedCourse(t.db, org, { published: false });
+    const closed = await seedPath(t.db, org, [draft]);
+    await seedBadge(t.db, org, { name: 'Closed', pathId: closed });
+    await seedAssignment(t.db, org, closed, { kind: 'person', userId: person });
+    expect(await names()).toEqual([]);
+    await t.db
+      .insert(learningPathCourses)
+      .values({ organisationId: org, pathId: closed, courseId: course, position: 1 });
+    expect(await names()).toEqual(['Closed']);
+  });
+
   it('does not take a path for complete while it is being saved', async () => {
     await assign();
     await completeCourse(t.db, person, course);
