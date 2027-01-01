@@ -1,9 +1,9 @@
 'use client';
 
-import { companyLimitMessage } from '@open-lms/contracts';
 import { CopyButton, InlineCode } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX, type ReactNode } from 'react';
 import { BookMark } from '../../_brand/BookMark';
+import { useTexts } from '../../_language/LanguageProvider';
 import type { AdminState } from '../_guard/decide';
 import type { AdminIconName } from '../_menu/menu';
 import { AdminIcon } from './AdminIcon';
@@ -20,8 +20,9 @@ import {
   StateTile,
   StateTitle,
 } from './StateCard.styles';
-import { ERROR_BODY_WITH_REFERENCE, STATE_COPY } from './state-copy';
+import { STATE_COPY } from './state-copy';
 import { takeStateFocus } from './state-focus';
+import { MESSAGE_WORDS, STATE_WORDS } from './words';
 
 export interface MessageCardProps {
   icon: AdminIconName;
@@ -32,14 +33,16 @@ export interface MessageCardProps {
   actions?: ReactNode;
 }
 
-function ReferenceRow({ value }: { value: string }): JSX.Element {
+/** What support needs to find a failure, with a button to copy it. */
+export function ReferenceRow({ value }: { value: string }): JSX.Element {
+  const C = useTexts(MESSAGE_WORDS);
   return (
     <Reference>
       <span>
-        <ReferenceLabel>Reference </ReferenceLabel>
+        <ReferenceLabel>{C.reference} </ReferenceLabel>
         <InlineCode size="md">{value}</InlineCode>
       </span>
-      <CopyButton size="sm" text={value} label="Copy reference" />
+      <CopyButton size="sm" text={value} label={C.copyReference} />
     </Reference>
   );
 }
@@ -47,6 +50,7 @@ function ReferenceRow({ value }: { value: string }): JSX.Element {
 /** The card every admin state is drawn in: tile, product name, the one heading, a line, next steps. */
 export function MessageCard(props: MessageCardProps): JSX.Element {
   const { icon, title, body, reference, actions } = props;
+  const { adminOf } = useTexts(MESSAGE_WORDS);
   return (
     <StateRoot>
       <StateTile aria-hidden="true">
@@ -54,7 +58,7 @@ export function MessageCard(props: MessageCardProps): JSX.Element {
       </StateTile>
       <StateProduct>
         <BookMark size={18} />
-        {PRODUCT_NAME} admin
+        {adminOf(PRODUCT_NAME)}
       </StateProduct>
       <StateTitle>{title}</StateTitle>
       <StateBody>{body}</StateBody>
@@ -70,8 +74,10 @@ export interface StateCardProps extends AuthPaths {
 
 /** Why the admin area cannot be shown, in plain words, with what to do next. */
 export function StateCard({ state, signInPath, signOutPath }: StateCardProps): JSX.Element {
-  const copy = STATE_COPY[state.kind];
-  const body = state.limit ? companyLimitMessage('people', state.limit) : copy.body;
+  const C = useTexts(MESSAGE_WORDS);
+  const { icon, actions: steps } = STATE_COPY[state.kind];
+  const copy = useTexts(STATE_WORDS)[state.kind];
+  const body = state.limit ? C.peopleLimit(state.limit) : copy.body;
   if (state.kind === 'company_closed') {
     return (
       <StateRoot>
@@ -81,15 +87,15 @@ export function StateCard({ state, signInPath, signOutPath }: StateCardProps): J
     );
   }
   const paths = { signInPath, signOutPath };
-  const actions = availableActions(copy.actions, paths);
+  const actions = availableActions(steps, paths);
   const buttons = actions.map((action) => (
     <StateActionButton key={action} action={action} {...paths} />
   ));
   return (
     <MessageCard
-      icon={copy.icon}
+      icon={icon}
       title={copy.title}
-      body={state.kind === 'error' && state.requestId ? ERROR_BODY_WITH_REFERENCE : body}
+      body={state.kind === 'error' && state.requestId ? C.withReference : body}
       reference={state.requestId}
       actions={buttons.length > 0 ? buttons : null}
     />

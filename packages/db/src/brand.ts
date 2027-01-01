@@ -59,6 +59,7 @@ export interface OrganisationBySlug extends Pick<
   'name' | 'look' | 'logo' | 'icon' | 'signIn'
 > {
   id: string;
+  language: string | null;
 }
 
 /** The sign-in details and the internal id needed to read its pictures. */
@@ -70,6 +71,7 @@ export async function findOrganisationBySlug(
     .select({
       id: organisations.id,
       name: organisations.name,
+      language: organisations.language,
       look: { mainColor: brandLooks.mainColor, accentColor: brandLooks.accentColor },
       logo: { version: brandLogos.version },
       icon: { version: brandIcons.version },

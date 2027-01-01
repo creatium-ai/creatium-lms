@@ -4,14 +4,15 @@ import type { ReactNode } from 'react';
 import { homeOf } from '../../../_api/home';
 import { loadMe } from '../../../_api/me';
 import { readMyLms } from '../../../_api/my-lms';
+import { pageTexts } from '../../../_language/page-language';
 import { wantedHome } from '../../../_lms/after-sign-in';
 import { openLmsIn } from '../../../_lms/open-cookie';
-import { CHOOSE_LMS_TITLE } from '../../../_lms/paths';
+import { CHOOSE_WORDS, ROLE_WORDS } from '../../../_lms/words';
 import { rowsOf } from '../../../_lms/rows';
 import { entryBrand } from '../../../admin/_entry/state-screen';
 import { ChooseLms } from './ChooseLms';
 
-export const metadata = { title: CHOOSE_LMS_TITLE };
+export const generateMetadata = async () => ({ title: (await pageTexts(CHOOSE_WORDS)).title });
 export const dynamic = 'force-dynamic';
 
 interface PageProps {
@@ -30,7 +31,7 @@ export default async function ChooseLmsPage({ searchParams }: PageProps): Promis
   return (
     <ChooseLms
       brand={entryBrand()}
-      items={rowsOf(items)}
+      items={rowsOf(items, await pageTexts(ROLE_WORDS))}
       last={openLmsIn(await cookies())}
       to={home}
       canCreate={canCreate}

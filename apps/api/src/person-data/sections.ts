@@ -24,6 +24,7 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['display_name', 'Name'],
       ['email', 'Email'],
       ['organization', 'Organization'],
+      ['language', 'Language'],
       ['status', 'Status'],
       ['created_at', 'Added'],
       ['deactivated_at', 'Deactivated'],

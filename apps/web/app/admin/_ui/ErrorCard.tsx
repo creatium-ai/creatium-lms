@@ -2,9 +2,11 @@
 
 import { useEffect, type JSX } from 'react';
 import { toSafeReference } from '../../_api/reference';
+import { useTexts } from '../../_language/LanguageProvider';
 import { RetryButton } from './StateActions';
 import { MessageCard } from './StateCard';
-import { ERROR_BODY_WITH_REFERENCE, STATE_COPY } from './state-copy';
+import { STATE_COPY } from './state-copy';
+import { MESSAGE_WORDS, STATE_WORDS } from './words';
 
 export interface ErrorCardProps {
   error: unknown;
@@ -18,12 +20,13 @@ const digestOf = (error: unknown): string | null =>
 export function ErrorCard({ error, retry }: ErrorCardProps): JSX.Element {
   useEffect(() => console.error(error), [error]);
   const reference = digestOf(error);
-  const copy = STATE_COPY.error;
+  const { withReference } = useTexts(MESSAGE_WORDS);
+  const { title, body } = useTexts(STATE_WORDS).error;
   return (
     <MessageCard
-      icon={copy.icon}
-      title={copy.title}
-      body={reference ? ERROR_BODY_WITH_REFERENCE : copy.body}
+      icon={STATE_COPY.error.icon}
+      title={title}
+      body={reference ? withReference : body}
       reference={reference}
       actions={<RetryButton onRetry={retry} />}
     />

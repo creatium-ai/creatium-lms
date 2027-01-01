@@ -32,6 +32,8 @@ export const users = pgTable(
     linkedAt: timestamp('linked_at', { withTimezone: true }),
     email: text('email').notNull(),
     displayName: text('display_name'),
+    /** The language of the pages for this person; null for the company's. */
+    language: text('language'),
     status: text('status', { enum: ['invited', 'active', 'deactivated'] })
       .notNull()
       .default('invited'),

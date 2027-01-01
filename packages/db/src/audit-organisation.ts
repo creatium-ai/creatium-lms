@@ -8,6 +8,9 @@ type SetupChange = { changed: (typeof SETUP_FIELDS)[number][] };
 
 /** The id of the account on the sign-in server. */
 type Released = { account?: string };
+/** The code of the language, such as `es`. */
+type LanguageChange = { language: string };
+const LANGUAGE = /^[a-z]{2,3}$/;
 const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
 /** Changes to the company, its skills, fields and notifications. */
@@ -19,6 +22,7 @@ export interface OrganisationAudit
   'organisation.closed': Record<string, never>;
   'organisation.reopened': Record<string, never>;
   'organisation.renamed': Record<string, never>;
+  'organisation.language_changed': LanguageChange;
   'organisation.move_code_made': Record<string, never>;
   'organisation.move_connected': Record<string, never>;
   'organisation.move_paused': Record<string, never>;
@@ -45,6 +49,12 @@ export const ORGANISATION_DETAILS = {
   'organisation.closed': none,
   'organisation.reopened': none,
   'organisation.renamed': none,
+  'organisation.language_changed': ({ language }: LanguageChange): LanguageChange => {
+    if (!LANGUAGE.test(language)) {
+      throw new Error('audit: a language is recorded by its code only');
+    }
+    return { language };
+  },
   'organisation.move_code_made': none,
   'organisation.move_connected': none,
   'organisation.move_paused': none,
@@ -71,6 +81,7 @@ export const ORGANISATION_TARGETS = {
   'organisation.closed': 'organisation',
   'organisation.reopened': 'organisation',
   'organisation.renamed': 'organisation',
+  'organisation.language_changed': 'organisation',
   'organisation.move_code_made': 'organisation',
   'organisation.move_connected': 'organisation',
   'organisation.move_paused': 'organisation',

@@ -2,6 +2,7 @@
 // Run by Playwright (see playwright.config.ts). Node runs this TypeScript file as it is.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import process from 'node:process';
+import { answerCompanyLanguage, answerMyLanguage } from './languages.ts';
 import { answerCourses, isCoursesPath } from './admin-courses.ts';
 import { answerAiProvider, isAiProviderPath } from './ai-provider.ts';
 import { answerCreatium, isCreatiumPath } from './creatium.ts';
@@ -64,6 +65,8 @@ const FIXED_ROUTES = new Map<string, Handler>([
   ['/admin/mcp', answerMcp],
   ['/__mcp/control', controlMcp],
   ['/me/google', answerMySignIn],
+  ['/me/language', answerMyLanguage],
+  ['/admin/language', answerCompanyLanguage],
   ['/me/mcp-connection', answerMcpConnection],
   ['/me/password', answerMySignIn],
   ['/me/sign-in', answerMySignIn],

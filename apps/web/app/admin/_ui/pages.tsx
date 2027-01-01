@@ -10,15 +10,18 @@ import {
   SkeletonPresets,
 } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { useTexts } from '../../_language/LanguageProvider';
 import { ADMIN_HOME } from '../_menu/menu';
 import { AdminIcon } from './AdminIcon';
 import { ActionLink, Card, PageStack } from './parts';
 import type { ShellEntry } from './shell-model';
+import { MESSAGE_WORDS } from './words';
 
 function HomeLink(): JSX.Element {
+  const { toHome } = useTexts(MESSAGE_WORDS);
   return (
     <ActionLink href={ADMIN_HOME}>
-      Go to Home
+      {toHome}
       <ArrowRightIcon />
     </ActionLink>
   );
@@ -58,16 +61,12 @@ export function PageRefused({ label }: { label: string }): JSX.Element {
 }
 
 export function PageNotFound(): JSX.Element {
+  const { heading, title, body } = useTexts(MESSAGE_WORDS).noAdminPage;
   return (
     <PageStack>
-      <PageHeader title="This page does not exist" />
+      <PageHeader title={heading} />
       <Card>
-        <EmptyState
-          icon={<SearchIcon />}
-          title="Nothing lives at this address"
-          body="The link may be old or mistyped. The menu shows everything you can open."
-          action={<HomeLink />}
-        />
+        <EmptyState icon={<SearchIcon />} title={title} body={body} action={<HomeLink />} />
       </Card>
     </PageStack>
   );

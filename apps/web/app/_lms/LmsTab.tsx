@@ -2,11 +2,11 @@
 
 import { Button, Dialog } from '@open-lms/maker-ui';
 import { useEffect, useLayoutEffect, useState, type JSX } from 'react';
-import { COMPANY_STATES } from '../admin/_ui/state-copy';
+import { useTexts } from '../_language/LanguageProvider';
+import { MESSAGE_WORDS, STATE_WORDS } from '../admin/_ui/words';
 import { bindPageTo } from './page-lms';
 
 const KEY = 'lms_open';
-const COPY = COMPANY_STATES.company_changed;
 // The server draws no effects, and React warns about this one there.
 const useBeforeOthers = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
@@ -24,6 +24,8 @@ function tellOthers(id: string): void {
  * before anything there asks the server.
  */
 export function LmsTab({ id }: { id: string }): JSX.Element | null {
+  const { title, body } = useTexts(STATE_WORDS).company_changed;
+  const { reload } = useTexts(MESSAGE_WORDS);
   const [left, setLeft] = useState(false);
   useBeforeOthers(() => bindPageTo(id), [id]);
   useEffect(() => {
@@ -43,10 +45,10 @@ export function LmsTab({ id }: { id: string }): JSX.Element | null {
     <Dialog
       open
       size="sm"
-      title={COPY.title}
-      description={COPY.body}
+      title={title}
+      description={body}
       onClose={() => setLeft(false)}
-      actions={<Button onClick={() => window.location.reload()}>{COPY.reload}</Button>}
+      actions={<Button onClick={() => window.location.reload()}>{reload}</Button>}
     />
   );
 }

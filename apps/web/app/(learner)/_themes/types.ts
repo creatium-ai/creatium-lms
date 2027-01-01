@@ -1,4 +1,11 @@
-import type { BrandLook, CalendarLink, LearnerThemeId, MyCompanyPolicy } from '@open-lms/contracts';
+import type {
+  AppLanguage,
+  BrandLook,
+  CalendarLink,
+  LearnerThemeId,
+  MyCompanyPolicy,
+  MyLanguage,
+} from '@open-lms/contracts';
 import type { LmsRow } from '../../_lms/row';
 import type { ComponentType, ReactNode } from 'react';
 import type { MyCourse, MyCourseList } from '../../_api/my-course';
@@ -88,7 +95,14 @@ export interface LoadingProps {
   hasCoach?: boolean;
 }
 
+/** What the person and their company chose, and what there is to choose from. */
+export interface LanguageSetting extends MyLanguage {
+  offered: readonly AppLanguage[];
+}
+
 export interface SettingsProps {
+  /** Left out where the install has one language. */
+  language?: LanguageSetting;
   desktopApp?: boolean;
   connectors: readonly Connector[];
   /** The name of the account the person just came back from connecting. */

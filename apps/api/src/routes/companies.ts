@@ -1,6 +1,12 @@
 import { type ErrorRequestHandler, type Express } from 'express';
 import { z } from 'zod';
-import { BRAND_PICTURES, BrandPicture, CompanySignIn, CompanySlug } from '@open-lms/contracts';
+import {
+  AppLanguage,
+  BRAND_PICTURES,
+  BrandPicture,
+  CompanySignIn,
+  CompanySlug,
+} from '@open-lms/contracts';
 import {
   findBrandPicture,
   findOrganisationBySlug,
@@ -31,6 +37,12 @@ const badAddress: ErrorRequestHandler = (err, _req, _res, next) =>
 const saysOwnSignIn = async (db: Database, id: string): Promise<boolean> =>
   googleSettings(process.env).on && haveOwnSignIn(db, [id]);
 
+/** Left out while the company has chosen none. */
+function languageOf(language: string | null) {
+  const known = AppLanguage.safeParse(language);
+  return known.success ? { language: known.data } : {};
+}
+
 /** The name, colours and optional pictures visible on the company's sign-in page. Off unless COMPANY_ADDRESSES is true. */
 export function registerCompanyRoutes(api: Api, db: () => Database, app: Express): void {
   if (process.env.COMPANY_ADDRESSES !== 'true') {
@@ -50,9 +62,13 @@ export function registerCompanyRoutes(api: Api, db: () => Database, app: Express
     path: '/companies/:slug',
     response: CompanySignIn,
     handler: async ({ params }) => {
-      const { id, name, look, logo, icon, signIn } = await lookup(params.slug);
+      const { id, name, language, look, logo, icon, signIn } = await lookup(params.slug);
       const own = await saysOwnSignIn(db(), id);
-      return { name, look, logo, icon, signIn, ...(own ? { ownSignIn: true as const } : {}) };
+      return {
+        ...{ name, look, logo, icon, signIn },
+        ...(own ? { ownSignIn: true as const } : {}),
+        ...languageOf(language),
+      };
     },
   });
   for (const kind of PUBLIC_PICTURES) {
