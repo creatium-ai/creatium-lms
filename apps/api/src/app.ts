@@ -24,6 +24,8 @@ import { registerPageDraft } from './routes/page-draft.js';
 import { startMail } from './mail/start.js';
 import { registerJobRoutes } from './routes/jobs.js';
 import { registerMailRoutes } from './routes/mail.js';
+import { registerCompanyPolicyRoutes } from './routes/company-policies.js';
+import { registerMyCompanyPolicyRoutes } from './routes/my-company-policies.js';
 import { registerNotificationRoutes } from './routes/notifications.js';
 import { registerMcpSettings } from './routes/mcp-settings.js';
 import { registerCreatiumRoutes } from './routes/creatium.js';
@@ -108,6 +110,8 @@ function registerDataRoutes(
   registerMailRoutes(api, db, options.mail, invites);
   registerJobRoutes(api, db, options.jobWorkers);
   registerNotificationRoutes(api, db, options.pushEnabled);
+  registerCompanyPolicyRoutes(api, db);
+  registerMyCompanyPolicyRoutes(api, db);
 }
 
 /** The launch routes exist only on an install that holds a launch key. */

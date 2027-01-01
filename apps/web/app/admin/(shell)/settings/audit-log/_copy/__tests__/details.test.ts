@@ -54,6 +54,11 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.deactivated': ['person', {}],
   'person.data_exported': ['person', {}],
   'person.reactivated': ['person', { status: 'invited' }],
+  'company_policy.created': ['company_policy', {}],
+  'company_policy.published': ['company_policy', { policyVersion: '2', acceptAgain: 'yes' }],
+  'company_policy.changed': ['company_policy', { changed: ['title', 'content', 'mustAccept'] }],
+  'company_policy.deleted': ['company_policy', { name: 'Code of conduct' }],
+  'company_policy.people_exported': ['company_policy', { lines: '4' }],
   'role.exported': ['organisation', { lines: '4' }],
   'role.given': ['person', ROLE],
   'role.removed': ['person', ROLE],
@@ -128,6 +133,9 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'course.scorm_package_added': ['course', { version: '1', scormVersion: '1.2', itemId: ID }],
   'course.cmi5_package_added': ['course', { version: '1', itemId: ID }],
   'course.survey_changed': ['course', { changed: ['enabled', 'withNames', 'questions'] }],
+  'course.announcement_added': ['course', { title: 'New lesson' }],
+  'course.announcement_changed': ['course', { title: 'New lesson' }],
+  'course.announcement_deleted': ['course', { title: 'New lesson' }],
   'course.modules_changed': [
     'course',
     {

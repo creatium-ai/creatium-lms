@@ -119,6 +119,10 @@ Overdue. Each export is in the audit log, with the filter, the team and how many
 | `GET /progress/courses/<id>/gradebook/export`            | The whole gradebook as a CSV file                                             |
 | `GET /progress/learners/export?status=late&unit=<id>`    | The people of every course as a CSV file                                      |
 
+The gradebook has the latest score of each lesson. A course grade is final once every lesson that
+counts has reported a percentage, so a new lesson, or one that only says passed or failed, puts it back
+to "so far". Give such a lesson a weight of 0. Optional and hidden lessons never count.
+
 The two addresses for the learners of one course also take `unitId=<id>`, for one team with the
 teams under it, or `groupId=<id>`, for one group. Both at once are refused with a 400. A team the
 caller may not see is a 404, like one that does not exist, and so is a group for anyone who may not

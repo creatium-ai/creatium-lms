@@ -1,9 +1,10 @@
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { courseItems, courseModules, courses } from '../schema.js';
 import { type GradeCategoryJson, type GradeLevelJson } from '../schema/course-rules.js';
 import { type Database } from '../sign-in.js';
 import { type UnitScope } from '../unit-scope.js';
 import { courseInScope } from './course-scope.js';
+import { isRequired, THE_ITEM } from './items/shown.js';
 import { notDeleted } from './not-deleted.js';
 
 /** What can report a score: the kinds that `listKeptResults` reads. */
@@ -34,14 +35,10 @@ export interface GradedCourse extends GradeExtras {
 
 /**
  * Which lessons have a place in the course grade: the one rule for the settings, the gradebook,
- * its file and the learner. One that was taken out has none, and neither has an optional one: a
- * learner may leave it, and the grade has to be complete without it.
+ * its file and the learner. One that was taken out or is hidden has none, and neither has an
+ * optional one: a learner may leave it, and the grade has to be complete without it.
  */
-const inTheGrade = and(
-  isNull(courseItems.removedAt),
-  eq(courseItems.optional, false),
-  inArray(courseItems.kind, SCORED_KINDS),
-);
+const inTheGrade = and(isRequired(THE_ITEM), inArray(courseItems.kind, SCORED_KINDS));
 
 const EXTRAS = {
   passPercent: courses.gradePassPercent,

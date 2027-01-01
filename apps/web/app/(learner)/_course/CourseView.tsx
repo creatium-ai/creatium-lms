@@ -5,6 +5,7 @@ import type { JSX, ReactNode } from 'react';
 import type { MyCourse } from '../../_api/my-course';
 import { ActionLink } from '../../admin/_ui/parts';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
+import { CourseNews } from '../_announcements/CourseNews';
 import { EarnedCertificate } from '../_certificates/EarnedCertificate';
 import { accessOf } from '../_courses/access';
 import { AndAccess } from '../_courses/AccessLine';
@@ -14,6 +15,7 @@ import { AndDueDay } from '../_courses/DueDay';
 import { dueOfCourse, type PathDue } from '../_courses/path-groups';
 import { SurveyCard } from '../_survey/SurveyCard';
 import { coursePath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
+import { FramedNews } from './AfterCourse';
 import { ClosedNotice } from './ClosedNotice';
 import { BackLink, canTryAgain, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, DoneBanner, Outcome, Title, TitleRow } from './CourseView.styles';
@@ -92,6 +94,7 @@ function Page({ course, due, objectives, children, survey }: PageProps): JSX.Ele
     <Split>
       <Column className={parts.column}>
         <BackLink lesson={course.course} />
+        <CourseNews />
         {children}
         <TitleRow className={parts.titleRow}>
           <Title>
@@ -143,6 +146,7 @@ export function CourseView({ course: source, paths, openFailed = false }: Course
           <EarnedCertificate courseId={course.course.id} />
         </Under>
       ) : null}
+      {Frame ? <FramedNews /> : null}
     </>
   );
   const survey = <SurveyCard courseId={course.course.id} isDone={course.state === 'completed'} />;

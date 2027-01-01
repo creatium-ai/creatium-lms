@@ -24,6 +24,7 @@ export const AUDIT_SUBJECT_TYPES = [
   'notification',
   'notification_group',
   'own_field',
+  'company_policy',
   'connector',
   'connector_app',
   'ai_provider',

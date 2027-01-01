@@ -15,6 +15,7 @@ const MAX_DESCRIPTION = 500;
 /** An item as an author sends it. Without `content` it keeps what it has. */
 export interface SentItem {
   optional?: boolean;
+  hidden?: boolean;
   id?: string;
   title: string;
   description: string | null;
@@ -24,6 +25,7 @@ export interface SentItem {
 /** A new item that is a copy of one in the library. What is left out is copied too. */
 export interface SentCopy {
   optional?: boolean;
+  hidden?: boolean;
   libraryItemId: string;
   title?: string;
   description?: string | null;
@@ -32,6 +34,7 @@ export interface SentCopy {
 export interface SentModule {
   id?: string;
   title: string;
+  hidden?: boolean;
   items: (SentItem | SentCopy)[];
 }
 
@@ -176,7 +179,7 @@ export async function copiedIn(
         return { module, item };
       }
       const copy = 'item' in found ? copyOf(found.item, each) : copyOfUpload(found.course, each);
-      items.push({ ...copy, optional: each.optional });
+      items.push({ ...copy, optional: each.optional, hidden: each.hidden });
     }
     modules.push({ ...rest, items });
   }

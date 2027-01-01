@@ -5,13 +5,21 @@ import { initialsOf } from '@open-lms/maker-ui';
 import { useContext, useState, type JSX, type ReactNode } from 'react';
 import { DesktopLink } from '../../../_desktop/DesktopLink';
 import { MY_LMS_PATH, MY_LMS_TITLE } from '../../../_lms/paths';
+import { MINE } from '../../../_policies/copy';
 import { ADMIN_HOME } from '../../../admin/_menu/menu';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
 import { LEARNER_HOME, SETTINGS_TITLE } from '../../_ui/routes';
 import { useSelf } from '../_shared/account-context';
 import { ConnectedCount } from '../_shared/ConnectorNews';
 import { RememberEmpty } from '../known-empty';
-import { CalendarCard, Connectors, DownloadMyData, GoogleSignIn, MyLms } from '../paper/parts';
+import {
+  CalendarCard,
+  Connectors,
+  DownloadMyData,
+  GoogleSignIn,
+  MyLms,
+  MyPolicies,
+} from '../paper/parts';
 import { Profile } from '../paper/Profile';
 import paper from '../paper/settings.module.css';
 import ui from '../paper/ui.module.css';
@@ -79,7 +87,7 @@ function AccountLinks({ download, hasMessage }: LinksProps): JSX.Element | null 
 
 type Parts = SettingsProps & { phone: boolean };
 
-function Services({ google, lms, calendar, desktopApp, phone }: Parts): JSX.Element {
+function Services({ google, lms, calendar, desktopApp, policies, phone }: Parts): JSX.Element {
   const showSignIn = useShowsApps(google ? 1 : 0);
   return (
     <div className={styles.services}>
@@ -96,6 +104,11 @@ function Services({ google, lms, calendar, desktopApp, phone }: Parts): JSX.Elem
       {calendar !== undefined && (
         <Disclosure label="Calendar" inline={!phone} initiallyOpen={calendar === 'failed'}>
           <CalendarCard calendar={calendar} />
+        </Disclosure>
+      )}
+      {policies && (
+        <Disclosure label={MINE.title} inline={!phone}>
+          <MyPolicies items={policies} />
         </Disclosure>
       )}
       {desktopApp && <DesktopLink />}

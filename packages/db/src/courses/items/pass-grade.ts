@@ -5,6 +5,7 @@ import { wholeOrganisation } from '../../unit-scope.js';
 import { findGradedCourse, type GradedCourse } from '../graded-lessons.js';
 import { rowsOf } from '../raw.js';
 import { type KeptResult, listKeptResults } from '../scores.js';
+import { isRequired } from './shown.js';
 
 /** Whether these results of one person make a final grade at or above the course's pass grade. */
 export type PassRule = (course: GradedCourse, results: readonly KeptResult[]) => boolean;
@@ -34,7 +35,7 @@ const readyIn = (courseId: SQL, people: SQL): SQL => sql`
     and c.grades_enabled and c.grade_pass_percent is not null
     and not exists (
       select 1 from course_items i
-      where i.course_id = c.id and i.removed_at is null and not i.optional
+      where i.course_id = c.id and ${isRequired()}
         and not exists (select 1 from attempts a
           where a.enrolment_id = e.id and a.item_id = i.id and a.completed_at is not null))`;
 

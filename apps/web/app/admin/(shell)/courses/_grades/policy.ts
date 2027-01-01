@@ -143,3 +143,30 @@ export function extrasText({ pass, categories, levels }: Draft): string | null {
   ];
   return parts.length === 0 ? null : parts.join(', ');
 }
+
+/** What was read anew, but for what the author changed: that stays as it was typed. */
+const newest = <T>(typed: T, before: T, now: T): T =>
+  typed === undefined || JSON.stringify(typed) === JSON.stringify(before) ? now : typed;
+
+/** The draft with what was read anew. What the author typed since `saved` stays as it is. */
+export function broughtUpToDate(draft: Draft, saved: CourseGrading, fresh: CourseGrading): Draft {
+  const before = draftOf(saved);
+  const now = draftOf(fresh);
+  const categories = newest(draft.categories, before.categories, now.categories);
+  const isThere = new Set(categories.map(({ id }) => id));
+  const placeOf = (id: string) => {
+    const place = newest(draft.places[id], before.places[id], now.places[id]);
+    return place !== undefined && isThere.has(place) ? place : undefined;
+  };
+  const ids = Object.keys(now.weights);
+  return {
+    enabled: newest(draft.enabled, before.enabled, now.enabled),
+    weights: Object.fromEntries(
+      ids.map((id) => [id, newest(draft.weights[id], before.weights[id], now.weights[id])]),
+    ),
+    places: Object.fromEntries(ids.map((id) => [id, placeOf(id)])),
+    pass: newest(draft.pass, before.pass, now.pass),
+    categories,
+    levels: newest(draft.levels, before.levels, now.levels),
+  };
+}

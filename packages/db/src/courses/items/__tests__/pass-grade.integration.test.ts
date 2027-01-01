@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { finishedAt } from '../../../__tests__/course-item-seeds.js';
+import { finishedAt, setHidden } from '../../../__tests__/course-item-seeds.js';
 import { seedCourse, stored } from '../../../__tests__/course-seeds.js';
 import { seedRule, standing } from '../../../__tests__/enrolment-rules.js';
 import { judgeByAverage, seedGraded } from '../../../__tests__/pass-grade-seeds.js';
@@ -121,5 +121,14 @@ describe('a course with a pass grade', () => {
     const all = await stored.attemptsOf(t.db, graded.who.id);
     const own = all.find(({ itemId }) => itemId === null);
     expect(own).toMatchObject({ progress: 1, completedAt: null });
+  });
+
+  it('waits for neither a hidden lesson nor its score', async () => {
+    const graded = await seedGraded(t.db, org, 70);
+    await setHidden(t.db, graded.who.items[1]);
+    await graded.score(0, 6);
+    expect(await isFinished(graded)).toBe(false);
+    await graded.score(0, 7);
+    expect(await isFinished(graded)).toBe(true);
   });
 });

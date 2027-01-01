@@ -23,13 +23,15 @@ test('an admin weighs two lessons, then reads and saves the gradebook', async ({
   await expect(card.getByText('Grade settings saved.')).toBeVisible();
   await expectSound(page);
 
+  // A phone lists the people instead, as the next journey checks.
+  await page.setViewportSize({ width: 1280, height: 800 });
   await courses.open(`${REPORT_PATH}/${COURSES.crowded}`);
   await courses.main.getByRole('link', { name: 'Gradebook' }).click();
   await expect(courses.main.getByRole('heading', { level: 1, name: 'Gradebook' })).toBeVisible();
   const table = courses.main.getByRole('table', { name: 'Scores by person and lesson' });
   await expect(table.getByRole('columnheader', { name: 'Course grade' })).toBeVisible();
-  // 90% counts once and 40% three times.
-  await expect(table.getByText('53%').first()).toBeVisible();
+  // 90% counts once and 40% three times: 52.5%, never rounded up.
+  await expect(table.getByText('52%').first()).toBeVisible();
   await expect(table.getByText('No score yet').first()).toBeVisible();
   await expectSound(page);
 

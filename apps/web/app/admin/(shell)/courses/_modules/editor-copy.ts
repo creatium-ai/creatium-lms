@@ -35,6 +35,9 @@ export const EDITOR_COPY = {
   up: 'Move up',
   down: 'Move down',
   elsewhere: 'Move to another module',
+  hide: 'Hide',
+  show: 'Show',
+  hidden: 'Hidden',
   remove: 'Remove',
   noLength: 'No length yet',
   changeTitle: 'Change the lesson',
@@ -90,6 +93,8 @@ export const SAID = {
     `${title} is now module ${place} of ${of}.`,
   added: (title: string, module: string): string => `${title} added to ${module}.`,
   addedAll: (count: number): string => `${count} lessons added.`,
+  hidden: (title: string): string => `${title} is hidden from learners.`,
+  shown: (title: string): string => `${title} is shown to learners.`,
   changed: (title: string): string => `${title} changed.`,
   removed: (title: string): string => `${title} removed.`,
   moved: (title: string, place: number, of: number, module: string): string =>

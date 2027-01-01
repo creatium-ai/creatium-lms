@@ -1,4 +1,5 @@
 export * from './active-course.js';
+export * from './announcements.js';
 export { soonestDueAt } from './soonest-due.js';
 export { SKILL_IDS_MAX } from './assessment.js';
 export * from './assign-file.js';

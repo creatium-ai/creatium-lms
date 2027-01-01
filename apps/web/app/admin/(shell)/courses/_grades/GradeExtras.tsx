@@ -80,8 +80,7 @@ const Levels = ({ state }: PartProps): JSX.Element => (
   />
 );
 
-/** What a course may add to its grade, in a line until someone asks for it. */
-export function GradeExtras({ state, weighs }: PartProps & { weighs: boolean }): JSX.Element {
+function Extras({ state, weighs }: PartProps & { weighs: boolean }): JSX.Element {
   const id = useId();
   const [isWanted, setWanted] = useState(false);
   // What has to be put right is never behind a button.
@@ -114,3 +113,7 @@ export function GradeExtras({ state, weighs }: PartProps & { weighs: boolean }):
     </>
   );
 }
+
+/** What a course may add to its grade, in a line until someone asks for it. */
+export const GradeExtras = (props: PartProps & { weighs: boolean }): JSX.Element | null =>
+  props.state.draft.enabled && props.state.saved.lessons.length > 0 ? <Extras {...props} /> : null;

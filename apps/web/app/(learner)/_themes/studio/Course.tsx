@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type JSX } from 'react';
+import { CourseNews } from '../../_announcements/CourseNews';
 import { EarnedCertificate } from '../../_certificates/EarnedCertificate';
 import { ITEM_KIND_LABEL } from '../../_courses/course-row';
 import { AndAccess } from '../../_courses/AccessLine';
@@ -71,6 +72,7 @@ export function Course({ course }: { course: CourseData }): JSX.Element {
         <div className={styles.name}>
           <h1>{course.title}</h1>
           <Standing course={course} />
+          <CourseNews line />
           {course.finishedOn === null ? null : <EarnedCertificate courseId={course.id} />}
         </div>
         <div className={styles.tabs} role="group" aria-label="Show">

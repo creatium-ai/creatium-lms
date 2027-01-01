@@ -123,7 +123,7 @@ async function takeLibraryPackage(
   }
 }
 
-/** Dormant until library readers and the attach workflow can handle these kinds. */
+/** Takes a package into the library, before any course has it. */
 export function registerLibraryPackageUploadRoute(
   api: Api,
   db: () => Database,

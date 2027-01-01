@@ -24,6 +24,7 @@ vi.mock(
   async () => (await import('../../../../../../test/next-navigation')).navigationMock,
 );
 vi.mock('../../../../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../../../../_policies/open-policy', () => ({ openPolicy: async () => null }));
 
 const base = 'https://api.example.test';
 const api = base + '/admin/jobs';

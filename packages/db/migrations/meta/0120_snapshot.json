@@ -1,6 +1,6 @@
 {
-  "id": "8525939f-d092-4f19-a523-4e62c3af7a17",
-  "prevId": "d718b48f-7e7e-4267-a366-4d65eebfd647",
+  "id": "93f7b803-e949-45bd-b4a2-85ed3ae81249",
+  "prevId": "a86d103f-6670-4ebc-b47e-0f1055c88636",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2840,33 +2840,6 @@
           "notNull": true,
           "default": false
         },
-        "grades_enabled": {
-          "name": "grades_enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "grade_pass_percent": {
-          "name": "grade_pass_percent",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "grade_categories": {
-          "name": "grade_categories",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "grade_levels": {
-          "name": "grade_levels",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
         "modules_revision": {
           "name": "modules_revision",
           "type": "integer",
@@ -3128,10 +3101,6 @@
         "courses_duration_in_range": {
           "name": "courses_duration_in_range",
           "value": "\"courses\".\"duration_seconds\" between 1 and 86400"
-        },
-        "courses_grade_pass_percent_in_range": {
-          "name": "courses_grade_pass_percent_in_range",
-          "value": "\"courses\".\"grade_pass_percent\" between 1 and 100"
         },
         "courses_modules_or_content": {
           "name": "courses_modules_or_content",
@@ -5257,6 +5226,13 @@
           "notNull": true,
           "default": false
         },
+        "hidden": {
+          "name": "hidden",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "kind": {
           "name": "kind",
           "type": "text",
@@ -5363,19 +5339,6 @@
         },
         "library_item_id": {
           "name": "library_item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "grade_weight": {
-          "name": "grade_weight",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "grade_category_id": {
-          "name": "grade_category_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -5689,10 +5652,6 @@
           "name": "course_items_position_in_range",
           "value": "\"course_items\".\"position\" between 0 and 99"
         },
-        "course_items_grade_weight_in_range": {
-          "name": "course_items_grade_weight_in_range",
-          "value": "\"course_items\".\"grade_weight\" between 0 and 100"
-        },
         "course_items_content_url_http": {
           "name": "course_items_content_url_http",
           "value": "\"course_items\".\"content_url\" ~ '^https?://' and char_length(\"course_items\".\"content_url\") <= 2048"
@@ -5774,6 +5733,13 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "hidden": {
+          "name": "hidden",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "created_at": {
           "name": "created_at",
@@ -16086,6 +16052,406 @@
         "push_devices_token_length": {
           "name": "push_devices_token_length",
           "value": "length(\"push_devices\".\"token\") between 1 and 4096"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.company_policies": {
+      "name": "company_policies",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "must_accept": {
+          "name": "must_accept",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "accept_from": {
+          "name": "accept_from",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "company_policies_list": {
+          "name": "company_policies_list",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "company_policies_organisation_id_organisations_id_fk": {
+          "name": "company_policies_organisation_id_organisations_id_fk",
+          "tableFrom": "company_policies",
+          "tableTo": "organisations",
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "company_policies_company": {
+          "name": "company_policies_company",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "organisation_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "company_policies_versions": {
+          "name": "company_policies_versions",
+          "value": "\"company_policies\".\"accept_from\" between 0 and \"company_policies\".\"version\""
+        },
+        "company_policies_title": {
+          "name": "company_policies_title",
+          "value": "char_length(\"company_policies\".\"title\") between 1 and 120"
+        },
+        "company_policies_one_content": {
+          "name": "company_policies_one_content",
+          "value": "num_nonnulls(\"company_policies\".\"body\", \"company_policies\".\"url\") = 1"
+        },
+        "company_policies_https": {
+          "name": "company_policies_https",
+          "value": "\"company_policies\".\"url\" like 'https://%'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.company_policy_acceptances": {
+      "name": "company_policy_acceptances",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "policy_id": {
+          "name": "policy_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "accepted_at": {
+          "name": "accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "company_policy_acceptances_of_policy": {
+          "name": "company_policy_acceptances_of_policy",
+          "columns": [
+            {
+              "expression": "policy_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "company_policy_acceptances_of_company": {
+          "name": "company_policy_acceptances_of_company",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "company_policy_acceptances_person": {
+          "name": "company_policy_acceptances_person",
+          "tableFrom": "company_policy_acceptances",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "company_policy_acceptances_version": {
+          "name": "company_policy_acceptances_version",
+          "tableFrom": "company_policy_acceptances",
+          "tableTo": "company_policy_versions",
+          "columnsFrom": [
+            "policy_id",
+            "version",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "policy_id",
+            "version",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "company_policy_acceptances_pk": {
+          "name": "company_policy_acceptances_pk",
+          "columns": [
+            "user_id",
+            "policy_id",
+            "version"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.company_policy_versions": {
+      "name": "company_policy_versions",
+      "schema": "",
+      "columns": {
+        "policy_id": {
+          "name": "policy_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "company_policy_versions_of_company": {
+          "name": "company_policy_versions_of_company",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "company_policy_versions_policy": {
+          "name": "company_policy_versions_policy",
+          "tableFrom": "company_policy_versions",
+          "tableTo": "company_policies",
+          "columnsFrom": [
+            "policy_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "company_policy_versions_pk": {
+          "name": "company_policy_versions_pk",
+          "columns": [
+            "policy_id",
+            "version"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "company_policy_versions_company": {
+          "name": "company_policy_versions_company",
+          "nullsNotDistinct": false,
+          "columns": [
+            "policy_id",
+            "version",
+            "organisation_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "company_policy_versions_from_one": {
+          "name": "company_policy_versions_from_one",
+          "value": "\"company_policy_versions\".\"version\" > 0"
+        },
+        "company_policy_versions_title": {
+          "name": "company_policy_versions_title",
+          "value": "char_length(\"company_policy_versions\".\"title\") between 1 and 120"
+        },
+        "company_policy_versions_one_content": {
+          "name": "company_policy_versions_one_content",
+          "value": "num_nonnulls(\"company_policy_versions\".\"body\", \"company_policy_versions\".\"url\") = 1"
+        },
+        "company_policy_versions_https": {
+          "name": "company_policy_versions_https",
+          "value": "\"company_policy_versions\".\"url\" like 'https://%'"
         }
       },
       "isRLSEnabled": false

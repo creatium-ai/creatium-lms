@@ -1,3 +1,4 @@
+import * as policies from './audit-company-policies.js';
 import * as notices from './notifications/audit.js';
 import { OWN_FIELDS_DETAILS, OWN_FIELDS_TARGETS, type OwnFieldsAudit } from './audit-own-fields.js';
 import { oneOf } from './audit-roles.js';
@@ -10,7 +11,8 @@ type Released = { account?: string };
 const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
 /** Changes to the company, its skills, fields and notifications. */
-export interface OrganisationAudit extends OwnFieldsAudit, notices.NotificationAudit {
+export interface OrganisationAudit
+  extends OwnFieldsAudit, notices.NotificationAudit, policies.CompanyPoliciesAudit {
   'skill.created': Record<string, never>;
   'skill.renamed': Record<string, never>;
   'organisation.created': Record<string, never>;
@@ -35,6 +37,7 @@ const none = (): Record<string, never> => ({});
 
 export const ORGANISATION_DETAILS = {
   ...OWN_FIELDS_DETAILS,
+  ...policies.COMPANY_POLICIES_DETAILS,
   ...notices.details,
   'skill.created': none,
   'skill.renamed': none,
@@ -60,6 +63,7 @@ export const ORGANISATION_DETAILS = {
 
 export const ORGANISATION_TARGETS = {
   ...OWN_FIELDS_TARGETS,
+  ...policies.COMPANY_POLICIES_TARGETS,
   ...notices.targets,
   'skill.created': 'skill',
   'skill.renamed': 'skill',
