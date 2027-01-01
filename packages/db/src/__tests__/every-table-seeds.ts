@@ -445,5 +445,8 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.assessmentSkills)
     .values({ organisationId: org, courseItemId: test, skillId: skill.id });
+  await db
+    .insert(schema.courseSkills)
+    .values({ organisationId: org, courseId: course.id, skillId: skill.id });
   return org;
 }

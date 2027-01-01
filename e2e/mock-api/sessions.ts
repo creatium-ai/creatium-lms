@@ -23,6 +23,7 @@ export type CallName =
   | 'paths'
   | 'playback'
   | 'profile'
+  | 'skillCourses'
   | 'summary'
   | 'calendarLink'
   | 'noticeChoices'

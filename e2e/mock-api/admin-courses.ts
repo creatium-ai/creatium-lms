@@ -4,6 +4,12 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { readPolicy, savePolicy } from './certificates.ts';
 import { gradebookFile, gradebookOf, readGrading, saveGrading } from './grades.ts';
+import {
+  listAssessmentSkills,
+  readSkillLinks,
+  saveSkillLinks,
+  skillEvidence,
+} from './skill-links.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   endOfDay,
@@ -1225,6 +1231,24 @@ const ROUTES: readonly Route[] = [
     run: (call, [id]) => withCourse(call, id, () => saveGrading(call.token, id, call.body)),
   },
   {
+    method: 'GET',
+    pattern: at('/assessment-skills'),
+    access: MANAGE,
+    run: listAssessmentSkills,
+  },
+  {
+    method: 'GET',
+    pattern: at(`${ONE}/skills`),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, () => readSkillLinks(call.token, id)),
+  },
+  {
+    method: 'PUT',
+    pattern: at(`${ONE}/skills`),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, () => saveSkillLinks(call.token, id, call.body)),
+  },
+  {
     method: 'POST',
     pattern: at(`${ONE}\\/copy`),
     access: MANAGE,
@@ -1325,6 +1349,12 @@ const ROUTES: readonly Route[] = [
     pattern: at('/progress/people/([^/]+)/courses'),
     access: REPORT,
     run: (call, [id]) => pageOf(coursesOf(call, id), call.query),
+  },
+  {
+    method: 'GET',
+    pattern: at('/progress/people/([^/]+)/skill-evidence'),
+    access: REPORT,
+    run: (call, [id]) => skillEvidence(call.token, coursesOf(call, id)),
   },
   {
     method: 'GET',
@@ -1528,7 +1558,7 @@ async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
 }
 
 export const isCoursesPath = (pathname: string): boolean =>
-  /^\/(__courses|courses|deleted-courses|course-categories|category-rules|enrolments|progress)(\/|$)/.test(
+  /^\/(__courses|assessment-skills|courses|deleted-courses|course-categories|category-rules|enrolments|progress)(\/|$)/.test(
     pathname,
   );
 

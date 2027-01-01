@@ -31,6 +31,8 @@ export * from './certificates.js';
 export * from './course-grades.js';
 export * from './gradebook.js';
 export { findGradedCourse, type GradedCourse } from './graded-lessons.js';
+export { readCourseSkills, saveCourseSkills } from './course-skills.js';
+export * from './skill-evidence.js';
 export * from './certificate-download.js';
 export * from './renew.js';
 export * from './catalog.js';

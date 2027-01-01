@@ -35,6 +35,7 @@ const COURSE_FIELDS: Readonly<Record<string, string>> = {
   inOrder: 'lesson order',
   certificates: 'certificate settings',
   grades: 'grade settings',
+  skills: 'the skills it supports',
   catalog: 'whether people can enroll themselves',
   joining: 'how people join',
   joinCode: 'the code to join',

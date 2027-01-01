@@ -6,6 +6,7 @@ import { courseCertificateSettings, coursePictures, courses, courseSurveys } fro
 import { type Database } from '../../sign-in.js';
 import { holdAnyCategory } from '../category-lock.js';
 import { type CourseRow } from '../content-values.js';
+import { copyCourseSkills } from '../course-skills.js';
 import { notDeleted } from '../not-deleted.js';
 import { copyModules } from './modules.js';
 import { copyIdOf, type CopyResult, madeBefore } from './once.js';
@@ -70,6 +71,7 @@ async function copySettings(tx: Transaction, from: CourseRow, to: CourseRow): Pr
   await copyPicture(tx, from, to);
   await copySurvey(tx, from, to);
   await copyCertificateSettings(tx, from, to);
+  await copyCourseSkills(tx, from.id, to.id);
 }
 
 /**

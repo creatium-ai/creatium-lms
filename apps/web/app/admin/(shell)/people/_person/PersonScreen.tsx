@@ -28,6 +28,8 @@ import {
 } from './rules';
 import { PersonSkills, usePersonSkills } from './PersonSkills';
 import type { JobView } from './JobTitle';
+import { SkillEvidence } from './SkillEvidence';
+import type { SkillEvidenceView } from './skill-evidence';
 import { PersonNumbers } from './PersonNumbers';
 import { SideCard } from './SideCard';
 import type { TeamRolesView } from './team-roles';
@@ -92,6 +94,7 @@ interface OnePersonProps {
   groups?: PersonGroupsView | null;
   courses?: PersonCoursesView | null;
   job?: JobView;
+  evidence?: SkillEvidenceView | null;
   ownFields?: OwnFieldsView | null;
 }
 
@@ -142,6 +145,7 @@ function OnePerson(props: OnePersonProps): JSX.Element {
         <L.Main>
           {courses ? <CoursesSection view={courses} /> : null}
           <PersonSkills {...skills} />
+          {props.evidence ? <SkillEvidence view={props.evidence} /> : null}
           <InviteSection {...invite} />
         </L.Main>
         <SideCard
@@ -166,13 +170,15 @@ export interface PersonScreenProps {
   /** The courses the person has; null or left out when the viewer may not see them. */
   courses?: PersonCoursesView | null;
   job?: JobView;
+  /** What they finished for a skill; null or left out when there is none the viewer may see. */
+  evidence?: SkillEvidenceView | null;
   /** The company's own fields; null or left out when there is none the viewer may see. */
   ownFields?: OwnFieldsView | null;
 }
 
 /** One person's page: the person, or why there is none to show. */
 export function PersonScreen(props: PersonScreenProps): JSX.Element {
-  const { view, viewer, added, teamRoles, groups, courses, job, ownFields } = props;
+  const { view, viewer, added, teamRoles, groups, courses, job, evidence, ownFields } = props;
   // A person this page has shown and now cannot find was removed while it was open.
   const [shown, setShown] = useState(view.kind === 'person');
   if (view.kind === 'person' && !shown) {
@@ -189,6 +195,6 @@ export function PersonScreen(props: PersonScreenProps): JSX.Element {
       </PageStack>
     );
   }
-  const shared = { viewer, added, teamRoles, groups, courses, job, ownFields };
+  const shared = { viewer, added, teamRoles, groups, courses, job, evidence, ownFields };
   return <OnePerson person={view.person} {...shared} />;
 }

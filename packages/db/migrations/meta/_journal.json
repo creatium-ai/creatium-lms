@@ -918,6 +918,13 @@
       "when": 1798789210204,
       "tag": "0132_learner_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 133,
+      "version": "7",
+      "when": 1798789270240,
+      "tag": "0133_course_skills",
+      "breakpoints": true
     }
   ]
 }

@@ -40,8 +40,16 @@ export function selected(item: Assessment): string[] {
 }
 
 /** Hold the selected skills until their links are written, including when a skill is being removed. */
-export async function haveSkills(tx: Transaction, organisationId: string, items: Assessment[]) {
-  const ids = new Set(items.flatMap(selected));
+export const haveSkills = (tx: Transaction, organisationId: string, items: Assessment[]) =>
+  holdSkills(tx, organisationId, items.flatMap(selected));
+
+/** Whether the company has all of them. They are held until the transaction ends. */
+export async function holdSkills(
+  tx: Transaction,
+  organisationId: string,
+  skillIds: readonly string[],
+): Promise<boolean> {
+  const ids = new Set(skillIds);
   if (ids.size === 0) {
     return true;
   }

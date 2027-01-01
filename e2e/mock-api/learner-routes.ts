@@ -59,6 +59,7 @@ import {
   type Session,
 } from './sessions.ts';
 import { certificateEnds, renewCourse } from './renewals.ts';
+import { mySkillCourses } from './skill-links.ts';
 import { answerTool } from './tool-page.ts';
 import { uploadedFile } from './uploaded-file.ts';
 
@@ -155,6 +156,12 @@ const ROUTES: readonly Route[] = [
     path: /^\/me\/profile$/,
     name: 'profile',
     run: (c) => readProfile(c.session),
+  },
+  {
+    method: 'GET',
+    path: new RegExp(`^/me/skills/${ID}/courses$`),
+    name: 'skillCourses',
+    run: (c) => mySkillCourses(c.session, c.id),
   },
   {
     method: 'GET',

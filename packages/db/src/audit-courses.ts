@@ -60,6 +60,7 @@ const AUDITED_COURSE_FIELDS = [
   'joinCode',
   'certificates',
   'grades',
+  'skills',
 ] as const;
 type CourseChange = { changed: (typeof AUDITED_COURSE_FIELDS)[number][] };
 
