@@ -127,8 +127,8 @@ describe('a collection for the people of a course', () => {
     expect((await read(who, mine)).items).toEqual([]);
   });
 
-  it('keeps what was written for the authors alone, and says so to its writer', async () => {
-    const { itemId, join } = await collection({ seenBy: 'authors' });
+  it('keeps what was written for the authors alone, and says so to its writer and the authors', async () => {
+    const { itemId, entries, join } = await collection({ seenBy: 'authors' });
     const one = await join(await w.actor());
     const two = await join(await w.actor());
     await one.who.call('post', one.mine, written());
@@ -143,6 +143,8 @@ describe('a collection for the people of a course', () => {
     expect(own.map(({ onlyAuthors }) => onlyAuthors)).toEqual([undefined, true, true]);
     const theirs = (await read(two.who, two.mine)).items;
     expect(theirs.map(({ answers }) => answers[0].value)).toEqual(['Shared']);
+    const all = CourseEntries.parse((await admin.call('get', entries)).body).items;
+    expect(all.map(({ onlyAuthors }) => onlyAuthors)).toEqual([undefined, true, true]);
   });
 
   it('names the limit to who has as many entries as they can', async () => {

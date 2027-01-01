@@ -58,6 +58,16 @@ describe('the entries of a course', () => {
     expect(refresh).toHaveBeenCalled();
   });
 
+  it('says of an entry that stays private that the others do not see it', async () => {
+    vi.mocked(approveEntryAction).mockResolvedValue({ kind: 'saved' });
+    const other = entry({ id: COURSE_ID, person: 'Bo Example' });
+    const items = [entry({ onlyAuthors: true }), other];
+    show({ show: 'waiting', page: { items, nextCursor: null, canChange: true } });
+    expect(screen.getAllByText(C.private)).toHaveLength(1);
+    press(`${C.approve}: Ada Lindqvist`);
+    expect(await screen.findByText(saidApproved('Ada Lindqvist', true))).toBeTruthy();
+  });
+
   it('shows the entry as it is now when its writer changed it meanwhile', async () => {
     vi.mocked(approveEntryAction).mockResolvedValue({ kind: 'conflict' });
     const answers = [{ ...entry().answers[0]!, value: 'Foxtail' }];
