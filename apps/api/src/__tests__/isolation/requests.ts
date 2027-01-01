@@ -661,7 +661,7 @@ const requests: Record<string, With | With[]> = {
     () => ({ ...TERM, was: { term: 'Margin', meaning: 'What is left.', waiting: true } }),
   ),
   'DELETE /courses/:courseId/glossary/terms/:termId': at(
-    (a) => `${glossary(a.course)}/terms/${a.term}`,
+    (a) => `${glossary(a.course)}/terms/${a.acceptedTerm}`,
   ),
   'POST /courses/:courseId/glossary/terms/:termId/decline': at(
     (a) => `${glossary(a.course)}/terms/${a.term}/decline`,

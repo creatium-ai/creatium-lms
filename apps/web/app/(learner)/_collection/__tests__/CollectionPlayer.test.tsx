@@ -241,7 +241,9 @@ describe('a collection for a learner', () => {
       list([mine, entry('Hers'), entry('Theirs', { person: null })]),
     );
     await show();
-    const [own, hers, theirs] = screen.getAllByRole('listitem').slice(-3);
+    const [own, hers, theirs] = ['Mine', 'Hers', 'Theirs'].map((word) =>
+      screen.getByText(word).closest('li'),
+    );
     expect(within(own!).getByText(C.waiting)).toBeTruthy();
     expect(within(hers!).getByText('Ada Example')).toBeTruthy();
     expect(within(theirs!).getByText(C.noName)).toBeTruthy();

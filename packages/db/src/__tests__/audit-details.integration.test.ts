@@ -164,6 +164,8 @@ it('keeps only deletion names, groups of a course, and titles of announcements a
       'course.announcement_added',
       'course.announcement_changed',
       'course.announcement_deleted',
+      // The title of the course that the file was of.
+      'course.backup_deleted',
       'course.deleted_for_good',
       'course.group_added',
       'course.group_changed',
