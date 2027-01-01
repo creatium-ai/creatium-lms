@@ -20,10 +20,11 @@ export interface NewAnnouncement {
 /**
  * `not_published`: nobody could open what the notification is about. `limit`: the company has sent
  * as many as it may today. `taken`: the id stands for something else, or for one deleted since.
+ * `differs`: it is there already, with other words or sent otherwise, and nothing was changed.
  */
 export type CreateAnnouncementResult =
   | { status: 'saved'; announcement: AnnouncementForAuthor }
-  | { status: 'not_allowed' | 'not_found' | 'not_published' | 'limit' | 'taken' };
+  | { status: 'not_allowed' | 'not_found' | 'not_published' | 'limit' | 'taken' | 'differs' };
 
 const NOTIFICATION_LENGTH = 300;
 
@@ -52,14 +53,30 @@ async function wasSent(tx: Transaction, id: string): Promise<boolean> {
   return (await tx.$count(notifications, eq(notifications.id, id))) > 0;
 }
 
+/** What is there under the id, when that is what was asked for. */
+function asAsked(
+  announcement: AnnouncementForAuthor | undefined,
+  { title, text, notify }: NewAnnouncement,
+): CreateAnnouncementResult {
+  if (!announcement) {
+    return { status: 'taken' };
+  }
+  const isSame =
+    announcement.title === title &&
+    announcement.text === text &&
+    (announcement.sent !== null) === notify;
+  return isSame ? { status: 'saved', announcement } : { status: 'differs' };
+}
+
 type Held = NonNullable<Awaited<ReturnType<typeof holdCourse>>>;
 
 async function save(
   tx: Transaction,
   actor: PeopleActor,
   course: Held,
-  { id, title, text, notify }: NewAnnouncement,
+  wanted: NewAnnouncement,
 ): Promise<CreateAnnouncementResult> {
+  const { id, title, text, notify } = wanted;
   const { organisationId } = actor;
   const key = { organisationId, courseId: course.id, id };
   const added = await tx
@@ -77,8 +94,7 @@ async function save(
       details: { title },
     });
   }
-  const announcement = await findAnnouncement(tx, key);
-  return announcement ? { status: 'saved', announcement } : { status: 'taken' };
+  return asAsked(await findAnnouncement(tx, key), wanted);
 }
 
 /**
@@ -110,7 +126,7 @@ export const createAnnouncement = (
     // Asked again after its answer was lost: what may be sent now does not matter any more.
     const announcement = await findAnnouncement(tx, { organisationId, ...wanted });
     if (announcement) {
-      return { status: 'saved', announcement };
+      return asAsked(announcement, wanted);
     }
     if (await wasSent(tx, wanted.id)) {
       return { status: 'taken' };

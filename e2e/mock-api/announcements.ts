@@ -69,7 +69,10 @@ function add(token: string, courseId: string, raw: unknown): Answer {
   const before = listOf(token, courseId);
   const same = before.find((item) => item.id === id);
   if (same) {
-    return { status: 201, body: same };
+    const asAsked = same.title === title && same.text === text && (same.sent !== null) === notify;
+    return asAsked
+      ? { status: 201, body: same }
+      : failure('conflict', [{ path: 'body.id', message: 'Already used' }]);
   }
   if (notify && !courseNow(token, courseId)?.published) {
     return failure('conflict');

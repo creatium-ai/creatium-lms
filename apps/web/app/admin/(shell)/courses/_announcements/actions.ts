@@ -36,6 +36,16 @@ export async function moreAnnouncementsAction(
   return result.ok ? result.data : null;
 }
 
+function refusalOf({ kind, ...more }: { kind: string; paths?: string[] }): string {
+  if (kind !== 'conflict') {
+    return kind === 'not_found' ? 'gone' : kind;
+  }
+  if (more.paths?.includes('body.id')) {
+    return 'differs';
+  }
+  return more.paths?.includes('body.notify') ? 'unpublished' : 'gone';
+}
+
 export async function addAnnouncementAction(id: string, input: unknown): Promise<SaveResult> {
   const course = CourseParams.safeParse({ courseId: id });
   const body = CreateAnnouncementBody.safeParse(input);
@@ -48,10 +58,12 @@ export async function addAnnouncementAction(id: string, input: unknown): Promise
     again(courseId);
     return { kind: 'saved', announcement: result.data };
   }
-  if (result.kind === 'conflict') {
-    return { kind: result.paths?.includes('body.notify') ? 'unpublished' : 'gone' };
+  const kind = refusalOf(result);
+  if (kind === 'differs') {
+    // The list behind the window then has the one that is there.
+    again(courseId);
   }
-  return { kind: result.kind === 'not_found' ? 'gone' : result.kind };
+  return { kind };
 }
 
 export async function editAnnouncementAction(

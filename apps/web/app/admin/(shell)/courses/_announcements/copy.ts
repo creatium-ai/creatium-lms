@@ -31,6 +31,8 @@ const TRY_AGAIN = 'We could not tell if it was saved. It is safe to try again.';
 const WRONG: Readonly<Record<string, string>> = {
   conflict: 'Someone else changed this announcement. Reload the page to see it.',
   unpublished: 'The course is not published, so nothing can be sent. Untick the notification.',
+  differs:
+    'It was posted before, without your last changes. Close this window, then edit it in the list.',
   gone: 'This announcement is not there any more. Reload the page.',
   limit:
     'Your company has reached its daily limit of 20 notifications. Post it without one, or try again after midnight UTC.',

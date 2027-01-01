@@ -84,6 +84,20 @@ describe('sending one as a notification', () => {
     expect(await all()).toMatchObject([{ id, sent: { recipients: 1, opened: 0 } }]);
   });
 
+  it.each([
+    ['other words', { title: 'Another' }],
+    ['another text', { text: 'Another.' }],
+    ['the notification ticked only now', { notify: true }],
+  ])('does not call it saved when it is asked again with %s', async (_what, more) => {
+    const { add, all, sent } = await announcementWorld(db);
+    const id = crypto.randomUUID();
+    await add({ id });
+    expect(await add({ id, ...more })).toEqual({ status: 'differs' });
+    expect(await add({ id })).toMatchObject({ status: 'saved' });
+    expect(await all()).toMatchObject([{ ...words, sent: null }]);
+    expect((await sent()).notifications).toEqual([]);
+  });
+
   it('sends nothing unless it is asked to', async () => {
     const { add, sent, all } = await announcementWorld(db);
     await add();

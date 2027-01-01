@@ -137,6 +137,7 @@ describe('writing one', () => {
   it.each([
     [{ ok: false, kind: 'limit' }, 'daily limit'],
     [{ ok: false, kind: 'conflict', paths: ['body.notify'] }, 'not published'],
+    [{ ok: false, kind: 'conflict', paths: ['body.id'] }, 'without your last changes'],
     [{ ok: false, kind: 'forbidden' }, 'permission'],
   ] as const)('says why it was not posted (%#)', async (answer, words) => {
     await show([]);

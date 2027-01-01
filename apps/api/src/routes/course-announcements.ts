@@ -79,6 +79,10 @@ const CREATE_REFUSED = {
       'too_many_requests',
       `Your company can create up to ${DAILY_NOTIFICATIONS} notifications per UTC day`,
     ),
+  differs: () =>
+    new ApiError('conflict', 'It was added before, and is not what this asks for', [
+      { path: 'body.id', message: 'Already used, with other words or sent otherwise' },
+    ]),
   taken: () => new ApiError('conflict', 'This announcement was deleted, or its id is in use'),
 } as const;
 
@@ -125,7 +129,10 @@ function registerReads(api: Api, db: UseDb): void {
 }
 
 function registerCreate(api: Api, db: UseDb): void {
-  /** Asked again with the same id, it answers the one that is there and sends nothing. */
+  /**
+   * Asked again with the same id, it answers the one that is there and sends nothing. It refuses
+   * when something else is asked for by then, so that nobody takes a change for saved.
+   */
   api.route({
     method: 'post',
     path: PATH,

@@ -128,6 +128,20 @@ describe('sending', () => {
     expect([inbox.status, inbox.body.items?.[0]?.message]).toEqual([200, message]);
   });
 
+  it('refuses a second try that asks for something else', async () => {
+    const { learner, path } = await course();
+    const wanted = body();
+    await admin.call('post', path, wanted);
+    for (const more of [{ title: 'Another' }, { notify: true }]) {
+      const again = await admin.call('post', path, { ...wanted, ...more });
+      expect([again.status, again.body.error.details]).toEqual([
+        409,
+        [{ path: 'body.id', message: expect.any(String) }],
+      ]);
+    }
+    expect((await learner.call('get', '/me/notifications')).body.items).toEqual([]);
+  });
+
   it('is only for who may send notifications; an author still posts without', async () => {
     const { learner, path } = await course();
     const refused = await author.call('post', path, body({ notify: true }));
