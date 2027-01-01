@@ -15,7 +15,7 @@ export const POLL_COPY = {
   results: 'Show results',
   withNames: 'Names are shown to trainers',
   named: 'Learners are told that trainers see who picked what.',
-  anonymous: 'Nobody sees who picked what. Learners are told so.',
+  anonymous: 'Trainers see only how many people picked each one. Learners are told so.',
   optional: 'Optional',
 } as const;
 

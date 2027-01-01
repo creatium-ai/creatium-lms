@@ -22,7 +22,10 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
     ),
   },
   // As they are: without names, the new LMS shows no more of them than this one.
-  { table: schema.pollAnswers, moves: columns('attempt_id organisation_id option_ids') },
+  {
+    table: schema.pollAnswers,
+    moves: columns('attempt_id organisation_id option_ids counted_option_ids'),
+  },
   { table: schema.surveyAsked, moves: columns('enrolment_id organisation_id outcome') },
   {
     table: schema.surveyAnswers,

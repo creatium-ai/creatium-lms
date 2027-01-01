@@ -41,21 +41,28 @@ interface PollFound {
 
 export type PollView = PollFound | { kind: 'missing' } | { kind: 'problem'; problem: ListProblem };
 
-function Results({ content, results }: PollReport): JSX.Element {
+const Bars = ({ content, results }: PollReport): JSX.Element => (
+  <S.Bars>
+    {content.options.map(({ id, text }) => (
+      <div key={id}>
+        <dt>{text}</dt>
+        <Meter value={shareOf(results, id)} />
+        <dd>{countOf(results, id)}</dd>
+        <dd>{percentOf(results, id)}</dd>
+      </div>
+    ))}
+  </S.Bars>
+);
+
+/** Without names, no number is there before enough people answered. */
+function Results(report: PollReport): JSX.Element {
+  const { content, results } = report;
+  const isWaiting = !content.withNames && results.answered === 0;
   return (
-    <Card title={C.results} description={answeredBy(results.answered)}>
+    <Card title={C.results} description={isWaiting ? C.tooFew : answeredBy(results.answered)}>
       <Stack>
         <S.Lead>{content.question}</S.Lead>
-        <S.Bars>
-          {content.options.map(({ id, text }) => (
-            <div key={id}>
-              <dt>{text}</dt>
-              <Meter value={shareOf(results, id)} />
-              <dd>{countOf(results, id)}</dd>
-              <dd>{percentOf(results, id)}</dd>
-            </div>
-          ))}
-        </S.Bars>
+        {isWaiting ? null : <Bars {...report} />}
         {content.withNames ? null : <S.Lead>{C.anonymous}</S.Lead>}
       </Stack>
     </Card>

@@ -51,6 +51,17 @@ it('shows how many picked each answer, and says that nobody is named', () => {
   );
 });
 
+it('says that results come later, with no number, before enough people answered', () => {
+  show({ results: resultsOf(0, 0) });
+  expect(screen.getByText(C.tooFew)).toBeTruthy();
+  expect(screen.queryByRole('definition')).toBeNull();
+  expect(screen.queryByText(/people answered$/)).toBeNull();
+  cleanup();
+  show({ content: aPoll({ withNames: true }), results: resultsOf(0, 0), people: [] });
+  expect(screen.queryByText(C.tooFew)).toBeNull();
+  expect(screen.getByText('0 people answered')).toBeTruthy();
+});
+
 it('names people only for a poll with names', () => {
   const person = { userId: 'u1', displayName: 'Ada Holm', email: null };
   const unnamed = { userId: 'u2', displayName: null, email: 'bo@example.org' };

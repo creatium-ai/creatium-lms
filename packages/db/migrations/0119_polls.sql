@@ -3,6 +3,7 @@ CREATE TABLE "poll_answers" (
 	"attempt_id" uuid PRIMARY KEY NOT NULL,
 	"organisation_id" uuid NOT NULL,
 	"option_ids" jsonb NOT NULL,
+	"counted_option_ids" jsonb,
 	CONSTRAINT "poll_answers_picked" CHECK (jsonb_array_length("poll_answers"."option_ids") between 1 and 10)
 );
 --> statement-breakpoint

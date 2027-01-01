@@ -95,6 +95,18 @@ describe('a poll', () => {
     expect(screen.getByText('Your answer').closest('dt')?.textContent).toContain(LIST.text);
   });
 
+  it('says that results come once enough people answered, and shows only the own answer', async () => {
+    opens(aPoll());
+    answers({ optionIds: [LIST.id], results: resultsOf(0, 0) });
+    await show();
+    fireEvent.click(screen.getByRole('radio', { name: LIST.text }));
+    await press('Send answer');
+    expect(text()).toContain('Results show once enough people have answered.');
+    expect(text()).not.toContain('0 people');
+    expect(screen.queryByRole('definition')).toBeNull();
+    expect(screen.getByText('Your answer').closest('li')?.textContent).toContain(LIST.text);
+  });
+
   it('takes several where that is allowed, and keeps results to itself where it should', async () => {
     opens(aPoll({ many: true, showResults: 'never' }));
     answers({ optionIds: [CALLS.id, LIST.id], results: null });
@@ -112,12 +124,12 @@ describe('a poll', () => {
   });
 
   it('shows an earlier answer, and lets it be changed or kept', async () => {
-    opens(aPoll(), { optionIds: [CALLS.id], results: resultsOf(1, 0) });
+    opens(aPoll(), { optionIds: [CALLS.id], results: resultsOf(3, 0) });
     await show();
     await press('Change answer');
     expect(screen.getByRole('radio', { name: CALLS.text })).toHaveProperty('ariaChecked', 'true');
     await press('Keep my answer');
-    expect(text()).toContain('1 person answered.');
+    expect(text()).toContain('3 people answered.');
     expect(sendPoll).not.toHaveBeenCalled();
   });
 

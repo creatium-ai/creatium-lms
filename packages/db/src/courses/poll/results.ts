@@ -1,8 +1,8 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { attempts, pollAnswers, type PollJson } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
-import { type CourseItemRow } from '../modules/values.js';
 import { rowsOf } from '../raw.js';
+import { answersTo, type PollPlace } from './together.js';
 
 /** How everyone answered. Every answer of the poll is here, also one that nobody picked. */
 export interface PollCounts {
@@ -23,21 +23,23 @@ interface CountRow {
 
 /**
  * Everyone's answers together, always of the whole course. Counted for one team, or without the
- * people who left, the difference would tell what one person picked.
+ * people who left, the difference would tell what one person picked. For the same reason a poll
+ * without names counts only answers that enough people gave together.
  */
 export async function countPoll(
   db: Database,
-  { id, organisationId }: Pick<CourseItemRow, 'id' | 'organisationId'>,
-  { options }: PollJson,
+  place: PollPlace,
+  { options, withNames }: PollJson,
 ): Promise<PollCounts> {
+  const counted = withNames ? sql`option_ids` : sql`counted_option_ids`;
   const [row] = await rowsOf<CountRow>(
     db,
     sql`with given as (
-          select p.option_ids from poll_answers p join attempts a on a.id = p.attempt_id
-          where a.item_id = ${id} and p.organisation_id = ${organisationId}),
+          select one.${counted} as picks from (${answersTo(place)}) as one
+          where one.${counted} is not null),
         picked as (
           select one.id, count(*)::int as "count"
-          from given, jsonb_array_elements_text(given.option_ids) as one(id) group by one.id)
+          from given, jsonb_array_elements_text(given.picks) as one(id) group by one.id)
         select (select count(*)::int from given) as "answered",
           coalesce((select jsonb_object_agg(picked.id, picked."count") from picked), '{}'::jsonb)
             as "picked"`,
@@ -51,7 +53,7 @@ export async function countPoll(
 /** A poll as the person of this attempt sees it. */
 export async function pollStateOf(
   db: Database,
-  item: Pick<CourseItemRow, 'id' | 'organisationId'>,
+  item: PollPlace,
   poll: PollJson,
   attemptId: string,
 ): Promise<MyPollState> {

@@ -7,6 +7,7 @@ import { holdCourse } from '../launch.js';
 import { type CourseItemRow } from '../modules/values.js';
 import { type AttemptOwner, type AttemptRefusal, completeByRule } from '../progress.js';
 import { type MyPollState, pollStateOf } from './results.js';
+import { countTogether } from './together.js';
 
 export interface PollAnswer extends AttemptOwner {
   optionIds: readonly string[];
@@ -23,7 +24,10 @@ export type PollRefusal = AttemptRefusal | 'poll_changed' | 'one_answer';
 export type PollAnswerResult =
   { status: 'ok'; attempt: AttemptState; poll: MyPollState } | { status: PollRefusal };
 
-/** The item of the caller's attempt, and its course held so that no save changes the poll now. */
+/**
+ * The item of the caller's attempt, and its course held so that no save changes the poll now. The
+ * item is held too: two people who answer at once are counted one after the other.
+ */
 async function heldPoll(
   tx: Transaction,
   { organisationId, userId, attemptId }: AttemptOwner,
@@ -46,7 +50,11 @@ async function heldPoll(
   if (!found.itemId) {
     return 'wrong_rule';
   }
-  const [item] = await tx.select().from(courseItems).where(eq(courseItems.id, found.itemId));
+  const [item] = await tx
+    .select()
+    .from(courseItems)
+    .where(eq(courseItems.id, found.itemId))
+    .for('no key update');
   return item?.poll ? item : 'wrong_rule';
 }
 
@@ -78,11 +86,15 @@ export const answerPoll = (db: Database, answer: PollAnswer): Promise<PollAnswer
       return completed;
     }
     const { organisationId, attemptId } = answer;
-    const optionIds = [...answer.optionIds];
+    // In one order, so that the same picks are never taken for a change.
+    const optionIds = [...answer.optionIds].sort();
     await tx
       .insert(pollAnswers)
       .values({ attemptId, organisationId, optionIds })
       .onConflictDoUpdate({ target: pollAnswers.attemptId, set: { optionIds } });
+    if (!poll.withNames) {
+      await countTogether(tx, item);
+    }
     return {
       status: 'ok',
       attempt: completed.attempt,

@@ -73,6 +73,17 @@ async function another({ organisationId, courseId }: Asked): Promise<string> {
   return userId;
 }
 
+/** Other people who pick these, one after the other. */
+async function others(who: Asked, ...picks: number[]): Promise<string[]> {
+  const people: string[] = [];
+  for (const pick of picks) {
+    const userId = await another(who);
+    await answer(who, [pick], userId);
+    people.push(userId);
+  }
+  return people;
+}
+
 const reportOf = ({ organisationId, courseId, itemId }: Asked, units: 'all' | string[] = 'all') =>
   pollReport(t.db, { scope: { organisationId, units }, courseId, itemId, limit: 10 });
 
@@ -100,20 +111,15 @@ async function save(who: Asked, poll: PollJson) {
 describe('an answer to a poll', () => {
   it('completes the lesson, shows the counts, and can be changed', async () => {
     const who = await asked();
-    await answer(who, [0], await another(who));
+    await others(who, 0, 0);
     const first = await answer(who, [0]);
     expect(first).toMatchObject({
       status: 'ok',
       attempt: { progress: 1, completedAt: expect.any(Date) },
-      poll: { results: { answered: 2, counts: [{ count: 2 }, { count: 0 }] } },
+      poll: { results: { answered: 3, counts: [{ count: 3 }, { count: 0 }] } },
     });
     const changed = await answer(who, [1]);
-    expect(changed).toMatchObject({
-      poll: {
-        optionIds: [who.poll.options[1].id],
-        results: { answered: 2, counts: [{ count: 1 }, { count: 1 }] },
-      },
-    });
+    expect(changed).toMatchObject({ poll: { optionIds: [who.poll.options[1].id] } });
     const mine = await findMyOutline(t.db, who);
     const modules = mine.status === 'found' ? mine.outline.modules : [];
     expect(modules[0]?.items.map(({ attempt }) => attempt?.completedAt ?? null)).toEqual([
@@ -125,18 +131,20 @@ describe('an answer to a poll', () => {
   it('shows nothing of the others before it, or ever where the poll says so', async () => {
     const who = await asked({ showResults: 'never' });
     const open_ = await asked();
-    await answer(open_, [0], await another(open_));
+    await others(open_, 0, 0, 1);
     const place = { id: open_.itemId, organisationId: open_.organisationId };
     expect(await pollStateOf(t.db, place, open_.poll, await open(open_))).toEqual({
       optionIds: [],
       results: null,
     });
+    await others(who, 0, 0, 1);
     expect(await answer(who, [0])).toMatchObject({ poll: { results: null } });
   });
 
   it('takes several only where that is allowed', async () => {
     expect(await answer(await asked(), [0, 1])).toEqual({ status: 'one_answer' });
-    expect(await answer(await asked({ many: true }), [0, 1])).toMatchObject({
+    const several = await asked({ many: true, withNames: true });
+    expect(await answer(several, [0, 1])).toMatchObject({
       poll: { results: { answered: 1, counts: [{ count: 1 }, { count: 1 }] } },
     });
   });
@@ -199,6 +207,52 @@ describe('an answer to a poll', () => {
   });
 });
 
+describe('a poll without names', () => {
+  const NOTHING = { answered: 0, counts: [{ count: 0 }, { count: 0 }] };
+
+  it('gives no number to the learner or the trainer before three people answered', async () => {
+    const who = await asked();
+    await others(who, 1);
+    expect(await answer(who, [0])).toMatchObject({ poll: { results: NOTHING } });
+    expect((await reportOf(who))?.results).toMatchObject(NOTHING);
+    await others(who, 1);
+    const shown = { answered: 3, counts: [{ count: 1 }, { count: 2 }] };
+    expect((await reportOf(who))?.results).toMatchObject(shown);
+  });
+
+  it('does not tell what one more person picked, or what one changed', async () => {
+    const who = await asked();
+    const [first, second] = await others(who, 0, 0, 1);
+    const shown = { answered: 3, counts: [{ count: 2 }, { count: 1 }] };
+    expect(await answer(who, [1])).toMatchObject({ poll: { results: shown } });
+    await answer(who, [1], first);
+    expect((await reportOf(who))?.results).toMatchObject(shown);
+    // Changed again and back, it is one person still.
+    await answer(who, [0], first);
+    await answer(who, [1], first);
+    expect((await reportOf(who))?.results).toMatchObject(shown);
+    await answer(who, [1], second);
+    expect((await reportOf(who))?.results).toMatchObject({
+      answered: 4,
+      counts: [{ count: 0 }, { count: 4 }],
+    });
+  });
+
+  it('counts people who answer at the same moment one after the other', async () => {
+    const who = await asked();
+    const people = [who.userId, await another(who), await another(who)];
+    await Promise.all(people.map((userId) => open(who, userId)));
+    await Promise.all(people.map((userId) => answer(who, [0], userId)));
+    expect((await reportOf(who))?.results.answered).toBe(3);
+  });
+
+  it('with names every answer is counted at once', async () => {
+    const who = await asked({ withNames: true });
+    expect(await answer(who, [0])).toMatchObject({ poll: { results: { answered: 1 } } });
+    expect((await reportOf(who))?.results.answered).toBe(1);
+  });
+});
+
 describe('changing a poll that people answered', () => {
   it('may add an answer and correct the question, and nothing they relied on', async () => {
     const who = await asked();
@@ -227,9 +281,8 @@ describe('changing a poll that people answered', () => {
 describe('what a trainer sees of a poll', () => {
   it('is counts and nobody’s answer without names, whoever asks, also in the audit log', async () => {
     const who = await asked();
-    const other = await another(who);
+    const [other] = await others(who, 1, 1);
     await answer(who, [0]);
-    await answer(who, [1], other);
     const team = await seedUnit(t.db, who.organisationId);
     const { organisationId } = who;
     await t.db
@@ -238,7 +291,7 @@ describe('what a trainer sees of a poll', () => {
     const all = await reportOf(who);
     expect(all).toMatchObject({
       people: null,
-      results: { answered: 2, counts: [{ count: 1 }, { count: 1 }] },
+      results: { answered: 3, counts: [{ count: 1 }, { count: 2 }] },
     });
     // Of one team, or once somebody left, other counts would tell what one person picked.
     expect(await reportOf(who, [team])).toEqual(all);
@@ -283,7 +336,7 @@ describe('what a trainer sees of a poll', () => {
 
 it('is copied with its course and without the answers', async () => {
   const who = await asked();
-  await answer(who, [0]);
+  await others(who, 0, 0, 1);
   const copy = await copyCourse(t.db, unnamed(who.organisationId), who.courseId);
   if (!copy || copy === 'copy_deleted') {
     throw new Error('there was no course to copy');

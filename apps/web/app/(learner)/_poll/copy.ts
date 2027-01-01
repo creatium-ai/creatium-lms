@@ -1,3 +1,5 @@
+import { SURVEY_GROUP } from '@open-lms/contracts';
+
 export const POLL_COPY = {
   several: 'You can pick several.',
   send: 'Send answer',
@@ -5,6 +7,8 @@ export const POLL_COPY = {
   yours: 'Your answer',
   change: 'Change answer',
   keep: 'Keep my answer',
+  tooFew: 'Results show once enough people have answered.',
+  together: `New answers are added in groups of ${SURVEY_GROUP}.`,
   inPreview: 'Learners see here how everyone answered.',
 } as const;
 

@@ -12760,6 +12760,12 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
+        },
+        "counted_option_ids": {
+          "name": "counted_option_ids",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {

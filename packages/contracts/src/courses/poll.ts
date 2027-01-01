@@ -60,9 +60,12 @@ export type PollContent = z.infer<typeof PollContent>;
 
 const count = z.int().nonnegative();
 
-/** How everyone in the course answered. Every answer is here, also one that nobody picked. */
+/**
+ * How everyone in the course answered. Every answer is here, also one that nobody picked. Without
+ * names, new and changed answers are counted once `SURVEY_GROUP` people gave one.
+ */
 export const PollResults = z.object({
-  /** How many people answered. With several picks each, the counts add up to more. */
+  /** How many people are counted. With several picks each, the counts add up to more. */
   answered: count,
   counts: z.array(z.object({ optionId: z.guid(), count })),
 });

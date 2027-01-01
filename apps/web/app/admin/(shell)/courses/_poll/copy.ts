@@ -1,4 +1,4 @@
-import { LEARNERS_FILE_ROWS } from '@open-lms/contracts';
+import { LEARNERS_FILE_ROWS, SURVEY_GROUP } from '@open-lms/contracts';
 import type { FileProblem } from '../../../_ui/useFileExport';
 
 export const POLL_REPORT = {
@@ -6,7 +6,8 @@ export const POLL_REPORT = {
   answers: 'Who answered what',
   name: 'Name',
   answer: 'Answer',
-  anonymous: 'Answers are anonymous, so names are not shown.',
+  anonymous: `Answers are anonymous. New ones appear in groups of ${SURVEY_GROUP}.`,
+  tooFew: 'Results show once enough people have answered.',
   everyone: 'Everyone who answered in this course.',
   noPeople: 'Nobody you can see has answered yet.',
   course: 'Course report',

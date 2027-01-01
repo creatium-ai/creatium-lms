@@ -18,7 +18,7 @@ export const helpPoll = (): Poll => ({
   withNames: false,
 });
 
-/** How many others picked each answer, by its place. */
+/** How many others picked each answer, by its place. The answer of the caller waits for more. */
 const OTHERS = [2, 1, 0];
 
 /** What the caller sees of a poll: nothing about the others until they answered. */
@@ -26,8 +26,8 @@ export function myPoll(poll: Poll, optionIds: string[] = []): MyPoll {
   const isShown = optionIds.length > 0 && poll.showResults === 'after_answer';
   const counts = poll.options.map(({ id }, index) => ({
     optionId: id,
-    count: (OTHERS[index] ?? 0) + (optionIds.includes(id) ? 1 : 0),
+    count: OTHERS[index] ?? 0,
   }));
   const others = OTHERS.reduce((sum, count) => sum + count, 0);
-  return { optionIds, results: isShown ? { answered: others + 1, counts } : null };
+  return { optionIds, results: isShown ? { answered: others, counts } : null };
 }

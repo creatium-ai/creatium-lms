@@ -55,7 +55,7 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     as: 'poll_answers',
     why: 'what they picked in polls. A poll without names is only in the file they make themselves',
     gives: columns('attempt_id'),
-    leaves: columns('organisation_id option_ids'),
+    leaves: columns('organisation_id option_ids counted_option_ids'),
     reads: {
       lesson: itemTitle(POLL_ITEM),
       question: sql`(select i.poll ->> 'question' from course_items i where i.id = ${POLL_ITEM})`,

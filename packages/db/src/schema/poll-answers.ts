@@ -13,6 +13,11 @@ export const pollAnswers = pgTable(
     attemptId: uuid('attempt_id').primaryKey(),
     organisationId: uuid('organisation_id').notNull(),
     optionIds: jsonb('option_ids').$type<string[]>().notNull(),
+    /**
+     * For a poll without names: what the results count of this answer. Null or an older one while it
+     * waits for enough others. Counted one by one, each change would tell what one person picked.
+     */
+    countedOptionIds: jsonb('counted_option_ids').$type<string[]>(),
   },
   (t) => [
     foreignKey({

@@ -32,7 +32,9 @@ function Results({ content, mine, results }: ShownProps & { results: PollResults
           </div>
         ))}
       </S.Bars>
-      <S.Quiet>{answeredText(results.answered)}</S.Quiet>
+      <S.Quiet>
+        {answeredText(results.answered)} {content.withNames ? null : C.together}
+      </S.Quiet>
     </>
   );
 }
@@ -50,18 +52,24 @@ const Picked = ({ content, mine }: ShownProps): JSX.Element => (
   </S.Picked>
 );
 
+/** Why there are no bars where the poll has them. Only an author who looks gets no results at all. */
+function whyNone({ results }: MyPoll, { showResults }: PollContent): string | null {
+  if (showResults === 'never') {
+    return null;
+  }
+  return results === null ? C.inPreview : C.tooFew;
+}
+
 /** After the answer is in: thanks, the results where they are shown, and a way to change it. */
 export function PollThanks({ content, mine, onChange }: PollThanksProps): JSX.Element {
-  const { results } = mine;
+  const results = mine.results?.answered ? mine.results : null;
+  const why = results ? null : whyNone(mine, content);
   return (
     <S.Form as="div">
       <S.Thanks>{C.thanks}</S.Thanks>
       <S.Asked>{content.question}</S.Asked>
       {results ? <Results {...{ content, mine, results }} /> : <Picked {...{ content, mine }} />}
-      {/* Nobody but an author who looks at the course gets no results of such a poll. */}
-      {results === null && content.showResults === 'after_answer' ? (
-        <S.Quiet>{C.inPreview}</S.Quiet>
-      ) : null}
+      {why === null ? null : <S.Quiet>{why}</S.Quiet>}
       <S.Buttons>
         <Button variant="secondary" onClick={onChange}>
           {C.change}

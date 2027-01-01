@@ -62,6 +62,13 @@ async function learnerOf({ id, path }: Made) {
   return learner;
 }
 
+/** Two other people who pick the first answer: too few to show without the one asked about. */
+async function twoOthers(course: Made): Promise<void> {
+  for (const learner of [await learnerOf(course), await learnerOf(course)]) {
+    await answer(learner, course, 0);
+  }
+}
+
 async function open(learner: Actor, { id, itemId }: Made) {
   const res = await learner.call('post', `/me/courses/${id}/items/${itemId}/launch`);
   expect(res.status).toBe(200);
@@ -88,11 +95,13 @@ describe('a poll in a course', () => {
     expect((await open(learner, course)).poll).toEqual({ optionIds: [], results: null });
     const sent = AnswerPollResponse.parse((await answer(learner, course, 0)).body);
     expect(sent.attempt.completedAt).not.toBeNull();
-    expect(sent.poll.results).toMatchObject({ answered: 1, counts: [{ count: 1 }, { count: 0 }] });
+    const none = { answered: 0, counts: [{ count: 0 }, { count: 0 }] };
+    expect(sent.poll.results).toMatchObject(none);
     await answer(learner, course, 1);
+    await twoOthers(course);
     expect((await open(learner, course)).poll).toMatchObject({
       optionIds: [course.options[1].id],
-      results: { answered: 1, counts: [{ count: 0 }, { count: 1 }] },
+      results: { answered: 3, counts: [{ count: 2 }, { count: 1 }] },
     });
   });
 
@@ -142,19 +151,20 @@ describe('the results of a poll', () => {
     const course = await made();
     const learner = await learnerOf(course);
     await answer(learner, course, 1);
+    await twoOthers(course);
     const read = await manager.call('get', reportPath(course));
     expect(PollReport.parse(read.body)).toMatchObject({
       people: null,
-      results: { answered: 1, counts: [{ count: 0 }, { count: 1 }] },
+      results: { answered: 3, counts: [{ count: 2 }, { count: 1 }] },
     });
     const file = await manager.call('get', `${reportPath(course)}/export`);
     expect(file.text.replace('\ufeff', '').trimEnd().split('\r\n')).toEqual([
       '"Answer","People","Share of people"',
-      '"Practice calls","0","0%"',
-      '"A checklist, printed","1","100%"',
+      '"Practice calls","2","67%"',
+      '"A checklist, printed","1","33%"',
     ]);
     const lessons = await manager.call('get', `/progress/courses/${course.id}/lessons`);
-    expect(LessonReport.parse(lessons.body).items[0]).toMatchObject({ poll: true, finished: 1 });
+    expect(LessonReport.parse(lessons.body).items[0]).toMatchObject({ poll: true, finished: 3 });
 
     const picked = course.options[1].id;
     for (const said of [
@@ -164,6 +174,22 @@ describe('the results of a poll', () => {
       JSON.stringify(await w.db.select().from(schema.auditEvents)).includes(picked),
     ]) {
       expect(said).toBe(false);
+    }
+  });
+
+  it('give no number in the report, the file or the course before enough people answered', async () => {
+    const course = await made();
+    await twoOthers(course);
+    const { results } = PollReport.parse((await manager.call('get', reportPath(course))).body);
+    expect([results.answered, ...results.counts.map(({ count }) => count)]).toEqual([0, 0, 0]);
+    const file = await manager.call('get', `${reportPath(course)}/export`);
+    expect(file.text.replace('\ufeff', '').trimEnd()).toBe(
+      '"Results show once enough people have answered."',
+    );
+    const lessons = await manager.call('get', `/progress/courses/${course.id}/lessons`);
+    for (const { id, text } of course.options) {
+      expect(lessons.text).not.toContain(id);
+      expect(lessons.text).not.toContain(text);
     }
   });
 
