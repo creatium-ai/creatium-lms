@@ -51,6 +51,7 @@ export const ASSIGN_COPY = {
   everyone: 'Everyone',
   everyoneCaption: 'All people in your organization',
   afterCourse: 'People who finish it',
+  inCourse: 'People enrolled in it',
   more: 'There are more than can be shown here.',
 } as const;
 
@@ -90,15 +91,17 @@ export function countTextFor(
   if (count.assigned) {
     return alreadyText(count.assigned.due, from);
   }
-  return who.kind === 'course' ? afterCountText(who.name, count) : countText(count);
+  return who.kind === 'course' ? afterCountText(who.name, count, who.enrolled) : countText(count);
 }
 
+export const fromCategory = (category: string): string => `From the category ${category}`;
 export const actionsFor = (name: string): string => `Actions for ${name}`;
 export const showAllText = (count: number): string => `Show all ${count}`;
 
-export function assignedText({ kind, name }: Audience | Finishers, created: boolean): string {
-  if (kind === 'course') {
-    return afterGivenText(name, created);
+export function assignedText(who: Audience | Finishers, created: boolean): string {
+  const { name } = who;
+  if (who.kind === 'course') {
+    return afterGivenText(name, created, who.enrolled);
   }
   return created
     ? `${name} now has this course.`
@@ -109,15 +112,15 @@ export const giveHeading = (group: string): string => `Give a course to ${group}
 export const givenText = (group: string, course: string, created: boolean): string =>
   created ? `${group} now has ${course}.` : `${group} had ${course} already, so nothing changed.`;
 
-type Removed = Pick<AssignedRow, 'name' | 'afterCourse'>;
+type Removed = Pick<AssignedRow, 'name' | 'afterCourse' | 'enrolled'>;
 export const removeTitle = ({ name, afterCourse }: Removed): string =>
   afterCourse ? afterRemoveTitle(name) : `Take this course from ${name}?`;
 export const removeBody = ({ name, afterCourse }: Removed): string =>
   afterCourse
     ? AFTER_COPY.removeBody
     : `People who have it only through ${name} can no longer open it. What they did so far is kept.`;
-export const removedText = ({ name, afterCourse }: Removed): string =>
-  afterCourse ? afterRemovedText(name) : `${name} no longer has this course.`;
+export const removedText = ({ name, afterCourse, enrolled }: Removed): string =>
+  afterCourse ? afterRemovedText(name, enrolled) : `${name} no longer has this course.`;
 
 const GONE = 'This group or team, or the course, no longer exists. Choose another one.';
 const goneText = (from: GivenFrom): string => (from === 'afterCourse' ? AFTER_COPY.gone : GONE);

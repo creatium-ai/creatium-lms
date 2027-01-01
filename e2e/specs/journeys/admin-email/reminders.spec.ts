@@ -23,13 +23,16 @@ test('an admin chooses days and weekly manager emails', async ({ page, signInAs 
   const before = main.getByRole('group', { name: 'Before the due date' });
   const after = main.getByRole('group', { name: 'After the due date' });
   const saved = savedOn(page);
-  const managers = main.getByRole('checkbox', { name: 'Also email team managers once a week' });
+  const managers = main.getByRole('checkbox', { name: 'Who is late' });
+  const finished = main.getByRole('checkbox', { name: 'Who finished a course' });
   await expect(toggle).not.toBeChecked();
   await expect(before).toHaveCount(0);
   await expect(managers).toHaveCount(0);
   await saved(() => toggle.click());
   await expect(managers).not.toBeChecked();
+  await expect(finished).not.toBeChecked();
   await saved(() => managers.check());
+  await saved(() => finished.check());
   await expect(before.getByRole('checkbox', { name: '7 days' })).toBeChecked();
   await expect(before.getByRole('checkbox', { name: '14 days' })).not.toBeChecked();
   await saved(() => after.getByRole('checkbox', { name: '14 days' }).check());
@@ -38,7 +41,9 @@ test('an admin chooses days and weekly manager emails', async ({ page, signInAs 
   await atEverySize(page, async () => {
     await expect(toggle).toBeChecked();
     await expect(managers).toBeChecked();
-    await expect(managers).toHaveAccessibleDescription(/team members with overdue courses/);
+    await expect(managers).toHaveAccessibleDescription(/with overdue courses/);
+    await expect(finished).toBeChecked();
+    await expect(finished).toHaveAccessibleDescription(/finished a course last week/);
     await expect(before.getByRole('checkbox', { name: '1 day' })).not.toBeChecked();
     await expect(after.getByRole('checkbox', { name: '14 days' })).toBeChecked();
   });
@@ -49,9 +54,14 @@ test('an admin chooses days and weekly manager emails', async ({ page, signInAs 
   await expect(managers).toHaveCount(0);
   await saved(() => toggle.click());
   await expect(managers).toBeChecked();
+  await expect(finished).toBeChecked();
   await saved(() => managers.uncheck());
   await page.reload();
   await expect(managers).not.toBeChecked();
+  await expect(finished).toBeChecked();
+  await saved(() => finished.uncheck());
+  await page.reload();
+  await expect(finished).not.toBeChecked();
 });
 
 test('a page opened earlier does not turn them on again', async ({ page, signInAs }) => {
@@ -138,7 +148,7 @@ test('without email the days cannot be changed, and the reminders can be turned 
   const toggle = main.getByRole('switch', { name: 'Due date reminders' });
   const saved = savedOn(page);
   await saved(() => toggle.click());
-  const managers = main.getByRole('checkbox', { name: 'Also email team managers once a week' });
+  const managers = main.getByRole('checkbox', { name: 'Who is late' });
   await saved(() => managers.check());
   await controlPeople(request, token, { op: 'mail', mode: 'not_configured' });
   await page.reload();

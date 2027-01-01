@@ -33,6 +33,7 @@ import { answerMySignIn } from './my-sign-in.ts';
 import { answerLearner } from './learner-routes.ts';
 import { answerPaths, isPathsPath } from './learning-paths.ts';
 import { answerCompanyPolicies, isCompanyPoliciesPath } from './company-policies.ts';
+import { answerNotes, isNotesPath } from './notes.ts';
 import { answerNotifications, isNotificationsPath } from './notifications.ts';
 import { answerOrgTree, isOrgTreePath } from './org-tree.ts';
 import { answerOverview } from './overview.ts';
@@ -49,10 +50,12 @@ import {
   UNREACHABLE,
   type MockFailure,
 } from './personas.ts';
+import { answerCourseGroups, isCourseGroupsPath } from './course-groups.ts';
 import { answerSurvey, isSurveyPath } from './survey.ts';
 import { answerSetup } from './setup.ts';
 import { SIGN_IN_PAGE, SIGN_IN_PAGE_PATH } from './sign-in-page.ts';
 import { answerUploads, isUploadsPath } from './video-uploads.ts';
+import { answerTeamRequests, isTeamRequestPath } from './team-requests.ts';
 
 const UNAUTHENTICATED: MockFailure = { status: 401, code: 'unauthenticated' };
 const BEARER = /^Bearer (.+)$/;
@@ -149,8 +152,11 @@ const AREAS: readonly Area[] = [
   { holds: isPathsPath, answer: answerPaths },
   { holds: isSurveyPath, answer: answerSurvey },
   { holds: isAnnouncementsPath, answer: answerAnnouncements },
+  { holds: isNotesPath, answer: answerNotes },
+  { holds: isCourseGroupsPath, answer: answerCourseGroups },
   { holds: isCoursePreviewPath, answer: answerCoursePreview },
   { holds: isCatalogPath, answer: answerCatalog },
+  { holds: isTeamRequestPath, answer: answerTeamRequests },
   { holds: isCoursesPath, answer: answerCourses },
   { holds: isAiProviderPath, answer: answerAiProvider },
   { holds: isCreatiumPath, answer: answerCreatium },

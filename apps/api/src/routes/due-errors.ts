@@ -12,6 +12,14 @@ export const dueMoved = (whose = 'This due date'): ApiError =>
     { path: 'body.dueWas', message: 'This is not the due date any more' },
   ]);
 
+/** What a whole category gives is changed for all its courses at once. */
+export const byCategory = (): ApiError =>
+  new ApiError(
+    'conflict',
+    'This course comes with its category. Change the rule of the category.',
+    [{ path: 'params.ruleId', message: 'A category gives this' }],
+  );
+
 /** A removal confirmed against an older due date must be reviewed and sent again. */
 export const deleteDueMoved = (): ApiError =>
   new ApiError('conflict', 'The due date changed. Review it before removing the assignment.', [

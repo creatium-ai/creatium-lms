@@ -9,6 +9,7 @@ import { type OwnValuesOfMany, type PersonHere } from '@open-lms/db';
 import { type ImportLine } from './lines.js';
 import { type OwnCells } from './own-cells.js';
 import { type FindTeam } from './teams.js';
+import { type WorkCells } from './work-cells.js';
 
 /** What the lines are held against. */
 export interface Known {
@@ -24,6 +25,7 @@ export interface Known {
   /** Whether the caller may change someone who holds these roles. */
   mayChange: (roles: string[]) => boolean;
   ownCells: (line: ImportLine) => OwnCells;
+  workCells: (line: ImportLine) => WorkCells;
   /** The own fields of the file where no two people can have the same. */
   unique: ReadonlySet<string>;
   /** What those of these lines who are here have in the own fields of the file. */

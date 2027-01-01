@@ -50,14 +50,20 @@ async function letGo(tx: Transaction, actor: AuditActor, courseId: string) {
   const rules = await tx
     .delete(enrolmentRules)
     .where(or(eq(enrolmentRules.courseId, courseId), eq(afterCourseId, courseId)))
-    .returning({ id: enrolmentRules.id, given: enrolmentRules.courseId });
+    .returning({
+      id: enrolmentRules.id,
+      given: enrolmentRules.courseId,
+      byCategory: enrolmentRules.categoryRuleId,
+    });
   const waiting = rules.filter(({ given }) => given !== courseId);
   await recordRulesGone(tx, actor, courseId, waiting);
   const paths = await tx
     .delete(learningPathCourses)
     .where(eq(learningPathCourses.courseId, courseId))
     .returning({ id: learningPathCourses.pathId });
-  return { ruleIds: rules.map(({ id }) => id), pathIds: paths.map(({ id }) => id) };
+  // The rules of its category come back when it is published there again.
+  const lost = rules.filter(({ byCategory }) => byCategory === null);
+  return { ruleIds: lost.map(({ id }) => id), pathIds: paths.map(({ id }) => id) };
 }
 
 /**

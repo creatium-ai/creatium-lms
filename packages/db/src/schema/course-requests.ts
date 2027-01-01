@@ -22,6 +22,8 @@ export const courseRequests = pgTable(
     createdAt: at('created_at').notNull().defaultNow(),
     /** Since when they are on the waitlist. Null while somebody has to say yes first. */
     waitingSince: at('waiting_since'),
+    /** The direct manager who was told of it. Only compared with the one of now, so no reference. */
+    toldManagerId: uuid('told_manager_id'),
   },
   (t) => [
     uniqueIndex('course_requests_course_user').on(t.courseId, t.userId),

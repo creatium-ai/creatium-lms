@@ -4,10 +4,17 @@ export { type AttemptState } from './attempt-state.js';
 export { type LearningEvent, type OnLearned } from './events.js';
 export { assignByFile, type Assignment, type AssignByFileResult } from './assign-by-file.js';
 export * from './assign-file.js';
+export * from './enrolment-list.js';
 export * from './authoring.js';
 export { createCourseOnce, type CourseTryResult } from './create-try.js';
 export { type CourseSeen } from './changed-meanwhile.js';
 export { copyCourse } from './copy/index.js';
+export {
+  addCourseParts,
+  type CourseParts,
+  type PartsRefusal,
+  type PartsResult,
+} from './parts/index.js';
 export {
   deleteCourse,
   type CourseDeleteResult,
@@ -24,10 +31,13 @@ export * from './certificates.js';
 export * from './course-grades.js';
 export * from './gradebook.js';
 export { findGradedCourse, type GradedCourse } from './graded-lessons.js';
+export { readCourseSkills, saveCourseSkills } from './course-skills.js';
+export * from './skill-evidence.js';
 export * from './certificate-download.js';
 export * from './renew.js';
 export * from './catalog.js';
 export * from './catalog-settings.js';
+export * from './groups/index.js';
 export {
   type CourseKey,
   type JoinRules,
@@ -38,7 +48,10 @@ export {
 } from './join-rules.js';
 export * from './join-rules-save.js';
 export * from './join-requests.js';
-export * from './answer-requests.js';
+export { answerRequests, type RequestsAnswer, type RequestsAnswered } from './answer-requests.js';
+export * from './team-requests.js';
+export * from './request-setting.js';
+export { coursesToTellManagersOf, tellManagersOfRequests } from './manager-notices.js';
 export { coursesToTellOf, tellOfRequests } from './join-notices.js';
 export { coursesWithFreePlaces, dropEndedRequests, fillFreePlaces } from './waitlist.js';
 export * from './catalog-join.js';

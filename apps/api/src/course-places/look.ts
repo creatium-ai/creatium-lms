@@ -1,11 +1,13 @@
 import { permissionsOf, ROLES } from '@open-lms/contracts';
 import {
   type CourseKey,
+  coursesToTellManagersOf,
   coursesToTellOf,
   coursesWithFreePlaces,
   type Database,
   dropEndedRequests,
   fillFreePlaces,
+  tellManagersOfRequests,
   tellOfRequests,
 } from '@open-lms/db';
 import { reasonOf } from '../errors.js';
@@ -17,7 +19,8 @@ const EVERY_MS = 60 * 1000;
 const ANSWER = ROLES.filter((role) => permissionsOf([role]).includes('enrolments.manage'));
 
 /**
- * One look at every open company: gives free places to who waits, and tells admins of requests.
+ * One look at every open company: gives free places to who waits, and tells direct managers or
+ * admins of requests.
  * One course's trouble keeps nothing from the others.
  */
 export async function lookAtPlaces(db: Database, log: Log) {
@@ -42,6 +45,7 @@ export async function lookAtPlaces(db: Database, log: Log) {
   };
   await attempt(() => dropEndedRequests(db));
   await attempt(() => each(coursesWithFreePlaces, (key) => fillFreePlaces(db, key)));
+  await attempt(() => each(coursesToTellManagersOf, (key) => tellManagersOfRequests(db, key)));
   await attempt(() => each(coursesToTellOf, (key) => tellOfRequests(db, key, ANSWER)));
   return counts;
 }

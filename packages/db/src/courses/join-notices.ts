@@ -6,6 +6,7 @@ import { notifications } from '../schema.js';
 import type { Database } from '../sign-in.js';
 import { type CourseKey, holdCourse } from './join-rules.js';
 import { rowsOf } from './raw.js';
+import { managerOf } from './request-manager.js';
 
 interface Notice {
   title: string;
@@ -28,6 +29,11 @@ export const NOTICES = {
   toAnswer: {
     title: 'People asked for a course',
     say: (c) => `${c} has new requests. Answer them on its People tab.`,
+  },
+  toAnswerForTeam: {
+    title: 'Your team asked for a course',
+    say: (c) =>
+      `${c} has new requests from people who report to you. Answer them under Notifications.`,
   },
 } as const satisfies Record<string, Notice>;
 
@@ -93,10 +99,15 @@ export async function tellPeople(
   }
 }
 
-/** Requests nobody was told of yet, and no word about this course in the last day. */
+/**
+ * Requests nobody was told of yet, and no word about this course in the last day. Those a direct
+ * manager answers are not in it, until that manager is gone.
+ */
 const untold = sql`(s.requests_told_at is null or s.requests_told_at <= now() - interval '1 day')
   and exists (select 1 from course_requests r where r.course_id=s.course_id
-    and r.waiting_since is null and r.created_at > coalesce(s.requests_told_at, '-infinity'))`;
+    and r.waiting_since is null and ${managerOf} is null
+    and (r.created_at > coalesce(s.requests_told_at, '-infinity')
+      or r.told_manager_id is not null))`;
 
 const AT_ONCE = 100;
 export const coursesToTellOf = (db: Database): Promise<CourseKey[]> =>
@@ -122,6 +133,8 @@ export const tellOfRequests = (db: Database, key: CourseKey, roles: readonly str
     if (told.length === 0) {
       return false;
     }
+    await tx.execute(sql`update course_requests r set told_manager_id=null
+      where r.course_id=${key.courseId} and r.told_manager_id is not null and ${managerOf} is null`);
     const answers = sql`exists (select 1 from role_assignments a where a.user_id=u.id
       and a.organisation_id=u.organisation_id and a.org_unit_id is null
       and a.role = any(${sql.param([...roles])}::text[]))`;

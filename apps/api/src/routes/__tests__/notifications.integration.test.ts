@@ -223,3 +223,20 @@ it('limits each company to 20 creates including canceled ones', async () => {
   expect(denied.text).toContain('20 notifications');
   expect((await create(scheduled)).state).toBe('scheduled');
 });
+
+it('finds by words in both lists, and one by its id for the admin of its company', async () => {
+  const learner = await world.actor();
+  const given = await create({ ...draft, title: 'Ladder week', message: 'Hold the rails.' });
+  await create({ ...draft, title: 'Other' });
+  const ids = async (who: Actor, path: string) =>
+    ((await who.call(get, path)).body as { items: { id: string }[] }).items.map(({ id }) => id);
+  for (const words of ['ladder', 'RAILS']) {
+    expect(await ids(admin, `${adminPath}?search=${words}`)).toEqual([given.id]);
+    expect(await ids(learner, `${inbox}?search=${words}`)).toEqual([given.id]);
+  }
+  expect(await ids(admin, `${adminPath}?id=${given.id}`)).toEqual([given.id]);
+  const other = await world.actor([adminRole], world.otherOrg);
+  expect(await ids(other, `${adminPath}?id=${given.id}`)).toEqual([]);
+  expect((await learner.call(get, `${inbox}?id=${given.id}`)).status).toBe(400);
+  expect((await admin.call(get, `${adminPath}?search=`)).status).toBe(400);
+});

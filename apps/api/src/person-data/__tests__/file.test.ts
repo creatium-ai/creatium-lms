@@ -90,6 +90,20 @@ describe('the file', () => {
   });
 });
 
+it('says in the file of an admin that the private notes are not in it', async () => {
+  const pageOf = async (own: boolean) => {
+    const file = personFile(AT);
+    for (const given of GIVEN_TABLES.filter(({ onlyForOneself }) => own || !onlyForOneself)) {
+      await file.take(given, []);
+    }
+    return (await readZip(Buffer.concat(await file.finish())))['index.html'];
+  };
+  expect(await pageOf(false)).toContain('<li>The private notes this person wrote');
+  expect(await pageOf(false)).not.toContain('<h2>Your own notes</h2>');
+  expect(await pageOf(true)).toContain('<h2>Your own notes</h2>');
+  expect(await pageOf(true)).not.toContain('The private notes this person wrote');
+});
+
 it('gives other requests a turn before turning more saved state into JSON', async () => {
   const file = personFile(AT);
   const scorm = GIVEN_TABLES.find(({ as }) => as === 'scorm')!;

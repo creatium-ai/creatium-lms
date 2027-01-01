@@ -5,6 +5,7 @@ import { personWith, signedInAs } from '../../../../../../test/me';
 import { resetNavigation } from '../../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../../test/render';
 import { loadMe } from '../../../../../_api/me';
+import { fetchRequestSettings } from '../../../../../_api/course-requests';
 import { fetchSetup } from '../../../../../_api/setup';
 import { UNSURE_MESSAGE } from '../../../../_ui/state-copy';
 import { saveSetup } from '../../../../setup/actions';
@@ -17,6 +18,11 @@ vi.mock(
 );
 vi.mock('../../../../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../../../../_api/setup', () => ({ fetchSetup: vi.fn() }));
+vi.mock('../../../../../_api/course-requests', () => ({ fetchRequestSettings: vi.fn() }));
+vi.mock('../_requests/actions', () => ({
+  changeRequestsAction: vi.fn(),
+  readRequestsAction: vi.fn(),
+}));
 vi.mock('../../../../setup/actions', () => ({ saveSetup: vi.fn() }));
 
 const { organisationId } = personWith();
@@ -36,6 +42,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(loadMe).mockResolvedValue(signedInAs('it_admin'));
   vi.mocked(fetchSetup).mockResolvedValue({ ok: true, data: setup });
+  vi.mocked(fetchRequestSettings).mockResolvedValue({ ok: true, data: { managersAnswer: false } });
 });
 afterEach(cleanup);
 
@@ -94,6 +101,16 @@ it.each([
     expect(save().disabled).toBe(false);
   },
 );
+
+it('shows who answers course requests, also when that could not be read', async () => {
+  renderInTheme(await GeneralPage());
+  expect(screen.getByRole('switch', { name: /Direct managers/ })).toBeTruthy();
+  cleanup();
+  vi.mocked(fetchRequestSettings).mockResolvedValue({ ok: false, kind: 'not_found' });
+  renderInTheme(await GeneralPage());
+  expect(screen.queryByRole('switch')).toBeNull();
+  expect(field().value).toBe('North School');
+});
 
 it('does not send an empty name', async () => {
   renderInTheme(await GeneralPage());

@@ -83,6 +83,7 @@ describe('the learners of one team or group', () => {
       COURSE_ID,
       `limit=50&status=late&unitId=${TEAM.id}&cursor=n1`,
     );
+    expect(loadAmong).toHaveBeenCalledWith(COURSE_ID, TEAM);
     await loadLearners(COURSE_ID, undefined, undefined, GROUP);
     expect(api).toHaveBeenLastCalledWith(COURSE_ID, `limit=50&groupId=${GROUP.id}`);
   });

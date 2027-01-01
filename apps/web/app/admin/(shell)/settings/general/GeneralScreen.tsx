@@ -2,7 +2,7 @@
 
 import type { Setup } from '@open-lms/contracts';
 import { Button, TextField } from '@open-lms/maker-ui';
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import type { ListProblem } from '../../../_list/problem';
 import { ProblemCard } from '../../../_list/ProblemCard';
 import { Card } from '../../../_ui/parts';
@@ -41,50 +41,62 @@ const MESSAGES: Readonly<Record<Exclude<SaveProblem, 'name'> | 'saved', Message>
 const messageOf = (outcome: ReturnType<typeof useName>['outcome']): Message =>
   outcome === null || outcome === 'name' ? null : MESSAGES[outcome];
 
+type NameProps = Pick<GeneralScreenProps, 'organisationId' | 'setup'>;
+
+/** What the company is called. */
+function NameCard({ organisationId, setup }: NameProps): JSX.Element {
+  const { name, type, busy, outcome, save, changed } = useName(organisationId, setup);
+  return (
+    <Below>
+      <Outcome message={messageOf(outcome)} />
+      <Card sx={{ padding: '22px 26px' }}>
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
+          }}
+        >
+          <Fields>
+            <TextField
+              label={COPY.name}
+              name="name"
+              required
+              placeholder={COPY.example}
+              autoComplete="organization"
+              hint={COPY.hint}
+              error={outcome === 'name' ? <span role="alert">{PROBLEMS.name}</span> : undefined}
+              value={name}
+              readOnly={busy}
+              onChange={({ target }) => type(target.value)}
+            />
+            <Save>
+              <Button type="submit" disabled={!changed} loading={busy} busyLabel={COPY.saving}>
+                {COPY.save}
+              </Button>
+            </Save>
+          </Fields>
+        </form>
+      </Card>
+    </Below>
+  );
+}
+
 export interface GeneralScreenProps {
   entry: ShellEntry;
   organisationId: string;
   setup: Setup;
+  /** The other settings of the company, each in a card of its own. */
+  children?: ReactNode;
 }
 
-/** What the company is called. */
-export function GeneralScreen({ entry, organisationId, setup }: GeneralScreenProps): JSX.Element {
-  const { name, type, busy, outcome, save, changed } = useName(organisationId, setup);
+/** What the company is called, and what else counts for all of it. */
+export function GeneralScreen({ entry, children, ...company }: GeneralScreenProps): JSX.Element {
   return (
     <SettingsStack>
       <SettingsPageTop entry={entry} />
-      <Below>
-        <Outcome message={messageOf(outcome)} />
-        <Card sx={{ padding: '22px 26px' }}>
-          <form
-            noValidate
-            onSubmit={(event) => {
-              event.preventDefault();
-              void save();
-            }}
-          >
-            <Fields>
-              <TextField
-                label={COPY.name}
-                name="name"
-                required
-                placeholder={COPY.example}
-                autoComplete="organization"
-                hint={COPY.hint}
-                error={outcome === 'name' ? <span role="alert">{PROBLEMS.name}</span> : undefined}
-                value={name}
-                readOnly={busy}
-                onChange={({ target }) => type(target.value)}
-              />
-              <Save>
-                <Button type="submit" disabled={!changed} loading={busy} busyLabel={COPY.saving}>
-                  {COPY.save}
-                </Button>
-              </Save>
-            </Fields>
-          </form>
-        </Card>
-      </Below>
+      <NameCard {...company} />
+      {children}
     </SettingsStack>
   );
 }
