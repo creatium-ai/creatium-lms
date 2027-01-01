@@ -83,6 +83,15 @@ describe.each(THEMES)('returning to a lesson in $name', ({ Course, Panel }) => {
     expect(screen.queryByRole('link', { name: /Our pricing page/ })).toBeNull();
   });
 
+  it('keeps retry available without claiming failure when the outline cannot be read', async () => {
+    vi.mocked(readOutline).mockResolvedValue(LOST);
+    show(reading, ITEMS.pricing);
+    await finish();
+    expect(screen.getByText('We could not confirm completion. Try again.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: FINISH })).toHaveProperty('disabled', false);
+    expect(confirmFinished).toHaveBeenCalledTimes(1);
+  });
+
   it('can retry a lost finish even though the previous lesson is already complete', async () => {
     vi.mocked(readOutline).mockResolvedValue({ ok: true, data: reading });
     vi.mocked(confirmFinished).mockResolvedValue({ ok: true, data: finished });
