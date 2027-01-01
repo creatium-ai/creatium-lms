@@ -54,7 +54,7 @@ export async function loadLearners(
   const after = cursorOf(rawAfter);
   const [answer, among] = await Promise.all([
     fetchCourseLearners(courseId, queryOf(status, chosen, after)),
-    chosen && loadAmong(chosen),
+    chosen && loadAmong(courseId, chosen),
   ]);
   if (answer.ok) {
     const { items, nextCursor } = answer.data;

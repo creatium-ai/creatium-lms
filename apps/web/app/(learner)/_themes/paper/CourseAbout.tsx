@@ -3,6 +3,7 @@ import { ShellLink } from '../../../admin/_ui/parts';
 import { AccessLine } from '../../_courses/AccessLine';
 import { DueDay } from '../../_courses/DueDay';
 import { LocalDate } from '../../_courses/LocalDate';
+import { yourGroups } from '../../_course/YourGroups';
 import { lessonsText } from '../../_learning/lessons-text';
 import { isBegun, nextItemOf, progressOf, type Course } from '../../_learning/model';
 import { EarnedCertificate } from '../../_certificates/EarnedCertificate';
@@ -29,6 +30,7 @@ function Facts({ course }: { course: Course }): JSX.Element {
     due === null ? null : <DueDay due={{ at: due, overdue }} />,
     course.access ? <AccessLine access={course.access} /> : null,
     certificateAt === null ? null : `Certificate at ${certificateAt}%`,
+    yourGroups(course.groups),
   ].filter(Boolean);
   return (
     <ul className={styles.facts}>

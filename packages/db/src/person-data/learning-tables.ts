@@ -30,6 +30,20 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     whose: own,
   },
   {
+    table: schema.courseGroupMembers,
+    time: schema.courseGroupMembers.createdAt,
+    file: 'learning',
+    as: 'course_groups',
+    why: 'the groups they are in inside their courses',
+    gives: columns('created_at'),
+    leaves: [...IN_COURSE, 'group_id'],
+    reads: {
+      ...COURSE,
+      group: sql`(select g.name from course_groups g where g.id = group_id)`,
+    },
+    whose: own,
+  },
+  {
     table: schema.courseCertificates,
     time: schema.courseCertificates.completedAt,
     file: 'learning',

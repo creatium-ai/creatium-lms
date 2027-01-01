@@ -232,6 +232,10 @@ describe('loading', () => {
       brand_logos: 0,
       course_catalog_settings: 0,
       course_pictures: 0,
+      course_groups: 0,
+      course_group_members: 0,
+      course_group_sets: 0,
+      course_group_set_groups: 0,
       // None yet: a course asks for feedback once its author says so.
       course_surveys: 0,
       // None: a course gives a certificate once its author says so.

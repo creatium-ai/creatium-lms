@@ -834,7 +834,7 @@ type Give = (rows: Enrolled[]) => Answer;
 /** The learners of a course the caller may see and the filters leave, as `give` has them. */
 function learnersOf(call: Call, course: Course, give: Give): Answer {
   const rows = seen(call).filter((row) => row.courseId === course.id);
-  const isAmong = amongAsked(call.token, call.query);
+  const isAmong = amongAsked(call.token, call.query, course.id);
   if ((call.mine !== null && rows.length === 0) || isAmong === null) {
     return failure('not_found');
   }
@@ -1190,6 +1190,10 @@ const FAILED: Record<'broken' | 'forbidden', SentCode> = {
   broken: 'internal',
   forbidden: 'forbidden',
 };
+
+/** Who is in one course now. */
+export const enrolledNow = (token: string, courseId: string): Enrolled[] =>
+  stateFor(token).enrolments.filter((row) => row.courseId === courseId && row.removedAt === null);
 
 /** The enrollments of the people in a manager's units, or in one of them. None is removed. */
 export function teamEnrolments(token: string, unit?: string): Enrolled[] {

@@ -7,6 +7,7 @@ import { ShellLink } from '../../../admin/_ui/parts';
 import { EarnedCertificate } from '../../_certificates/EarnedCertificate';
 import type { LessonCalls } from '../../_course/calls';
 import { Outcomes } from '../../_course/Outcomes';
+import { YourGroups } from '../../_course/YourGroups';
 import { AccessLine } from '../../_courses/AccessLine';
 import { LocalDate } from '../../_courses/LocalDate';
 import { lessonsText } from '../../_learning/lessons-text';
@@ -40,6 +41,7 @@ function Progress({ course }: Props): JSX.Element {
         {overdue && <strong> (Overdue)</strong>}
       </p>
       <AccessLine access={access ?? null} />
+      <YourGroups groups={course.groups} />
       {certificateAt !== null && <p>Certificate at {certificateAt}%</p>}
       {finishedOn && (
         <>

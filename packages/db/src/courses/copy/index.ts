@@ -7,6 +7,7 @@ import { type Database } from '../../sign-in.js';
 import { holdAnyCategory } from '../category-lock.js';
 import { type CourseRow } from '../content-values.js';
 import { notDeleted } from '../not-deleted.js';
+import { copyGroups } from './groups.js';
 import { copyModules } from './modules.js';
 import { copyIdOf, type CopyResult, madeBefore } from './once.js';
 import { copyPackages } from './packages.js';
@@ -50,10 +51,18 @@ async function copySurvey(tx: Transaction, from: CourseRow, to: CourseRow): Prom
   }
 }
 
+/** What belongs to the course itself, besides its lessons and files. */
+async function copyOwn(tx: Transaction, from: CourseRow, to: CourseRow): Promise<void> {
+  await copyPicture(tx, from, to);
+  await copySurvey(tx, from, to);
+  await copyGroups(tx, from, to);
+}
+
 /**
  * Makes a draft with everything an author put in a course of the actor's company: all of it, or
  * nothing. Nothing of its learners comes along: no enrolments, rules, due dates, progress or
- * scores. Nor does what it may read about a learner, which is decided for each course.
+ * scores. Nor does what it may read about a learner, which is decided for each course. Its groups
+ * come by name, without anyone in them.
  *
  * Uploaded files are not stored twice: both courses name the same ones, and the sweeps keep a file
  * for as long as any course has it. Undefined when the company has no such course, or has deleted
@@ -94,8 +103,7 @@ export const copyCourse = (
     if (!copy) {
       return copyId === undefined ? undefined : madeBefore(tx, actor, copyId);
     }
-    await copyPicture(tx, course, copy);
-    await copySurvey(tx, course, copy);
+    await copyOwn(tx, course, copy);
     const items = await copyModules(tx, course.id, copy);
     await copyPackages(tx, actor, { from: course, to: copy, items });
     await recordAudit(tx, actor, {

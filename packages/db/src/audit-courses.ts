@@ -1,9 +1,4 @@
-import {
-  type MarkedComplete,
-  markedComplete,
-  type MarkRemoved,
-  markRemoved,
-} from './audit-completion-marks.js';
+import * as marks from './audit-completion-marks.js';
 import {
   type AllLearnersExported,
   allLearnersExported,
@@ -16,6 +11,7 @@ import {
   type PictureOrdered,
   pictureOrdered,
 } from './audit-course-files.js';
+import * as groups from './audit-course-groups.js';
 import { type ItemRestored, itemRestored } from './audit-course-modules.js';
 import { countsToRecord, type ModulesChanged, modulesChanged } from './audit-module-counts.js';
 import { type Deleted, deleted } from './audit-names.js';
@@ -139,7 +135,7 @@ const surveyChange = ({ changed }: SurveyChange): SurveyChange => ({
   changed: changed.map((field) => oneOf(SURVEY_FIELDS, field, 'a changed field')),
 });
 
-export interface CourseAudit {
+export interface CourseAudit extends groups.CourseGroupsAudit {
   'course.created': CourseCreated;
   'course.updated': CourseChange;
   'course.published': Record<string, never>;
@@ -159,8 +155,8 @@ export interface CourseAudit {
   'enrolment.added': EnrolmentGiven;
   'enrolment.removed': EnrolmentTaken;
   'enrolment.due_changed': EnrolmentGiven;
-  'enrolment.marked_complete': MarkedComplete;
-  'enrolment.mark_removed': MarkRemoved;
+  'enrolment.marked_complete': marks.MarkedComplete;
+  'enrolment.mark_removed': marks.MarkRemoved;
   'enrolment.end_changed': EnrolmentEnd;
   'enrolment.exported': AllLearnersExported;
   'enrolment_rule.created': RuleOnCourse;
@@ -169,6 +165,7 @@ export interface CourseAudit {
 }
 
 export const COURSE_DETAILS = {
+  ...groups.COURSE_GROUP_DETAILS,
   'course.created': courseCreated,
   'course.updated': courseChange,
   'course.published': none,
@@ -188,8 +185,8 @@ export const COURSE_DETAILS = {
   'enrolment.added': enrolmentGiven,
   'enrolment.removed': enrolmentTaken,
   'enrolment.due_changed': enrolmentGiven,
-  'enrolment.marked_complete': markedComplete,
-  'enrolment.mark_removed': markRemoved,
+  'enrolment.marked_complete': marks.markedComplete,
+  'enrolment.mark_removed': marks.markRemoved,
   'enrolment.end_changed': enrolmentEnd,
   'enrolment.exported': allLearnersExported,
   'enrolment_rule.created': ruleOnCourse,
@@ -198,6 +195,7 @@ export const COURSE_DETAILS = {
 };
 
 export const COURSE_TARGETS = {
+  ...groups.COURSE_GROUP_TARGETS,
   'course.created': 'course',
   'course.updated': 'course',
   'course.published': 'course',

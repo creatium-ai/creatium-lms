@@ -56,6 +56,8 @@ export interface Course {
   duration?: string | null;
   /** The score that earns the certificate, or null when there is none. */
   certificateAt: number | null;
+  /** The names of the person's own groups in the course. Left out for none. */
+  groups?: readonly string[];
   modules: readonly CourseModule[];
 }
 

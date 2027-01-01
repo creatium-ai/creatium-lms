@@ -76,14 +76,21 @@ export const AMONG_COPY = {
   },
 } as const;
 
+const KIND: Readonly<Record<ChosenAmong['kind'], string>> = {
+  team: 'team',
+  group: 'group',
+  coursegroup: 'group',
+  groupset: 'set',
+};
+
 /** On the button. Never the id, which says nothing. */
-export const amongLabel = ({ name, kind }: ChosenAmong): string => name ?? `Chosen ${kind}`;
+export const amongLabel = ({ name, kind }: ChosenAmong): string => name ?? `Chosen ${KIND[kind]}`;
 
 /** "A team in Sales / North", under the name in the list. */
 export const placeLine = ({ place = '' }: ChosenAmong): string =>
   place.charAt(0).toUpperCase() + place.slice(1);
 
-const who = ({ name, kind }: ChosenAmong): string => name ?? `the chosen ${kind}`;
+const who = ({ name, kind }: ChosenAmong): string => name ?? `the chosen ${KIND[kind]}`;
 
 /** Whose people the list has. Two teams can have one name, so it says where this one is. */
 export function onlyText(among: ChosenAmong): string {

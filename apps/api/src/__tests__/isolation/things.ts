@@ -30,6 +30,9 @@ export interface Things {
   leadEmail: string;
   person: string;
   group: string;
+  /** A group of `course` itself, and a set that it is in. */
+  courseGroup: string;
+  courseGroupSet: string;
   /** One the company directory keeps, which only SCIM changes. */
   scimGroup: string;
   mapping: string;
@@ -123,6 +126,8 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     leadEmail: email as string,
     person: (await first(schema.users, (row) => row.id !== lead)).id,
     group: (await first(schema.groups, (row) => row.source === 'manual')).id,
+    courseGroup: (await first(schema.courseGroups)).id,
+    courseGroupSet: (await first(schema.courseGroupSets)).id,
     scimGroup: (await first(schema.groups, (row) => row.source === 'scim')).id,
     mapping: (await first(schema.groupRoleMappings)).id,
     jobRole: (await first(schema.jobRoles)).id,

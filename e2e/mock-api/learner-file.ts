@@ -38,7 +38,7 @@ const csvOf = (header: readonly string[], rows: readonly string[][]): Answer => 
   ].join('\r\n'),
 });
 
-const ASKED = ['status', 'unitId', 'groupId'] as const;
+const ASKED = ['status', 'unitId', 'groupId', 'courseGroupId', 'courseGroupSetId'] as const;
 
 /** The rows the status leaves, or why the query is refused. */
 export function standing(rows: Enrolled[], query: URLSearchParams): Enrolled[] | Answer {

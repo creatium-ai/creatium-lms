@@ -23,6 +23,7 @@ import { Outcomes } from './Outcomes';
 import { Column, Split } from './Outline.styles';
 import { PLAYERS } from './players';
 import { useCourse, type Playable } from './use-course';
+import { YourGroups } from './YourGroups';
 import { completedOn } from '../_courses/completed-on';
 
 export interface CourseViewProps {
@@ -145,7 +146,12 @@ export function CourseView({ course: source, paths, openFailed = false }: Course
       ) : null}
     </>
   );
-  const survey = <SurveyCard courseId={course.course.id} isDone={course.state === 'completed'} />;
+  const survey = (
+    <>
+      <YourGroups groups={source.groups} />
+      <SurveyCard courseId={course.course.id} isDone={course.state === 'completed'} />
+    </>
+  );
   return Frame === null ? (
     <Page {...{ course, due, survey }} objectives={source.course.objectives}>
       {player}

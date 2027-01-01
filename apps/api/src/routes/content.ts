@@ -14,6 +14,7 @@ import { registerCourseModuleRoutes } from './course-modules.js';
 import { registerRemovedItems } from './removed-items.js';
 import { registerCoursePictureRoutes } from './course-pictures.js';
 import { registerCoursePreviewRoutes } from './course-preview.js';
+import { registerCourseGroupRoutes } from './course-groups.js';
 import { registerCourseSurveyRoutes } from './course-survey.js';
 import { registerAssignFile } from './assign-file.js';
 import { registerCourseRoutes } from './courses.js';
@@ -70,6 +71,14 @@ function registerCertificates(api: Api, db: () => Database): void {
   registerCertificateDownloadRoutes(api, db);
 }
 
+/** How far people are, and the groups of a course it can be asked for. */
+function registerReports(api: Api, db: () => Database): void {
+  registerProgressReportRoutes(api, db);
+  registerLessonReport(api, db);
+  registerCourseGroupRoutes(api, db);
+  registerProgressSummaryRoutes(api, db);
+}
+
 /** Courses, enrolments, learning, progress and learning paths. */
 export function registerContentRoutes(
   api: Api,
@@ -104,9 +113,7 @@ export function registerContentRoutes(
   registerScormPackageRoutes(api, db, scorm?.store);
   registerCmi5PackageRoutes(api, db, scorm?.store);
   registerLearningRoutes(api, db, lti, scorm);
-  registerProgressReportRoutes(api, db);
-  registerLessonReport(api, db);
-  registerProgressSummaryRoutes(api, db);
+  registerReports(api, db);
   registerEnrolmentRuleRoutes(api, db);
   registerPaths(api, db);
   registerCertificates(api, db);

@@ -129,6 +129,12 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
     remove: (id) => sql`update courses set deleted_at = now(), published = false where id = ${id}`,
   },
   '/courses/:courseId/enrolment-rules': { remove: removeFrom('enrolment_rules') },
+  '/courses/:courseId/group-people': {
+    ...PEOPLE,
+    startsAgain: true,
+    remove: (id, { course }) =>
+      sql`update enrolments set removed_at = now() where course_id = ${course} and user_id = ${id}`,
+  },
   '/courses/:courseId/removed-items': {
     remove: (id) =>
       sql`update course_items set removed_at = now() - interval '31 days' where id = ${id}`,

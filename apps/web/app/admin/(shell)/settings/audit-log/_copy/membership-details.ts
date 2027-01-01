@@ -39,4 +39,6 @@ export const PEOPLE_COUNTS: readonly string[] = [
   'people',
   'disconnected',
   'members',
+  'peopleAdded',
+  'peopleRemoved',
 ];
