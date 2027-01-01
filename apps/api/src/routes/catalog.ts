@@ -68,7 +68,7 @@ function change(api: Api, db: () => Database) {
   });
 }
 
-function learners(api: Api, db: () => Database) {
+function offers(api: Api, db: () => Database) {
   api.route({
     method: 'get',
     path: '/me/catalog',
@@ -81,6 +81,9 @@ function learners(api: Api, db: () => Database) {
       return { items: page.items, nextCursor: encodeCursor(page.next) };
     },
   });
+}
+
+function join(api: Api, db: () => Database) {
   api.route({
     method: 'put',
     path: '/me/catalog/:courseId',
@@ -100,6 +103,9 @@ function learners(api: Api, db: () => Database) {
       return { status };
     },
   });
+}
+
+function takeBack(api: Api, db: () => Database) {
   api.route({
     method: 'delete',
     path: '/me/catalog/:courseId',
@@ -126,5 +132,7 @@ function learners(api: Api, db: () => Database) {
 export function registerCatalogRoutes(api: Api, db: () => Database) {
   policies(api, db);
   change(api, db);
-  learners(api, db);
+  offers(api, db);
+  join(api, db);
+  takeBack(api, db);
 }
