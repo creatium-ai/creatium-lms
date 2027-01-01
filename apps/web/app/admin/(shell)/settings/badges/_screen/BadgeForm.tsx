@@ -9,11 +9,12 @@ import {
   TextField,
 } from '@open-lms/maker-ui';
 import type { FormEvent, JSX } from 'react';
-import { BadgePicture } from '../../../../../_badges/BadgePicture';
+import { BadgeDrawing } from '../../../../../_badges/BadgePicture';
 import { Form } from '../../sign-in/_screen/styles';
 import { FORM, REMOVE, SHAPES } from '../_copy';
 import type { BadgeFormData } from '../_state/form-data';
 import { GoalFields } from './GoalFields';
+import { PictureField } from './PictureField';
 import * as S from './styles';
 import type { BadgeFormState } from './useBadgeForm';
 
@@ -25,7 +26,7 @@ function ShapeField({ form, colors }: { form: BadgeFormState; colors: BrandLook 
     value,
     label: (
       <S.Shape>
-        <BadgePicture shape={value} colors={colors} size={SHAPE_SIZE} />
+        <BadgeDrawing shape={value} colors={colors} size={SHAPE_SIZE} />
         {SHAPES[value]}
       </S.Shape>
     ),
@@ -107,7 +108,8 @@ export function BadgeForm({ form, colors, paths }: BadgeFormData & { form: Badge
         onSubmit={(event: FormEvent) => event.preventDefault()}
       >
         <Words form={form} />
-        <ShapeField form={form} colors={colors} />
+        {draft.picture === null ? <ShapeField form={form} colors={colors} /> : null}
+        <PictureField form={form} colors={colors} />
         <GoalFields form={form} paths={paths} />
         {isNew ? null : (
           <Switch {...FORM.active} checked={draft.active} onChange={(active) => set({ active })} />

@@ -37,6 +37,6 @@ export async function madeBadge(
 export const save = (
   db: TestDb,
   actor: PeopleActor,
-  { people: _people, ...badge }: BadgeRow,
+  { people: _people, picture: _picture, ...badge }: BadgeRow,
   changes: Partial<BadgeChanges>,
 ) => changeBadge(db, actor, RULES, { ...badge, ...changes });

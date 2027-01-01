@@ -1,7 +1,7 @@
 import { type Deleted, deleted } from './audit-names.js';
 import { fieldsOf, id } from './audit-roles.js';
 
-const PARTS = ['name', 'about', 'shape', 'active', 'goal'] as const;
+const PARTS = ['name', 'about', 'shape', 'picture', 'active', 'goal'] as const;
 export type BadgePart = (typeof PARTS)[number];
 type OfBadge = { badgeId: string };
 

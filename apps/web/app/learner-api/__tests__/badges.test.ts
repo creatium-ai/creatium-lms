@@ -2,6 +2,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { STANDARD_LOOK } from '../../_brand/palette';
 import { DELETE as turnOff, POST as turnOn } from '../me/badges/[badgeId]/page/route';
+import { GET as ownPicture } from '../me/badge-pictures/[version]/route';
+import { GET as publicPicture } from '../public-badges/[key]/picture/route';
 import { GET as ofCourse } from '../me/courses/[courseId]/badges/route';
 
 vi.mock('../../_auth/session', () => ({
@@ -59,5 +61,25 @@ it('another site cannot make a badge public, and what is no badge is not asked f
   expect((await turnOn(request('POST', 'cross-site'), page(BADGE))).status).toBe(403);
   expect((await turnOn(request('POST'), page('../name'))).status).toBe(404);
   expect((await turnOff(request('DELETE'), page('../name'))).status).toBe(404);
+  expect(send).not.toHaveBeenCalled();
+});
+
+it('the picture of a badge is read for the company, and on its public page by the key', async () => {
+  const file = { version: BADGE, contentType: 'image/png', data: btoa('a picture') };
+  send.mockImplementation(async () => Response.json(file));
+  const params = Promise.resolve({ version: BADGE });
+  const reply = await ownPicture(request('GET'), { params });
+  expect(reply.headers.get('content-type')).toBe('image/png');
+  expect(await reply.text()).toBe('a picture');
+  await publicPicture(request('GET'), { params: Promise.resolve({ key: KEY }) });
+  expect(send.mock.calls.map(([url]) => String(url))).toEqual([
+    `https://api.example.test/me/badge-pictures/${BADGE}`,
+    `https://api.example.test/public/badges/${KEY}/picture`,
+  ]);
+});
+
+it('asks the API for no picture under a name that is not a version', async () => {
+  const params = Promise.resolve({ version: '../badges' });
+  expect((await ownPicture(request('GET'), { params })).status).toBe(404);
   expect(send).not.toHaveBeenCalled();
 });

@@ -5,6 +5,7 @@ import { Button, EmptyState, Lozenge, PlusIcon } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import type { JSX } from 'react';
 import { BadgePicture } from '../../../../../_badges/BadgePicture';
+import { badgePictureAddress } from '../../../../../_badges/picture-address';
 import type { ListProblem } from '../../../../_list/problem';
 import { ProblemCard } from '../../../../_list/ProblemCard';
 import { AdminIcon } from '../../../../_ui/AdminIcon';
@@ -24,7 +25,11 @@ function BadgeRow({ badge, colors }: { badge: Badge; colors: BrandLook }): JSX.E
   return (
     <Rows.Row>
       <S.Beside>
-        <BadgePicture shape={badge.shape} colors={colors} />
+        <BadgePicture
+          shape={badge.shape}
+          colors={colors}
+          picture={badgePictureAddress(badge.picture)}
+        />
         <Rows.TokenText>
           <S.BadgeLink href={C.badgePath(badge.id)}>{badge.name}</S.BadgeLink>
           <Rows.Facts>

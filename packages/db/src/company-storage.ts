@@ -33,13 +33,19 @@ interface CoursePicture {
   courseId: string;
 }
 
+/** The uploaded picture of one badge. */
+interface BadgePicture {
+  badgeId: string;
+}
+
 /** The captions of one video in one language. */
 interface Captions {
   videoId: string;
   language: string;
 }
 
-type Replacing = keyof typeof pictures | Document | CoursePicture | Captions | { fontSlot: number };
+type Replacing =
+  keyof typeof pictures | Document | CoursePicture | BadgePicture | Captions | { fontSlot: number };
 
 /** Only a local fixture has the company font table until its migration is allocated. */
 export function localCompanyFonts() {
@@ -80,6 +86,7 @@ export const companyStorageBytes = sql<number>`(
   + coalesce(${pictures.adminHome}, 0)
   + coalesce(${pictures.coach}, 0)
   + coalesce((select sum(octet_length(bytes)) from course_pictures where organisation_id = organisations.id), 0)
+  + coalesce((select sum(octet_length(bytes)) from badge_pictures where organisation_id = organisations.id), 0)
   + coalesce((select sum(octet_length(bytes)) from lesson_pictures where organisation_id = organisations.id), 0)
   + coalesce((select sum(octet_length(d.content)) from xapi_documents d
     join users u on u.id = d.user_id where u.organisation_id = organisations.id
@@ -110,6 +117,10 @@ function replacedBytes(file: Replacing | undefined) {
   if ('courseId' in file) {
     return sql`(select octet_length(bytes) from course_pictures
       where organisation_id = organisations.id and course_id = ${file.courseId})`;
+  }
+  if ('badgeId' in file) {
+    return sql`(select octet_length(bytes) from badge_pictures
+      where organisation_id = organisations.id and badge_id = ${file.badgeId})`;
   }
   if ('language' in file) {
     return sql`(select octet_length(vtt) from video_captions

@@ -40,16 +40,18 @@ interface PublicBadgeCardProps {
   badge: PublicBadge;
   /** Null: the company has none, and its name is enough. */
   logo: string | null;
+  /** The address of the badge's own picture. Null: its shape is drawn. */
+  picture: string | null;
 }
 
 /** A badge as anyone sees it who has the address. The name of the company is always written out. */
-export function PublicBadgeCard({ badge, logo }: PublicBadgeCardProps): JSX.Element {
+export function PublicBadgeCard({ badge, logo, picture }: PublicBadgeCardProps): JSX.Element {
   const { name, about, shape, person, company, look, givenOn } = badge;
   return (
     <StateMain>
       <StateRoot>
         {logo === null ? null : <Logo src={logo} alt="" />}
-        <BadgePicture shape={shape} colors={badgeColors(look)} size={96} />
+        <BadgePicture {...{ shape, picture }} colors={badgeColors(look)} size={96} />
         <StateTitle>{name}</StateTitle>
         <About>{about}</About>
         <Person>{person}</Person>

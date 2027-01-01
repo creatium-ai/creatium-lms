@@ -2,6 +2,7 @@
 
 import type { JSX } from 'react';
 import { BadgePicture } from '../../../_badges/BadgePicture';
+import { badgePictureAddress } from '../../../_badges/picture-address';
 import { givenOn, MINE } from '../../../_badges/copy';
 import type { OwnBadges } from '../../../_badges/my-badges';
 import { PAGE_COPY } from './badge-page-copy';
@@ -21,9 +22,9 @@ export function MyBadges({ items, colors }: OwnBadges): JSX.Element {
       </div>
       {canShare ? <p className={styles.about}>{PAGE_COPY.anyone}</p> : null}
       <ul className={connectors.list}>
-        {items.map(({ id, name, about, shape, givenAt, pageKey }) => (
+        {items.map(({ id, name, about, shape, givenAt, pageKey, picture }) => (
           <li key={id} className={connectors.row}>
-            <BadgePicture shape={shape} colors={colors} size={40} />
+            <BadgePicture {...{ shape, colors }} picture={badgePictureAddress(picture)} size={40} />
             <span className={ui.text}>
               <b>{name}</b>
               <span>{about}</span>

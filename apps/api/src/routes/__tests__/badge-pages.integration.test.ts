@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import sharp from 'sharp';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { saveBrandLook, saveBrandPicture, schema } from '@open-lms/db';
@@ -41,7 +42,7 @@ const visitor = () =>
     (api) => registerBadgeRoutes(api, () => t.db),
     () => Promise.reject(new Error('a visitor was asked to sign in')),
   ).app;
-const mine = async () => (await as(me).get('/me/badges').expect(200)).body.items[0];
+const mine = async () => (await as(me).get('/me/badges').expect(200)).body.items.at(-1);
 const pageOf = (id: string) => `/me/badges/${id}/page`;
 const turnOn = async (): Promise<string> =>
   (
@@ -67,6 +68,7 @@ describe('the public page of a badge', () => {
       name: 'First aid',
       about: 'Finished the first aid training.',
       shape: 'shield',
+      picture: null,
       person: NAME,
       company: COMPANY,
       look: null,
@@ -89,6 +91,32 @@ describe('the public page of a badge', () => {
       .get(`${publicOf(key)}/logo`)
       .expect(200);
     expect(logo.body).toMatchObject({ contentType: 'image/png', data: LOGO.toString('base64') });
+  });
+
+  it('shows the own picture of the badge, and it goes with the page', async () => {
+    const bytes = await sharp({
+      create: { width: 8, height: 8, channels: 3, background: LOOK.mainColor },
+    })
+      .png()
+      .toBuffer();
+    const badgeId = await seedBadge(t.db, org, { name: 'Own', heldBy: [me.id], picture: bytes });
+    const { body: list } = await as(me).get('/me/badges').expect(200);
+    const { id } = list.items.find(({ name }: { name: string }) => name === 'Own');
+    const { pageKey: key } = (await as(me).post(pageOf(id)).expect(200)).body;
+    const { body } = await request(visitor()).get(publicOf(key)).expect(200);
+    const picture = `${publicOf(key)}/picture`;
+    const shown = await request(visitor()).get(picture).expect(200);
+    expect(shown.body).toEqual({
+      ...body.picture,
+      contentType: 'image/png',
+      data: bytes.toString('base64'),
+    });
+    expect(shown.text).not.toContain(badgeId);
+    await request(visitor())
+      .get(`${publicOf(await turnOn())}/picture`)
+      .expect(404);
+    await as(me).delete(pageOf(id)).expect(204);
+    await request(visitor()).get(picture).expect(404);
   });
 
   it('has one answer for a page that was turned off, never was, or cannot be', async () => {

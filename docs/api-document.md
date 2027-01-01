@@ -50,6 +50,7 @@ These need no sign-in. A test compares this list with the routes themselves.
 - `/public/badges/{key}`, a badge its owner made public: the key in the address is the credential,
   and it ends when the owner turns the page off
 - `/public/badges/{key}/logo`, the company's logo on that page, with the same key
+- `/public/badges/{key}/picture`, the badge's own picture on that page, with the same key
 
 With [company addresses](deploy.md#company-addresses) turned on, two more public routes
 serve the sign-in page. `/companies/{slug}` gives the name, colours and logo version.

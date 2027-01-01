@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Brand } from './brand.js';
+import { Brand, PictureVersion } from './brand.js';
 import { NO_CONTROL, oneLine } from './courses/course.js';
 import { ListTotal } from './list-total.js';
 import { canBeSeen, NOT_SEEN } from './seen-name.js';
@@ -33,6 +33,22 @@ const words = (max: number, missing: string) =>
 export const BadgeShape = z.enum(['round', 'shield', 'hexagon', 'star']);
 export type BadgeShape = z.infer<typeof BadgeShape>;
 
+/** The largest picture kept, which is ten times what one needs. A multiple of three, for base64. */
+export const BADGE_PICTURE_MAX_BYTES = 192 * 1024;
+export const BADGE_PICTURE_MAX_EDGE = 512;
+export const BADGE_PICTURE_TYPES = ['image/png', 'image/jpeg'] as const;
+
+/** A picture of the company's own, shown in place of the shape. `data` is the file in base64. */
+export const BadgePictureBody = z.strictObject({
+  contentType: z.enum(BADGE_PICTURE_TYPES),
+  data: z
+    .base64()
+    .min(1)
+    .max((BADGE_PICTURE_MAX_BYTES / 3) * 4),
+});
+export type BadgePictureBody = z.infer<typeof BadgePictureBody>;
+export const BadgePictureParams = z.object({ version: z.uuid().toLowerCase() });
+
 /** What gives it: an admin only, or also a course or a learning path that is finished. */
 export const BadgeGoal = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('hand') }),
@@ -46,6 +62,8 @@ const Given = {
   /** What somebody did to have it. */
   about: words(BADGE_LIMITS.about, 'Say what it is for'),
   shape: BadgeShape,
+  /** Left out: it stays as it is. Null: none, so the shape is drawn. */
+  picture: BadgePictureBody.nullable().optional(),
   goal: BadgeGoal,
 };
 
@@ -81,11 +99,15 @@ const Finished = {
   /** Null for a course that was deleted. */ title: z.string().nullable(),
 };
 
+/** `version` is new each time the picture changes. Null: the shape is drawn. */
+const picture = PictureVersion.nullable().optional();
+
 export const Badge = z.object({
   id: z.guid(),
   name: z.string(),
   about: z.string(),
   shape: BadgeShape,
+  picture,
   goal: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('hand') }),
     z.object({ kind: z.literal('course'), ...Finished }),
@@ -135,6 +157,7 @@ export const MyBadge = z.object({
   name: z.string(),
   about: z.string(),
   shape: BadgeShape,
+  picture,
   givenAt: Time,
   /** The course or the learning path that gave it. Null: an admin did. */
   earnedBy: z.guid().nullable().optional(),
@@ -157,6 +180,7 @@ export const PublicBadge = z.object({
   name: z.string(),
   about: z.string(),
   shape: BadgeShape,
+  picture,
   /** The real name of whoever has it. */
   person: z.string(),
   /** Null until somebody has named the company. */

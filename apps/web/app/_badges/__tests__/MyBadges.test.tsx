@@ -1,5 +1,5 @@
 import type { MyBadge } from '@open-lms/contracts';
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { renderInTheme } from '../../../test/render';
 import { MyBadges as InPaper } from '../../(learner)/_themes/paper/parts';
@@ -24,6 +24,21 @@ it.each([
   expect(row.textContent).toBe('First aidFinished the training.Given Dec 31, 2026');
   const [shape] = container.querySelectorAll('[data-shape="star"] path');
   expect(shape?.getAttribute('fill')).toBe(STANDARD_LOOK.mainColor);
+});
+
+it('shows the picture the company uploaded, and the shape when it does not load', () => {
+  const version = '33333333-3333-4333-8333-333333333333';
+  const [first] = ITEMS;
+  const items = first ? [{ ...first, picture: { version } }] : [];
+  const { container } = renderInTheme(<InPaper items={items} colors={STANDARD_LOOK} />);
+  const picture = container.querySelector('img');
+  expect(picture?.getAttribute('src')).toBe(`/learner-api/me/badge-pictures/${version}`);
+  expect(picture?.getAttribute('alt')).toBe('');
+  expect(container.querySelector('[data-shape]')).toBeNull();
+  if (picture) {
+    fireEvent.error(picture);
+  }
+  expect(container.querySelector('[data-shape="star"]')).toBeTruthy();
 });
 
 describe('the colors of a badge', () => {

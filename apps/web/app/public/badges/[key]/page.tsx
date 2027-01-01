@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import type { JSX } from 'react';
 import { readPublicBadge } from '../../../_api/public-badge';
 import { PublicBadgeCard, WordsCard } from '../../../_badges/PublicBadgeCard';
+import { publicPictureAddress } from '../../../_badges/picture-address';
 import { NOT_FOUND, UNAVAILABLE } from '../../../_badges/public-page';
 
 export const dynamic = 'force-dynamic';
@@ -28,9 +29,15 @@ export default async function PublicBadgePage({ params }: PageProps): Promise<JS
   const { key } = await params;
   const badge = await readPublicBadge(key);
   if (badge.ok) {
-    const { logo } = badge.data;
+    const { logo, picture } = badge.data;
     const address = logo && `/learner-api/public-badges/${key}/logo?v=${logo.version}`;
-    return <PublicBadgeCard badge={badge.data} logo={address} />;
+    return (
+      <PublicBadgeCard
+        badge={badge.data}
+        logo={address}
+        picture={publicPictureAddress(key, picture)}
+      />
+    );
   }
   return isMissing(badge.failure) ? notFound() : <WordsCard {...UNAVAILABLE} />;
 }

@@ -55,7 +55,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.data_exported': ['person', {}],
   'person.reactivated': ['person', { status: 'invited' }],
   'badge.created': ['badge', {}],
-  'badge.changed': ['badge', { changed: ['name', 'about', 'shape', 'active', 'goal'] }],
+  'badge.changed': ['badge', { changed: ['name', 'about', 'shape', 'picture', 'active', 'goal'] }],
   'badge.deleted': ['badge', { name: 'First aid' }],
   'badge.given': ['person', { badgeId: ID }],
   'badge.taken_back': ['person', { badgeId: ID }],

@@ -1,4 +1,11 @@
-import { NewBadgeBody, type Badge, type BadgeGoal, type BadgeShape } from '@open-lms/contracts';
+import {
+  NewBadgeBody,
+  type Badge,
+  type BadgeGoal,
+  type BadgePictureBody,
+  type BadgeShape,
+} from '@open-lms/contracts';
+import { badgePictureAddress } from '../../../../../_badges/picture-address';
 import { DELETED, WRONG } from '../_copy';
 
 export interface Finished {
@@ -11,6 +18,10 @@ export interface BadgeDraft {
   name: string;
   about: string;
   shape: BadgeShape;
+  /** The address of the company's own picture, as it is or as it was chosen here. */
+  picture: string | null;
+  /** What a save says of it. Missing: nothing, so it stays. Null: take it away. */
+  newPicture?: BadgePictureBody | null;
   active: boolean;
   kind: BadgeGoal['kind'];
   course: Finished | null;
@@ -23,6 +34,7 @@ const EMPTY: BadgeDraft = {
   name: '',
   about: '',
   shape: 'round',
+  picture: null,
   active: true,
   kind: 'course',
   course: null,
@@ -34,7 +46,8 @@ export function draftOf(badge: Badge | null): BadgeDraft {
     return EMPTY;
   }
   const { name, about, shape, active, goal } = badge;
-  const words = { ...EMPTY, name, about, shape, active, kind: goal.kind };
+  const picture = badgePictureAddress(badge.picture);
+  const words = { ...EMPTY, picture, name, about, shape, active, kind: goal.kind };
   // A course that was deleted has no title. It stays until another is chosen, so that the badge can
   // still be renamed or turned off.
   return goal.kind === 'hand'
@@ -66,6 +79,7 @@ export const givenOf = (draft: BadgeDraft) => ({
   name: draft.name,
   about: draft.about,
   shape: draft.shape,
+  ...(draft.newPicture === undefined ? {} : { picture: draft.newPicture }),
   goal: goalOf(draft),
 });
 

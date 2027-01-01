@@ -869,6 +869,13 @@
       "when": 1798778060295,
       "tag": "0125_badge_pages",
       "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1798778660295,
+      "tag": "0126_badge_pictures",
+      "breakpoints": true
     }
   ]
 }

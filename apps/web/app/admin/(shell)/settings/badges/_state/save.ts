@@ -24,6 +24,8 @@ export interface Refused {
   reason: BadgeReason;
   /** The API's reference for an error, for support. */
   requestId: string | null;
+  /** In place of the words for `reason`, where the API said which limit it is. */
+  message?: string;
 }
 
 const refused = (reason: BadgeReason, requestId: string | null = null): Refused => ({
@@ -55,6 +57,9 @@ const CONFLICTS: Readonly<Record<string, BadgeReason>> = {
 };
 
 function whyNot(failure: ApiFailure): Refused {
+  if (failure.kind === 'conflict' && failure.companyLimit) {
+    return { ...refused('failed'), message: failure.companyLimit.message };
+  }
   const paths = 'paths' in failure ? (failure.paths ?? []) : [];
   const named = failure.kind === 'conflict' ? paths.flatMap((path) => CONFLICTS[path] ?? []) : [];
   const requestId = failure.kind === 'error' ? failure.requestId : null;

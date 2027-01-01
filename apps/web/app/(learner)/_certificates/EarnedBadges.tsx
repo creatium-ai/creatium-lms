@@ -5,6 +5,7 @@ import { CourseParams } from '@open-lms/contracts';
 import { useEffect, useState, type JSX } from 'react';
 import { BadgePicture } from '../../_badges/BadgePicture';
 import { CourseBadges } from '../../_badges/course-badges';
+import { badgePictureAddress } from '../../_badges/picture-address';
 import { pageLms } from '../../_lms/page-lms';
 import { forLms } from '../../_lms/page-param';
 
@@ -25,6 +26,11 @@ const Line = styled('div')(({ theme }) => ({
     overflowWrap: 'anywhere',
   },
 }));
+
+function addressOf(picture: CourseBadges['items'][number]['picture']): string | null {
+  const address = badgePictureAddress(picture);
+  return address && forLms(address, pageLms());
+}
 
 async function lookup(courseId: string, signal: AbortSignal): Promise<CourseBadges | null> {
   const course = CourseParams.safeParse({ courseId });
@@ -61,9 +67,13 @@ export function EarnedBadges({ courseId }: { courseId: string }): JSX.Element | 
   const badges = found?.of === courseId ? found.badges : null;
   return badges && badges.items.length > 0 ? (
     <Line data-certificate>
-      {badges.items.map(({ id, name, shape }) => (
+      {badges.items.map(({ id, name, shape, picture }) => (
         <span key={id}>
-          <BadgePicture shape={shape} colors={badges.colors} size={24} />
+          <BadgePicture
+            {...{ shape, colors: badges.colors }}
+            picture={addressOf(picture)}
+            size={24}
+          />
           Badge: {name}
         </span>
       ))}

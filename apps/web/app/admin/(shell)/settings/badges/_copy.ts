@@ -28,6 +28,16 @@ export const peopleText = (total: number): string =>
 export const holdersText = (total: number): string =>
   `${peopleText(total)} ${total === 1 ? 'has' : 'have'} it`;
 
+export const PICTURE = {
+  label: 'Your own picture',
+  hint: 'PNG or JPG. It is shown in place of the shape.',
+  choose: 'Choose a picture',
+  remove: 'Remove',
+  otherType: 'Choose a PNG or JPG file.',
+  unreadable: 'This file could not be read as a picture. Choose another PNG or JPG file.',
+  tooLarge: 'This picture has too many pixels. Make it smaller first.',
+} as const;
+
 /** Stands in the form for what gave a badge until it was deleted. */
 export const DELETED = 'A deleted course';
 const FINISHING = 'For finishing';

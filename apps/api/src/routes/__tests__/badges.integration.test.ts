@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import sharp from 'sharp';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BADGE_LIMITS } from '@open-lms/contracts';
@@ -57,7 +58,7 @@ describe('the badges of a company', () => {
     const { body: made } = await create().expect(201);
     expect(made).toEqual({
       ...{ ...GIVEN, id: expect.any(String), active: true },
-      ...{ revision: 0, people: 0 },
+      ...{ revision: 0, people: 0, picture: null },
     });
     const goal = { kind: 'course', id: course };
     const { body } = await change(made.id, { goal, revision: 0 }).expect(200);
@@ -66,6 +67,31 @@ describe('the badges of a company', () => {
     expect((await as(admin).get(`${BADGES}/${made.id}`).expect(200)).body).toEqual(body);
     await as(admin).delete(`${BADGES}/${made.id}`).query({ revision: 1 }).expect(204);
     await as(admin).get(`${BADGES}/${made.id}`).expect(404);
+  });
+
+  it('have a picture of the company, and refuse what is not a small PNG or JPEG', async () => {
+    const draw = (edge: number) =>
+      sharp({ create: { width: edge, height: 8, channels: 3, background: '#7A1F3D' } });
+    const sent = (bytes: Buffer, contentType = 'image/png') => ({
+      picture: { contentType, data: bytes.toString('base64') },
+    });
+    const png = await draw(8).png().toBuffer();
+    const { body: made } = await create(sent(png)).expect(201);
+    const read = `/me/badge-pictures/${made.picture.version}`;
+    const learner = await seedPrincipal(t, org);
+    expect((await as(learner).get(read).expect(200)).body).toEqual({
+      ...made.picture,
+      ...sent(png).picture,
+    });
+    const stranger = await seedPrincipal(t, await seedOrganisation(t.db));
+    await as(stranger).get(read).expect(404);
+
+    await create(sent(png, 'image/jpeg')).expect(400);
+    await create(sent(await draw(8).webp().toBuffer(), 'image/webp')).expect(400);
+    await create(sent(await draw(513).png().toBuffer())).expect(400);
+    await create(sent(png.subarray(0, 20))).expect(400);
+    await create(sent(Buffer.alloc(192 * 1024 + 1))).expect(400);
+    await create(sent(await draw(8).jpeg().toBuffer(), 'image/jpeg')).expect(201);
   });
 
   it('say what stands in the way', async () => {
@@ -90,6 +116,7 @@ describe('the badges of a company', () => {
       {
         ...{ id: expect.any(String), name: GIVEN.name, about: GIVEN.about, shape: GIVEN.shape },
         givenAt: expect.any(String),
+        picture: null,
         earnedBy: null,
         pageKey: null,
       },

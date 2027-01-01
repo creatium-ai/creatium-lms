@@ -51,6 +51,18 @@ describe('changing badges', () => {
     expect(callApi).not.toHaveBeenCalled();
   });
 
+  it('says in the words of the API that there is no room for the picture', async () => {
+    vi.mocked(callApi).mockResolvedValue({
+      ok: false,
+      failure: { code: 'company_storage_limit', status: 409, requestId: null, limit: 1_000_000 },
+    });
+    const answer = await saveBadgeAction(ID, CHANGE);
+    expect(answer).toMatchObject({
+      kind: 'refused',
+      message: expect.stringContaining('This LMS has a limit of'),
+    });
+  });
+
   it.each([
     ['moved', ['conflict', 409, 'body.revision']],
     ['full', ['conflict', 409, 'limit']],

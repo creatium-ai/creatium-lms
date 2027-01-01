@@ -1,4 +1,4 @@
-import { PICTURE_MAX_BYTES } from '@open-lms/contracts';
+import { BADGE_PICTURE_MAX_BYTES, PICTURE_MAX_BYTES } from '@open-lms/contracts';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { shrink, type ShrinkKind } from '../shrink';
 
@@ -33,6 +33,13 @@ it.each<ShrinkKind>(['background', 'cover', 'logo', 'coach'])(
     expect(edges).toEqual([...edges].sort((a, z) => z - a));
   },
 );
+
+it('makes even the hardest picture of a badge a small PNG, which keeps a clear background', async () => {
+  const body = await shrink(new File(['x'], 'noise.jpg', { type: 'image/jpeg' }), 'badge');
+  expect(body?.contentType).toBe('image/png');
+  expect(atob(body?.data ?? '').length).toBeLessThanOrEqual(BADGE_PICTURE_MAX_BYTES);
+  expect(Math.max(...edges)).toBe(256);
+});
 
 it.each([
   { width: 1024, height: 512, edge: 256, draw: [0, 64, 256, 128] },

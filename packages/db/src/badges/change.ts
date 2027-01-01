@@ -7,6 +7,7 @@ import { badgeAwards, badges } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { hasGoal, isSameGoal, setGoal } from './goal.js';
 import { changingBadges, refused } from './hold.js';
+import { isNewPicture, setPicture } from './picture.js';
 import { findBadge } from './read.js';
 import {
   type BadgeChanges,
@@ -19,9 +20,37 @@ import {
 const WORDS = ['name', 'about', 'shape', 'active'] as const;
 
 /** What a save changes of a badge. */
-function partsChanged(before: BadgeRow, given: Omit<BadgeChanges, 'revision'>): BadgePart[] {
-  const words = WORDS.filter((part) => before[part] !== given[part]);
-  return isSameGoal(before.goal, given.goal) ? words : [...words, 'goal'];
+async function partsChanged(
+  tx: Transaction,
+  organisationId: string,
+  before: BadgeRow,
+  given: Omit<BadgeChanges, 'revision'>,
+): Promise<BadgePart[]> {
+  const of = { organisationId, badgeId: before.id };
+  const parts: BadgePart[] = WORDS.filter((part) => before[part] !== given[part]);
+  if (!isSameGoal(before.goal, given.goal)) {
+    parts.push('goal');
+  }
+  return (await isNewPicture(tx, of, given.picture)) ? [...parts, 'picture'] : parts;
+}
+
+/** What is kept beside the badge itself. False, and nothing is written: no such course or path. */
+async function writeBeside(
+  tx: Transaction,
+  of: { organisationId: string; badgeId: string },
+  changed: readonly BadgePart[],
+  { goal, picture }: Pick<BadgeChanges, 'goal' | 'picture'>,
+): Promise<boolean> {
+  if (changed.includes('goal')) {
+    if (!(await hasGoal(tx, of.organisationId, goal))) {
+      return false;
+    }
+    await setGoal(tx, of, goal);
+  }
+  if (picture !== undefined && changed.includes('picture')) {
+    await setPicture(tx, of, picture);
+  }
+  return true;
 }
 
 async function saved(tx: Transaction, organisationId: string, id: string): Promise<BadgeOutcome> {
@@ -41,8 +70,9 @@ export const createBadge = (
     const id = sameId('badge', organisationId, actor.id, inSmallLetters(key));
     const made = await findBadge(tx, organisationId, id);
     if (made) {
+      const asked = { ...given, active: true };
       const isSame =
-        made.revision > 0 || partsChanged(made, { ...given, active: true }).length === 0;
+        made.revision > 0 || (await partsChanged(tx, organisationId, made, asked)).length === 0;
       return isSame ? { ok: true, badge: made } : refused('made_otherwise');
     }
     if ((await tx.$count(badges, eq(badges.organisationId, organisationId))) >= limit) {
@@ -54,6 +84,9 @@ export const createBadge = (
     const { name, about, shape, goal } = given;
     await tx.insert(badges).values({ id, organisationId, name, about, shape });
     await setGoal(tx, { organisationId, badgeId: id }, goal);
+    if (given.picture) {
+      await setPicture(tx, { organisationId, badgeId: id }, given.picture);
+    }
     await recordAudit(tx, actor, { action: 'badge.created', targetId: id, details: {} });
     return saved(tx, organisationId, id);
   });
@@ -66,7 +99,7 @@ export const changeBadge = (
   db: Database,
   actor: PeopleActor,
   policy: PeoplePolicy,
-  { id, revision, goal, ...words }: BadgeChanges & { id: string },
+  { id, revision, goal, picture, ...words }: BadgeChanges & { id: string },
 ): Promise<BadgeOutcome> =>
   changingBadges(db, actor, policy, async (tx) => {
     const { organisationId } = actor;
@@ -77,15 +110,13 @@ export const changeBadge = (
     if (before.revision !== revision) {
       return refused('changed');
     }
-    const changed = partsChanged(before, { ...words, goal });
+    const changed = await partsChanged(tx, organisationId, before, { ...words, goal, picture });
     if (changed.length === 0) {
       return { ok: true, badge: before };
     }
-    if (changed.includes('goal')) {
-      if (!(await hasGoal(tx, organisationId, goal))) {
-        return refused('no_goal');
-      }
-      await setGoal(tx, { organisationId, badgeId: id }, goal);
+    const of = { organisationId, badgeId: id };
+    if (!(await writeBeside(tx, of, changed, { goal, picture }))) {
+      return refused('no_goal');
     }
     await tx
       .update(badges)

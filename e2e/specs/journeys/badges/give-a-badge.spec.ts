@@ -86,6 +86,38 @@ test('an admin makes a badge and gives it, and the learner has it and makes it p
   });
 });
 
+test('an admin uploads a picture for a badge, and takes it away again', async ({
+  page,
+  signInAs,
+}) => {
+  await signInAs('it-admin');
+  await page.goto(`${PLACE}/new`);
+  await page.getByRole('textbox', { name: 'Name' }).fill('Ladders');
+  await page.getByRole('textbox', { name: 'What it is for' }).fill('Can use a ladder safely.');
+  await page.getByRole('radio', { name: 'Only from an admin' }).check();
+  const own = page.getByRole('group', { name: 'Your own picture' });
+  const choosing = page.waitForEvent('filechooser');
+  await own.getByRole('button', { name: 'Choose a picture' }).click();
+  // The page as it looks now serves as the picture, so that none has to be kept here.
+  const buffer = await page.screenshot();
+  await (await choosing).setFiles({ name: 'own.png', mimeType: 'image/png', buffer });
+  await expect(own.locator('img')).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Shield' })).toHaveCount(0);
+  await expectSound(page);
+  await press(page, 'Save');
+  await expect(page).toHaveURL(/\/admin\/settings\/badges\/[0-9a-f-]{36}$/);
+
+  await page.reload();
+  const width = () => own.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth);
+  await expect.poll(width).toBe(256);
+  await press(page, 'Remove');
+  await press(page, 'Save');
+  await expect(page.getByText('Saved.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('radio', { name: 'Round' })).toBeChecked();
+  await expect(own.locator('img')).toHaveCount(0);
+});
+
 test('whoever does not manage the company has no way to its badges', async ({ page, signInAs }) => {
   await signInAs('manager');
   await page.goto(PLACE);

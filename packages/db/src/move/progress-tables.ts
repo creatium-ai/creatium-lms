@@ -12,6 +12,11 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
     moves: columns('badge_id organisation_id course_id path_id'),
   },
   {
+    table: schema.badgePictures,
+    moves: columns('badge_id organisation_id version content_type bytes updated_at'),
+    atATime: LARGE,
+  },
+  {
     table: schema.attempts,
     moves: columns(
       `id organisation_id enrolment_id item_id past_item_id number started_at last_activity_at progress

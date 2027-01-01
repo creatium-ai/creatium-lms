@@ -39,6 +39,8 @@ export interface Things {
   jobRole: string;
   badge: string;
   badgeAward: string;
+  /** The version of its picture. */
+  badgePicture: string;
   companyPolicy: string;
   ownField: string;
   /** A choice of that field, which is a list. */
@@ -137,6 +139,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     jobRole: (await first(schema.jobRoles)).id,
     badge: (await first(schema.badges)).id,
     badgeAward: (await first(schema.badgeAwards)).id,
+    badgePicture: (await first(schema.badgePictures)).version,
     companyPolicy: (await first(schema.companyPolicies)).id,
     ownField: (await first(schema.ownFields)).id,
     ownOption: (await first(schema.ownFieldOptions)).id,
@@ -354,6 +357,7 @@ export async function setApart(db: Db, organisationId: string): Promise<void> {
   await db.update(brandLogos).set({ bytes }).where(own(brandLogos));
   await db.update(schema.brandIcons).set({ bytes }).where(own(schema.brandIcons));
   await db.update(coursePictures).set({ bytes }).where(own(coursePictures));
+  await db.update(schema.badgePictures).set({ bytes }).where(own(schema.badgePictures));
   await db.update(learnerBackgrounds).set({ bytes }).where(own(learnerBackgrounds));
   await db.update(signInPictures).set({ bytes }).where(own(signInPictures));
   await db.update(adminHomePictures).set({ bytes }).where(own(adminHomePictures));

@@ -27,6 +27,6 @@ export async function readCourseBadges(courseId: string): Promise<ApiResult<Cour
     return mine;
   }
   const given = mine.data.items.filter(({ earnedBy }) => earnedBy === courseId.toLowerCase());
-  const items = given.map(({ id, name, shape }) => ({ id, name, shape }));
+  const items = given.map(({ id, name, shape, picture }) => ({ id, name, shape, picture }));
   return { ok: true, data: { items, colors: badgeColors(look) } };
 }

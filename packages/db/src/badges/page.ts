@@ -1,7 +1,7 @@
 import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
 import { openOrganisation } from '../company-access.js';
-import { badgeAwards, badges, users } from '../schema.js';
+import { badgeAwards, badgePictures, badges, users } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type BadgePageRow } from './types.js';
 
@@ -97,12 +97,17 @@ export async function findBadgePage(db: Database, key: string): Promise<BadgePag
       name: badges.name,
       about: badges.about,
       shape: badges.shape,
+      picture: { version: badgePictures.version },
       person: realName,
       givenAt: a.givenAt,
     })
     .from(a)
     .innerJoin(badges, and(eq(badges.id, a.badgeId), eq(badges.organisationId, a.organisationId)))
     .innerJoin(users, and(eq(users.id, a.userId), eq(users.organisationId, a.organisationId)))
+    .leftJoin(
+      badgePictures,
+      and(eq(badgePictures.badgeId, a.badgeId), eq(badgePictures.organisationId, a.organisationId)),
+    )
     .where(
       and(
         eq(a.pageKey, key),

@@ -30,3 +30,22 @@ export const Shape = styled('span')(({ theme }) => ({
   alignItems: 'center',
   gap: theme.maker.space.xs,
 }));
+
+/** Takes a file that is dropped on it. */
+export const Picture = styled('div')(({ theme }) => ({
+  display: 'grid',
+  gap: theme.maker.space.sm,
+  justifyItems: 'start',
+  '&[data-over="true"]': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 4 },
+}));
+
+export const PictureName = styled('span')(({ theme }) => ({
+  ...theme.typography.label,
+  color: theme.maker.text.primary,
+}));
+
+export const Problem = styled('p')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  margin: 0,
+  color: theme.maker.status.error.fg,
+}));

@@ -159,6 +159,7 @@ describe('the routes', () => {
       '/calendar/:key',
       '/public/badges/:key',
       '/public/badges/:key/logo',
+      '/public/badges/:key/picture',
       '/media/videos/:token',
     ]);
   });
@@ -177,6 +178,7 @@ describe('the routes', () => {
       '/calendar/:key',
       '/public/badges/:key',
       '/public/badges/:key/logo',
+      '/public/badges/:key/picture',
       '/media/videos/:token',
     ]);
     expect(expressRoutes(withKey)).toEqual(routes.map((r) => `${r.method} ${r.path}`));
@@ -360,11 +362,13 @@ describe('the routes', () => {
       'get /badges/:id/people': 'platform.manage',
       'put /badges/:id/people/:userId': 'platform.manage',
       'delete /badges/:id/people/:userId': 'platform.manage',
+      'get /me/badge-pictures/:version': 'signed-in',
       'get /me/badges': 'signed-in',
       'post /me/badges/:id/page': 'signed-in',
       'delete /me/badges/:id/page': 'signed-in',
       'get /public/badges/:key': 'public',
       'get /public/badges/:key/logo': 'public',
+      'get /public/badges/:key/picture': 'public',
       'get /company-policies': 'platform.manage',
       'post /company-policies': 'platform.manage',
       'get /company-policies/:id': 'platform.manage',

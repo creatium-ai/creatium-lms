@@ -31,6 +31,7 @@ import { encodeMemberCursor, memberPositionOf } from '../groups/cursor.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
+import { pictureIn, registerBadgePictures } from './badge-pictures.js';
 import { registerMyBadgeRoutes } from './my-badges.js';
 import { registerPublicBadgeRoutes } from './public-badges.js';
 
@@ -90,8 +91,11 @@ function registerList(api: Api, db: () => Database): void {
     body: NewBadgeBody,
     response: Badge,
     status: 201,
-    handler: async ({ principal, requestId, body }) =>
-      badgeOr(await createBadge(db(), actorOf(principal, requestId), rules, { ...body, limit })),
+    errors: ['company_storage_limit'],
+    handler: async ({ principal, requestId, body }) => {
+      const given = { ...body, ...(await pictureIn(body)), limit };
+      return badgeOr(await createBadge(db(), actorOf(principal, requestId), rules, given));
+    },
   });
 }
 
@@ -115,9 +119,11 @@ function registerOne(api: Api, db: () => Database): void {
     params: BadgeParams,
     body: BadgeChangesBody,
     response: Badge,
-    handler: async ({ principal, requestId, params, body }) => {
+    errors: ['company_storage_limit'],
+    handler: async ({ principal, requestId, params: { id }, body }) => {
       const actor = actorOf(principal, requestId);
-      return badgeOr(await changeBadge(db(), actor, rules, { ...body, id: params.id }));
+      const changes = { ...body, ...(await pictureIn(body)), id };
+      return badgeOr(await changeBadge(db(), actor, rules, changes));
     },
   });
 
@@ -188,6 +194,7 @@ export function registerBadgeRoutes(api: Api, db: () => Database): void {
   registerOne(api, db);
   registerPeople(api, db);
   registerGiving(api, db);
+  registerBadgePictures(api, db);
   registerMyBadgeRoutes(api, db);
   registerPublicBadgeRoutes(api, db);
 }

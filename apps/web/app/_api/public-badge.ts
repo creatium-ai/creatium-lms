@@ -33,3 +33,4 @@ async function read<T>(key: string, suffix: string, shape: ZodType<T>): Promise<
 // The title of the tab and the page share one lookup.
 export const readPublicBadge = cache((key: string) => read(key, '', PublicBadge));
 export const readPublicBadgeLogo = (key: string) => read(key, '/logo', BrandPicture);
+export const readPublicBadgePicture = (key: string) => read(key, '/picture', BrandPicture);

@@ -4,7 +4,9 @@ import {
   BadgePage,
   BadgeParams,
   BadgePeople,
+  BadgePictureParams,
   Badges,
+  BrandPicture,
   MyBadges,
   type BadgeChangesBody,
   type NewBadgeBody,
@@ -26,6 +28,13 @@ const UNKNOWN = {
   ok: false,
   failure: { code: 'not_found', status: 404, requestId: null },
 } as const;
+
+/** One picture of the company's own, by its version. */
+export async function readBadgePicture(version: string): Promise<ApiResult<BrandPicture>> {
+  const own = BadgePictureParams.safeParse({ version });
+  const path = `/me/badge-pictures/${own.data?.version}`;
+  return own.success ? callApi({ method: 'GET', path, shape: BrandPicture }) : UNKNOWN;
+}
 
 /** The public page of one badge the signed-in person has: made with POST, taken away with DELETE. */
 async function ownPage<T>(

@@ -65,6 +65,7 @@ describe('the public page of a badge', () => {
       name: 'First aid',
       about: 'Finished the first aid training.',
       shape: 'shield',
+      picture: null,
       person: NAME,
       givenAt: expect.any(Date),
     });

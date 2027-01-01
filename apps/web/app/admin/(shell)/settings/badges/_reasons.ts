@@ -18,6 +18,13 @@ export type BadgeReason = ChangeReason | keyof typeof OWN;
 
 const REASONS: Readonly<Record<BadgeReason, string>> = { ...CHANGE_REASONS, ...OWN };
 
+/** Why a change was refused, with the API's own words for a limit. */
+export const refusalText = (refused: {
+  reason: BadgeReason;
+  requestId: string | null;
+  message?: string;
+}): string => refused.message ?? badgeReason(refused.reason, refused.requestId);
+
 /** Why something did not happen, in plain words, with the reference support can look up. */
 export const badgeReason = (reason: BadgeReason, requestId: string | null): string =>
   requestId === null ? REASONS[reason] : `${REASONS[reason]} Reference: ${requestId}`;

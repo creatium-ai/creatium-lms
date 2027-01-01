@@ -1,4 +1,5 @@
 import { type GroupListPosition } from '../groups/types.js';
+import { type badgePictures } from '../schema/badge-pictures.js';
 import { type BadgeShape } from '../schema/badges.js';
 
 /** What gives a badge: an admin only, or also a course or a learning path that is finished. */
@@ -8,10 +9,18 @@ export type BadgeGoal = { kind: 'hand' } | { kind: 'course' | 'path'; id: string
 export type NamedBadgeGoal =
   { kind: 'hand' } | { kind: 'course' | 'path'; id: string; title: string | null };
 
+type Picture = typeof badgePictures.$inferSelect;
+export type BadgePictureRow = Pick<Picture, 'version' | 'contentType' | 'bytes'>;
+export type NewBadgePicture = Pick<Picture, 'contentType' | 'bytes'>;
+/** Of the picture the company uploaded. Null: the badge is drawn in its shape. */
+export type PictureVersion = Pick<Picture, 'version'> | null;
+
 export interface NewBadge {
   name: string;
   about: string;
   shape: BadgeShape;
+  /** Left out: as it is. Null: none of its own. */
+  picture?: NewBadgePicture | null;
   goal: BadgeGoal;
 }
 
@@ -20,8 +29,9 @@ export interface BadgeChanges extends NewBadge {
   revision: number;
 }
 
-export interface BadgeRow extends Omit<BadgeChanges, 'goal'> {
+export interface BadgeRow extends Omit<BadgeChanges, 'goal' | 'picture'> {
   id: string;
+  picture: PictureVersion;
   goal: NamedBadgeGoal;
   /** How many people have it now. */
   people: number;
@@ -68,6 +78,7 @@ export interface MyBadgeRow {
   name: string;
   about: string;
   shape: BadgeShape;
+  picture: PictureVersion;
   givenAt: Date;
   /** The course or the path that gave it. Null: an admin did. */
   earnedBy: string | null;
@@ -81,6 +92,7 @@ export interface BadgePageRow {
   name: string;
   about: string;
   shape: BadgeShape;
+  picture: PictureVersion;
   /** The real name of whoever has it, and never an email address. */
   person: string;
   givenAt: Date;

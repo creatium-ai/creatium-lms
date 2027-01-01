@@ -957,10 +957,10 @@ recreate the API. With Helm, set the quoted values under `config`. Restart the A
 after a change. An empty or unset value means unlimited. Any other value must be a
 positive whole number, or the API names the setting and stops before migrating.
 
-| Setting                  | What counts for each organisation                                                                                                                                                                                                 |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `COMPANY_MAX_PEOPLE`     | Active people and people waiting to sign in, including admins. Deactivating a person frees their place.                                                                                                                           |
-| `COMPANY_MAX_STORAGE_MB` | Current videos, unfinished video reservations, all retained versions of unpacked SCORM and cmi5 files, uploaded xAPI State and Agent Profile documents, logos, learner backgrounds and coach pictures. One MB is 1,048,576 bytes. |
+| Setting                  | What counts for each organisation                                                                                                                                                                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `COMPANY_MAX_PEOPLE`     | Active people and people waiting to sign in, including admins. Deactivating a person frees their place.                                                                                                                                           |
+| `COMPANY_MAX_STORAGE_MB` | Current videos, unfinished video reservations, all retained versions of unpacked SCORM and cmi5 files, uploaded xAPI State and Agent Profile documents, logos, learner backgrounds, badge pictures and coach pictures. One MB is 1,048,576 bytes. |
 
 The same limits apply separately to every company, including companies without an address.
 Lowering a limit keeps existing people and files. It blocks additions until there is room.

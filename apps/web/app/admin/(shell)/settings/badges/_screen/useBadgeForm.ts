@@ -1,11 +1,12 @@
 import type { Badge } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { badgePictureAddress } from '../../../../../_badges/picture-address';
 import { newId } from '../../../../../_ui/new-id';
 import { useChanges } from '../../sign-in/_screen/useChanges';
 import { deleteBadgeAction, saveBadgeAction, type DoneResult, type SaveResult } from '../_actions';
 import { BADGES_PATH, badgePath, SAID } from '../_copy';
-import { badgeReason } from '../_reasons';
+import { badgeReason, refusalText } from '../_reasons';
 import {
   draftOf,
   errorsOf,
@@ -27,11 +28,21 @@ function useDraft(badge: Badge | null) {
     setErrors(wrong);
     return Object.keys(wrong).length === 0;
   };
-  return { draft, errors, set, check };
+  /** What was sent of the picture is saved now. One chosen since then still has to be. */
+  const keepPicture = (sent: BadgeDraft, { picture }: Badge): void =>
+    setDraft((now) =>
+      now.newPicture === sent.newPicture
+        ? { ...now, picture: badgePictureAddress(picture), newPicture: undefined }
+        : now,
+    );
+  return { draft, errors, set, check, keepPicture };
 }
 
 /** Sends the form, and keeps what the next save starts from. */
-function useSending(badge: Badge | null, draft: BadgeDraft) {
+function useSending(
+  badge: Badge | null,
+  { draft, keepPicture }: Pick<ReturnType<typeof useDraft>, 'draft' | 'keepPicture'>,
+) {
   const router = useRouter();
   const changes = useChanges();
   // What the form was filled from. Not the newest: a save over a change unseen has to be refused.
@@ -48,11 +59,12 @@ function useSending(badge: Badge | null, draft: BadgeDraft) {
     if (result?.kind === 'saved') {
       changes.say({ tone: 'done', text: SAID });
       setBase(result.badge);
+      keepPicture(draft, result.badge);
       if (base === null) {
         router.replace(badgePath(result.badge.id));
       }
     } else if (result) {
-      changes.say({ tone: 'problem', text: badgeReason(result.reason, result.requestId) });
+      changes.say({ tone: 'problem', text: refusalText(result) });
     }
   };
   return { base, changes, send };
@@ -88,8 +100,8 @@ function useDeleting({ base, changes }: Sending, people: number) {
 
 /** The form of one badge: `badge` is null for a new one. */
 export function useBadgeForm(badge: Badge | null) {
-  const { check, ...form } = useDraft(badge);
-  const { base, changes, send } = useSending(badge, form.draft);
+  const { check, keepPicture, ...form } = useDraft(badge);
+  const { base, changes, send } = useSending(badge, { draft: form.draft, keepPicture });
   const deleting = useDeleting({ base, changes }, badge?.people ?? 0);
   const save = (): void => {
     if (check()) {

@@ -1,13 +1,20 @@
 import { BadgePageKey, BrandPicture, PublicBadge } from '@open-lms/contracts';
-import { findBadgePage, findBrandPicture, type BadgePageRow, type Database } from '@open-lms/db';
+import {
+  findBadgePage,
+  findBadgePicture,
+  findBrandPicture,
+  type BadgePageRow,
+  type Database,
+} from '@open-lms/db';
 import { z } from 'zod';
 import { ApiError } from '../errors.js';
 import { linkLimits } from '../http/link-limits.js';
 import { type Api } from '../http/route.js';
+import { answerPicture } from './badge-pictures.js';
 import { brandOf } from './brand.js';
 
 const MINUTE_MS = 60_000;
-/** A page is two reads, and a link that is passed on is opened by many people at once. */
+/** A page is three reads, and a link that is passed on is opened by many people at once. */
 const READS = { most: 1200, windowMs: 10 * MINUTE_MS };
 const MISSES = { most: 60, windowMs: 10 * MINUTE_MS };
 
@@ -24,7 +31,10 @@ const read = {
 
 const noPage = (): ApiError => new ApiError('not_found', 'Not found');
 
-/** The public page of a badge, and the logo on it. Nothing says why a key opens nothing. */
+/**
+ * The public page of a badge, and the logo and the picture on it. Nothing says why a key opens
+ * nothing.
+ */
 export function registerPublicBadgeRoutes(api: Api, db: () => Database): void {
   const limits = linkLimits({ reads: READS, misses: MISSES });
 
@@ -62,6 +72,19 @@ export function registerPublicBadgeRoutes(api: Api, db: () => Database): void {
       }
       const { version, contentType, bytes } = picture;
       return { version, contentType, data: bytes.toString('base64') };
+    },
+  });
+
+  api.route({
+    ...read,
+    path: '/public/badges/:key/picture',
+    response: BrandPicture,
+    handler: async ({ params, clientAddress }) => {
+      const { organisationId, picture } = await pageOf(params.key, clientAddress);
+      if (!picture) {
+        throw noPage();
+      }
+      return answerPicture(await findBadgePicture(db(), organisationId, picture.version));
     },
   });
 }

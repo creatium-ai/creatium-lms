@@ -5,6 +5,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { BadgeChangesBody, NewBadgeBody, type Badge, type BadgeGoal } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
+import { answerPicture, pictureAfter } from './badge-pictures.ts';
 import { keyOf } from './brand.ts';
 import { peopleNow, permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 
@@ -52,13 +53,14 @@ function create(list: Kept[], body: unknown): Answer {
   if (!input.success) {
     return invalid();
   }
-  const { key, goal, ...given } = input.data;
+  const { key, goal, picture, ...given } = input.data;
   const made = list.find((badge) => badge.key === key);
   if (made) {
     return ok(forAdmin(made), 201);
   }
-  const more = { id: randomUUID(), key, goal: named(goal), active: true, revision: 0 };
-  const badge: Kept = { ...given, ...more, held: new Map(), wasGiven: false };
+  const own = { picture: pictureAfter(null, picture), goal: named(goal) };
+  const more = { id: randomUUID(), key, active: true, revision: 0 };
+  const badge: Kept = { ...given, ...own, ...more, held: new Map(), wasGiven: false };
   list.push(badge);
   return ok(forAdmin(badge), 201);
 }
@@ -68,11 +70,12 @@ function change(badge: Kept, body: unknown): Answer {
   if (!input.success) {
     return invalid();
   }
-  const { revision, goal, ...given } = input.data;
+  const { revision, goal, picture, ...given } = input.data;
   if (revision !== badge.revision) {
     return conflict('body.revision');
   }
-  Object.assign(badge, given, { goal: named(goal), revision: revision + 1 });
+  const own = { picture: pictureAfter(badge.picture ?? null, picture), goal: named(goal) };
+  Object.assign(badge, given, own, { revision: revision + 1 });
   return ok(forAdmin(badge));
 }
 
@@ -145,10 +148,10 @@ async function answerAdmin(
 }
 
 function answerMine(token: string, person: string): Answer {
-  const items = listOf(token).flatMap(({ name, about, shape, held }) => {
+  const items = listOf(token).flatMap(({ name, about, shape, picture, held }) => {
     const award = held.get(person);
     const mine = award && { id: award.id, givenAt: award.at, pageKey: award.page };
-    return mine ? [{ ...mine, name, about, shape, earnedBy: null }] : [];
+    return mine ? [{ ...mine, name, about, shape, picture, earnedBy: null }] : [];
   });
   return ok({ items });
 }
@@ -171,13 +174,17 @@ function answerPage(token: string, person: string, { method, url }: IncomingMess
 }
 
 /** What anyone sees who has the address. There is no logo here. */
-function answerPublic(key: string): Answer {
-  for (const { held, name, about, shape } of [...lists.values()].flat()) {
+function answerPublic(path: string): Answer {
+  const [key, part] = path.split('/');
+  for (const { held, name, about, shape, picture } of [...lists.values()].flat()) {
     const award = [...held.values()].find(({ page }) => page === key);
+    if (award && part === 'picture') {
+      return answerPicture(picture?.version);
+    }
     if (award) {
       const company = { company: 'Northwind', look: null, logo: null };
       const given = { person: award.person, givenOn: award.at.slice(0, 10) };
-      return ok({ name, about, shape, ...given, ...company });
+      return ok({ name, about, shape, picture, ...given, ...company });
     }
   }
   return failure('not_found');

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { navigation, resetNavigation } from '../../../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../../../test/render';
 import { STANDARD_LOOK } from '../../../../../../_brand/palette';
+import { shrink } from '../../../../brand/_screen/shrink';
 import type { ShellEntry } from '../../../../../_ui/shell-model';
 import { deleteBadgeAction, saveBadgeAction, takeBadgeBackAction } from '../../_actions';
 import type { Finished } from '../../_state/draft';
@@ -16,6 +17,7 @@ vi.mock(
   'next/navigation',
   async () => (await import('../../../../../../../test/next-navigation')).navigationMock,
 );
+vi.mock('../../../../brand/_screen/shrink', () => ({ shrink: vi.fn() }));
 vi.mock('../../_actions', () => ({
   saveBadgeAction: vi.fn(),
   deleteBadgeAction: vi.fn(),
@@ -93,6 +95,47 @@ describe('a new badge', () => {
     cleanup();
     show(null, [PATH]);
     expect(screen.getByRole('radio', { name })).toBeTruthy();
+  });
+});
+
+describe('the own picture of a badge', () => {
+  const SENT = { contentType: 'image/png', data: btoa('small') } as const;
+  const VERSION = '33333333-3333-4333-8333-333333333333';
+  const file = () => new File(['x'], 'own.png', { type: 'image/png' });
+  const pick = (given: File) => {
+    const field = screen.getByRole('group', { name: 'Your own picture' });
+    const files = field.querySelector<HTMLInputElement>('input[type="file"]');
+    expect(files?.accept).toBe('image/png,image/jpeg');
+    return userEvent.setup({ applyAccept: false }).upload(files as HTMLInputElement, given);
+  };
+
+  it('takes the place of the shape, and is sent once', async () => {
+    vi.mocked(shrink).mockResolvedValue(SENT);
+    save.mockResolvedValue({ kind: 'saved', badge: { ...BADGE, picture: { version: VERSION } } });
+    show(BADGE);
+    await pick(file());
+    expect(await screen.findByRole('button', { name: 'Remove' })).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: 'Star' })).toBeNull();
+    await press('Save');
+    expect(save).toHaveBeenLastCalledWith(ID, expect.objectContaining({ picture: SENT }));
+    await press('Save');
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save.mock.lastCall?.[1]).not.toHaveProperty('picture');
+  });
+
+  it('can be taken away, for the shape', async () => {
+    show({ ...BADGE, picture: { version: VERSION } });
+    await press('Remove');
+    expect(screen.getByRole('radio', { name: 'Star' })).toBeTruthy();
+    await press('Save');
+    expect(save).toHaveBeenCalledWith(ID, expect.objectContaining({ picture: null }));
+  });
+
+  it('is only a PNG or a JPG', async () => {
+    show(BADGE);
+    await pick(new File(['<svg/>'], 'own.svg', { type: 'image/svg+xml' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Choose a PNG or JPG file.');
+    expect(screen.getByRole('radio', { name: 'Star' })).toBeTruthy();
   });
 });
 
