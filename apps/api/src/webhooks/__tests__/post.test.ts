@@ -10,7 +10,11 @@ afterEach(
   () =>
     new Promise<void>((done) => {
       server?.closeAllConnections();
-      server ? server.close(() => done()) : done();
+      if (server) {
+        server.close(() => done());
+      } else {
+        done();
+      }
       server = undefined;
     }),
 );
