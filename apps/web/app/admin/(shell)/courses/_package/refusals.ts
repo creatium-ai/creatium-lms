@@ -158,20 +158,13 @@ function answerText({ code, limit, changesType, allSent, into }: Refusal): strin
   return known(IN_PLACE[into], code) ?? answerOf(code, limit);
 }
 
-export function publishedMeanwhile(
-  into: Into,
-  { code, problems }: Pick<Refusal, 'code' | 'problems'>,
-) {
-  return (
-    (into === 'module' || into === 'item') &&
-    code === 'conflict' &&
-    problems.includes('wasPublished')
-  );
+export function publishedMeanwhile({ code, problems }: Pick<Refusal, 'code' | 'problems'>) {
+  return code === 'conflict' && problems.includes('wasPublished');
 }
 
 /** Why a package was not added, each reason once, in words of our own. */
 export function refusalTexts(refusal: Refusal): string[] {
-  if (publishedMeanwhile(refusal.into, refusal)) {
+  if (publishedMeanwhile(refusal)) {
     return ['The course was published. Review the course before uploading again.'];
   }
   const texts =

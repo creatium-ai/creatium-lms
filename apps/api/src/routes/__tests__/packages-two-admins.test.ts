@@ -61,7 +61,39 @@ async function onlyItem() {
   return { courseId, at: `/courses/${courseId}/items/${courseId}` };
 }
 
+it.each(['scorm', 'cmi5'] as const)(
+  'requires review before replacing a whole %s course published during the upload',
+  async (kind) => {
+    const { courseId, at } = await aWholeCourse();
+    expect((await send(ann, at, undefined, kind)).status).toBe(201);
+    const seen = await shown(courseId);
+    const files = filesOf(courseId);
+    const path = `${at}/${kind}-package?seenPackage=${seen}&wasPublished=`;
+    const zip = kind === 'scorm' ? packageZip() : cmi5Zip();
+    const put = w.store.put.bind(w.store);
+    const storing = vi.spyOn(w.store, 'put').mockImplementationOnce(async (...args) => {
+      expect((await ben.call('post', `${at}/publish`)).status).toBe(200);
+      return put(...args);
+    });
+    try {
+      const late = await ann.upload(`${path}false`, zip);
+      expect(late.status).toBe(409);
+      expect(ErrorBody.parse(late.body).error).toMatchObject({
+        code: 'conflict',
+        details: [{ path: 'wasPublished' }],
+      });
+      expect(await shown(courseId)).toBe(seen);
+      expect(filesOf(courseId)).toEqual(files);
+    } finally {
+      storing.mockRestore();
+    }
+    expect((await ann.upload(`${path}true`, zip)).status).toBe(201);
+    expect(await shown(courseId)).not.toBe(seen);
+  },
+);
+
 describe.each([
+  ['a whole course', aWholeCourse],
   ['a module lesson', aLesson],
   ['the only lesson', onlyItem],
 ])('replacing %s', (_what, make) => {

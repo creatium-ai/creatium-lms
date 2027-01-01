@@ -56,6 +56,31 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('uploading a package', () => {
+  it.each(['scorm', 'cmi5'] as const)(
+    'requires review after publication during a %s upload',
+    async (kind) => {
+      vi.mocked(lookAt).mockResolvedValue({ ok: true, kind });
+      const upload = sending();
+      const { container } = show({ has: kind });
+      choose(container);
+      await screen.findByRole('progressbar');
+      await upload.end({ ok: false, code: 'conflict', problems: ['wasPublished'] });
+      expect(screen.getByRole('link', { name: 'Review course' }).getAttribute('href')).toBe(
+        `/admin/courses/${COURSE_ID}`,
+      );
+      expect(container.querySelector('input[type="file"]')).toBeNull();
+      expect(router.refresh).toHaveBeenCalledOnce();
+      expect(sendPackage).toHaveBeenCalledOnce();
+      expect(vi.mocked(sendPackage).mock.calls[0]![0].wasPublished).toBe(false);
+      cleanup();
+      const live = show({ has: kind, published: true });
+      expect(sendPackage).toHaveBeenCalledOnce();
+      choose(live.container);
+      await screen.findByRole('progressbar');
+      expect(vi.mocked(sendPackage).mock.calls[1]![0].wasPublished).toBe(true);
+    },
+  );
+
   it('shows how far it is, that it is being checked, and what was added', async () => {
     const upload = sending();
     const { container } = show();

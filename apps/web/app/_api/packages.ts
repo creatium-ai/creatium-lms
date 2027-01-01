@@ -88,11 +88,11 @@ export async function forwardPackage(
 ): Promise<ApiResult<AddedPackage>> {
   const { courseId, kind } = given;
   const target = targetOf({ courseId });
-  const seen = seenQuery(request);
-  if (!target || seen === null || !isPackageKind(kind) || request.body === null) {
+  const query = placeQuery(request, target?.method);
+  if (!target || query === null || !isPackageKind(kind) || request.body === null) {
     return REFUSED;
   }
-  const to = { ...target, path: `${target.path}/${kind}-package${seen}` };
+  const to = { ...target, path: `${target.path}/${kind}-package${query}` };
   return forwardZip<AddedPackage>(request, to, SHAPES[kind], context);
 }
 
@@ -104,8 +104,7 @@ export async function forwardItemPackage(
 ): Promise<ApiResult<AddedItem>> {
   const target = targetOf(given);
   const { kind } = given;
-  const seen = seenQuery(request);
-  const query = seen === null ? null : placeQuery(request, seen, target?.method);
+  const query = placeQuery(request, target?.method);
   if (!target || query === null || !isPackageKind(kind) || request.body === null) {
     return REFUSED;
   }
@@ -114,7 +113,8 @@ export async function forwardItemPackage(
 }
 
 /** Appends and replacements carry publication state. Only appends use the module revision. */
-function placeQuery(request: Request, seen: string, method?: Target['method']): string | null {
+function placeQuery(request: Request, method?: Target['method']): string | null {
+  const seen = seenQuery(request);
   const params = new URL(request.url).searchParams;
   const revisions = method === 'POST' ? params.getAll('revision') : [];
   const states = params.getAll('wasPublished');
@@ -122,7 +122,7 @@ function placeQuery(request: Request, seen: string, method?: Target['method']): 
     revision: revisions[0],
     wasPublished: states[0],
   });
-  if (!parsed.success || revisions.length > 1 || states.length > 1) {
+  if (seen === null || !parsed.success || revisions.length > 1 || states.length > 1) {
     return null;
   }
   const query = new URLSearchParams(seen);

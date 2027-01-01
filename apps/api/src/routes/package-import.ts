@@ -183,6 +183,7 @@ async function addPackage<L extends Launchable, R extends PackageRow, S>(
       courseId,
       deletionSeen,
       packageSeen,
+      courseWasPublished: into.courseWasPublished,
       revisionSeen,
       target,
       storagePrefix: prefix,

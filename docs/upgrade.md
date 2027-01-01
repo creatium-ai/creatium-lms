@@ -4,7 +4,8 @@ Run the upgrade from the repo root on the Compose host. Pause writes until you h
 sign-in, courses and files. Keep the old images on the host.
 
 If you roll out the services separately, upgrade the API before the web app. Older APIs
-reject the `wasPublished` field sent when replacing a lesson's SCORM or cmi5 package.
+reject the `wasPublished` field sent when replacing a SCORM or cmi5 package for a lesson
+or a whole course.
 The upgrade script already follows this order.
 
 **Keep your existing `.env`.** Older installs keep H2 inside the Keycloak container or in
