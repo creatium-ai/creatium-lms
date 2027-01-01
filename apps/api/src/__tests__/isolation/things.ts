@@ -63,6 +63,8 @@ export interface Things {
   file: string;
   fileItem: string;
   pageVersion: string;
+  /** On the page that the authors of `course` write together. */
+  wikiPicture: string;
   /** A page in the divided course, and the picture in it. */
   pageItem: string;
   itemPicture: string;
@@ -149,6 +151,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     fileItem: fileItem.id,
     pageItem: pageItem.id,
     itemPicture: ((await pageOf(pageItem)).pictureIds as string[])[0],
+    wikiPicture: ((await pageOf(await first(schema.courseWikis))).pictureIds as string[])[0],
     videoItem: (await first(schema.courseItems, ({ videoId }) => videoId !== null)).id,
     page: kept.pageId as string,
     pageVersion: (await first(schema.lessonPageVersions)).id,

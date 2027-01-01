@@ -6,6 +6,7 @@ import { answerCourses, isCoursesPath } from './admin-courses.ts';
 import { answerAiProvider, isAiProviderPath } from './ai-provider.ts';
 import { answerCreatium, isCreatiumPath } from './creatium.ts';
 import { answerAnnouncements, isAnnouncementsPath } from './announcements.ts';
+import { answerWiki, isWikiPath } from './course-wiki.ts';
 import { answerAudit, isAuditPath } from './audit.ts';
 import { answerAiCoach, isAiCoachPath } from './ai-coach.ts';
 import { answerBrand, isBrandPath, pendingReads } from './brand.ts';
@@ -149,6 +150,7 @@ const AREAS: readonly Area[] = [
   { holds: isPathsPath, answer: answerPaths },
   { holds: isSurveyPath, answer: answerSurvey },
   { holds: isAnnouncementsPath, answer: answerAnnouncements },
+  { holds: isWikiPath, answer: answerWiki },
   { holds: isCoursePreviewPath, answer: answerCoursePreview },
   { holds: isCatalogPath, answer: answerCatalog },
   { holds: isCoursesPath, answer: answerCourses },

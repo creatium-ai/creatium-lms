@@ -708,3 +708,16 @@ describe('the writing screen', () => {
     expect(told.onClose).not.toHaveBeenCalled();
   });
 });
+
+it('keeps the name of a page in place, and never goes on as a new page', async () => {
+  calls.save.mockResolvedValue({ ok: false, code: 'not_found', passes: false });
+  show({ pageId: ONE, title: 'Course wiki', isInPlace: true });
+  await body();
+  expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: C.title }).readOnly).toBe(true);
+  await add(C.line);
+  await press(C.done);
+  await waitFor(() => expect(calls.save).toHaveBeenCalled());
+  expect(await screen.findByText(STATE_TEXT.refused)).toBeTruthy();
+  expect(calls.add).not.toHaveBeenCalled();
+  expect(told.onClose).not.toHaveBeenCalled();
+});

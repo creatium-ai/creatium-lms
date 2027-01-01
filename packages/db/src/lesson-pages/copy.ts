@@ -33,7 +33,7 @@ export async function copyPages(tx: Transaction, pageIds: readonly string[]): Pr
   return copies;
 }
 
-/** Whether another lesson of a course, or another item of the library, has this page. */
+/** Whether another lesson, another item of the library, or a course as its wiki has this page. */
 async function isPageTaken(
   tx: Transaction,
   pageId: string,
@@ -45,6 +45,7 @@ async function isPageTaken(
           where page_id = ${pageId} and id is distinct from ${itemId})
           or exists (select from course_items
           where page_id = ${pageId} and id is distinct from ${itemId})
+          or exists (select from course_wikis where page_id = ${pageId})
           as "taken"`,
   );
   return row.taken;

@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, notExists, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { isHeldOpen, openOrganisation } from '../company-access.js';
 import { pagesAreGone } from '../lesson-pages/gone.js';
-import { courseItems, courses, enrolments, lessonFiles } from '../schema.js';
+import { courseItems, courses, courseWikis, enrolments, lessonFiles } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type CourseRow } from './content-values.js';
 import { type CourseDeleteResult, wasEnrolledIn } from './delete.js';
@@ -53,6 +53,11 @@ async function removeHeld(
     .from(courseItems)
     .where(eq(courseItems.courseId, id));
   await pagesAreGone(tx, itsPages);
+  const itsWiki = tx
+    .select({ id: courseWikis.pageId })
+    .from(courseWikis)
+    .where(eq(courseWikis.courseId, id));
+  await pagesAreGone(tx, itsWiki);
   await hideFilesOf(tx, id);
   await tx.delete(courses).where(eq(courses.id, id));
   const details = { name };

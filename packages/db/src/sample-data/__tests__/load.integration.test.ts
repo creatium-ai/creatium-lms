@@ -231,6 +231,7 @@ describe('loading', () => {
       brand_icons: 0,
       brand_logos: 0,
       course_announcements: 0,
+      course_wikis: 0,
       course_catalog_settings: 0,
       course_pictures: 0,
       // None yet: a course asks for feedback once its author says so.

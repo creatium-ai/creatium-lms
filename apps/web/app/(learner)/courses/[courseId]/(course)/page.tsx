@@ -14,6 +14,7 @@ import { toCourse } from '../../../_learning/from-outline';
 import { sampleCourse } from '../../../_learning/load';
 import { currentTheme } from '../../../_themes/current';
 import { LearnerMessage } from '../../../_ui/LearnerMessage';
+import { loadWikiLink } from '../../../_wiki/load';
 
 interface Props {
   params: Promise<{ courseId: string }>;
@@ -82,8 +83,8 @@ export default learnerPage<Props>(async ({ me }, { params, searchParams }) => {
     return refusedOrElsewhere(result.failure, me, courseId);
   }
   const course = result.data;
-  // Asked for beside the lessons, and never fails.
-  const grades = loadMyGrades(course.course.id);
+  // Asked for beside the lessons, and never fail.
+  const [wiki, grades] = [loadWikiLink(course.course.id), loadMyGrades(course.course.id)];
   const openFailed = (await searchParams).open === 'failed';
   // One that closed still lists its lessons, which open nothing.
   const hasLessons = (course.itemCounts?.total ?? 0) > 0;
@@ -94,6 +95,7 @@ export default learnerPage<Props>(async ({ me }, { params, searchParams }) => {
   return (
     <NewsProvider news={news}>
       {await shown}
+      {await wiki}
       {await grades}
     </NewsProvider>
   );

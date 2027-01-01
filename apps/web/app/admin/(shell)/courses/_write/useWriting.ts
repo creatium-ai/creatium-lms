@@ -3,7 +3,7 @@
 import { cutText, hasPackage, type LessonPage, type PageDoc } from '@open-lms/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBook } from './useBook';
-import { PAGE_CALLS } from './pages-client';
+import { PAGE_CALLS, type PageCalls } from './pages-client';
 import { Saver } from './saver';
 import { WRITE_COPY, type SaveState } from './write-copy';
 import { oneLine } from '../_modules/draft';
@@ -34,6 +34,8 @@ export interface WritingOptions {
   savedPageId?: string | null;
   /** The page is that of something else, such as the library: a change goes into a new one. */
   isCopy: boolean;
+  /** What holds it knows this very page: it keeps its title, and never goes on as a new one. */
+  isInPlace?: boolean;
   onWritten: (written: Written) => void;
 }
 
@@ -146,18 +148,24 @@ function useHistoryPage(saver: Saver, { now, tell }: Now, original: LessonPage |
   };
 }
 
+/** A page that is gone is told of, and never made anew: nothing would name the new one. */
+const inPlace = (calls: PageCalls): PageCalls => ({
+  ...calls,
+  add: () => Promise.resolve({ ok: false, code: 'not_found', passes: false }),
+});
+
 /** The title and the words while they are written, and keeping them. */
 export function useWriting(options: WritingOptions) {
   const [title, setTitle] = useState(options.title);
   const [state, setState] = useState<SaveState>('quiet');
   const [isClosing, setClosing] = useState(false);
-  const { page, isCopy } = options;
+  const { page, isCopy, isInPlace = false } = options;
   const { now, tell } = useTelling(options, title);
   const [saver] = useState(
     () =>
       new Saver({
         page: isCopy ? null : page,
-        calls: PAGE_CALLS,
+        calls: isInPlace ? inPlace(PAGE_CALLS) : PAGE_CALLS,
         onState: setState,
         onSaved: (pageId) => {
           now.current.pageId = pageId;
@@ -180,7 +188,7 @@ export function useWriting(options: WritingOptions) {
   const keep = useKeep(saver, { now, tell });
   const history = useHistoryPage(saver, { now, tell }, page);
   const part = useBook(page?.doc ?? EMPTY_DOC, write);
-  const closing = { isClosing, setClosing };
+  const closing = { isClosing, setClosing, isInPlace };
   return { title, setTitle, state, saver, keep, ...closing, history, ...part };
 }
 

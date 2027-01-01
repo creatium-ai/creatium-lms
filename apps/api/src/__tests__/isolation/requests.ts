@@ -511,6 +511,12 @@ const requests: Record<string, With | With[]> = {
     (a) => `${announcements(a.course)}/${a.announcement}`,
   ),
   'GET /me/courses/:courseId/announcements': at((a) => `/me${announcements(a.course)}`),
+  'GET /courses/:courseId/wiki': at((a) => `/courses/${a.course}/wiki`),
+  'POST /courses/:courseId/wiki': at((a) => `/courses/${a.course}/wiki`),
+  'GET /me/courses/:courseId/wiki': at((a) => `/me/courses/${a.course}/wiki`),
+  'GET /me/courses/:courseId/wiki/pictures/:pictureId': at(
+    (a) => `/me/courses/${a.course}/wiki/pictures/${a.wikiPicture}`,
+  ),
   'GET /courses/:courseId/survey': at((a) => `/courses/${a.course}/survey`),
   'PUT /courses/:courseId/survey': at(
     (a) => `/courses/${a.course}/survey`,

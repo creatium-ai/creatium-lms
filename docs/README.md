@@ -99,6 +99,7 @@ The long versions, with every setting and command.
 
 - [The library](library.md) and [due dates](course-due-dates.md)
 - [Renewing a certificate](certificate-renewal.md)
+- [The wiki of a course](course-wiki.md)
 - [Assign courses from a spreadsheet](assign-from-a-spreadsheet.md)
 - [Write a book with chapters](books.md)
 - [A course as a file](course-file.md)

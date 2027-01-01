@@ -16,6 +16,7 @@ import { registerCoursePictureRoutes } from './course-pictures.js';
 import { registerCoursePreviewRoutes } from './course-preview.js';
 import { registerCourseAnnouncementRoutes } from './course-announcements.js';
 import { registerCourseSurveyRoutes } from './course-survey.js';
+import { registerCourseWikiRoutes } from './course-wiki.js';
 import { registerAssignFile } from './assign-file.js';
 import { registerCourseRoutes } from './courses.js';
 import { registerDraftCourses } from './draft-courses.js';
@@ -69,6 +70,7 @@ function registerFeedbackAndNews(api: Api, db: () => Database): void {
   registerCourseSurveyRoutes(api, db);
   registerMySurveyRoutes(api, db);
   registerCourseAnnouncementRoutes(api, db);
+  registerCourseWikiRoutes(api, db);
 }
 
 /** Whether a course gives a certificate or a grade, and the learner's own ones. */

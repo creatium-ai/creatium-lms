@@ -2,7 +2,7 @@ import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { holdOpenCompany } from '../company-access.js';
 import { notDeleted } from '../courses/not-deleted.js';
-import { courseItems, courses, lessonPages, lessonPictures } from '../schema.js';
+import { courseItems, courses, courseWikis, lessonPages, lessonPictures } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { picturesCanBeFound } from './findable.js';
 import { ofOrganisation, type LessonPageRow } from './read.js';
@@ -48,14 +48,23 @@ async function holdPictures(tx: Transaction, organisationId: string, ids: string
  * page is written. The company is held after it, as wherever else both are.
  */
 async function holdCourseOf(tx: Transaction, organisationId: string, pageId: string) {
-  const { courseId } = courseItems;
-  const itsCourse = tx.select({ courseId }).from(courseItems).where(eq(courseItems.pageId, pageId));
+  const asLesson = tx
+    .select({ courseId: courseItems.courseId })
+    .from(courseItems)
+    .where(eq(courseItems.pageId, pageId));
+  const asWiki = tx
+    .select({ courseId: courseWikis.courseId })
+    .from(courseWikis)
+    .where(eq(courseWikis.pageId, pageId));
   await tx
     .select({ id: courses.id })
     .from(courses)
     .where(
       // A deleted one too: it can be restored, and then published, before the page is written.
-      and(eq(courses.organisationId, organisationId), inArray(courses.id, itsCourse)),
+      and(
+        eq(courses.organisationId, organisationId),
+        or(inArray(courses.id, asLesson), inArray(courses.id, asWiki)),
+      ),
     )
     .for('share');
 }

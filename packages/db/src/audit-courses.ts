@@ -145,6 +145,7 @@ export interface CourseAudit extends CompletionAudit, news.AnnouncementAudit {
   'course.cmi5_package_added': Cmi5Package;
   'course.modules_changed': ModulesChanged;
   'course.item_restored': ItemRestored;
+  'course.wiki_started': Record<string, never>;
   'course.exported': FileCounts;
   'course.learners_exported': LearnersExported;
   'course.category_renamed': CategoryRenamed;
@@ -173,6 +174,7 @@ export const COURSE_DETAILS = {
   'course.cmi5_package_added': cmi5Package,
   'course.modules_changed': modulesChanged,
   'course.item_restored': itemRestored,
+  'course.wiki_started': none,
   'course.exported': fileCounts,
   'course.learners_exported': learnersExported,
   'course.category_renamed': categoryRenamed,
@@ -202,6 +204,7 @@ export const COURSE_TARGETS = {
   'course.cmi5_package_added': 'course',
   'course.modules_changed': 'course',
   'course.item_restored': 'course',
+  'course.wiki_started': 'course',
   'course.exported': 'course',
   'course.learners_exported': 'course',
   'course.category_renamed': 'organisation',

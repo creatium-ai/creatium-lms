@@ -88,6 +88,10 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     atATime: LARGE,
   },
   {
+    table: schema.courseWikis,
+    moves: columns('course_id organisation_id page_id created_at'),
+  },
+  {
     table: schema.lessonFiles,
     moves: columns(
       `id organisation_id state file_name byte_size content_type storage_key uploaded_by created_at
