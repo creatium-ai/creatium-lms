@@ -6,6 +6,7 @@ import {
   unnamed,
   type SeededEnrolment,
 } from '../../__tests__/course-seeds.js';
+import { expiresIn, giveCertificates, renew } from '../../__tests__/renewal-seeds.js';
 import {
   openTestDb,
   seedOrganisation,
@@ -28,6 +29,8 @@ import {
 import { wholeOrganisation } from '../../unit-scope.js';
 import { copyCourse } from '../copy/index.js';
 import { readCourseSkills, saveCourseSkills } from '../course-skills.js';
+import { launchCourse } from '../launch.js';
+import { confirmCompletion } from '../progress.js';
 import { listMySkillCourses, readSkillEvidence } from '../skill-evidence.js';
 
 let t: OpenTestDb;
@@ -139,6 +142,24 @@ describe('what finished courses show for a skill', () => {
     ]);
     expect(await mine(forecasting)).toEqual([]);
     expect(await levels()).toEqual(before);
+  });
+
+  it('has a course that is renewed in progress until it is done again', async () => {
+    const take = async () => {
+      const launched = await launchCourse(t.db, who);
+      const attemptId = 'attempt' in launched ? launched.attempt.id : launched.status;
+      await confirmCompletion(t.db, { ...who, attemptId });
+    };
+    await save([negotiation]);
+    await giveCertificates(t.db, who);
+    await take();
+    await expiresIn(t.db, who, 20);
+    expect(await mine()).toMatchObject([{ state: 'completed' }]);
+
+    expect(await renew(t.db, who)).toMatchObject({ status: 'started' });
+    expect(await mine()).toMatchObject([{ state: 'in_progress', completedOn: null }]);
+    await take();
+    expect(await mine()).toMatchObject([{ state: 'completed' }]);
   });
 
   it('gives the day a person chose when it was marked by hand', async () => {
