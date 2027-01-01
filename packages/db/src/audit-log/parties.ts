@@ -95,6 +95,7 @@ const tokens: Lookup = async (tx, organisationId, ids) => {
 
 type NamedTable =
   | typeof schema.badges
+  | typeof schema.savedReports
   | typeof schema.notificationGroups
   | typeof groups
   | typeof orgUnits
