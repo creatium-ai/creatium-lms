@@ -6,7 +6,7 @@ import { BroughtIntoView } from '../../../../_ui/BroughtIntoView';
 import { isFocusLost } from '../../../../_ui/focus-lost';
 import { ActionLink } from '../../../../_ui/parts';
 import { coursePath } from '../../../courses/_course/model';
-import { ToolsLeftOut } from '../../../courses/_file/Made';
+import { RoomsLeftOut, ToolsLeftOut } from '../../../courses/_file/Made';
 import * as C from '../_copy';
 import type { FilesView } from './FileList';
 import * as S from './styles';
@@ -27,7 +27,7 @@ function Message({ said }: { said: Said }): JSX.Element {
       </Notice>
     );
   }
-  const { course, toolsLeftOut } = said.made;
+  const { course, toolsLeftOut, roomsLeftOut } = said.made;
   return (
     <>
       <Notice
@@ -38,6 +38,7 @@ function Message({ said }: { said: Said }): JSX.Element {
         {course.published ? C.AGAIN_TEXT : C.restoredText(course.title)}
       </Notice>
       <ToolsLeftOut toolsLeftOut={toolsLeftOut} />
+      <RoomsLeftOut roomsLeftOut={roomsLeftOut} />
     </>
   );
 }

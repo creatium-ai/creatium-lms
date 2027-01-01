@@ -86,11 +86,11 @@ function registerCourseImport(
     handler: async ({ principal, requestId, query, raw, log }) => {
       const actor = actorOf(principal, requestId);
       const context = { db: db(), stores, actor, log, here, settings };
-      const { course, toolsLeftOut, isNew } = await importCourse(context, raw, query.key);
+      const { course, isNew, ...leftOut } = await importCourse(context, raw, query.key);
       if (isNew) {
         log({ level: 'info', msg: 'course made from a file', courseId: course.id });
       }
-      return { course: await describeCourse(db(), course), toolsLeftOut };
+      return { course: await describeCourse(db(), course), ...leftOut };
     },
   });
 }

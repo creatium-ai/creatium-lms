@@ -37,6 +37,7 @@ export const FIELD = {
   linkHint: 'Only people with a place see it.',
   room: 'Online, in our meeting room',
   roomHint: 'People with a place join from their lesson. It is not recorded.',
+  roomClosed: 'This room cannot be opened right now. Turn this off to give a link instead.',
   places: 'Places',
   placesExample: 'No limit',
   leader: 'Led by',

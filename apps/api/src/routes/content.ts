@@ -3,6 +3,7 @@ import { type Api } from '../http/route.js';
 import { toolsAreOff } from '../lti/opens-at.js';
 import { type LtiContext } from '../lti/context.js';
 import { type PictureMaker } from '../modules/course-picture/settings.js';
+import { type Meetings } from '../modules/meetings/settings.js';
 import { type ScormContent } from '../scorm/launch.js';
 import { type MediaStore } from '../storage/media-store.js';
 import { videoLimits as defaultLimits } from '../videos/settings.js';
@@ -67,6 +68,11 @@ interface Uploads {
   libraryPackages?: boolean;
 }
 
+interface ContentOptions extends Uploads, LessonFileOptions, SampleOptions {
+  maker: PictureMaker;
+  meetings?: Meetings;
+}
+
 /** Learning paths: what is in them, who has them and how far those are. */
 function registerPaths(api: Api, db: () => Database): void {
   registerLearningPathRoutes(api, db);
@@ -93,12 +99,12 @@ function registerAwards(api: Api, db: () => Database): void {
 }
 
 /** How far people are, and the groups of a course it can be asked for. */
-function registerReports(api: Api, db: () => Database): void {
+function registerReports(api: Api, db: () => Database, meetings?: Meetings): void {
   registerProgressReportRoutes(api, db);
   registerCourseSkillRoutes(api, db);
   registerLessonReport(api, db);
   registerCourseGroupRoutes(api, db);
-  registerCourseSessions(api, db);
+  registerCourseSessions(api, db, meetings);
   registerProgressSummaryRoutes(api, db);
 }
 
@@ -122,7 +128,7 @@ export function registerContentRoutes(
   api: Api,
   db: () => Database,
   lti: () => LtiContext,
-  options: Uploads & LessonFileOptions & SampleOptions & { maker: PictureMaker },
+  options: ContentOptions,
 ): void {
   const { media, maker, scorm, videoLimits = defaultLimits(), ...sample } = options;
   registerCatalogRoutes(api, db);
@@ -155,7 +161,7 @@ export function registerContentRoutes(
   registerCompletionMark(api, db);
   registerPackages(api, db, options);
   registerLearningRoutes(api, db, lti, scorm);
-  registerReports(api, db);
+  registerReports(api, db, options.meetings);
   registerEnrolmentRuleRoutes(api, db);
   registerCategoryRuleRoutes(api, db);
   registerPaths(api, db);

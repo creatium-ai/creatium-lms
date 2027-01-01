@@ -165,14 +165,13 @@ function registerRestore(api: Api, db: () => Database, options: Options): void {
       const actor = actorOf(principal, requestId);
       const context = { db: db(), stores: { packages, videos }, actor, log, here, settings };
       const asked = { db: db(), media: videos, actor, id };
-      const made = await withBackup(asked, (raw) => importCourse(context, raw, key));
-      if (made.isNew) {
-        log({ level: 'info', msg: 'course made from an automatic file', courseId: made.course.id });
+      const { course, isNew, ...leftOut } = await withBackup(asked, (raw) =>
+        importCourse(context, raw, key),
+      );
+      if (isNew) {
+        log({ level: 'info', msg: 'course made from an automatic file', courseId: course.id });
       }
-      return {
-        course: await describeCourse(db(), made.course),
-        toolsLeftOut: made.toolsLeftOut,
-      };
+      return { course: await describeCourse(db(), course), ...leftOut };
     },
   });
 }

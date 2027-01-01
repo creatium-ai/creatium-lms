@@ -48,6 +48,9 @@ the chapter it goes to. Use an LMS version that supports books to open or import
 - Lessons that open an outside tool (LTI). A tool is registered in each LMS, so the new course does not
   have them. The page names each with its module, so that someone can add them again. In the API it is
   `toolsLeftOut`.
+- The [meeting room](online-meetings.md) of a date, where the new company has no meeting server. The date
+  comes without it. A date that had no other place says "To be announced", until someone gives it a place or
+  a link. The page names each session. In the API it is `roomsLeftOut`.
 
 ## Bringing it in
 

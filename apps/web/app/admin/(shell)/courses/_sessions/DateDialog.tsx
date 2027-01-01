@@ -35,15 +35,22 @@ const Line = ({ draft, errors, set, name, label, example, hint, type }: LineProp
   />
 );
 
+interface Room {
+  /** The company has a meeting room that opens, so a date can be in it. */
+  hasRoom: boolean;
+  /** The date is in it already. It can leave, also once the room does not open any more. */
+  wasInRoom: boolean;
+}
+
 /** In the company's meeting room where it has one, or at a link. */
-function Online({ hasRoom, ...form }: DateForm & { hasRoom: boolean }): JSX.Element {
+function Online({ hasRoom, wasInRoom, ...form }: DateForm & Room): JSX.Element {
   const isInRoom = form.draft.meetingRoom === true;
   return (
     <>
-      {hasRoom ? (
+      {hasRoom || wasInRoom ? (
         <Switch
           label={F.room}
-          description={F.roomHint}
+          description={hasRoom ? F.roomHint : F.roomClosed}
           checked={isInRoom}
           onChange={(meetingRoom) => form.set({ meetingRoom })}
         />
@@ -62,7 +69,7 @@ function Online({ hasRoom, ...form }: DateForm & { hasRoom: boolean }): JSX.Elem
   );
 }
 
-function Fields({ hasRoom, ...form }: DateForm & { hasRoom: boolean }): JSX.Element {
+function Fields({ hasRoom, wasInRoom, ...form }: DateForm & Room): JSX.Element {
   const { zone } = form.draft;
   const zones = useMemo(() => zoneOptions(zone), [zone]);
   return (
@@ -79,7 +86,7 @@ function Fields({ hasRoom, ...form }: DateForm & { hasRoom: boolean }): JSX.Elem
         onChange={(chosen) => form.set({ zone: chosen })}
       />
       <Line {...form} name="place" label={F.place} example={F.placeExample} />
-      <Online {...form} hasRoom={hasRoom} />
+      <Online {...form} hasRoom={hasRoom} wasInRoom={wasInRoom} />
       <S.Pair>
         <Line {...form} name="places" label={F.places} example={F.placesExample} />
         <Line {...form} name="leader" label={F.leader} example={F.leaderExample} />
@@ -88,9 +95,7 @@ function Fields({ hasRoom, ...form }: DateForm & { hasRoom: boolean }): JSX.Elem
   );
 }
 
-interface DateDialogProps extends DateFormProps {
-  /** The company has a meeting server, so a date can be in its room. */
-  hasRoom: boolean;
+interface DateDialogProps extends DateFormProps, Pick<Room, 'hasRoom'> {
   onClose: () => void;
 }
 
@@ -123,8 +128,7 @@ export function DateDialog({ onClose, hasRoom, ...props }: DateDialogProps): JSX
       }
     >
       <Form id={formId} noValidate data-in-dialog onSubmit={submit}>
-        {/* A date in the room can leave it, also once the server is gone. */}
-        <Fields {...form} hasRoom={hasRoom || !!props.was?.meetingRoom} />
+        <Fields {...form} hasRoom={hasRoom} wasInRoom={props.was?.meetingRoom === true} />
         {isNew ? null : <S.Quiet>{C.tells}</S.Quiet>}
         <div role="alert">
           {form.problem ? <Notice tone="warning">{form.problem}</Notice> : null}

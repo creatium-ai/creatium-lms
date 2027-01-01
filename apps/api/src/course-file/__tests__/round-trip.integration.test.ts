@@ -16,6 +16,8 @@ import {
   seedSessionDate,
   SESSION_ITEM,
 } from '@open-lms/db/testing';
+import { schema } from '@open-lms/db';
+import { PLACE_TO_COME } from '../rooms.js';
 import {
   type CourseWorld,
   EMPTY,
@@ -168,6 +170,40 @@ describe('a course that is downloaded and brought in again', () => {
     expect([version, modules[0].lessons[0].content]).toEqual([10, { kind: 'session', dates }]);
     const { course } = await w.bringIn(author, zip);
     expect((await w.download(author, course.id)).equals(zip)).toBe(true);
+  });
+
+  it('brings a date without its meeting room to a company that has none, and says so', async () => {
+    const organisationId = w.org;
+    const courseId = await seedCourse(w.db, organisationId, EMPTY);
+    const module = await seedModule(w.db, { organisationId, courseId });
+    const of = { organisationId, itemId: await seedItem(w.db, module, 0, SESSION_ITEM) };
+    await seedSessionDate(w.db, { ...of, place: null, inMeetingRoom: true });
+    await seedSessionDate(w.db, { ...of, inHours: 96, place: 'Room 7', inMeetingRoom: true });
+    const zip = await w.download(author, courseId);
+    const before = jsonIn(await filesIn(zip));
+    const { title: moduleTitle, lessons } = before.modules[0];
+    const datesOf = async (actor: Actor, id: string) =>
+      jsonIn(await filesIn(await w.download(actor, id))).modules[0].lessons[0].content.dates;
+
+    const { course, roomsLeftOut } = await w.bringIn(author, zip);
+    expect(roomsLeftOut).toEqual([{ module: moduleTitle, title: lessons[0].title }]);
+    const [first, second] = await datesOf(author, course.id);
+    expect([first.place, second.place]).toEqual([PLACE_TO_COME, 'Room 7']);
+    for (const date of [first, second]) {
+      expect(date).not.toHaveProperty('meetingRoom');
+    }
+
+    await w.db.insert(schema.meetingServers).values({
+      organisationId: w.otherOrg,
+      provider: 'bigbluebutton',
+      address: 'https://meet.example.test/',
+      sealedKey: 'sealed',
+      sealedWith: 'a-key',
+    });
+    const other = await w.actor(['author'], w.otherOrg);
+    const there = await w.bringIn(other, zip);
+    expect(there).not.toHaveProperty('roomsLeftOut');
+    expect(await datesOf(other, there.course.id)).toEqual(lessons[0].content.dates);
   });
 
   it('makes a course of its own each time', async () => {

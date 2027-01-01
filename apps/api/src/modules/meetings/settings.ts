@@ -69,6 +69,22 @@ export async function meetingSettings(
   return { status, server };
 }
 
+/**
+ * Whether a new date can be in the company's room. Not where the server is saved and cannot be
+ * called: this install keeps to itself, or it lost the key that opens the secret.
+ */
+export async function hasMeetingRoom(
+  db: Database,
+  { status, box }: Meetings,
+  organisationId: string,
+): Promise<boolean> {
+  if (status !== 'ready' || !box) {
+    return false;
+  }
+  const saved = await meetingServerSummary(db, organisationId);
+  return saved !== undefined && box.knows(saved);
+}
+
 /** The company's server, to call it. Undefined when there is none or it cannot be opened. */
 export async function meetingServerOf(
   db: Database,
