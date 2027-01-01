@@ -16,6 +16,7 @@ vi.mock(
   async () => (await import('../../../../test/next-navigation')).navigationMock,
 );
 
+const FILES_GO = 'Files you added but did not hand in will be removed.';
 const courseId = 'aaaabbbb-7faf-4904-8308-e9f1445c5315';
 const RENEWAL = `/learner-api/me/courses/${courseId}/certificate/renewal`;
 const award = {
@@ -196,6 +197,19 @@ describe('renewing', () => {
     await waitFor(() => expect(leaveFor).toHaveBeenCalledWith(`/courses/${courseId}`));
     expect(post).toHaveBeenCalledTimes(1);
     expect(leaveFor).toHaveBeenCalledTimes(1);
+  });
+
+  it('says that files go which were not handed in, also those added since the page opened', async () => {
+    show();
+    const renew = await screen.findByRole('button', { name: 'Renew' });
+    held = { ...award, filesNotHandedIn: true };
+    fireEvent.click(renew);
+    const question = await screen.findByRole('alertdialog');
+    expect(question.textContent).toContain(FILES_GO);
+  });
+
+  it('says nothing of files where none wait', async () => {
+    expect((await ask()).question.textContent).not.toContain('Files');
   });
 
   it('reads the course again when a look has drawn this part anew meanwhile', async () => {

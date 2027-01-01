@@ -6,7 +6,7 @@ export const POLL_REPORT = {
   answers: 'Who answered what',
   name: 'Name',
   answer: 'Answer',
-  anonymous: `Answers are anonymous. New ones appear in groups of ${SURVEY_GROUP}.`,
+  anonymous: `Answers are anonymous. New ones appear in groups of ${SURVEY_GROUP}, and changed ones with the next group.`,
   tooFew: 'Results show once enough people have answered.',
   everyone: 'Everyone who answered in this course.',
   noPeople: 'Nobody you can see has answered yet.',

@@ -61,7 +61,7 @@ function Review({
   );
 }
 
-/** What other learners said of the work, with who did. Learners never see these names. */
+/** What other learners said of the work, with who did. Nobody sees these names on their own work. */
 export function Peers(props: PeersProps): JSX.Element {
   const { peer, changing, trouble, change } = props;
   return (

@@ -8,7 +8,7 @@ export const POLL_COPY = {
   change: 'Change answer',
   keep: 'Keep my answer',
   tooFew: 'Results show once enough people have answered.',
-  together: `New answers are added in groups of ${SURVEY_GROUP}.`,
+  together: `New answers are added in groups of ${SURVEY_GROUP}. A changed answer is added with the next group.`,
   inPreview: 'Learners see here how everyone answered.',
 } as const;
 

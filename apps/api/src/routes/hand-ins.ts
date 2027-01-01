@@ -57,9 +57,11 @@ interface Reader {
   scope: UnitScope;
   /** It is not their own work, and they may do more than read. */
   mayAnswer: boolean;
+  /** It is their own work, so they are not told who reviewed it. */
+  isOwn?: boolean;
 }
 
-async function toForReview(found: HandInToReview, { db, scope, mayAnswer }: Reader) {
+async function toForReview(found: HandInToReview, { db, scope, mayAnswer, isOwn }: Reader) {
   const { learner, lesson, instructions, versions, earlierRound } = found;
   const peers = await peersOf(db, scope, found);
   return {
@@ -68,7 +70,7 @@ async function toForReview(found: HandInToReview, { db, scope, mayAnswer }: Read
     versions: versions.map(toHandIn),
     ...roundOf({ earlierRound }),
     canReview: mayAnswer && versions[0].decision === null,
-    ...(peers && { peer: toPeersForTrainer(peers, found, mayAnswer) }),
+    ...(peers && { peer: toPeersForTrainer(peers, found, { mayChange: mayAnswer, isOwn }) }),
   };
 }
 
@@ -108,7 +110,7 @@ function registerReading(api: Api, db: () => Database): void {
       }
       const isOwn = found.learner.id === principal.id;
       const mayAnswer = !isOwn && allows(MAY_ANSWER, principal);
-      return toForReview(found, { db: db(), scope, mayAnswer });
+      return toForReview(found, { db: db(), scope, mayAnswer, isOwn });
     },
   });
 }

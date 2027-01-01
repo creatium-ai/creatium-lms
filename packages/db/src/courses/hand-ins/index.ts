@@ -1,3 +1,4 @@
+export { hasFilesNotHandedIn } from './draft-files.js';
 export { type HandInFile, type HandInFileBytes } from './file-list.js';
 export {
   countAssignments,

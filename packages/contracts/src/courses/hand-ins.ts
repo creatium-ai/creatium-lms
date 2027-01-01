@@ -129,10 +129,10 @@ export type PeerReviewParams = z.infer<typeof PeerReviewParams>;
 export const MyPeerReviewParams = AttemptParams.extend({ reviewId: z.guid() });
 export type MyPeerReviewParams = z.infer<typeof MyPeerReviewParams>;
 
-/** A review by another learner, for a trainer. Only trainers see who wrote it. */
+/** A review by another learner, for a trainer. Only other trainers see who wrote it. */
 export const PeerReviewForTrainer = z.object({
   id: z.guid(),
-  /** Null for someone who was deleted, or whose progress the caller may not read. */
+  /** Null on the caller's own work, for someone deleted, or whose progress they may not read. */
   reviewer: Learner.nullable(),
   /** Null while they have not sent it. */
   sentAt: Timestamp.nullable(),

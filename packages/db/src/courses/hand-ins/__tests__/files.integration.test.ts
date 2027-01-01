@@ -5,20 +5,25 @@ import { ENDED, setEnd } from '../../../__tests__/access-end.js';
 import { hideItem } from '../../../__tests__/course-item-seeds.js';
 import { unnamed } from '../../../__tests__/course-seeds.js';
 import { HANDED_IN_PDF } from '../../../__tests__/module-seeds.js';
+import { expiresIn, giveCertificates, renew } from '../../../__tests__/renewal-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../../__tests__/test-db.js';
 import { companyStorageBytes } from '../../../company-storage.js';
 import * as schema from '../../../schema.js';
 import { findCourseModules, saveCourseModules } from '../../index.js';
+import { withFiles } from '../file-list.js';
 import {
   findHandIn,
   handInWork,
+  hasFilesNotHandedIn,
   keepHandInFile,
+  myHandIns,
   type NewHandInFile,
   readHandInFile,
   readMyHandInFile,
   removeHandInFile,
 } from '../index.js';
-import { REVISE, seedAssignment } from './assignment-seeds.js';
+import { versionsInAllRounds } from '../rows.js';
+import { ACCEPT, REVISE, seedAssignment } from './assignment-seeds.js';
 
 const { courseItems, handInFiles, organisations, users } = schema;
 const LIMITS = { files: 2, allFileBytes: 1000 };
@@ -38,9 +43,9 @@ const setWays = (itemId: string, handInWays: string) =>
   t.db.update(courseItems).set({ handInWays }).where(eq(courseItems.id, itemId));
 
 /** Someone at an assignment that takes files, in a company of its own. */
-async function begun() {
+async function begun(others: string[] = []) {
   org = await seedOrganisation(t.db);
-  const a = await seedAssignment(t.db, org);
+  const a = await seedAssignment(t.db, org, others);
   await setWays(a.items[0], 'text,link,file');
   const keep = (over: Partial<NewHandInFile> = {}) =>
     keepHandInFile(t.db, {
@@ -79,6 +84,20 @@ describe('a file for the next version', () => {
       versions: [{ number: 1, files: [shown] }],
       files: [],
     });
+  });
+
+  it('is known to wait until it is handed in, for its person and course only', async () => {
+    const a = await begun();
+    const b = await seedAssignment(t.db, org);
+    const waits = (who: Partial<typeof a> = {}) => hasFilesNotHandedIn(t.db, { ...a, ...who });
+    expect(await waits()).toBe(false);
+    const file = await a.kept();
+    expect(await waits()).toBe(true);
+    expect(await waits({ userId: b.userId })).toBe(false);
+    expect(await waits({ courseId: b.courseId })).toBe(false);
+    expect(await waits({ organisationId: randomUUID() })).toBe(false);
+    await a.handInWith([file]);
+    expect(await waits()).toBe(false);
   });
 
   it('is kept once when it is sent again', async () => {
@@ -144,6 +163,62 @@ describe('a file for the next version', () => {
       .from(organisations)
       .where(eq(organisations.id, org));
     expect(bytes).toBe(2 * HANDED_IN_PDF.length);
+  });
+});
+
+describe('files and a renewal', () => {
+  /** One file handed in, and one that waits at another assignment as the person begins again. */
+  async function renewed() {
+    const a = await begun(['Extra task']);
+    const isExtra = eq(courseItems.id, a.items[1]);
+    await t.db.update(courseItems).set({ optional: true }).where(isExtra);
+    await setWays(a.items[1], 'text,file');
+    await giveCertificates(t.db, a);
+    const extra = { attemptId: await a.attemptOf(a.items[1]) };
+    const [sent, left, version] = [await a.kept('Sent.pdf'), randomUUID(), randomUUID()];
+    expect(await a.keep({ ...extra, id: left })).toMatchObject({ files: [{ id: left }] });
+    await a.handInWith([sent], version);
+    await a.review(version, ACCEPT);
+    await expiresIn(t.db, a, 20);
+    expect(await hasFilesNotHandedIn(t.db, a)).toBe(true);
+    expect(await renew(t.db, a)).toMatchObject({ status: 'started' });
+    expect(await hasFilesNotHandedIn(t.db, a)).toBe(false);
+    return { a, sent, extra };
+  }
+
+  it('frees what was not handed in, and what was stays with its version', async () => {
+    const { a, sent, extra } = await renewed();
+    expect((await a.rows()).map(({ id }) => id)).toEqual([sent]);
+    expect(await myHandIns(t.db, { ...a.mine, ...extra })).toMatchObject({ files: [] });
+
+    const again = { attemptId: await a.attemptOf(a.items[0]) };
+    const next = randomUUID();
+    // All the room there is, but for the file that stayed.
+    const limits = { files: 2, allFileBytes: 2 * HANDED_IN_PDF.length };
+    expect(await a.keep({ ...again, id: next, limits })).toMatchObject({
+      status: 'saved',
+      files: [{ id: next }],
+      versions: [{ earlierRound: true, files: [{ id: sent }] }],
+    });
+  });
+
+  it('shows what waits at one attempt only there', async () => {
+    const a = await begun(['Extra task']);
+    const [sent, version] = [await a.kept('Sent.pdf'), randomUUID()];
+    await a.handInWith([sent], version);
+    await a.review(version, REVISE);
+    const waits = await a.kept('Next.pdf');
+    const versions = await versionsInAllRounds(t.db, a.mine);
+    const other = { ...a.mine, attemptId: await a.attemptOf(a.items[1]) };
+    for (const [owner, files] of [
+      [a.mine, [{ id: waits }]],
+      [other, []],
+    ] as const) {
+      expect(await withFiles(t.db, owner, versions)).toMatchObject({
+        versions: [{ files: [{ id: sent }] }],
+        files,
+      });
+    }
   });
 });
 

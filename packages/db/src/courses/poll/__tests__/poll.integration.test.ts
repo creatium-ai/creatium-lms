@@ -235,10 +235,28 @@ describe('a poll without names', () => {
     await answer(who, [0], first);
     await answer(who, [1], first);
     expect((await reportOf(who))?.results).toMatchObject(shown);
+    // Two who changed theirs could tell the answer of the one who is new.
     await answer(who, [1], second);
+    expect((await reportOf(who))?.results).toMatchObject(shown);
+    await others(who, 0);
+    expect((await reportOf(who))?.results).toMatchObject(shown);
+    // With the third new one, those that were changed are counted too.
+    await others(who, 0);
     expect((await reportOf(who))?.results).toMatchObject({
-      answered: 4,
-      counts: [{ count: 0 }, { count: 4 }],
+      answered: 6,
+      counts: [{ count: 2 }, { count: 4 }],
+    });
+  });
+
+  it('leaves the counts alone while people only change their answers', async () => {
+    const who = await asked();
+    const people = await others(who, 0, 0, 0);
+    for (const userId of people) {
+      await answer(who, [1], userId);
+    }
+    expect((await reportOf(who))?.results).toMatchObject({
+      answered: 3,
+      counts: [{ count: 3 }, { count: 0 }],
     });
   });
 
@@ -408,10 +426,13 @@ describe('a poll in a course that is renewed', () => {
     expect(course?.modules[0].items[0].answered).toBe(true);
     await answer(who, [1]);
     expect((await reportOf(who))?.results).toMatchObject(shown);
+    // Theirs was counted before, so it is a change and no first answer.
     await others(who, 1, 1);
+    expect((await reportOf(who))?.results).toMatchObject(shown);
+    await others(who, 1);
     expect((await reportOf(who))?.results).toMatchObject({
-      answered: 5,
-      counts: [{ count: 1 }, { count: 4 }],
+      answered: 6,
+      counts: [{ count: 1 }, { count: 5 }],
     });
   });
 });
