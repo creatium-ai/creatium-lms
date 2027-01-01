@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { finishedAt, hideItem, setHidden } from '../../../__tests__/course-item-seeds.js';
+import {
+  finishedAt,
+  hideItem,
+  setHidden,
+  setOpening,
+} from '../../../__tests__/course-item-seeds.js';
 import { unnamed } from '../../../__tests__/course-seeds.js';
 import { COLLECTION_FORM, ENTRY_FIELDS } from '../../../__tests__/module-seeds.js';
 import { expiresIn, giveCertificates, renew } from '../../../__tests__/renewal-seeds.js';
@@ -62,6 +67,21 @@ describe('adding to a collection', () => {
     expect(await first.add('One', id)).toMatchObject({ status: 'saved' });
     expect(await first.add('Another', id)).toEqual({ status: 'changed' });
     expect(await first.words()).toEqual(['One']);
+  });
+
+  it('waits when the lesson opens later than it did, and what is finished stays to read', async () => {
+    const { first, items } = await seedCollection(t.db, org);
+    const one = await first.added('One');
+    const close = () => setOpening(t.db, items[0], { opensAfterDays: 1 });
+    const closed = { status: 'opens_after' };
+    await close();
+    expect([await first.add('Two'), await first.list()]).toEqual([closed, closed]);
+    await setOpening(t.db, items[0]);
+    await first.added('Two');
+    await close();
+    expect(await first.words()).toEqual(['Two', 'One']);
+    expect([await first.add('Three'), await first.change(one, 'Uno')]).toEqual([closed, closed]);
+    expect(await first.remove(one.id)).toEqual(closed);
   });
 
   it('tells nobody that an id is in use elsewhere', async () => {

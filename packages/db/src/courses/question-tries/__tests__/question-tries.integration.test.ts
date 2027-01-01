@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ENDED, setEnd } from '../../../__tests__/access-end.js';
-import { finishedAt, hideItem } from '../../../__tests__/course-item-seeds.js';
+import { finishedAt, hideItem, setOpening } from '../../../__tests__/course-item-seeds.js';
 import { unnamed } from '../../../__tests__/course-seeds.js';
 import { seedQuestion } from '../../../__tests__/question-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../../__tests__/test-db.js';
@@ -150,6 +150,29 @@ describe('the tries of somebody', () => {
   it('are not finished by the learner’s own word', async () => {
     const q = await seedQuestionLesson(t.db, org);
     expect(await confirmCompletion(t.db, q.mine)).toEqual({ status: 'wrong_rule' });
+  });
+
+  it('wait when the lesson opens later than it did, and nothing is lost', async () => {
+    const q = await seedQuestionLesson(t.db, org);
+    const { id } = await q.begun();
+    await q.answer(id, 1);
+    await setOpening(t.db, q.items[0], { opensAfterDays: 1 });
+    const closed = { status: 'opens_after' };
+    expect([await q.read(), await q.begin(), await q.answer(id, 2)]).toEqual([
+      ...[closed, closed, closed],
+    ]);
+    expect(await finishedAt(t.db, q.id)).toBeNull();
+    await setOpening(t.db, q.items[0]);
+    expect(await q.answer(id, 2)).toMatchObject({ tries: [{ score: 100, passed: true }] });
+  });
+
+  it('stay finished, and there to read, when the lesson opens later than it did', async () => {
+    const q = await seedQuestionLesson(t.db, org);
+    await q.finish(true, true);
+    await setOpening(t.db, q.items[0], { opensAfterDays: 1 });
+    expect(await q.read()).toMatchObject({ status: 'found', tries: [{ passed: true }] });
+    expect(await q.begin()).toEqual({ status: 'no_try' });
+    expect(await finishedAt(t.db, q.id)).not.toBeNull();
   });
 
   type Seeded = Awaited<ReturnType<typeof seedQuestionLesson>>;

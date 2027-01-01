@@ -75,7 +75,7 @@ function registerReading(api: Api, db: () => Database): void {
     params: AttemptParams,
     query: MyEntriesQuery,
     response: CollectionEntries,
-    errors: ['not_found', 'conflict'],
+    errors: ['not_found', 'conflict', 'opens_after'],
     handler: async ({ principal, params, query: { cursor, group, ...query } }) => {
       const after = decodeCursor(EnrolmentListKey, cursor);
       const page = { ...query, groupId: group, after };
@@ -99,7 +99,7 @@ function registerWriting(api: Api, db: () => Database): void {
     params: AttemptParams,
     body: AddEntryBody,
     response: CollectionEntry,
-    errors: ['not_found', 'conflict'],
+    errors: ['not_found', 'conflict', 'opens_after'],
     handler: async ({ principal, params, body, log }) => {
       const { answers, ...told } = body;
       const sent = { ...ownerOf(principal, params), ...told, check: checkedWith(answers) };
@@ -114,7 +114,7 @@ function registerWriting(api: Api, db: () => Database): void {
     params: MyEntryParams,
     body: ChangeEntryBody,
     response: CollectionEntry,
-    errors: ['not_found', 'conflict'],
+    errors: ['not_found', 'conflict', 'opens_after'],
     handler: async ({ principal, params, body, log }) => {
       const { answers, was, ...told } = body;
       const asked = Object.keys(answers);
@@ -137,7 +137,7 @@ export function registerMyEntries(api: Api, db: () => Database): void {
     params: MyEntryParams,
     response: z.null(),
     status: 204,
-    errors: ['not_found', 'conflict'],
+    errors: ['not_found', 'conflict', 'opens_after'],
     handler: async ({ principal, params }) => {
       const owner = ownerOf(principal, params);
       const { status } = await removeMyEntry(db(), { ...owner, entryId: params.entryId });

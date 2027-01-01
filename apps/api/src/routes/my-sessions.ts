@@ -36,7 +36,7 @@ function registerCalendarFile(api: Api, db: () => Database): void {
     response: z.string(),
     sends: [CALENDAR_FILE_TYPE],
     statuses: [200],
-    errors: ['not_found', 'conflict'],
+    errors: ['not_found', 'conflict', 'opens_after'],
     cacheControl: 'private, no-store',
     handler: async ({ principal, params: { attemptId, dateId } }) => {
       const { organisationId, id: userId } = principal;
@@ -66,7 +66,7 @@ export function registerMySessions(api: Api, db: () => Database): void {
     access: 'signed-in',
     params: AttemptParams,
     response: MySessions,
-    errors: ['not_found', 'conflict'],
+    errors: ['not_found', 'conflict', 'opens_after'],
     handler: async ({ principal, params }) => {
       const { organisationId, id: userId } = principal;
       const result = await mySessions(db(), { organisationId, userId, ...params });
@@ -85,7 +85,7 @@ export function registerMySessions(api: Api, db: () => Database): void {
     params: AttemptParams,
     body: ChooseSessionBody,
     response: MySessions,
-    errors: ['not_found', 'conflict'],
+    errors: ['not_found', 'conflict', 'opens_after'],
     handler: async ({ principal, params, body }) => {
       const { organisationId, id: userId } = principal;
       const result = await chooseSession(db(), { organisationId, userId, ...params, ...body });

@@ -81,7 +81,7 @@ function registerTries(api: Api, db: UseDb): void {
     access: 'signed-in',
     params: AttemptParams,
     response: MyQuestions,
-    errors: ['not_found', 'conflict'],
+    errors: ['not_found', 'conflict', 'opens_after'],
     handler: async ({ principal: { organisationId, id: userId }, params }) => {
       const result = await myQuestions(db(), { organisationId, userId, ...params });
       if (result.status !== 'found') {
@@ -98,7 +98,7 @@ function registerTries(api: Api, db: UseDb): void {
     access: 'signed-in',
     params: AttemptParams,
     response: MyQuestions,
-    errors: ['not_found', 'conflict'],
+    errors: ['not_found', 'conflict', 'opens_after'],
     handler: async ({ principal: { organisationId, id: userId }, params, log }) => {
       const result = await beginTry(db(), { organisationId, userId, ...params });
       if (result.status !== 'begun') {
@@ -122,7 +122,7 @@ export function registerMyQuestions(api: Api, db: UseDb): void {
     params: QuestionTryParams,
     body: AnswerQuestionBody,
     response: AnswerQuestionResponse,
-    errors: ['not_found', 'conflict'],
+    errors: ['not_found', 'conflict', 'opens_after'],
     handler: async ({ principal: { organisationId, id: userId }, params, body, log }) => {
       const { place, answer } = body;
       const sent = { organisationId, userId, ...params, place, judge: judgeOf(answer) };

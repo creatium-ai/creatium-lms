@@ -175,6 +175,8 @@ export interface ScormFile {
   storageKey: string;
   size: number;
   contentType: string;
+  /** The lesson is done once this is opened: of a content package that nobody saw yet. */
+  completes?: boolean;
 }
 
 /** One file of the package a launch plays, for as long as its owner may learn. */
@@ -189,6 +191,8 @@ export async function findScormFile(
       storageKey: sql<string>`${scormPackages.storagePrefix} || ${scormPackageFiles.path}`,
       size: scormPackageFiles.size,
       contentType: scormPackageFiles.contentType,
+      completes: sql<boolean>`(${scormPackages.scormVersion} = 'ims'
+        and ${attempts.completedAt} is null and ${attempts.pastItemId} is null)`,
     })
     .from(scormLaunches)
     .innerJoin(scormPackages, eq(scormPackages.id, scormLaunches.packageId))

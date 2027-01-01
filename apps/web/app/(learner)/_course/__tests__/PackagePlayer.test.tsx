@@ -739,3 +739,21 @@ it('plays a content package with its menu, says when it counts and never that it
   online(false);
   expect(screen.queryByText(STAGE_NOTE.offline_untold)).toBeNull();
 });
+
+it('waits with a page for a new tab, and closes without a frame', async () => {
+  const menu = [
+    { title: 'Handout', level: 1, href: 'handout.pdf', newTab: true as const },
+    { title: 'Alarms', level: 1, href: 'alarms.html' },
+  ];
+  launches(contentAnswer(menu));
+  show(packageCourse('scorm'));
+  await start();
+  expect(frame()).toBeNull();
+  const open = screen.getByRole('link', { name: 'Open Handout' });
+  expect(open.getAttribute('href')).toBe(`${CONTENT_ORIGIN}/s/launch/f/handout.pdf`);
+  await pass(10_000);
+  expect(screen.queryByText(STAGE_NOTE.slow)).toBeNull();
+  fireEvent.click(button('Close the course'));
+  await pass(CLOSING);
+  expect(screen.getByText(COVER_NOTE.closed.text)).toBeTruthy();
+});

@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { setHidden } from '../../../__tests__/course-item-seeds.js';
+import { setHidden, setOpening } from '../../../__tests__/course-item-seeds.js';
 import { deactivate, unnamed } from '../../../__tests__/course-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../../__tests__/test-db.js';
 import { listNotifications } from '../../../notifications/read.js';
@@ -87,6 +87,16 @@ describe('choosing a date', () => {
     await removeEnrolment(t.db, { organisationId: org, courseId: s.courseId, userId: s.userId });
     expect(await s.first.choose(dateId)).toEqual({ status: 'not_enrolled' });
     expect(await s.line(dateId)).toEqual([]);
+  });
+
+  it('waits when the lesson opens later than it did', async () => {
+    const s = await seedSession(t.db, org);
+    const dateId = await s.date();
+    await setOpening(t.db, s.itemId, { opensAfterDays: 1 });
+    expect(await s.first.choose(dateId)).toEqual({ status: 'opens_after' });
+    expect(await s.first.read()).toEqual({ status: 'opens_after' });
+    await setOpening(t.db, s.itemId);
+    expect(await s.first.choose(dateId)).toMatchObject({ status: 'found' });
   });
 
   it('is only for the own attempt', async () => {
@@ -260,6 +270,31 @@ describe('the sweep', () => {
     expect(await settleSessions(t.db)).toBe(1);
     expect(await s.line(dateId)).toEqual([{ attemptId: second.attemptId, state: 'going' }]);
     expect(await second.news()).toEqual([PLACE]);
+  });
+
+  it('gives no place to someone whose lesson is closed, and one to who can open it', async () => {
+    const s = await seedSession(t.db, org);
+    const dateId = await s.date({ places: 1 });
+    await s.first.choose(dateId);
+    const [second, third] = [await s.another(), await s.another()];
+    await second.choose(dateId, true);
+    await third.choose(dateId, true);
+    const began = (who: typeof second, daysAgo: number) =>
+      t.db
+        .update(schema.enrolments)
+        .set({ createdAt: new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000) })
+        .where(eq(schema.enrolments.id, who.enrolmentId));
+    await setOpening(t.db, s.itemId, { opensAfterDays: 3 });
+    await deactivate(t.db, s.userId);
+    expect(await settleSessions(t.db)).toBe(1);
+    expect(await s.line(dateId)).toMatchObject([{ state: 'waiting' }, { state: 'waiting' }]);
+    expect(await settleSessions(t.db)).toBe(0);
+    await began(third, 4);
+    expect(await settleSessions(t.db)).toBe(1);
+    expect(await s.line(dateId)).toEqual([
+      { attemptId: second.attemptId, state: 'waiting' },
+      { attemptId: third.attemptId, state: 'going' },
+    ]);
   });
 
   it('tells people without a message in the list of what admins sent', async () => {

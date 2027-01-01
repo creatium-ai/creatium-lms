@@ -2,7 +2,16 @@
 
 import { MAX_SEARCH_LENGTH } from '@open-lms/contracts';
 import { Button, Checkbox, Notice, SearchField } from '@open-lms/maker-ui';
-import { useEffect, useRef, type JSX, type MouseEvent, type Ref, type RefObject } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  type JSX,
+  type MouseEvent,
+  type Ref,
+  type RefObject,
+} from 'react';
 import type { Candidate } from '../_actions/enrol';
 import { DueField } from '../_due/DueField';
 import { chosenText, ENROL_COPY as C, searchFailed } from './enrol-copy';
@@ -125,9 +134,25 @@ function useFocusOnLastPage(next: string | null) {
   return list;
 }
 
+/** Keep offscreen choices. Only a current response can rule someone out before submit. */
+function useCurrentChoices(people: Candidate[], enrolment: Enrolment) {
+  const prune = useEffectEvent(() => {
+    const inactive = people.filter(({ canEnrol, id }) => !canEnrol && enrolment.chosen.has(id));
+    if (inactive.length > 0) {
+      enrolment.choose(inactive, false);
+    }
+  });
+  useLayoutEffect(() => {
+    if (enrolment.step.kind === 'choosing') {
+      prune();
+    }
+  }, [people, enrolment.step.kind]);
+}
+
 /** Finding people and ticking them, across as many searches as it takes. */
 export function ChoosePeople({ enrolment }: Pick<ChoosingProps, 'enrolment'>): JSX.Element {
   const found = useCandidates();
+  useCurrentChoices(found.people, enrolment);
   const list = useFocusOnLastPage(found.next);
   const search = useRef<HTMLInputElement>(null);
   const more = useRef<HTMLButtonElement>(null);
