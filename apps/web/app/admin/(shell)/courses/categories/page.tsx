@@ -15,14 +15,13 @@ interface PageProps {
 // The menu entry asks for making courses; assigning them needs more, so this page checks that itself.
 const mayAssign = (me: Me): boolean => abilitiesOf(me.permissions).enrol;
 
-export const generateMetadata = adminTitle('courses', {
-  name: CATEGORY_COPY.title,
-  mayOpen: mayAssign,
-});
+const TITLE = CATEGORY_COPY.title;
+
+export const generateMetadata = adminTitle('courses', { name: TITLE, mayOpen: mayAssign });
 
 export default adminPage('courses', async ({ me }, props: PageProps | undefined) => {
   if (!mayAssign(me)) {
-    return <PageRefused label={CATEGORY_COPY.title} />;
+    return <PageRefused label={TITLE} />;
   }
   const asked = first(((await props?.searchParams) ?? {}).category);
   const [view, categories] = await Promise.all([loadCategoryRules(), loadCategoryNames()]);
