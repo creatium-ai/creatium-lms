@@ -171,5 +171,7 @@ export const changeCompanyPolicy = (
       const details = { changed };
       await recordAudit(tx, actor, { action: 'company_policy.changed', targetId: id, details });
     }
-    return keepChange(tx, actor, { before, given, next });
+    // Plain text stays as it is until somebody writes other words.
+    const content = changed.includes('content') ? given.content : before.content;
+    return keepChange(tx, actor, { before, given: { ...given, content }, next });
   });

@@ -1,7 +1,8 @@
+import { type PolicyWords } from '@open-lms/contracts';
 import { type GroupListPosition } from '../groups/types.js';
 
-/** The words themselves, or the page that has them. */
-export type PolicyContent = { kind: 'text'; text: string } | { kind: 'link'; url: string };
+/** The words themselves, as a page or as plain text, or the address of the page that has them. */
+export type PolicyContent = PolicyWords;
 
 export interface NewCompanyPolicy {
   title: string;

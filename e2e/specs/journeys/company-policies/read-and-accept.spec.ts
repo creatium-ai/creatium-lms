@@ -15,6 +15,33 @@ const gate = (page: Page) =>
   page.getByRole('heading', { level: 1, name: 'Please read and accept' });
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 
+const SOURCE = '<h2 onclick="alert(1)">Rules</h2><p>Be kind.</p><script>alert(1)</script>';
+
+/** Plain text on the clipboard, without asking the browser for its own. */
+const paste = (page: Page, text: string) =>
+  page.getByRole('textbox', { name: 'Text' }).evaluate((box, words) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', words);
+    box.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }),
+    );
+  }, text);
+
+/** Pastes the source of a page, and makes its last word bold. */
+async function writePolicy(page: Page): Promise<void> {
+  const text = page.getByRole('textbox', { name: 'Text' });
+  await text.click();
+  await paste(page, SOURCE);
+  await expect(text.getByRole('heading', { name: 'Rules' })).toBeVisible();
+  await expect(page.getByText('Pasted as HTML.')).toBeVisible();
+  await page.keyboard.type(' Always');
+  for (const _letter of 'Always') {
+    await page.keyboard.press('Shift+ArrowLeft');
+  }
+  await press(page, 'Bold');
+  await expect(text.locator('strong')).toHaveText('Always');
+}
+
 async function openUntilAsked(page: Page, path: string): Promise<void> {
   await expect(async () => {
     await page.goto(path);
@@ -32,7 +59,7 @@ test('a policy is published, accepted once and read again later', async ({ page,
     await expectSound(page);
     await press(page, 'Add a policy');
     await page.getByRole('textbox', { name: 'Title' }).fill(POLICY);
-    await page.getByRole('textbox', { name: 'Text' }).fill('Be kind.\n<b>Always.</b>');
+    await writePolicy(page);
     await expectSound(page);
     await press(page, 'Publish');
     await page.getByRole('dialog').getByRole('button', { name: 'Publish' }).click();
@@ -49,7 +76,9 @@ test('a policy is published, accepted once and read again later', async ({ page,
   await test.step('a learner reads it first, with no menu, then has the page they asked for', async () => {
     await signInAs('learner');
     await openUntilAsked(page, WANTED);
-    await expect(page.getByText('<b>Always.</b>')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Rules' })).toBeVisible();
+    await expect(page.locator('strong', { hasText: 'Always' })).toBeVisible();
+    await expect(page.getByText('alert(1)')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Courses' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
     await expectSound(page);

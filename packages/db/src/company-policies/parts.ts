@@ -1,14 +1,13 @@
+import { isSamePolicy } from '@open-lms/contracts';
 import { type CompanyPolicyPart } from '../audit-company-policies.js';
 import { type NewCompanyPolicy, type PolicyContent } from './types.js';
 
-/** The columns that hold these words. */
-export const columnsOf = (content: PolicyContent) =>
-  content.kind === 'text' ? { body: content.text, url: null } : { body: null, url: content.url };
-
-const isSameContent = (one: PolicyContent, other: PolicyContent): boolean => {
-  const [a, b] = [columnsOf(one), columnsOf(other)];
-  return a.body === b.body && a.url === b.url;
-};
+/** The columns that hold these words. The ones that do not are emptied. */
+export const columnsOf = (content: PolicyContent) => ({
+  body: content.kind === 'text' ? content.text : null,
+  url: content.kind === 'link' ? content.url : null,
+  doc: content.kind === 'page' ? content.doc : null,
+});
 
 /** What a save changes of a policy. */
 export function partsChanged(
@@ -17,7 +16,7 @@ export function partsChanged(
 ): CompanyPolicyPart[] {
   return [
     ...(before.title === given.title ? [] : (['title'] as const)),
-    ...(isSameContent(before.content, given.content) ? [] : (['content'] as const)),
+    ...(isSamePolicy(before.content, given.content) ? [] : (['content'] as const)),
     ...(before.mustAccept === given.mustAccept ? [] : (['mustAccept'] as const)),
   ];
 }

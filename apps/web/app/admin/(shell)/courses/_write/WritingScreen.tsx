@@ -8,8 +8,10 @@ import { useHistory } from './_frame/useHistory';
 import { EditorFrame } from './_frame/EditorFrame';
 import type { PackageAsk, Packing } from './packing';
 import { putPart } from './put';
+import { PastedNote } from './PastedNote';
 import { SaveNote } from './SaveNote';
 import { usePageEditor, type Pictures } from './usePageEditor';
+import { usePasted } from './usePasted';
 import { usePictures } from './usePictures';
 import type { Renamed, Writing } from './useWriting';
 import { WRITE_COPY as C } from './write-copy';
@@ -39,7 +41,8 @@ export interface WritingScreenProps {
 export function WritingScreen(props: WritingScreenProps): JSX.Element {
   const { writing, onClose } = props;
   const pictures = usePictures();
-  const editor = usePageEditor(writing, pictures);
+  const pasted = usePasted(pictures);
+  const editor = usePageEditor(writing, pictures, pasted);
   const [isStuck, setStuck] = useState(false);
   const pack = usePack(props, editor);
   const history = useHistory(props, editor);
@@ -56,7 +59,11 @@ export function WritingScreen(props: WritingScreenProps): JSX.Element {
     setStuck(!isKept);
   };
   const told = history.note ?? pack.told;
-  const note = <SaveNote {...props} {...{ pictures, isStuck, told }} />;
+  const note = (
+    <SaveNote {...props} {...{ pictures, isStuck, told }}>
+      <PastedNote editor={editor} pasted={pasted} />
+    </SaveNote>
+  );
   const out = (
     <S.Out>
       <Button disabled={pictures.isAdding} loading={isClosing} onClick={() => void done()}>

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CoachUrl } from './ai-coach.js';
 import { NO_CONTROL, oneLine } from './courses/course.js';
 import { ListTotal } from './list-total.js';
+import { MAX_POLICY_TEXT, PolicyDoc, PolicyDocInput } from './policy-page.js';
 import { canBeSeen, NOT_SEEN } from './seen-name.js';
 import { NO_HALF_CHARACTER, wholeCharacters } from './whole-characters.js';
 
@@ -9,8 +10,7 @@ export const COMPANY_POLICY_LIMITS = {
   /** Policies one company can have. */
   policies: 20,
   title: 120,
-  /** About ten printed pages. A longer one is a link. */
-  text: 30_000,
+  text: MAX_POLICY_TEXT,
   pageSize: 50,
   maxPageSize: 100,
   cursor: 512,
@@ -52,8 +52,9 @@ const Text = z
       .refine(canBeSeen, NOT_SEEN),
   );
 
-/** The words themselves, or the page of the company that has them. */
+/** The words themselves, written as a page or as plain text, or the page of the company that has them. */
 export const CompanyPolicyContent = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('page'), doc: PolicyDocInput }),
   z.strictObject({ kind: z.literal('text'), text: Text }),
   z.strictObject({ kind: z.literal('link'), url: CoachUrl }),
 ]);
@@ -107,6 +108,7 @@ export const CompanyPolicySummary = z.object({
 export type CompanyPolicySummary = z.infer<typeof CompanyPolicySummary>;
 
 const StoredContent = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('page'), doc: PolicyDoc }),
   z.object({ kind: z.literal('text'), text: z.string() }),
   z.object({ kind: z.literal('link'), url: z.string() }),
 ]);
@@ -178,7 +180,7 @@ export type AcceptPolicyBody = z.infer<typeof AcceptPolicyBody>;
 export const MyCompanyPolicy = z.object({
   id: z.guid(),
   title: z.string(),
-  /** Null: it is a text, which is asked for when it is opened. */
+  /** Null: it has words of its own, which are asked for when it is opened. */
   url: z.string().nullable(),
   ...Accepted,
 });

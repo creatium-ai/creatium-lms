@@ -2,7 +2,7 @@ import { and, asc, eq, gt, sql } from 'drizzle-orm';
 import { MoveFinishingError, requireNoMoveFinishing } from '../company-access.js';
 import { companyPolicies, companyPolicyAcceptances } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { contentOf, hasAccepted } from './read.js';
+import { contentOf, hasAccepted, WORDS } from './read.js';
 import { type MyPolicyRow, type OpenPolicyRow } from './types.js';
 
 const p = companyPolicies;
@@ -39,8 +39,7 @@ export async function openCompanyPolicy(
       id: p.id,
       title: p.title,
       version: p.version,
-      body: p.body,
-      url: p.url,
+      ...WORDS,
       left: sql<number>`count(*) over ()::int`,
     })
     .from(p)
@@ -56,8 +55,8 @@ export async function openCompanyPolicy(
   if (!next || !(await canSave(db, organisationId))) {
     return { policy: null, left: 0 };
   }
-  const { body, url, left, ...policy } = next;
-  return { policy: { ...policy, content: contentOf({ body, url }) }, left };
+  const { body, url, doc, left, ...policy } = next;
+  return { policy: { ...policy, content: contentOf({ body, url, doc }) }, left };
 }
 
 /**
@@ -117,12 +116,12 @@ export async function readMyPolicy(
   id: string,
 ): Promise<Omit<OpenPolicyRow, 'id'> | undefined> {
   const [row] = await db
-    .select({ title: p.title, version: p.version, body: p.body, url: p.url })
+    .select({ title: p.title, version: p.version, ...WORDS })
     .from(p)
     .where(and(published(organisationId), eq(p.id, id)));
   if (!row) {
     return undefined;
   }
-  const { body, url, ...policy } = row;
-  return { ...policy, content: contentOf({ body, url }) };
+  const { body, url, doc, ...policy } = row;
+  return { ...policy, content: contentOf({ body, url, doc }) };
 }

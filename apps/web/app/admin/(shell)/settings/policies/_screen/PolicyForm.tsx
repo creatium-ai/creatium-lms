@@ -4,31 +4,21 @@ import {
   ConfirmDialog,
   SectionCard,
   Switch,
-  TextArea,
   TextField,
   ToggleGroup,
 } from '@open-lms/maker-ui';
 import type { FormEvent, JSX } from 'react';
 import { Form } from '../../sign-in/_screen/styles';
 import { FORM, REMOVE } from '../_copy';
+import { PolicyText } from './PolicyText';
 import { PublishDialog } from './PublishDialog';
 import * as S from './styles';
 import type { PolicyFormState } from './usePolicyForm';
 
-const TEXT_ROWS = 14;
-
 function Words({ form }: { form: PolicyFormState }): JSX.Element {
   const { draft, errors, set } = form;
-  return draft.kind === 'text' ? (
-    <TextArea
-      label={FORM.text}
-      placeholder={FORM.textHint}
-      hint={FORM.textNote}
-      rows={TEXT_ROWS}
-      value={draft.text}
-      error={errors.text}
-      onChange={(event) => set({ text: event.target.value })}
-    />
+  return draft.kind === 'page' ? (
+    <PolicyText form={form} />
   ) : (
     <TextField
       label={FORM.link}
@@ -102,7 +92,7 @@ export function PolicyForm({ form }: { form: PolicyFormState }): JSX.Element {
             aria-label={FORM.what}
             options={FORM.kinds}
             value={draft.kind}
-            onChange={(kind) => set({ kind: kind === 'link' ? 'link' : 'text' })}
+            onChange={(kind) => set({ kind: kind === 'link' ? 'link' : 'page' })}
           />
         </S.Group>
         <Words form={form} />

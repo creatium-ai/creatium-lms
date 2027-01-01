@@ -42,12 +42,17 @@ export const FORM = {
   titleHint: 'Code of conduct',
   what: 'The policy is',
   kinds: [
-    { value: 'text', label: 'Text' },
+    { value: 'page', label: 'Text' },
     { value: 'link', label: 'A link' },
   ],
-  text: 'Text',
-  textHint: 'Paste or write the policy here',
-  textNote: 'Plain text. People see it just as you type it.',
+  text: {
+    label: 'Text',
+    placeholder: 'Write or paste the policy here',
+    hint: 'Paste from a document, an email or a web page. Bold, lists, tables and colors stay.',
+  },
+  opening: 'Opening the editor',
+  notOpened: 'The editor did not open.',
+  again: 'Try again',
   link: 'Link',
   linkHint: 'https://',
   linkNote: "A page of your own. It has to open for people who aren't signed in here.",
@@ -65,6 +70,7 @@ export const WRONG = {
   title: 'Give it a title.',
   text: 'Write the policy.',
   tooLong: `Use up to ${COMPANY_POLICY_LIMITS.text.toLocaleString('en-US')} characters, or give a link.`,
+  parts: 'This is too much for one policy. Make it shorter, or give a link.',
   link: 'Give a full address that starts with https://',
 } as const;
 

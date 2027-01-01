@@ -55,8 +55,8 @@ const PageTableNode = Table.extend({
   },
 }).configure({ renderWrapper: true, resizable: true, cellMinWidth: MIN_COLUMN_WIDTH });
 
-/** A table of lines, and a section that opens at a press. */
-export const BOXES = [
+/** A table of lines. */
+export const TABLE_PARTS = [
   PageTableNode,
   TableRow,
   TableHeader.extend({
@@ -71,6 +71,10 @@ export const BOXES = [
       return { ...this.parent?.(), ...cellColor };
     },
   }),
+];
+
+/** A section that opens at a press. */
+export const FOLD_PARTS = [
   Fold,
   DetailsSummary.extend({ marks: '' }),
   DetailsContent.extend({ content: '(paragraph | bulletList | orderedList | taskList)+' }),

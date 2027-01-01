@@ -16077,6 +16077,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "doc": {
+          "name": "doc",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "must_accept": {
           "name": "must_accept",
           "type": "boolean",
@@ -16187,11 +16193,15 @@
         },
         "company_policies_one_content": {
           "name": "company_policies_one_content",
-          "value": "num_nonnulls(\"company_policies\".\"body\", \"company_policies\".\"url\") = 1"
+          "value": "num_nonnulls(\"company_policies\".\"body\", \"company_policies\".\"url\", \"company_policies\".\"doc\") = 1"
         },
         "company_policies_https": {
           "name": "company_policies_https",
           "value": "\"company_policies\".\"url\" like 'https://%'"
+        },
+        "company_policies_doc_size": {
+          "name": "company_policies_doc_size",
+          "value": "jsonb_typeof(\"company_policies\".\"doc\") = 'object'\n        and octet_length(\"company_policies\".\"doc\"::text) <= 1000000"
         }
       },
       "isRLSEnabled": false
@@ -16359,6 +16369,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "doc": {
+          "name": "doc",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "published_at": {
           "name": "published_at",
           "type": "timestamp with time zone",
@@ -16433,11 +16449,15 @@
         },
         "company_policy_versions_one_content": {
           "name": "company_policy_versions_one_content",
-          "value": "num_nonnulls(\"company_policy_versions\".\"body\", \"company_policy_versions\".\"url\") = 1"
+          "value": "num_nonnulls(\"company_policy_versions\".\"body\", \"company_policy_versions\".\"url\", \"company_policy_versions\".\"doc\") = 1"
         },
         "company_policy_versions_https": {
           "name": "company_policy_versions_https",
           "value": "\"company_policy_versions\".\"url\" like 'https://%'"
+        },
+        "company_policy_versions_doc_size": {
+          "name": "company_policy_versions_doc_size",
+          "value": "jsonb_typeof(\"company_policy_versions\".\"doc\") = 'object'\n        and octet_length(\"company_policy_versions\".\"doc\"::text) <= 1000000"
         }
       },
       "isRLSEnabled": false

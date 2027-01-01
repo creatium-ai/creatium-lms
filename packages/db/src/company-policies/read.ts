@@ -1,3 +1,4 @@
+import { type PageDoc } from '@open-lms/contracts';
 import { and, asc, eq, ne, sql, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { companyPolicies, companyPolicyVersions, users } from '../schema.js';
@@ -6,8 +7,16 @@ import { type CompanyPolicyRow, type PolicyContent } from './types.js';
 
 const p = companyPolicies;
 
-export const contentOf = ({ body, url }: { body: string | null; url: string | null }) =>
-  (url === null ? { kind: 'text', text: body ?? '' } : { kind: 'link', url }) as PolicyContent;
+type Words = Pick<typeof p.$inferSelect, 'body' | 'url' | 'doc'>;
+export const WORDS = { body: p.body, url: p.url, doc: p.doc };
+
+/** The words of a row. A page is read by its contract before it is sent on. */
+export function contentOf({ body, url, doc }: Words): PolicyContent {
+  if (doc !== null) {
+    return { kind: 'page', doc: doc as PageDoc };
+  }
+  return url === null ? { kind: 'text', text: body ?? '' } : { kind: 'link', url };
+}
 
 /** Everybody who can sign in now. What a person who left accepted stays where it is. */
 export const isAsked = (organisationId: string) =>
@@ -25,8 +34,7 @@ const asked = sql`from users person
 const COLUMNS = {
   id: p.id,
   title: p.title,
-  body: p.body,
-  url: p.url,
+  ...WORDS,
   mustAccept: p.mustAccept,
   version: p.version,
   acceptFrom: p.acceptFrom,
@@ -53,9 +61,9 @@ const selectPolicies = (db: Database | Transaction, organisationId: string, id?:
 
 type Selected = Awaited<ReturnType<typeof selectPolicies>>[number];
 
-const rowOf = ({ body, url, acceptFrom: _from, ...rest }: Selected): CompanyPolicyRow => ({
+const rowOf = ({ body, url, doc, acceptFrom: _from, ...rest }: Selected): CompanyPolicyRow => ({
   ...rest,
-  content: contentOf({ body, url }),
+  content: contentOf({ body, url, doc }),
 });
 
 /** Every policy of the company, drafts as well, in the order people are asked. */

@@ -31,7 +31,7 @@ export const Words = styled('div')(({ theme }) => ({
   '&:has([data-page-draft]) .ProseMirror': { minHeight: 'auto' },
   '& .ProseMirror': {
     ...pageText(theme),
-    minHeight: '46dvh',
+    minHeight: 'var(--words-height, 46dvh)',
     outline: 0,
     ...writtenBoxes(theme),
     ...beside(theme, (figure) => `.node-image:has(> ${figure})`),
@@ -59,9 +59,11 @@ export const Words = styled('div')(({ theme }) => ({
       color: theme.maker.text.secondary,
       pointerEvents: 'none',
     },
-    // The button to add something is at the start of the line.
+    // The button to add something is at the start of the line, where there is one.
     [NARROW]: {
-      '& > .is-here:not(.tableWrapper)': { paddingInlineStart: TARGET + 12 },
+      '& > .is-here:not(.tableWrapper)': {
+        paddingInlineStart: `var(--add-room, ${TARGET + 12}px)`,
+      },
     },
   },
 }));

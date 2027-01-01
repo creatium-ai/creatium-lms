@@ -1,3 +1,4 @@
+import { pageOfText, type PageDoc } from '@open-lms/contracts';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { auditAbout, seedActor } from '../../__tests__/people.js';
@@ -13,7 +14,12 @@ import { type PeopleActor } from '../../people/types.js';
 import { companyPolicies, companyPolicyAcceptances, companyPolicyVersions } from '../../schema.js';
 import { changeCompanyPolicy, createCompanyPolicy } from '../change.js';
 import { deleteCompanyPolicyDraft } from '../delete.js';
-import { acceptCompanyPolicy } from '../mine.js';
+import {
+  acceptCompanyPolicy,
+  listMyPolicies,
+  openCompanyPolicy,
+  readMyPolicy,
+} from '../mine.js';
 import { findCompanyPolicy, listCompanyPolicies } from '../read.js';
 import { LIMIT, madePolicy, newPolicy, RULES, save, TEXT } from './seeds.js';
 
@@ -135,6 +141,55 @@ describe('new words of a published policy', () => {
   });
 });
 
+describe('a policy that is written as a page', () => {
+  const PAGE = (doc: PageDoc) => ({ kind: 'page', doc }) as const;
+  const bold = (text: string): PageDoc => ({
+    type: 'doc',
+    content: [
+      { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Rules' }] },
+      { type: 'paragraph', content: [{ type: 'text', text, marks: [{ type: 'bold' }] }] },
+    ],
+  });
+  const rowsOf = (id: string) =>
+    t.db.select().from(companyPolicyVersions).where(eq(companyPolicyVersions.policyId, id));
+
+  it('is kept whole, also in its version, and read by the people of the company', async () => {
+    const content = PAGE(bold('Always'));
+    const policy = await madePolicy(t.db, admin, { content });
+    expect(policy).toMatchObject({ content, version: 1 });
+    expect(await rowsOf(policy.id)).toMatchObject([{ doc: content.doc, body: null, url: null }]);
+    const reader = { organisationId: admin.organisationId, userId: admin.id };
+    expect((await openCompanyPolicy(t.db, reader)).policy).toMatchObject({ content });
+    expect(await readMyPolicy(t.db, admin.organisationId, policy.id)).toMatchObject({ content });
+    expect(await listMyPolicies(t.db, reader)).toMatchObject([{ id: policy.id, url: null }]);
+  });
+
+  it('is no new version when it says the same, and is one when a word is bold', async () => {
+    const policy = await madePolicy(t.db, admin, { content: PAGE(bold('Always')) });
+    const same = await save(t.db, admin, policy, { content: PAGE(bold('Always')) });
+    expect(same).toEqual({ ok: true, policy });
+    const plain = PAGE(pageOfText('Always'));
+    const changed = await save(t.db, admin, policy, { content: plain, acceptAgain: true });
+    expect(changed).toMatchObject({ ok: true, policy: { version: 2, content: plain } });
+  });
+
+  it('takes the place of plain text only when the words are others', async () => {
+    const policy = await madePolicy(t.db, admin, { content: TEXT('One\n\nTwo') });
+    const given = PAGE(pageOfText('One\n\nTwo'));
+    const moved = await save(t.db, admin, policy, { content: given, mustAccept: false });
+    expect(moved).toMatchObject({
+      ok: true,
+      policy: { version: 1, mustAccept: false, content: policy.content },
+    });
+    const next = await save(t.db, admin, (await now(policy.id))!, { content: PAGE(bold('One')) });
+    expect(next).toMatchObject({ ok: true, policy: { version: 2, content: PAGE(bold('One')) } });
+    expect(await versionsOf(policy.id)).toEqual([
+      { version: 1, body: 'One\n\nTwo' },
+      { version: 2, body: null },
+    ]);
+  });
+});
+
 describe('deleting', () => {
   const remove = (id: string, revision = 0, who = admin) =>
     deleteCompanyPolicyDraft(t.db, who, RULES, { id, revision });
@@ -228,5 +283,9 @@ describe('the tables', () => {
     expect(await insert({})).toBe('company_policies_one_content');
     expect(await insert({ url: 'http://example.test' })).toBe('company_policies_https');
     expect(await insert({ url: 'https://example.test' })).toBeUndefined();
+    const doc = { type: 'doc', content: [] };
+    expect(await insert({ doc })).toBeUndefined();
+    expect(await insert({ doc, body: 'One' })).toBe('company_policies_one_content');
+    expect(await insert({ doc: ['One'] })).toBe('company_policies_doc_size');
   });
 });

@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   AcceptPolicyBody,
   CompanyPolicyChangesBody,
+  isSamePolicy,
   NewCompanyPolicyBody,
   SAY_ACCEPT_AGAIN,
   type CompanyPolicy,
@@ -68,8 +69,9 @@ function create(list: Kept[], body: unknown): Answer {
   return ok(forAdmin(policy), 201);
 }
 
-const words = ({ title, content }: Pick<Kept, 'title' | 'content'>) =>
-  JSON.stringify([title, content]);
+type Words = Pick<Kept, 'title' | 'content'>;
+const isSame = (one: Words, other: Words): boolean =>
+  one.title === other.title && isSamePolicy(one.content, other.content);
 
 /** What the admin said, or that a policy to read only asks nobody now. */
 const asksAgain = (said: boolean | undefined, mustAccept: boolean): boolean | undefined =>
@@ -85,7 +87,7 @@ function change(policy: Kept, body: unknown): Answer {
     return failure('conflict', at('body.revision'));
   }
   const isDraft = policy.version === 0;
-  const isNew = isDraft ? publish : words(policy) !== words(given);
+  const isNew = isDraft ? publish : !isSame(policy, given);
   const asks = isDraft || asksAgain(acceptAgain, given.mustAccept);
   if (isNew && asks === undefined) {
     return failure('validation_failed', at(SAY_ACCEPT_AGAIN));

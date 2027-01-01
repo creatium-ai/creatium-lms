@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { navigation, resetNavigation } from '../../../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../../../test/render';
+import { noLayout, pasteText } from '../../../../../../../test/words-editor';
 import type { ShellEntry } from '../../../../../_ui/shell-model';
 import { deleteDraftAction, savePolicyAction } from '../../_actions';
 import type { PeopleView } from '../../_state/people';
@@ -44,6 +45,13 @@ const actor = userEvent.setup();
 const show = (policy: CompanyPolicy | null, people: PeopleView | null = null) =>
   renderInTheme(<PolicyScreen policy={policy} people={people} />);
 const input = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
+const box = () => screen.findByRole('textbox', { name: 'Text' });
+const write = async (text: string) => pasteText(await box(), text);
+const pageOf = (...content: object[]) => ({
+  kind: 'page',
+  doc: { type: 'doc', content: [{ type: 'paragraph', content }] },
+});
+const words = (text: string) => ({ type: 'text', text });
 const press = (name: string) => actor.click(screen.getByRole('button', { name }));
 const dialog = () => within(screen.getByRole('dialog'));
 const publish = () => actor.click(dialog().getByRole('button', { name: 'Publish' }));
@@ -51,6 +59,7 @@ const sent = () => save.mock.calls[0]?.[1];
 
 beforeEach(() => {
   resetNavigation();
+  noLayout();
   Element.prototype.scrollIntoView = vi.fn();
   save.mockReset().mockResolvedValue({ kind: 'saved', policy: POLICY });
 });
@@ -59,6 +68,7 @@ afterEach(cleanup);
 describe('a new policy', () => {
   it('is not sent before it has a title and words', async () => {
     show(null);
+    await box();
     await press('Publish');
     expect(screen.getByText('Give it a title.')).toBeTruthy();
     expect(screen.getByText('Write the policy.')).toBeTruthy();
@@ -72,13 +82,18 @@ describe('a new policy', () => {
   it('is published after one question, and opens at its own address', async () => {
     show(null);
     await actor.type(input('Title'), 'Rules');
-    await actor.type(input('Text'), 'Be kind.');
+    await write('Be <b>kind</b>.');
     await press('Publish');
     expect(save).not.toHaveBeenCalled();
     expect(dialog().getByText(/Everyone has to accept it/)).toBeTruthy();
     await publish();
     expect(save).toHaveBeenCalledWith(null, {
-      ...{ title: 'Rules', content: { kind: 'text', text: 'Be kind.' }, mustAccept: true },
+      ...{ title: 'Rules', mustAccept: true },
+      content: pageOf(
+        words('Be '),
+        { ...words('kind'), marks: [{ type: 'bold' }] },
+        words('.'),
+      ),
       ...{ publish: true, key: expect.any(String) },
     });
     expect(navigation.replace).toHaveBeenCalledWith(`/admin/settings/policies/${ID}`);
@@ -90,7 +105,7 @@ describe('a new policy', () => {
     cleanup();
     show(null);
     await actor.type(input('Title'), 'Rules');
-    await actor.type(input('Text'), 'Be kind.');
+    await write('Be <b>kind</b>.');
     await press('Save draft');
     await press('Save draft');
     const keys = save.mock.calls.map(([, body]) => (body as { key: string }).key);
@@ -99,17 +114,32 @@ describe('a new policy', () => {
   });
 });
 
+describe('the two ways to say it', () => {
+  it('keeps what was written while a link is given', async () => {
+    show(null);
+    await write('Be kind.');
+    await actor.click(screen.getByRole('button', { name: 'A link' }));
+    expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull();
+    await actor.click(screen.getByRole('button', { name: 'Text' }));
+    expect((await box()).textContent).toBe('Be kind.');
+  });
+});
+
 describe('a published policy', () => {
   it('asks who has to accept new words', async () => {
     show(POLICY);
-    await actor.type(input('Text'), ' Always.');
+    // Plain text from before opens as a page.
+    expect((await box()).textContent).toBe('Be kind.');
+    await actor.click(await box());
+    await write(' Always.');
     await press('Save');
     await actor.click(dialog().getByRole('radio', { name: /Only people who have not/ }));
     await publish();
     expect(sent()).toMatchObject({
-      ...{ content: { kind: 'text', text: 'Be kind. Always.' } },
+      content: { kind: 'page' },
       ...{ revision: 4, acceptAgain: false, publish: true },
     });
+    expect(JSON.stringify(sent())).toContain('Always.');
     expect(save.mock.calls[0]?.[0]).toBe(ID);
   });
 

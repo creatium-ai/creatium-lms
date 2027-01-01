@@ -5,6 +5,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -13,22 +14,32 @@ import {
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
+import { MAX_STORED_PAGE, type StoredPageDoc } from './lesson-pages.js';
 import { organisations } from './organisations.js';
 import { users } from './people.js';
 
 const at = (name: string) => timestamp(name, { withTimezone: true }).notNull().defaultNow();
 const cascade = 'cascade';
 
-/** The words of a policy: plain text, or the page of the company that has them. Never both. */
+/**
+ * The words of a policy: a page in `doc`, plain text in `body`, or the address of the page of the
+ * company that has them. Always one of the three.
+ */
 const words = () => ({
   title: text('title').notNull(),
   body: text('body'),
   url: text('url'),
+  doc: jsonb('doc').$type<StoredPageDoc>(),
 });
-const wordChecks = (name: string, t: Record<'title' | 'body' | 'url', AnyPgColumn>) => [
+const wordChecks = (name: string, t: Record<'title' | 'body' | 'url' | 'doc', AnyPgColumn>) => [
   check(`${name}_title`, sql`char_length(${t.title}) between 1 and 120`),
-  check(`${name}_one_content`, sql`num_nonnulls(${t.body}, ${t.url}) = 1`),
+  check(`${name}_one_content`, sql`num_nonnulls(${t.body}, ${t.url}, ${t.doc}) = 1`),
   check(`${name}_https`, sql`${t.url} like 'https://%'`),
+  check(
+    `${name}_doc_size`,
+    sql`jsonb_typeof(${t.doc}) = 'object'
+        and octet_length(${t.doc}::text) <= ${sql.raw(String(MAX_STORED_PAGE))}`,
+  ),
 ];
 
 /** What a company asks its people to read. As it is now; what people accepted is a version. */

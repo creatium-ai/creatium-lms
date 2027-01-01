@@ -72,6 +72,31 @@ describe('the policies of a company', () => {
     expect(await list()).toEqual([summary]);
   });
 
+  it('are written as a page, which a learner gets as it is', async () => {
+    const color = { type: 'color', attrs: { color: '#C00000' } };
+    const text = { type: 'text', text: 'Be kind.', marks: [{ type: 'bold' }, color] };
+    const doc = { type: 'doc', content: [{ type: 'paragraph', content: [text] }] };
+    const content = { kind: 'page', doc };
+    const { body: made } = await create({ content }).expect(201);
+    expect(made.content).toEqual(content);
+    const learner = await seedPrincipal(t, org, 'learner');
+    expect((await open(learner)).policy.content).toEqual(content);
+    const { body: mine } = await as(learner).get(`/me/company-policies/${made.id}`).expect(200);
+    expect(mine.content).toEqual(content);
+  });
+
+  it.each([
+    ['a link that runs code', { type: 'link', attrs: { href: 'javascript:alert(1)' } }],
+    ['a style of its own', { type: 'color', attrs: { color: 'red;position:fixed' } }],
+    ['a mark nobody knows', { type: 'onclick' }],
+  ])('are refused as a page with %s, whoever sends it', async (_what, mark) => {
+    const text = { type: 'text', text: 'Read', marks: [mark] };
+    const doc = { type: 'doc', content: [{ type: 'paragraph', content: [text] }] };
+    await create({ content: { kind: 'page', doc } }).expect(400);
+    await create({ content: { kind: 'page', doc: '<p>Read</p>' } }).expect(400);
+    expect(await list()).toEqual([]);
+  });
+
   it('say what stands in the way', async () => {
     const key = randomUUID();
     const { body: made } = await create({ key }).expect(201);
