@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { type PageBlock, type PageDoc, PageDocInput } from '@open-lms/contracts';
 import { hasTooManyValues } from '../../../http/json-values.js';
-import { attributeOf, elementsOf, type Node, treeOf } from '../../../website-brand/elements.js';
+import {
+  attributeOf,
+  elementsOf,
+  type Node,
+  wholeTreeOf,
+} from '../../../website-brand/elements.js';
 import { withPictures } from '../../pages.js';
 import { type Around, Flow } from './flow.js';
 import { textsOf } from './lines.js';
@@ -11,7 +16,7 @@ const PLAIN = ['2', '4'];
 const AUTO = '0';
 /** Characters of one text. Styles and the like make it longer than the page it becomes. */
 const MAX_HTML = 1_000_000;
-/** What a tree holds at most: after that the rest of the text would be lost without a word. */
+/** What a tree holds at most. Counted first, so that no larger one is made. */
 const MAX_TAGS = 20_000;
 
 const ESCAPES: Readonly<Record<string, string>> = { '&': '&amp;', '<': '&lt;', '>': '&gt;' };
@@ -25,10 +30,10 @@ function htmlOf(text: string, format: string): string {
   return format === AUTO ? lineBreaks(text) : text;
 }
 
-/** A text as a tree, or undefined when there is more of it than one page can hold. */
+/** A text as a tree, or undefined when it is longer or deeper than one page can be. */
 export function readText(text: string, format: string): Node | undefined {
   const isTooLong = text.length > MAX_HTML || text.split('<').length > MAX_TAGS;
-  return isTooLong ? undefined : treeOf(htmlOf(text, format));
+  return isTooLong ? undefined : wholeTreeOf(htmlOf(text, format));
 }
 
 /** The addresses of all pictures in a text, each once. */

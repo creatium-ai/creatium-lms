@@ -123,7 +123,12 @@ export function entriesOf({
         `${directory}/${kind}.xml`,
         `<activity id="1" moduleid="${moduleid}" modulename="${kind}" contextid="${contextid}"><${kind} id="1">${tags({ name, ...values })}</${kind}></activity>`,
       );
-      const settings = { visible: isHidden ? 0 : 1, visibleoncoursepage: 1, availability };
+      const settings = {
+        // Moodle hides all that is in a hidden section, and keeps what it was before.
+        visible: isHidden || section.isHidden ? 0 : 1,
+        visibleold: isHidden ? 0 : 1,
+        ...{ visibleoncoursepage: 1, availability },
+      };
       add(`${directory}/module.xml`, `<module id="${moduleid}">${tags(settings)}</module>`);
       for (const file of activity.files ?? []) {
         const filearea = file.area ?? 'content';

@@ -1,3 +1,4 @@
+import { MAX_COURSE_ITEMS, MAX_COURSE_MODULES } from '@open-lms/contracts';
 import { refusedFile } from '../refused.js';
 import { type Archive } from './archive.js';
 import { allAt, at, type Element, textAt, XmlReader } from './xml.js';
@@ -9,6 +10,10 @@ const ACTIVITY_FOLDER = /^activities\/[a-z0-9_]{1,60}_\d{1,19}$/;
 /** A section in a section. What is in it has a section of its own in the backup. */
 const SUBSECTION = 'subsection';
 const HIDDEN = '0';
+/** Far more than a course here can have, as what has no like here is listed as well. */
+const TIMES = 10;
+export const MAX_SECTIONS = TIMES * MAX_COURSE_MODULES;
+export const MAX_ACTIVITIES = TIMES * MAX_COURSE_ITEMS;
 
 /** One thing in the course, as the backup lists it. Nothing of it is read yet. */
 export interface Activity {
@@ -47,6 +52,14 @@ function folderOf(listed: Element, pattern: RegExp): string {
   return folder;
 }
 
+/** Each section and each activity is there once, and there are not too many of them. */
+function checkListed(listed: readonly Element[], id: string, most: number): void {
+  const isOnce = new Set(listed.map((one) => textAt(one, id))).size === listed.length;
+  if (listed.length > most || !isOnce) {
+    throw refusedFile('The backup lists more than one course can have', BACKUP_XML);
+  }
+}
+
 const activityOf = (listed: Element): Activity => ({
   id: textAt(listed, 'moduleid'),
   sectionId: textAt(listed, 'sectionid'),
@@ -54,6 +67,17 @@ const activityOf = (listed: Element): Activity => ({
   title: textAt(listed, 'title'),
   folder: folderOf(listed, ACTIVITY_FOLDER),
 });
+
+/** The activities of each section, by its id. */
+function bySection(activities: readonly Activity[]): Map<string, Activity[]> {
+  const sections = new Map<string, Activity[]>();
+  for (const activity of activities.filter(({ kind }) => kind !== SUBSECTION)) {
+    const own = sections.get(activity.sectionId) ?? [];
+    own.push(activity);
+    sections.set(activity.sectionId, own);
+  }
+  return sections;
+}
 
 /** In the order of the section. What the section does not name comes after the rest. */
 function inOrder(activities: readonly Activity[], sequence: string): Activity[] {
@@ -75,14 +99,12 @@ interface Numbered extends Section {
 async function sectionOf(
   xml: XmlReader,
   listed: Element,
-  activities: readonly Activity[],
+  own: readonly Activity[],
 ): Promise<Numbered> {
   const section = await xml.read(`${folderOf(listed, SECTION_FOLDER)}/section.xml`);
-  const id = textAt(listed, 'sectionid');
   const number = numberOf(textAt(section, 'number'));
-  const own = activities.filter(({ sectionId }) => sectionId === id);
   return {
-    id,
+    id: textAt(listed, 'sectionid'),
     number,
     title: titleOf(textAt(section, 'name'), number),
     isHidden: textAt(section, 'visible') === HIDDEN,
@@ -112,12 +134,15 @@ export async function outlineOf(archive: Archive, xml: XmlReader): Promise<Outli
   }
   const backup = await xml.read(BACKUP_XML);
   const contents = at(backup, 'information', 'contents');
-  const activities = allAt(contents, 'activity', 'activities')
-    .map(activityOf)
-    .filter(({ kind }) => kind !== SUBSECTION);
+  const listedSections = allAt(contents, 'section', 'sections');
+  const listedActivities = allAt(contents, 'activity', 'activities');
+  checkListed(listedSections, 'sectionid', MAX_SECTIONS);
+  checkListed(listedActivities, 'moduleid', MAX_ACTIVITIES);
+  const activities = bySection(listedActivities.map(activityOf));
   const sections: Numbered[] = [];
-  for (const listed of allAt(contents, 'section', 'sections')) {
-    sections.push(await sectionOf(xml, listed, activities));
+  for (const listed of listedSections) {
+    const own = activities.get(textAt(listed, 'sectionid')) ?? [];
+    sections.push(await sectionOf(xml, listed, own));
   }
   sections.sort((a, b) => a.number - b.number);
   return { ...(await aboutCourse(xml, backup, contents)), sections };

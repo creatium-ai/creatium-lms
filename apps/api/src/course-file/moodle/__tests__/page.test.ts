@@ -155,5 +155,6 @@ describe('a text of Moodle as a page', () => {
     expect(read('<img src="in.png">'.repeat(51)).page).toBe('too_long');
     expect(readText('<b>'.repeat(20_001), '1')).toBeUndefined();
     expect(readText('x'.repeat(1_000_001), '1')).toBeUndefined();
+    expect(readText('<div>'.repeat(300), '1')).toBeUndefined();
   });
 });

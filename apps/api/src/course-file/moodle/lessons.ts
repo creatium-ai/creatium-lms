@@ -154,20 +154,27 @@ function introOf(read: Read): { description: string | null; isWhole: boolean } {
   return { description: shown || null, isWhole: shown === line && !lost.any };
 }
 
-/** What Moodle says of everything in a course: who can open it, and when. */
-async function settingsOf({ xml }: Tools, folder: string) {
+/**
+ * What Moodle says of everything in a course: who can open it, and when. It hides all that is in a
+ * hidden section, and keeps what each of them was before in `visibleold`.
+ */
+async function settingsOf({ xml }: Tools, folder: string, isInHidden: boolean) {
   const settings = await xml.find(`${folder}/module.xml`);
-  const isHidden = ['visible', 'visibleoncoursepage'].some(
-    (name) => textAt(settings, name) === HIDDEN,
-  );
+  const before = isInHidden ? textAt(settings, 'visibleold') : '';
+  const visible = before || textAt(settings, 'visible');
+  const isHidden = [visible, textAt(settings, 'visibleoncoursepage')].includes(HIDDEN);
   return { isHidden, hasCondition: isRestricted(textAt(settings, 'availability')) };
 }
 
 /** Whether an activity of this kind has its like here. */
 export const canBeLesson = (kind: string): boolean => KINDS.has(kind);
 
-/** Makes a lesson of an activity of such a kind. */
-export async function lessonFrom(tools: Tools, activity: Activity): Promise<Made> {
+/** Makes a lesson of an activity of such a kind. `isInHidden`: its section is hidden. */
+export async function lessonFrom(
+  tools: Tools,
+  activity: Activity,
+  isInHidden: boolean,
+): Promise<Made> {
   const kind = KINDS.get(activity.kind);
   const root = kind && (await tools.xml.find(`${activity.folder}/${activity.kind}.xml`));
   if (!kind || !root) {
@@ -182,7 +189,7 @@ export async function lessonFrom(tools: Tools, activity: Activity): Promise<Made
   const { description, isWhole } = kind.hasIntro
     ? introOf(read)
     : { description: null, isWhole: true };
-  const { isHidden, hasCondition } = await settingsOf(tools, activity.folder);
+  const { isHidden, hasCondition } = await settingsOf(tools, activity.folder, isInHidden);
   const all = new Set(whys);
   if (!isWhole) {
     all.add('parts');

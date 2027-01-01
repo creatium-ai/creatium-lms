@@ -88,6 +88,11 @@ The page lists it by why, and the API answers it in `leftOut`: `count` says how 
 
 - The text of a page is rebuilt from what a page here can hold. Scripts, styles and forms are never
   taken over. Links and frames have to go to web pages.
+- A hidden section and what is in it: only what was hidden by itself is still hidden once the module is
+  shown.
+- A section inside a section comes at the end of the course, as Moodle counts it after the others.
+- A backup may list up to 500 sections and 2,000 activities, each once. What has no room in a course
+  here is left out and named.
 - A picture over 600 KB is made smaller, for up to 100 pictures in a course.
 - `key` works as for a course file, and so do the checks, the room of the company and the audit log.
 - The backup may be up to **512 MiB once unpacked**, with 20,000 files. What describes the course in it

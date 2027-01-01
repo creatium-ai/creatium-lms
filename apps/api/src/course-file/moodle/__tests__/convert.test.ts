@@ -1,13 +1,16 @@
 import { MAX_COURSE_ITEMS, MAX_MODULE_ITEMS, MAX_MOODLE_LEFT_OUT } from '@open-lms/contracts';
 import { buffer } from 'node:stream/consumers';
 import sharp from 'sharp';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { docm, pdf } from '../../../lesson-files/__tests__/file-bytes.js';
 import { mp4 } from '../../../videos/probe/__tests__/media-bytes.js';
 import { checkFile } from '../../check-file.js';
 import { Files } from '../../files.js';
 import { type CourseFile } from '../../format.js';
+import { Archive } from '../archive.js';
 import { convertMoodle } from '../convert.js';
+import { MAX_ACTIVITIES, MAX_SECTIONS, outlineOf } from '../outline.js';
+import { XmlReader } from '../xml.js';
 import {
   type Backup,
   type BackupActivity,
@@ -98,6 +101,8 @@ describe('the backup of a Moodle course', () => {
         },
       ],
     });
+    // Only what was hidden by itself stays hidden once the section is shown.
+    expect(lessonsOf(made).filter(({ hidden }) => hidden)).toHaveLength(1);
     expect(made.files.get('files/1.pdf')).toEqual(pdf());
     expect(made.leftOut).toEqual({ count: 0, first: [] });
   });
@@ -204,6 +209,42 @@ describe('the backup of a Moodle course', () => {
     const { course } = await read({ title: '\u200b', sections: [{}] });
     expect(course).toMatchObject({ title: 'Course', modules: null, content: null });
   });
+
+  const section = (id: number) =>
+    `<section><sectionid>${id}</sectionid><directory>sections/section_1</directory></section>`;
+  const activity = (id: number) =>
+    `<activity><moduleid>${id}</moduleid><sectionid>1</sectionid><directory>activities/quiz_1</directory></activity>`;
+  const many = (count: number, one: (id: number) => string) =>
+    Array.from({ length: count }, (_one, id) => one(id)).join('');
+  it.each([
+    ['as many as it may have', many(MAX_SECTIONS, section), many(MAX_ACTIVITIES, activity), true],
+    ['too many sections', many(MAX_SECTIONS + 1, section), '', false],
+    ['too many activities', section(1), many(MAX_ACTIVITIES + 1, activity), false],
+    ['a section twice', section(1) + section(1), '', false],
+    ['an activity twice', section(1), activity(1) + activity(1), false],
+  ])(
+    'has limits on its sections and activities: %s',
+    async (_what, sections, activities, isFine) => {
+      const list = `<a><information><contents><activities>${activities}</activities><sections>${sections}</sections></contents></information></a>`;
+      const bytes = tarOf([
+        { name: 'moodle_backup.xml', data: list },
+        { name: 'sections/section_1/section.xml', data: '<section></section>' },
+      ]);
+      await withFile(bytes, async (path) => {
+        const archive = await Archive.open(path);
+        const xml = new XmlReader(archive);
+        const reading = vi.spyOn(xml, 'read');
+        const asked = outlineOf(archive, xml);
+        if (isFine) {
+          expect((await asked).sections).toHaveLength(MAX_SECTIONS);
+        } else {
+          await expect(asked).rejects.toMatchObject({ code: 'package_refused' });
+        }
+        // The list, and each section once. Nothing more is read of a backup that is refused.
+        expect(reading).toHaveBeenCalledTimes(isFine ? 1 + MAX_SECTIONS : 1);
+      });
+    },
+  );
 
   const DOCTYPE = '<!DOCTYPE x [<!ENTITY y SYSTEM "file:///etc/passwd">]>';
   it.each([

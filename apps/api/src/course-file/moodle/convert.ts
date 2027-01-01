@@ -82,7 +82,7 @@ class Converter {
         kind: cutText(oneLineOf(activity.kind), MAX_KIND),
       };
       if (canBeLesson(activity.kind)) {
-        await this.add(module, about, () => lessonFrom(this.tools, activity));
+        await this.add(module, about, () => lessonFrom(this.tools, activity, section.isHidden));
       } else {
         this.leftOut.add({ section: title, ...about, why: 'activity' });
       }
