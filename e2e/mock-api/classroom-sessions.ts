@@ -99,6 +99,26 @@ const mine = (item: MockEnrolment, attemptId: string): MySessions => ({
   canChoose: !item.attempt?.completedAt,
 });
 
+/** Undefined once the choice is kept. */
+function choose(raw: unknown, attemptId: string): LearnerAnswer | undefined {
+  const body = ChooseSessionBody.safeParse(raw);
+  if (!body.success) {
+    return NOT_VALID;
+  }
+  const { dateId, waitlist } = body.data;
+  const dates = datesOf(attemptId);
+  const canTake = ({ id: one, placesLeft }: MySessionDate) =>
+    one === dateId && (placesLeft !== 0 || waitlist);
+  if (dateId !== null && !dates.some(canTake)) {
+    return refuse(409, 'conflict');
+  }
+  held.set(
+    attemptId,
+    dates.map((date) => (date.id === dateId ? taken(date) : left(date))),
+  );
+  return undefined;
+}
+
 /** Reads the dates of a lesson, or chooses one of them. */
 export function answerMySessions(
   session: Session,
@@ -113,18 +133,7 @@ export function answerMySessions(
   if (!sent) {
     return told(mine(item, attemptId));
   }
-  const body = ChooseSessionBody.safeParse(sent.body);
-  if (!body.success) {
-    return NOT_VALID;
-  }
-  const { dateId, waitlist } = body.data;
-  const wanted = datesOf(attemptId).find((date) => date.id === dateId);
-  if (dateId !== null && (!wanted || (wanted.placesLeft === 0 && !waitlist))) {
-    return refuse(409, 'conflict');
-  }
-  const next = datesOf(attemptId).map((date) => (date.id === dateId ? taken(date) : left(date)));
-  held.set(attemptId, next);
-  return told(mine(item, attemptId));
+  return choose(sent.body, attemptId) ?? told(mine(item, attemptId));
 }
 
 /** A trainer says the learner was there, from somewhere the test does not look. */
@@ -237,6 +246,30 @@ async function onDate(room: Classroom, req: IncomingMessage, path: string[]): Pr
   }
 }
 
+const roomOf = (token: string, courseId: string | undefined): Classroom | undefined => {
+  const kept = classrooms.get(token);
+  return kept?.courseId === courseId ? kept : undefined;
+};
+
+async function inCourse(
+  req: IncomingMessage,
+  { pathname }: URL,
+  { token, canPlan }: { token: string; canPlan: boolean },
+): Promise<Answer> {
+  const ofDate = ONE_DATE.exec(pathname);
+  if (ofDate) {
+    const room = roomOf(token, ofDate[1]);
+    return room ? onDate(room, req, [...ofDate]) : failure('not_found');
+  }
+  const ofLesson = LESSONS.exec(pathname);
+  const room = roomOf(token, ofLesson?.[1]);
+  if (ofLesson?.[2] === undefined) {
+    const lessons = room ? [room.lesson] : [];
+    return { status: 200, body: { lessons, canPlan, canMark: true } };
+  }
+  return room ? addDate(room, await readJson(req)) : failure('not_found');
+}
+
 async function answerCourse(req: IncomingMessage, url: URL): Promise<Answer> {
   const caller = whoCalls(req);
   if ('status' in caller) {
@@ -247,18 +280,7 @@ async function answerCourse(req: IncomingMessage, url: URL): Promise<Answer> {
   if (!canPlan && !permissions.includes('progress.read')) {
     return failure('forbidden');
   }
-  const ofDate = ONE_DATE.exec(url.pathname);
-  const [, courseId = '', itemId] = ofDate ?? LESSONS.exec(url.pathname) ?? [];
-  const kept = classrooms.get(caller.token);
-  const room = kept?.courseId === courseId ? kept : undefined;
-  if (!ofDate && itemId === undefined) {
-    const lessons = room ? [room.lesson] : [];
-    return { status: 200, body: { lessons, canPlan, canMark: true } };
-  }
-  if (!room) {
-    return failure('not_found');
-  }
-  return ofDate ? onDate(room, req, [...ofDate]) : addDate(room, await readJson(req));
+  return inCourse(req, url, { token: caller.token, canPlan });
 }
 
 export const isClassroomPath = (pathname: string): boolean =>

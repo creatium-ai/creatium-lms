@@ -174,14 +174,11 @@ const marked = ({ title, optional, hidden }: Marked): Marked => ({
   ...(hidden && { hidden }),
 });
 
-/** What `course.json` says. */
-export function describe(
-  contents: CourseContents,
-  { cover, toolKey, identifiers = new Map() }: FoundOut = {},
-): CourseFile {
-  const { course, modules, items, played, uploads, videos, lessonFiles } = contents;
-  const { title, description, objectives, category, inOrder } = course;
-  const names: Names = {
+function namesOf(
+  { items, played, uploads, videos, lessonFiles, sessionDates }: CourseContents,
+  { toolKey, identifiers }: Pick<Names, 'toolKey' | 'identifiers'>,
+): Names {
+  return {
     toolKey,
     pages: pagesOf(items),
     folders: foldersOf(uploads),
@@ -189,8 +186,18 @@ export function describe(
     videos: new Map(namedVideos(videos).map((video) => [video.id, video])),
     files: new Map(namedFiles(lessonFiles).map((file) => [file.id, file])),
     identifiers,
-    dates: contents.sessionDates,
+    dates: sessionDates,
   };
+}
+
+/** What `course.json` says. */
+export function describe(
+  contents: CourseContents,
+  { cover, toolKey, identifiers = new Map() }: FoundOut = {},
+): CourseFile {
+  const { course, modules, items } = contents;
+  const { title, description, objectives, category, inOrder } = course;
+  const names = namesOf(contents, { toolKey, identifiers });
   const lessonsIn = (moduleId: string) =>
     items
       .filter((item) => item.moduleId === moduleId)

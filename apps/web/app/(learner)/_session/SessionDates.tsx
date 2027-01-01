@@ -64,12 +64,35 @@ interface MineProps {
   sessions: Sessions;
 }
 
+interface AskToLeaveProps {
+  open: boolean;
+  /** On the waitlist, without a place. */
+  waits: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}
+
+const AskToLeave = ({ waits, ...dialog }: AskToLeaveProps): JSX.Element => (
+  <ConfirmDialog
+    {...dialog}
+    title={waits ? C.leaveTitle : C.cancelTitle}
+    message={waits ? C.leaveText : C.cancelText}
+    confirmLabel={waits ? C.leave : C.cancel}
+    cancelLabel={C.keep}
+  />
+);
+
+const hasBegun = ({ startsAt }: MySessionDate): boolean => Date.parse(startsAt) <= Date.now();
+
+const canLeave = (date: MySessionDate): boolean =>
+  date.mine?.mark === null && !date.canceled && !hasBegun(date);
+
 /** The learner's own date, and giving it up, which is asked once more. */
 function Mine({ date, sessions }: MineProps): JSX.Element {
   const [asking, setAsking] = useState(false);
   const { saving, choose } = sessions;
   const waits = date.mine?.state === 'waiting';
-  const canLeave = date.mine?.mark === null && !date.canceled && !hasBegun(date);
+  const isOpen = canLeave(date);
   const leave = () => {
     setAsking(false);
     void choose({ dateId: null });
@@ -79,9 +102,9 @@ function Mine({ date, sessions }: MineProps): JSX.Element {
       <About
         date={date}
         state={stateText(date)}
-        calendar={canLeave && !waits ? calendarFile(sessions.attemptId, date.id) : undefined}
+        calendar={isOpen && !waits ? calendarFile(sessions.attemptId, date.id) : undefined}
       />
-      {canLeave ? (
+      {isOpen ? (
         <Button
           variant="secondary"
           loading={saving?.dateId === null}
@@ -92,20 +115,10 @@ function Mine({ date, sessions }: MineProps): JSX.Element {
           {waits ? C.leave : C.cancel}
         </Button>
       ) : null}
-      <ConfirmDialog
-        open={asking}
-        title={waits ? C.leaveTitle : C.cancelTitle}
-        message={waits ? C.leaveText : C.cancelText}
-        confirmLabel={waits ? C.leave : C.cancel}
-        cancelLabel={C.keep}
-        onClose={() => setAsking(false)}
-        onConfirm={leave}
-      />
+      <AskToLeave open={asking} waits={waits} onClose={() => setAsking(false)} onConfirm={leave} />
     </S.OneDate>
   );
 }
-
-const hasBegun = ({ startsAt }: MySessionDate): boolean => Date.parse(startsAt) <= Date.now();
 
 /** A date to choose. A full one offers its waitlist. */
 function Open({ date, sessions, hasPlace }: MineProps & { hasPlace: boolean }): JSX.Element {

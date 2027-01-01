@@ -47,3 +47,7 @@ export function toolContent(
     ...(activity === 'assessment' && { activity, ...(skillIds?.length && { skillIds }) }),
   };
 }
+
+/** What has nothing of its own to open but the page that may be with it. */
+export const isPageBeside = (kind: string | null): kind is 'scorm' | 'cmi5' | 'session' =>
+  kind === 'scorm' || kind === 'cmi5' || kind === 'session';

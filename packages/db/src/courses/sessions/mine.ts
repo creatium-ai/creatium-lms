@@ -121,49 +121,61 @@ async function takePlace(
   return undefined;
 }
 
+type HeldDates = Awaited<ReturnType<typeof holdDates>>;
+type OpenSignUps = Awaited<ReturnType<typeof openSignUps>>;
+
+interface Choosing {
+  choice: Choice & { dateId: string };
+  before: OpenSignUps;
+  held: HeldDates;
+  lesson: Standing;
+}
+
+/** Puts the learner on the date. `stays`: that is where the learner was already. */
+async function enter(tx: Transaction, { choice, before, held, lesson }: Choosing) {
+  const { attemptId, dateId } = choice;
+  const wanted = held.find(({ date }) => date.id === dateId);
+  if (!wanted?.coming) {
+    return 'gone';
+  }
+  if (await isOn(tx, dateId, attemptId)) {
+    return before.some((row) => row.dateId === dateId) ? 'stays' : 'gone';
+  }
+  if (lesson.done) {
+    return 'done';
+  }
+  // Whoever waits comes first, and whoever lost the course no longer takes a place.
+  await settleDate(tx, wanted.date, lesson);
+  return takePlace(tx, choice, wanted.date);
+}
+
+/** Gives up what the learner was on, and passes the places on to those who wait. */
+async function leave(tx: Transaction, { before, held, lesson }: Omit<Choosing, 'choice'>) {
+  for (const { id, dateId } of before) {
+    await tx.delete(sessionSignUps).where(eq(sessionSignUps.id, id));
+    const date = held.find((one) => one.date.id === dateId && one.coming)?.date;
+    if (date) {
+      await settleDate(tx, date, lesson);
+    }
+  }
+}
+
 async function choose(
   tx: Transaction,
   choice: Choice,
-  found: Standing,
-): Promise<'gone' | 'full' | 'done' | undefined> {
-  const { attemptId, dateId } = choice;
-  const before = await openSignUps(tx, attemptId);
-  const wantedId = dateId?.toLowerCase();
-  const ids = [...before.map((row) => row.dateId), ...(wantedId ? [wantedId] : [])];
-  const held = ids.length > 0 ? await holdDates(tx, found.itemId, ids) : [];
-  const wanted = held.find(({ date }) => date.id === wantedId);
-  if (wantedId && !wanted?.coming) {
-    return 'gone';
-  }
-  if (wanted && (await isOn(tx, wanted.date.id, attemptId))) {
-    return before.some((row) => row.dateId === wantedId) ? undefined : 'gone';
-  }
-  if (wanted && found.done) {
-    return 'done';
-  }
-  const refused = wanted && (await settleAndTake(tx, choice, wanted.date, found));
-  if (refused) {
-    return refused;
-  }
-  for (const { id, dateId: left } of before) {
-    await tx.delete(sessionSignUps).where(eq(sessionSignUps.id, id));
-    const date = held.find((one) => one.date.id === left && one.coming)?.date;
-    if (date) {
-      await settleDate(tx, date, found);
-    }
-  }
-  return undefined;
-}
-
-async function settleAndTake(
-  tx: Transaction,
-  choice: Choice,
-  date: SessionDateRow,
   lesson: Standing,
-) {
-  // Whoever waits comes first, and whoever lost the course no longer takes a place.
-  await settleDate(tx, date, lesson);
-  return takePlace(tx, choice, date);
+): Promise<'gone' | 'full' | 'done' | undefined> {
+  const before = await openSignUps(tx, choice.attemptId);
+  const dateId = choice.dateId?.toLowerCase();
+  const ids = [...before.map((row) => row.dateId), ...(dateId ? [dateId] : [])];
+  const held = ids.length > 0 ? await holdDates(tx, lesson.itemId, ids) : [];
+  const choosing = { before, held, lesson };
+  const answer = dateId && (await enter(tx, { ...choosing, choice: { ...choice, dateId } }));
+  if (answer) {
+    return answer === 'stays' ? undefined : answer;
+  }
+  await leave(tx, choosing);
+  return undefined;
 }
 
 /**

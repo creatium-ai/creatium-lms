@@ -38,8 +38,9 @@ import { toDateValues, toSessionLesson, toSessionPerson } from './session-shapes
 // Whoever works on the course plans its dates. They and whoever sees how a person is doing read
 // who is on them and mark who was there, unless they only audit.
 const PLANS = 'courses.manage';
-const READS = anyOf(PLANS, overUnits('progress.read'));
-const MARKS = anyOf(PLANS, changesOverUnits('progress.read'));
+const FOLLOWS = 'progress.read';
+const READS = anyOf(PLANS, overUnits(FOLLOWS));
+const MARKS = anyOf(PLANS, changesOverUnits(FOLLOWS));
 const PATH = '/courses/:courseId/sessions';
 const DATE = '/courses/:courseId/session-dates/:dateId';
 
@@ -47,7 +48,7 @@ const DATE = '/courses/:courseId/session-dates/:dateId';
 function reachOf(principal: Principal, scopes: Scopes): UnitScope {
   return principal.permissions.includes(PLANS)
     ? wholeOrganisation(principal.organisationId)
-    : (scopes['progress.read'] ?? { organisationId: principal.organisationId, units: [] });
+    : (scopes[FOLLOWS] ?? { organisationId: principal.organisationId, units: [] });
 }
 
 const noSuchDate = () => new ApiError('not_found', 'There is no such date');

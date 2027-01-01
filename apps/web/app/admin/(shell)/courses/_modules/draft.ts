@@ -44,12 +44,7 @@ export function nextKey(draft: Draft): string {
   return `new-${Math.max(Date.now(), ...used.map((last) => last + 1))}`;
 }
 
-export const emptyModule = (key: string): DraftModule => ({
-  key,
-  id: null,
-  title: '',
-  items: [],
-});
+export const emptyModule = (key: string): DraftModule => ({ key, id: null, title: '', items: [] });
 
 /** What every new course starts with. */
 export const FIRST_DRAFT: Draft = [emptyModule('new-1')];
@@ -206,9 +201,13 @@ export function changedTo(
   };
 }
 
+type Whole = Extract<ShownContent, { kind: 'link' | 'page' | 'session' }>;
+const isSentWhole = (content: ShownContent): content is Whole =>
+  content.kind === 'link' || content.kind === 'page' || content.kind === 'session';
+
 /** What an item opens as it is sent. An upload changes by another one: only its page is sent. */
 function sentContent(content: ShownContent): ItemContentInput | undefined {
-  if (content.kind === 'link' || content.kind === 'page' || content.kind === 'session') {
+  if (isSentWhole(content)) {
     return content;
   }
   if (content.kind === 'file') {
