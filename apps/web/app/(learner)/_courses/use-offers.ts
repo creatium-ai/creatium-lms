@@ -1,5 +1,5 @@
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { MyCourse } from '../../_api/my-course';
 import { fetchOffers } from '../_client/offers';
 import type { CourseRow } from './course-row';
@@ -77,9 +77,50 @@ function send({ offers, items }: Enrolling, enroll: Enroll, id: string): Promise
   return (isLeaving ? enroll(id, true) : enroll(id)).catch(() => 'failed' as const);
 }
 
+const isJoin = (answer: EnrollAnswer) => answer === 'enrolled' || typeof answer === 'object';
+
+/** Back can restore the original list even after a different list has appeared. */
+function remember(
+  offers: OfferList,
+  current: OfferList | null,
+  id: string,
+  answer: EnrollAnswer,
+): State {
+  if (isWay(answer)) {
+    waysFrom.set(offers, { ...waysFrom.get(offers), [id]: answer });
+    return null;
+  }
+  if (isJoin(answer)) {
+    enrolledFrom.set(offers, { ...enrolledFrom.get(offers), [id]: answer });
+    if (current !== null && current !== offers) {
+      enrolledFrom.set(current, { ...enrolledFrom.get(current), [id]: answer });
+    }
+  }
+  return answer === 'refused' ? 'failed' : answer;
+}
+
+function useCurrentOffers(offers: OfferList) {
+  const current = useRef<OfferList | null>(offers);
+  useLayoutEffect(() => {
+    current.current = offers;
+    return () => {
+      current.current = null;
+    };
+  }, [offers]);
+  return current;
+}
+
+/** Whoever moved on keeps the focus where they went. */
+function canMoveFocus(button: HTMLElement, changed: boolean): boolean {
+  return (
+    !changed && (document.activeElement === button || document.activeElement === document.body)
+  );
+}
+
 /** Enrolls once for each course, however often the button is pressed. */
 function useEnroll(given: Enrolling) {
   const { offers, enroll } = given;
+  const current = useCurrentOffers(offers);
   const router = useRouter();
   const pending = useRef(new Set<string>());
   const [states, setStates] = useState<States>(() => enrolledFrom.get(offers) ?? {});
@@ -98,24 +139,19 @@ function useEnroll(given: Enrolling) {
     mark('waiting');
     const answer = await send(given, enroll, id);
     pending.current.delete(id);
-    // Whoever moved on keeps the focus where they went.
-    if ([button, document.body].includes(document.activeElement as HTMLElement)) {
+    const state = remember(offers, current.current, id, answer);
+    if (current.current === null) {
+      return;
+    }
+    const changed = current.current !== offers;
+    if (canMoveFocus(button, changed)) {
       setAnswered({ id: typeof answer === 'string' ? id : answer.key });
     }
-    if (answer === 'refused') {
-      // The page itself says what is wrong with the account.
-      mark('failed');
+    // A new list can have different choices. Keep confirmed joins and reread the rest.
+    const reread = changed && !isJoin(answer);
+    mark(reread ? null : state);
+    if (reread || answer === 'refused') {
       router.refresh();
-      return;
-    }
-    if (isWay(answer)) {
-      waysFrom.set(offers, { ...waysFrom.get(offers), [id]: answer });
-      mark(null);
-      return;
-    }
-    mark(answer);
-    if (answer === 'enrolled' || typeof answer === 'object') {
-      enrolledFrom.set(offers, { ...enrolledFrom.get(offers), [id]: answer });
     }
   };
   return { states, answered, join };

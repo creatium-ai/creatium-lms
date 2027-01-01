@@ -24,9 +24,7 @@ export const SESSION_VALUES = {
   completionRule: 'on_result',
 } as const;
 
-const WRITTEN = ['timeZone', 'place', 'link', 'places', 'leader'] as const;
-
-type Written = Pick<SessionDateInFile, (typeof WRITTEN)[number]>;
+type Written = Pick<SessionDateInFile, 'timeZone' | 'place' | 'link' | 'places' | 'leader'>;
 const written = ({ timeZone, place, link, places, leader }: Written): Written => ({
   timeZone,
   place,

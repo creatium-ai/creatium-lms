@@ -438,6 +438,11 @@ const requests: Record<string, With | With[]> = {
     () => FILE,
     'application/zip',
   ),
+  'POST /courses/import/moodle': at(
+    () => '/courses/import/moodle',
+    () => FILE,
+    'application/vnd.moodle.backup',
+  ),
   'GET /course-backups/settings': at(() => '/course-backups/settings'),
   'PUT /course-backups/settings': at(
     () => '/course-backups/settings',
