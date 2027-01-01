@@ -2,6 +2,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { nobodyIn } from '../audit-actor.js';
 import { recordAudit, type Transaction } from '../audit.js';
 import { stillOpen } from '../courses/access.js';
+import { isOpen } from '../courses/items/opening.js';
 import { isShown } from '../courses/items/shown.js';
 import { notDeletedIn } from '../courses/not-deleted.js';
 import { type LtiRoster } from '../schema/lti-tools.js';
@@ -44,35 +45,46 @@ export type RosterPage =
 const isAsked = (id: SQL, { resourceLinkId }: RosterAsk): SQL =>
   resourceLinkId === undefined ? sql`true` : sql`${id}::text = ${resourceLinkId}`;
 
-/** The course, only while it is published and a learner can open the tool in it. */
+/** Course `c` is the tool, or has a lesson that opens it and whose day has come for this enrolment. */
+const opensTool = ({ toolId }: ToolScope, ask: RosterAsk, enrolment: SQL): SQL =>
+  sql`((c.lti_tool_id = ${toolId} and ${isAsked(sql`c.id`, ask)}) or exists (
+    select 1 from course_items i where i.course_id = c.id and i.lti_tool_id = ${toolId}
+      and ${isShown()} and ${isOpen(sql`i`, enrolment)} and ${isAsked(sql`i.id`, ask)}))`;
+
+/**
+ * The course, only while it is published and a learner can open the tool in it. Days after joining
+ * have passed for `longest`, somebody who has always been there: who still waits is no person of it.
+ */
 async function courseFor(tx: Transaction, scope: ToolScope, ask: RosterAsk) {
   const [course] = await rowsIn<{ title: string }>(
     tx,
     sql`select c.title as "title" from courses c
         join lti_tools t on t.id = ${scope.toolId} and t.organisation_id = c.organisation_id
+        cross join (select '-infinity'::timestamptz as created_at) longest
         where c.id = ${ask.courseId} and c.organisation_id = ${scope.organisationId}
-          and c.published and ${notDeletedIn('c')}
-          and ((c.lti_tool_id = t.id and ${isAsked(sql`c.id`, ask)}) or exists (
-            select 1 from course_items i where i.course_id = c.id and i.lti_tool_id = t.id
-              and ${isShown()} and ${isAsked(sql`i.id`, ask)}))`,
+          and c.published and ${notDeletedIn('c')} and ${opensTool(scope, ask, sql`longest`)}`,
   );
   return course;
 }
 
-// The people who can open the course now: a launch asks the same of one of them.
-const peopleIn = (tx: Transaction, scope: ToolScope, { courseId, after, limit }: RosterAsk) =>
-  rowsIn<Person & { id: string; userId: string }>(
+// The people who can open the tool there now: a launch asks the same of one of them.
+const peopleIn = (tx: Transaction, scope: ToolScope, ask: RosterAsk) => {
+  const { courseId, after, limit } = ask;
+  return rowsIn<Person & { id: string; userId: string }>(
     tx,
     sql`select e.id::text as "id", u.id::text as "userId", u.display_name as "displayName",
           u.email as "email", u.scim_name->>'givenName' as "givenName",
           u.scim_name->>'familyName' as "familyName"
         from enrolments e
+        join courses c on c.id = e.course_id
         join users u on u.id = e.user_id and u.organisation_id = e.organisation_id
         where e.course_id = ${courseId} and e.organisation_id = ${scope.organisationId}
           and e.removed_at is null and ${stillOpen()} and u.status = 'active'
+          and ${opensTool(scope, ask, sql`e`)}
           and ${after === undefined ? sql`true` : sql`e.id > ${after}::uuid`}
         order by e.id limit ${limit + 1}`,
   );
+};
 
 /** The id this tool knows each person by. Someone who never opened it gets theirs here. */
 async function subjectsOf(tx: Transaction, { toolId, organisationId }: ToolScope, ids: string[]) {

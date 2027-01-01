@@ -293,8 +293,10 @@ A tool can read the people of a course it is used in, with Names and Role Provis
 - **Turning it off** works at once. The choice is read again for every page, so a token from
   before does not help. What the tool has read already stays with it.
 - **Which courses.** Only published ones where a learner can open this tool now: as a lesson that
-  is neither hidden nor taken out, or as the whole course. Any other is answered 404.
-- **Who.** The people who can open the course now: enrolled, access not ended, and active. All of
+  is not hidden, not taken out and not still waiting for its day, or as the whole course. Any other is
+  answered 404.
+- **Who.** The people who can open the tool there now: enrolled, access not ended, active, and the
+  day of the lesson has come for them. All of
   them are told of as learners: who teaches or manages is not said. `user_id` is the `sub` of their
   launches. Someone who never opened the tool gets that id here.
 - **Scope.** `contextmembership.readonly`, left out of a token when the tool may not have it. The
