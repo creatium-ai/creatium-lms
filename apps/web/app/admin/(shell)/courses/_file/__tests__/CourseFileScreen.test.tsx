@@ -73,6 +73,7 @@ describe('making a course from a file', () => {
     expect(document.activeElement).toBe(done);
     expect(screen.getByText('2 modules, 3 lessons')).toBeTruthy();
     expect(screen.getByText('Look it over, then publish it.')).toBeTruthy();
+    expect(screen.getByText(/only for some people are open to everyone/)).toBeTruthy();
     expect(screen.queryByText(/Nobody is enrolled/)).toBeNull();
     const link = screen.getByRole('link', { name: 'Go to the course' });
     expect(link.getAttribute('href')).toBe(`/admin/courses/${COURSE_ID}`);

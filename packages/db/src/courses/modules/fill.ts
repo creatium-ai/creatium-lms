@@ -1,4 +1,4 @@
-import { openingOf } from '../items/opening.js';
+import { type Opening, openingOf } from '../items/opening.js';
 import type { CopiedItem, CopiedModule } from './library.js';
 import type { ReadItem, ReadModule } from './read.js';
 import {
@@ -12,7 +12,7 @@ import {
 /** The items that are there, by id. */
 export type HeldItems = ReadonlyMap<string, ReadItem>;
 
-type Marked = Pick<CopiedItem, 'optional' | 'hidden' | 'opensAt' | 'opensAfterDays'>;
+type Marked = Pick<CopiedItem, 'optional' | 'hidden' | keyof Opening>;
 
 const marksOf = (sent: Marked, before: Marked = {}) => ({
   optional: sent.optional ?? before.optional ?? false,

@@ -357,3 +357,23 @@
     height: 36px;
   }
 }
+
+/* A closed lesson has no player that says what it is, so its title stands at the top of the panel. */
+.window:has([data-closed]) .title {
+  top: 0;
+  right: 56px;
+  left: 56px;
+  width: auto;
+  height: 48px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 48px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  clip-path: none;
+}
+
+.player:has([data-closed]) {
+  padding-top: 48px;
+}

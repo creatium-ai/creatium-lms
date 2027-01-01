@@ -39,6 +39,10 @@ export interface MockCourse {
   inOrder?: boolean;
   /** When a lesson opens. Left out: it always was open. */
   opensAt?: string;
+  /** The lesson to finish first. With `percent`, only a score opens it, and the mock gives none. */
+  waitsFor?: { id: string; percent?: number };
+  /** A lesson that is for other people. Like an optional one, it does not count. */
+  forOthers?: boolean;
   prerequisite?: boolean;
 }
 

@@ -49,6 +49,17 @@ export interface ReadModules {
   files: ItemFiles;
 }
 
+/** What an item can have that a course without modules mostly has not. */
+const ITS_OWN = {
+  pageId: courseItems.pageId,
+  fileId: courseItems.fileId,
+  videoId: courseItems.videoId,
+  questionSet: courseItems.questionSet,
+  collection: courseItems.collection,
+  groupMode: courseItems.groupMode,
+  groupSetId: courseItems.groupSetId,
+};
+
 /** The items of a course with the module each is in, without the removed ones. */
 const itemsOf = (tx: Transaction, courseId: string) =>
   tx
@@ -61,6 +72,8 @@ const itemsOf = (tx: Transaction, courseId: string) =>
         hidden: courseItems.hidden,
         opensAt: courseItems.opensAt,
         opensAfterDays: courseItems.opensAfterDays,
+        opensWhen: courseItems.opensWhen,
+        opensFor: courseItems.opensFor,
         skillIds: courseSkillIds,
         kind: courseItems.kind,
         title: courseItems.title,
@@ -75,13 +88,7 @@ const itemsOf = (tx: Transaction, courseId: string) =>
         activity: courseItems.activity,
         openIn: courseItems.openIn,
         mayRecord: courseItems.mayRecord,
-        pageId: courseItems.pageId,
-        fileId: courseItems.fileId,
-        videoId: courseItems.videoId,
-        questionSet: courseItems.questionSet,
-        collection: courseItems.collection,
-        groupMode: courseItems.groupMode,
-        groupSetId: courseItems.groupSetId,
+        ...ITS_OWN,
         started: exists(
           tx.select({ id: attempts.id }).from(attempts).where(isAt(courseItems.id)),
         ).mapWith(Boolean),
@@ -100,6 +107,8 @@ async function dividedInto(tx: Transaction, courseId: string): Promise<ReadModul
       hidden: courseModules.hidden,
       opensAt: courseModules.opensAt,
       opensAfterDays: courseModules.opensAfterDays,
+      opensWhen: courseModules.opensWhen,
+      opensFor: courseModules.opensFor,
     })
     .from(courseModules)
     .where(eq(courseModules.courseId, courseId))

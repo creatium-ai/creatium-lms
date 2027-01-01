@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCourse, seedEnrolment, stored, unnamed } from '../../../__tests__/course-seeds.js';
@@ -125,6 +126,51 @@ describe('parts of another course', () => {
         ['Inside', [null, null]],
       ]),
     );
+  });
+
+  it('wait for what was copied with them, and for nothing of the course they leave', async () => {
+    const left = await seedItem(t.db, from, 0, { title: 'Left' });
+    const whole = await seedModule(t.db, from, 1, 'Whole');
+    const first = await seedItem(t.db, whole, 0, { title: 'First' });
+    const alone = await seedItem(t.db, from, 1, { title: 'Alone' });
+    const after = (...lessons: string[]) => ({
+      opensWhen: { match: 'all' as const, conditions: lessons.map((lesson) => ({ lesson })) },
+    });
+    const { courseItems } = schema;
+    await t.db.update(courseItems).set(after(left, first)).where(eq(courseItems.id, alone));
+    await t.db.update(courseModules).set(after(left)).where(eq(courseModules.id, whole.id));
+    await add({ moduleIds: [whole.id], itemIds: [alone] });
+    expect((await modulesOf(into.courseId)).at(-1)).toMatchObject({ opensWhen: null });
+    const items = await storedModules.itemsOf(t.db, into.courseId);
+    const copyOf = (name: string) => items.find(({ title }) => title === name);
+    expect(copyOf('Alone')?.opensWhen).toEqual(after(copyOf('First')!.id).opensWhen);
+  });
+
+  it('stay for the same people, those of their module when they leave it', async () => {
+    const whole = await seedModule(t.db, from, 1, 'Whole');
+    const alone = await seedItem(t.db, whole, 0, { title: 'Alone' });
+    const opensFor = { match: 'all' as const, conditions: [{ group: randomUUID() }] };
+    await t.db.update(courseModules).set({ opensFor }).where(eq(courseModules.id, whole.id));
+    await add({ itemIds: [alone] });
+    const [copied] = await storedModules.itemsOf(t.db, into.courseId);
+    expect(copied).toMatchObject({ title: 'Alone', opensFor });
+  });
+
+  it('keep both rules, and do not leave a module whose rule does not fit with theirs', async () => {
+    const whole = await seedModule(t.db, from, 1, 'Whole');
+    const alone = await seedItem(t.db, whole, 0, { title: 'Alone' });
+    const [mine, ofModule, other] = [1, 2, 3].map(() => ({ group: randomUUID() }));
+    const all = (...conditions: object[]) => ({ opensFor: { match: 'all', conditions } as never });
+    const { courseItems } = schema;
+    await t.db.update(courseItems).set(all(mine)).where(eq(courseItems.id, alone));
+    await t.db.update(courseModules).set(all(ofModule)).where(eq(courseModules.id, whole.id));
+    expect(await add({ itemIds: [alone] })).toMatchObject({ status: 'added' });
+    const [copied] = await storedModules.itemsOf(t.db, into.courseId);
+    expect(copied).toMatchObject(all(mine, ofModule));
+    const any = { opensFor: { match: 'any' as const, conditions: [ofModule, other] } };
+    await t.db.update(courseModules).set(any).where(eq(courseModules.id, whole.id));
+    expect(await add({ itemIds: [alone], revision: 1 })).toEqual({ status: 'rules_apart' });
+    expect(await add({ moduleIds: [whole.id], revision: 1 })).toMatchObject({ status: 'added' });
   });
 
   it('go after what is there: modules as modules, lessons in the module named', async () => {

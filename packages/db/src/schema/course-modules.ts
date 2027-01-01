@@ -18,6 +18,7 @@ import { fitsQuestions, questionSetColumn } from './question-set.js';
 import { httpAddress } from './course-rules.js';
 import { COMPLETION_RULES, courses, videos } from './courses.js';
 import { libraryItems } from './library-items.js';
+import { openingChecks, openingColumns } from './opening-columns.js';
 import { organisations } from './organisations.js';
 
 /** What an item can be. With `lti` it opens an outside tool, which reports to that item alone. */
@@ -42,23 +43,6 @@ export const MAX_MODULE_ITEMS = 100;
 export const MAX_COURSE_ITEMS = 200;
 
 const lastPlace = (count: number) => sql.raw(String(count - 1));
-
-/** The longest a lesson can stay closed after someone starts the course. */
-export const MAX_OPENS_AFTER_DAYS = 730;
-
-/** When learners can open it: at one moment, so many days after they were enrolled, or always. */
-const openingColumns = () => ({
-  opensAt: timestamp('opens_at', { withTimezone: true }),
-  opensAfterDays: integer('opens_after_days'),
-});
-
-const openingChecks = (table: string, t: Record<'opensAt' | 'opensAfterDays', AnyPgColumn>) => [
-  check(
-    `${table}_opens_after_days_in_range`,
-    sql`${t.opensAfterDays} between 0 and ${sql.raw(String(MAX_OPENS_AFTER_DAYS))}`,
-  ),
-  check(`${table}_opens_one_way`, sql`${t.opensAt} is null or ${t.opensAfterDays} is null`),
-];
 
 const timestamps = {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -130,6 +114,14 @@ const playedFile = (t: Record<'videoId' | 'kind' | 'organisationId', AnyPgColumn
   check('course_items_video_fits_kind', sql`${t.videoId} is null or ${t.kind} = 'video'`),
 ];
 
+/** One that was taken out is in no module. */
+const takenOut = (t: Record<'removedAt' | 'moduleId', AnyPgColumn>) => [
+  index('course_items_removed')
+    .on(t.removedAt)
+    .where(sql`${t.removedAt} is not null`),
+  check('course_items_removed_leaves', sql`(${t.removedAt} is null) = (${t.moduleId} is not null)`),
+];
+
 /** Only a lesson of questions has those, and only a collection has a form, which is an object. */
 const askedOfLearners = (t: Record<'collection' | 'kind' | 'questionSet', AnyPgColumn>) => [
   fitsQuestions(t),
@@ -141,14 +133,6 @@ const askedOfLearners = (t: Record<'collection' | 'kind' | 'questionSet', AnyPgC
     'course_items_collection_is_a_form',
     sql`jsonb_typeof(${t.collection}::jsonb -> 'fields') = 'array'`,
   ),
-];
-
-/** A removed item is in no module, and is found to be cleared away later. */
-const removedOnes = (t: Record<'removedAt' | 'moduleId', AnyPgColumn>) => [
-  index('course_items_removed')
-    .on(t.removedAt)
-    .where(sql`${t.removedAt} is not null`),
-  check('course_items_removed_leaves', sql`(${t.removedAt} is null) = (${t.moduleId} is not null)`),
 ];
 
 /**
@@ -225,7 +209,7 @@ export const courseItems = pgTable(
       'course_items_kind_known',
       sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti', 'session', 'questions', 'collection')`,
     ),
-    ...removedOnes(t),
+    ...takenOut(t),
     check(
       'course_items_position_in_range',
       sql`${t.position} between 0 and ${lastPlace(MAX_MODULE_ITEMS)}`,

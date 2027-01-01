@@ -1,6 +1,6 @@
 {
-  "id": "696f85c1-eaca-4d01-b4e5-440f3a3a9625",
-  "prevId": "c99cbaec-b2aa-4206-b789-8c74e8cdad64",
+  "id": "f5561f06-3e1d-4846-bc02-83776a9ae8a1",
+  "prevId": "9ad7c875-4f65-4cdd-9dbc-36edd988ae64",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6279,6 +6279,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "opens_when": {
+          "name": "opens_when",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opens_for": {
+          "name": "opens_for",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "kind": {
           "name": "kind",
           "type": "text",
@@ -6782,6 +6794,14 @@
           "name": "course_items_opens_one_way",
           "value": "\"course_items\".\"opens_at\" is null or \"course_items\".\"opens_after_days\" is null"
         },
+        "course_items_opens_when_lists": {
+          "name": "course_items_opens_when_lists",
+          "value": "\"course_items\".\"opens_when\" is null or coalesce(jsonb_typeof(\"course_items\".\"opens_when\"->'conditions') = 'array', false)"
+        },
+        "course_items_opens_for_lists": {
+          "name": "course_items_opens_for_lists",
+          "value": "\"course_items\".\"opens_for\" is null or coalesce(jsonb_typeof(\"course_items\".\"opens_for\"->'conditions') = 'array', false)"
+        },
         "course_items_lti_tool_fits_kind": {
           "name": "course_items_lti_tool_fits_kind",
           "value": "(\"course_items\".\"lti_tool_id\" is not null) = (\"course_items\".\"kind\" = 'lti')"
@@ -6895,6 +6915,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "opens_when": {
+          "name": "opens_when",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opens_for": {
+          "name": "opens_for",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -6991,6 +7023,14 @@
         "course_modules_opens_one_way": {
           "name": "course_modules_opens_one_way",
           "value": "\"course_modules\".\"opens_at\" is null or \"course_modules\".\"opens_after_days\" is null"
+        },
+        "course_modules_opens_when_lists": {
+          "name": "course_modules_opens_when_lists",
+          "value": "\"course_modules\".\"opens_when\" is null or coalesce(jsonb_typeof(\"course_modules\".\"opens_when\"->'conditions') = 'array', false)"
+        },
+        "course_modules_opens_for_lists": {
+          "name": "course_modules_opens_for_lists",
+          "value": "\"course_modules\".\"opens_for\" is null or coalesce(jsonb_typeof(\"course_modules\".\"opens_for\"->'conditions') = 'array', false)"
         }
       },
       "isRLSEnabled": false

@@ -1,6 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCourse, unnamed } from '../../../__tests__/course-seeds.js';
+import { seedGroup, seedMember } from '../../../__tests__/groups.js';
 import {
   openTestDb,
   seedOrganisation,
@@ -13,6 +14,7 @@ import {
   addCourseGroups,
   addCourseGroupSet,
   changeCourseGroup,
+  deleteCourseGroup,
   deleteCourseGroupSet,
   groupSetChoices,
 } from '../../groups/index.js';
@@ -197,6 +199,34 @@ describe('what its author chose', () => {
       .where(eq(courseItems.id, itemId));
     // Nothing that was for one group is shown to everyone now.
     expect(await itemNow(all.courseId)).toMatchObject({ groupMode: 'apart', groupSetId: null });
+    expect(await seen()).toEqual({ ada: 'ada', bo: 'bo', cy: 'cy', dee: 'dee' });
+  });
+
+  it('goes its own way beside whom the lesson opens for', async () => {
+    await choose('apart');
+    const companyGroup = await seedGroup(t.db, org);
+    await seedMember(t.db, {
+      organisationId: org,
+      groupId: companyGroup,
+      userId: who.ada.mine.userId,
+    });
+    const isIt = eq(courseItems.id, all.items[0]);
+    const opensFor = { match: 'all' as const, conditions: [{ group: companyGroup }] };
+    await t.db.update(courseItems).set({ opensFor }).where(isIt);
+    const outsider = await person();
+    await expect(all.join(outsider)).rejects.toThrow('opens_after');
+    // Who began keeps the lesson, and still sees only the group of the course.
+    expect(await seen()).toMatchObject({ ada: 'ada bo', bo: 'ada bo', cy: 'cy' });
+    const place = { courseId: all.courseId, setId };
+    expect(await whyNot(deleteCourseGroupSet(t.db, actor(), place))).toBe('set_used');
+
+    await t.db.delete(schema.groups).where(eq(schema.groups.id, companyGroup));
+    const late = await all.join(await person());
+    expect(await late.words()).toEqual([]);
+    expect(await itemNow(all.courseId)).toMatchObject({ groupMode: 'apart', groupSetId: setId });
+
+    const north = { courseId: all.courseId, groupId: groups.north };
+    await deleteCourseGroup(t.db, actor(), north);
     expect(await seen()).toEqual({ ada: 'ada', bo: 'bo', cy: 'cy', dee: 'dee' });
   });
 

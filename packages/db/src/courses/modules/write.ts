@@ -5,6 +5,7 @@ import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type CourseRow } from '../authoring.js';
 import { NO_CONTENT } from '../content-values.js';
+import { keepRules, rulesToKeep } from '../people-rules/taken-out.js';
 import { type ModulePlan } from './plan.js';
 import { type ReadItem } from './read.js';
 
@@ -94,6 +95,8 @@ async function writeModules(tx: Transaction, course: Owner, plan: ModulePlan): P
         hidden: sent(courseModules.hidden),
         opensAt: sent(courseModules.opensAt),
         opensAfterDays: sent(courseModules.opensAfterDays),
+        opensWhen: sent(courseModules.opensWhen),
+        opensFor: sent(courseModules.opensFor),
         position: sent(courseModules.position),
         updatedAt: sql`now()`,
       },
@@ -110,6 +113,8 @@ const PLACED = {
   opensAfterDays: sent(courseItems.opensAfterDays),
   groupMode: sent(courseItems.groupMode),
   groupSetId: sent(courseItems.groupSetId),
+  opensWhen: sent(courseItems.opensWhen),
+  opensFor: sent(courseItems.opensFor),
 };
 
 async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Promise<void> {
@@ -170,6 +175,7 @@ async function removeItems(
 
 /** Writes a plan. Modules are deleted last: one takes along the items that are still in it. */
 export async function writePlan(tx: Transaction, course: Owner, plan: ModulePlan): Promise<void> {
+  const rules = await rulesToKeep(tx, course.id, plan.items.removed);
   await writeModules(tx, course, plan);
   await writeItems(tx, course, plan);
   const { added } = plan.items;
@@ -181,6 +187,7 @@ export async function writePlan(tx: Transaction, course: Owner, plan: ModulePlan
   }
   await addCourseSkills(tx, course.organisationId, [...changed, ...added]);
   await removeItems(tx, course, plan.items.removed);
+  await keepRules(tx, rules);
   const { removed } = plan.modules;
   if (removed.length > 0) {
     const ofCourse = eq(courseModules.courseId, course.id);

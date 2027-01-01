@@ -65,6 +65,8 @@ describe('a course from before modules', () => {
               hidden: false,
               opensAt: null,
               opensAfterDays: null,
+              opensWhen: null,
+              opensFor: null,
               launchTargetId: null,
               ltiToolId: null,
               activity: null,

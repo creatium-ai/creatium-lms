@@ -16,6 +16,7 @@ import {
   type Database,
   type NewUpload,
   type PackageTarget,
+  type SeesPeople,
   type StartRefusal,
   type UploadLimits,
   type UploadPlaceRefusal,
@@ -34,6 +35,8 @@ export interface UploadContext {
   db: Database;
   store: MediaStore;
   actor: AuditActor;
+  /** What they may see of the people of the company. Left out: nothing. */
+  sees?: SeesPeople;
   log: Log;
 }
 

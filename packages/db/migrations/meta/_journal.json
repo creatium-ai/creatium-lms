@@ -1004,6 +1004,20 @@
       "breakpoints": true
     },
     {
+      "idx": 145,
+      "version": "7",
+      "when": 1798798819579,
+      "tag": "0145_opening_conditions",
+      "breakpoints": true
+    },
+    {
+      "idx": 146,
+      "version": "7",
+      "when": 1798798879579,
+      "tag": "0146_opening_people",
+      "breakpoints": true
+    },
+    {
       "idx": 147,
       "version": "7",
       "when": 1798798939579,

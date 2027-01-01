@@ -64,6 +64,8 @@ export interface NewCourseItem extends Partial<Opening> {
 type OwnContent = CourseContentValues & { videoId?: string | null };
 
 interface NewCourseModule extends Partial<Opening> {
+  /** Left out, it gets one. Its lessons can name it in what they wait for. */
+  id?: string;
   title: string;
   hidden?: boolean;
   items: NewCourseItem[];

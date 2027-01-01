@@ -17,6 +17,7 @@ const copyOf = (item: CourseItem, module: Partial<CourseModule> = {}): CourseIte
   started: false,
   ...(module.hidden ? { hidden: true } : {}),
   ...(!item.opens && module.opens ? { opens: module.opens } : {}),
+  ...(!item.opensFor && module.opensFor ? { opensFor: module.opensFor } : {}),
 });
 
 const inTheWay = (code: 'not_found' | 'conflict', path: string): Answer =>

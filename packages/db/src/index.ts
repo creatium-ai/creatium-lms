@@ -3,6 +3,7 @@ import { entityKind, sql } from 'drizzle-orm';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { onConnect } from './fast-start.js';
 import { outliveLostConnections, type OnLost } from './lost-connections.js';
 import { migrateOnlineIndex } from './online-index.js';
 import * as schema from './schema.js';
@@ -101,7 +102,7 @@ export function createDb(url = process.env.DATABASE_URL, onLost?: OnLost) {
     throw new Error('DATABASE_URL is not set');
   }
   // A connection that nobody uses does not keep a process from ending.
-  const connection = { connectionString: url, allowExitOnIdle: true };
+  const connection = { connectionString: url, allowExitOnIdle: true, onConnect };
   const db = drizzle({ connection, schema });
   outliveLostConnections(db.$client, onLost);
   return db;

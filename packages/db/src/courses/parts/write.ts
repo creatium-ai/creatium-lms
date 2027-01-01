@@ -1,8 +1,14 @@
-import { randomUUID } from 'node:crypto';
 import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
 import { countsToRecord } from '../../audit-courses.js';
 import { courseModules } from '../../schema.js';
-import { copyItems, type CopiedItems, type ItemToCopy } from '../copy/modules.js';
+import {
+  copyItems,
+  type CopiedItems,
+  type CopyIds,
+  type ItemToCopy,
+  newIds,
+  renamed,
+} from '../copy/modules.js';
 import { copyPackagesAt } from '../copy/packages.js';
 import { openingOf } from '../items/opening.js';
 import { settleCourse } from '../items/total.js';
@@ -36,9 +42,13 @@ async function placed(
   tx: Transaction,
   { course, modules, moduleId }: Into,
   chosen: Chosen,
+  ids: CopyIds,
 ): Promise<ItemToCopy[]> {
   const { id: courseId, organisationId } = course;
-  const added = chosen.modules.map((module, at) => ({ module, at, id: randomUUID() }));
+  const added = chosen.modules.map((module, at) => ({
+    ...{ module, at },
+    id: ids.modules.get(module.id) ?? '',
+  }));
   if (added.length > 0) {
     await tx.insert(courseModules).values(
       added.map(({ module: { title, hidden, ...module }, at, id }) => ({
@@ -48,6 +58,7 @@ async function placed(
         title,
         hidden,
         ...openingOf(module),
+        opensWhen: renamed(module.opensWhen, ids),
         position: modules.length + at,
       })),
     );
@@ -89,7 +100,9 @@ export async function addParts(
   chosen: Chosen,
 ): Promise<ReadModules> {
   const { course } = into;
-  const copies = await copyItems(tx, course, await placed(tx, into, chosen));
+  const lessons = [...chosen.modules.flatMap(({ items }) => items), ...chosen.lessons];
+  const ids = { modules: newIds(chosen.modules), items: newIds(lessons) };
+  const copies = await copyItems(tx, course, await placed(tx, into, chosen, ids), ids);
   await packagesFor(tx, actor, { courseId: course.id, from: chosen.from }, copies);
   if (course.published) {
     await settleCourse(tx, course.id);

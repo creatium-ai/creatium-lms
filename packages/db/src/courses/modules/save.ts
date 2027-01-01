@@ -15,6 +15,7 @@ import { withOwnPages } from './own-pages.js';
 import {
   refusalOfGroups,
   refusalOfItems,
+  refusalOfOpening,
   refusalOfPackages,
   refusalOfParts,
   refusalOfSkills,
@@ -150,7 +151,9 @@ async function saveInto(
   if (typeof ready === 'string') {
     return { status: ready };
   }
-  const plan = await playable(tx, course, ready, held);
+  const plan =
+    (await refusalOfOpening(tx, course, ready, { before: modules, sees: saved.sees })) ??
+    (await playable(tx, course, ready, held));
   if ('status' in plan) {
     return plan;
   }

@@ -8,6 +8,7 @@ import type {
   BackgroundJob,
   CourseEmailsBody,
   MailSettings,
+  OwnField,
   Permission,
   Person,
   PersonRole,
@@ -596,6 +597,7 @@ export function meNow(token: string, persona: MockPerson): MockPerson {
 /** The people of one token's organisation, for the other routes that name people. */
 export const peopleNow = (token: string): Person[] => stateFor(token).people;
 export const groupsNow = (token: string): MockGroup[] => stateFor(token).groups;
+export const ownFieldsNow = (token: string): OwnField[] => stateFor(token).ownFields?.fields ?? [];
 
 /** What the signed-in person may do, as `/me` says it for this token. */
 export function permissionsNow(token: string): string[] {

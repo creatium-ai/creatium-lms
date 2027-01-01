@@ -16,15 +16,10 @@ import {
   type MyCourseResult,
 } from '../my-course.js';
 import { videoBeforeOf, type VideoBefore } from '../video-before.js';
-import {
-  applyOrders,
-  currentPackage,
-  ownRun,
-  orderColumns,
-  type OrderedLesson,
-} from '../scorm/order.js';
-import { type LearnerState, type LessonBefore, waitingIn, stateOf } from './in-order.js';
+import { currentPackage, ownRun, orderColumns, type OrderedLesson } from '../scorm/order.js';
+import { type LearnerState, type LessonBefore, rulesOf, waitingIn, stateOf } from './in-order.js';
 import { closedUntil } from './opening.js';
+import { rulesIn } from './rules-in.js';
 import { isShown, THE_ITEM } from './shown.js';
 
 const { attempts, courseItems, courseModules, courses, enrolments } = schema;
@@ -99,7 +94,7 @@ function inOrder(modules: readonly MyModule[], waiting: Map<string, LessonBefore
 }
 
 /** Each lesson of a course that learners see, with how far an enrolment is in it. Without one nothing is started. */
-function rowsOf(
+async function rowsOf(
   db: Database,
   { courseId, enrolmentId }: { courseId: string; enrolmentId: string | null },
 ) {
@@ -107,7 +102,7 @@ function rowsOf(
   const isTheirEnrolment = enrolmentId === null ? sql`false` : eq(enrolments.id, enrolmentId);
   return db
     .select({
-      ...orderColumns,
+      ...orderColumns(await rulesIn(db, courseId)),
       moduleId: courseModules.id,
       moduleTitle: courseModules.title,
       isInOrder: courses.inOrder,
@@ -133,6 +128,10 @@ function rowsOf(
     .orderBy(asc(courseModules.position), asc(courseItems.position));
 }
 
+/** Its package gives it an order, or it waits for something its author asked for. */
+const hasRule = ({ order, waits }: Pick<OrderedLesson, 'order' | 'waits'>) =>
+  (order?.rule ?? waits) ? { hasPrerequisites: true } : {};
+
 /**
  * A course's modules, with how far an enrolment is in each item. Without one nothing is started.
  * `rulesOnly` leaves out the order of the course: a lesson then waits for its package's rule alone.
@@ -151,15 +150,14 @@ export async function modulesOf(
       const lesson = toMyItem(item, attempt);
       module.items.push({
         ...lesson,
-        ...(rule.order?.rule && { hasPrerequisites: true }),
+        ...(rule.others && { optional: true }),
+        ...hasRule(rule),
         ...(of.enrolmentId === null && opensAt && { opensAt }),
       });
       lessons.push({ ...lesson, ...rule, optional: item.optional, opensAt });
     }
   }
-  const waiting = of.rulesOnly
-    ? applyOrders(lessons, new Map(), true)
-    : waitingIn(lessons, !!rows[0]?.isInOrder);
+  const waiting = of.rulesOnly ? rulesOf(lessons, true) : waitingIn(lessons, !!rows[0]?.isInOrder);
   return inOrder([...modules.values()], waiting);
 }
 

@@ -1,6 +1,5 @@
 import { type CaptionLanguage, type CoverPhoto } from '@open-lms/contracts';
 import { type CourseContents, type Opening, type PlayedPackage } from '@open-lms/db';
-import { shownOpening } from '../routes/lesson-opening.js';
 import { toDateInFile } from '../routes/session-shapes.js';
 import { addressed, formOf, type InFile, type Row, sealedChoice } from './describe-row.js';
 import { type ContentInFile, type CourseFile, type ItemContentInFile } from './format.js';
@@ -13,6 +12,7 @@ import {
   namedVideos,
   pagesOf,
 } from './names.js';
+import { type Numbered, openingToFile } from './opening.js';
 import { describeQuestions, type QuestionsById } from './questions.js';
 import { type Identifiers } from './which-lesson.js';
 
@@ -131,11 +131,14 @@ interface FoundOut {
 
 type Marked = { title: string; optional?: boolean; hidden?: boolean };
 
-const marked = ({ title, optional, hidden, ...opening }: Marked & Partial<Opening>) => ({
+const marked = (
+  { title, optional, hidden, ...opening }: Marked & Partial<Opening>,
+  numbered: Numbered,
+) => ({
   title,
   ...(optional && { optional }),
   ...(hidden && { hidden }),
-  ...shownOpening(opening),
+  ...openingToFile(opening, numbered),
 });
 
 function namesOf(
@@ -163,16 +166,19 @@ export function describe(
   const { course, modules, items } = contents;
   const { title, description, objectives, category, inOrder } = course;
   const names = namesOf(contents, { toolKey, identifiers });
+  const inModule = (moduleId: string) => items.filter((item) => item.moduleId === moduleId);
+  const numbered = {
+    lessons: modules.flatMap(({ id }) => inModule(id).map((item) => item.id)),
+    modules: modules.map(({ id }) => id),
+  };
   const lessonsIn = (moduleId: string) =>
-    items
-      .filter((item) => item.moduleId === moduleId)
-      .map((item) => ({
-        ...marked(item),
-        description: item.description,
-        content: required(contentOf(item, item.id, names), item.id) as ItemContentInFile,
-      }));
+    inModule(moduleId).map((item) => ({
+      ...marked(item, numbered),
+      description: item.description,
+      content: required(contentOf(item, item.id, names), item.id) as ItemContentInFile,
+    }));
   const inModules = course.hasModules
-    ? modules.map((module) => ({ ...marked(module), lessons: lessonsIn(module.id) }))
+    ? modules.map((module) => ({ ...marked(module, numbered), lessons: lessonsIn(module.id) }))
     : null;
   const content = course.hasModules
     ? null

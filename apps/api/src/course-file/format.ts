@@ -9,7 +9,6 @@ import {
   CreateVideoUploadBody,
   Description,
   ItemDescription,
-  LessonOpening,
   LibraryContentInput,
   MAX_CAPTION_LANGUAGES,
   MAX_COURSE_ITEMS,
@@ -22,6 +21,7 @@ import {
 } from '@open-lms/contracts';
 import { z } from 'zod';
 import { MAX_COURSE_JSON } from './limits.js';
+import { canOpen, OpeningInFile } from './opening.js';
 import { QuestionsInFile } from './questions.js';
 import { FORMAT, NEWEST_VERSION } from './version.js';
 
@@ -137,7 +137,7 @@ export const isTool = (content: ContentInFile | ItemContentInFile): content is T
 const Lesson = z.strictObject({
   optional: z.boolean().optional(),
   hidden: z.boolean().optional(),
-  opens: LessonOpening.optional(),
+  opens: OpeningInFile.optional(),
   title: NewTitle,
   description: ItemDescription,
   content: ItemContent,
@@ -145,7 +145,7 @@ const Lesson = z.strictObject({
 const Module = z.strictObject({
   title: NewTitle,
   hidden: z.boolean().optional(),
-  opens: LessonOpening.optional(),
+  opens: OpeningInFile.optional(),
   lessons: z.array(Lesson).max(MAX_MODULE_ITEMS),
 });
 const Modules = z
@@ -154,7 +154,8 @@ const Modules = z
   .refine(
     (all) => all.reduce((sum, { lessons }) => sum + lessons.length, 0) <= MAX_COURSE_ITEMS,
     `A course holds at most ${MAX_COURSE_ITEMS} lessons`,
-  );
+  )
+  .refine(canOpen, 'A lesson or a module waits for itself, or for one that is not there');
 
 /** At most one picture: a photo that comes with the LMS, an address, or a file. */
 const Cover = z.union([

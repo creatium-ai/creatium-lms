@@ -65,6 +65,8 @@ describe('making a course from Moodle', () => {
     const link = screen.getByRole('link', { name: 'Go to the course' });
     expect(link.getAttribute('href')).toBe(`/admin/courses/${COURSE_ID}`);
     expect(screen.queryByText(/not in the course/)).toBeNull();
+    // Moodle says nothing of groups, as a course file of ours does.
+    expect(screen.queryByText(/open to everyone/)).toBeNull();
   });
 
   it('names what was left out, by why, and how many more there are', async () => {

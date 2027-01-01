@@ -1,3 +1,5 @@
+import { type SeesPeople } from '../people-rules/names.js';
+import { type PeopleRefusal } from '../people-rules/refusal.js';
 import { type ItemAt, type SentModule } from './library.js';
 import { type ModuleCounts } from './plan.js';
 import { type ReadModules } from './read.js';
@@ -13,6 +15,8 @@ export interface SavedModules {
   wasPublished?: boolean;
   /** The addresses this install opens a tool at. Left out: only https. */
   mayOpenAt?: MayOpenAt;
+  /** What the author may read about people. Left out: nothing. */
+  sees?: SeesPeople;
 }
 
 /**
@@ -23,6 +27,7 @@ export interface SavedModules {
  * is not the company's. `no_such_question`: a chosen question is not in the company's bank, or a
  * category has none to ask. `shown_lesson`: it is published, and learners would see none of its lessons.
  * `no_such_group_set`: a chosen set of groups is not one of this course.
+ * `waits_in_circle`: a lesson or a module would only open after itself.
  * `no_package`: an item was sent as a package and none was uploaded to it.
  */
 export type SaveRefusal =
@@ -36,12 +41,14 @@ export type SaveRefusal =
   | 'not_launchable'
   | 'required_lesson'
   | 'shown_lesson'
+  | 'waits_in_circle'
   | 'no_such_skill'
   | 'no_such_page'
   | 'no_such_question'
   | 'no_such_group_set'
   | 'ordered_package_already_in_course'
-  | 'no_package';
+  | 'no_package'
+  | PeopleRefusal;
 
 /**
  * `counts` is null when the list was the same as before, so nothing was written. `finished` is how

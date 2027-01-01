@@ -1,11 +1,12 @@
 import { type AuditActor, type Transaction } from '../../audit.js';
 import { type Database } from '../../sign-in.js';
 import { type CourseRow } from '../content-values.js';
-import { type Opening, openingOf } from '../items/opening.js';
+import { type Opening } from '../items/opening.js';
 import { overHttps, type MayOpenAt } from '../modules/tools.js';
 import { holdForItems } from '../modules/publish.js';
 import { readModules, type ReadModules } from '../modules/read.js';
 import { type NamedItem } from '../modules/values.js';
+import { bothRules } from '../people-rules/both.js';
 import { refusalOfParts } from './refusals.js';
 import { holdSource, partsOf, type SourceModule } from './source.js';
 import { addParts, OrderedPackageError } from './write.js';
@@ -31,7 +32,8 @@ export interface CourseParts {
 /**
  * `modules_changed` and `source_changed`: someone saved one of the two courses after it was read.
  * `source_not_found`: the company has no such course to take from, or has deleted it. `no_place`:
- * the module is not in the course.
+ * the module is not in the course. `rules_apart`: a lesson and its module are for some people each, by
+ * rules that do not fit in one, so the lesson cannot leave its module.
  */
 export type PartsRefusal =
   | 'not_found'
@@ -40,6 +42,7 @@ export type PartsRefusal =
   | 'no_place'
   | 'source_not_found'
   | 'source_changed'
+  | 'rules_apart'
   | 'modules_full'
   | 'module_full'
   | 'course_full'
@@ -68,41 +71,51 @@ const isLater = (one: Opening, other: Opening): boolean =>
     one.opensAfterDays > other.opensAfterDays);
 
 /**
- * A lesson taken without its module opens as it did: on the later of the two days. A day and a
- * number of days cannot be compared, and then its own counts.
+ * A lesson taken without its module opens as it did: on the later of the two days, after what it
+ * waits for or else its module, and for who meets the rules of both. A day and a number of days cannot be
+ * compared, and then its own counts.
  */
 const openingIn = (module: Opening, item: Opening): Opening => {
   const hasOwn = item.opensAt !== null || item.opensAfterDays !== null;
-  return openingOf(hasOwn && !isLater(module, item) ? item : module);
+  const { opensAt, opensAfterDays } = hasOwn && !isLater(module, item) ? item : module;
+  const opensWhen = item.opensWhen ?? module.opensWhen;
+  return {
+    opensAt,
+    opensAfterDays,
+    opensWhen,
+    opensFor: bothRules(item.opensFor, module.opensFor) ?? null,
+  };
 };
 
-/** Undefined when something chosen is not in the course. */
+/** `source_changed`: something chosen is not in the course. */
 function chosenOf(
   from: CourseRow,
   modules: readonly SourceModule[],
   { moduleIds, itemIds }: Pick<CourseParts, 'moduleIds' | 'itemIds'>,
-): Chosen | undefined {
+): Chosen | 'source_changed' | 'rules_apart' {
   const wanted = new Set([...moduleIds, ...itemIds]);
   const known = new Set(modules.flatMap(({ id, items }) => [id, ...items.map((item) => item.id)]));
   if (wanted.size === 0 || [...wanted].some((id) => !known.has(id))) {
-    return undefined;
+    return 'source_changed';
   }
   const whole = new Set(moduleIds);
   const single = new Set(itemIds);
+  const alone = modules
+    .filter(({ id }) => !whole.has(id))
+    .flatMap((module) =>
+      module.items.filter(({ id }) => single.has(id)).map((item) => ({ module, item })),
+    );
+  if (alone.some(({ module, item }) => bothRules(item.opensFor, module.opensFor) === undefined)) {
+    return 'rules_apart';
+  }
   return {
     from,
     modules: modules.filter(({ id }) => whole.has(id)),
-    lessons: modules
-      .filter(({ id }) => !whole.has(id))
-      .flatMap((module) =>
-        module.items
-          .filter(({ id }) => single.has(id))
-          .map((item) => ({
-            ...item,
-            hidden: item.hidden || module.hidden,
-            ...openingIn(module, item),
-          })),
-      ),
+    lessons: alone.map(({ module, item }) => ({
+      ...item,
+      hidden: item.hidden || module.hidden,
+      ...openingIn(module, item),
+    })),
   };
 }
 
@@ -117,7 +130,7 @@ async function chosenFrom(
   tx: Transaction,
   { organisationId }: AuditActor,
   asked: CourseParts,
-): Promise<Chosen | 'source_not_found' | 'source_changed'> {
+): Promise<Chosen | PartsRefusal> {
   const isItself = asked.fromCourseId === asked.courseId;
   const source = isItself ? undefined : await holdSource(tx, organisationId, asked.fromCourseId);
   if (!source) {
@@ -126,7 +139,7 @@ async function chosenFrom(
   if (source.modulesRevision !== asked.fromRevision) {
     return 'source_changed';
   }
-  return chosenOf(source, await partsOf(tx, source), asked) ?? 'source_changed';
+  return chosenOf(source, await partsOf(tx, source), asked);
 }
 
 // `holdForItems` takes the lock of the company before any course. So two authors who copy in opposite

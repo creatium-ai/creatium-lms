@@ -51,6 +51,7 @@ export * from './my-questions.js';
 export * from './my-summary.js';
 export * from './page.js';
 export * from './paging.js';
+export * from './opens-for.js';
 export * from './parts.js';
 export * from './question-set.js';
 export * from './removed-items.js';

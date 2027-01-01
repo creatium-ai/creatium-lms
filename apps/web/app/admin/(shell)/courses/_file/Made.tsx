@@ -80,9 +80,10 @@ export function MadeCourse({ course, children }: MadeCourseProps): JSX.Element {
   );
 }
 
-/** What a course file became. */
+/** What a course file became. Only such a file can have lessons that were for some people. */
 export const Made = ({ course, toolsLeftOut, roomsLeftOut }: ImportedCourse): JSX.Element => (
   <MadeCourse course={course}>
+    <U.Soft>{C.forEveryone}</U.Soft>
     <ToolsLeftOut toolsLeftOut={toolsLeftOut} />
     <RoomsLeftOut roomsLeftOut={roomsLeftOut} />
   </MadeCourse>

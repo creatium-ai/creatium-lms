@@ -21,6 +21,7 @@ import { toCourseModules } from './course-modules.js';
 import { notOpenable, toolRemoved } from './course-shapes.js';
 import { REFUSALS } from './module-refusals.js';
 import { refusedPlace } from './package-place.js';
+import { seesPeople } from './people-rules.js';
 
 const CONFLICT = 'conflict';
 const PLACES = ['no_place', 'module_full', 'course_full'] as const;
@@ -46,6 +47,11 @@ const OWN: Record<Exclude<PartsRefusal, PlaceStatus>, () => ApiError> = {
     CONFLICT,
     'body.fromRevision',
     'The course to copy from has changed since, so nothing was added',
+  ),
+  rules_apart: refusal(
+    CONFLICT,
+    'opensFor',
+    'A lesson and its module open for some people each, by rules that do not fit in one. Copy the whole module',
   ),
   modules_full: refusal(
     CONFLICT,
@@ -105,7 +111,7 @@ export function registerCourseParts(api: Api, db: () => Database, lti: () => Lti
       const { revision } = course;
       const counts = { modules: body.moduleIds.length, items: body.itemIds.length };
       log({ level: 'info', msg: 'course parts copied', courseId, revision, ...counts });
-      return toCourseModules(db(), principal.organisationId, course);
+      return toCourseModules(db(), principal.organisationId, course, seesPeople(principal));
     },
   });
 }

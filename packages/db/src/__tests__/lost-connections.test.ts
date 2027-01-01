@@ -71,6 +71,14 @@ describe('the pool', () => {
     },
   );
 
+  it('tells a new connection first that nothing is compiled, and outlives its loss then', async () => {
+    postgres.cutAt('set jit = off');
+    expect(await ping(db)).toBe(false);
+    postgres.cutAt(null);
+    await expectAnswer();
+    expect(db.$client.totalCount).toBe(1);
+  });
+
   it('gets them back when all of them break at once, also with others waiting', async () => {
     postgres.cutAt('begin');
     const all = await Promise.allSettled(Array.from({ length: TIMES * 3 }, work));

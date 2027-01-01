@@ -51,7 +51,13 @@ export type Control =
   | { action: 'set-course-titles'; title: string }
   | { action: 'set-end'; courseId: string; endsAt: string | null }
   | { action: 'opens-at'; courseId: string; itemId: string; opensAt: string }
-  | { action: 'remove-item' | 'optional-item'; courseId: string; itemId: string };
+  | {
+      action: 'waits-for';
+      courseId: string;
+      itemId: string;
+      waitsFor: { id: string; percent?: number };
+    }
+  | { action: 'remove-item' | 'optional-item' | 'for-others'; courseId: string; itemId: string };
 
 /** Makes something change behind the learner's back: what a test needs to go wrong. */
 export async function change(

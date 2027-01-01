@@ -13,8 +13,10 @@ const SESSION_VERSION = 10;
 const MEETING_ROOM_VERSION = 11;
 const QUESTIONS_VERSION = 12;
 const COLLECTION_VERSION = 13;
+/** What a lesson or a module waits for, besides a day. */
+const CONDITIONS_VERSION = 14;
 /** The newest that is read here. */
-export const NEWEST_VERSION = COLLECTION_VERSION;
+export const NEWEST_VERSION = CONDITIONS_VERSION;
 
 /** What a course says that every LMS with course files can read. */
 export const HEADER = { format: FORMAT, version: 1 } as const;
@@ -52,8 +54,9 @@ type Marks = Partial<Pick<LessonInFile, 'optional' | 'hidden' | 'opens'>>;
 
 /** The first version that knows what the author set on these lessons and modules. */
 function markedVersion(all: readonly Marks[]): number {
-  if (all.some(({ opens }) => opens)) {
-    return OPENING_VERSION;
+  const openings = all.flatMap(({ opens }) => opens ?? []);
+  if (openings.length > 0) {
+    return openings.some(({ when }) => when) ? CONDITIONS_VERSION : OPENING_VERSION;
   }
   if (all.some(({ hidden }) => hidden)) {
     return HIDDEN_VERSION;

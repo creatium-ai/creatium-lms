@@ -20,6 +20,10 @@ export type Failure =
   | { kind: 'required_lesson' }
   /** The course is published, or would be, and all its lessons are hidden. */
   | { kind: 'nothing_shown' }
+  /** Lessons or modules would wait for each other, so nobody could open them. */
+  | { kind: 'waits_in_circle' }
+  /** A group or field it would open for is gone, or not for this author to see. */
+  | { kind: 'people_gone' }
   /** The library no longer offers something the author added. Null: which one is not known. */
   | { kind: 'not_in_library'; title: string | null }
   /** An uploaded file is no longer kept. Null: which lesson it is of is not known. */
@@ -51,6 +55,8 @@ type OfOneScreen =
   | 'no_such_group_set'
   | 'required_lesson'
   | 'nothing_shown'
+  | 'waits_in_circle'
+  | 'people_gone'
   | 'not_in_library'
   | 'file_gone'
   | 'page_changed'

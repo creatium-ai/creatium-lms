@@ -57,13 +57,23 @@ interface Sent<Row> {
 
 type NewId = () => string;
 
-const MODULE_FIELDS = ['title', 'hidden', 'opensAt', 'opensAfterDays', 'position'] as const;
+const MODULE_FIELDS = [
+  'title',
+  'hidden',
+  'opensAt',
+  'opensAfterDays',
+  'opensWhen',
+  'opensFor',
+  'position',
+] as const;
 const ITEM_FIELDS = [
   'moduleId',
   'optional',
   'hidden',
   'opensAt',
   'opensAfterDays',
+  'opensWhen',
+  'opensFor',
   'position',
   'kind',
   'title',
