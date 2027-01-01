@@ -52,10 +52,15 @@ test('an author gives a lesson and a module the day they open', async ({ page, s
     await expect(modules.courses.main.getByRole('link', { name: 'Edit content' })).toBeVisible();
     await page.goto(`/courses/${ID}/preview`);
     const basics = learner.button(new RegExp(DIVIDED.basics));
-    if ((await basics.count()) > 0 && (await basics.getAttribute('aria-expanded')) === 'false') {
-      await basics.click();
-    }
-    await expect(learner.main.getByText('Opens Jan 5, 2095').first()).toBeVisible();
+    await basics.waitFor();
+    // It starts closed, and a press before the page is ready does nothing.
+    await expect(async () => {
+      if ((await basics.getAttribute('aria-expanded')) === 'false') {
+        await basics.click();
+      }
+      const day = learner.main.getByText('Opens Jan 5, 2095').filter({ visible: true });
+      await expect(day.first()).toBeVisible({ timeout: 1_000 });
+    }).toPass();
     await expect(
       learner.main.getByRole('link', { name: new RegExp(DIVIDED.tour) }).first(),
     ).toBeVisible();
