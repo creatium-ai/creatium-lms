@@ -29,7 +29,8 @@ test('a report is saved, opened again, taken as a file and deleted', async ({ pa
     await page.goto(PLACE);
     await page.getByRole('link', { name: NAME }).click();
     await expect(page.getByRole('heading', { level: 1, name: NAME })).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'Fire safety' })).toBeVisible();
+    // A table, or a list on a phone.
+    await expect(page.getByText('Fire safety').filter({ visible: true })).toBeVisible();
     await expectSound(page);
   });
 

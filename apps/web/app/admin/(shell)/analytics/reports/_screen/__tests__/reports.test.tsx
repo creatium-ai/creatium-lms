@@ -100,6 +100,16 @@ describe('a report', () => {
     expect(screen.getByText('Overdue, Sales, every course')).toBeTruthy();
   });
 
+  it('has every column on a phone too, each on a line of its own', () => {
+    open();
+    const list = screen.getByRole('list', { name: 'Who is late', hidden: true });
+    const [first, second] = within(list).getAllByRole('listitem', { hidden: true });
+    expect(first?.textContent).toBe(
+      'AshaCourse: Fire safetyDue (UTC): Dec 5, 2026Time spent: 12 minLate: Yes',
+    );
+    expect(second?.textContent).toContain('Time spent: None');
+  });
+
   it('can be taken as a file by everyone, and changed by its owner alone', () => {
     open({ mine: false, canDelete: false });
     expect(screen.getByRole('button', { name: 'Export CSV' })).toBeTruthy();

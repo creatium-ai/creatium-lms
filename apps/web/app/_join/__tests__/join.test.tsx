@@ -68,6 +68,7 @@ describe('joining with a work email', () => {
   it('asks for the address, then the code, and goes on to their own link', async () => {
     await askForCode();
     expect(sentTo('/join-company')).toEqual([{ company: 'pine', email: EMAIL }]);
+    expect(document.body.textContent).toContain(`on its way to ${EMAIL}No code?`);
     // The same words for everyone: it does not say that a mail was sent.
     expect(screen.getByText(/If you can join with this address/)).toBeTruthy();
     type('Code', '015237');

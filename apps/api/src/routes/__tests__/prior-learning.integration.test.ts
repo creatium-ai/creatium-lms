@@ -61,7 +61,7 @@ describe('learning from elsewhere', () => {
     const file = await w.as(manager).get(`${theirs()}/${id}/file`).buffer(true).expect(200);
     expect(file.headers).toMatchObject({
       'content-type': 'application/pdf',
-      'content-disposition': 'attachment; filename="certificate.pdf"',
+      'content-disposition': 'attachment; filename=certificate.pdf',
       'cache-control': 'private, no-store',
       'x-content-type-options': 'nosniff',
     });

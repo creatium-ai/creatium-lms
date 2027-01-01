@@ -91,7 +91,8 @@ test('an admin turns it on and answers who waits', async ({ page, signInAs }) =>
     await page.goto('/admin/people');
     await expect(page.getByText('2 people want to join.')).toBeVisible();
     await page.getByRole('link', { name: 'Review' }).click();
-    await page.getByRole('button', { name: /^Joining by work email/ }).click();
+    // Somebody waits, so the row is open already.
+    await expect(page.getByRole('heading', { name: 'Waiting for you' })).toBeVisible();
   });
 
   await test.step('one is approved and one declined', async () => {

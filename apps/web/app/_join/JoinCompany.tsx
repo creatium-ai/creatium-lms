@@ -82,7 +82,8 @@ const sentTo = (form: JoinForm): ReactNode => {
       >
         {email}
       </Email>
-      . {JOIN.noCode}
+      <br />
+      {JOIN.noCode}
     </>
   );
 };
