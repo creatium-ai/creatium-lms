@@ -24,6 +24,7 @@ export const COLLECTION_COPY = {
   choose: 'Choose one',
   onlyAuthors: 'Only you and the people who run this course see what you add.',
   approved: 'What you add appears once it is approved.',
+  done: 'This lesson is done.',
   saved: 'Your entry is saved.',
   removed: 'Your entry is removed.',
   again: 'Try again',
@@ -57,11 +58,14 @@ export const WRONG: Readonly<Record<EntryFieldType, string>> = {
 
 const entries = (count: number): string => (count === 1 ? '1 entry' : `${count} entries`);
 
-/** How far somebody is, in one line. */
-export function progressText(counted: number, { entriesNeeded }: CollectionContent): string {
-  return counted >= entriesNeeded
-    ? `You added ${entries(counted)}. This lesson is done.`
-    : `${counted} of ${entries(entriesNeeded)} added`;
+/** How far somebody is, in one line. A lesson stays done, whatever is added or removed later. */
+export function progressText(counted: number, needed: number, isDone: boolean): string {
+  if (!isDone) {
+    return `${Math.min(counted, needed)} of ${entries(needed)} added`;
+  }
+  return counted === 0
+    ? COLLECTION_COPY.done
+    : `You added ${entries(counted)}. ${COLLECTION_COPY.done}`;
 }
 
 /** Who reads what is added, where that is not simply everyone at once. */
