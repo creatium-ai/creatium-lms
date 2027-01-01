@@ -2,8 +2,9 @@
 
 import { COACHES_NOTICE } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
-import { useFreshAfterLeaving } from '../../_ui/useFreshAfterLeaving';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useRefreshAfterLeaving } from '../../_ui/useFreshAfterLeaving';
+import { requestStateFocus } from '../../admin/_ui/state-focus';
 import {
   disconnect,
   letCoachesUse,
@@ -69,10 +70,21 @@ function cameTo(now: Click, stored: Items): Click {
 const besides = (unsure: Click['unsure'], change: Change): Click['unsure'] =>
   unsure.filter(({ id }) => id !== change.id);
 
+const accountTurnedOff = ({ code, status }: ClientFailure): boolean =>
+  code === 'deactivated' && status === 403;
+
 /** One click at a time: which account it is for, and what it came to. */
-function useClick() {
+function useClick(onDeactivated: () => void) {
   const router = useRouter();
+  const { mark: markStale, clear } = useRefreshAfterLeaving();
   const [click, setClick] = useState<Click>({ ...NOTHING, unsure: [], late: [] });
+  const here = useRef(false);
+  useLayoutEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   const tell = (news: Partial<Told>): void =>
     setClick(({ unsure }) => ({ ...NOTHING, unsure, late: [], ...news }));
   const made = (change: Change): void =>
@@ -84,14 +96,23 @@ function useClick() {
   const doubt = (change: Change): void =>
     setClick((now) => ({ ...now, unsure: [...besides(now.unsure, change), change] }));
   const settle = (stored: Items): void => setClick((now) => cameTo(now, stored));
-  const fail = ({ code }: ClientFailure, failure: string): void => {
-    tell(code === 'unauthenticated' ? {} : { failure });
-    if (code === 'unauthenticated') {
+  const fail = (answer: ClientFailure, failure: string): void => {
+    if (accountTurnedOff(answer)) {
+      if (here.current) {
+        clear();
+        onDeactivated();
+        requestStateFocus();
+        router.refresh();
+      }
+      return;
+    }
+    tell(answer.code === 'unauthenticated' ? {} : { failure });
+    if (answer.code === 'unauthenticated') {
       router.refresh();
     }
   };
   useOnComeBack(() => setClick((now) => ({ ...now, busy: null })));
-  return { click, tell, made, doubt, settle, fail };
+  return { click, tell, made, doubt, settle, fail, markStale };
 }
 
 export interface Connections extends Told {
@@ -107,9 +128,8 @@ export interface Connections extends Told {
 }
 
 /** What is shown, and how a change to it is made. */
-function useChanges(given: Items) {
-  const { click, tell, made, doubt, settle, fail } = useClick();
-  const markStale = useFreshAfterLeaving();
+function useChanges(given: Items, onDeactivated: () => void) {
+  const { click, tell, made, doubt, settle, fail, markStale } = useClick(onDeactivated);
   const later = useLaterLook();
   const { items, take, look } = useItems(given, { isBusy: click.busy !== null, seen: settle });
 
@@ -128,6 +148,9 @@ function useChanges(given: Items) {
     later.drop();
     tell({ busy: change.id });
     const result = await send();
+    if (!result.ok && accountTurnedOff(result.failure)) {
+      return fail(result.failure, change.refused);
+    }
     markStale();
     if (result.ok) {
       take(change.madeIn);
@@ -145,8 +168,8 @@ function useChanges(given: Items) {
   return { click, items, tell, fail, make, lookAgain, dropLater: later.drop };
 }
 
-export function useConnections(given: Items): Connections {
-  const { click, items, tell, fail, make, lookAgain, dropLater } = useChanges(given);
+export function useConnections(given: Items, onDeactivated: () => void): Connections {
+  const { click, items, tell, fail, make, lookAgain, dropLater } = useChanges(given, onDeactivated);
   const { busy, failure, done } = click;
   const unsure = click.unsure.map(({ id }) => id);
   useNotFinished(given, (message) => tell({ failure: message }));

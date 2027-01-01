@@ -51,6 +51,8 @@ export interface HomeModule {
   state: 'done' | 'current' | 'started' | 'not_started';
   /** How far, 0 to 100. */
   percent: number;
+  /** None of its lessons is required. */
+  optional?: boolean;
   /** Its next lesson, or its first one once it is done. */
   href: string;
 }

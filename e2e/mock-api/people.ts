@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { setTimeout as wait } from 'node:timers/promises';
 import { ADMIN_GRANTS_CHANGED, RemoveAdminGrantsBody } from '@open-lms/contracts';
 import type {
+  BackgroundJob,
   CourseEmailsBody,
   MailSettings,
   Permission,
@@ -19,6 +20,7 @@ import { seedGroups, type MockGroup } from './groups-data.ts';
 import { INVITE_ROUTES } from './invites.ts';
 import type { MockMail } from './invites-rules.ts';
 import { COURSE_EMAIL_ROUTES } from './course-emails.ts';
+import { JOB_ROUTES } from './jobs.ts';
 import { MAIL_ROUTES } from './mail.ts';
 import { REMINDER_ROUTES } from './reminders.ts';
 import { IMPORT_ROUTES } from './people-import.ts';
@@ -98,6 +100,7 @@ export interface State {
   slow: { q: string; ms: number } | null;
   nobodyListed: boolean;
   mail: MockMail;
+  jobs?: BackgroundJob[];
   mailSettings?: MailSettings['settings'];
   /** The made-up password of those settings. No answer has it. */
   mailPassword?: string;
@@ -389,6 +392,7 @@ const ROUTES: Route[] = [
   ...GROUP_ROUTES,
   ...INVITE_ROUTES,
   ...MAIL_ROUTES,
+  ...JOB_ROUTES,
   ...COURSE_EMAIL_ROUTES,
   ...REMINDER_ROUTES,
   ...IMPORT_ROUTES,
@@ -592,7 +596,7 @@ export function companyOf(token: string): string | undefined {
 
 /** The people and groups routes, which share one organisation per token. */
 export const isPeoplePath = (pathname: string): boolean =>
-  /^\/(?:people|groups|own-fields|invites|mail|admin\/mail|admin\/course-emails|admin\/reminders)(?:\/|$)/.test(
+  /^\/(?:people|groups|own-fields|invites|mail|admin\/jobs|admin\/mail|admin\/course-emails|admin\/reminders)(?:\/|$)/.test(
     pathname,
   ) || pathname.startsWith('/__people/');
 

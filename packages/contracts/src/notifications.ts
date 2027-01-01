@@ -18,6 +18,13 @@ const message = z
   .max(300)
   .refine((value) => !value.includes('\u0000'))
   .refine(canBeSeen, NOT_SEEN);
+const name = z
+  .string()
+  .trim()
+  .min(1)
+  .max(60)
+  .refine((value) => !/[\p{Cc}\u2028\u2029]/u.test(value))
+  .refine(canBeSeen, NOT_SEEN);
 const ahead = 90 * 86_400_000;
 const ids = z
   .array(id.toLowerCase())
@@ -26,7 +33,8 @@ const ids = z
   .refine((values) => new Set(values).size === values.length);
 const audience = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('people'), ids }),
-  z.strictObject({ kind: z.literal('group'), id }),
+  // With the name the sender confirmed, a group renamed since is refused.
+  z.strictObject({ kind: z.literal('group'), id, name: name.optional() }),
   z.strictObject({ kind: z.literal('everyone') }),
   z.strictObject({ kind: z.literal('team'), id }),
   z.strictObject({ kind: z.literal('course'), id }),
@@ -85,13 +93,6 @@ export const AdminNotifications = z.object({ items: z.array(AdminNotification), 
 export const LearnerNotifications = z.object({ items: z.array(LearnerNotification), nextCursor });
 export const UnopenedNotifications = z.object({ count });
 
-const name = z
-  .string()
-  .trim()
-  .min(1)
-  .max(60)
-  .refine((value) => !/[\p{Cc}\u2028\u2029]/u.test(value))
-  .refine(canBeSeen, NOT_SEEN);
 export const RenameNotificationGroup = z.strictObject({ name });
 export const SaveNotificationGroup = RenameNotificationGroup.extend({ ids });
 export const NotificationGroup = z.object({ id, name });

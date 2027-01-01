@@ -963,7 +963,7 @@ export const asks = Object.entries(requests).flatMap(([route, given]) =>
   })),
 );
 
-// The install's mail server is off limits as soon as there is a second organisation.
+// Server settings and jobs are off limits as soon as there is a second organization.
 const mail = '/admin/mail';
 const settings = () => ({
   host: 'smtp.example.test',
@@ -974,6 +974,14 @@ const settings = () => ({
   fromAddress: 'courses@example.test',
 });
 export const mailRequests: Ask[] = [
+  { route: 'GET /admin/jobs', with: at(() => '/admin/jobs') },
+  {
+    route: 'POST /admin/jobs/:job/retry',
+    with: at(
+      () => '/admin/jobs/mail/retry',
+      () => ({ runId: LAUNCH }),
+    ),
+  },
   { route: 'GET /admin/mail', with: at(() => mail) },
   { route: 'PUT /admin/mail', with: at(() => mail, settings) },
   { route: 'DELETE /admin/mail', with: at(() => mail) },

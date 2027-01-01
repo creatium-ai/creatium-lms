@@ -74,13 +74,13 @@ async function addUp(
     sql`
     with items as (
       select count(*) as "count" from course_items
-      where course_id = ${courseId} and removed_at is null
+      where course_id = ${courseId} and removed_at is null and not optional
     ),
     done as (
       select e.id as enrolment_id, e.removed_at,
         coalesce(sum(case when a.completed_at is not null then 1 else a.progress end)
-          filter (where i.removed_at is null), 0) as shares,
-        count(a.completed_at) filter (where i.removed_at is null) as finished,
+          filter (where i.removed_at is null and not i.optional), 0) as shares,
+        count(a.completed_at) filter (where i.removed_at is null and not i.optional) as finished,
         sum(a.time_spent_seconds) as seconds,
         max(a.last_activity_at) as last_activity_at
       from enrolments e
