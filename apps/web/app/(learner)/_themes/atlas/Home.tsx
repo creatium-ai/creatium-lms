@@ -15,7 +15,7 @@ import { Welcome } from './Welcome';
 function NothingOpens({ home }: { home: LearnerHome }): JSX.Element {
   const { coach, courses, hasFinishedAll, hasHistory, hasMore, totals = null } = home;
   if (!hasHistory && !hasFinishedAll && !courses?.length) {
-    return <Welcome coach={coach} />;
+    return <Welcome coach={coach} hasOffers={home.hasOffers} />;
   }
   return (
     <>

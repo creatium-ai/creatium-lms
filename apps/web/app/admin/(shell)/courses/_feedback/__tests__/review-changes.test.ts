@@ -10,7 +10,7 @@ const [stars, choice, words] = DRAFT.questions as [
   (typeof DRAFT.questions)[number],
   (typeof DRAFT.questions)[number],
 ];
-const DROPPED = 'Answers that are not shown yet are dropped';
+const DROPPED = 'Answers without a name that are not shown yet are dropped';
 const asks = (...questions: typeof DRAFT.questions) => ({ ...DRAFT, questions });
 
 describe('what a draft changes of the saved settings', () => {
@@ -39,10 +39,10 @@ describe('what a draft changes of the saved settings', () => {
     expect(changesOf(draft, SAVED)).toEqual(lines);
   });
 
-  it('drops no answers where names are shown, or where feedback is off', () => {
+  it('says so too where names are shown or feedback is off, for answers from before', () => {
     const draft = asks(stars, words);
     for (const saved of [{ withNames: true }, { enabled: false }]) {
-      expect(changesOf(draft, aSurvey(saved))).not.toContain(DROPPED);
+      expect(changesOf(draft, aSurvey(saved))).toContain(DROPPED);
     }
   });
 
@@ -51,6 +51,7 @@ describe('what a draft changes of the saved settings', () => {
     expect(changesOf(DRAFT, saved)).toEqual([
       'Names are hidden on new answers',
       `New question: ${CHOICE.text}`,
+      DROPPED,
     ]);
   });
 });

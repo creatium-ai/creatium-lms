@@ -8,7 +8,7 @@ import { seedEnrolment, type SeededEnrolment } from './course-seeds.js';
 import { seedItem, seedModule, type SeededModule } from './module-seeds.js';
 import { type TestDb } from './test-db.js';
 
-const { courseItems, courses, enrolments } = schema;
+const { courseItems, courseModules, courses, enrolments } = schema;
 
 type NewItem = Partial<typeof courseItems.$inferInsert>;
 
@@ -40,6 +40,13 @@ export const hideItem = (db: Database, itemId: string) =>
     .update(courseItems)
     .set({ removedAt: sql`now()`, moduleId: null, videoId: null })
     .where(eq(courseItems.id, itemId));
+
+/** Out of sight for learners, and still in the course: `hideItem` takes one out. */
+export const setHidden = (db: Database, itemId: string, hidden = true) =>
+  db.update(courseItems).set({ hidden }).where(eq(courseItems.id, itemId));
+
+export const setModuleHidden = (db: Database, moduleId: string, hidden = true) =>
+  db.update(courseModules).set({ hidden }).where(eq(courseModules.id, moduleId));
 
 /** Changes a course's items as a save does: the locks in its order, then everyone is settled. */
 export const saveItems = (

@@ -61,20 +61,26 @@ describe('planning a change of modules', () => {
 
   it('gives a module without an id a new one, at its place in the list', () => {
     const plan = planned([...asSent(stored), { title: 'More', items: [] }]);
-    expect(plan.modules.added).toEqual([{ id: 'new-1', title: 'More', position: 2 }]);
+    expect(plan.modules.added).toEqual([
+      { id: 'new-1', title: 'More', hidden: false, position: 2 },
+    ]);
     expect(isUnchanged(plan)).toBe(false);
   });
 
   it('puts a new item under its new module', () => {
     const plan = planned([{ title: 'Only', items: [page(undefined)] }], []);
-    expect(plan.modules.added).toEqual([{ id: 'new-1', title: 'Only', position: 0 }]);
+    expect(plan.modules.added).toEqual([
+      { id: 'new-1', title: 'Only', hidden: false, position: 0 },
+    ]);
     expect(plan.items.added).toMatchObject([{ id: 'new-2', moduleId: 'new-1', position: 0 }]);
   });
 
   it('keeps the id of a module whose title changes', () => {
     const [first, second] = asSent(stored);
     const plan = planned([{ ...first, title: 'Foundations' }, second]);
-    expect(plan.modules.changed).toEqual([{ id: 'm1', title: 'Foundations', position: 0 }]);
+    expect(plan.modules.changed).toEqual([
+      { id: 'm1', title: 'Foundations', hidden: false, position: 0 },
+    ]);
     expect(plan.modules.added).toEqual([]);
   });
 

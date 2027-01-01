@@ -2,7 +2,13 @@ import { eq } from 'drizzle-orm';
 import { confirmCompletion } from '../courses/progress.js';
 import { launchItem } from '../courses/items/launch.js';
 import * as schema from '../schema.js';
-import { hideItem, saveItems, seedInModules, type InModules } from './course-item-seeds.js';
+import {
+  hideItem,
+  saveItems,
+  seedInModules,
+  setHidden,
+  type InModules,
+} from './course-item-seeds.js';
 import { SCORM_ITEM, seedItem, seedModule } from './module-seeds.js';
 import { seedScormPackage } from './scorm-seeds.js';
 import { type Lesson, type OrderCase } from './lesson-order-cases.js';
@@ -45,7 +51,7 @@ async function restOfLessons(
   return lessons;
 }
 
-/** Started and finished lessons first, then those the author takes out. */
+/** Started and finished lessons first, then those the author takes out or hides. */
 async function reachAll(
   db: OpenTestDb['db'],
   who: InModules,
@@ -60,6 +66,9 @@ async function reachAll(
   for (const [index, state] of states.entries()) {
     if (state === 'removed') {
       await saveItems(db, who, (tx) => hideItem(tx, lessons[index]));
+    }
+    if (state === 'hidden') {
+      await saveItems(db, who, (tx) => setHidden(tx, lessons[index]));
     }
   }
 }

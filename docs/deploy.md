@@ -1563,6 +1563,11 @@ be sent to their own computer.
 
 While SCORM courses are off, the admin pages do not offer to upload a package.
 
+`LIBRARY_PACKAGES=true` on the API lets the library keep a package once, for lessons of many courses.
+It is off by default and not ready to use: the admin pages cannot upload or pick such a package yet.
+Before you turn it on, let every API and web server run a version that knows this setting. An older
+one may fail to show a library that holds a package.
+
 A name under `*.lms-content.example.net` that is not a package's gets a 404.
 
 Without a wildcard certificate, set one plain name: `https://lms-content.example.net`. All

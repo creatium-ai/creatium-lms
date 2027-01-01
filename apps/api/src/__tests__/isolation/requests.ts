@@ -571,6 +571,15 @@ const requests: Record<string, With | With[]> = {
       (a) => ({ content: { kind: 'file', fileId: a.file } }),
     ),
   ],
+  'POST /library-items/packages/:kind': at(
+    () => `/library-items/packages/scorm?key=${LAUNCH}`,
+    () => FILE,
+    'application/zip',
+  ),
+  'POST /courses/:courseId/modules/:moduleId/library-package': at(
+    (a) => `/courses/${a.dividedCourse}/modules/${a.module}/library-package`,
+    (a) => ({ libraryItemId: a.libraryPackage, revision: 0, wasPublished: true }),
+  ),
   'POST /library-items/:libraryItemId/archive': at(
     (a) => `/library-items/${a.libraryItem}/archive`,
   ),

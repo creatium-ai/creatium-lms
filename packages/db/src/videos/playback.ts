@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { stillOpen } from '../courses/access.js';
 import { type LearningEvent } from '../courses/events.js';
+import { isShown } from '../courses/items/shown.js';
 import { holdAttempt } from '../courses/items/total.js';
 import { playsAnother, replacedDuring, STARTED_OVER } from '../courses/played-file.js';
 import { rowsOf } from '../courses/raw.js';
@@ -24,7 +25,7 @@ export interface PlaybackRequest {
 
 /**
  * `no_file`: the course or item plays an address, not an uploaded file. `item_not_found`: the item
- * was taken out of the course.
+ * was taken out of the course, or hidden.
  */
 export type PlaybackRefusal =
   | 'not_found'
@@ -154,7 +155,7 @@ async function whyNoPlayback(db: Database, request: PlaybackRequest): Promise<Pl
                u.status = 'active' as "active", ${stillOpen()} as "open",
                coalesce(a.state->>'launchId' = ${request.launchId}::text, false) as "current",
                a.item_id is null or exists (select 1 from course_items i
-                 where i.id = a.item_id and i.removed_at is null) as "there",
+                 where i.id = a.item_id and ${isShown()}) as "there",
                ${FILE_OF_ATTEMPT} is not null as "file"
         from attempts a
         join enrolments e on e.id = a.enrolment_id

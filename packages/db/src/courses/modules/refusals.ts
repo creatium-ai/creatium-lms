@@ -5,11 +5,12 @@ import { holdLessonFiles } from '../../lesson-files/read.js';
 import { holdPages } from '../../lesson-pages/hold.js';
 import { haveAllPages } from '../../lesson-pages/read.js';
 import { type CourseRow } from '../authoring.js';
+import { shownIn } from '../items/shown.js';
 import { type HeldItems } from './fill.js';
 import { haveAllPackages } from './own-packages.js';
 import { type ModulePlan } from './plan.js';
 import { type Ready, type SaveModulesResult } from './save.js';
-import { canBePublished, closedItem } from './values.js';
+import { canBePublished, closedItem, isAllHidden } from './values.js';
 
 const pagesOf = ({ items }: ModulePlan): string[] =>
   [...items.added, ...items.changed].flatMap(({ pageId }) => pageId ?? []);
@@ -22,7 +23,10 @@ export function refusalOfItems(
   { published }: CourseRow,
   { plan, modules }: Ready,
 ): SaveModulesResult | undefined {
-  const lessons = modules.flatMap(({ items }) => items);
+  if (published && isAllHidden(modules)) {
+    return { status: 'shown_lesson' };
+  }
+  const lessons = shownIn(modules);
   if (lessons.length && lessons.every((item) => item.optional)) {
     return { status: 'required_lesson' };
   }
