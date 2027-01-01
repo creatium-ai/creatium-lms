@@ -4,6 +4,8 @@ import { loadBrand } from '../../_api/brand';
 import type { ApiFailure } from '../../_api/call';
 import type { Me } from '../../_api/me';
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../../_auth/session';
+import { openPolicy } from '../../_policies/open-policy';
+import { StalePolicy } from '../../_policies/PolicyScreen';
 import { nameOf } from '../../admin/_guard/shell-data';
 import { tabTitle } from '../_home/brand';
 import { currentTheme } from '../_themes/current';
@@ -41,6 +43,10 @@ export function learnerPage<P = object>(render: Render<P>) {
     const decision = decideLearner(await loadLearner());
     if (decision.kind === 'state') {
       return refused(decision.state);
+    }
+    const policy = await openPolicy(decision.me);
+    if (policy !== null) {
+      return <StalePolicy policy={policy} />;
     }
     const [page, theme] = await Promise.all([
       render({ me: decision.me, name: nameOf(decision.me) }, props),

@@ -1,4 +1,4 @@
-import type { BrandLook, CalendarLink, LearnerThemeId } from '@open-lms/contracts';
+import type { BrandLook, CalendarLink, LearnerThemeId, MyCompanyPolicy } from '@open-lms/contracts';
 import type { LmsRow } from '../../_lms/row';
 import type { ComponentType, ReactNode } from 'react';
 import type { MyCourse, MyCourseList } from '../../_api/my-course';
@@ -6,7 +6,7 @@ import type { Brand, Ground } from '../_home/brand';
 import type { Coach, LearnerHome } from '../_home/model';
 import type { Connector, Course, Learning, Upskill } from '../_learning/model';
 import type { LearnerPath } from '../_learning/paths';
-import type { CourseOffer, Enroll } from '../_courses/offers';
+import type { Enroll, OfferList } from '../_courses/offers';
 
 export type Section = 'home' | 'courses' | 'progress' | 'settings';
 
@@ -63,8 +63,8 @@ export interface CoursesProps {
   asked?: string | null;
   /** That course, when `first` does not hold it. */
   askedCourse?: MyCourse | null;
-  /** The courses the person can enroll in on their own. */
-  offers?: readonly CourseOffer[];
+  /** The first page of the courses the person can enroll in on their own. */
+  offers?: OfferList;
   enroll?: Enroll;
 }
 
@@ -99,6 +99,8 @@ export interface SettingsProps {
   lms?: readonly LmsRow[];
   /** Left out with an API that has no calendar links yet, and `failed` when it could not be read. */
   calendar?: CalendarLink | 'failed';
+  /** The company's published policies, once it has one. */
+  policies?: readonly MyCompanyPolicy[];
 }
 
 /**

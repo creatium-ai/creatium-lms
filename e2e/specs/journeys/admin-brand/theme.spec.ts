@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
-import { setColor } from '../../../helpers/brand';
+import { expectSaved, publishBrand, setColor } from '../../../helpers/brand';
 import { pickFile } from '../../../helpers/files';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { noMockApi } from '../../../helpers/mock-api';
@@ -60,8 +60,7 @@ for (const { name, main } of BRANDS) {
     const before = await linkColor(page);
     await new AdminShellPage(page).openShell('/admin/brand');
     await setColor(page, main);
-    await page.getByRole('button', { name: 'Publish', exact: true }).click();
-    await expect(page.getByText('Published. People see it')).toBeVisible();
+    await expectSaved(page, 'colors');
     await expectNoHorizontalOverflow(page);
     await expectNoA11yViolations(page);
     expect(await linkColor(page)).not.toBe(before);
@@ -91,8 +90,7 @@ test('a logo and a color reach the learner screens', async ({ page, signInAs }) 
   });
 
   await test.step('are published and seen by learners', async () => {
-    await page.getByRole('button', { name: 'Publish', exact: true }).click();
-    await expect(page.getByText('Published. People see it')).toBeVisible();
+    await publishBrand(page);
     await expect(icon).toHaveAttribute('href', /^data:image\/png;base64,/);
     await page.goto('/courses');
     await expect(icon).toHaveAttribute('href', /^data:image\/png;base64,/);
@@ -110,15 +108,14 @@ test('a logo and a color reach the learner screens', async ({ page, signInAs }) 
     await new AdminShellPage(page).openShell('/admin/brand');
     await page.getByRole('button', { name: 'Change Logo' }).click();
     await page.getByRole('button', { name: 'Reset: use the original logo' }).click();
-    await page.getByRole('button', { name: 'Publish', exact: true }).click();
-    await expect(page.getByText('Published. People see it')).toBeVisible();
+    await publishBrand(page);
     await expect(icon).toHaveAttribute('href', defaultIcon);
     await page.goto('/courses');
     await expect(icon).toHaveAttribute('href', defaultIcon);
   });
 });
 
-test('the custom picker traps focus, speaks both sliders and cancels the whole pair on outside press', async ({
+test('the custom picker traps focus, speaks both sliders and keeps the pair on outside press', async ({
   page,
   signInAs,
 }) => {
@@ -145,8 +142,12 @@ test('the custom picker traps focus, speaks both sliders and cancels the whole p
   }
   await page.mouse.click(5, 5);
   await expect(own).toBeFocused();
-  await expect(page.getByRole('radio', { name: 'Teal and gold' })).toBeChecked();
-  await expect(page.getByRole('button', { name: 'Publish', exact: true })).toBeDisabled();
+  const teal = page.getByRole('radio', { name: 'Teal and gold' });
+  await expect(teal).not.toBeChecked();
+  // One visit to the picker is one change to take back, both colors of it.
+  await page.getByRole('button', { name: 'Undo colors' }).click();
+  await expect(teal).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Undo colors' })).toHaveCount(0);
 });
 
 test('the sheet fits a 320px phone with a short visible viewport and validates codes', async ({

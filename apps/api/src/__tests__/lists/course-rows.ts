@@ -17,8 +17,11 @@ export async function seedCourses(db: Db, organisationId: string) {
   });
   const made = async (rows: ReturnType<typeof row>[]) =>
     idsOf(await db.insert(s.courses).values(rows).returning({ id: s.courses.id }));
+  const courses = await made(each((i) => ({ id: idOf(i), ...row(i) })));
+  const offers = courses.map((courseId) => ({ organisationId, courseId, enabled: true }));
+  await db.insert(s.courseCatalogSettings).values(offers);
   return {
-    courses: await made(each((i) => ({ id: idOf(i), ...row(i) }))),
+    courses,
     deleted: await made(each((i) => ({ ...row(i), published: false, deletedAt: at(i) }))),
   };
 }

@@ -63,6 +63,13 @@ export const LISTS: readonly List[] = [
     of: ({ course, question }) => [course, question],
     key: 'text',
   },
+  {
+    route: '/company-policies/:id/people',
+    counted: 'always',
+    who: 'admin',
+    of: ({ policy }) => policy,
+    filters: ['accepted=no', 'accepted=yes'],
+  },
   { route: '/deleted-courses', who: 'admin', filters: ['search=zoe'] },
   {
     route: '/groups',
@@ -95,6 +102,8 @@ export const LISTS: readonly List[] = [
     who: 'admin',
     filters: ['search=asha', 'kind=link', 'archived=false&search=quoted'],
   },
+  // Whoever asks is in none of them: the learner here is in every course.
+  { route: '/me/catalog', who: 'admin' },
   { route: '/me/courses', who: 'learner', key: 'enrolmentId' },
   { route: '/me/courses/:courseId/announcements', who: 'learner', of: course },
   { route: '/me/learning-paths', who: 'learner' },

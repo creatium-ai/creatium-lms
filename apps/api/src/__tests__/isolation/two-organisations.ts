@@ -57,6 +57,7 @@ export const isRead = ({ route }: Ask): boolean => route.startsWith('GET');
 /** Reads that the audit log keeps a record of. */
 const RECORDED = new Set([
   'GET /progress/courses/:courseId/learners/export',
+  'GET /company-policies/:id/people/export',
   'GET /people/:id/data-export',
   'GET /me/data-export',
   'GET /progress/learners/export',
@@ -70,7 +71,13 @@ const INSTALL_KEY = Buffer.alloc(32, 7);
 const CHANGES =
   /"(requestId|asOf|from|to|updatedAt|lastModified|created)":"[^"]*"|, as of [^.]*\./g;
 /** They refuse an update. None of them holds a setting that is read as one row. */
-const FIXED = new Set(['audit_events', 'consent_events', 'org_unit_ancestors']);
+const FIXED = new Set([
+  'audit_events',
+  'company_policy_acceptances',
+  'company_policy_versions',
+  'consent_events',
+  'org_unit_ancestors',
+]);
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 
 const callerOf = (organisationId: string, { lead }: Things): Principal => ({
@@ -100,6 +107,7 @@ export async function serverWith(
 ): Promise<Server> {
   return createApp({
     pushEnabled: true,
+    libraryPackages: true,
     db,
     authenticate,
     launchKey: (await testLaunchKey()).key,

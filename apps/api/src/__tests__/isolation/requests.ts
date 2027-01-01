@@ -51,6 +51,13 @@ const notifications = '/admin/notifications';
 const noticeGroups = notifications + '/groups';
 const savedNotice = (a: Things) => noticeGroups + '/' + a.noticeGroup;
 const notice = { title: 'Notice', message: 'Hello' };
+const policies = '/company-policies';
+const POLICY = {
+  title: 'Travel',
+  content: { kind: 'text', text: 'Take the train.' },
+  mustAccept: true,
+  publish: true,
+};
 const inbox = '/me/notifications';
 const announcements = (course: string) => `/courses/${course}/announcements`;
 const APP = '/admin/connector-apps/google_drive';
@@ -213,6 +220,28 @@ const requests: Record<string, With | With[]> = {
     () => ({ name: 'Updated title', expectedName: 'Real job' }),
   ),
   'DELETE /job-roles/:id': at((a) => `/job-roles/${a.jobRole}`),
+  'GET /company-policies': at(() => policies),
+  'POST /company-policies': at(
+    () => policies,
+    () => ({ ...POLICY, key: LAUNCH }),
+  ),
+  'GET /company-policies/:id': at((a) => `${policies}/${a.companyPolicy}`),
+  'PUT /company-policies/:id': at(
+    (a) => `${policies}/${a.companyPolicy}`,
+    () => ({ ...POLICY, revision: 0, acceptAgain: true }),
+  ),
+  'DELETE /company-policies/:id': at((a) => `${policies}/${a.companyPolicy}?revision=0`),
+  'GET /company-policies/:id/people': at((a) => `${policies}/${a.companyPolicy}/people`),
+  'GET /company-policies/:id/people/export': at(
+    (a) => `${policies}/${a.companyPolicy}/people/export`,
+  ),
+  'GET /me/company-policies': at(() => '/me/company-policies'),
+  'GET /me/company-policies/open': at(() => '/me/company-policies/open'),
+  'GET /me/company-policies/:id': at((a) => `/me/company-policies/${a.companyPolicy}`),
+  'POST /me/company-policies/:id/accept': at(
+    (a) => `/me/company-policies/${a.companyPolicy}/accept`,
+    () => ({ version: 1 }),
+  ),
   'GET /own-fields': at(() => '/own-fields'),
   'POST /own-fields': at(
     () => '/own-fields',
@@ -589,6 +618,15 @@ const requests: Record<string, With | With[]> = {
       (a) => ({ content: { kind: 'file', fileId: a.file } }),
     ),
   ],
+  'POST /library-items/packages/:kind': at(
+    () => `/library-items/packages/scorm?key=${LAUNCH}`,
+    () => FILE,
+    'application/zip',
+  ),
+  'POST /courses/:courseId/modules/:moduleId/library-package': at(
+    (a) => `/courses/${a.dividedCourse}/modules/${a.module}/library-package`,
+    (a) => ({ libraryItemId: a.libraryPackage, revision: 0, wasPublished: true }),
+  ),
   'POST /library-items/:libraryItemId/archive': at(
     (a) => `/library-items/${a.libraryItem}/archive`,
   ),
@@ -871,6 +909,28 @@ const requests: Record<string, With | With[]> = {
   ),
   'PUT /admin/notifications/groups/:id': at(savedNotice, () => ({ name: 'East' })),
   'DELETE /admin/notifications/groups/:id': at(savedNotice),
+  'POST /admin/notifications/reach': [
+    at(
+      () => notifications + '/reach',
+      (a) => ({ audience: { kind: 'everyone' }, courseId: a.course }),
+    ),
+    at(
+      () => notifications + '/reach',
+      (a) => ({ audience: { kind: 'team', id: a.unit }, courseId: a.course }),
+    ),
+    at(
+      () => notifications + '/reach',
+      (a) => ({ audience: { kind: 'course', id: a.course }, courseId: a.course }),
+    ),
+    at(
+      () => notifications + '/reach',
+      (a) => ({ audience: { kind: 'group', id: a.noticeGroup }, courseId: a.course }),
+    ),
+    at(
+      () => notifications + '/reach',
+      (a) => ({ audience: { kind: 'people', ids: [a.lead] }, courseId: a.course }),
+    ),
+  ],
   'GET /admin/notifications/:id/result': at(
     (a) => notifications + '/' + a.notification + '/result',
   ),

@@ -68,6 +68,7 @@ export const ModuleToggle = styled('button')(({ theme }) => ({
   borderRadius: 12,
   background: 'none',
   color: theme.maker.scale.teal['700'],
+  '&[data-quiet]': { color: theme.maker.text.secondary },
   fontSize: 18,
   lineHeight: 1.25,
   textAlign: 'left',
@@ -137,6 +138,7 @@ export const ItemText = styled('div')({ display: 'grid', gap: 2, minWidth: 0 });
 export const ItemName = styled('span')(({ theme }) => ({
   ...theme.typography.body1,
   color: theme.maker.text.primary,
+  '&[data-quiet]': { color: theme.maker.text.secondary },
   fontSize: 16,
   fontWeight: theme.typography.fontWeightMedium,
   lineHeight: 1.3,
