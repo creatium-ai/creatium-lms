@@ -20,7 +20,8 @@ import {
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { changedMeanwhile } from '../http/changed-meanwhile.js';
-import { allows, changesOverUnits, overUnits, type Api } from '../http/route.js';
+import { scopeOf } from '../http/access.js';
+import { changesOverUnits, overUnits, type Api } from '../http/route.js';
 import { actorOf, NO_SUCH_PERSON } from '../people/answer.js';
 
 const ACCESS = overUnits('progress.read');
@@ -117,12 +118,13 @@ function registerTheirs(api: Api, db: () => Database): void {
     response: PersonSkillPlans,
     errors: ['not_found'],
     handler: async ({ principal, scope, params: { id } }) => {
-      const found = await listSkillPlans(db(), scope, id, SKILL_PLAN_LIMITS.skills);
+      // An auditor reads about everybody, and can still review the people of one team.
+      const changes = principal.id === id ? undefined : scopeOf(principal, CHANGE);
+      const found = await listSkillPlans(db(), scope, id, SKILL_PLAN_LIMITS.skills, changes);
       if (!found) {
         throw noSuchPerson();
       }
-      const canChange = principal.id !== id && allows(CHANGE, principal);
-      return { plans: found.plans.map(toSummary), skills: found.skills, canChange };
+      return { ...found, plans: found.plans.map(toSummary) };
     },
   });
   api.route({

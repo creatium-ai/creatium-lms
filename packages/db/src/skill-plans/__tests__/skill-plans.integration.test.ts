@@ -119,6 +119,7 @@ describe('a skill plan', () => {
     expect(await listSkillPlans(t.db, scope, who.userId, 10)).toEqual({
       plans: [],
       skills: [{ id: skill, name: 'Negotiation' }],
+      canChange: false,
     });
     await mine({ step: 'target', revision: 0, targetLevel: 4 });
     expect(await listSkillPlans(t.db, scope, who.userId, 10)).toMatchObject({

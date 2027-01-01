@@ -84,6 +84,19 @@ describe('agreeing on a skill plan', () => {
     await w.as(elsewhere).post(theirs()).send(offer(4)).expect(404);
   });
 
+  it('offers an auditor who also leads a team a change for that team only', async () => {
+    const auditor = await w.signedIn(tree.org, 'auditor');
+    await w.giveOver(tree.org, auditor.id, tree.support);
+    const other = await w.as(auditor).get(list()).expect(200);
+    expect(other.body).toMatchObject({ skills: [{ id: skill }], canChange: false });
+    await w.as(auditor).post(theirs()).send(offer(4)).expect(404);
+
+    await w.giveOver(tree.org, auditor.id, tree.sales);
+    const own = await w.as(auditor).get(list()).expect(200);
+    expect(own.body).toMatchObject({ canChange: true });
+    await w.as(auditor).post(theirs()).send(offer(4)).expect(200);
+  });
+
   it('lets an auditor read and nobody review themselves', async () => {
     const auditor = await w.signedIn(tree.org, 'auditor');
     const seen = await w.as(auditor).get(list()).expect(200);

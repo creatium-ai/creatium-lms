@@ -159,14 +159,19 @@ export async function hasSkill(db: Database, { skillId, ...person }: PlanKey): P
 export interface PersonSkillPlansFound {
   plans: SkillPlanRow[];
   skills: { id: string; name: string }[];
+  canChange: boolean;
 }
 
-/** The plans of a person, and their skills without one. Undefined for one the scope does not cover. */
+/**
+ * The plans of a person, and their skills without one. Undefined for one the scope does not cover.
+ * `changes` is whose plans the reader may change, which can be fewer people than they read about.
+ */
 export async function listSkillPlans(
   db: Database,
   scope: UnitScope,
   userId: string,
   limit: number,
+  changes?: UnitScope,
 ): Promise<PersonSkillPlansFound | undefined> {
   const { organisationId } = scope;
   if (!(await covers(db, scope, userId))) {
@@ -182,13 +187,14 @@ export async function listSkillPlans(
         eq(plans.organisationId, organisationId),
       ),
     );
-  const [found, open] = await Promise.all([
+  const [found, open, canChange] = await Promise.all([
     plansOf(db, organisationId, userId)
       .orderBy(...byName)
       .limit(limit),
     skillsOfPerson(db, { organisationId, userId }, notExists(planned))
       .orderBy(...byName)
       .limit(limit),
+    changes ? covers(db, changes, userId) : false,
   ]);
-  return { plans: found, skills: open };
+  return { plans: found, skills: open, canChange };
 }
