@@ -82,7 +82,7 @@ export async function lockedPackages(db: Database, learner: Learner) {
       optional: courseItems.optional,
       completedAt: attempts.completedAt,
       attemptId: attempts.id,
-      ...orderColumns,
+      ...orderColumns(),
     })
     .from(enrolments)
     .innerJoin(courses, eq(courses.id, enrolments.courseId))

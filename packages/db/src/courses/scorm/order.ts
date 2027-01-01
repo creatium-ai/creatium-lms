@@ -4,6 +4,7 @@ import { notDeletedIn } from '../not-deleted.js';
 import type { LessonBefore, LessonInOrder } from '../items/in-order.js';
 import { isForThem } from '../items/for-people.js';
 import { type Waits, waitsFor } from '../items/opens-when.js';
+import { type RulesIn } from '../items/rules-in.js';
 import { THE_ITEM } from '../items/shown.js';
 import { enoughOf, type Sets } from './enough.js';
 
@@ -28,15 +29,18 @@ export const ownRun = and(
   eq(scormAttempts.organisationId, courseItems.organisationId),
 );
 
-export const orderColumns = {
+const E = sql`enrolments`;
+
+/** What the order is found from. What the course has no rule for is not asked about. */
+export const orderColumns = ({ waits, people }: RulesIn = { waits: true, people: true }) => ({
   order: scormPackages.lessonOrder,
   upload: scormPackages.storagePrefix,
-  waits: waitsFor(THE_ITEM, sql`enrolments`),
-  others: sql<boolean>`not ${isForThem(THE_ITEM, sql`enrolments`)}`,
+  waits: waits ? waitsFor(THE_ITEM, E) : sql<Waits[] | null>`null::jsonb`,
+  others: people ? sql<boolean>`not ${isForThem(THE_ITEM, E)}` : sql<boolean>`false`,
   status: sql<string | null>`coalesce(nullif(${scormAttempts.success},'unknown'),
  case when ${attempts.completedAt} is not null then 'completed' end,
  ${scormAttempts.live}->>'lessonStatus',${scormAttempts.base}->>'lessonStatus')`,
-};
+});
 
 export interface OrderedLesson extends LessonInOrder {
   order: ScormOrder | null;

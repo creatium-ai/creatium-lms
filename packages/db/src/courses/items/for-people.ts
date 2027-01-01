@@ -27,21 +27,26 @@ const asked = (enrolment: SQL): SQL => sql`
     and named.organisation_id = ${enrolment}.organisation_id
     and (named.kind = 'text' or choice.id is not null)`;
 
-/** Whether a lesson or a module itself is for this learner. It is for everyone without a rule. */
-const isMeant = (row: SQL, enrolment: SQL): SQL => sql`(${row}.opens_for is null or coalesce((
-  select case when ${row}.opens_for->>'match' = 'any' then bool_or(each_one.met)
+/** Whether one rule, read as `held.rules`, lets this learner in. */
+const isMet = (enrolment: SQL): SQL => sql`coalesce((
+  select case when held.rules->>'match' = 'any' then bool_or(each_one.met)
     else bool_and(each_one.met) end
-  from jsonb_array_elements(${row}.opens_for->'conditions') listed(rule)
-  cross join lateral (${asked(enrolment)}) each_one), true))`;
+  from jsonb_array_elements(held.rules->'conditions') listed(rule)
+  cross join lateral (${asked(enrolment)}) each_one), true)`;
 
 /**
  * Whether a lesson is for a learner: its own people and those of its module include them, or they
  * have started it. Who leaves a group keeps what they began. Without an enrolment somebody looks at
  * the course as its author, and sees all of it.
+ *
+ * The two rules are read as one list, so that the statement has `isMet` once. Postgres takes longer
+ * to plan it than to run it, and a launch asks this of every lesson three times.
  */
 export const isForThem = (item: SQL, enrolment: SQL): SQL => sql`(${enrolment}.id is null
-  or (${isMeant(item, enrolment)} and not exists (select 1 from course_modules holding
-    where holding.id = ${item}.module_id and not ${isMeant(sql`holding`, enrolment)}))
+  or not exists (
+    select 1 from unnest(array[${item}.opens_for, (select holding.opens_for
+      from course_modules holding where holding.id = ${item}.module_id)]) held(rules)
+    where held.rules is not null and not ${isMet(enrolment)})
   or exists (select 1 from attempts kept
     where kept.enrolment_id = ${enrolment}.id and kept.item_id = ${item}.id))`;
 

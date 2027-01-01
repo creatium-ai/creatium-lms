@@ -19,6 +19,7 @@ import { videoBeforeOf, type VideoBefore } from '../video-before.js';
 import { currentPackage, ownRun, orderColumns, type OrderedLesson } from '../scorm/order.js';
 import { type LearnerState, type LessonBefore, rulesOf, waitingIn, stateOf } from './in-order.js';
 import { closedUntil } from './opening.js';
+import { rulesIn } from './rules-in.js';
 import { isShown, THE_ITEM } from './shown.js';
 
 const { attempts, courseItems, courseModules, courses, enrolments } = schema;
@@ -93,7 +94,7 @@ function inOrder(modules: readonly MyModule[], waiting: Map<string, LessonBefore
 }
 
 /** Each lesson of a course that learners see, with how far an enrolment is in it. Without one nothing is started. */
-function rowsOf(
+async function rowsOf(
   db: Database,
   { courseId, enrolmentId }: { courseId: string; enrolmentId: string | null },
 ) {
@@ -101,7 +102,7 @@ function rowsOf(
   const isTheirEnrolment = enrolmentId === null ? sql`false` : eq(enrolments.id, enrolmentId);
   return db
     .select({
-      ...orderColumns,
+      ...orderColumns(await rulesIn(db, courseId)),
       moduleId: courseModules.id,
       moduleTitle: courseModules.title,
       isInOrder: courses.inOrder,
