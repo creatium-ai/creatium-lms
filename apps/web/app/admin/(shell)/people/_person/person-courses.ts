@@ -14,6 +14,8 @@ export interface PersonCourseRow extends CourseCover {
   id: string;
   title: string;
   state: 'not_started' | 'in_progress' | 'completed';
+  /** Completed, and taken again now for a new certificate. */
+  renewing?: true;
   /** From 0 to 1. */
   share: number;
   /** Empty while nothing was reported. */
@@ -43,11 +45,11 @@ const readsProgress = ({ permissions, unitRoles = [] }: CoursesViewer): boolean 
   permissions.includes(READ_PROGRESS) ||
   unitRoles.some((held) => held.permissions.includes(READ_PROGRESS));
 
-function toRow({ course, attempt, completedAt, scores }: PersonCourse): PersonCourseRow {
+function toRow({ course, attempt, completedAt, renewing, scores }: PersonCourse): PersonCourseRow {
   const { published, ...shown } = course;
   const about = { ...shown, scores: toScores(scores), draft: !published };
   if (completedAt !== null) {
-    return { ...about, state: 'completed', share: 1 };
+    return { ...about, state: 'completed', share: 1, ...(renewing ? { renewing } : {}) };
   }
   return attempt === null
     ? { ...about, state: 'not_started', share: 0 }

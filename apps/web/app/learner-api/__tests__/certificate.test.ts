@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET as file } from '../me/certificates/[certificateId]/download/route';
+import { POST as renewal } from '../me/courses/[courseId]/certificate/renewal/route';
 import { GET as award } from '../me/courses/[courseId]/certificate/route';
 
 const session = vi.hoisted(() => ({ token: 'synthetic' as string | null }));
@@ -40,6 +41,45 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe('renewing through the proxy', () => {
+  const renew = (courseId = id, site = 'same-origin') =>
+    renewal(request(site, 'POST'), { params: Promise.resolve({ courseId }) });
+
+  it('begins it for the person signed in', async () => {
+    const begun = {
+      startedAt: '2027-01-05T09:00:00.000Z',
+      certificateId: id,
+      expiresOn: '2027-02-01',
+    };
+    send.mockResolvedValueOnce(Response.json(begun));
+    const reply = await renew();
+    expect(await reply.json()).toEqual(begun);
+    expect(send).toHaveBeenCalledWith(
+      `https://api.example.test/me/courses/${id}/certificate/renewal`,
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
+  it('passes on what a refusal names, and never its text', async () => {
+    const details = [{ path: 'renewal.running', message: 'private details' }];
+    const error = { code: 'conflict', message: 'private details', requestId: 'r-1', details };
+    send.mockResolvedValueOnce(Response.json({ error }, { status: 409 }));
+    const reply = await renew();
+    expect(reply.status).toBe(409);
+    const text = await reply.text();
+    expect(JSON.parse(text)).toMatchObject({
+      error: { code: 'conflict', paths: ['renewal.running'] },
+    });
+    expect(text).not.toContain('private details');
+  });
+
+  it('refuses another site and an address that is no course', async () => {
+    expect((await renew(id, 'cross-site')).status).toBe(403);
+    expect((await renew('../launch')).status).toBe(404);
+    expect(send).not.toHaveBeenCalled();
+  });
 });
 
 describe('private certificate proxy', () => {

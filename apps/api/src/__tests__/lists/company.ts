@@ -141,6 +141,19 @@ async function seedSurvey(db: Db, company: ListedCompany, people: string[]) {
   await db.insert(s.surveyAnswers).values(rows);
 }
 
+async function seedAnnouncements(db: Db, { organisationId, course: courseId }: ListedCompany) {
+  await db.insert(s.courseAnnouncements).values(
+    each((i) => ({
+      id: crypto.randomUUID(),
+      organisationId,
+      courseId,
+      title: nameOf(i).slice(0, 80),
+      text: 'A new lesson is here',
+      createdAt: at(i),
+    })),
+  );
+}
+
 async function seedUnitPeople(db: Db, { organisationId, unit }: ListedCompany, people: string[]) {
   const places = people.map((userId) => ({ organisationId, orgUnitId: unit, userId }));
   await db.insert(s.orgUnitMembers).values(places);
@@ -234,6 +247,7 @@ export async function openListedCompany(): Promise<ListedCompany> {
     ...about,
   };
   await seedSurvey(db, company, people);
+  await seedAnnouncements(db, company);
   await seedNotifications(db, company);
   await seedUnitPeople(db, company, people);
   await givePaths(db, company, paths, groups);

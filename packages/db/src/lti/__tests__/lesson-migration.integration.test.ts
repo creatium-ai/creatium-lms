@@ -87,7 +87,9 @@ async function oldRows() {
     lineItems: await of(sql`select id, tool_id, course_id, score_maximum, created_at
       from lti_line_items order by id`),
     results: await of(sql`select * from lti_results order by line_item_id, user_id`),
-    attempts: await of(sql`select * from attempts order by id`),
+    attempts: await of(sql`select id, organisation_id, enrolment_id, item_id, number, started_at,
+      last_activity_at, completed_at, progress, time_spent_seconds, state
+      from attempts order by id`),
   };
 }
 
