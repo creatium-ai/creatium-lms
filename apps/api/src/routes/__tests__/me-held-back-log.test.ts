@@ -1,3 +1,4 @@
+import { DrizzleQueryError } from 'drizzle-orm';
 import express from 'express';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
@@ -12,6 +13,7 @@ import { registerMeRoutes } from '../me.js';
 const HELD_BACK = 'admin roles held back, two-step missing';
 const WAITING: Principal = { ...PERSON, adminNeedsCode: 'local' };
 const OTHER_ID = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a09';
+const LOST = new Error('Connection lost');
 const HOUR_MS = 3_600_000;
 
 /** `/me` for one signed-in person at a time, with every domain line it writes. */
@@ -46,12 +48,18 @@ it('documents both optional catalog flags in the OpenAPI response', () => {
 
 it('warns and still answers when the catalog check fails', async () => {
   const { me, logged } = meApp(undefined, () => {
-    throw new Error('Catalog offline');
+    throw new DrizzleQueryError('select from course_catalog_settings', [PERSON.id], LOST);
   });
   const res = await me(PERSON);
   expect(res.status).toBe(200);
   expect(res.body).toEqual({ ...PERSON, catalogCheckFailed: true });
-  expect(logged).toMatchObject([{ level: 'warn', msg: expect.stringMatching(/catalog/i) }]);
+  expect(logged).toMatchObject([
+    { level: 'warn', msg: expect.stringMatching(/catalog/i), error: expect.any(String) },
+  ]);
+  expect(logged[0]).not.toHaveProperty('err');
+  // The statement and what it was asked with stay out of the log.
+  expect(logged[0].error).not.toMatch(/course_catalog_settings/);
+  expect(logged[0].error).not.toContain(PERSON.id);
 });
 
 describe('GET /me when an admin role is held back for want of a one-time code', () => {

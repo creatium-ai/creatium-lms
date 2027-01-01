@@ -78,7 +78,7 @@ test('a change made in another tab is shown beside what the draft would change',
   ).toHaveText([
     'Names are shown with new answers',
     'Question changed: “How useful was this course?” to “Was this course useful?”',
-    'Answers that are not shown yet are dropped',
+    'Answers without a name that are not shown yet are dropped',
   ]);
   await atEverySize(page, async () => {
     const saved = review.getByRole('region', { name: 'Saved now' });

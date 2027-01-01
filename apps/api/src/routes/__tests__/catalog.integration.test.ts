@@ -21,7 +21,7 @@ let learner: string;
 let admin: string;
 const on = { enabled: true, was: false };
 const off = { enabled: false, was: true };
-const hidden = { available: false, courses: [] };
+const hidden = { items: [], nextCursor: null };
 const list = '/me/catalog';
 const path = () => `/courses/${course}/catalog`;
 const join = () => `${list}/${course}`;
@@ -103,13 +103,12 @@ describe('catalog settings', () => {
     expect((await as(learner).get(list)).body).toEqual(hidden);
     await t.db.update(schema.courses).set({ published: true }).where(eq(schema.courses.id, course));
     expect((await as(learner).get(list)).body).toEqual({
-      available: true,
-      courses: [
+      nextCursor: null,
+      items: [
         {
           id: course,
           title: 'Leading a conversation',
           category: null,
-          description: null,
           coverPhoto: null,
           coverVersion: null,
         },
@@ -127,8 +126,8 @@ describe('catalog settings', () => {
     expect(results.map(({ body }) => body.status).sort()).toEqual(['already_enrolled', 'joined']);
     const mine = await as(learner).get('/me/courses').expect(200);
     expect(mine.body.items).toMatchObject([{ course: { id: course } }]);
-    expect((await as(learner).get(list)).body).toEqual({ available: true, courses: [] });
-    expect((await other.get(list)).body.courses).toHaveLength(1);
+    expect((await as(learner).get(list)).body).toEqual(hidden);
+    expect((await other.get(list)).body.items).toHaveLength(1);
     await save(off).expect(200);
     const enrolled = await t.db
       .select()
@@ -154,7 +153,7 @@ describe('catalog settings', () => {
       .where(eq(schema.courses.id, course));
     await as(learner).get(picture).expect(404);
     await save(on).expect(200);
-    expect((await as(learner).get(list)).body.courses).toMatchObject([{ coverVersion: version }]);
+    expect((await as(learner).get(list)).body.items).toMatchObject([{ coverVersion: version }]);
     expect((await as(learner).get(picture).expect(200)).body).toMatchObject({ version });
     const elsewhere = await seedOrganisation(t.db);
     const stranger = await seedPerson(t.db, elsewhere, { status: 'active' });
@@ -172,9 +171,9 @@ describe('catalog settings', () => {
     course = row.courseId;
     await save(on).expect(200);
     await manager().delete(`/courses/${course}/enrolments/${row.userId}`).expect(200);
-    expect((await as(row.userId).get(list)).body.courses).toEqual([]);
+    expect((await as(row.userId).get(list)).body.items).toEqual([]);
     await as(row.userId).put(join()).expect(404);
-    expect((await as(learner).get(list)).body.courses).toMatchObject([{ id: course }]);
+    expect((await as(learner).get(list)).body.items).toMatchObject([{ id: course }]);
     const elsewhere = await seedOrganisation(t.db);
     const outsiderId = await seedPerson(t.db, elsewhere, { status: 'active' });
     const outsider = as(outsiderId, 'learner', elsewhere);

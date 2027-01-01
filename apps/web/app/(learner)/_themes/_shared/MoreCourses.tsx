@@ -1,9 +1,9 @@
 import type { JSX } from 'react';
-import type { CoursePages } from '../../_courses/use-course-pages';
+import type { ListPages } from '../../_courses/use-list-pages';
 import { useLook } from './look';
 
 interface MoreCoursesProps {
-  pages: CoursePages;
+  pages: ListPages<unknown>;
   more: (button: HTMLButtonElement) => void;
 }
 

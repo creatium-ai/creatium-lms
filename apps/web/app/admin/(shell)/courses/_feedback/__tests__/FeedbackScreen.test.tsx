@@ -78,6 +78,12 @@ describe('what a course asks', () => {
     expect(screen.getByText(FEEDBACK_COPY.dropsWaiting)).toBeTruthy();
   });
 
+  it('says so too while names are shown, for answers from before', () => {
+    show(aSurvey({ questions: [STARS], withNames: true }));
+    write(1, 'Was it worth your time?');
+    expect(screen.getByText(FEEDBACK_COPY.dropsWaiting)).toBeTruthy();
+  });
+
   it('is not saved while a question is empty, and goes to it', async () => {
     show(aSurvey({ questions: [STARS] }));
     await press('Add a question');
@@ -228,7 +234,7 @@ describe('reviewing a conflicting save', () => {
       'Names are shown with new answers',
       'New question: Was it useful?',
       `Question removed: ${WORDS.text}`,
-      'Answers that are not shown yet are dropped',
+      'Answers without a name that are not shown yet are dropped',
     ]);
     expect(saveFeedbackAction).toHaveBeenCalledTimes(1);
     await press('Cancel');
