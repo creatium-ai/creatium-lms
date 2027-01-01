@@ -66,7 +66,7 @@ export function MissingCourse({
   );
 }
 
-export interface CourseScreenProps extends Pick<DetailsPanelProps, 'catalog'> {
+export interface CourseScreenProps extends Pick<DetailsPanelProps, 'catalog' | 'skills'> {
   view: CourseView;
   /** What the course is made of. Left out where there is no course to show. */
   content?: ModulesView;
@@ -151,6 +151,7 @@ function Details(props: OneCourseProps & Pick<DetailsPanelProps, 'state' | 'cont
       feedback={<FeedbackSection courseId={course.id} view={props.feedback} />}
       certificates={abilities.manageCourses ? props.certificates : null}
       catalog={props.catalog}
+      skills={props.skills}
       mayRead={<MayReadSection courseId={course.id} view={props.mayRead} />}
       assigned={
         isKnown ? (

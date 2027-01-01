@@ -19,6 +19,7 @@ import type { AddressParams } from '../_list/list-state';
 import { loadMayRead } from '../_mayread/load';
 import { loadModules } from '../_modules/load';
 import { loadRemoved } from '../_removed/load';
+import { loadSkillsCard } from '../_skills/load';
 import { loadOtherTools } from '../_tool/load';
 
 interface PageProps {
@@ -70,16 +71,34 @@ async function loadNumbers(course: Course, abilities: Abilities) {
 
 /** What the page shows besides the course itself and its lessons. */
 async function loadParts(course: Course, abilities: Abilities, query: AddressParams, lms: string) {
-  const [[assigned, catalog, learners], address, tools, assistants, feedback, certificates] =
-    await Promise.all([
-      loadPeople(course.id, abilities, query),
-      openAddress(),
-      loadOtherTools(course),
-      loadAssistants(course),
-      loadFeedback(course.id),
-      abilities.manageCourses ? loadCertificateCard(course, lms) : null,
-    ]);
-  return { assigned, catalog, learners, address, tools, assistants, feedback, certificates };
+  const [
+    [assigned, catalog, learners],
+    address,
+    tools,
+    assistants,
+    feedback,
+    certificates,
+    skills,
+  ] = await Promise.all([
+    loadPeople(course.id, abilities, query),
+    openAddress(),
+    loadOtherTools(course),
+    loadAssistants(course),
+    loadFeedback(course.id),
+    abilities.manageCourses ? loadCertificateCard(course, lms) : null,
+    abilities.manageCourses ? loadSkillsCard(course.id) : null,
+  ]);
+  return {
+    assigned,
+    catalog,
+    learners,
+    address,
+    tools,
+    assistants,
+    feedback,
+    certificates,
+    skills,
+  };
 }
 
 export default adminPage('courses', async ({ me }, props: PageProps | undefined) => {

@@ -6,6 +6,7 @@ import type { ApiResult } from '../../_api/call';
 import { readCalendarLink } from '../../_api/calendar-link';
 import { listMyConnections } from '../../_api/connections';
 import { listMyCourses, readMyProfile, readMySummary } from '../../_api/learning';
+import { readMySkillCourses } from '../../_api/my-skill-courses';
 import { connectorOf } from '../_connections/connection-copy';
 import { usesSample } from '../_home/uses-sample';
 import type { Connector, Course, CourseTotals, Learning, Upskill } from './model';
@@ -33,14 +34,23 @@ export const sampleCourse = (id: string): Course | undefined =>
 
 // The page and its browser-tab title both need the profile; one request asks the API once.
 export const loadProfile = cache(() => readMyProfile());
+const loadSkillCourses = cache(readMySkillCourses);
 
 /** One skill of the person's profile. `undefined` says there is no such skill in it. */
 export async function loadUpskill(skillId: string): Promise<ApiResult<Upskill | undefined>> {
   if (usesSample()) {
     return { ok: true, data: SAMPLE_UPSKILL.find(({ id }) => id === skillId) };
   }
-  const profile = await loadProfile();
-  return profile.ok ? { ok: true, data: upskillOf(profile.data, skillId) } : profile;
+  const [profile, found] = await Promise.all([loadProfile(), loadSkillCourses(skillId)]);
+  if (!profile.ok) {
+    return profile;
+  }
+  // An id of no skill has no courses either, and the profile says there is no such skill.
+  if (!found.ok && found.failure.code !== 'not_found') {
+    return found;
+  }
+  const courses = found.ok ? found.data.courses : [];
+  return { ok: true, data: upskillOf(profile.data, skillId, courses) };
 }
 
 /** What the person's courses add up to. */

@@ -34,6 +34,7 @@ vi.mock('../../_learners/load', () => ({ loadLearners: vi.fn() }));
 vi.mock('../../_mayread/load', () => ({ loadMayRead: vi.fn() }));
 vi.mock('../../_modules/load', () => ({ loadModules: vi.fn() }));
 vi.mock('../../_removed/load', () => ({ loadRemoved: vi.fn() }));
+vi.mock('../../_skills/load', () => ({ loadSkillsCard: () => null }));
 vi.mock('../../_actions/actions', () => ({}));
 
 const open = async (query?: Record<string, string>) =>

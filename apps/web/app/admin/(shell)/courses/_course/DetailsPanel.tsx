@@ -21,6 +21,8 @@ export interface DetailsPanelProps {
   /** What the course may read about a learner. */
   mayRead?: ReactNode;
   certificates?: ReactNode;
+  /** Which skills finishing it is shown for. */
+  skills?: ReactNode;
   /** What the course asks once it is finished. */
   feedback?: ReactNode;
   /** Only present for authors with catalog settings access. */
@@ -74,6 +76,7 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
           <Facts {...{ course, state, content, tool }} />
         </S.PanelCard>
         {props.certificates}
+        {props.skills}
         {feedback}
         {mayRead}
         {props.catalog}
