@@ -168,6 +168,21 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     whose: own,
   },
   {
+    table: schema.badgeAwards,
+    time: schema.badgeAwards.givenAt,
+    file: 'person',
+    as: 'badges',
+    why: 'the badges they were given',
+    gives: columns('given_at taken_back_at taken_back_by_admin'),
+    leaves: [...PLACE, 'id', 'badge_id', 'earned_by', 'page_key'],
+    reads: {
+      badge: sql`(select b.name from badges b where b.id = badge_awards.badge_id)`,
+      for: sql`(select b.about from badges b where b.id = badge_awards.badge_id)`,
+      public_page: sql`case when taken_back_at is null then '/public/badges/' || page_key end`,
+    },
+    whose: own,
+  },
+  {
     table: schema.mailQueue,
     time: schema.mailQueue.createdAt,
     file: 'person',

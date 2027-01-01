@@ -56,7 +56,7 @@ export type LearnerThemeId = z.infer<typeof LearnerThemeId>;
 export const LearnerThemeChoice = z.strictObject({ theme: LearnerThemeId.nullable() });
 export type LearnerThemeChoice = z.infer<typeof LearnerThemeChoice>;
 
-const PictureVersion = z.object({ version: z.uuid() });
+export const PictureVersion = z.object({ version: z.uuid() });
 
 /** Whether learners may see the desktop downloads page. */
 export const DesktopChoice = z.strictObject({ visible: z.boolean() });

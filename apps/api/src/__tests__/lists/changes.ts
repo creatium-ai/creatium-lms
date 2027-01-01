@@ -109,6 +109,13 @@ const oneMoreOffer = (company: ListedCompany, title: string) => sql`
   insert into course_catalog_settings (organisation_id, course_id, enabled)
   select ${company.organisationId}, id, true from made`;
 
+/** One more person with the badge, before or after all others. */
+const oneMoreHolder = (company: ListedCompany, name: string) => sql`
+  with made as (${copyOf('users', oneOf('users', company), { display_name: name, ...person() })}
+    returning id)
+  insert into badge_awards (organisation_id, badge_id, user_id)
+  select ${company.organisationId}, ${company.badge}, id from made`;
+
 const TARGETS: Changes = {
   move: rename('skills', 'name'),
   remove: (id, { job }) =>
@@ -150,6 +157,12 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
     remove: (text, { question }) =>
       sql`delete from survey_answers where answers -> ${question}::text ->> 'text' = ${text}`,
     add: addTexts,
+  },
+  '/badges/:id/people': {
+    ...PEOPLE,
+    startsAgain: true,
+    remove: (id) => sql`update badge_awards set taken_back_at = now() where user_id = ${id}`,
+    add: (company) => Object.values(PLACE).map((name) => oneMoreHolder(company, name)),
   },
   '/company-policies/:id/people': {
     ...PEOPLE,

@@ -26,6 +26,7 @@ const ALL_SETTINGS = [
   'general',
   'people-fields',
   'policies',
+  'badges',
   'email',
   'jobs',
   'notifications',

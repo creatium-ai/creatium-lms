@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { saveAiCoachPicture } from '../ai-coach.js';
 import { findBrandPicture, removeBrandPicture, saveBrandPicture } from '../brand.js';
 import { saveCoursePicture } from '../courses/cover.js';
+import { setPicture } from '../badges/picture.js';
 import { companyStorageBytes } from '../company-storage.js';
 import { addScormPackage } from '../courses/scorm/packages.js';
 import { deleteCourse } from '../courses/delete.js';
@@ -12,6 +13,7 @@ import { organisations } from '../schema.js';
 import { attachVideo } from '../videos/attach.js';
 import { claimCompletion, endVideoUpload, startVideoUpload } from '../videos/uploads.js';
 import { launchCmi5, seedCmi5Package, textDocument } from './cmi5-seeds.js';
+import { seedBadge } from './badge-seeds.js';
 import { seedCourse, seedEnrolment, stored, unnamed } from './course-seeds.js';
 import { newPackage, seedScormPackage } from './scorm-seeds.js';
 import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from './test-db.js';
@@ -55,6 +57,24 @@ async function gone(...[db, actor, id]: Parameters<typeof deleteCourse>) {
 }
 
 describe('all files of one company', () => {
+  it('counts the pictures of badges, and one that is replaced only once', async () => {
+    const used = () =>
+      t.db
+        .select({ bytes: companyStorageBytes })
+        .from(organisations)
+        .where(eq(organisations.id, org));
+    const badgeId = await seedBadge(t.db, org, { picture: Buffer.alloc(100) });
+    await seedBadge(t.db, other, { picture: Buffer.alloc(50) });
+    expect(await used()).toEqual([{ bytes: 100 }]);
+    const set = (size: number) =>
+      t.db.transaction((tx) => setPicture(tx, { organisationId: org, badgeId }, picture(size)));
+    const course = await seedCourse(t.db, org);
+    await seedScormPackage(t.db, org, course, { totalBytes: MiB - 100 });
+    await expect(set(101)).rejects.toMatchObject(tooMuch);
+    await set(100);
+    expect(await used()).toEqual([{ bytes: MiB }]);
+  });
+
   it('adds every retained version, logos, backgrounds and coach pictures, with credit for a replacement or removal', async () => {
     const actor = unnamed(org);
     const course = await seedCourse(t.db, org);

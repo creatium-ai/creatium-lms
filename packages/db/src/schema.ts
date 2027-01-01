@@ -62,4 +62,6 @@ export * from './schema/course-emails.js';
 export * from './schema/due-reminders.js';
 export * from './schema/notifications.js';
 export * from './schema/company-policies.js';
+export * from './schema/badge-pictures.js';
+export * from './schema/badges.js';
 export * from './schema/background-jobs.js';

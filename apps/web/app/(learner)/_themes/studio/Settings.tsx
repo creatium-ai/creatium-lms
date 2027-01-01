@@ -3,7 +3,15 @@ import type { JSX } from 'react';
 import { SETTINGS_TITLE } from '../../_ui/routes';
 import type { SettingsProps } from '../types';
 import { RememberEmpty } from '../known-empty';
-import { CalendarCard, Connectors, DownloadMyData, GoogleSignIn, MyLms, MyPolicies } from './parts';
+import {
+  CalendarCard,
+  Connectors,
+  DownloadMyData,
+  GoogleSignIn,
+  MyBadges,
+  MyLms,
+  MyPolicies,
+} from './parts';
 import ui from './ui.module.css';
 
 /** What a person sets for themselves: their own accounts, their LMSs and their calendar. */
@@ -12,6 +20,7 @@ export function Settings({
   google,
   calendar,
   desktopApp,
+  badges,
   policies,
   ...own
 }: SettingsProps): JSX.Element {
@@ -25,6 +34,7 @@ export function Settings({
       <GoogleSignIn since={google} />
       {lms ? <MyLms items={lms} /> : null}
       <CalendarCard calendar={calendar} />
+      {badges ? <MyBadges {...badges} /> : null}
       {policies ? <MyPolicies items={policies} /> : null}
       {desktopApp ? <DesktopLink /> : null}
       <DownloadMyData />

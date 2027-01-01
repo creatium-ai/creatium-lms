@@ -1,7 +1,7 @@
 import { JOB_LABELS, JobKey, type AuditEvent, type AuditParty } from '@open-lms/contracts';
-import { placeName } from '../../../../_ui/place-name';
 import { providerDetail } from '../../../../_ui/providers';
 import { roleLabel } from '../../../people/_copy/roles';
+import { BADGE_FIELDS } from './badge-fields';
 import { CATEGORY_DETAILS } from './category-details';
 import { coversText } from './covers';
 import { EMAIL_DETAILS } from './email-details';
@@ -10,6 +10,7 @@ import { MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
 import { MODULE_COUNTS, moduleLines } from './module-details';
 import { OWN_FIELD_PARTS } from './own-field-parts';
 import { PACKAGE_DETAILS } from './package-details';
+import { placeLine } from './place-line';
 import { POLICY_DETAILS, POLICY_FIELDS } from './policy-details';
 import { TOOL_FIELDS } from './tool-fields';
 import { TOOL_GROUP_DETAILS } from './tool-group-details';
@@ -67,6 +68,7 @@ const FIELDS_OF: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   organisation: ORGANISATION_FIELDS,
   own_field: OWN_FIELD_PARTS,
   company_policy: POLICY_FIELDS,
+  badge: BADGE_FIELDS,
   ai_provider: { endpoint: 'address' },
 };
 const LEARNER_FIELDS: Readonly<Record<string, string>> = {
@@ -197,14 +199,9 @@ export function detailLines(
     if (key === 'kind') {
       return coversText(list(value), subject);
     }
-    if (key === 'courseId') {
-      return `Course: ${placeName('course', within)}`;
-    }
-    if (key === 'copiedFrom') {
-      return `Copied from: ${placeName('course', within)}`;
-    }
-    if (key === 'groupId') {
-      return `Group: ${placeName('group', within)}`;
+    const place = placeLine(key, within);
+    if (place) {
+      return place;
     }
     // Somebody's own words, not one of the codes a video is refused with.
     if (key === 'reason' && subject.type === 'person') {

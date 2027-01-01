@@ -5,6 +5,7 @@ import { initialsOf } from '@open-lms/maker-ui';
 import { useContext, useState, type JSX, type ReactNode } from 'react';
 import { DesktopLink } from '../../../_desktop/DesktopLink';
 import { MY_LMS_PATH, MY_LMS_TITLE } from '../../../_lms/paths';
+import { MINE as MY_BADGES } from '../../../_badges/copy';
 import { MINE } from '../../../_policies/copy';
 import { ADMIN_HOME } from '../../../admin/_menu/menu';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
@@ -17,6 +18,7 @@ import {
   Connectors,
   DownloadMyData,
   GoogleSignIn,
+  MyBadges,
   MyLms,
   MyPolicies,
 } from '../paper/parts';
@@ -87,7 +89,8 @@ function AccountLinks({ download, hasMessage }: LinksProps): JSX.Element | null 
 
 type Parts = SettingsProps & { phone: boolean };
 
-function Services({ google, lms, calendar, desktopApp, policies, phone }: Parts): JSX.Element {
+function Services(props: Parts): JSX.Element {
+  const { google, lms, calendar, desktopApp, badges, policies, phone } = props;
   const showSignIn = useShowsApps(google ? 1 : 0);
   return (
     <div className={styles.services}>
@@ -104,6 +107,11 @@ function Services({ google, lms, calendar, desktopApp, policies, phone }: Parts)
       {calendar !== undefined && (
         <Disclosure label="Calendar" inline={!phone} initiallyOpen={calendar === 'failed'}>
           <CalendarCard calendar={calendar} />
+        </Disclosure>
+      )}
+      {badges && (
+        <Disclosure label={MY_BADGES} inline={!phone}>
+          <MyBadges {...badges} />
         </Disclosure>
       )}
       {policies && (

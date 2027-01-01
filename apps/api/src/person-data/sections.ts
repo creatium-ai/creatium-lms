@@ -1,3 +1,5 @@
+import { COMPANY_SECTIONS } from './company-sections.js';
+
 /** A column of the page: the name in the row, and the words above it. */
 type Column = readonly [name: string, words: string];
 
@@ -158,14 +160,7 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
     title: 'Consent answers',
     columns: [SERVICE, ANSWER, ['by', 'By'], ['recorded_at', 'When']],
   },
-  accepted_policies: {
-    title: 'Accepted policies',
-    columns: [
-      ['policy', 'Policy'],
-      ['version', 'Version'],
-      ['accepted_at', 'Accepted'],
-    ],
-  },
+  ...COMPANY_SECTIONS,
   notification_groups: { title: 'Notification groups', columns: [['group', 'Group'], SINCE] },
   notification_people: { title: 'Chosen for notifications', columns: [['created_at', 'Chosen']] },
   devices: {

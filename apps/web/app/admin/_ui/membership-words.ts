@@ -1,5 +1,5 @@
 import type { AuditEvent } from '@open-lms/contracts';
-import { groupPhrase, inCourse } from './place-name';
+import { badgePhrase, groupPhrase, inCourse } from './place-name';
 
 export type AfterName = (role: string, place: AuditEvent['within']) => string;
 
@@ -13,6 +13,8 @@ export const MEMBERSHIP_DID: Readonly<Record<string, string>> = {
   'group.members_removed': 'removed people from',
   'group.person_added': 'added',
   'group.person_removed': 'removed',
+  'badge.given': 'gave',
+  'badge.taken_back': 'took back from',
   'enrolment.added': 'enrolled',
   'enrolment.removed': 'took back the enrollment of',
   'enrolment.due_changed': 'changed the due date of',
@@ -26,10 +28,12 @@ export const MEMBERSHIP_DID: Readonly<Record<string, string>> = {
   'enrolment_rule.due_changed': 'changed a due date of',
 };
 
-/** What follows the name of a person who was enrolled or put in a group. */
+/** What follows the name of a person who was enrolled, put in a group or given a badge. */
 export const MEMBERSHIP_AFTER: Readonly<Record<string, AfterName>> = {
   'group.person_added': (_role, place) => `to ${groupPhrase(place)}`,
   'group.person_removed': (_role, place) => `from ${groupPhrase(place)}`,
+  'badge.given': (_role, place) => badgePhrase(place),
+  'badge.taken_back': (_role, place) => badgePhrase(place),
   'enrolment.added': inCourse,
   'enrolment.removed': inCourse,
   'enrolment.due_changed': inCourse,

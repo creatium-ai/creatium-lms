@@ -11,6 +11,7 @@ admins and auditors can read it. Nobody can change or delete a record from the L
   person next opens **Your account**
 - People who connected or disconnected a Google account to sign in with, or their own account at a connector
 - People who made, renewed or turned off the link that shows their due dates in a calendar. Never the link
+- People who made a badge of theirs public, or took its page away again. Never the address of the page
 - Every file made of [a person's data](#the-file-of-a-persons-data), by an admin or by the person
 - Roles: given and removed, for the whole organization or for one unit. That includes the
   [first admin](deploy.md#create-the-first-admin) of an install, and a role taken back with that setting

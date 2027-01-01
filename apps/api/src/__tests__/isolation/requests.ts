@@ -51,6 +51,8 @@ const notifications = '/admin/notifications';
 const noticeGroups = notifications + '/groups';
 const savedNotice = (a: Things) => noticeGroups + '/' + a.noticeGroup;
 const notice = { title: 'Notice', message: 'Hello' };
+const badges = '/badges';
+const BADGE = { name: 'First aid', about: 'Did it.', shape: 'round', goal: { kind: 'hand' } };
 const policies = '/company-policies';
 const POLICY = {
   title: 'Travel',
@@ -220,6 +222,24 @@ const requests: Record<string, With | With[]> = {
     () => ({ name: 'Updated title', expectedName: 'Real job' }),
   ),
   'DELETE /job-roles/:id': at((a) => `/job-roles/${a.jobRole}`),
+  'GET /badges': at(() => badges),
+  'POST /badges': at(
+    () => badges,
+    () => ({ ...BADGE, key: LAUNCH }),
+  ),
+  'GET /badges/:id': at((a) => `${badges}/${a.badge}`),
+  'PUT /badges/:id': at(
+    (a) => `${badges}/${a.badge}`,
+    () => ({ ...BADGE, active: true, revision: 0 }),
+  ),
+  'DELETE /badges/:id': at((a) => `${badges}/${a.badge}?revision=0`),
+  'GET /badges/:id/people': at((a) => `${badges}/${a.badge}/people`),
+  'PUT /badges/:id/people/:userId': at((a) => `${badges}/${a.badge}/people/${a.person}`),
+  'DELETE /badges/:id/people/:userId': at((a) => `${badges}/${a.badge}/people/${a.person}`),
+  'GET /me/badge-pictures/:version': at((a) => `/me/badge-pictures/${a.badgePicture}`),
+  'GET /me/badges': at(() => '/me/badges'),
+  'POST /me/badges/:id/page': at((a) => `/me/badges/${a.badgeAward}/page`),
+  'DELETE /me/badges/:id/page': at((a) => `/me/badges/${a.badgeAward}/page`),
   'GET /company-policies': at(() => policies),
   'POST /company-policies': at(
     () => policies,
@@ -1094,6 +1114,9 @@ export const leftOut: Record<string, string> = {
   'POST /invites/open/:token/password': 'the secret link is the credential',
   'GET /media/videos/:token': 'the secret link is the credential',
   'GET /calendar/:key': 'the secret link is the credential',
+  'GET /public/badges/:key': 'the secret link is the credential',
+  'GET /public/badges/:key/logo': 'the secret link is the credential',
+  'GET /public/badges/:key/picture': 'the secret link is the credential',
   'GET /admin/lti/keys': 'the public keys of the install',
   'POST /admin/lti/keys/rotate': 'the keys of the install',
   'POST /admin/ai-provider/:provider/check': 'calls the provider with the key it is given',

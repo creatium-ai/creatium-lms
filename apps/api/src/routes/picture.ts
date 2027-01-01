@@ -1,5 +1,6 @@
 import sharp from 'sharp';
 import {
+  BADGE_PICTURE_MAX_EDGE,
   ICON_MAX_EDGE,
   PICTURE_MAX_BYTES,
   PictureBody,
@@ -41,17 +42,28 @@ export function pictureOf({ contentType, data }: PictureBody) {
   return { contentType, bytes };
 }
 
-/** Decode the pixels before replacing a working icon. A header alone can claim any size. */
-export async function checkIcon(bytes: Buffer) {
-  const decoded = await sharp(bytes, { limitInputPixels: ICON_MAX_EDGE ** 2, failOn: 'warning' })
+/** The size of a picture that can be drawn. A header alone can claim any size. */
+async function sizeOf(bytes: Buffer, maxEdge: number) {
+  const decoded = await sharp(bytes, { limitInputPixels: maxEdge ** 2, failOn: 'warning' })
     .raw()
     .toBuffer({ resolveWithObject: true })
     .catch(() => null);
-  if (
-    !decoded ||
-    decoded.info.width !== decoded.info.height ||
-    decoded.info.width > ICON_MAX_EDGE
-  ) {
+  return decoded && Math.max(decoded.info.width, decoded.info.height) <= maxEdge
+    ? decoded.info
+    : null;
+}
+
+/** Anyone may be shown the picture of a badge, so it has to be one, and small. */
+export async function checkBadgePicture(bytes: Buffer) {
+  if (!(await sizeOf(bytes, BADGE_PICTURE_MAX_EDGE))) {
+    throw refused(`Choose a readable picture at most ${BADGE_PICTURE_MAX_EDGE} pixels wide`);
+  }
+}
+
+/** Decode the pixels before replacing a working icon. */
+export async function checkIcon(bytes: Buffer) {
+  const size = await sizeOf(bytes, ICON_MAX_EDGE);
+  if (!size || size.width !== size.height) {
     throw refused(`Choose a readable square tab icon at most ${ICON_MAX_EDGE} pixels wide`);
   }
 }

@@ -1,4 +1,5 @@
 import {
+  BADGE_PICTURE_MAX_BYTES,
   ICON_MAX_EDGE,
   PICTURE_MAX_BYTES,
   PictureType,
@@ -29,6 +30,12 @@ const TRIES = {
   logo: [
     { edge: 640, quality: 0.95 },
     { edge: 320, quality: 0.9 },
+  ],
+  // Twice the size it is shown in, and a PNG: the last of these fits whatever is on it.
+  badge: [
+    { edge: 256, quality: 1 },
+    { edge: 192, quality: 1 },
+    { edge: 128, quality: 1 },
   ],
   coach: [
     { edge: 1000, quality: 0.9 },
@@ -68,6 +75,9 @@ async function encode(
   kind: ShrinkKind,
   quality: number,
 ): Promise<Blob | null> {
+  if (kind === 'badge') {
+    return toBlob(canvas, 'image/png', quality);
+  }
   const webp = await toBlob(canvas, 'image/webp', quality);
   const isPhoto = kind === 'background' || kind === 'cover' || kind === 'page';
   const keep = !isPhoto || webp?.type === 'image/webp';
@@ -111,12 +121,13 @@ export const shrinkFor = (kind: BrandPictureKind, file: File): Promise<PictureBo
  * carries unseen, such as where it was taken. Null when it cannot be opened: `whyNot` says why.
  */
 export async function shrink(file: File, kind: ShrinkKind): Promise<PictureBody | null> {
+  const most = kind === 'badge' ? BADGE_PICTURE_MAX_BYTES : PICTURE_MAX_BYTES;
   try {
     const picture = await open(file);
     for (const { edge, quality } of TRIES[kind]) {
       const blob = await encode(draw(picture, edge, kind === 'icon'), kind, quality);
       const type = PictureType.safeParse(blob?.type);
-      if (blob && type.success && blob.size <= PICTURE_MAX_BYTES) {
+      if (blob && type.success && blob.size <= most) {
         return { contentType: type.data, data: await base64Of(blob) };
       }
     }

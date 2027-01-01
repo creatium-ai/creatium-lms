@@ -15,6 +15,7 @@ export const KEEPS_NAME: ReadonlySet<string> = new Set([
   'notification',
   'notification_group',
   'company_policy',
+  'badge',
 ]);
 
 interface Gone {

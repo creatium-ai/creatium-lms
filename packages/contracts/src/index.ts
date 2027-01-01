@@ -26,6 +26,7 @@ export * from './mail-settings.js';
 export * from './background-jobs.js';
 export * from './course-emails.js';
 export * from './reminders.js';
+export * from './badges.js';
 export * from './company-policies.js';
 export * from './notifications.js';
 export * from './devices.js';

@@ -19,7 +19,7 @@ import {
   type AfterName,
 } from './membership-words';
 import { ORGANISATION_DID } from './organisation-words';
-import { CALENDAR_LINK_DID, changedThemselves, OWN_SIGN_IN_DID } from './own-account-words';
+import { changedThemselves, OWN_ACCOUNT_DID } from './own-account-words';
 import { providerLabel } from './providers';
 import { KIND, NAMELESS } from './subject-words';
 import { UPLOAD_DID, UPLOAD_ENDS } from './upload-words';
@@ -83,8 +83,7 @@ const DID: Readonly<Record<string, string>> = {
   'library_item.archived': 'archived',
   'library_item.restored': 'restored',
   ...MEMBERSHIP_DID,
-  ...OWN_SIGN_IN_DID,
-  ...CALENDAR_LINK_DID,
+  ...OWN_ACCOUNT_DID,
   'ai_coach.changed': 'changed the AI coach of',
   ...BRAND_DID,
   'connector.connected': 'connected the LMS to',
@@ -126,6 +125,7 @@ const ENDS = new Set([
   'learning_path.deleted',
   'own_field.deleted',
   'company_policy.deleted',
+  'badge.deleted',
   'job_role.deleted',
   'notification.deleted',
   'notification_group.deleted',

@@ -1,0 +1,130 @@
+import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
+import { recordAudit } from '../audit.js';
+import { afterPosition } from '../groups/read.js';
+import { type GroupListPosition } from '../groups/types.js';
+import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
+import { badgeAwards, badges, users } from '../schema.js';
+import { type Database } from '../sign-in.js';
+import { changingBadges, refused } from './hold.js';
+import { type BadgePeoplePage, type BadgeRefused } from './types.js';
+
+const a = badgeAwards;
+// The order of every list of people: by name, or by email for someone without one.
+const sortName = sql<string>`lower(coalesce(${users.displayName}, ${users.email}))`;
+
+interface Of {
+  organisationId: string;
+  badgeId: string;
+}
+
+const held = ({ organisationId, badgeId }: Of) =>
+  and(eq(a.organisationId, organisationId), eq(a.badgeId, badgeId), isNull(a.takenBackAt));
+
+/** One page of the people who have a badge. */
+export async function listBadgePeople(
+  db: Database,
+  of: Of,
+  { limit, after }: { limit: number; after?: GroupListPosition },
+): Promise<BadgePeoplePage> {
+  const rows = await db
+    .select({
+      id: users.id,
+      name: users.displayName,
+      email: users.email,
+      givenAt: a.givenAt,
+      byHand: sql<boolean>`${a.earnedBy} is null`,
+      sortName,
+    })
+    .from(a)
+    .innerJoin(users, and(eq(users.id, a.userId), eq(users.organisationId, of.organisationId)))
+    .where(and(held(of), ...afterPosition(sortName, sql`${users.id}`, after)))
+    .orderBy(asc(sortName), asc(users.id))
+    .limit(limit + 1);
+  const page = rows.slice(0, limit);
+  const last = page.at(-1);
+  return {
+    people: page.map(({ sortName: _sortName, ...person }) => person),
+    next: last && rows.length > limit ? { sortName: last.sortName, id: last.id } : null,
+  };
+}
+
+export const countBadgePeople = (db: Database, of: Of): Promise<number> => db.$count(a, held(of));
+
+interface Given {
+  badgeId: string;
+  userId: string;
+}
+
+/** Gives a badge by hand. Somebody who has it keeps the one they have. */
+export const giveBadge = (
+  db: Database,
+  actor: PeopleActor,
+  policy: PeoplePolicy,
+  { badgeId, userId }: Given,
+): Promise<{ ok: true } | BadgeRefused> =>
+  changingBadges<{ ok: true }>(db, actor, policy, async (tx) => {
+    const { organisationId } = actor;
+    const [badge] = await tx
+      .select({ active: badges.active })
+      .from(badges)
+      .where(and(eq(badges.id, badgeId), eq(badges.organisationId, organisationId)));
+    if (!badge) {
+      return refused('not_found');
+    }
+    if (!badge.active) {
+      return refused('inactive');
+    }
+    const [person] = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(
+        and(
+          eq(users.id, userId),
+          eq(users.organisationId, organisationId),
+          ne(users.status, 'deactivated'),
+        ),
+      );
+    if (!person) {
+      return refused('no_person');
+    }
+    const added = await tx
+      .insert(a)
+      .values({ organisationId, badgeId, userId })
+      .onConflictDoNothing()
+      .returning({ id: a.id });
+    if (added.length > 0) {
+      await recordAudit(tx, actor, {
+        action: 'badge.given',
+        targetId: userId,
+        details: { badgeId },
+      });
+    }
+    return { ok: true };
+  });
+
+/**
+ * Takes a badge back: from now on it comes only by hand. That it was given stays recorded. Nobody
+ * had it: nothing changes.
+ */
+export const takeBadgeBack = (
+  db: Database,
+  actor: PeopleActor,
+  policy: PeoplePolicy,
+  { badgeId, userId }: Given,
+): Promise<{ ok: true } | BadgeRefused> =>
+  changingBadges<{ ok: true }>(db, actor, policy, async (tx) => {
+    const { organisationId } = actor;
+    const taken = await tx
+      .update(a)
+      .set({ takenBackAt: new Date(), takenBackByAdmin: true })
+      .where(and(held({ organisationId, badgeId }), eq(a.userId, userId)))
+      .returning({ id: a.id });
+    if (taken.length > 0) {
+      await recordAudit(tx, actor, {
+        action: 'badge.taken_back',
+        targetId: userId,
+        details: { badgeId },
+      });
+    }
+    return { ok: true };
+  });

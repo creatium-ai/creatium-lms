@@ -17,6 +17,8 @@ interface ChooseProps {
   /** Which picture, for a screen reader, where several buttons say the same. */
   of?: string;
   disabled?: boolean;
+  /** The kinds of files to offer, where not every picture will do. */
+  accept?: string;
   /** Another button in place of the usual one. */
   render?: (choose: () => void, reading: boolean) => ReactNode;
   onFile: (file: File) => Promise<void>;
@@ -39,7 +41,14 @@ function useChosen(onFile: ChooseProps['onFile']) {
 }
 
 /** Opens the browser's own file window. */
-export function ChooseButton({ label, of, disabled, render, onFile }: ChooseProps): JSX.Element {
+export function ChooseButton({
+  label,
+  of,
+  disabled,
+  accept = ACCEPT,
+  render,
+  onFile,
+}: ChooseProps): JSX.Element {
   const input = useRef<HTMLInputElement>(null);
   const { reading, chosen } = useChosen(onFile);
   const name = of === undefined ? label : `${label} ${of}`;
@@ -49,7 +58,7 @@ export function ChooseButton({ label, of, disabled, render, onFile }: ChooseProp
       <input
         ref={input}
         type="file"
-        accept={ACCEPT}
+        accept={accept}
         aria-label={name}
         hidden
         onChange={(event) => void chosen(event)}
