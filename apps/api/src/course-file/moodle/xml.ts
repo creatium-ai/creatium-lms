@@ -33,6 +33,11 @@ export class XmlReader {
     return parsed.root;
   }
 
+  /** Whether the backup has it, and it is more than is ever read of one file. */
+  isTooLong(name: string): boolean {
+    return this.archive.has(name) && this.archive.sizeOf(name) > MAX_BYTES;
+  }
+
   /** Undefined when the backup does not have it. */
   async find(name: string): Promise<Element | undefined> {
     return this.archive.has(name) ? this.read(name) : undefined;
