@@ -39,11 +39,16 @@ CREATE TABLE "webhooks" (
 	"events" text[] NOT NULL,
 	"sealed_secret" text NOT NULL,
 	"sealed_with" text NOT NULL,
+	"old_sealed_secret" text,
+	"old_sealed_with" text,
+	"old_secret_until" timestamp with time zone,
+	"revision" integer DEFAULT 0 NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "webhooks_id_organisation" UNIQUE("id","organisation_id"),
 	CONSTRAINT "webhooks_url" UNIQUE("organisation_id","url"),
 	CONSTRAINT "webhooks_one_kind_of_ids" CHECK (not "webhooks"."directory_ids" or "webhooks"."tool_id" is null),
-	CONSTRAINT "webhooks_https" CHECK ("webhooks"."url" like 'https://%')
+	CONSTRAINT "webhooks_https" CHECK ("webhooks"."url" like 'https://%'),
+	CONSTRAINT "webhooks_old_secret" CHECK (num_nonnulls("webhooks"."old_sealed_secret", "webhooks"."old_sealed_with", "webhooks"."old_secret_until") in (0, 3))
 );
 --> statement-breakpoint
 ALTER TABLE "webhook_deliveries" ADD CONSTRAINT "webhook_deliveries_webhook_fk" FOREIGN KEY ("webhook_id","organisation_id") REFERENCES "public"."webhooks"("id","organisation_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

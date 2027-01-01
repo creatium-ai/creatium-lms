@@ -5,7 +5,7 @@ import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { auditEvents, webhookDeliveries as deliveries } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { LEASE_MINUTES, type TakenDelivery } from './send.js';
-import { changingWebhooks, findWebhook, type WebhookRefusal } from './settings.js';
+import { changingWebhooks, findWebhook, type WebhookRefusal, type WebhookRow } from './settings.js';
 
 const TEST = 'test';
 const TESTED = 'webhook.tested';
@@ -29,6 +29,13 @@ export async function readWebhookDeliveries(
     .where(and(eq(deliveries.organisationId, organisationId), eq(deliveries.webhookId, id)))
     .orderBy(desc(deliveries.createdAt), desc(deliveries.id))
     .limit(limit);
+}
+
+/** Where a message goes, and what it is signed with. */
+function placeOf(webhook: WebhookRow) {
+  const { url, sealedSecret, sealedWith, oldSealedSecret, oldSealedWith, oldSecretUntil } = webhook;
+  const until = oldSecretUntil?.toISOString() ?? null;
+  return { url, sealedSecret, sealedWith, oldSealedSecret, oldSealedWith, oldSecretUntil: until };
 }
 
 /** A message that is about nobody, taken already: whoever asked for it sends it. */
@@ -68,7 +75,6 @@ export const addTestDelivery = (
       targetId: organisationId,
       details: { webhookHost: hostOf(webhook.url) },
     });
-    const { url, sealedSecret, sealedWith } = webhook;
     const happenedAt = row.happenedAt.toISOString();
-    return { ...row, personId: null, happenedAt, url, sealedSecret, sealedWith };
+    return { ...row, personId: null, happenedAt, ...placeOf(webhook) };
   });

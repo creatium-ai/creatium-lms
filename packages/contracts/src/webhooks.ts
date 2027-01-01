@@ -48,8 +48,11 @@ export const NewWebhookBody = z
   .refine(({ toolId, directoryIds }) => !toolId || !directoryIds, 'Choose one kind of ids');
 export type NewWebhookBody = z.infer<typeof NewWebhookBody>;
 
-/** `was`: the events as the sender saw them, so that nobody undoes what another admin saved. */
-export const WebhookEventsBody = z.strictObject({ events: Events, was: Events });
+/** What the sender saw. Refused (409) when somebody else changed the webhook since. */
+export const WebhookSeen = z.strictObject({ revision: z.int().nonnegative() });
+export type WebhookSeen = z.infer<typeof WebhookSeen>;
+
+export const WebhookEventsBody = WebhookSeen.extend({ events: Events });
 export type WebhookEventsBody = z.infer<typeof WebhookEventsBody>;
 
 export const WebhookParams = z.strictObject({ id: z.guid() });
@@ -61,6 +64,10 @@ export const Webhook = z.object({
   toolId: z.guid().optional(),
   directoryIds: z.literal(true).optional(),
   createdAt: z.iso.datetime(),
+  /** One more after each change. */
+  revision: z.int().nonnegative(),
+  /** Until then messages are signed with the secret before this one too. */
+  oldSecretUntil: z.iso.datetime().optional(),
   /** The server's key was changed and its secret no longer opens: nothing is sent. */
   secretLost: z.literal(true).optional(),
 });
@@ -77,7 +84,7 @@ export const WebhookList = z.object({
 });
 export type WebhookList = z.infer<typeof WebhookList>;
 
-/** A webhook just added. This is the only answer that holds its secret. */
+/** A webhook with a secret just made. This is the only answer that holds the secret. */
 export const IssuedWebhook = Webhook.extend({ secret: z.string().min(1) });
 export type IssuedWebhook = z.infer<typeof IssuedWebhook>;
 

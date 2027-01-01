@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lt, sql, type SQL } from 'drizzle-orm';
 import { openOrganisation } from '../company-access.js';
 import { rowsOf } from '../courses/raw.js';
 import { webhookDeliveries as deliveries, webhooks } from '../schema.js';
@@ -31,6 +31,10 @@ export interface TakenDelivery {
   url: string;
   sealedSecret: string;
   sealedWith: string;
+  /** The secret before it, which signs too until then. */
+  oldSealedSecret: string | null;
+  oldSealedWith: string | null;
+  oldSecretUntil: string | null;
 }
 
 export interface DeliveryOutcome {
@@ -78,6 +82,9 @@ type TakenRow = Omit<TakenDelivery, 'personId'> & {
   directoryIds: boolean;
 };
 
+const iso = (moment: SQL) =>
+  sql`to_char(${moment} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+
 /**
  * Takes the oldest that it is time for. The try is counted first, so a server that stops in the
  * middle leaves it to be tried again after the lease. The receiver knows it by its id.
@@ -98,8 +105,10 @@ const takeRows = (db: Database, webhookId: string, limit: number): Promise<Taken
         d.webhook_id::text as "webhookId", d.event, d.user_id::text as "userId",
         d.course_id::text as "courseId", d.course_title as "courseTitle",
         d.certificate_id::text as "certificateId",
-        to_char(d.happened_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "happenedAt",
-        d.tries, w.tool_id::text as "toolId", w.directory_ids as "directoryIds", w.url, w.sealed_secret as "sealedSecret", w.sealed_with as "sealedWith"`,
+        ${iso(sql`d.happened_at`)} as "happenedAt",
+        d.tries, w.tool_id::text as "toolId", w.directory_ids as "directoryIds", w.url, w.sealed_secret as "sealedSecret", w.sealed_with as "sealedWith",
+        w.old_sealed_secret as "oldSealedSecret", w.old_sealed_with as "oldSealedWith",
+        ${iso(sql`w.old_secret_until`)} as "oldSecretUntil"`,
   );
 
 /** Takes them, each with the id its person has there. One about somebody who is gone is not sent. */

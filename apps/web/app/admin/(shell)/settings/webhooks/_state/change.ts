@@ -3,6 +3,7 @@ import {
   NewWebhookBody,
   WebhookEventsBody,
   WebhookParams,
+  WebhookSeen,
   type WebhookDelivery,
 } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
@@ -11,6 +12,7 @@ import {
   changeWebhook,
   createWebhook,
   removeWebhook,
+  renewWebhookSecret,
   testWebhook,
 } from '../../../../../_api/webhooks';
 import { ADD, WEBHOOKS_PATH, type WebhookReason } from '../_copy';
@@ -27,6 +29,7 @@ export type AddResult =
   | { kind: 'invalid'; message: string }
   | Refused;
 export type ChangeResult = { kind: 'changed' } | Refused;
+export type SecretResult = { kind: 'renewed'; secret: string } | Refused;
 export type RemoveResult = { kind: 'removed' } | Refused;
 export type TestResult = { kind: 'tested'; delivery: WebhookDelivery } | Refused;
 
@@ -53,7 +56,7 @@ const REASONS: Readonly<Record<ApiFailure['kind'], WebhookReason>> = {
 const CONFLICTS: Readonly<Record<string, WebhookReason>> = {
   url: 'duplicate',
   limit: 'full',
-  events: 'moved',
+  revision: 'moved',
   toolId: 'no_tool',
   directoryIds: 'no_directory',
   tests: 'tests',
@@ -92,6 +95,16 @@ export async function changeOne(id: unknown, input: unknown): Promise<ChangeResu
     return FAILED;
   }
   return made(await changeWebhook(params.data.id, body.data), () => ({ kind: 'changed' }));
+}
+
+export async function renewOne(id: unknown, input: unknown): Promise<SecretResult> {
+  const params = WebhookParams.safeParse({ id });
+  const seen = WebhookSeen.safeParse(input);
+  if (!params.success || !seen.success) {
+    return FAILED;
+  }
+  const answer = await renewWebhookSecret(params.data.id, seen.data);
+  return made(answer, ({ secret }) => ({ kind: 'renewed', secret }));
 }
 
 export async function removeOne(id: unknown): Promise<RemoveResult> {

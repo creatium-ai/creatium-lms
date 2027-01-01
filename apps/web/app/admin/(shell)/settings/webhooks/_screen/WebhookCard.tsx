@@ -42,7 +42,7 @@ function Deliveries({ webhook, deliveries }: ShownWebhook): JSX.Element {
   );
 }
 
-export type WebhookDid = 'test' | 'change' | 'remove';
+export type WebhookDid = 'test' | 'change' | 'renew' | 'remove';
 
 export interface WebhookCardProps {
   shown: ShownWebhook;
@@ -56,6 +56,7 @@ export interface WebhookCardProps {
 const ACTIONS = [
   ['test', C.TEST.open],
   ['change', C.CHANGE.open],
+  ['renew', C.RENEW.open],
   ['remove', C.REMOVE.open],
 ] as const;
 
@@ -70,6 +71,11 @@ export function WebhookCard({ shown, directory, busy, onDo }: WebhookCardProps):
           <S.Address>{webhook.url}</S.Address>
           <S.Soft>{webhook.events.map((event) => C.EVENT_LABELS[event]).join(', ')}</S.Soft>
           {sharedWith === undefined ? null : <S.Soft>{C.sameIds(sharedWith)}</S.Soft>}
+          {webhook.oldSecretUntil ? (
+            <S.Soft>
+              {C.OLD_SECRET} <When at={webhook.oldSecretUntil} />
+            </S.Soft>
+          ) : null}
         </Parts.TokenText>
         {webhook.secretLost ? <Notice tone="warning">{C.SECRET_LOST}</Notice> : null}
         {webhook.directoryIds && !directory ? (

@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { recordAudit, type Transaction } from '../audit.js';
 import { hostOf, type WebhookEventName } from '../audit-webhooks.js';
 import { holdOpenCompany } from '../company-access.js';
@@ -122,16 +122,19 @@ export const addWebhook = (
 interface EventsEdit {
   id: string;
   events: WebhookEventName[];
-  /** What the sender saw. */
-  was: WebhookEventName[];
+  /** Of what the sender saw. */
+  revision: number;
 }
+
+/** What each change of a webhook writes beside it. */
+export const NEXT_REVISION = { revision: sql`${webhooks.revision} + 1` };
 
 /** What waits already is still sent: it happened while it was asked for. */
 export const changeWebhookEvents = (
   db: Database,
   actor: PeopleActor,
   policy: PeoplePolicy,
-  { id, events, was }: EventsEdit,
+  { id, events, revision }: EventsEdit,
 ): Promise<WebhookRow | WebhookRefusal> =>
   changingWebhooks(db, actor, policy, async (tx) => {
     const { organisationId } = actor;
@@ -143,12 +146,12 @@ export const changeWebhookEvents = (
     if (isDeepStrictEqual(before.events, events)) {
       return before;
     }
-    if (!isDeepStrictEqual(before.events, was)) {
+    if (before.revision !== revision) {
       return 'changed_meanwhile';
     }
     const [row] = await tx
       .update(webhooks)
-      .set({ events })
+      .set({ events, ...NEXT_REVISION })
       .where(one(organisationId, id))
       .returning();
     await recordAudit(tx, actor, {
@@ -179,19 +182,3 @@ export const removeWebhook = (
     });
     return 'removed';
   });
-
-/** Of every company, to seal them again after the server's key changed. */
-export const allWebhookSecrets = (db: Database): Promise<WebhookRow[]> =>
-  db.select().from(webhooks);
-
-/** Nothing when it was sealed again meanwhile. */
-export async function resealWebhookSecret(
-  db: Database,
-  { id, sealedSecret }: WebhookRow,
-  secret: SealedKey,
-): Promise<void> {
-  await db
-    .update(webhooks)
-    .set({ sealedSecret: secret.sealedKey, sealedWith: secret.sealedWith })
-    .where(and(eq(webhooks.id, id), eq(webhooks.sealedSecret, sealedSecret)));
-}

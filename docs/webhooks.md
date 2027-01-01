@@ -7,7 +7,8 @@ admin adds an address at **Settings > Connections > Webhooks**.
 
 1. Get an address from the other system. It starts with `https://`.
 2. Choose **Add webhook**, paste the address, and choose what to send.
-3. Copy the secret into the other system. It is shown only this once.
+3. Copy the secret into the other system. It is shown only this once. You can
+   [make a new one](#make-a-new-secret) later.
 4. Choose **Send a test**, and look for it in the other system.
 
 **Ids for people** is asked when you have [outside tools](architecture/lti.md) or a
@@ -17,6 +18,9 @@ only for that system. It can then tell who each person is.
 
 You can have five. An address is not changed later: remove it and add the new one, which gets a secret of
 its own. What is sent can be changed.
+
+If somebody else changed a webhook while you had the page open, your change is not saved. The page says so
+and shows the webhook as it is now.
 
 The server needs [`CONNECTOR_SECRETS_KEY`](deploy.md#encryption-keys), which encrypts the secrets.
 
@@ -67,14 +71,28 @@ check it with one of its libraries:
 
 - `webhook-id`: the id of the message
 - `webhook-timestamp`: when it was sent this time, in seconds
-- `webhook-signature`: `v1,` and the signature
+- `webhook-signature`: `v1,` and the signature. For a day after a [new secret](#make-a-new-secret) there
+  are two, with a space between them
 
 To check it yourself:
 
 1. Take the secret without `whsec_` and decode it from Base64. That is the key.
 2. Sign `id.timestamp.body` with HMAC-SHA256, with the body exactly as it came.
-3. Encode that as Base64 and compare it with what stands after `v1,`.
+3. Encode that as Base64 and compare it with what stands after `v1,`. With two signatures, one that fits is
+   enough.
 4. Refuse a message whose timestamp is more than five minutes old.
+
+### Make a new secret
+
+Choose **New secret** if you lost the secret, or if somebody else may have seen it. The new one is shown
+once.
+
+Messages are signed with the new secret at once. For 24 hours they are signed with the old one too, so the
+other system can go on checking them until you have changed it. The page says until when.
+
+Only the last two secrets count. If you make another one within the 24 hours, the older one stops at once.
+So if somebody else has the secret, make a new one twice. Then only secrets they have not seen are used, and
+the other system needs the last one before it can check a message again.
 
 ## Answers and tries
 
@@ -97,14 +115,14 @@ internet".
 
 Each company has its own share of a round.
 
-Adding, changing, removing and testing a webhook is in the [audit log](audit-log.md), with the host of the
-address, and with whose ids it has when they are not its own. The rest of the address and the secret are
-not.
+Adding, changing, removing and testing a webhook, and making a new secret, is in the
+[audit log](audit-log.md), with the host of the address, and with whose ids it has when they are not its
+own. The rest of the address and the secret are not.
 
 `CONTEXT_INSTALL_MODE` is about learner data for coaches and tools. It does not change what webhooks send.
 
 ## If the key of the server was lost
 
-The page says that a secret can no longer be read, and nothing is sent. Remove the webhook and add it
-again. When you [replace the key](ai-provider.md) with the old one still set, the secrets are encrypted
-with the new one by themselves.
+The page says that a secret can no longer be read, and nothing is sent. [Make a new secret](#make-a-new-secret)
+and put it into the other system. When you [replace the key](ai-provider.md) with the old one still set, the
+secrets are encrypted with the new one by themselves.
