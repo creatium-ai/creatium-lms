@@ -21,10 +21,10 @@ test('an admin checks a file of scores, saves it, and finds them in the gradeboo
   await expectSound(page);
 
   // The mock gives the first person of the course both scores.
-  const email = seedPeople().slice(-CROWD)[0]?.email;
+  const person = seedPeople().slice(-CROWD)[0];
   const file = [
     'email,lesson,score,reason',
-    `${email},Safety quiz,77,Taken on paper`,
+    `${person?.email},Safety quiz,77,Taken on paper`,
     'nobody@example.org,Safety quiz,80,Taken on paper',
   ].join('\r\n');
   const input = courses.main.locator('input[type="file"]');
@@ -46,5 +46,8 @@ test('an admin checks a file of scores, saves it, and finds them in the gradeboo
   await expectSound(page);
   await courses.main.getByRole('button', { name: 'See the gradebook' }).click();
   await page.waitForURL(`**${gradebook}`);
-  await expect(courses.main.getByRole('table').getByText('77%').first()).toBeVisible();
+  // The list goes by name over several pages, so the person is searched for.
+  await courses.main.getByRole('searchbox').fill(person?.displayName ?? '');
+  const row = courses.main.getByRole('row').filter({ hasText: person?.displayName ?? '' });
+  await expect(row.filter({ hasText: '77%' })).toBeVisible();
 });
