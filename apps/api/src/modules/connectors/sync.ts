@@ -5,6 +5,7 @@ import {
   failSync,
   isStillClaimed,
   personPrincipal,
+  removeLateSignIns,
   removeLeftBehind,
   requireOpenCompany,
   resealKey,
@@ -173,6 +174,7 @@ export async function syncDue(
 ) {
   await forgetEnded(db, connectors, log);
   await forgetLeftBehind(db, connectors, log);
+  await removeLateSignIns(db);
   const lanes = Array.from({ length: atOnce }, () =>
     syncUntilNoneDue(db, connectors, log, stopping),
   );

@@ -2,25 +2,35 @@
 
 import type { LessonFile } from '@open-lms/contracts';
 import { Button, FileDrop, Notice } from '@open-lms/maker-ui';
-import { useEffect, useRef, type JSX, type ReactNode } from 'react';
+import { useEffect, useRef, type JSX } from 'react';
 import { VisuallyHidden } from '../../../_ui/parts';
+import type { CloudSource } from '../_cloud-file/cloud-api';
+import { CloudButtons, CloudOpen } from '../_cloud-file/CloudPart';
+import { useCloudPick } from '../_cloud-file/useCloudPick';
+import { useCloudSources } from '../_cloud-file/useCloudSources';
+import { useFocusBack } from '../_cloud-file/useFocusBack';
 import { PackageArea, Plain } from '../_modules/package-part-styles';
-import { KindIcon } from '../_outline/KindIcon';
-import { KindTile } from '../_outline/outline-styles';
 import { Refused } from '../_package/Choosing';
 import { Area } from '../_package/styles';
 import { tenthsText } from '../_upload/amounts';
 import { Meter } from '../_upload/Meter';
-import { Soft } from '../_upload/styles';
 import { aboutFile, FILE_COPY as C } from './file-copy';
 import * as S from './file-styles';
+import { FileCard } from './FileCard';
 import { mayRetry, refusalText } from './refusals';
 import type { FileStage } from './run';
 import type { FileUpload } from './useFileUpload';
 
 const ACCEPT = '.pdf,.docx,.pptx';
 
-function Choosing({ upload }: { upload: FileUpload }): JSX.Element {
+interface ChoosingProps {
+  upload: FileUpload;
+  /** Where else a file can come from. */
+  sources: CloudSource[];
+}
+
+function Choosing({ upload, sources }: ChoosingProps): JSX.Element {
+  const cloud = useCloudPick({ onPick: upload.choose, onStart: upload.forget });
   const area = useRef<HTMLDivElement>(null);
   // The button that had focus went with the upload that was canceled or added.
   const takeFocus = upload.said !== '';
@@ -29,22 +39,30 @@ function Choosing({ upload }: { upload: FileUpload }): JSX.Element {
       area.current?.focus();
     }
   }, [takeFocus]);
+  const { view } = cloud;
+  useFocusBack(area, view.kind !== 'closed');
+  if (view.kind !== 'closed') {
+    return <CloudOpen view={view} cloud={cloud} />;
+  }
   return (
-    <Plain>
-      <Area ref={area} tabIndex={-1}>
-        <FileDrop
-          label={C.file}
-          hint={C.hint}
-          dropText={C.drop}
-          buttonLabel={C.choose}
-          accept={ACCEPT}
-          messages={{ type: (file) => C.notTaken(file.name) }}
-          value={null}
-          onChange={(file) => (file ? upload.choose(file) : undefined)}
-          onReject={upload.forget}
-        />
-      </Area>
-    </Plain>
+    <>
+      <Plain>
+        <Area ref={area} tabIndex={-1}>
+          <FileDrop
+            label={C.file}
+            hint={C.hint}
+            dropText={C.drop}
+            buttonLabel={C.choose}
+            accept={ACCEPT}
+            messages={{ type: (file) => C.notTaken(file.name) }}
+            value={null}
+            onChange={(file) => (file ? upload.choose(file) : undefined)}
+            onReject={upload.forget}
+          />
+        </Area>
+      </Plain>
+      <CloudButtons sources={sources} cloud={cloud} />
+    </>
   );
 }
 
@@ -66,39 +84,6 @@ function NotTaken({ upload }: { upload: FileUpload }): JSX.Element | null {
       reasons={[refusalText(refused)]}
       action={mayRetry(refused) ? again : undefined}
     />
-  );
-}
-
-interface CardProps {
-  name: string;
-  about?: string;
-  /** Which part of the upload this is: focus comes to the name when the button that had it goes. */
-  at: string;
-  action?: ReactNode;
-  children?: ReactNode;
-}
-
-function FileCard({ name, about, at, action, children }: CardProps): JSX.Element {
-  const title = useRef<HTMLParagraphElement>(null);
-  useEffect(() => {
-    if (document.activeElement === document.body) {
-      title.current?.focus();
-    }
-  }, [at]);
-  return (
-    <S.Card>
-      <KindTile>
-        <KindIcon kind="file" />
-      </KindTile>
-      <div>
-        <S.Name ref={title} tabIndex={-1}>
-          {name}
-        </S.Name>
-        {about ? <Soft>{about}</Soft> : null}
-      </div>
-      {action}
-      {children}
-    </S.Card>
   );
 }
 
@@ -135,6 +120,23 @@ function Sending({ stage, retry, cancel }: SendingProps): JSX.Element {
   );
 }
 
+type CopyingProps = Pick<FileUpload, 'cancel'> & {
+  stage: Extract<FileStage, { kind: 'copying' }>;
+};
+
+const Copying = ({ stage, cancel }: CopyingProps): JSX.Element => (
+  <FileCard
+    name={stage.fileName ?? stage.from}
+    about={`${C.copying(stage.from)}…`}
+    at={stage.kind}
+    action={
+      <Button size="sm" variant="secondary" onClick={cancel}>
+        {C.cancelCopy}
+      </Button>
+    }
+  />
+);
+
 interface ReadyProps {
   file: LessonFile;
   busy: boolean;
@@ -161,12 +163,15 @@ export interface FilePartProps {
 }
 
 function Shown({ upload, busy = false }: FilePartProps): JSX.Element {
+  const sources = useCloudSources();
   const { stage, retry, cancel, again } = upload;
   switch (stage.kind) {
     case 'choosing':
-      return <Choosing upload={upload} />;
+      return <Choosing upload={upload} sources={sources} />;
     case 'sending':
       return <Sending {...{ stage, retry, cancel }} />;
+    case 'copying':
+      return <Copying stage={stage} cancel={cancel} />;
     case 'checking':
       return <FileCard name={stage.fileName} about={`${C.checking}…`} at={stage.kind} />;
     default:
@@ -178,6 +183,8 @@ function saidOf({ stage, said }: FileUpload): string {
   switch (stage.kind) {
     case 'sending':
       return stage.isStalled ? C.stalled : tenthsText(stage.sent);
+    case 'copying':
+      return C.copying(stage.from);
     case 'checking':
       return C.checking;
     case 'ready':

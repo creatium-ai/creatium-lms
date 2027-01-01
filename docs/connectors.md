@@ -213,10 +213,36 @@ A yes alone sends nothing. An admin also has to allow accounts, deals, documents
 coach or roleplay, under **What it may read**. See
 [the context packet](architecture/context-packet.md).
 
+## Copy a file for a course
+
+Where Google Drive or OneDrive is set up, people who make courses can copy a PDF, Word or PowerPoint
+file from it, as a lesson or for the library. The LMS keeps its own copy, with the limits and checks of
+an upload. It does not follow later changes of the file.
+
+It is a sign-in of its own each time, apart from an account the person may have connected. The LMS
+asks for no lasting token. The one it gets is kept encrypted for ten minutes at most, and is deleted
+as soon as the file is copied.
+
+| Service      | What is asked for | What it opens                                                                                                   |
+| ------------ | ----------------- | --------------------------------------------------------------------------------------------------------------- |
+| Google Drive | `drive.file`      | Only the files the person picks in Google's own window                                                          |
+| OneDrive     | `Files.Read`      | The person's own files. Microsoft has no smaller one. The LMS lists them, and opens only the one that is picked |
+
+To set it up, use the same app and the same return address as above, and add:
+
+- **Google Drive:** in the Google Cloud project, turn on the **Google Picker API** next to the Google
+  Drive API, and add the scope `https://www.googleapis.com/auth/drive.file`. Documents made in Google
+  Docs or Slides are no files: download them as Word, PowerPoint or PDF first.
+- **OneDrive:** nothing more. Files that others shared, or in SharePoint sites, are not listed.
+
+Both use the web address of the LMS in a new window, so a browser has to allow it. This was built and
+tested with stand-ins. Try it once with a real account before you tell people about it.
+
 ## Routes
 
 They exist only while connectors are on. The `/admin` ones need `context.manage` (the admin and IT
-admin roles). The `/me` ones need no role and act on the caller's own account only.
+admin roles). The `/me` ones need no role and act on the caller's own account only. The `/cloud-files`
+ones need `courses.manage`.
 
 | Route                                            | What it does                                                  |
 | ------------------------------------------------ | ------------------------------------------------------------- |
@@ -230,6 +256,11 @@ admin roles). The `/me` ones need no role and act on the caller's own account on
 | `DELETE /me/connectors/:provider`                | Disconnects the caller's own account                          |
 | `PUT /me/connectors/:provider/coaches`           | Whether coaches may use what is read from it                  |
 | `POST /me/connectors/:provider/sync`             | Asks for a new read of it now                                 |
+| `GET /cloud-files`                               | Where a file can be copied from                               |
+| `POST /cloud-files/:provider/sign-in`            | The address to send a new window to                           |
+| `POST /cloud-files/open`                         | Trades the `state` and `code` that came back for a ticket     |
+| `POST /cloud-files/list`                         | One folder of OneDrive                                        |
+| `POST /cloud-files/copy`                         | Copies the picked file, and ends the sign-in                  |
 
 | Status               | Meaning                                                                        |
 | -------------------- | ------------------------------------------------------------------------------ |

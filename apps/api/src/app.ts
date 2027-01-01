@@ -23,6 +23,7 @@ import { registerPageDraft } from './routes/page-draft.js';
 import { startMail } from './mail/start.js';
 import { registerJobRoutes } from './routes/jobs.js';
 import { registerMailRoutes } from './routes/mail.js';
+import { registerCloudFileRoutes } from './routes/cloud-files.js';
 import { registerCompanyPolicyRoutes } from './routes/company-policies.js';
 import { registerMyCompanyPolicyRoutes } from './routes/my-company-policies.js';
 import { registerNotificationRoutes } from './routes/notifications.js';
@@ -133,6 +134,7 @@ function registerConnectors(api: Api, options: AppOptions): void {
     const db = databaseOf(options);
     registerConnectorAppRoutes(api, db, connectors);
     registerMyConnectorRoutes(api, db, connectors);
+    registerCloudFileRoutes(api, db, connectors, options);
   }
 }
 
