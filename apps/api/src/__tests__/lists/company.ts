@@ -20,6 +20,7 @@ export interface SeededRows {
   enrolled: string[];
   paths: string[];
   items: string[];
+  questions: string[];
   events: string[];
 }
 
@@ -159,6 +160,19 @@ async function seedUnitPeople(db: Db, { organisationId, unit }: ListedCompany, p
   await db.insert(s.roleAssignments).values(roles);
 }
 
+async function seedQuestions(db: Db, organisationId: string) {
+  const rows = each((i) => ({
+    organisationId,
+    kind: 'text' as const,
+    text: nameOf(i),
+    options: [],
+    accepted: ['Yes'],
+    category: i % 2 === 0 ? 'Safety' : null,
+    createdAt: at(i),
+  }));
+  return idsOf(await db.insert(s.questions).values(rows).returning({ id: s.questions.id }));
+}
+
 async function seedLibraryAndLog(db: Db, organisationId: string) {
   const { contentUrl, completionRule } = LINK_CONTENT;
   const items = each((i) => ({
@@ -207,7 +221,8 @@ export async function openListedCompany(): Promise<ListedCompany> {
   const unit = await seedUnits(db, organisationId);
   const job = await seedJobTitlesAndSkills(db, organisationId, [learner.id, ...people]);
   const { items, events } = await seedLibraryAndLog(db, organisationId);
-  const rows = { people, groups, courses, deleted, enrolled, paths, items, events };
+  const questions = await seedQuestions(db, organisationId);
+  const rows = { people, groups, courses, deleted, enrolled, paths, items, questions, events };
   const acceptedBy = people.filter((_, i) => i % 2 === 0);
   const policy = await seedCompanyPolicy(db, organisationId, { acceptedBy });
   const question = crypto.randomUUID();

@@ -54,6 +54,7 @@ import { registerOrgTreeRoutes } from './routes/org-tree.js';
 import { registerOverviewRoutes } from './routes/overview.js';
 import { registerPeopleRoutes } from './routes/people.js';
 import { registerProfileRoutes } from './routes/profile.js';
+import { registerQuestionRoutes } from './routes/questions.js';
 import { registerSetupRoutes } from './routes/setup.js';
 import { registerScimTokenRoutes } from './routes/scim-tokens.js';
 import { registerStatusRoutes } from './routes/status.js';
@@ -103,6 +104,7 @@ function registerDataRoutes(
   registerContentRoutes(api, db, lti, { ...options, maker, webOrigin: invites.webOrigin });
   registerLtiToolRoutes(api, db, lti);
   registerLibraryRoutes(api, db, lti);
+  registerQuestionRoutes(api, db);
   registerAiProviderRoutes(api, db, ai);
   registerCreatiumRoutes(api, db, options.creatium ?? NO_CREATIUM, options.scorm !== undefined);
   registerPageDraft(api, db, ai);

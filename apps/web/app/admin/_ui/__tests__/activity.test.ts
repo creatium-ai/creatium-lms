@@ -301,6 +301,16 @@ describe('an audit record as a sentence', () => {
     expect(sentence(event({ action, subject }))).toBe(expected);
   });
 
+  it.each([
+    ['question.created', 'Asha Rao added Who calls first? to the question bank'],
+    ['question.updated', 'Asha Rao changed Who calls first? in the question bank'],
+    ['question.archived', 'Asha Rao archived Who calls first? in the question bank'],
+    ['question.restored', 'Asha Rao restored Who calls first? in the question bank'],
+  ])('names the question (%s)', (action, expected) => {
+    const subject = { ...PERSON, type: 'question', name: 'Who calls first?' };
+    expect(sentence(event({ action, subject }))).toBe(expected);
+  });
+
   it('names the coach whose access to learner data changed', () => {
     const subject = { ...PERSON, type: 'course', name: 'Discovery call coach' };
     expect(sentence(event({ action: 'context_policy.updated', subject }))).toBe(

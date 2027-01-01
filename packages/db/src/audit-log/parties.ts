@@ -4,6 +4,7 @@ import { notDeleted } from '../courses/not-deleted.js';
 import * as schema from '../schema.js';
 import { keptNames } from './kept-names.js';
 import { type Lookup, type Named } from './lookup.js';
+import { questionsAsked } from './questions.js';
 import { type AuditPartyRecord } from './types.js';
 import { uploadsOf } from './uploads.js';
 import { type PartyKey } from './within.js';
@@ -165,6 +166,7 @@ const LOOKUPS = new Map<string, Lookup>([
   ['video', uploadsOf(videos)],
   ['lesson_file', uploadsOf(lessonFiles)],
   ['library_item', titlesOf(libraryItems)],
+  ['question', questionsAsked],
   ['notification_group', namesOf(schema.notificationGroups)],
   ['notification', titlesOf(schema.notifications)],
   ['company_policy', titlesOf(schema.companyPolicies)],

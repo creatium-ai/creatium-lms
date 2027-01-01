@@ -190,6 +190,7 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
   '/learning-paths': PATHS,
   '/learning-paths/:pathId/assignments': { remove: removeFrom('learning_path_assignments') },
   '/library-items': { remove: removeFrom('library_items'), ...addTimed('library_items') },
+  '/questions': { remove: removeFrom('questions'), ...addTimed('questions') },
   '/me/catalog': {
     move: COURSES.move,
     remove: (id) => sql`delete from course_catalog_settings where course_id = ${id}`,

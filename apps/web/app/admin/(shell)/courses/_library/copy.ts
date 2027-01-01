@@ -74,6 +74,7 @@ export const LIBRARY_COPY = {
   title: 'Library',
   intro: 'Videos, pages, files, coaches and roleplays for your courses.',
   add: 'Add to library',
+  questions: 'Question bank',
   /** Under an uploaded video, which is a course by itself. */
   uploaded: 'Uploaded video',
   own: 'On their own',

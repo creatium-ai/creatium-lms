@@ -12,6 +12,7 @@ const at =
 
 const LINK = { kind: 'link', url: 'https://learn.example.test/a' };
 const NEW_ITEM = { title: 'New', content: { ...LINK } };
+const NEW_QUESTION = { kind: 'text', text: 'New', accepted: ['Yes'] };
 const iconPath = ({ iconVersion }: Things) => '/admin/brand/icon?version=' + iconVersion;
 const versionedIconPath = ({ iconVersion }: Things) =>
   '/admin/brand/v2/icon?version=' + iconVersion;
@@ -638,6 +639,18 @@ const requests: Record<string, With | With[]> = {
   'POST /library-items/:libraryItemId/restore': at(
     (a) => `/library-items/${a.libraryItem}/restore`,
   ),
+  'GET /questions': at(() => '/questions'),
+  'POST /questions': at(
+    () => '/questions',
+    () => NEW_QUESTION,
+  ),
+  'GET /questions/:questionId': at((a) => `/questions/${a.question}`),
+  'PUT /questions/:questionId': at(
+    (a) => `/questions/${a.question}`,
+    () => ({ ...NEW_QUESTION, seenUpdatedAt: new Date(0).toISOString() }),
+  ),
+  'POST /questions/:questionId/archive': at((a) => `/questions/${a.question}/archive`),
+  'POST /questions/:questionId/restore': at((a) => `/questions/${a.question}/restore`),
 
   'POST /enrolments/spreadsheet/check': at(
     () => '/enrolments/spreadsheet/check',

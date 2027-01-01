@@ -49,6 +49,7 @@ export const SELECTED: readonly Selected[] = [
   { route: '/groups/:id/members', filter: 'q=asha', rows: 'people', finds: personNamed(ASHA) },
   { route: '/learning-paths', filter: 'search=emile', rows: 'paths', finds: named('Émile') },
   { route: '/library-items', filter: 'search=asha', rows: 'items', finds: ASHA },
+  { route: '/questions', filter: 'search=asha', rows: 'questions', finds: ASHA },
   { route: '/org-units/:id/members', filter: 'q=zoe', rows: 'people', finds: personNamed(ZOE) },
   { route: '/people', filter: 'q=zoe', rows: 'people', finds: personNamed(ZOE) },
   { route: '/people', filter: 'status=invited', rows: 'people', finds: (index) => index % 2 === 1 },

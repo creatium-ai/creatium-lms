@@ -114,6 +114,13 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     ),
   },
   {
+    table: schema.questions,
+    moves: columns(
+      `id organisation_id kind text options accepted explanation category added_by archived_at
+       created_at updated_at`,
+    ),
+  },
+  {
     table: schema.courseItems,
     moves: columns(
       `id organisation_id course_id module_id optional hidden kind title description position content_url
