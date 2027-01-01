@@ -3,7 +3,7 @@
 import { styled } from '@mui/material/styles';
 import { Button, Dialog } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
-import { GRADES_COPY, lineText } from '../../../../_grades/words';
+import { GRADES_COPY, lineText, type LessonLine } from '../../../../_grades/words';
 import * as S from '../_learners/dialog-styles';
 import { scoresOf } from '../_scores/score-words';
 import { CORRECTION_COPY as C, detailsOf } from './correction-copy';
@@ -26,6 +26,34 @@ const Scored = styled('span')(({ theme }) => ({
   justifyContent: 'flex-end',
   gap: theme.maker.space.sm,
 }));
+
+interface LessonsProps {
+  lines: readonly LessonLine[];
+  onSee: (lessonId: string) => void;
+}
+
+const Lessons = ({ lines, onSee }: LessonsProps): JSX.Element => (
+  <>
+    {lines.map((line) => (
+      <div key={line.id}>
+        <dt>{line.title}</dt>
+        <dd data-tone={line.score?.verdict === 'failed' ? 'bad' : undefined}>
+          <Scored>
+            {lineText(line)}
+            <Button
+              size="sm"
+              variant="secondary"
+              aria-label={detailsOf(line.title)}
+              onClick={() => onSee(line.id)}
+            >
+              {C.details}
+            </Button>
+          </Scored>
+        </dd>
+      </div>
+    ))}
+  </>
+);
 
 /** One person's row of the gradebook, a line for each lesson that opens. */
 export function GradesDialog(props: GradesDialogProps): JSX.Element {
@@ -50,24 +78,7 @@ export function GradesDialog(props: GradesDialogProps): JSX.Element {
             <dd>{person.totals[index] ?? GRADES_COPY.none}</dd>
           </div>
         ))}
-        {person.lines.map((line) => (
-          <div key={line.id}>
-            <dt>{line.title}</dt>
-            <dd data-tone={line.score?.verdict === 'failed' ? 'bad' : undefined}>
-              <Scored>
-                {lineText(line)}
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  aria-label={detailsOf(line.title)}
-                  onClick={() => setSeen(line.id)}
-                >
-                  {C.details}
-                </Button>
-              </Scored>
-            </dd>
-          </div>
-        ))}
+        <Lessons lines={person.lines} onSee={setSeen} />
       </S.Facts>
     </Dialog>
   );

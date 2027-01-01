@@ -78,6 +78,15 @@ export function opensAfterIn(lessons: readonly LessonInOrder[]): Map<string, Les
   return waiting;
 }
 
+/** The enrolment of this person in the course of the lesson, while it is open. */
+const standingOf = (userId: string) =>
+  and(
+    eq(enrolments.courseId, courseItems.courseId),
+    eq(enrolments.userId, userId),
+    isNull(enrolments.removedAt),
+    stillOpen(sql`enrolments`),
+  );
+
 /** How far one person is in each lesson of a course they see, in order. A hidden one holds up none. */
 async function lessonsOf(
   tx: Transaction,
@@ -95,15 +104,7 @@ async function lessonsOf(
     })
     .from(courseItems)
     .innerJoin(courseModules, eq(courseModules.id, courseItems.moduleId))
-    .leftJoin(
-      enrolments,
-      and(
-        eq(enrolments.courseId, courseItems.courseId),
-        eq(enrolments.userId, userId),
-        isNull(enrolments.removedAt),
-        stillOpen(sql`enrolments`),
-      ),
-    )
+    .leftJoin(enrolments, standingOf(userId))
     .leftJoin(
       attempts,
       and(eq(attempts.enrolmentId, enrolments.id), eq(attempts.itemId, courseItems.id)),

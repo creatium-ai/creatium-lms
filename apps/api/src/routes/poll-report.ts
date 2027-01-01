@@ -24,8 +24,7 @@ function found(report: PollReportRow | undefined): PollReportRow {
   return report;
 }
 
-/** What came of a poll. One without names has no word about people, for whoever asks. */
-export function registerPollReport(api: Api, db: () => Database): void {
+function registerReport(api: Api, db: () => Database): void {
   api.route({
     method: 'get',
     path: PATH,
@@ -49,8 +48,10 @@ export function registerPollReport(api: Api, db: () => Database): void {
       };
     },
   });
+}
 
-  /** The same as a file. That someone took one with names is recorded, and not what is in it. */
+/** The same as a file. That someone took one with names is recorded, and not what is in it. */
+function registerFile(api: Api, db: () => Database): void {
   api.route({
     method: 'get',
     path: `${PATH}/export`,
@@ -77,4 +78,10 @@ export function registerPollReport(api: Api, db: () => Database): void {
       return pollCsv(report);
     },
   });
+}
+
+/** What came of a poll. One without names has no word about people, for whoever asks. */
+export function registerPollReport(api: Api, db: () => Database): void {
+  registerReport(api, db);
+  registerFile(api, db);
 }

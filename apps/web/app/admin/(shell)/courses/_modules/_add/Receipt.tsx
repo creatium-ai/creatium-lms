@@ -37,7 +37,7 @@ interface About {
 }
 
 /** Of a step that adds one lesson. */
-function aboutLesson({ choice, form, tool, poll, file, into }: ReceiptProps): About {
+function aboutLesson({ choice, form, tool, file, into }: ReceiptProps): About {
   if (choice === 'package') {
     return { what: R.package, where: R.place(R.allLessons, into) };
   }
@@ -46,9 +46,6 @@ function aboutLesson({ choice, form, tool, poll, file, into }: ReceiptProps): Ab
   }
   if (choice === 'tool' && tool.view?.kind === 'list') {
     return { what: R.tool, where: R.place(tool.name, into) };
-  }
-  if (choice === 'poll') {
-    return { what: TILE.poll.name, where: R.place(poll.name, into) };
   }
   if (form.isUpload && choice === 'video') {
     return { what: R.upload, where: R.place('', into) };
@@ -70,6 +67,9 @@ function about(props: ReceiptProps): About {
     return chosen.length > 0
       ? { what: R.chosen(chosen.length), where: chosen.map(({ title }) => title).join(', ') }
       : { what: R.choose, where: R.place('', into) };
+  }
+  if (choice === 'poll') {
+    return { what: TILE.poll.name, where: R.place(props.poll.name, into) };
   }
   if (choice === 'assignment') {
     const { title } = props.assignment.values;

@@ -115,8 +115,9 @@ const copiedFrom = (t: Record<'libraryItemId' | 'courseId' | 'organisationId', A
     .where(sql`${t.libraryItemId} is not null`),
 ];
 
-/** `file` is for later: the form does not offer it yet. */
-const assignmentChecks = (t: Record<'kind' | 'instructions' | 'handInWays', AnyPgColumn>) => [
+/** What only an assignment has, of which `file` is for later, and what only a poll has. */
+const ownKindChecks = (t: Record<'kind' | 'instructions' | 'handInWays' | 'poll', AnyPgColumn>) => [
+  check('course_items_poll_fits_kind', sql`(${t.poll} is not null) = (${t.kind} = 'poll')`),
   check(
     'course_items_assignment_fits_kind',
     sql`(${t.instructions} is not null) = (${t.kind} = 'assignment')
@@ -235,9 +236,8 @@ export const courseItems = pgTable(
     check('course_items_content_url_http', httpAddress(t.contentUrl)),
     check('course_items_duration_in_range', sql`${t.durationSeconds} between 1 and 86400`),
     ...openingChecks('course_items', t),
-    check('course_items_poll_fits_kind', sql`(${t.poll} is not null) = (${t.kind} = 'poll')`),
     ...namedByItem('course_items', t),
     ...contentChecks('course_items', t),
-    ...assignmentChecks(t),
+    ...ownKindChecks(t),
   ],
 );

@@ -59,8 +59,7 @@ async function toLessonGrade(
   };
 }
 
-/** One score of the gradebook: every correction of it, and the next one. */
-export function registerGradeCorrections(api: Api, db: () => Database): void {
+function registerReading(api: Api, db: () => Database): void {
   api.route({
     method: 'get',
     path: PATH,
@@ -79,8 +78,10 @@ export function registerGradeCorrections(api: Api, db: () => Database): void {
       return toLessonGrade(db(), found, { organisationId, ...params }, why);
     },
   });
+}
 
-  /** The course grade follows, and with it the completion of a course with a pass grade. */
+/** The course grade follows, and with it the completion of a course with a pass grade. */
+function registerCorrecting(api: Api, db: () => Database): void {
   api.route({
     method: 'post',
     path: `${PATH}/corrections`,
@@ -104,4 +105,10 @@ export function registerGradeCorrections(api: Api, db: () => Database): void {
       return toLessonGrade(db(), result.lesson, { organisationId, ...params }, null);
     },
   });
+}
+
+/** One score of the gradebook: every correction of it, and the next one. */
+export function registerGradeCorrections(api: Api, db: () => Database): void {
+  registerReading(api, db);
+  registerCorrecting(api, db);
 }
