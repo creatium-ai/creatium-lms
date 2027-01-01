@@ -102,6 +102,12 @@ async function loadParts(course: Course, abilities: Abilities, query: AddressPar
 const loadWork = async (courseId: string, content: ModulesView, { readProgress }: Abilities) =>
   readProgress && hasAssignment(content) ? loadHandIns(courseId) : undefined;
 
+/** The course in the address, and what else the address asks for. */
+async function askedFor(props: PageProps | undefined) {
+  const [params, query] = await Promise.all([props?.params, props?.searchParams]);
+  return { id: params?.id, query: query ?? {} };
+}
+
 export default adminPage('courses', async ({ me }, props: PageProps | undefined) => {
   const { id, query } = await askedFor(props);
   const view = await loadCourseView(id);
