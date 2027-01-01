@@ -130,6 +130,21 @@ describe('learning from elsewhere', () => {
     await review(id, accept, auditor).expect(403);
   });
 
+  it('offers an auditor who also leads a team a review for that team only', async () => {
+    const id = await add();
+    const accept = { revision: 1, decision: 'accept' };
+    const auditor = await w.signedIn(tree.org, 'auditor');
+    await w.giveOver(tree.org, auditor.id, tree.support);
+    const other = await w.as(auditor).get(theirs()).expect(200);
+    expect(other.body).toMatchObject({ items: [{ id }], canReview: false });
+    await review(id, accept, auditor).expect(404);
+
+    await w.giveOver(tree.org, auditor.id, tree.sales);
+    const own = await w.as(auditor).get(theirs()).expect(200);
+    expect(own.body).toMatchObject({ canReview: true });
+    await review(id, accept, auditor).expect(200);
+  });
+
   it('is never reviewed by its own person', async () => {
     const admin = await w.signedIn(tree.org, 'it_admin');
     const made = await w
