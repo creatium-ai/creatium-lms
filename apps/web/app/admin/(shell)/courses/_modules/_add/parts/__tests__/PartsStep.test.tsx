@@ -1,4 +1,5 @@
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { MAX_MODULE_ITEMS } from '@open-lms/contracts';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +10,7 @@ import { applyChange } from '../../../changes';
 import { draftOf, type Draft } from '../../../draft';
 import { EDITOR_COPY } from '../../../editor-copy';
 import { ModulesEditor } from '../../../ModulesEditor';
-import { ROW } from '../../add-copy';
+import { ADD_COPY, ADD_LABEL, ROW, TILE } from '../../add-copy';
 import { PARTS_COPY as C, partsRefused } from '../parts-copy';
 
 const api = vi.hoisted(() => ({ addPartsAction: vi.fn(), readStored: vi.fn() }));
@@ -62,8 +63,8 @@ const packages = {
   refresh: vi.fn(),
 };
 
-function Held() {
-  const [draft, setDraft] = useState<Draft>(draftOf(BEFORE));
+function Held({ before = BEFORE }: { before?: typeof BEFORE }) {
+  const [draft, setDraft] = useState<Draft>(draftOf(before));
   const apply = (change: Parameters<typeof applyChange>[1]) =>
     setDraft((now) => applyChange(now, change));
   return <ModulesEditor draft={draft} apply={apply} packages={packages} busy={false} />;
@@ -73,11 +74,26 @@ const press = (name: string | RegExp) => userEvent.click(screen.getByRole('butto
 const box = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name });
 const add = () => screen.getByRole<HTMLButtonElement>('button', { name: /^Add( \d+)? lessons?$/ });
 
+async function pickCourse(): Promise<void> {
+  await press(ROW.course);
+  await press('Pick');
+}
 async function openStep(): Promise<void> {
   renderInTheme(<Held />);
   await press(EDITOR_COPY.addItemTo('Practice'));
-  await press(ROW.course);
-  await press('Pick');
+  await pickCourse();
+}
+
+/** The page opens nothing for a full module, so its last lesson goes in while the dialog is open. */
+async function fillTheModule(): Promise<void> {
+  const items = Array.from({ length: MAX_MODULE_ITEMS - 1 }, (_, at) => anItem(200 + at, 'Full'));
+  renderInTheme(<Held before={theModules({ modules: [{ ...BEFORE.modules[1]!, items }] })} />);
+  await press(EDITOR_COPY.addItemTo('Practice'));
+  await press(`${TILE.coach.name} ${TILE.coach.format}`);
+  const value = 'https://coach.example.org/call';
+  fireEvent.change(screen.getByRole('textbox', { name: ADD_COPY.link }), { target: { value } });
+  await press(ADD_LABEL.coach);
+  await press(ADD_COPY.back);
 }
 
 beforeEach(() => {
@@ -121,6 +137,16 @@ describe('adding from another course', () => {
       },
     );
     expect(packages.take).toHaveBeenCalledExactlyOnceWith(AFTER);
+  });
+
+  it('takes whole modules next to a full one, but no single lesson into it', async () => {
+    await fillTheModule();
+    await pickCourse();
+    await screen.findByRole('checkbox', { name: 'Ladders' });
+    await userEvent.click(box('Ladders'));
+    expect(add().disabled).toBe(false);
+    await userEvent.click(box('Find the exits'));
+    expect(add().disabled).toBe(true);
   });
 
   it('shows the other course anew when it changed, with nothing chosen', async () => {

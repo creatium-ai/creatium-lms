@@ -32,6 +32,7 @@ const spies = {
   take: vi.fn(),
   read: vi.fn(),
   refresh: vi.fn(),
+  onPublished: vi.fn(),
   onInto: vi.fn(),
   onUploaded: vi.fn(),
   onClose: vi.fn(),
@@ -197,6 +198,31 @@ it.each([
   await press('Review course');
   expect(spies.read).toHaveBeenCalledTimes(reads);
   expect(spies.take).toHaveBeenLastCalledWith(modules ?? read);
+  expect(spies.onPublished).not.toHaveBeenCalled();
   expect(spies.onClose).toHaveBeenCalledOnce();
   expect(spies.onUploaded).not.toHaveBeenCalled();
 });
+
+it.each([
+  ['publication confirmed', 'wasPublished', stored, 1],
+  ['outline unavailable', 'wasPublished', null, 0],
+  ['other conflict', 'revision', stored, 0],
+] as const)(
+  'reviews the course without resending the attachment: %s',
+  async (_, path, outline, updates) => {
+    spies.read.mockResolvedValue(outline);
+    show();
+    await choose();
+    answers({
+      kind: 'refused',
+      failure: { code: 'conflict', status: 409, requestId: null, paths: [path] },
+    });
+    await press('Attach package');
+    expect(spies.onPublished).not.toHaveBeenCalled();
+    await press('Review course');
+    expect(spies.read).toHaveBeenCalledExactlyOnceWith(COURSE_ID);
+    expect(spies.take).toHaveBeenCalledTimes(outline ? 1 : 0);
+    expect(spies.onPublished).toHaveBeenCalledTimes(updates);
+    expect(action.attachLibraryPackageAction).toHaveBeenCalledOnce();
+  },
+);

@@ -1,6 +1,6 @@
 {
-  "id": "9afe413d-89c9-4d97-8d9d-277ddaa7fd13",
-  "prevId": "b1134112-4521-47e7-a6b9-ad58ffbdac7e",
+  "id": "9c359ad1-af0a-4fe3-9e1d-39f0cb24eb5f",
+  "prevId": "67334b86-927e-4539-8315-09af5831c77e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2847,26 +2847,6 @@
           "notNull": true,
           "default": false
         },
-        "grade_pass_percent": {
-          "name": "grade_pass_percent",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "grade_categories": {
-          "name": "grade_categories",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "grade_levels": {
-          "name": "grade_levels",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
         "modules_revision": {
           "name": "modules_revision",
           "type": "integer",
@@ -2899,6 +2879,26 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "grade_pass_percent": {
+          "name": "grade_pass_percent",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "grade_categories": {
+          "name": "grade_categories",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "grade_levels": {
+          "name": "grade_levels",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
         }
       },
       "indexes": {
@@ -3125,10 +3125,6 @@
           "name": "courses_deleted_is_draft",
           "value": "\"courses\".\"deleted_at\" is null or not \"courses\".\"published\""
         },
-        "courses_grade_pass_percent_in_range": {
-          "name": "courses_grade_pass_percent_in_range",
-          "value": "\"courses\".\"grade_pass_percent\" between 1 and 100"
-        },
         "courses_duration_in_range": {
           "name": "courses_duration_in_range",
           "value": "\"courses\".\"duration_seconds\" between 1 and 86400"
@@ -3140,6 +3136,10 @@
         "courses_published_is_launchable": {
           "name": "courses_published_is_launchable",
           "value": "not \"courses\".\"published\" or \"courses\".\"has_modules\" or (\"courses\".\"kind\" is not null\n        and (\"courses\".\"kind\" <> 'video' or \"courses\".\"duration_seconds\" is not null))"
+        },
+        "courses_grade_pass_percent_in_range": {
+          "name": "courses_grade_pass_percent_in_range",
+          "value": "\"courses\".\"grade_pass_percent\" between 1 and 100"
         }
       },
       "isRLSEnabled": false
@@ -6054,24 +6054,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "instructions": {
-          "name": "instructions",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "hand_in_ways": {
-          "name": "hand_in_ways",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "poll": {
-          "name": "poll",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "activity": {
           "name": "activity",
           "type": "text",
@@ -6105,12 +6087,6 @@
           "notNull": true,
           "default": 1
         },
-        "grade_category_id": {
-          "name": "grade_category_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "removed_at": {
           "name": "removed_at",
           "type": "timestamp with time zone",
@@ -6130,6 +6106,30 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "instructions": {
+          "name": "instructions",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "hand_in_ways": {
+          "name": "hand_in_ways",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "poll": {
+          "name": "poll",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "grade_category_id": {
+          "name": "grade_category_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -6476,10 +6476,6 @@
           "name": "course_items_launch_target_plain",
           "value": "\"course_items\".\"launch_target_id\" ~ '^[A-Za-z0-9_-]{1,128}$'"
         },
-        "course_items_poll_fits_kind": {
-          "name": "course_items_poll_fits_kind",
-          "value": "(\"course_items\".\"poll\" is not null) = (\"course_items\".\"kind\" = 'poll')"
-        },
         "course_items_assignment_fits_kind": {
           "name": "course_items_assignment_fits_kind",
           "value": "(\"course_items\".\"instructions\" is not null) = (\"course_items\".\"kind\" = 'assignment')\n      and (\"course_items\".\"hand_in_ways\" is not null) = (\"course_items\".\"kind\" = 'assignment')"
@@ -6491,6 +6487,10 @@
         "course_items_hand_in_ways_known": {
           "name": "course_items_hand_in_ways_known",
           "value": "\"course_items\".\"hand_in_ways\" ~ '^(text|link|file)(,(text|link|file)){0,2}$'"
+        },
+        "course_items_poll_fits_kind": {
+          "name": "course_items_poll_fits_kind",
+          "value": "(\"course_items\".\"poll\" is not null) = (\"course_items\".\"kind\" = 'poll')"
         }
       },
       "isRLSEnabled": false
@@ -8770,202 +8770,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.lesson_marks": {
-      "name": "lesson_marks",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "enrolment_id": {
-          "name": "enrolment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "marked_by": {
-          "name": "marked_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "marked_at": {
-          "name": "marked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "set_aside_at": {
-          "name": "set_aside_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "lesson_marks_counted": {
-          "name": "lesson_marks_counted",
-          "columns": [
-            {
-              "expression": "enrolment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "item_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"lesson_marks\".\"set_aside_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "lesson_marks_enrolment": {
-          "name": "lesson_marks_enrolment",
-          "columns": [
-            {
-              "expression": "enrolment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "lesson_marks_item": {
-          "name": "lesson_marks_item",
-          "columns": [
-            {
-              "expression": "item_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "lesson_marks_organisation": {
-          "name": "lesson_marks_organisation",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "lesson_marks_marked_by": {
-          "name": "lesson_marks_marked_by",
-          "columns": [
-            {
-              "expression": "marked_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"lesson_marks\".\"marked_by\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "lesson_marks_marked_by_users_id_fk": {
-          "name": "lesson_marks_marked_by_users_id_fk",
-          "tableFrom": "lesson_marks",
-          "tableTo": "users",
-          "columnsFrom": [
-            "marked_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "lesson_marks_enrolment_organisation_fk": {
-          "name": "lesson_marks_enrolment_organisation_fk",
-          "tableFrom": "lesson_marks",
-          "tableTo": "enrolments",
-          "columnsFrom": [
-            "enrolment_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "lesson_marks_item_organisation_fk": {
-          "name": "lesson_marks_item_organisation_fk",
-          "tableFrom": "lesson_marks",
-          "tableTo": "course_items",
-          "columnsFrom": [
-            "item_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "lesson_marks_reason_length": {
-          "name": "lesson_marks_reason_length",
-          "value": "char_length(\"lesson_marks\".\"reason\") between 1 and 200"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.launch_results": {
       "name": "launch_results",
       "schema": "",
@@ -9062,488 +8866,6 @@
         "launch_results_score_is_a_share": {
           "name": "launch_results_score_is_a_share",
           "value": "\"launch_results\".\"score\" between 0 and 1"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.hand_ins": {
-      "name": "hand_ins",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "attempt_id": {
-          "name": "attempt_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "number": {
-          "name": "number",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "format": {
-          "name": "format",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "handed_in_at": {
-          "name": "handed_in_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "decision": {
-          "name": "decision",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "comment": {
-          "name": "comment",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "score": {
-          "name": "score",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reviewed_at": {
-          "name": "reviewed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reviewed_by": {
-          "name": "reviewed_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "hand_ins_reviewed_by": {
-          "name": "hand_ins_reviewed_by",
-          "columns": [
-            {
-              "expression": "reviewed_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"hand_ins\".\"reviewed_by\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "hand_ins_organisation_id_organisations_id_fk": {
-          "name": "hand_ins_organisation_id_organisations_id_fk",
-          "tableFrom": "hand_ins",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "hand_ins_reviewed_by_users_id_fk": {
-          "name": "hand_ins_reviewed_by_users_id_fk",
-          "tableFrom": "hand_ins",
-          "tableTo": "users",
-          "columnsFrom": [
-            "reviewed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "hand_ins_attempt_organisation_fk": {
-          "name": "hand_ins_attempt_organisation_fk",
-          "tableFrom": "hand_ins",
-          "tableTo": "attempts",
-          "columnsFrom": [
-            "attempt_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "hand_ins_attempt_number_unique": {
-          "name": "hand_ins_attempt_number_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "attempt_id",
-            "number"
-          ]
-        },
-        "hand_ins_id_attempt_unique": {
-          "name": "hand_ins_id_attempt_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "attempt_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "hand_ins_number_positive": {
-          "name": "hand_ins_number_positive",
-          "value": "\"hand_ins\".\"number\" >= 1"
-        },
-        "hand_ins_format_known": {
-          "name": "hand_ins_format_known",
-          "value": "\"hand_ins\".\"format\" in ('text', 'link')"
-        },
-        "hand_ins_body_length": {
-          "name": "hand_ins_body_length",
-          "value": "char_length(\"hand_ins\".\"body\") between 1 and 5000"
-        },
-        "hand_ins_decision_known": {
-          "name": "hand_ins_decision_known",
-          "value": "\"hand_ins\".\"decision\" in ('accept', 'revise')"
-        },
-        "hand_ins_comment_length": {
-          "name": "hand_ins_comment_length",
-          "value": "char_length(\"hand_ins\".\"comment\") between 1 and 5000"
-        },
-        "hand_ins_score_in_range": {
-          "name": "hand_ins_score_in_range",
-          "value": "\"hand_ins\".\"score\" between 0 and 100"
-        },
-        "hand_ins_review_is_whole": {
-          "name": "hand_ins_review_is_whole",
-          "value": "(\"hand_ins\".\"decision\" is null) = (\"hand_ins\".\"reviewed_at\" is null)\n        and (\"hand_ins\".\"decision\" is not null\n          or (\"hand_ins\".\"comment\" is null and \"hand_ins\".\"score\" is null and \"hand_ins\".\"reviewed_by\" is null))"
-        },
-        "hand_ins_changes_are_said": {
-          "name": "hand_ins_changes_are_said",
-          "value": "\"hand_ins\".\"decision\" is distinct from 'revise' or \"hand_ins\".\"comment\" is not null"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.grade_corrections": {
-      "name": "grade_corrections",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "attempt_id": {
-          "name": "attempt_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "number": {
-          "name": "number",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "score": {
-          "name": "score",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "corrected_at": {
-          "name": "corrected_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "corrected_by": {
-          "name": "corrected_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "grade_corrections_corrected_by": {
-          "name": "grade_corrections_corrected_by",
-          "columns": [
-            {
-              "expression": "corrected_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"grade_corrections\".\"corrected_by\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "grade_corrections_organisation_id_organisations_id_fk": {
-          "name": "grade_corrections_organisation_id_organisations_id_fk",
-          "tableFrom": "grade_corrections",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "grade_corrections_corrected_by_users_id_fk": {
-          "name": "grade_corrections_corrected_by_users_id_fk",
-          "tableFrom": "grade_corrections",
-          "tableTo": "users",
-          "columnsFrom": [
-            "corrected_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "grade_corrections_attempt_organisation_fk": {
-          "name": "grade_corrections_attempt_organisation_fk",
-          "tableFrom": "grade_corrections",
-          "tableTo": "attempts",
-          "columnsFrom": [
-            "attempt_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "grade_corrections_attempt_number_unique": {
-          "name": "grade_corrections_attempt_number_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "attempt_id",
-            "number"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "grade_corrections_number_positive": {
-          "name": "grade_corrections_number_positive",
-          "value": "\"grade_corrections\".\"number\" >= 1"
-        },
-        "grade_corrections_score_in_range": {
-          "name": "grade_corrections_score_in_range",
-          "value": "\"grade_corrections\".\"score\" between 0 and 100"
-        },
-        "grade_corrections_reason_length": {
-          "name": "grade_corrections_reason_length",
-          "value": "char_length(\"grade_corrections\".\"reason\") between 1 and 200"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.hand_in_files": {
-      "name": "hand_in_files",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "attempt_id": {
-          "name": "attempt_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "hand_in_id": {
-          "name": "hand_in_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "content_type": {
-          "name": "content_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "bytes": {
-          "name": "bytes",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "hand_in_files_attempt_hand_in": {
-          "name": "hand_in_files_attempt_hand_in",
-          "columns": [
-            {
-              "expression": "attempt_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "hand_in_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "hand_in_files_organisation": {
-          "name": "hand_in_files_organisation",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "hand_in_files_attempt_organisation_fk": {
-          "name": "hand_in_files_attempt_organisation_fk",
-          "tableFrom": "hand_in_files",
-          "tableTo": "attempts",
-          "columnsFrom": [
-            "attempt_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "hand_in_files_hand_in_attempt_fk": {
-          "name": "hand_in_files_hand_in_attempt_fk",
-          "tableFrom": "hand_in_files",
-          "tableTo": "hand_ins",
-          "columnsFrom": [
-            "hand_in_id",
-            "attempt_id"
-          ],
-          "columnsTo": [
-            "id",
-            "attempt_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "hand_in_files_name_length": {
-          "name": "hand_in_files_name_length",
-          "value": "char_length(\"hand_in_files\".\"name\") between 1 and 255"
-        },
-        "hand_in_files_content_type_known": {
-          "name": "hand_in_files_content_type_known",
-          "value": "\"hand_in_files\".\"content_type\" in ('application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'image/png', 'image/jpeg')"
-        },
-        "hand_in_files_size": {
-          "name": "hand_in_files_size",
-          "value": "octet_length(\"hand_in_files\".\"bytes\") between 1 and 5242880"
         }
       },
       "isRLSEnabled": false
@@ -14738,80 +14060,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.poll_answers": {
-      "name": "poll_answers",
-      "schema": "",
-      "columns": {
-        "attempt_id": {
-          "name": "attempt_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "option_ids": {
-          "name": "option_ids",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "counted_option_ids": {
-          "name": "counted_option_ids",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "poll_answers_organisation": {
-          "name": "poll_answers_organisation",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "poll_answers_attempt_organisation_fk": {
-          "name": "poll_answers_attempt_organisation_fk",
-          "tableFrom": "poll_answers",
-          "tableTo": "attempts",
-          "columnsFrom": [
-            "attempt_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "poll_answers_picked": {
-          "name": "poll_answers_picked",
-          "value": "jsonb_array_length(\"poll_answers\".\"option_ids\") between 1 and 10"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.course_announcements": {
       "name": "course_announcements",
       "schema": "",
@@ -19211,6 +18459,691 @@
           "value": "\"learner_notes\".\"version\" >= 1"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.lesson_marks": {
+      "name": "lesson_marks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enrolment_id": {
+          "name": "enrolment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "marked_by": {
+          "name": "marked_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "marked_at": {
+          "name": "marked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "set_aside_at": {
+          "name": "set_aside_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "lesson_marks_counted": {
+          "name": "lesson_marks_counted",
+          "columns": [
+            {
+              "expression": "enrolment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"lesson_marks\".\"set_aside_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lesson_marks_enrolment": {
+          "name": "lesson_marks_enrolment",
+          "columns": [
+            {
+              "expression": "enrolment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lesson_marks_item": {
+          "name": "lesson_marks_item",
+          "columns": [
+            {
+              "expression": "item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lesson_marks_organisation": {
+          "name": "lesson_marks_organisation",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lesson_marks_marked_by": {
+          "name": "lesson_marks_marked_by",
+          "columns": [
+            {
+              "expression": "marked_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"lesson_marks\".\"marked_by\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "lesson_marks_marked_by_users_id_fk": {
+          "name": "lesson_marks_marked_by_users_id_fk",
+          "tableFrom": "lesson_marks",
+          "tableTo": "users",
+          "columnsFrom": [
+            "marked_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "lesson_marks_enrolment_organisation_fk": {
+          "name": "lesson_marks_enrolment_organisation_fk",
+          "tableFrom": "lesson_marks",
+          "tableTo": "enrolments",
+          "columnsFrom": [
+            "enrolment_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "lesson_marks_item_organisation_fk": {
+          "name": "lesson_marks_item_organisation_fk",
+          "tableFrom": "lesson_marks",
+          "tableTo": "course_items",
+          "columnsFrom": [
+            "item_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "lesson_marks_reason_length": {
+          "name": "lesson_marks_reason_length",
+          "value": "char_length(\"lesson_marks\".\"reason\") between 1 and 200"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.hand_ins": {
+      "name": "hand_ins",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempt_id": {
+          "name": "attempt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "number": {
+          "name": "number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "format": {
+          "name": "format",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "handed_in_at": {
+          "name": "handed_in_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "decision": {
+          "name": "decision",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "comment": {
+          "name": "comment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "score": {
+          "name": "score",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reviewed_at": {
+          "name": "reviewed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reviewed_by": {
+          "name": "reviewed_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "hand_ins_reviewed_by": {
+          "name": "hand_ins_reviewed_by",
+          "columns": [
+            {
+              "expression": "reviewed_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"hand_ins\".\"reviewed_by\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "hand_ins_organisation_id_organisations_id_fk": {
+          "name": "hand_ins_organisation_id_organisations_id_fk",
+          "tableFrom": "hand_ins",
+          "tableTo": "organisations",
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "hand_ins_reviewed_by_users_id_fk": {
+          "name": "hand_ins_reviewed_by_users_id_fk",
+          "tableFrom": "hand_ins",
+          "tableTo": "users",
+          "columnsFrom": [
+            "reviewed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "hand_ins_attempt_organisation_fk": {
+          "name": "hand_ins_attempt_organisation_fk",
+          "tableFrom": "hand_ins",
+          "tableTo": "attempts",
+          "columnsFrom": [
+            "attempt_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "hand_ins_attempt_number_unique": {
+          "name": "hand_ins_attempt_number_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "attempt_id",
+            "number"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "hand_ins_number_positive": {
+          "name": "hand_ins_number_positive",
+          "value": "\"hand_ins\".\"number\" >= 1"
+        },
+        "hand_ins_format_known": {
+          "name": "hand_ins_format_known",
+          "value": "\"hand_ins\".\"format\" in ('text', 'link')"
+        },
+        "hand_ins_body_length": {
+          "name": "hand_ins_body_length",
+          "value": "char_length(\"hand_ins\".\"body\") between 1 and 5000"
+        },
+        "hand_ins_decision_known": {
+          "name": "hand_ins_decision_known",
+          "value": "\"hand_ins\".\"decision\" in ('accept', 'revise')"
+        },
+        "hand_ins_comment_length": {
+          "name": "hand_ins_comment_length",
+          "value": "char_length(\"hand_ins\".\"comment\") between 1 and 5000"
+        },
+        "hand_ins_score_in_range": {
+          "name": "hand_ins_score_in_range",
+          "value": "\"hand_ins\".\"score\" between 0 and 100"
+        },
+        "hand_ins_review_is_whole": {
+          "name": "hand_ins_review_is_whole",
+          "value": "(\"hand_ins\".\"decision\" is null) = (\"hand_ins\".\"reviewed_at\" is null)\n        and (\"hand_ins\".\"decision\" is not null\n          or (\"hand_ins\".\"comment\" is null and \"hand_ins\".\"score\" is null and \"hand_ins\".\"reviewed_by\" is null))"
+        },
+        "hand_ins_changes_are_said": {
+          "name": "hand_ins_changes_are_said",
+          "value": "\"hand_ins\".\"decision\" is distinct from 'revise' or \"hand_ins\".\"comment\" is not null"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.poll_answers": {
+      "name": "poll_answers",
+      "schema": "",
+      "columns": {
+        "attempt_id": {
+          "name": "attempt_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "option_ids": {
+          "name": "option_ids",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "counted_option_ids": {
+          "name": "counted_option_ids",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "poll_answers_organisation": {
+          "name": "poll_answers_organisation",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "poll_answers_attempt_organisation_fk": {
+          "name": "poll_answers_attempt_organisation_fk",
+          "tableFrom": "poll_answers",
+          "tableTo": "attempts",
+          "columnsFrom": [
+            "attempt_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "poll_answers_picked": {
+          "name": "poll_answers_picked",
+          "value": "jsonb_array_length(\"poll_answers\".\"option_ids\") between 1 and 10"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.grade_corrections": {
+      "name": "grade_corrections",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempt_id": {
+          "name": "attempt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "number": {
+          "name": "number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "score": {
+          "name": "score",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "corrected_at": {
+          "name": "corrected_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "corrected_by": {
+          "name": "corrected_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "grade_corrections_corrected_by": {
+          "name": "grade_corrections_corrected_by",
+          "columns": [
+            {
+              "expression": "corrected_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"grade_corrections\".\"corrected_by\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "grade_corrections_organisation_id_organisations_id_fk": {
+          "name": "grade_corrections_organisation_id_organisations_id_fk",
+          "tableFrom": "grade_corrections",
+          "tableTo": "organisations",
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "grade_corrections_corrected_by_users_id_fk": {
+          "name": "grade_corrections_corrected_by_users_id_fk",
+          "tableFrom": "grade_corrections",
+          "tableTo": "users",
+          "columnsFrom": [
+            "corrected_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "grade_corrections_attempt_organisation_fk": {
+          "name": "grade_corrections_attempt_organisation_fk",
+          "tableFrom": "grade_corrections",
+          "tableTo": "attempts",
+          "columnsFrom": [
+            "attempt_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "grade_corrections_attempt_number_unique": {
+          "name": "grade_corrections_attempt_number_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "attempt_id",
+            "number"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "grade_corrections_number_positive": {
+          "name": "grade_corrections_number_positive",
+          "value": "\"grade_corrections\".\"number\" >= 1"
+        },
+        "grade_corrections_score_in_range": {
+          "name": "grade_corrections_score_in_range",
+          "value": "\"grade_corrections\".\"score\" between 0 and 100"
+        },
+        "grade_corrections_reason_length": {
+          "name": "grade_corrections_reason_length",
+          "value": "char_length(\"grade_corrections\".\"reason\") between 1 and 200"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.pending_import_codes": {
+      "name": "pending_import_codes",
+      "schema": "",
+      "columns": {
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "pending_import_codes_overdue": {
+          "name": "pending_import_codes_overdue",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pending_import_codes_person_organisation_fk": {
+          "name": "pending_import_codes_person_organisation_fk",
+          "tableFrom": "pending_import_codes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "person_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pending_import_codes_organisation_id_person_id_pk": {
+          "name": "pending_import_codes_organisation_id_person_id_pk",
+          "columns": [
+            "organisation_id",
+            "person_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

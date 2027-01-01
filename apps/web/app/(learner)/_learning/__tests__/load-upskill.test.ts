@@ -18,7 +18,9 @@ const answer = (courses: object) =>
       Promise.resolve((path === '/me/profile' ? { ok: true, data: PROFILE } : courses) as never),
     );
 
-beforeEach(() => vi.mocked(callApi).mockReset());
+beforeEach(() => {
+  vi.mocked(callApi).mockReset();
+});
 
 it('opens a skill with the person’s courses for it', async () => {
   answer({ ok: true, data: { courses: [COURSE] } });

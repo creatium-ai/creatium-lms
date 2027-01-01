@@ -1,6 +1,6 @@
 {
-  "id": "c4fea11e-8ec7-42c6-b427-d00942d3c275",
-  "prevId": "f75eac38-3a33-4ce9-acaa-0be563390482",
+  "id": "5b102495-0f69-470f-9f9e-ff89d88bcc70",
+  "prevId": "bcd2796a-72d2-4a3e-8875-a3ff74f449a6",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6082,18 +6082,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "instructions": {
-          "name": "instructions",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "hand_in_ways": {
-          "name": "hand_in_ways",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -6374,7 +6362,7 @@
         },
         "course_items_kind_known": {
           "name": "course_items_kind_known",
-          "value": "\"course_items\".\"kind\" in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti', 'assignment')"
+          "value": "\"course_items\".\"kind\" in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti')"
         },
         "course_items_removed_leaves": {
           "name": "course_items_removed_leaves",
@@ -6410,7 +6398,7 @@
         },
         "course_items_rule_fits_kind": {
           "name": "course_items_rule_fits_kind",
-          "value": "(\"course_items\".\"kind\" = 'link' and \"course_items\".\"completion_rule\" in ('on_open', 'on_confirm')\n      and \"course_items\".\"content_url\" is not null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" = 'video' and \"course_items\".\"completion_rule\" = 'watched_share'\n      and (\"course_items\".\"content_url\" is null or \"course_items\".\"video_id\" is null)\n      and (\"course_items\".\"content_url\" is not null or \"course_items\".\"video_id\" is not null or \"course_items\".\"removed_at\" is not null) and \"course_items\".\"completion_percent\" is not null and \"course_items\".\"completion_percent\" between 1 and 100)\n    or (\"course_items\".\"kind\" in ('coach', 'roleplay') and \"course_items\".\"completion_rule\" = 'on_result'\n      and \"course_items\".\"content_url\" is not null and \"course_items\".\"content_url\" !~ '[?#]'\n      and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" in ('scorm', 'cmi5') and \"course_items\".\"completion_rule\" = 'content_reports'\n      and \"course_items\".\"content_url\" is null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" = 'lti' and \"course_items\".\"completion_rule\" = 'tool_reports'\n      and \"course_items\".\"content_url\" is not null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" in ('page', 'file') and \"course_items\".\"completion_rule\" = 'on_confirm'\n      and \"course_items\".\"content_url\" is null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" = 'assignment' and \"course_items\".\"completion_rule\" = 'on_result'\n      and \"course_items\".\"content_url\" is null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)"
+          "value": "(\"course_items\".\"kind\" = 'link' and \"course_items\".\"completion_rule\" in ('on_open', 'on_confirm')\n      and \"course_items\".\"content_url\" is not null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" = 'video' and \"course_items\".\"completion_rule\" = 'watched_share'\n      and (\"course_items\".\"content_url\" is null or \"course_items\".\"video_id\" is null)\n      and (\"course_items\".\"content_url\" is not null or \"course_items\".\"video_id\" is not null or \"course_items\".\"removed_at\" is not null) and \"course_items\".\"completion_percent\" is not null and \"course_items\".\"completion_percent\" between 1 and 100)\n    or (\"course_items\".\"kind\" in ('coach', 'roleplay') and \"course_items\".\"completion_rule\" = 'on_result'\n      and \"course_items\".\"content_url\" is not null and \"course_items\".\"content_url\" !~ '[?#]'\n      and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" in ('scorm', 'cmi5') and \"course_items\".\"completion_rule\" = 'content_reports'\n      and \"course_items\".\"content_url\" is null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" = 'lti' and \"course_items\".\"completion_rule\" = 'tool_reports'\n      and \"course_items\".\"content_url\" is not null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" in ('page', 'file') and \"course_items\".\"completion_rule\" = 'on_confirm'\n      and \"course_items\".\"content_url\" is null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)"
         },
         "course_items_page_fits_kind": {
           "name": "course_items_page_fits_kind",
@@ -6439,18 +6427,6 @@
         "course_items_launch_target_plain": {
           "name": "course_items_launch_target_plain",
           "value": "\"course_items\".\"launch_target_id\" ~ '^[A-Za-z0-9_-]{1,128}$'"
-        },
-        "course_items_assignment_fits_kind": {
-          "name": "course_items_assignment_fits_kind",
-          "value": "(\"course_items\".\"instructions\" is not null) = (\"course_items\".\"kind\" = 'assignment')\n      and (\"course_items\".\"hand_in_ways\" is not null) = (\"course_items\".\"kind\" = 'assignment')"
-        },
-        "course_items_instructions_length": {
-          "name": "course_items_instructions_length",
-          "value": "char_length(\"course_items\".\"instructions\") between 1 and 5000"
-        },
-        "course_items_hand_in_ways_known": {
-          "name": "course_items_hand_in_ways_known",
-          "value": "\"course_items\".\"hand_in_ways\" ~ '^(text|link|file)(,(text|link|file)){0,2}$'"
         }
       },
       "isRLSEnabled": false
@@ -18617,135 +18593,66 @@
       },
       "isRLSEnabled": false
     },
-    "public.hand_ins": {
-      "name": "hand_ins",
+    "public.pending_import_codes": {
+      "name": "pending_import_codes",
       "schema": "",
       "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
         "organisation_id": {
           "name": "organisation_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "attempt_id": {
-          "name": "attempt_id",
+        "person_id": {
+          "name": "person_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "number": {
-          "name": "number",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "format": {
-          "name": "format",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "handed_in_at": {
-          "name": "handed_in_at",
+        "created_at": {
+          "name": "created_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "decision": {
-          "name": "decision",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "comment": {
-          "name": "comment",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "score": {
-          "name": "score",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reviewed_at": {
-          "name": "reviewed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reviewed_by": {
-          "name": "reviewed_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
-        "hand_ins_reviewed_by": {
-          "name": "hand_ins_reviewed_by",
+        "pending_import_codes_overdue": {
+          "name": "pending_import_codes_overdue",
           "columns": [
             {
-              "expression": "reviewed_by",
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "person_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
-          "where": "\"hand_ins\".\"reviewed_by\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
         }
       },
       "foreignKeys": {
-        "hand_ins_organisation_id_organisations_id_fk": {
-          "name": "hand_ins_organisation_id_organisations_id_fk",
-          "tableFrom": "hand_ins",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "hand_ins_reviewed_by_users_id_fk": {
-          "name": "hand_ins_reviewed_by_users_id_fk",
-          "tableFrom": "hand_ins",
+        "pending_import_codes_person_organisation_fk": {
+          "name": "pending_import_codes_person_organisation_fk",
+          "tableFrom": "pending_import_codes",
           "tableTo": "users",
           "columnsFrom": [
-            "reviewed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "hand_ins_attempt_organisation_fk": {
-          "name": "hand_ins_attempt_organisation_fk",
-          "tableFrom": "hand_ins",
-          "tableTo": "attempts",
-          "columnsFrom": [
-            "attempt_id",
+            "person_id",
             "organisation_id"
           ],
           "columnsTo": [
@@ -18756,52 +18663,18 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "hand_ins_attempt_number_unique": {
-          "name": "hand_ins_attempt_number_unique",
-          "nullsNotDistinct": false,
+      "compositePrimaryKeys": {
+        "pending_import_codes_organisation_id_person_id_pk": {
+          "name": "pending_import_codes_organisation_id_person_id_pk",
           "columns": [
-            "attempt_id",
-            "number"
+            "organisation_id",
+            "person_id"
           ]
         }
       },
+      "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "hand_ins_number_positive": {
-          "name": "hand_ins_number_positive",
-          "value": "\"hand_ins\".\"number\" >= 1"
-        },
-        "hand_ins_format_known": {
-          "name": "hand_ins_format_known",
-          "value": "\"hand_ins\".\"format\" in ('text', 'link')"
-        },
-        "hand_ins_body_length": {
-          "name": "hand_ins_body_length",
-          "value": "char_length(\"hand_ins\".\"body\") between 1 and 5000"
-        },
-        "hand_ins_decision_known": {
-          "name": "hand_ins_decision_known",
-          "value": "\"hand_ins\".\"decision\" in ('accept', 'revise')"
-        },
-        "hand_ins_comment_length": {
-          "name": "hand_ins_comment_length",
-          "value": "char_length(\"hand_ins\".\"comment\") between 1 and 5000"
-        },
-        "hand_ins_score_in_range": {
-          "name": "hand_ins_score_in_range",
-          "value": "\"hand_ins\".\"score\" between 0 and 100"
-        },
-        "hand_ins_review_is_whole": {
-          "name": "hand_ins_review_is_whole",
-          "value": "(\"hand_ins\".\"decision\" is null) = (\"hand_ins\".\"reviewed_at\" is null)\n        and (\"hand_ins\".\"decision\" is not null\n          or (\"hand_ins\".\"comment\" is null and \"hand_ins\".\"score\" is null and \"hand_ins\".\"reviewed_by\" is null))"
-        },
-        "hand_ins_changes_are_said": {
-          "name": "hand_ins_changes_are_said",
-          "value": "\"hand_ins\".\"decision\" is distinct from 'revise' or \"hand_ins\".\"comment\" is not null"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

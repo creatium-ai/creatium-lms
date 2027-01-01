@@ -1,6 +1,6 @@
 {
-  "id": "0b6d9dcb-de47-439c-bf05-cc2c12ca5b4b",
-  "prevId": "1667cdfe-b182-40d7-a6f2-4ec05d6148c4",
+  "id": "e0d16a53-e6e1-4acc-89c3-69e5cd4f22fb",
+  "prevId": "52134f0a-7527-40d9-9e23-ad726ad9eb2b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -18397,181 +18397,66 @@
       },
       "isRLSEnabled": false
     },
-    "public.lesson_marks": {
-      "name": "lesson_marks",
+    "public.pending_import_codes": {
+      "name": "pending_import_codes",
       "schema": "",
       "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
         "organisation_id": {
           "name": "organisation_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "enrolment_id": {
-          "name": "enrolment_id",
+        "person_id": {
+          "name": "person_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "item_id": {
-          "name": "item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "marked_by": {
-          "name": "marked_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "marked_at": {
-          "name": "marked_at",
+        "created_at": {
+          "name": "created_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "set_aside_at": {
-          "name": "set_aside_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
-        "lesson_marks_counted": {
-          "name": "lesson_marks_counted",
-          "columns": [
-            {
-              "expression": "enrolment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "item_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"lesson_marks\".\"set_aside_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "lesson_marks_enrolment": {
-          "name": "lesson_marks_enrolment",
-          "columns": [
-            {
-              "expression": "enrolment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "lesson_marks_item": {
-          "name": "lesson_marks_item",
-          "columns": [
-            {
-              "expression": "item_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "lesson_marks_organisation": {
-          "name": "lesson_marks_organisation",
+        "pending_import_codes_overdue": {
+          "name": "pending_import_codes_overdue",
           "columns": [
             {
               "expression": "organisation_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "lesson_marks_marked_by": {
-          "name": "lesson_marks_marked_by",
-          "columns": [
+            },
             {
-              "expression": "marked_by",
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "person_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
-          "where": "\"lesson_marks\".\"marked_by\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
         }
       },
       "foreignKeys": {
-        "lesson_marks_marked_by_users_id_fk": {
-          "name": "lesson_marks_marked_by_users_id_fk",
-          "tableFrom": "lesson_marks",
+        "pending_import_codes_person_organisation_fk": {
+          "name": "pending_import_codes_person_organisation_fk",
+          "tableFrom": "pending_import_codes",
           "tableTo": "users",
           "columnsFrom": [
-            "marked_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "lesson_marks_enrolment_organisation_fk": {
-          "name": "lesson_marks_enrolment_organisation_fk",
-          "tableFrom": "lesson_marks",
-          "tableTo": "enrolments",
-          "columnsFrom": [
-            "enrolment_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "lesson_marks_item_organisation_fk": {
-          "name": "lesson_marks_item_organisation_fk",
-          "tableFrom": "lesson_marks",
-          "tableTo": "course_items",
-          "columnsFrom": [
-            "item_id",
+            "person_id",
             "organisation_id"
           ],
           "columnsTo": [
@@ -18582,15 +18467,18 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "pending_import_codes_organisation_id_person_id_pk": {
+          "name": "pending_import_codes_organisation_id_person_id_pk",
+          "columns": [
+            "organisation_id",
+            "person_id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "lesson_marks_reason_length": {
-          "name": "lesson_marks_reason_length",
-          "value": "char_length(\"lesson_marks\".\"reason\") between 1 and 200"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

@@ -1,6 +1,6 @@
 {
-  "id": "b1134112-4521-47e7-a6b9-ad58ffbdac7e",
-  "prevId": "1f5ff97e-1ddb-4e0e-aabf-d61bef2a1bfd",
+  "id": "67334b86-927e-4539-8315-09af5831c77e",
+  "prevId": "c125702d-18c9-4bfc-b1b2-9d32e8f5ce32",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -18918,112 +18918,66 @@
       },
       "isRLSEnabled": false
     },
-    "public.grade_corrections": {
-      "name": "grade_corrections",
+    "public.pending_import_codes": {
+      "name": "pending_import_codes",
       "schema": "",
       "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
         "organisation_id": {
           "name": "organisation_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "attempt_id": {
-          "name": "attempt_id",
+        "person_id": {
+          "name": "person_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "number": {
-          "name": "number",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "score": {
-          "name": "score",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "corrected_at": {
-          "name": "corrected_at",
+        "created_at": {
+          "name": "created_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "corrected_by": {
-          "name": "corrected_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
-        "grade_corrections_corrected_by": {
-          "name": "grade_corrections_corrected_by",
+        "pending_import_codes_overdue": {
+          "name": "pending_import_codes_overdue",
           "columns": [
             {
-              "expression": "corrected_by",
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "person_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
-          "where": "\"grade_corrections\".\"corrected_by\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
         }
       },
       "foreignKeys": {
-        "grade_corrections_organisation_id_organisations_id_fk": {
-          "name": "grade_corrections_organisation_id_organisations_id_fk",
-          "tableFrom": "grade_corrections",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "grade_corrections_corrected_by_users_id_fk": {
-          "name": "grade_corrections_corrected_by_users_id_fk",
-          "tableFrom": "grade_corrections",
+        "pending_import_codes_person_organisation_fk": {
+          "name": "pending_import_codes_person_organisation_fk",
+          "tableFrom": "pending_import_codes",
           "tableTo": "users",
           "columnsFrom": [
-            "corrected_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "grade_corrections_attempt_organisation_fk": {
-          "name": "grade_corrections_attempt_organisation_fk",
-          "tableFrom": "grade_corrections",
-          "tableTo": "attempts",
-          "columnsFrom": [
-            "attempt_id",
+            "person_id",
             "organisation_id"
           ],
           "columnsTo": [
@@ -19034,32 +18988,18 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "grade_corrections_attempt_number_unique": {
-          "name": "grade_corrections_attempt_number_unique",
-          "nullsNotDistinct": false,
+      "compositePrimaryKeys": {
+        "pending_import_codes_organisation_id_person_id_pk": {
+          "name": "pending_import_codes_organisation_id_person_id_pk",
           "columns": [
-            "attempt_id",
-            "number"
+            "organisation_id",
+            "person_id"
           ]
         }
       },
+      "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "grade_corrections_number_positive": {
-          "name": "grade_corrections_number_positive",
-          "value": "\"grade_corrections\".\"number\" >= 1"
-        },
-        "grade_corrections_score_in_range": {
-          "name": "grade_corrections_score_in_range",
-          "value": "\"grade_corrections\".\"score\" between 0 and 100"
-        },
-        "grade_corrections_reason_length": {
-          "name": "grade_corrections_reason_length",
-          "value": "char_length(\"grade_corrections\".\"reason\") between 1 and 200"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

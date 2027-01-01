@@ -18,6 +18,17 @@ const DONE = { ...MARK_COPY, again: START_AGAIN.again, offered: START_AGAIN.offe
 const doneText = (mark: keyof typeof DONE, published: boolean): string =>
   published && (mark === 'copied' || mark === 'again') ? DONE.copiedLive : DONE[mark];
 
+/** Who would get the copy by its category. Not once it is published: they have it by then. */
+function categoryText(mark: Mark, { category, published }: Course): string {
+  if (published) {
+    return '';
+  }
+  if (category) {
+    return ` ${COPY_COURSE.inCategory(category)}`;
+  }
+  return mark === 'copied' ? '' : ` ${START_AGAIN.noCategory}`;
+}
+
 interface MarkNoticeProps {
   mark: Mark;
   course: Course;
@@ -31,20 +42,30 @@ const hasFixedDays = (content: ModulesView): boolean =>
     [opens, ...items.map((item) => item.opens)].some((one) => one && 'at' in one),
   );
 
+/** What else there is to know of a copy, each with a space before it. */
+function CopyText({ mark, course, content }: MarkNoticeProps): JSX.Element {
+  return (
+    <>
+      {categoryText(mark, course)}
+      {hasFixedDays(content) ? ` ${COPY_COURSE.sameDays}` : null}
+      {isAi(course) ? ` ${COPY_COURSE.readsNothing}` : null}
+    </>
+  );
+}
+
 /** What was just done. A copied coach starts without what the first one may read of a learner. */
-export function MarkNotice({ mark, course, content }: MarkNoticeProps): JSX.Element | null {
+export function MarkNotice(props: MarkNoticeProps): JSX.Element | null {
+  const { mark, course } = props;
   if (mark === 'added' && course.published) {
     return <Notice tone="info">{MARK_COPY.addedLive}</Notice>;
   }
   if (mark === null || mark === 'enrol') {
     return null;
   }
-  const isCopy = COPIES.includes(mark);
   return (
     <Notice tone={mark === 'offered' ? 'warning' : 'info'}>
       {doneText(mark, course.published)}
-      {isCopy && hasFixedDays(content) ? ` ${COPY_COURSE.sameDays}` : null}
-      {isCopy && isAi(course) ? ` ${COPY_COURSE.readsNothing}` : null}
+      {COPIES.includes(mark) ? <CopyText {...props} /> : null}
     </Notice>
   );
 }

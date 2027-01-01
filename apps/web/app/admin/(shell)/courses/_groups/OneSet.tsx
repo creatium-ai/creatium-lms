@@ -10,6 +10,9 @@ import { useSending } from './useSending';
 
 const FEWEST = 2;
 
+const sameGroups = (one: readonly string[], other: readonly string[]): boolean =>
+  one.length === other.length && one.every((id) => other.includes(id));
+
 interface OneSetProps extends StepProps {
   /** Null for a new one. */
   set: CourseGroupSet | null;
@@ -24,7 +27,9 @@ function useSet({ courseId, set, onDone }: OneSetProps) {
   const save = async () => {
     const asked = name.trim();
     setMissing(asked === '');
-    if (chosen.length < FEWEST) {
+    // Groups that were deleted can leave fewer. Such a set can still get another name.
+    const isSameGroups = set !== null && sameGroups(chosen, set.groupIds);
+    if (chosen.length < FEWEST && !isSameGroups) {
       sending.say(C.tooFew);
       return;
     }
@@ -32,7 +37,7 @@ function useSet({ courseId, set, onDone }: OneSetProps) {
       return;
     }
     const was = set ? { was: { name: set.name, groupIds: set.groupIds } } : {};
-    const change = { name: asked, groupIds: [...chosen], ...was };
+    const change = { name: asked, ...(!isSameGroups && { groupIds: [...chosen] }), ...was };
     if (await sending.send(() => saveGroupSetAction(courseId, set?.id ?? null, change))) {
       onDone(C.saved);
     }
