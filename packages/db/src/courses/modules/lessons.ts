@@ -8,7 +8,7 @@ import { settleCourse } from '../items/total.js';
 import { type DeletionSeen, isDeletedSince } from '../last-deletion.js';
 import { itemTitle, type PackagePlace, type PlaceRefusal, uploaded } from './packages.js';
 import { itemsWhere } from './room.js';
-import { holdForItems, isUnseen } from './publish.js';
+import { appendRefusal, holdForItems } from './publish.js';
 import { nextRevision } from './revision.js';
 
 const { courseItems, courseModules } = schema;
@@ -23,6 +23,7 @@ export interface LessonGroup<L> {
 export interface LessonsPlace extends DeletionSeen {
   moduleId: string;
   revisionSeen?: number;
+  wasPublished?: boolean;
   kind?: PackagePlace['kind'];
   /** Left out for cmi5, and for SCORM that reports. */
   scormVersion?: PackagePlace['scormVersion'];
@@ -121,8 +122,9 @@ export async function placeLessons(tx: Transaction, place: LessonsPlace): Promis
   if (!course || (await isDeletedSince(tx, place))) {
     return { status: 'not_found' };
   }
-  if (isUnseen(course, place.revisionSeen)) {
-    return { status: 'modules_changed' };
+  const refusal = appendRefusal(course, place.revisionSeen, place.wasPublished);
+  if (refusal) {
+    return refusal;
   }
   if (!course.hasModules) {
     return { status: 'not_divided' };

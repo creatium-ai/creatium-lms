@@ -10,7 +10,7 @@ import { isAt } from '../played.js';
 import { type ScormVersionName } from '../scorm/packages.js';
 import { contentOfPackage } from '../scorm/rule.js';
 import { isPackageReplaced, type PackageSeen } from './package-seen.js';
-import { holdForItems, isUnseen } from './publish.js';
+import { appendRefusal, holdForItems } from './publish.js';
 import { nextRevision } from './revision.js';
 import { itemsWhere, roomIn } from './room.js';
 import { type CourseItemRow, itemColumns } from './values.js';
@@ -18,7 +18,7 @@ import { type CourseItemRow, itemColumns } from './values.js';
 const { attempts, courseItems, courses } = schema;
 
 /** Where an upload goes in a course made of modules: a new item at the end, or an item's place. */
-export type PackageTarget = { moduleId: string } | { itemId: string };
+export type PackageTarget = { moduleId: string; wasPublished?: boolean } | { itemId: string };
 
 export interface PackagePlace extends DeletionSeen, PackageSeen {
   kind: 'scorm' | 'cmi5';
@@ -44,6 +44,7 @@ export type PlaceRefusal =
   | 'not_divided'
   | 'package_changed'
   | 'modules_changed'
+  | 'published_meanwhile'
   | 'module_full'
   | 'course_full';
 
@@ -237,8 +238,11 @@ export async function placePackage(tx: Transaction, place: PackagePlace): Promis
   if (!course || (await isDeletedSince(tx, place))) {
     return { status: 'not_found' };
   }
-  if ('moduleId' in target && isUnseen(course, place.revisionSeen)) {
-    return { status: 'modules_changed' };
+  if ('moduleId' in target) {
+    const refusal = appendRefusal(course, place.revisionSeen, target.wasPublished);
+    if (refusal) {
+      return refusal;
+    }
   }
   if (course.hasModules) {
     return placeInItem(tx, place, course, target);

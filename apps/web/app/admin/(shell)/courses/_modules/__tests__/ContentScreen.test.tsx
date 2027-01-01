@@ -277,13 +277,41 @@ describe('uploading a package into a module', () => {
     await screen.findByRole('heading', { name: P.doneTitle });
     expect(saveModulesAction).not.toHaveBeenCalled();
     const place = { kind: 'module', id: moduleId(2) };
-    expect(vi.mocked(sendPackage).mock.calls[0]?.[0]).toMatchObject({ place, kind: 'scorm' });
+    expect(vi.mocked(sendPackage).mock.calls[0]?.[0]).toMatchObject({
+      place,
+      kind: 'scorm',
+      wasPublished: true,
+    });
     await press(E.done);
     expect(button(E.itemActions(added.title))).toBe(document.activeElement);
     expect(router.push).not.toHaveBeenCalled();
     rename('Before you start');
     await press(C.save);
     expect(sent()[0]).toMatchObject({ revision: 5 });
+  });
+
+  it('requires review when a draft goes live during a package upload', async () => {
+    vi.mocked(readModulesAction).mockResolvedValue({ kind: 'modules', modules: theModules() });
+    vi.mocked(sendPackage).mockResolvedValueOnce({
+      ok: false,
+      code: 'conflict',
+      problems: ['wasPublished'],
+    });
+    show({ course: { ...COURSE, published: false } });
+    await choosePackage('Practice');
+    await screen.findByText(/course was published/i);
+    expect(vi.mocked(sendPackage).mock.calls[0]?.[0]).toMatchObject({
+      revision: 4,
+      wasPublished: false,
+    });
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+    await press(ADD_COPY.reviewCourse);
+    expect(readModulesAction).toHaveBeenCalledOnce();
+    await openPackage('Practice');
+    expect(screen.getByRole('dialog').textContent).toContain(E.uploadLive);
+    chooseFile();
+    await screen.findByRole('heading', { name: P.doneTitle });
+    expect(vi.mocked(sendPackage).mock.calls[1]?.[0]).toMatchObject({ wasPublished: true });
   });
 
   it.each(['scorm', 'cmi5'] as const)(
