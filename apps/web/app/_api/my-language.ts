@@ -1,5 +1,5 @@
 import 'server-only';
-import { CompanyLanguageBody, MyLanguage, MyLanguageBody } from '@open-lms/contracts';
+import { MyLanguage, MyLanguageBody, type CompanyLanguageBody } from '@open-lms/contracts';
 import { cache } from 'react';
 import { callAdminApi, type ApiResult as AdminResult } from './admin-call';
 import { callApi, type ApiCallContext, type ApiResult } from './call';
