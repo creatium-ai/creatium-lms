@@ -55,7 +55,7 @@ export function fileProblem(read: Exclude<AddonRead, Addon>): string {
 const NOT_REACHED =
   'The address of its webhook cannot be reached from the internet, so it was not added.';
 /** Why it was not added, by what the API names. */
-export const NOT_ADDED: Readonly<Record<string, string>> & { other: string } = {
+export const NOT_ADDED: Readonly<Record<string, string>> & { seen: string; other: string } = {
   there: `You have this add-on already. ${NEW_SECRET}`,
   seen: 'The add-on was changed since you chose the file. Nothing was updated. Choose the file again.',
   hosts: 'Your server no longer allows this add-on. Ask whoever runs it.',
