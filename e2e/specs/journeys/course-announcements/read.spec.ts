@@ -19,8 +19,8 @@ for (const theme of ['atlas', 'paper', 'studio'] as const) {
     request,
   }) => {
     const learner = new LearnerPage(page);
-    const token = await signInAs('it-admin');
-    await pickTheme(request, token, theme);
+    await pickTheme(request, await signInAs('it-admin'), theme);
+    const token = await signInAs('modules-learner');
     await announce(request, token, { courseId, count: 3 });
     await learner.openCourse(courseId);
     await expect(learner.main.getByText(NEWEST)).toBeVisible();
@@ -46,8 +46,8 @@ for (const theme of ['atlas', 'paper', 'studio'] as const) {
     test.skip(isMobile, 'sets its own sizes');
     test.setTimeout(240_000);
     const learner = new LearnerPage(page);
-    const token = await signInAs('it-admin');
-    await pickTheme(request, token, theme);
+    await pickTheme(request, await signInAs('it-admin'), theme);
+    const token = await signInAs('modules-learner');
     await announce(request, token, { courseId, count: 1 });
     await learner.openCourse(courseId);
     await atEverySize(page, () => expect(learner.main.getByText(NEWEST)).toBeVisible());
@@ -56,7 +56,7 @@ for (const theme of ['atlas', 'paper', 'studio'] as const) {
 
 test('a course without an announcement says nothing about them', async ({ page, signInAs }) => {
   const learner = new LearnerPage(page);
-  await signInAs('it-admin');
+  await signInAs('modules-learner');
   await learner.openCourse(courseId);
   await expect(learner.main.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(learner.main.getByText('nnouncement')).toHaveCount(0);
