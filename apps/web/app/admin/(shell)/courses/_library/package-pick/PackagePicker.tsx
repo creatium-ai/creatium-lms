@@ -29,6 +29,8 @@ export interface PackagePickerProps {
   onAttached: (modules: CourseModules) => void;
   /** Opens a fresh review. A returned outline does not prove which write occurred. */
   onReview: (modules: CourseModules | null) => void;
+  /** Hears when an answer is awaited, so nothing around it is closed meanwhile. */
+  onSending?: (isSending: boolean) => void;
 }
 
 function send(target: ReviewedPackageTarget, libraryItemId: string) {
@@ -39,7 +41,8 @@ function send(target: ReviewedPackageTarget, libraryItemId: string) {
   ).catch((): AttachLibraryPackageAnswer => ({ kind: 'uncertain', modules: null }));
 }
 
-function useAttach({ target, onAttached }: PackagePickerProps, clearSelection: () => void) {
+function useAttach(props: PackagePickerProps, clearSelection: () => void) {
+  const { target, onAttached, onSending } = props;
   const submitted = useRef(false);
   const active = useRef(false);
   const [phase, setPhase] = useState<'idle' | 'sending' | 'settled'>('idle');
@@ -57,7 +60,9 @@ function useAttach({ target, onAttached }: PackagePickerProps, clearSelection: (
     submitted.current = true;
     setPhase('sending');
     setNotice(null);
+    onSending?.(true);
     const answer = await send(target, item.id);
+    onSending?.(false);
     if (!active.current) {
       return;
     }

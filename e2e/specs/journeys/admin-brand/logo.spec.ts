@@ -83,6 +83,30 @@ test('a wide logo leaves the small square of the admin menu to the tab icon', as
   });
 });
 
+test('the tab icon is in the admin menu before any script runs', async ({
+  browser,
+  baseURL,
+  page,
+  signInAs,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'the menu is closed on a phone');
+  await signInAs('it-admin');
+  await page.goto('/admin/brand');
+  await pickLogo(page, { ...SHAPES.wide, color: BLUE });
+  await pickIcon(page);
+  await publishBrand(page);
+  const plain = await browser.newContext({
+    baseURL,
+    javaScriptEnabled: false,
+    storageState: await page.context().storageState(),
+  });
+  const early = await plain.newPage();
+  await early.goto('/admin');
+  await expect(inMenu(early).first()).toHaveAttribute('src', /\/me\/icon\?v=/);
+  await plain.close();
+});
+
 test('an icon that does not load never leaves the wide logo in the small square', async ({
   pageExpecting,
   signInAs,
