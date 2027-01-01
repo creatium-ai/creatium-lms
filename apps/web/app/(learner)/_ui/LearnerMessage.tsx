@@ -32,6 +32,8 @@ export interface LearnerMessageProps extends AuthPaths {
   limit?: number;
   /** In place of the usual words, where they can say a day. */
   body?: string;
+  /** What to do first, before the usual steps. */
+  first?: ReactNode;
   /** What "Try again" does. Left out, it asks the server for the page again. */
   onRetry?: () => void;
   /** The course to go back to, when it can still be opened. */
@@ -84,13 +86,23 @@ function ReferenceRow({ value }: { value: string }): JSX.Element {
   );
 }
 
-function Actions({ children }: { children: ReactNode[] }): JSX.Element | null {
-  return children.length > 0 ? <StateActions data-steps>{children}</StateActions> : null;
+interface ActionsProps {
+  first: ReactNode;
+  children: ReactNode[];
+}
+
+function Actions({ first, children }: ActionsProps): JSX.Element | null {
+  return first || children.length > 0 ? (
+    <StateActions data-steps>
+      {first}
+      {children}
+    </StateActions>
+  ) : null;
 }
 
 /** Why something in the learner area cannot be shown, in plain words, with what to do next. */
 export function LearnerMessage(props: LearnerMessageProps): JSX.Element {
-  const { kind, requestId, limit, body: words, ...rest } = props;
+  const { kind, requestId, limit, body: words, first, ...rest } = props;
   const copy = LEARNER_COPY[kind];
   // This one's own words already say who to give the reference to.
   const detail = limit ? companyLimitMessage('people', limit) : (words ?? copy.body);
@@ -103,7 +115,7 @@ export function LearnerMessage(props: LearnerMessageProps): JSX.Element {
       <StateTitle>{copy.title}</StateTitle>
       <StateBody>{body}</StateBody>
       {requestId ? <ReferenceRow value={requestId} /> : null}
-      <Actions>
+      <Actions first={first}>
         {learnerActions(copy, rest).map((action) => (
           <ActionButton key={action} action={action} {...rest} />
         ))}

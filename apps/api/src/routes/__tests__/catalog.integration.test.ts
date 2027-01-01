@@ -166,6 +166,22 @@ describe('catalog settings', () => {
       .expect(404);
   });
 
+  it('answers for the one course of a link, and only while the person can join it', async () => {
+    const other = await seedCourse(t.db, org, { title: 'Another course' });
+    await manager().put(`/courses/${other}/catalog`).send(on).expect(200);
+    const link = (id: string) => as(id).get(list).query({ codes: 'true', courseId: course });
+    expect((await link(learner).expect(200)).body).toEqual(hidden);
+    await save(on).expect(200);
+    expect((await as(learner).get(list)).body.items).toHaveLength(2);
+    expect((await link(learner)).body).toMatchObject({ items: [{ id: course }], nextCursor: null });
+    const rules = { askFirst: true, places: null, was: { askFirst: false, places: null } };
+    await manager().put(`/courses/${course}/join-rules`).send(rules).expect(200);
+    expect((await link(learner)).body.items).toMatchObject([{ id: course, join: 'ask' }]);
+    await seedEnrolment(t.db, org, { courseId: course, userId: learner });
+    expect((await link(learner)).body).toEqual(hidden);
+    await as(learner).get(list).query({ courseId: 'not-an-id' }).expect(400);
+  });
+
   it('never restores removed or cross-company access from the catalog', async () => {
     const row = await seedEnrolment(t.db, org);
     course = row.courseId;
