@@ -73,6 +73,31 @@ describe('a group changed by hand', () => {
     ]);
   });
 
+  it('returns the current membership without dating a retried clear as a new edit', async () => {
+    const id = await seedGroup(t.db, org, { description: 'Floor 2' });
+    const was = { description: 'Floor 2' };
+    const clear = () => updateGroupByHand(t.db, actor, id, { description: null, was });
+    expect(await clear()).toMatchObject({ ok: true, group: { description: null, memberCount: 0 } });
+
+    // Give the first save a distinct time even when both calls run in the same millisecond.
+    const updatedAt = new Date('2025-03-01T00:00:00Z');
+    await t.db.update(groups).set({ updatedAt }).where(eq(groups.id, id));
+    await seedMember(t.db, { organisationId: org, groupId: id, userId: await person() });
+
+    expect(await clear()).toMatchObject({
+      ok: true,
+      group: { id, description: null, memberCount: 1, updatedAt },
+    });
+    expect(await updateGroupByHand(t.db, actor, id, { description: 'Floor 3', was })).toEqual({
+      ok: false,
+      refused: 'changed_meanwhile',
+      fields: ['description'],
+    });
+    const [stored] = await t.db.select().from(groups).where(eq(groups.id, id));
+    expect(stored).toMatchObject({ description: null, updatedAt });
+    expect(await said()).toEqual([['group.updated', { changed: ['description'] }]]);
+  });
+
   it('has no record when nothing really changed, or the change was refused', async () => {
     const id = await seedGroup(t.db, org, { name: 'Wardens' });
     await seedGroup(t.db, org, { name: 'Taken' });
@@ -142,7 +167,11 @@ describe('people added to a group and removed from it by hand', () => {
   it('are on record as removed by hand while the directory still keeps them', async () => {
     const id = await seedGroup(t.db, org);
     const ada = await person();
-    await seedMember(t.db, { organisationId: org, groupId: id, userId: ada }, { source: 'scim' });
+    await seedMember(
+      t.db,
+      { organisationId: org, groupId: id, userId: ada },
+      { source: 'scim', sourceId: '' },
+    );
     await addMembersByHand(t.db, actor, id, [ada]);
     expect(await removeMembersByHand(t.db, actor, id, [ada])).toMatchObject({
       stillMembers: [{ personId: ada, sources: ['scim'] }],

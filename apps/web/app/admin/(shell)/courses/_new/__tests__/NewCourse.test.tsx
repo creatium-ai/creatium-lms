@@ -350,6 +350,7 @@ describe('the three steps of a new course', () => {
         courseId: ID,
         place,
         revision: 1,
+        wasPublished: false,
       });
       await press(EDITOR_COPY.done);
       expect(button(EDITOR_COPY.itemActions(added.title))).toBeTruthy();

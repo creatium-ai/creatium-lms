@@ -33,6 +33,7 @@ const DONE = '2026-12-05T10:00:00.000Z';
 const FINISHED = 'I have finished';
 const COMPLETED = 'Course completed';
 const NOT_SAVED = 'That did not save. Try again.';
+const UNKNOWN = 'We could not confirm completion. Try again.';
 const PATHS = { signInPath: null, signOutPath: null };
 const done = attemptProgress({ completedAt: DONE, progress: 1 });
 const started = linkCourse('on_confirm', { state: 'in_progress', attempt: attemptProgress() });
@@ -87,10 +88,25 @@ describe('"I have finished" without an answer', () => {
     vi.mocked(readCourse).mockResolvedValue(LOST);
     const { unmount } = show();
     await finish();
-    expect(screen.getByText(NOT_SAVED)).toBeTruthy();
+    expect(screen.getByText(UNKNOWN)).toBeTruthy();
+    expect(screen.queryByText(NOT_SAVED)).toBeNull();
     expect(navigation.refresh).not.toHaveBeenCalled();
     unmount();
     expect(navigation.refresh).toHaveBeenCalled();
+  });
+
+  it('checks again on request after losing both answers', async () => {
+    vi.mocked(readCourse)
+      .mockResolvedValueOnce(LOST)
+      .mockResolvedValueOnce({ ok: true, data: finished });
+    show();
+    await finish();
+    expect(screen.getByText(UNKNOWN)).toBeTruthy();
+    expect(confirmFinished).toHaveBeenCalledTimes(1);
+    await finish();
+    expect(screen.getByText(COMPLETED)).toBeTruthy();
+    expect(screen.queryByText(UNKNOWN)).toBeNull();
+    expect(confirmFinished).toHaveBeenCalledTimes(2);
   });
 });
 

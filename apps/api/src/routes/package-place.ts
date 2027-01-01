@@ -38,6 +38,7 @@ const REFUSED = {
   not_divided: () => new ApiError('conflict', 'Save this course with its modules first'),
   package_changed: packageChanged,
   modules_changed: REFUSALS.modules_changed,
+  published_meanwhile: REFUSALS.published_meanwhile,
   module_full: () =>
     new ApiError('module_full', `A module holds at most ${MAX_MODULE_ITEMS} items`),
   course_full: () =>

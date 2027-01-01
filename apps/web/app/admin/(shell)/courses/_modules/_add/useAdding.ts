@@ -18,12 +18,12 @@ import { useSteps, type Steps } from './useSteps';
 import { useCourseParts } from './parts/useCourseParts';
 import type { AddDialogProps } from './AddDialog';
 
-/** Why nothing more goes into this module, or null. */
-function limitOf(draft: Draft, module: DraftModule): string | null {
+/** Why nothing more goes into this module, or null. Whole modules go beside it, full or not. */
+function limitOf(draft: Draft, module: DraftModule, takesModules: boolean): string | null {
   if (isCourseFull(draft)) {
     return LIMIT_COPY.course;
   }
-  return isModuleFull(module) ? LIMIT_COPY.module : null;
+  return isModuleFull(module) && !takesModules ? LIMIT_COPY.module : null;
 }
 
 interface MovesProps {
@@ -118,7 +118,8 @@ export function useAdding(props: AddDialogProps) {
   const library = useLibraryPackage(files, steps.title);
   const tool = useAddTool({ draft, form, isWanted: steps.choice === 'tool', onSave: save });
   const parts = useCourseParts(props);
-  const limit = limitOf(draft, module);
+  const takesModules = steps.choice === 'course' && parts.ticked.lessons.length === 0;
+  const limit = limitOf(draft, module, takesModules);
   const stored = [upload.stage.kind, video.state.stage.kind];
   const state = {
     formId,
