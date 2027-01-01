@@ -58,6 +58,8 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['get', '/me/courses/:courseId/items/:itemId/pictures/:pictureId', 'signed-in'],
   ['get', '/me/courses/:courseId/items/:itemId/page', 'signed-in'],
   ['patch', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
+  ['post', '/enrolments/several/check', 'enrolments.manage'],
+  ['post', '/enrolments/several', 'enrolments.manage'],
   ['put', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
   ['delete', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
   ['post', '/enrolments/spreadsheet/check', 'enrolments.manage'],

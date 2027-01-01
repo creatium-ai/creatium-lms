@@ -33,4 +33,4 @@ export {
 export { type ImportRules } from './import-allowed.js';
 export { type ImportedChange } from './import-changes.js';
 export { type OwnValueChange } from './import-own-values.js';
-export { peopleAt, type PersonHere } from './import-here.js';
+export { peopleAt, peopleById, type PersonHere } from './import-here.js';

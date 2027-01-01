@@ -19,6 +19,7 @@ import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { noSuchCourse } from './course-shapes.js';
+import { registerGiveCourses } from './give-courses.js';
 import { askedDays, datesRefused, type DatesRefusal, toEnrolment } from './enrolment-dates.js';
 
 const ACCESS = 'enrolments.manage';
@@ -97,6 +98,7 @@ function registerChange(api: Api, db: () => Database): void {
 
 export function registerEnrolmentRoutes(api: Api, db: () => Database): void {
   registerChange(api, db);
+  registerGiveCourses(api, db);
 
   /** Enrols one person into one course. Asking again changes nothing but the dates it names. */
   api.route({

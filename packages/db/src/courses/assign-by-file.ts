@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { recordAudit, type Transaction } from '../audit.js';
+import { type AuditEvent, recordAudit, type Transaction } from '../audit.js';
 import { changeByHand, isBusy } from '../change-by-hand.js';
 import { requireOpenCompany } from '../company-access.js';
 import { openScene } from '../people/change.js';
@@ -28,6 +28,15 @@ export type AssignByFileResult = { status: 'assigned' | 'not_allowed' | 'changed
 
 /** Looks at the company while nothing can change who has what, and says what to assign. */
 export type Decide = (tx: Transaction) => Promise<readonly Assignment[] | 'changed_since'>;
+
+/** One more record for all of it together, beside the usual one of each enrolment. */
+export type Summary = (given: readonly Assignment[]) => AuditEvent;
+
+interface Asked {
+  policy: PeoplePolicy;
+  decide: Decide;
+  summary?: Summary;
+}
 
 /** Takes everything back: something changed after the lines were looked at. */
 class ChangedSince extends Error {}
@@ -73,8 +82,7 @@ async function write(tx: Transaction, organisationId: string, given: readonly As
 async function assignAll(
   tx: Transaction,
   actor: PeopleActor,
-  policy: PeoplePolicy,
-  decide: Decide,
+  { policy, decide, summary }: Asked,
 ): Promise<AssignByFileResult> {
   const { organisationId } = actor;
   if (!(await openScene(tx, actor, policy))) {
@@ -96,20 +104,21 @@ async function assignAll(
       ...(one.endIsNew ? [endRecord(one, null)] : []),
       addedRecord(one),
     ]);
-    await recordAudit(tx, actor, records);
+    await recordAudit(tx, actor, [...(summary ? [summary(given)] : []), ...records]);
   }
   return { status: 'assigned' };
 }
 
-/** Assigns every course of a file in one go, or none. It changes nothing people have by hand. */
+/** Assigns every course of a file or a choice in one go, or none. It changes nothing people have by hand. */
 export async function assignByFile(
   db: Database,
   actor: PeopleActor,
   policy: PeoplePolicy,
   decide: Decide,
+  summary?: Summary,
 ): Promise<AssignByFileResult> {
   try {
-    return await changeByHand(db, (tx) => assignAll(tx, actor, policy, decide));
+    return await changeByHand(db, (tx) => assignAll(tx, actor, { policy, decide, summary }));
   } catch (err) {
     if (err instanceof ChangedSince) {
       return { status: 'changed_since' };

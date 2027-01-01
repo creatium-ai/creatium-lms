@@ -22,7 +22,7 @@ import { type Judged } from './judge.js';
 import { readFile } from './lines.js';
 import { countsOf, weighLines } from './weigh.js';
 
-const RULES = peoplePolicy('enrolments.manage');
+export const RULES = peoplePolicy('enrolments.manage');
 
 function changedSince(): ApiError {
   const message = 'Something the file names was changed since the check, so nothing was saved.';
@@ -31,15 +31,19 @@ function changedSince(): ApiError {
   ]);
 }
 
-const REFUSALS: Record<Exclude<AssignByFileResult['status'], 'assigned'>, () => ApiError> = {
+type Refusals = Record<Exclude<AssignByFileResult['status'], 'assigned'>, () => ApiError>;
+
+/** Why nothing was assigned. What changed since the check is for the caller to say. */
+export const refusalsWith = (changed: () => ApiError): Refusals => ({
   not_allowed: () => refusalOf('not_allowed'),
-  changed_since: changedSince,
+  changed_since: changed,
   busy: () =>
     new ApiError(
       'conflict',
       'Another change is being made right now. Nothing was saved. Try again.',
     ),
-};
+});
+const REFUSALS = refusalsWith(changedSince);
 
 interface Asked extends AssignFileQuery {
   actor: PeopleActor;
