@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { LearnerProgress, ReportedScore } from './attempt.js';
+import { LearnerProgress } from './attempt.js';
+import { ReportedScore } from './reported-score.js';
 import { CourseListQuery } from './course.js';
 import { CourseGradeResult, type CourseGradeSettings } from './course-grade.js';
 import { GradeRules, GradeWeight } from './grade-rules.js';

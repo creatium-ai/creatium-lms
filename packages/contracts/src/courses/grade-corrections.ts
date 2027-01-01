@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { ReportedScore } from './attempt.js';
 import { MarkReason } from './completion-mark.js';
 import { EnrolmentParams } from './enrolment.js';
 import { MAX_SCORE } from './hand-ins.js';
+import { ReportedScore } from './reported-score.js';
 
 /** A whole percentage, as a trainer gives for work that was handed in. */
 const Score = z.int().min(0).max(MAX_SCORE);

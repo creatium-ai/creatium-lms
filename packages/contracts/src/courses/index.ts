@@ -5,6 +5,7 @@ export { SKILL_IDS_MAX } from './assessment.js';
 export * from './assign-file.js';
 export * from './assignment-content.js';
 export * from './attempt.js';
+export * from './reported-score.js';
 export * from './person-course.js';
 export * from './captions.js';
 export * from './catalog.js';

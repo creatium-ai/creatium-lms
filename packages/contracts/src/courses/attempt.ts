@@ -3,6 +3,7 @@ import { AUDIT_LIMITS } from '../audit.js';
 import { PersonStatus } from '../people.js';
 import { Renewing } from './certificate-renewal.js';
 import { Cmi5Launch } from './cmi5.js';
+import { ReportedScore } from './reported-score.js';
 import { CompletedDay, CompletionMark } from './completion-mark.js';
 import { CourseContent, CourseKind, MAX_VIDEO_SECONDS } from './content.js';
 import { CourseCover } from './cover.js';
@@ -288,31 +289,6 @@ export type LearnersFileQuery = z.infer<typeof LearnersFileQuery>;
 
 /** The most people one CSV file holds, as in the audit log's. More are refused, never cut short. */
 export const LEARNERS_FILE_ROWS = AUDIT_LIMITS.exportRows;
-
-/** What content reported about how well someone did. A course that reports nothing has none. */
-export const ReportedScore = z.object({
-  /** Null for a course that is not made of modules. */
-  item: z.object({ id: z.guid(), title: z.string() }).nullable(),
-  /** 1 is 100%. SCORM 2004 allows less than 0, and an LTI tool more than 1 for extra credit. */
-  scaled: z.number().nullable(),
-  /** The points as the content gave them. Without `scaled` nobody knows out of how many. */
-  raw: z.number().nullable(),
-  /** Null when the content does not say, which is always so for an LTI tool. */
-  verdict: z.enum(['passed', 'failed']).nullable(),
-  /** False while the score may still change on its own: not finished, or not fully graded. */
-  final: z.boolean(),
-  /** A trainer set it by hand, in the place of what the content reported. Left out otherwise. */
-  corrected: z.literal(true).optional(),
-});
-export type ReportedScore = z.infer<typeof ReportedScore>;
-
-const WHOLE = 100;
-/** Digits a fraction is good for: 0.29 * 100 is 28.999999999999996. */
-const SURE_DIGITS = 12;
-
-/** The percent a score is said as. Rounded down, so 100 is only said of all of it. */
-export const scorePercent = (scaled: number): number =>
-  Math.floor(Number((scaled * WHOLE).toPrecision(SURE_DIGITS)));
 
 /** One enrolled person and how far they are. A removed enrolment keeps what it had recorded. */
 export const LearnerProgress = z.object({
