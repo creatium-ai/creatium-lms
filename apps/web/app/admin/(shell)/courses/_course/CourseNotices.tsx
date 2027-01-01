@@ -4,7 +4,7 @@ import { Breadcrumbs, Notice } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
 import type { Course } from '../../../../_api/course-shape';
 import { ActionLink, ShellLink } from '../../../_ui/parts';
-import { COPY_COURSE } from '../_copy/copy';
+import { COPY_COURSE, START_AGAIN } from '../_copy/copy';
 import { notDownloaded } from '../_copy/course-file';
 import { MARK_COPY, STATE_COPY } from '../_copy/courses';
 import { HIDDEN_COPY, hiddenText } from '../_copy/hidden';
@@ -14,19 +14,29 @@ import { canPublish, publishPath, type CourseState, type LearnerCounts } from '.
 import * as S from './styles';
 
 /** Why the page was opened: after saving, or to enrol people straight away. */
-export type Mark = 'added' | 'changed' | 'copied' | 'enrol' | null;
+export type Mark = 'added' | 'changed' | 'copied' | 'again' | 'offered' | 'enrol' | null;
 
 const isAi = ({ content }: Course): boolean => AI_KINDS.some((kind) => kind === content?.kind);
+
+const COPIES: readonly Mark[] = ['copied', 'again', 'offered'];
+const DONE = { ...MARK_COPY, again: START_AGAIN.again, offered: START_AGAIN.offered };
+
+/** A press after a lost answer opens the copy as it is by now, which can be published. */
+const doneText = (mark: keyof typeof DONE, published: boolean): string =>
+  published && (mark === 'copied' || mark === 'again') ? DONE.copiedLive : DONE[mark];
 
 /** What was just done. A copied coach starts without what the first one may read of a learner. */
 export function MarkNotice({ mark, course }: { mark: Mark; course: Course }): JSX.Element | null {
   if (mark === 'added' && course.published) {
     return <Notice tone="info">{MARK_COPY.addedLive}</Notice>;
   }
-  return mark === null || mark === 'enrol' ? null : (
-    <Notice tone="info">
-      {mark === 'copied' && course.published ? MARK_COPY.copiedLive : MARK_COPY[mark]}
-      {mark === 'copied' && isAi(course) ? ` ${COPY_COURSE.readsNothing}` : null}
+  if (mark === null || mark === 'enrol') {
+    return null;
+  }
+  return (
+    <Notice tone={mark === 'offered' ? 'warning' : 'info'}>
+      {doneText(mark, course.published)}
+      {COPIES.includes(mark) && isAi(course) ? ` ${COPY_COURSE.readsNothing}` : null}
     </Notice>
   );
 }

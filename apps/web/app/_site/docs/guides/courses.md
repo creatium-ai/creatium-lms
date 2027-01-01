@@ -42,6 +42,10 @@ Open the course and choose one of these.
 
 Open **Details**, turn on **Let people enroll themselves**, and choose **Save changes**. Once you publish the course, only people who have never been enrolled in it can join from **Courses**. People you removed or whose access ended cannot rejoin on their own.
 
+## Run a course again
+
+Open the course, choose the button with three dots, then **Start again with new people**. You get a fresh copy as a draft, with nobody in it. The first course keeps its people, scores and certificates, so your reports stay as they are. If people can enroll themselves in the first course, you can stop that in the same step. A team or group that has the first course keeps getting it until you take it away.
+
 ## Change a published course
 
 Learners get a change as soon as you save it. What they have done is kept. A video needs its length before the course can be published.

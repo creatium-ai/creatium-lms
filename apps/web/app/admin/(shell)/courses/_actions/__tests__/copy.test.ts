@@ -3,9 +3,11 @@ import { revalidatePath } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { aCourse, COURSE_ID } from '../../../../../../test/courses';
 import { copyCourse, updateCourse } from '../../../../../_api/courses';
-import { makeCopy } from '../copy';
+import { changeCatalogSetting } from '../../_catalog/actions';
+import { makeAgain, makeCopy } from '../copy';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('../../_catalog/actions', () => ({ changeCatalogSetting: vi.fn() }));
 vi.mock('../../../../../_api/courses', () => ({ copyCourse: vi.fn(), updateCourse: vi.fn() }));
 
 const COPY_ID = '22222222-2222-4222-8222-222222222299';
@@ -88,5 +90,36 @@ describe('copying a course', () => {
   ])('asks nothing of the API for %s with %s', async (id, photo) => {
     expect(await makeCopy(id, photo)).toMatchObject({ kind: 'failed' });
     expect(copyCourse).not.toHaveBeenCalled();
+  });
+});
+
+describe('starting again with new people', () => {
+  const copied = { kind: 'copied', id: COPY_ID };
+
+  it('only makes the copy, unless asked to end the joining', async () => {
+    expect(await makeAgain(COURSE_ID, undefined, COPY_ID, false)).toEqual(copied);
+    expect(copyCourse).toHaveBeenCalledWith(COURSE_ID, COPY_ID);
+    expect(changeCatalogSetting).not.toHaveBeenCalled();
+  });
+
+  it('ends the joining of the first course, not of the copy', async () => {
+    vi.mocked(changeCatalogSetting).mockResolvedValue(true);
+    expect(await makeAgain(COURSE_ID, undefined, COPY_ID, true)).toEqual(copied);
+    const ended = { enabled: false, was: true };
+    expect(changeCatalogSetting).toHaveBeenCalledExactlyOnceWith(COURSE_ID, ended);
+  });
+
+  it('says that people can still join when that could not be ended', async () => {
+    vi.mocked(changeCatalogSetting).mockResolvedValueOnce(false);
+    const half = { ...copied, stillOffered: true };
+    expect(await makeAgain(COURSE_ID, undefined, COPY_ID, true)).toEqual(half);
+    vi.mocked(changeCatalogSetting).mockRejectedValueOnce(new Error('lost'));
+    expect(await makeAgain(COURSE_ID, undefined, COPY_ID, true)).toEqual(half);
+  });
+
+  it('leaves the first course open when there is no copy to go on with', async () => {
+    vi.mocked(copyCourse).mockResolvedValue({ ok: false, kind: 'not_found' });
+    expect(await makeAgain(COURSE_ID, undefined, COPY_ID, true)).toEqual({ kind: 'gone' });
+    expect(changeCatalogSetting).not.toHaveBeenCalled();
   });
 });

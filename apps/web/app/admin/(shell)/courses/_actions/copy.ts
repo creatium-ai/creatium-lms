@@ -4,12 +4,14 @@ import { revalidatePath } from 'next/cache';
 import type { ApiFailure } from '../../../../_api/admin-call';
 import type { Course } from '../../../../_api/course-shape';
 import { copyCourse, updateCourse } from '../../../../_api/courses';
+import { changeCatalogSetting } from '../_catalog/actions';
 import { loadedPictureOf } from '../_cover/picture';
 import { COURSES_PATH, OWN_PATH } from '../_list/list-state';
 import { failureOf, type Failure } from './outcome';
 
 export type CopyResult =
-  | { kind: 'copied'; id: string }
+  /** `stillOffered`: people can still join the first course, though that was to end. */
+  | { kind: 'copied'; id: string; stillOffered?: true }
   /** The company may store no more, or is being moved to another LMS: said by the API. */
   | { kind: 'no_room'; why: string }
   /** The copy this key made has been deleted since. */
@@ -56,4 +58,24 @@ export async function makeCopy(
   revalidatePath(COURSES_PATH);
   revalidatePath(OWN_PATH);
   return { kind: 'copied', id: answer.data.id };
+}
+
+/**
+ * A copy for new people. The first course keeps its people and all they did. When asked, nobody can
+ * join it by themselves from then on. The copy comes first, so there is always a course to go on
+ * with. Asked again with the same key, it is the same copy, and a course closed before stays closed.
+ */
+export async function makeAgain(
+  id: string,
+  shownPhoto: unknown,
+  key: unknown,
+  endJoining: unknown,
+): Promise<CopyResult> {
+  const result = await makeCopy(id, shownPhoto, key);
+  if (result.kind !== 'copied' || endJoining !== true) {
+    return result;
+  }
+  const change = { enabled: false, was: true };
+  const hasEnded = await changeCatalogSetting(id, change).catch(() => false);
+  return hasEnded ? result : { ...result, stillOffered: true };
 }
