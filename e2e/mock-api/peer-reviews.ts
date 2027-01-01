@@ -22,7 +22,8 @@ export function peerStanding(
   [newest]: readonly HandIn[],
 ): MyPeerReviews {
   const { given, hasWork } = of(attemptId);
-  const base = { asked, given, got: 0, canGiveMore: false, toReview: hasWork ? WORK : null };
+  const got = newest?.reviews?.length ?? 0;
+  const base = { asked, given, got, canGiveMore: false, toReview: hasWork ? WORK : null };
   if (!newest) {
     return { ...base, next: 'hand_in' };
   }
@@ -32,7 +33,10 @@ export function peerStanding(
   if (newest.review) {
     return { ...base, next: newest.review.decision === 'accept' ? 'done' : 'trainer' };
   }
-  return { ...base, next: given < asked ? 'take' : 'reviews' };
+  if (given < asked) {
+    return { ...base, next: 'take' };
+  }
+  return { ...base, next: got < asked ? 'reviews' : 'done' };
 }
 
 /** Gives work to review, or takes the review that was sent. False for one that is not right. */
