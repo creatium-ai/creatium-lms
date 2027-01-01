@@ -8,6 +8,7 @@ import {
   sqlStateOf,
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
+import { nameParties } from '../../audit-log/parties.js';
 import { type PeopleActor } from '../../people/types.js';
 import { companyPolicies, companyPolicyAcceptances, companyPolicyVersions } from '../../schema.js';
 import { changeCompanyPolicy, createCompanyPolicy } from '../change.js';
@@ -146,6 +147,12 @@ describe('deleting', () => {
       action: 'company_policy.deleted',
       actorId: admin.id,
       details: { name: 'Code of conduct' },
+    });
+    const party = { type: 'company_policy', id: draft.id };
+    const nameOf = await t.db.transaction((tx) => nameParties(tx, admin.organisationId, [party]));
+    expect(nameOf('company_policy', draft.id)).toMatchObject({
+      name: 'Code of conduct',
+      status: 'deleted',
     });
     expect(await remove(draft.id)).toEqual({ ok: false, refused: 'not_found' });
   });
