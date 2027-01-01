@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../test/render';
 import { MyPolicies as InPaper } from '../../(learner)/_themes/paper/parts';
 import { MyPolicies as InStudio } from '../../(learner)/_themes/studio/parts';
+import type { PeopleView } from '../../admin/(shell)/settings/policies/_state/people';
 import { PoliciesScreen } from '../../admin/(shell)/settings/policies/_screen/PoliciesScreen';
 import { PolicyScreen } from '../../admin/(shell)/settings/policies/_screen/PolicyScreen';
 import { SETTINGS_ENTRIES } from '../../admin/_menu/settings-entries';
@@ -35,10 +36,14 @@ const POLICY: CompanyPolicy = {
   ...{ accepted: 1, people: 1 },
 };
 const PERSON = { id: ID, name: 'Asha', email: 'asha@example.test' };
-const people = {
-  ...{ kind: 'rows', state: { show: null, after: null }, next: null, total: 1, recovered: false },
+const people: PeopleView = {
+  kind: 'rows',
+  state: { show: null, after: null },
+  next: null,
+  total: 1,
+  recovered: false,
   rows: [{ ...PERSON, acceptedAt: AT, acceptedVersion: 1 }],
-} as const;
+};
 const list = (more: Partial<CompanyPolicySummary> = {}) => (
   <PoliciesScreen entry={SETTINGS_ENTRIES[0]!} view={{ items: [{ ...POLICY, ...more }] }} />
 );
