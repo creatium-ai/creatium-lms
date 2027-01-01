@@ -126,6 +126,7 @@ function Lockup({ logo = null, icon = null }: Pick<AdminShellProps, 'logo' | 'ic
             key={`${loaded.times} ${own}`}
             src={own}
             alt=""
+            ref={own === icon ? loaded.place : undefined}
             style={OWN_LOGO}
             onError={own === icon ? loaded.miss : undefined}
           />
@@ -141,7 +142,7 @@ export interface AdminShellProps {
   data: ShellData;
   /** The organisation's own logo; null shows the standard mark. */
   logo?: string | null;
-  /** Its tab icon, in the menu when the logo is too wide for the square there. */
+  /** Its tab icon. It stands in the small square of the menu, before the logo. */
   icon?: string | null;
   /** Its own picture behind the page, the one its learners see; null keeps the faint sketch. */
   background?: string | null;

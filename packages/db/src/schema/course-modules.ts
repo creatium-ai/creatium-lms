@@ -38,6 +38,23 @@ export const MAX_COURSE_ITEMS = 200;
 
 const lastPlace = (count: number) => sql.raw(String(count - 1));
 
+/** The longest a lesson can stay closed after someone starts the course. */
+export const MAX_OPENS_AFTER_DAYS = 730;
+
+/** When learners can open it: at one moment, so many days after they were enrolled, or always. */
+const openingColumns = () => ({
+  opensAt: timestamp('opens_at', { withTimezone: true }),
+  opensAfterDays: integer('opens_after_days'),
+});
+
+const openingChecks = (table: string, t: Record<'opensAt' | 'opensAfterDays', AnyPgColumn>) => [
+  check(
+    `${table}_opens_after_days_in_range`,
+    sql`${t.opensAfterDays} between 0 and ${sql.raw(String(MAX_OPENS_AFTER_DAYS))}`,
+  ),
+  check(`${table}_opens_one_way`, sql`${t.opensAt} is null or ${t.opensAfterDays} is null`),
+];
+
 const timestamps = {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true })
@@ -60,6 +77,7 @@ export const courseModules = pgTable(
     position: integer('position').notNull(),
     /** Learners see neither it nor what is in it. */
     hidden: boolean('hidden').notNull().default(false),
+    ...openingColumns(),
     ...timestamps,
   },
   (t) => [
@@ -76,6 +94,7 @@ export const courseModules = pgTable(
       'course_modules_position_in_range',
       sql`${t.position} between 0 and ${lastPlace(MAX_COURSE_MODULES)}`,
     ),
+    ...openingChecks('course_modules', t),
   ],
 );
 
@@ -124,6 +143,7 @@ export const courseItems = pgTable(
     optional: boolean('optional').notNull().default(false),
     /** Learners do not see it. `isShown` also looks at its module. */
     hidden: boolean('hidden').notNull().default(false),
+    ...openingColumns(),
     kind: text('kind', { enum: ITEM_KINDS }).notNull(),
     title: text('title').notNull(),
     description: text('description'),
@@ -147,6 +167,8 @@ export const courseItems = pgTable(
     ...linkShownColumns(),
     /** Where its content was copied from. A later change there does not reach this item. */
     libraryItemId: uuid('library_item_id'),
+    /** How much its score counts in the course grade next to the others. With 0 not at all. */
+    gradeWeight: integer('grade_weight').notNull().default(1),
     removedAt: timestamp('removed_at', { withTimezone: true }),
     ...timestamps,
   },
@@ -184,8 +206,10 @@ export const courseItems = pgTable(
       'course_items_position_in_range',
       sql`${t.position} between 0 and ${lastPlace(MAX_MODULE_ITEMS)}`,
     ),
+    check('course_items_grade_weight_in_range', sql`${t.gradeWeight} between 0 and 100`),
     check('course_items_content_url_http', httpAddress(t.contentUrl)),
     check('course_items_duration_in_range', sql`${t.durationSeconds} between 1 and 86400`),
+    ...openingChecks('course_items', t),
     ...namedByItem('course_items', t),
     ...contentChecks('course_items', t),
   ],

@@ -11,6 +11,7 @@ import { isLinked, TO_PRACTICE, type Choice, type Tiled } from './choices';
 import type { AddForm } from './useAddForm';
 import type { AddTool } from './useAddTool';
 import type { DirectState } from './useDirectLessons';
+import type { LibraryPackage } from './useLibraryPackage';
 import type { NewFile } from './useNewFile';
 import type { Picking } from './usePicking';
 
@@ -21,6 +22,7 @@ interface ReceiptProps {
   direct: DirectState;
   tool: AddTool;
   file: NewFile;
+  library: LibraryPackage;
   /** The module it goes to. */
   into: string;
   /** Why nothing more fits, or null. */
@@ -32,10 +34,15 @@ interface About {
   where: string;
 }
 
+const aboutPackage = ({ target }: LibraryPackage, into: string): About => ({
+  what: target ? R.libraryPackage : R.package,
+  where: R.place(R.allLessons, into),
+});
+
 /** Of a step that adds one lesson. */
-function aboutLesson({ choice, form, tool, file, into }: ReceiptProps): About {
+function aboutLesson({ choice, form, tool, file, library, into }: ReceiptProps): About {
   if (choice === 'package') {
-    return { what: R.package, where: R.place(R.allLessons, into) };
+    return aboutPackage(library, into);
   }
   if (choice === 'file') {
     return { what: file.file ? aboutFile(file.file) : R.file, where: R.place(file.title, into) };

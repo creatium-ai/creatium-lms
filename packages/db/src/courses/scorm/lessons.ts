@@ -14,6 +14,7 @@ export type NewScormLesson = Pick<
 
 export interface NewScormLessons extends Omit<NewScormPackage, keyof NewScormLesson | 'target'> {
   moduleId: string;
+  wasPublished?: boolean;
   /** At least one lesson, in the order of the package. */
   groups: readonly LessonGroup<NewScormLesson>[];
 }
@@ -29,13 +30,19 @@ export type AddScormLessonsResult =
 export async function addScormLessons(
   db: Database,
   actor: AuditActor,
-  { moduleId, groups, id, ...shared }: NewScormLessons,
+  { moduleId, groups, id, wasPublished, ...shared }: NewScormLessons,
 ): Promise<AddScormLessonsResult> {
   const { organisationId } = actor;
   const { courseId, deletionSeen, revisionSeen } = shared;
   return db.transaction(async (tx) => {
     const placed = await placeLessons(tx, {
-      ...{ organisationId, courseId, deletionSeen, revisionSeen, moduleId, groups },
+      organisationId,
+      courseId,
+      deletionSeen,
+      revisionSeen,
+      wasPublished,
+      moduleId,
+      groups,
     });
     if (placed.status !== 'placed') {
       return placed;

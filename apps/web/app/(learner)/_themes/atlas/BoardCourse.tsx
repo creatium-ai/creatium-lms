@@ -1,7 +1,8 @@
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
 import { addedText } from '../../_courses/course-row';
 import type { HomeCourse } from '../../_home/model';
+import { NextDay } from '../../_learning/LockReason';
 import styles from './active.module.css';
 import lessonStyles from './next.module.css';
 import { LessonIcon } from '../paper/LessonIcon';
@@ -47,7 +48,10 @@ function Next({ lesson }: { lesson: NonNullable<HomeCourse['next']> }): JSX.Elem
   );
 }
 
-function wordsOf({ about, added }: HomeCourse, hasFinishedAll: boolean): string | undefined {
+function wordsOf({ about, added, opensAt }: HomeCourse, hasFinishedAll: boolean): ReactNode {
+  if (opensAt) {
+    return <NextDay iso={opensAt} />;
+  }
   if (hasFinishedAll) {
     return 'You have finished all your courses';
   }

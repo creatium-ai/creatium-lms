@@ -11,7 +11,8 @@ import { Actions, Lines, Panel } from './CourseView.styles';
 import { useNextFocus } from './EmbedPlayer';
 import { EmbedFrame, Row } from './EmbedPlayer.styles';
 import { LessonMark } from './LessonMark';
-import { useFinish } from './LinkPlayer';
+import { FinishNotice } from './FinishNotice';
+import { useFinish } from './use-finish';
 import { Under } from './look';
 import { NotOpen } from './NotOpen';
 import type { PlayerProps } from './players';
@@ -56,9 +57,7 @@ function Finish({ live, quiet = false }: FinishProps): JSX.Element {
           I have finished
         </Button>
       ) : null}
-      {finish.status === 'failed' ? (
-        <Notice tone="warning">That did not save. Try again.</Notice>
-      ) : null}
+      <FinishNotice status={finish.status} />
     </>
   );
 }

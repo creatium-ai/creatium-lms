@@ -39,6 +39,16 @@ describe('the list of learners', () => {
     ]);
   });
 
+  it('says beside Done that somebody renews their certificate', () => {
+    const completedAt = '2026-01-05T10:00:00.000Z';
+    show(aLearner({ completedAt, renewing: true }), aLearner({ ...NOT_STARTED, completedAt }));
+    expect(phoneRows().map((row) => row.textContent)).toEqual([
+      'Grace MbekiDoneRenewing',
+      'Asha RaoDone',
+    ]);
+    expect(screen.getByRole('cell', { name: 'Done Renewing' })).toBeTruthy();
+  });
+
   it('has due dates only when someone shown has one', () => {
     show(aLearner());
     expect(headers()).toEqual(['Name', 'Progress', 'Last active']);

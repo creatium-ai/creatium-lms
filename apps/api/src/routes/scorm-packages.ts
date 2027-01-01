@@ -84,6 +84,7 @@ const added = (
     return addScormLessons(db, actor, {
       ...all,
       moduleId: target.moduleId,
+      wasPublished: target.wasPublished,
       groups: lessonsOf(groups),
     });
   }

@@ -6,6 +6,7 @@ import { ShellLink } from '../../../admin/_ui/parts';
 import { CAN_JOIN, SEE_COURSES } from '../../_courses/no-courses';
 import { MY_COURSES_PATH } from '../../_ui/routes';
 import { SECTION_ICONS } from './section-icons';
+import { HaveCode } from './JoinCode';
 import { useLook } from './look';
 
 const ICON_SIZE = 28;
@@ -58,6 +59,7 @@ export function NoCourses({ hasOffers = false }: { hasOffers?: boolean }): JSX.E
           {SEE_COURSES}
         </ShellLink>
       ) : null}
+      <HaveCode className={ui.button} />
     </EmptyCard>
   );
 }

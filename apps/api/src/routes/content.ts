@@ -14,6 +14,7 @@ import { registerCourseModuleRoutes } from './course-modules.js';
 import { registerRemovedItems } from './removed-items.js';
 import { registerCoursePictureRoutes } from './course-pictures.js';
 import { registerCoursePreviewRoutes } from './course-preview.js';
+import { registerCourseAnnouncementRoutes } from './course-announcements.js';
 import { registerCourseSurveyRoutes } from './course-survey.js';
 import { registerAssignFile } from './assign-file.js';
 import { registerCourseRoutes } from './courses.js';
@@ -21,12 +22,15 @@ import { registerDraftCourses } from './draft-courses.js';
 import { registerEnrolmentRuleRoutes } from './enrolment-rules.js';
 import { registerCompletionMark } from './completion-mark.js';
 import { registerEnrolmentRoutes } from './enrolments.js';
+import { registerJoinRequestRoutes } from './join-requests.js';
 import { registerLearningPathRoutes } from './learning-paths.js';
 import { registerLearningRoutes } from './learning.js';
 import { registerLessonPageMarkdown } from './lesson-page-markdown.js';
 import { pictureForNewCourse, registerMadePictureRoutes } from './made-pictures.js';
 import { registerCertificateDownloadRoutes } from './certificate-download.js';
 import { registerCourseCertificateRoutes } from './course-certificates.js';
+import { registerCertificateRenewalRoute } from './certificate-renewal.js';
+import { registerCourseGradeRoutes } from './course-grades.js';
 import { registerPageVersions } from './lesson-page-versions.js';
 import { registerLessonPageRoutes } from './lesson-pages.js';
 import { registerLessonReport } from './lesson-report.js';
@@ -61,16 +65,19 @@ function registerPaths(api: Api, db: () => Database): void {
   registerPathReportRoutes(api, db);
 }
 
-/** What a course asks for feedback, and what the learner answers. */
-function registerSurveys(api: Api, db: () => Database): void {
+/** What a course asks its people and what they answer, and what it tells them. */
+function registerFeedbackAndNews(api: Api, db: () => Database): void {
   registerCourseSurveyRoutes(api, db);
   registerMySurveyRoutes(api, db);
+  registerCourseAnnouncementRoutes(api, db);
 }
 
-/** Whether a course gives a certificate, and the learner's own ones. */
-function registerCertificates(api: Api, db: () => Database): void {
+/** Whether a course gives a certificate or a grade, and the learner's own ones. */
+function registerAwards(api: Api, db: () => Database): void {
   registerCourseCertificateRoutes(api, db);
+  registerCourseGradeRoutes(api, db);
   registerCertificateDownloadRoutes(api, db);
+  registerCertificateRenewalRoute(api, db);
 }
 
 /** SCORM and cmi5 packages: whether they are taken, and where they go. */
@@ -97,6 +104,7 @@ export function registerContentRoutes(
 ): void {
   const { media, maker, scorm, videoLimits = defaultLimits(), ...sample } = options;
   registerCatalogRoutes(api, db);
+  registerJoinRequestRoutes(api, db);
   registerSampleCourseRoute(api, db, sample);
   registerCourseRoutes(api, db, lti, sample.webOrigin, pictureForNewCourse(db, maker));
   registerDraftCourses(api, db);
@@ -109,7 +117,7 @@ export function registerContentRoutes(
   registerCourseFileRoutes(api, db, { ...stores, maxVideoBytes, maxLessonFileBytes, settings });
   registerCourseModuleRoutes(api, db, lti);
   registerRemovedItems(api, db, lti);
-  registerSurveys(api, db);
+  registerFeedbackAndNews(api, db);
   registerCourseForAssistants(api, db, sample.webOrigin);
   registerCoursePreviewRoutes(api, readOnly(db), scorm);
   registerLessonPageRoutes(api, db);
@@ -125,5 +133,5 @@ export function registerContentRoutes(
   registerProgressSummaryRoutes(api, db);
   registerEnrolmentRuleRoutes(api, db);
   registerPaths(api, db);
-  registerCertificates(api, db);
+  registerAwards(api, db);
 }

@@ -11,6 +11,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/copy/contents.ts itemsIn',
     'courses/copy/contents.ts modulesIn',
     'courses/copy/contents.ts packageNow',
+    'courses/course-grades.ts writePolicy',
     'courses/cover.ts dropPicture',
     'courses/cover.ts removeCoursePicture',
     'courses/delete.ts deleteCourse',
@@ -74,7 +75,6 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/items/launch.ts writeAttempt',
     'courses/scorm/launch.ts keptData',
     'courses/scorm/launch.ts newestPackage',
-    'lti/launches.ts spendLtiStart',
   ],
   'the preview, once it found the lesson in a course with the condition': [
     'courses/preview/course.ts lessonsAtCreatium',
@@ -95,6 +95,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-search/search.ts found',
   ],
   'part of a condition on a lesson, in a statement that finds its course itself': [
+    'courses/items/opening.ts opensAt',
     'courses/items/shown.ts THE_ITEM',
     'courses/items/shown.ts isShown',
   ],

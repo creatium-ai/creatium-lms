@@ -1,40 +1,58 @@
 import {
   CompanyPolicyContent,
-  COMPANY_POLICY_LIMITS,
+  isSamePolicy,
+  MAX_POLICY_TEXT,
   NewCompanyPolicyBody,
+  pageOfText,
+  policyWords,
   type CompanyPolicy,
+  type PageDoc,
 } from '@open-lms/contracts';
 import { WRONG } from '../_copy';
 
 /** A policy as it stands in the form. Both the text and the link are kept while one is chosen. */
 export interface PolicyDraft {
   title: string;
-  kind: 'text' | 'link';
-  text: string;
+  kind: 'page' | 'link';
+  doc: PageDoc;
   url: string;
   mustAccept: boolean;
 }
 
 export type DraftErrors = Partial<Record<'title' | 'text' | 'url', string>>;
 
-const EMPTY: PolicyDraft = { title: '', kind: 'text', text: '', url: '', mustAccept: true };
+const NO_WORDS: PageDoc = { type: 'doc', content: [] };
+const EMPTY: PolicyDraft = {
+  title: '',
+  kind: 'page',
+  doc: NO_WORDS,
+  url: '',
+  mustAccept: true,
+};
 
 export function draftOf(policy: CompanyPolicy | null): PolicyDraft {
   if (policy === null) {
     return EMPTY;
   }
   const { title, content, mustAccept } = policy;
-  return { ...EMPTY, title, mustAccept, ...content };
+  // Plain text from before opens as the page it looks like.
+  const words =
+    content.kind === 'text' ? { kind: 'page' as const, doc: pageOfText(content.text) } : content;
+  return { ...EMPTY, title, mustAccept, ...words };
 }
 
-const contentOf = ({ kind, text, url }: PolicyDraft) =>
-  kind === 'text' ? { kind, text } : { kind, url: url.trim() };
+const contentOf = ({ kind, doc, url }: PolicyDraft) =>
+  kind === 'page' ? { kind, doc } : { kind, url: url.trim() };
 
-function contentError({ kind, text }: PolicyDraft): DraftErrors {
+function contentError({ kind, doc }: PolicyDraft): DraftErrors {
   if (kind === 'link') {
     return { url: WRONG.link };
   }
-  return { text: text.trim().length > COMPANY_POLICY_LIMITS.text ? WRONG.tooLong : WRONG.text };
+  const words = policyWords(doc);
+  if (words.trim() === '') {
+    return { text: WRONG.text };
+  }
+  return { text: words.length > MAX_POLICY_TEXT ? WRONG.tooLong : WRONG.parts };
 }
 
 /** What is wrong before anything is sent. */
@@ -58,6 +76,6 @@ export function hasNewWords(policy: CompanyPolicy, draft: PolicyDraft): boolean 
   const title = NewCompanyPolicyBody.shape.title.safeParse(draft.title);
   const content = CompanyPolicyContent.safeParse(contentOf(draft));
   return (
-    title.data !== policy.title || JSON.stringify(content.data) !== JSON.stringify(policy.content)
+    title.data !== policy.title || !content.success || !isSamePolicy(content.data, policy.content)
   );
 }

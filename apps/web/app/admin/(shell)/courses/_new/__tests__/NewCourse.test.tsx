@@ -242,6 +242,12 @@ describe('the three steps of a new course', () => {
     expect(sendPackage).not.toHaveBeenCalled();
   });
 
+  it('offers the backup of a course in Moodle', () => {
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    const link = screen.getByRole('link', { name: 'From Moodle' });
+    expect(link.getAttribute('href')).toBe('/admin/courses/new/from-moodle');
+  });
+
   it('offers a spreadsheet on the first step only', async () => {
     renderInTheme(<NewCourse owner={ADMIN} />);
     const link = screen.getByRole('link', { name: 'From a spreadsheet' });
@@ -350,6 +356,7 @@ describe('the three steps of a new course', () => {
         courseId: ID,
         place,
         revision: 1,
+        wasPublished: false,
       });
       await press(EDITOR_COPY.done);
       expect(button(EDITOR_COPY.itemActions(added.title))).toBeTruthy();

@@ -33,6 +33,7 @@ export interface PackageTarget {
   seen?: string | null;
   /** The reviewed course revision for a module append. */
   revision?: number;
+  wasPublished?: boolean;
 }
 
 export type SendEnd = { ok: true; added: AddedPackage; stored?: StoredItem } | NotStored;
@@ -61,15 +62,20 @@ function goodEnd(json: unknown, isPlaced: boolean): SendEnd {
 
 const FOLDER = { module: 'modules', item: 'items' } as const;
 
-function addressOf({ courseId, place, kind, seen, revision }: PackageToSend): string {
+function addressOf({ courseId, place, kind, seen, revision, wasPublished }: PackageToSend): string {
   const within = place ? `/${FOLDER[place.kind]}/${encodeURIComponent(place.id)}` : '';
   const course = `/admin-api/courses/${encodeURIComponent(courseId)}`;
   const query = new URLSearchParams();
   if (seen !== undefined) {
     query.set('seenPackage', seen ?? 'none');
   }
-  if (place?.kind === 'module' && revision !== undefined) {
-    query.set('revision', String(revision));
+  if (place?.kind === 'module') {
+    if (revision !== undefined) {
+      query.set('revision', String(revision));
+    }
+    if (wasPublished !== undefined) {
+      query.set('wasPublished', String(wasPublished));
+    }
   }
   return `${course}${within}/package/${kind}${query.size > 0 ? `?${query}` : ''}`;
 }

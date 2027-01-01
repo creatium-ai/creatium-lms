@@ -1,14 +1,15 @@
 'use client';
 
 import type { LaunchResponse } from '@open-lms/contracts';
-import { Button, Notice } from '@open-lms/maker-ui';
+import { Button } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
 import { Book } from './Book';
 import { pageLms } from '../../_lms/page-lms';
 import { forLms } from '../../_lms/page-param';
 import { PageBody, type PageBodyProps } from '../../_page/PageBody';
 import { useCalls } from './calls';
-import { useFinish } from './LinkPlayer';
+import { FinishNotice } from './FinishNotice';
+import { useFinish } from './use-finish';
 import { Under, useLessonFrame } from './look';
 import { NotOpen } from './NotOpen';
 import { Finish, FrameTitle, Sheet } from './PagePlayer.styles';
@@ -66,9 +67,7 @@ export function PagePlayer({ live }: PlayerProps): JSX.Element {
           </Under>
         ) : null}
       </Written>
-      {finish.status === 'failed' ? (
-        <Notice tone="warning">That did not save. Try again.</Notice>
-      ) : null}
+      <FinishNotice status={finish.status} />
     </Stage>
   );
 }

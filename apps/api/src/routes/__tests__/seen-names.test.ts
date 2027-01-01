@@ -25,6 +25,15 @@ const PERSON = { email: 'first@example.test', displayName: 'Someone' };
 /** What two admins can both change: where it is, how it was, and what each of them makes of it. */
 const KINDS = [
   {
+    what: 'the name of a person',
+    start: async () =>
+      `/people/${await make('/people', { ...PERSON, email: 'name@example.test' })}`,
+    field: 'displayName',
+    was: PERSON.displayName,
+    theirs: 'Updated name',
+    mine: 'My change',
+  },
+  {
     what: 'the email of a person',
     start: async () => `/people/${await make('/people', PERSON)}`,
     field: 'email',

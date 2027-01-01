@@ -97,10 +97,22 @@
   color: var(--ink-soft);
 }
 
-/* On a phone what is said about access stops where the picture begins. */
+/* On a phone these stop where the picture begins. */
+.opens,
 .facts li:has(> [data-access]) {
   max-width: calc(52cqi - 20px);
   text-wrap: balance;
+}
+
+.opens {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-soft);
+}
+
+.opens:empty {
+  display: none;
 }
 
 .facts strong {
@@ -205,6 +217,7 @@
     display: revert;
   }
 
+  .opens,
   .facts li:has(> [data-access]) {
     max-width: none;
   }

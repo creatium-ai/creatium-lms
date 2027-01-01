@@ -107,6 +107,34 @@ describe.each(THEMES)('more courses to join, in $name', ({ id: theme, Courses })
     await waitFor(() => expect(document.activeElement).toBe(added.closest('[data-course]')));
   });
 
+  it('keeps a focused retry in view on each failed page without scrolling after moving on', async () => {
+    const pending = Promise.withResolvers<Awaited<ReturnType<typeof fetchCourses>>>();
+    vi.mocked(fetchCourses)
+      .mockResolvedValueOnce(failed('unreachable'))
+      .mockResolvedValueOnce(failed('unreachable'))
+      .mockReturnValueOnce(pending.promise);
+    const item = myCourse({ course: { ...myCourse().course, coverVersion: 'v1' } });
+    renderInTheme(<Courses first={{ items: [item], nextCursor: 'own' }} offers={offers()} />);
+    const load = screen.getByRole(button, { name: SHOW_MORE });
+    const scroll = vi.fn();
+    load.scrollIntoView = scroll;
+    load.focus();
+    for (const attempt of [1, 2]) {
+      fireEvent.click(load);
+      await screen.findByRole(button, { name: 'Try again' });
+      await waitFor(() => expect(scroll).toHaveBeenCalledTimes(attempt));
+      expect(scroll).toHaveBeenLastCalledWith({ block: 'nearest' });
+      expect(document.activeElement).toBe(load);
+    }
+    fireEvent.click(load);
+    const filter = screen.getByRole(button, { name: NOT_ENROLLED });
+    filter.focus();
+    pending.resolve(failed('unreachable'));
+    await screen.findByRole(button, { name: 'Try again' });
+    expect(document.activeElement).toBe(filter);
+    expect(scroll).toHaveBeenCalledTimes(2);
+  });
+
   it('can try again, and lets the server say what is wrong with an account', async () => {
     vi.mocked(fetchOffers)
       .mockResolvedValueOnce(failed('unreachable'))
@@ -131,6 +159,21 @@ describe.each(THEMES)('more courses to join, in $name', ({ id: theme, Courses })
     cleanup();
     renderInTheme(page);
     expect(screen.getByRole('link', { name: /Listening/ })).toBeTruthy();
+  });
+
+  it('takes back a request for a course of a later page', async () => {
+    const items = [{ ...offer(4, 'Listening'), way: 'requested' as const }];
+    vi.mocked(fetchOffers).mockResolvedValue({ ok: true, data: { items, nextCursor: null } });
+    const enroll = vi.fn<Enroll>().mockResolvedValue('ask');
+    renderInTheme(<Courses first={own()} offers={offers()} enroll={enroll} />);
+    press(NOT_ENROLLED);
+    press(SHOW_MORE);
+    await screen.findByText('Listening');
+    const back = () => document.querySelector<HTMLElement>(`[data-course="${id(4)}"] button`)!;
+    fireEvent.click(back());
+    fireEvent.click(back());
+    await waitFor(() => expect(back().textContent).toBe('Ask to join'));
+    expect(enroll).toHaveBeenCalledExactlyOnceWith(id(4), true);
   });
 
   it('forgets an old refusal once the page has a new list', async () => {

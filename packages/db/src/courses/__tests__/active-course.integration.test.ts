@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hideItem, saveItems, seedInModules } from '../../__tests__/course-item-seeds.js';
 import { seedCourse, seedEnrolment, type SeededEnrolment } from '../../__tests__/course-seeds.js';
+import { expiresIn, giveCertificates, renew } from '../../__tests__/renewal-seeds.js';
 import { seedItem } from '../../__tests__/module-seeds.js';
 import {
   openTestDb,
@@ -34,8 +35,12 @@ const pick = (e: Omit<SeededEnrolment, 'id'>) => pickActiveCourse(t.db, e);
 const active = (e: Pick<SeededEnrolment, 'organisationId' | 'userId'>) => findActiveCourse(t.db, e);
 const rowsOf = (userId: string) =>
   t.db.select().from(activeCourses).where(eq(activeCourses.userId, userId));
-const finish = (id: string) =>
-  t.db.update(enrolments).set({ completedAt: new Date() }).where(eq(enrolments.id, id));
+const MARK = { completedReason: 'In person', completedDay: '2026-12-01' };
+const finish = (id: string, mark = {}) =>
+  t.db
+    .update(enrolments)
+    .set({ completedAt: new Date(), ...mark })
+    .where(eq(enrolments.id, id));
 
 async function picked(course = {}): Promise<SeededEnrolment> {
   const e = await seedEnrolment(t.db, org, course);
@@ -114,6 +119,20 @@ describe('a pick that no longer counts is as none', () => {
     await hideItem(t.db, e.items[0]!);
     expect(await active(e)).toBeNull();
     await saveItems(t.db, e, (tx) => seedItem(tx, e.module, 1));
+    expect(await active(e)).toBe(e.courseId);
+  });
+
+  it.each([
+    ['without lessons', () => seedEnrolment(t.db, org), {}],
+    ['of lessons that was only marked as completed', () => seedInModules(t.db, org, [{}]), MARK],
+  ])('but a course %s counts again while its certificate is renewed', async (_what, make, mark) => {
+    const e = await make();
+    await pick(e);
+    await giveCertificates(t.db, e);
+    await finish(e.id, mark);
+    await expiresIn(t.db, e, 5);
+    expect(await active(e)).toBeNull();
+    expect(await renew(t.db, e)).toMatchObject({ status: 'started' });
     expect(await active(e)).toBe(e.courseId);
   });
 

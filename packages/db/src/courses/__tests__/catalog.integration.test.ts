@@ -14,7 +14,7 @@ import {
   enrolments,
   organisations,
 } from '../../schema.js';
-import { hasCatalog, isOffered, joinListedCourse, myCatalog } from '../catalog-settings.js';
+import { hasCatalog, isOffered, joinListedCourse, myCatalog } from '../catalog-join.js';
 import type { CourseListKey } from '../course-list.js';
 import { catalogCourses, joinCatalogCourse, type CatalogLearner } from '../catalog.js';
 

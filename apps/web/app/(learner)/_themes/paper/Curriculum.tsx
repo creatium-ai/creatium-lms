@@ -2,7 +2,14 @@ import { CheckIcon, LockIcon } from '@open-lms/maker-ui';
 import { useId, useState, type JSX } from 'react';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
 import { lessonsText } from '../../_learning/lessons-text';
-import { nextItemOf, type Course, type CourseItem, type CourseModule } from '../../_learning/model';
+import { LockReason } from '../../_learning/LockReason';
+import {
+  isLocked,
+  nextItemOf,
+  type Course,
+  type CourseItem,
+  type CourseModule,
+} from '../../_learning/model';
 import styles from './curriculum.module.css';
 import { LessonIcon } from './LessonIcon';
 
@@ -25,7 +32,7 @@ function actionOf({ item, isNext }: Pick<LessonProps, 'item' | 'isNext'>): strin
 
 /** The link lies over the whole line. What waits for another one, or has closed, has none. */
 function LessonName({ item, isNext, opensAfter, isClosed }: LessonProps): JSX.Element {
-  const waits = (opensAfter !== null || item.opensAfter !== undefined) && !item.done;
+  const waits = (opensAfter !== null && !item.done) || isLocked(item);
   if (isClosed || waits) {
     return <b>{item.title}</b>;
   }
@@ -50,10 +57,10 @@ function Lesson(props: LessonProps): JSX.Element {
       <span className={styles.name}>
         <LessonName {...props} />
         {item.optional && <small>Optional</small>}
-        {item.opensAfter ? (
+        {item.opensAfter || item.opensAt ? (
           <small className={styles.waits}>
-            <VisuallyHidden>Locked. </VisuallyHidden>
-            {item.condition ?? 'Opens after ' + item.opensAfter}
+            {item.opensAfter ? <VisuallyHidden>Locked. </VisuallyHidden> : null}
+            <LockReason item={item} />
           </small>
         ) : null}
       </span>

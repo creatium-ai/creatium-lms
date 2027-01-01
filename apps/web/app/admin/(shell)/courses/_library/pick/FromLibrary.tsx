@@ -95,7 +95,6 @@ function Tools({ found, into }: { found: LibraryItems; into: ReactNode }): JSX.E
         placeholder={C.search}
         size="md"
         maxLength={MAX_SEARCH_LENGTH}
-        debounceMs={350}
         onChange={found.find}
       />
       <Select

@@ -1,4 +1,5 @@
 import type { RefObject } from 'react';
+import { notYetIn } from '../../_ui/not-yet-in';
 import type { CoursesProps } from '../_themes/types';
 import type { CourseRow } from './course-row';
 import { withActive } from './offers';
@@ -19,7 +20,9 @@ export type MoreOf = 'all' | 'own' | 'offers';
 export function useListed(props: ListedGiven) {
   const { root, first, due, paths, next, asked = null, askedCourse, bySoonest } = props;
   const { pages, more } = useCoursePages(first);
-  const own = [...pages.items, next, askedCourse];
+  // The separately loaded choices stand in only until their page arrives.
+  const extra = [next, askedCourse].filter((course) => course !== null && course !== undefined);
+  const own = [...pages.items, ...notYetIn(pages.items, extra, (item) => item.course.id)];
   const grouped = groupCourses(own, paths);
   const offered = useOffers({ root, offers: props.offers, enroll: props.enroll, own });
   const { joined } = offered;

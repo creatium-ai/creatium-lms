@@ -157,6 +157,41 @@ function add(state: State, token: string, { key, ...body }: AddLibraryItemBody):
   return { status: CREATED, body: item };
 }
 
+/** Keeps an uploaded package. The same key again answers with the first one. */
+export const keepPackage = (
+  token: string,
+  key: string,
+  kind: 'scorm' | 'cmi5',
+  title: string,
+): LibraryItem => {
+  const { items } = stateFor(token);
+  return madeOnce(items, `${token} ${key}`, () => {
+    const now = new Date().toISOString();
+    const item: LibraryItem = {
+      id: randomUUID(),
+      title,
+      description: null,
+      content: { kind },
+      thumbnailUrl: null,
+      usedInCourses: 0,
+      archivedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    items.unshift(item);
+    return item;
+  });
+};
+
+type KeptPackage = LibraryItem & { content: { kind: 'scorm' | 'cmi5' } };
+
+/** The package with this id, unless it was archived. */
+export const keptPackage = (token: string, id: string): KeptPackage | undefined =>
+  stateFor(token).items.find(
+    (item): item is KeptPackage =>
+      item.id === id && item.archivedAt === null && ['scorm', 'cmi5'].includes(item.content.kind),
+  );
+
 const isStale = (item: LibraryItem, seen: string | undefined): boolean =>
   seen !== undefined && seen !== item.updatedAt;
 

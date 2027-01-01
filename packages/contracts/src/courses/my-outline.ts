@@ -6,6 +6,7 @@ import {
   LaunchResponse,
   LearnerCompletion,
 } from './attempt.js';
+import { Renewing } from './certificate-renewal.js';
 import { CompletedDay } from './completion-mark.js';
 import { CourseKind, LinkActivity, LinkOpening } from './content.js';
 import { CourseCover } from './cover.js';
@@ -51,8 +52,15 @@ export const MyItem = z.object({
        * of `alternatives` are needed.
        */
       enough: z.array(z.array(z.guid())).optional(),
+      /**
+       * It waits for this moment: its own, and then `id` is the item itself, or that of a lesson
+       * before it. Nothing the learner does opens it sooner.
+       */
+      opensAt: z.iso.datetime().optional(),
     })
     .optional(),
+  /** Only in the preview of a course, where it opens all the same: when it does for who starts now. */
+  opensAt: z.iso.datetime().optional(),
   /** The person's own attempt at this item. Reports and "I have finished" go to its id. */
   attempt: AttemptProgress.nullable(),
 });
@@ -78,6 +86,7 @@ export const MyOutline = z.object({
   objectives: z.array(z.string()),
   ...CourseCover.shape,
   state: LearnerState,
+  renewing: Renewing,
   /** Kept from the first time every required item was done, also when an item is added later. */
   completedAt: z.iso.datetime().nullable(),
   completedByHand: CompletedByHand,

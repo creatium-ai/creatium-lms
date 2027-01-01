@@ -42,8 +42,8 @@ function ExportButton({ list, view }: Pick<LearnersBarProps, 'list' | 'view'>): 
         onClick={file.run}
         loading={file.busy}
         busyLabel={C.busy}
-        // The filters leave nobody, so there is nothing to save.
-        disabled={view.rows.length === 0}
+        // During navigation the export still points at the previous filters.
+        disabled={list.pages.pending || view.rows.length === 0}
       >
         {C.label}
       </Button>

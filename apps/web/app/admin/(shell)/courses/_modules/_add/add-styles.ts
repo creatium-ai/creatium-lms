@@ -34,6 +34,16 @@ export const Note = styled('p')(({ theme }) => ({
   color: theme.maker.text.secondary,
 }));
 
+/** Another way to do the same, with its button beside it, or below it on a phone. */
+export const Aside = styled('div')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: theme.maker.space.sm,
+  '& > button': { minHeight: 44 },
+}));
+
 /** Why nothing more goes in, on a low screen: the bar at the bottom that says it has no room there. */
 export const Limit = styled(Note)({
   display: 'none',

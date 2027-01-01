@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /** With one side this much longer than the other, a logo is a speck in a tab. */
 const LONGEST = 1.5;
@@ -41,23 +41,39 @@ function useLogoOf(logo: string | null, passes: (size: Size) => boolean): string
 export const useTabLogo = (logo: string | null): string | null => useLogoOf(logo, fitsTab);
 
 /**
- * What stands for the company in a small square: its logo, or its tab icon when the logo would be
- * a speck there. Nothing when it has neither. The logo stays until its size is known.
+ * What stands for the company in a small square, as in the browser tab: its icon, or else its logo
+ * unless that would be a speck there. Nothing when it has neither. The icon needs no script, so it
+ * is there with the page. A logo alone stays until its size is known.
  */
 export function useSquareMark(logo: string | null, icon: string | null): string | null {
   const speck = useLogoOf(logo, isSpeck);
-  return speck === null ? logo : icon;
+  return icon ?? (speck === null ? logo : null);
 }
 
 const TRIES = 2;
 
-/** An icon that did not load is asked for once more, and then counts as none. */
+/**
+ * An icon that did not load is asked for once more, and then counts as none. Put `place` on its
+ * picture: it can fail before the page listens, and then no event comes.
+ */
 export function useLoadedIcon(icon: string | null) {
   const [missed, setMissed] = useState({ icon, times: 0 });
   const times = missed.icon === icon ? missed.times : 0;
+  const place = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    let current = true;
+    const miss = () => (current ? setMissed({ icon, times: times + 1 }) : undefined);
+    if (icon !== null && times < TRIES) {
+      void place.current?.decode?.().catch(miss);
+    }
+    return () => {
+      current = false;
+    };
+  }, [icon, times]);
   return {
     icon: times < TRIES ? icon : null,
     times,
+    place,
     miss: () => setMissed({ icon, times: times + 1 }),
   };
 }

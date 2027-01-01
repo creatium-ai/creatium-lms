@@ -1,3 +1,4 @@
+import { oneSpelling } from '@open-lms/contracts';
 import type { RemotePage, RemotePageRequest, SelectOption } from '@open-lms/maker-ui';
 import { useRef } from 'react';
 import { findCoursesAction } from '../_actions/actions';
@@ -23,9 +24,8 @@ function courseCode(id: string, matches: CoursePick[]) {
   return id;
 }
 
-function courseTitle(course: CoursePick, seen: CoursePick[]) {
+function courseTitle(course: CoursePick, matches: CoursePick[]) {
   const { id, title } = course;
-  const matches = seen.filter((item) => item.title === title);
   if (matches.length === 1) {
     return title;
   }
@@ -34,6 +34,21 @@ function courseTitle(course: CoursePick, seen: CoursePick[]) {
     return `${title} (created ${day})`;
   }
   return `${title} (ID ${courseCode(id, matches)})`;
+}
+
+/** Compare what people see, but retain the author's exact title on the pick. */
+function distinguish(items: CoursePick[], originals: Iterable<CoursePick>) {
+  const groups = new Map<string, CoursePick[]>();
+  for (const course of originals) {
+    const key = oneSpelling(course.title);
+    const matches = groups.get(key) ?? [];
+    matches.push(course);
+    groups.set(key, matches);
+  }
+  return items.map((item) => {
+    const matches = groups.get(oneSpelling(item.title)) ?? [item];
+    return { ...item, title: courseTitle(item, matches) };
+  });
 }
 
 /** Courses page by page, keeping each so the one picked can be named. `not` is left out. */
@@ -60,9 +75,8 @@ export function useCoursePages(
     let items = answer.items.filter(({ id }) => id !== not);
     if (distinguishTitles) {
       items.forEach((item) => originals.current.set(item.id, item));
-      const all = [...originals.current.values()];
       // Keep the displayed title on the pick so the confirmation uses the same words.
-      items = items.map((item) => ({ ...item, title: courseTitle(item, all) }));
+      items = distinguish(items, originals.current.values());
     }
     items.forEach((course) => seen.current.set(course.id, course));
     return { options: items.map(optionOf), hasMore: answer.next !== null };

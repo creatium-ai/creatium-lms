@@ -21,9 +21,28 @@ export { lastDeletionOf } from './last-deletion.js';
 export { restoreCourse, type CourseRestoreResult, type NotRestored } from './restore.js';
 export * from './categories.js';
 export * from './certificates.js';
+export * from './course-grades.js';
+export * from './gradebook.js';
+export { findGradedCourse, type GradedCourse } from './graded-lessons.js';
 export * from './certificate-download.js';
+export * from './renew.js';
 export * from './catalog.js';
 export * from './catalog-settings.js';
+export {
+  type CourseKey,
+  type JoinRules,
+  type JoinRulesNow,
+  readJoinRules,
+  wayIn,
+  type WayIn,
+} from './join-rules.js';
+export * from './join-rules-save.js';
+export * from './join-requests.js';
+export * from './answer-requests.js';
+export { coursesToTellOf, tellOfRequests } from './join-notices.js';
+export { coursesWithFreePlaces, dropEndedRequests, fillFreePlaces } from './waitlist.js';
+export * from './catalog-join.js';
+export { JOIN_CODE_LENGTH, JOIN_CODE_LETTERS } from './join-code.js';
 export * from './rename-category.js';
 export * from './cmi5/index.js';
 export * from './completion-mark.js';
@@ -46,6 +65,7 @@ export * from './enrol-by-hand.js';
 export { launchItem, type ItemLaunchRequest } from './items/launch.js';
 export { findActiveCourse, pickActiveCourse } from './active-course.js';
 export { findMyOutline, type MyItem, type MyModule, type MyOutline } from './items/outline.js';
+export { type Opening } from './items/opening.js';
 export { shownIn } from './items/shown.js';
 export { settleCourse } from './items/total.js';
 export { type PublishResult } from './modules/publish.js';
@@ -91,3 +111,4 @@ export { oneSpelling, readsAs, sameText } from './same-text.js';
 export { addSampleCourse, sampleCourseId } from './sample.js';
 export * from './scorm/index.js';
 export * from './survey/index.js';
+export * from './announcements/index.js';

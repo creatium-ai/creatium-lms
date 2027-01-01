@@ -13,5 +13,5 @@ export function useLive(atFirst: boolean) {
       setLive(true);
     }
   };
-  return { isLive, learn, reset: () => setLive(atFirst) };
+  return { isLive, learn, onPublished: () => setLive(true), reset: () => setLive(atFirst) };
 }
