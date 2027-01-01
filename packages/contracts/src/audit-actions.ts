@@ -137,6 +137,7 @@ export const AUDIT_ACTIONS = [
   'mcp.settings_updated',
   'messages.turned_on',
   'messages.turned_off',
+  'messages.reports_read',
   'messages.report_closed',
   'context_policy.updated',
   'organisation.created',
