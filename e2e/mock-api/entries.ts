@@ -187,7 +187,7 @@ function listIn(entries: readonly CourseEntry[], url: URL): Answer {
   const items = entries.filter(
     (entry) => (entry.waiting === true) === (show === 'waiting') && hasWords(entry, search),
   );
-  return { status: 200, body: { items, nextCursor: null } };
+  return { status: 200, body: { items, nextCursor: null, canChange: true } };
 }
 
 function approve(entry: CourseEntry, raw: unknown): Answer {

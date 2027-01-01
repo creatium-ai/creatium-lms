@@ -17,20 +17,29 @@ import { z } from 'zod';
 import { type Principal } from '../auth/principal.js';
 import { decodeCursor, encodeCursor } from '../cursor.js';
 import { ApiError } from '../errors.js';
-import { type Api } from '../http/route.js';
+import { scopeOf, type UnitAccess } from '../http/access.js';
+import { type Api, changesOverUnits, overUnits } from '../http/route.js';
 import { afterLearning, giveNextIn } from '../next-courses/give.js';
 import { actorOf, refusalOf } from '../people/answer.js';
 import { EnrolmentListKey, noSuchCourse } from './course-shapes.js';
 import { toCourseEntry } from './entry-shapes.js';
 
 // Entries say who wrote what, so they are for someone who works on courses and may also see how
-// everyone in the company is doing. Making the form is not enough.
+// everyone in the company is doing. Making the form is not enough, and neither is a unit. Someone
+// who only audits reads them, and lets nothing in or out.
 const ACCESS = 'courses.manage';
-function mustSeeProgress({ permissions }: Principal): void {
-  if (!permissions.includes('progress.read')) {
+const SEES = overUnits('progress.read');
+const CHANGES = changesOverUnits('progress.read');
+
+const overEveryone = (principal: Principal, rule: UnitAccess): boolean =>
+  scopeOf(principal, rule)?.units === 'all';
+
+function mustHold(principal: Principal, rule: UnitAccess): void {
+  if (!overEveryone(principal, rule)) {
     throw refusalOf('not_allowed');
   }
 }
+
 const PATH = '/courses/:courseId/entries';
 
 const noSuchEntry = () => new ApiError('not_found', 'There is no such entry');
@@ -50,14 +59,18 @@ function registerReading(api: Api, db: () => Database): void {
     response: CourseEntries,
     errors: ['not_found'],
     handler: async ({ principal, params, query: { cursor, ...query } }) => {
-      mustSeeProgress(principal);
+      mustHold(principal, SEES);
       const after = decodeCursor(EnrolmentListKey, cursor);
       const { organisationId } = principal;
       const page = await listCourseEntries(db(), { organisationId, ...params, ...query, after });
       if (!page) {
         throw noSuchCourse();
       }
-      return { items: page.items.map(toCourseEntry), nextCursor: encodeCursor(page.next) };
+      return {
+        items: page.items.map(toCourseEntry),
+        nextCursor: encodeCursor(page.next),
+        canChange: overEveryone(principal, CHANGES),
+      };
     },
   });
 }
@@ -76,7 +89,7 @@ export function registerCourseEntries(api: Api, db: () => Database): void {
     response: CourseEntry,
     errors: ['not_found', 'course_not_published', 'conflict'],
     handler: async ({ principal, params, body, requestId, log }) => {
-      mustSeeProgress(principal);
+      mustHold(principal, CHANGES);
       const asked = { ...params, was: new Date(body.was) };
       const result = await approveEntry(db(), actorOf(principal, requestId), asked);
       if (result.status !== 'saved') {
@@ -96,7 +109,7 @@ export function registerCourseEntries(api: Api, db: () => Database): void {
     status: 204,
     errors: ['not_found'],
     handler: async ({ principal, params, requestId }) => {
-      mustSeeProgress(principal);
+      mustHold(principal, CHANGES);
       const { status } = await removeEntry(db(), actorOf(principal, requestId), params);
       if (status !== 'removed') {
         throw noSuchEntry();

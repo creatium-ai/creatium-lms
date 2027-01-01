@@ -15,6 +15,8 @@ interface Listed extends Asked {
   rows: readonly CourseEntry[];
   next: string | null;
   failed: boolean;
+  /** Whether this person lets entries in and takes them out, or only reads them. */
+  canChange: boolean;
 }
 
 const listed = (asked: Asked, page: CourseEntries | null): Listed => ({
@@ -22,6 +24,7 @@ const listed = (asked: Asked, page: CourseEntries | null): Listed => ({
   rows: page?.items ?? [],
   next: page?.nextCursor ?? null,
   failed: page === null,
+  canChange: page?.canChange ?? false,
 });
 
 const withMore = (now: Listed, page: CourseEntries | null): Listed =>

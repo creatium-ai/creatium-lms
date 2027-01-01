@@ -49,7 +49,7 @@ function Search({ list }: { list: EntryList }): JSX.Element | null {
   );
 }
 
-type RowsProps = Omit<EntryRowProps, 'entry'> & { list: EntryList };
+type RowsProps = Omit<EntryRowProps, 'entry' | 'canChange'> & { list: EntryList };
 
 function Rows({ list, ...row }: RowsProps): JSX.Element {
   if (list.rows.length === 0 && !list.failed) {
@@ -58,7 +58,7 @@ function Rows({ list, ...row }: RowsProps): JSX.Element {
   return (
     <S.List aria-label={list.show === 'waiting' ? C.waiting : C.shown}>
       {list.rows.map((entry) => (
-        <EntryRow key={entry.id} entry={entry} {...row} />
+        <EntryRow key={entry.id} entry={entry} canChange={list.canChange} {...row} />
       ))}
     </S.List>
   );

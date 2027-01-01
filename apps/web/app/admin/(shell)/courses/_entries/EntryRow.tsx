@@ -23,47 +23,56 @@ const Answers = ({ answers }: Pick<CourseEntry, 'answers'>): JSX.Element => (
 
 export interface EntryRowProps {
   entry: CourseEntry;
+  /** False for someone who only reads the entries. */
+  canChange: boolean;
   /** The entry that is being approved now, if any. */
   approving: string | null;
   onApprove: (entry: CourseEntry) => void;
   onRemove: (entry: CourseEntry) => void;
 }
 
-/** One entry with who wrote it, and what can be done with it. */
-export function EntryRow({ entry, approving, onApprove, onRemove }: EntryRowProps): JSX.Element {
+function Buttons({ entry, approving, onApprove, onRemove }: EntryRowProps): JSX.Element {
   const writer = writerOf(entry);
+  return (
+    <S.Buttons>
+      {entry.waiting ? (
+        <Button
+          size="sm"
+          aria-label={`${C.approve}: ${writer}`}
+          loading={approving === entry.id}
+          busyLabel={C.approving}
+          disabled={approving !== null}
+          onClick={() => onApprove(entry)}
+        >
+          {C.approve}
+        </Button>
+      ) : null}
+      <Button
+        size="sm"
+        variant="secondary"
+        aria-label={`${C.remove}: ${writer}`}
+        disabled={approving !== null}
+        onClick={() => onRemove(entry)}
+      >
+        {C.remove}
+      </Button>
+    </S.Buttons>
+  );
+}
+
+/** One entry with who wrote it, and what can be done with it. */
+export function EntryRow(props: EntryRowProps): JSX.Element {
+  const { entry, canChange } = props;
   return (
     <S.Entry>
       <S.Who>
-        {writer}
+        {writerOf(entry)}
         <span>
           {entry.lesson.title}, <LocalDate iso={entry.addedAt} dayFirst />
         </span>
       </S.Who>
       <Answers answers={entry.answers} />
-      <S.Buttons>
-        {entry.waiting ? (
-          <Button
-            size="sm"
-            aria-label={`${C.approve}: ${writer}`}
-            loading={approving === entry.id}
-            busyLabel={C.approving}
-            disabled={approving !== null}
-            onClick={() => onApprove(entry)}
-          >
-            {C.approve}
-          </Button>
-        ) : null}
-        <Button
-          size="sm"
-          variant="secondary"
-          aria-label={`${C.remove}: ${writer}`}
-          disabled={approving !== null}
-          onClick={() => onRemove(entry)}
-        >
-          {C.remove}
-        </Button>
-      </S.Buttons>
+      {canChange ? <Buttons {...props} /> : null}
     </S.Entry>
   );
 }

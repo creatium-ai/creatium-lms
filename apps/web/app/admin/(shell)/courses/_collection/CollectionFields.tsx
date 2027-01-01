@@ -9,6 +9,7 @@ import {
 import { Select, Switch, TextField } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
 import { Lines } from '../_form/styles';
+import { useAnswersEntries } from './AnswersEntries';
 import { COLLECTION_COPY as C, neededText, SEEN_LABEL } from './collection-copy';
 import { FormFields } from './FormFields';
 import * as S from './styles';
@@ -22,6 +23,7 @@ const NEEDED = Array.from({ length: MAX_ENTRIES_NEEDED }, (_, index) => ({
 
 /** Who reads the entries, and when the lesson is done. */
 function Settings({ form: { values, set } }: { form: CollectionForm }): JSX.Element {
+  const answers = useAnswersEntries();
   return (
     <>
       <Select
@@ -32,6 +34,7 @@ function Settings({ form: { values, set } }: { form: CollectionForm }): JSX.Elem
       />
       <Switch
         label={C.approval}
+        description={values.approval && !answers ? C.approvedBy : undefined}
         checked={values.approval}
         onChange={(approval) => set({ approval })}
       />

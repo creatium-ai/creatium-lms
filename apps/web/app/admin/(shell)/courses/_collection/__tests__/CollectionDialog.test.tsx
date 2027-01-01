@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import type { DraftItem } from '../../_modules/draft';
+import { AnswersEntries } from '../AnswersEntries';
 import { COLLECTION_COPY as C, COLLECTION_ERRORS } from '../collection-copy';
 import { CollectionDialog } from '../CollectionDialog';
 
@@ -27,16 +28,18 @@ const lesson = (count: number): DraftItem => ({
   },
 });
 
-function open(item: DraftItem) {
+function open(item: DraftItem, answers = true) {
   const onSave = vi.fn();
   renderInTheme(
-    <CollectionDialog
-      module={{ key: 'm1', id: null, title: 'Plants', items: [item] }}
-      item={item}
-      onSave={onSave}
-      onClose={vi.fn()}
-      returnFocus={{ current: null }}
-    />,
+    <AnswersEntries value={answers}>
+      <CollectionDialog
+        module={{ key: 'm1', id: null, title: 'Plants', items: [item] }}
+        item={item}
+        onSave={onSave}
+        onClose={vi.fn()}
+        returnFocus={{ current: null }}
+      />
+    </AnswersEntries>,
   );
   return onSave;
 }
@@ -49,6 +52,18 @@ const submit = () => {
 afterEach(cleanup);
 
 describe('changing a collection', () => {
+  it('tells an author who approves the entries, once they have to be', () => {
+    const turnOn = () => fireEvent.click(screen.getByRole('switch', { name: C.approval }));
+    open(lesson(1), false);
+    expect(screen.queryByText(C.approvedBy)).toBeNull();
+    turnOn();
+    expect(screen.getByText(C.approvedBy)).toBeTruthy();
+    cleanup();
+    open(lesson(1));
+    turnOn();
+    expect(screen.queryByText(C.approvedBy)).toBeNull();
+  });
+
   it('says that a removed field is hidden, and can bring it back', () => {
     const onSave = open(lesson(2));
     expect(screen.queryByText(C.removedNote)).toBeNull();

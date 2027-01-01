@@ -21,6 +21,8 @@ export const COLLECTION_COPY = {
   bringBack: 'Bring back',
   seenBy: 'Who sees the entries',
   approval: 'Approve entries before others see them',
+  /** For an author, who does not see what people write. */
+  approvedBy: 'An admin approves them.',
   needed: 'The lesson is done after',
   optional: 'Optional',
 } as const;

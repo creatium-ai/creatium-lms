@@ -83,7 +83,10 @@ export const CourseEntry = z.object({
 export type CourseEntry = z.infer<typeof CourseEntry>;
 
 /** What is in every collection of a course, for those who manage courses and see progress. */
-export const CourseEntries = pageOf(CourseEntry);
+export const CourseEntries = pageOf(CourseEntry).extend({
+  /** Whether the caller may let an entry in or remove one. Someone who only audits may not. */
+  canChange: z.boolean(),
+});
 export type CourseEntries = z.infer<typeof CourseEntries>;
 
 /** As it is kept: with the name the field had, so it can still be read once the field is gone. */

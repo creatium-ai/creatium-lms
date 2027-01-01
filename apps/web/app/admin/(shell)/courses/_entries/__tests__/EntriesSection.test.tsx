@@ -31,10 +31,13 @@ const entry = (changes: Partial<CourseEntry> = {}): CourseEntry => ({
   lesson: { id: ID, title: 'Plants we know' },
   ...changes,
 });
-const NONE = { items: [], nextCursor: null };
+const NONE = { items: [], nextCursor: null, canChange: true };
 const show = (view: EntriesView) =>
   renderInTheme(<EntriesSection courseId={COURSE_ID} view={view} />);
-const WAITING: EntriesView = { show: 'waiting', page: { items: [entry()], nextCursor: null } };
+const WAITING: EntriesView = {
+  show: 'waiting',
+  page: { items: [entry()], nextCursor: null, canChange: true },
+};
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 beforeEach(() => {
@@ -58,7 +61,11 @@ describe('the entries of a course', () => {
   it('shows the entry as it is now when its writer changed it meanwhile', async () => {
     vi.mocked(approveEntryAction).mockResolvedValue({ kind: 'conflict' });
     const answers = [{ ...entry().answers[0]!, value: 'Foxtail' }];
-    vi.mocked(readEntries).mockResolvedValue({ items: [entry({ answers })], nextCursor: null });
+    vi.mocked(readEntries).mockResolvedValue({
+      items: [entry({ answers })],
+      nextCursor: null,
+      canChange: true,
+    });
     show(WAITING);
     press(`${C.approve}: Ada Lindqvist`);
     expect(await screen.findByText('Foxtail')).toBeTruthy();
@@ -69,7 +76,7 @@ describe('the entries of a course', () => {
     vi.mocked(removeEntryAction).mockResolvedValue({ kind: 'saved' });
     show({
       show: 'shown',
-      page: { items: [entry({ waiting: undefined })], nextCursor: null },
+      page: { items: [entry({ waiting: undefined })], nextCursor: null, canChange: true },
     });
     expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull();
     press(`${C.remove}: Ada Lindqvist`);
@@ -78,6 +85,12 @@ describe('the entries of a course', () => {
     fireEvent.click(dialog.getByRole('button', { name: C.remove }));
     expect(await screen.findByText(saidRemoved('Ada Lindqvist'))).toBeTruthy();
     expect(removeEntryAction).toHaveBeenCalledWith({ courseId: COURSE_ID, entryId: ID });
+  });
+
+  it('is only to be read by someone who may not change it', () => {
+    show({ show: 'waiting', page: { items: [entry()], nextCursor: null, canChange: false } });
+    expect(screen.getByText('Foxglove')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Ada Lindqvist/ })).toBeNull();
   });
 
   it('offers to read again what did not load', async () => {

@@ -13,7 +13,7 @@ vi.mock('../../../../../_api/course-entries', () => ({ fetchCourseEntries: vi.fn
 const ADMIN = abilitiesOf(['courses.manage', 'progress.read']);
 const ID = '6e6e6e6e-0000-4000-8000-000000000001';
 const DAY = '2026-12-14T09:00:00.000Z';
-const NONE: CourseEntries = { items: [], nextCursor: null };
+const NONE: CourseEntries = { items: [], nextCursor: null, canChange: true };
 const SOME: CourseEntries = {
   items: [
     {
@@ -26,6 +26,7 @@ const SOME: CourseEntries = {
     },
   ],
   nextCursor: null,
+  canChange: true,
 };
 
 function withCollection(): ModulesView {

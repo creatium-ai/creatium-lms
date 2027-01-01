@@ -194,6 +194,26 @@ describe('the author side of a collection', () => {
     expect((await both.call('post', `${entries}/${id}/approve`, { was })).status).toBe(200);
   });
 
+  it('is only read by an auditor who also works on courses', async () => {
+    const { entries, join } = await collection({ approval: true });
+    const one = await join(await w.actor());
+    const sent = await one.who.call('post', one.mine, written());
+    const { id, changedAt: was } = CollectionEntry.parse(sent.body);
+    const pageFor = async (who: Actor) =>
+      CourseEntries.parse((await who.call('get', `${entries}?show=waiting`)).body);
+    const auditor = await w.actor(['author', 'auditor']);
+    expect(await pageFor(auditor)).toMatchObject({ items: [{ id }], canChange: false });
+    expect((await pageFor(admin)).canChange).toBe(true);
+    const answers = [
+      await auditor.call('post', `${entries}/${id}/approve`, { was }),
+      await auditor.call('delete', `${entries}/${id}`),
+    ];
+    expect(answers.map(codeOf)).toEqual(answers.map(() => [403, 'forbidden']));
+    const both = await w.actor(['author', 'manager', 'auditor']);
+    expect((await pageFor(both)).canChange).toBe(true);
+    expect((await both.call('delete', `${entries}/${id}`)).status).toBe(204);
+  });
+
   it('keeps a form as it was sent, with the field that was taken out', async () => {
     const { courseId, itemId } = await collection(undefined, false);
     const path = `/courses/${courseId}/modules`;
