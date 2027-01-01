@@ -10,7 +10,8 @@ import { isForThem, type OpensFor, type PeopleCondition } from '../for-people.js
 import { isRequired } from '../shown.js';
 import { addUpEnrolment, settleCourse } from '../total.js';
 
-const { attempts, courseItems, courseModules, enrolments, personFieldValues, users } = schema;
+const { attempts, courseItems, courseModules, enrolments, lessonMarks } = schema;
+const { personFieldValues, users } = schema;
 const ROUNDS = 60;
 const PEOPLE = 12;
 
@@ -32,7 +33,7 @@ let modules: string[];
 let asked: PeopleCondition[];
 const people: string[] = [];
 
-/** Another learner, in some of the groups and with some of the values, who began some lessons. */
+/** Another learner, in some groups and with some values, who began some lessons and has marks. */
 async function addLearner(
   organisationId: string,
   groups: readonly string[],
@@ -61,6 +62,10 @@ async function addLearner(
     const row = { organisationId, enrolmentId: id, itemId, number: place + 2, progress: 0.5 };
     const isDone = next() < 0.6;
     await t.db.insert(attempts).values({ ...row, completedAt: isDone ? new Date() : null });
+  }
+  for (const itemId of who.items.filter(() => next() < 0.3)) {
+    const mark = { organisationId, enrolmentId: id, itemId, reason: 'On site' };
+    await t.db.insert(lessonMarks).values(mark);
   }
 }
 
@@ -147,11 +152,13 @@ const progress = async (): Promise<number[]> => {
 /** The same from `isForThem`, which a launch and the outline ask of each lesson. */
 async function expected(): Promise<number[]> {
   const { rows } = await t.db.execute<{ share: number }>(sql`
-    select coalesce(sum(case when a.completed_at is null then a.progress else 1 end) / nullif(count(i.id), 0), 0)::float8 as share
+    select coalesce(sum(case when a.completed_at is null and m.item_id is null then a.progress
+      else 1 end) filter (where i.id is not null) / nullif(count(i.id), 0), 0)::float8 as share
     from enrolments e
     left join course_items i on i.course_id = e.course_id and ${isRequired()}
       and ${isForThem(sql`i`, sql`e`)}
     left join attempts a on a.enrolment_id = e.id and a.item_id = i.id
+    left join lesson_marks m on m.enrolment_id = e.id and m.item_id = i.id
     where e.id = any(${sql.param(people)}::uuid[])
     group by e.id order by e.id`);
   return rows.map(({ share }) => Number(share.toFixed(5)));

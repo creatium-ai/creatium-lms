@@ -90,7 +90,8 @@ const IS_LIMITED = sql`a.item_id in (select unnest(ids) from limited)`;
  * ever opened it, and adds no time.
  */
 const REACHED: SQL = sql`lateral (
-  select item_id, coalesce(own.completed_at, m.marked_at) as completed_at,
+  select item_id, own.id is not null as is_begun,
+    coalesce(own.completed_at, m.marked_at) as completed_at,
     coalesce(own.progress, 0) as progress, coalesce(own.time_spent_seconds, 0) as time_spent_seconds,
     own.last_activity_at
   from (select * from attempts where enrolment_id = e.id and item_id is not null) own
@@ -122,7 +123,8 @@ const totalOf = (
       coalesce(sum(case when a.completed_at is not null then 1 else a.progress end)
         filter (where ${COUNTS}), 0) as shares,
       count(a.completed_at) filter (where ${COUNTS}) as finished,
-      array_agg(a.item_id) filter (where ${IS_LIMITED}) as begun,
+      array_agg(a.item_id) filter (where a.is_begun and ${IS_LIMITED}) as begun,
+      array_agg(a.item_id) filter (where not a.is_begun and ${IS_LIMITED}) as marked,
       sum(a.time_spent_seconds) as seconds,
       max(a.last_activity_at) as last_activity_at
     from enrolments e
@@ -133,10 +135,10 @@ const totalOf = (
   ${first}
   total as materialized (
     select d.id as enrolment_id, d.seconds, d.last_activity_at,
-      case when n."count" = 0 then 0 else least(1, d.shares / n."count") end as progress,
-      case when n."count" > 0 and d.finished = n."count" and d.id <> all(${heldBack})
+      case when n."count" = 0 then 0 else least(1, (d.shares - n."others") / n."count") end as progress,
+      case when n."count" > 0 and d.finished - n."others" = n."count" and d.id <> all(${heldBack})
         then ${finishedAt} end as completed_at
-    from ${learners} d cross join lateral (select ${count} as "count" offset 0) n
+    from ${learners} d cross join lateral (${count} offset 0) n
   )`;
 
 // Written from what the items hold now, so the same call repairs a row that fell behind. A course

@@ -7,11 +7,13 @@ import {
   type PeopleCondition,
 } from './for-people.js';
 
-// How many required lessons are for a learner, as `isForThem` says: meant for them, or started. It is
-// found in two ways that give the same. Both are parts of the statement in `total`: they read its
+// How many required lessons are for a learner, as `isForThem` says: meant for them, or started. One
+// that is for other people counts neither here nor as done, also where somebody marked it as
+// completed by hand: `others` says how many of those there are. Both are found in two ways that give
+// the same. Both are parts of the statement in `total`: they read its
 // `items` and `done`, and count for the learner `d`.
 
-/** One way to count: what it works out first, where `d` is then read from, and the count. */
+/** One way to count: what it works out first, where `d` is then read from, and the two counts. */
 export interface Counting {
   first: SQL;
   learners: SQL;
@@ -25,16 +27,27 @@ export const LIMITED = sql`
 
 const FOR_EVERYONE = sql`(select count(*) from items where rules = array[null, null]::jsonb[])`;
 
-const begunOf = (ids: SQL): SQL =>
-  sql`(select count(*) from unnest(d.begun) own(id) where own.id = any(${ids}))`;
+/** How many of these lessons are in that list of the learner. */
+const among = (list: SQL, ids: SQL): SQL =>
+  sql`(select count(*) from unnest(${list}) own(id) where own.id = any(${ids}))`;
+
+const begunOf = (ids: SQL): SQL => among(sql`d.begun`, ids);
+
+/** Both counts, from the rules with whether the learner meets each. */
+const countsIn = (rules: SQL): SQL => sql`
+  select ${FOR_EVERYONE} + coalesce(sum(case when r.is_met then r.lessons
+      when d.begun && r.ids then ${begunOf(sql`r.ids`)} else 0 end), 0) as "count",
+    coalesce(sum(case when not r.is_met and d.marked && r.ids
+      then ${among(sql`d.marked`, sql`r.ids`)} else 0 end), 0) as "others"
+  from (${rules} offset 0) r`;
 
 /** For one learner, or a few: each rule is asked about each of them. */
 export const ONE_BY_ONE: Counting = {
   first: sql``,
   learners: sql`done`,
-  count: sql`${FOR_EVERYONE} + case when exists (select 1 from limited) then (
-    select coalesce(sum(case when ${isMeantFor(sql`l.rules`, sql`d`)} then l.lessons
-      else ${begunOf(sql`l.ids`)} end), 0) from limited l) else 0 end`,
+  count: countsIn(
+    sql`select l.lessons, l.ids, ${isMeantFor(sql`l.rules`, sql`d`)} as is_met from limited l`,
+  ),
 };
 
 const COMPANY = sql`(select organisation_id from items limit 1)`;
@@ -88,10 +101,10 @@ const KNOWN = sql`
       array_agg(person.n) filter (where person.n is not null) over (partition by person.user_id),
       '{}') as met
     from (
-      select id, user_id, removed_at, shares, finished, begun, seconds, last_activity_at,
-        null::int as n from done
+      select id, user_id, removed_at, shares, finished, begun, marked, seconds,
+        last_activity_at, null::int as n from done
       union all
-      select null, user_id, null, null, null, null, null, null, n from meets
+      select null, user_id, null, null, null, null, null, null, null, n from meets
     ) person
   ) everybody where id is not null`;
 
@@ -109,10 +122,7 @@ export const ALL_TOGETHER: Counting = {
   ruled as materialized (${RULED}),
   known as materialized (${KNOWN}),`,
   learners: sql`known`,
-  count: sql`${FOR_EVERYONE} + coalesce((
-    select sum(case
-      when ${isMetBy(sql`r.own`, sql`r.own_any`)} and ${isMetBy(sql`r.above`, sql`r.above_any`)}
-        then r.lessons
-      when d.begun && r.ids then ${begunOf(sql`r.ids`)}
-      else 0 end) from ruled r), 0)`,
+  count: countsIn(sql`
+    select ruled.lessons, ruled.ids, ${isMetBy(sql`ruled.own`, sql`ruled.own_any`)}
+      and ${isMetBy(sql`ruled.above`, sql`ruled.above_any`)} as is_met from ruled`),
 };
