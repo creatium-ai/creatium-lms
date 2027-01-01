@@ -5,6 +5,7 @@ import {
   failSync,
   isStillClaimed,
   personPrincipal,
+  removeLateSignIns,
   removeLeftBehind,
   requireOpenCompany,
   resealKey,
@@ -136,6 +137,15 @@ async function forgetLeftBehind(db: Database, { personal }: Connectors, log: Log
   }
 }
 
+// Only clearing away, so the connections that are due do not wait for it. The next look tries again.
+async function forgetLateSignIns(db: Database, log: Log): Promise<void> {
+  try {
+    await removeLateSignIns(db);
+  } catch (err) {
+    log({ level: 'error', msg: 'late sign-ins not removed', reason: reasonOf(err) });
+  }
+}
+
 async function syncUntilNoneDue(
   db: Database,
   connectors: Connectors,
@@ -173,6 +183,7 @@ export async function syncDue(
 ) {
   await forgetEnded(db, connectors, log);
   await forgetLeftBehind(db, connectors, log);
+  await forgetLateSignIns(db, log);
   const lanes = Array.from({ length: atOnce }, () =>
     syncUntilNoneDue(db, connectors, log, stopping),
   );

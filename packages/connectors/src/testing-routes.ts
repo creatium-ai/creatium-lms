@@ -9,6 +9,7 @@ const PROVIDERS = {
     token: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
     revoke: undefined,
     api: 'https://graph.microsoft.com',
+    files: 'https://example-my.sharepoint.com',
   },
   salesforce: {
     token: 'https://login.salesforce.com/services/oauth2/token',
@@ -54,7 +55,9 @@ export const asksOf = (provider: FakeProvider): Asks => {
 
 /** Sends a provider's addresses to the stand-in until the returned function is called. */
 export function reroute(provider: FakeProvider, here: string): () => void {
-  const { token, revoke, api } = PROVIDERS[provider];
+  const known = PROVIDERS[provider];
+  const { token, revoke, api } = known;
+  const from = [api, ...('files' in known ? [known.files] : [])];
   const real = globalThis.fetch;
   globalThis.fetch = (input, init) => {
     const asked = input instanceof Request ? input.url : String(input);
@@ -66,7 +69,8 @@ export function reroute(provider: FakeProvider, here: string): () => void {
     if (signIn) {
       return real(`${here}/${signIn}`, init);
     }
-    return asked.startsWith(`${api}/`) ? real(asked.replace(api, here), init) : real(input, init);
+    const base = from.find((address) => asked.startsWith(`${address}/`));
+    return base ? real(asked.replace(base, here), init) : real(input, init);
   };
   return () => {
     globalThis.fetch = real;

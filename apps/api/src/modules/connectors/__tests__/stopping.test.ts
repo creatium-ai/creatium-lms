@@ -7,6 +7,7 @@ import { startConnectorSync } from '../sync.js';
 vi.mock('@open-lms/db', async (load) => ({
   ...(await load<typeof Db>()),
   removeEndedConnections: vi.fn(async () => []),
+  removeLateSignIns: vi.fn(),
   claimDueConnection: vi.fn(),
   failSync: vi.fn(),
 }));

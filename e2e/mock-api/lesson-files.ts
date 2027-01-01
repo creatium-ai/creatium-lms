@@ -172,6 +172,11 @@ async function take(req: IncomingMessage, token: string, fileName: string): Prom
   if (state.refuse) {
     return no(state.refuse);
   }
+  return keepFile(token, fileName, body);
+}
+
+/** Keeps a file, wherever it came from. */
+export function keepFile(token: string, fileName: string, body: Buffer): Answer {
   const contentType = typeOf(body);
   if (contentType === null) {
     return no('unsupported_file');
@@ -183,7 +188,7 @@ async function take(req: IncomingMessage, token: string, fileName: string): Prom
     contentType,
     uploadedAt: new Date().toISOString(),
   };
-  state.kept.set(file.fileId, { file, body });
+  stateFor(token).kept.set(file.fileId, { file, body });
   return { status: CREATED, body: file };
 }
 

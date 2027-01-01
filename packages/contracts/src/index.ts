@@ -16,6 +16,7 @@ export * from './company-sign-in.js';
 export * from './company-sign-up.js';
 export * from './my-lms.js';
 export * from './group-role-mappings.js';
+export * from './cloud-files.js';
 export * from './connectors.js';
 export * from './ai-provider.js';
 export * from './seen-time.js';

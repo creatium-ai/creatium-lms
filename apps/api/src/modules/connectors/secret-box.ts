@@ -13,7 +13,7 @@ export interface SecretOwner {
   /** A person's own token. Left out, the secret is the organisation's. */
   userId?: string | null;
   /** Left out, the secret is the key of a connection. */
-  use?: 'app' | 'sign_in';
+  use?: 'app' | 'sign_in' | 'cloud_file';
 }
 
 export interface SecretBox {
