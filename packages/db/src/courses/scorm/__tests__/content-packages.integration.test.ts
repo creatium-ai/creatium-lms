@@ -7,7 +7,6 @@ import {
   migrationsUpTo,
   removeMigrationFolders,
 } from '../../../__tests__/migrations-up-to.js';
-import { seedModule } from '../../../__tests__/module-seeds.js';
 import {
   MIGRATIONS_FOLDER,
   openTestDb,
@@ -26,11 +25,14 @@ it('lets only a SCORM kind be done on opening, and keeps what was there', async 
       contentUrl: null,
       completionRule: null,
     });
-    const module = await seedModule(t.db, { organisationId, courseId });
-    // Written out: the seed names columns that an item has only since a later migration.
+    // Written out: the seeds name columns that a module and an item have only since a later migration.
+    await t.db.execute(sql`update courses set has_modules = true where id = ${courseId}`);
+    await t.db.execute(sql`insert into course_modules (organisation_id, course_id, position, title)
+      values (${organisationId}, ${courseId}, 0, 'Module 1')`);
     await t.db.execute(sql`insert into course_items
       (organisation_id, course_id, module_id, position, kind, title, completion_rule)
-      values (${organisationId}, ${courseId}, ${module.id}, 0, 'scorm', 'Play', 'content_reports')`);
+      select organisation_id, course_id, id, 0, 'scorm', 'Play', 'content_reports'
+      from course_modules`);
     const change = (kind: string, rule: string) =>
       t.db.execute(sql`update course_items set kind = ${kind}, completion_rule = ${rule}`);
     expect(await sqlStateOf(change('scorm', 'on_open'))).toBe(SQLSTATE.check);
