@@ -1023,6 +1023,41 @@
       "when": 1798798939579,
       "tag": "0147_group_modes",
       "breakpoints": true
+    },
+    {
+      "idx": 148,
+      "version": "7",
+      "when": 1798798999579,
+      "tag": "0148_webhooks",
+      "breakpoints": true
+    },
+    {
+      "idx": 149,
+      "version": "7",
+      "when": 1798799059579,
+      "tag": "0149_lti_roster",
+      "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1798799119579,
+      "tag": "0150_lti_addons",
+      "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "7",
+      "when": 1798799179579,
+      "tag": "0151_addon_pause",
+      "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1798799239579,
+      "tag": "0152_addon_icon",
+      "breakpoints": true
     }
   ]
 }

@@ -17,6 +17,7 @@ import { TOOL_FIELDS } from './tool-fields';
 import { TOOL_GROUP_DETAILS } from './tool-group-details';
 import { UNIT_FIELDS } from './unit-fields';
 import { VIDEO_REFUSED } from './video-refused';
+import { WEBHOOK_DETAILS } from './webhook-details';
 
 const FIELDS: Readonly<Record<string, string>> = {
   displayName: 'name',
@@ -151,6 +152,7 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   ...MEMBERSHIP_DETAILS,
   ...PACKAGE_DETAILS,
   ...TOOL_GROUP_DETAILS,
+  ...WEBHOOK_DETAILS,
 };
 
 const NONE = '0';
@@ -167,7 +169,7 @@ function changedText(fields: string[], subject: AuditParty): string {
 }
 
 /** Lists that say nothing when nothing is in them. */
-const CAN_BE_EMPTY: readonly string[] = ['ruleIds', 'pathIds', 'changed'];
+const CAN_BE_EMPTY: readonly string[] = ['ruleIds', 'pathIds', 'changed', 'toldFields'];
 
 // A count of nobody and nothing says nothing.
 const isSaid = (details: AuditEvent['details'], key: string): boolean =>

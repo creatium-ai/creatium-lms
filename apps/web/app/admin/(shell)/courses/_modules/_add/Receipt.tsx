@@ -4,12 +4,21 @@ import type { JSX } from 'react';
 import { RECEIPT as R, TILE } from './add-copy';
 import * as S from './add-styles';
 import { isBlank, nameOfNew } from './adding';
-import { KindIcon } from '../../_outline/KindIcon';
+import { AddonIcon } from '../../_addons/AddonIcon';
+import { useAddonOf } from '../../_addons/LessonAddons';
 import { aboutFile } from '../../_lesson-file/file-copy';
 import { LessonIcon } from './ChooseStep';
 import { PARTS_COPY as P } from './parts/parts-copy';
 import type { CourseParts } from './parts/useCourseParts';
-import { isFilled, isLinked, TO_PRACTICE, type Choice, type Tiled } from './choices';
+import {
+  addonIdOf,
+  isFilled,
+  isLinked,
+  opensTool,
+  TO_PRACTICE,
+  type Choice,
+  type Tiled,
+} from './choices';
 import type { AddForm } from './useAddForm';
 import type { AddTool } from './useAddTool';
 import type { DirectState } from './useDirectLessons';
@@ -44,6 +53,10 @@ const aboutPackage = ({ target }: LibraryPackage, into: string): About => ({
   where: R.place(R.allLessons, into),
 });
 
+/** An add-on is called by its name, and any other tool by what it is. */
+const whatOf = (choice: Choice | null, { toolName = R.tool }: AddTool): string =>
+  choice === 'tool' ? R.tool : toolName;
+
 /** Of a step that adds one lesson. */
 function aboutLesson({ choice, form, tool, file, library, into }: ReceiptProps): About {
   if (choice === 'package') {
@@ -52,8 +65,8 @@ function aboutLesson({ choice, form, tool, file, library, into }: ReceiptProps):
   if (choice === 'file') {
     return { what: file.file ? aboutFile(file.file) : R.file, where: R.place(file.title, into) };
   }
-  if (choice === 'tool' && tool.view?.kind === 'list') {
-    return { what: R.tool, where: R.place(tool.name, into) };
+  if (opensTool(choice) && tool.view?.kind === 'list') {
+    return { what: whatOf(choice, tool), where: R.place(tool.name, into) };
   }
   if (form.isUpload && choice === 'video') {
     return { what: R.upload, where: R.place('', into) };
@@ -99,7 +112,7 @@ function about(props: ReceiptProps): About {
 }
 
 const isTiled = (choice: Choice | null): choice is Tiled =>
-  choice !== null && !['tool', 'library', 'course'].includes(choice);
+  choice !== null && !opensTool(choice) && choice !== 'library' && choice !== 'course';
 
 const isPractice = (choice: Choice | null): boolean =>
   TO_PRACTICE.some((practice) => practice === choice);
@@ -112,7 +125,7 @@ function isTypingIn({ choice, form, file, tool, filled }: ReceiptProps): boolean
   if (choice === 'file') {
     return file.upload.stage.kind !== 'choosing';
   }
-  return choice === 'tool' ? tool.isTyped : isLinked(choice) && !isBlank(form.values);
+  return opensTool(choice) ? tool.isTyped : isLinked(choice) && !isBlank(form.values);
 }
 
 /** What the last press did, while there is nothing new to tell about. */
@@ -126,12 +139,13 @@ function saidOf(props: ReceiptProps): string {
 }
 
 function Sign({ choice }: Pick<ReceiptProps, 'choice'>): JSX.Element | null {
-  if (choice !== 'tool' && !isTiled(choice)) {
+  const addon = useAddonOf(addonIdOf(choice));
+  if (!opensTool(choice) && !isTiled(choice)) {
     return null;
   }
   return (
     <S.Round data-sign data-tone={isPractice(choice) ? 'gold' : undefined}>
-      {choice === 'tool' ? <KindIcon kind="lti" /> : <LessonIcon kind={choice} />}
+      {isTiled(choice) ? <LessonIcon kind={choice} /> : <AddonIcon addon={addon} />}
     </S.Round>
   );
 }

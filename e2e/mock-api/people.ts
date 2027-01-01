@@ -22,6 +22,7 @@ import { INVITE_ROUTES } from './invites.ts';
 import type { MockMail } from './invites-rules.ts';
 import { COURSE_EMAIL_ROUTES } from './course-emails.ts';
 import { JOB_ROUTES } from './jobs.ts';
+import { WEBHOOK_ROUTES, type MockWebhook } from './webhooks.ts';
 import { MAIL_ROUTES } from './mail.ts';
 import { REMINDER_ROUTES } from './reminders.ts';
 import { IMPORT_ROUTES } from './people-import.ts';
@@ -105,6 +106,7 @@ export interface State {
   nobodyListed: boolean;
   mail: MockMail;
   jobs?: BackgroundJob[];
+  webhooks?: MockWebhook[];
   mailSettings?: MailSettings['settings'];
   /** The made-up password of those settings. No answer has it. */
   mailPassword?: string;
@@ -409,6 +411,7 @@ const ROUTES: Route[] = [
   ...INVITE_ROUTES,
   ...MAIL_ROUTES,
   ...JOB_ROUTES,
+  ...WEBHOOK_ROUTES,
   ...COURSE_EMAIL_ROUTES,
   ...REMINDER_ROUTES,
   ...IMPORT_ROUTES,
@@ -615,7 +618,7 @@ export function companyOf(token: string): string | undefined {
 
 /** The people and groups routes, which share one organisation per token. */
 export const isPeoplePath = (pathname: string): boolean =>
-  /^\/(?:people|groups|own-fields|invites|mail|admin\/jobs|admin\/mail|admin\/course-emails|admin\/reminders)(?:\/|$)/.test(
+  /^\/(?:people|groups|own-fields|invites|mail|admin\/jobs|admin\/webhooks|admin\/mail|admin\/course-emails|admin\/reminders)(?:\/|$)/.test(
     pathname,
   ) || pathname.startsWith('/__people/');
 

@@ -28,6 +28,7 @@ import {
 } from './own-account-words';
 import { providerLabel } from './providers';
 import { KIND, NAMELESS } from './subject-words';
+import { TOOL_DID } from './tool-words';
 import { UPLOAD_DID, UPLOAD_ENDS } from './upload-words';
 
 /** One change as a sentence: who, did what, to whom, and what follows the name. */
@@ -93,10 +94,7 @@ const DID: Readonly<Record<string, string>> = {
   'connector_app.saved': 'let people connect to',
   'connector_app.removed': 'stopped people connecting to',
   ...UPLOAD_DID,
-  'lti_tool.registered': 'added',
-  'lti_tool.changed': 'changed',
-  'lti_tool.removed': 'removed',
-  'lti_key.rotated': 'replaced',
+  ...TOOL_DID,
   'mail_settings.saved': 'changed the mail server for',
   'mail_settings.removed': 'removed the mail server for',
   'course_emails.changed': 'changed the course emails of',

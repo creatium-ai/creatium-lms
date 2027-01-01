@@ -2,6 +2,7 @@ import * as policies from './audit-company-policies.js';
 import * as notices from './notifications/audit.js';
 import { OWN_FIELDS_DETAILS, OWN_FIELDS_TARGETS, type OwnFieldsAudit } from './audit-own-fields.js';
 import { oneOf } from './audit-roles.js';
+import * as webhooks from './audit-webhooks.js';
 
 export const SETUP_FIELDS = ['name', 'signIn', 'people', 'content'] as const;
 type SetupChange = { changed: (typeof SETUP_FIELDS)[number][] };
@@ -10,9 +11,13 @@ type SetupChange = { changed: (typeof SETUP_FIELDS)[number][] };
 type Released = { account?: string };
 const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
-/** Changes to the company, its skills, fields and notifications. */
+/** Changes to the company, its skills, fields, notifications and webhooks. */
 export interface OrganisationAudit
-  extends OwnFieldsAudit, notices.NotificationAudit, policies.CompanyPoliciesAudit {
+  extends
+    OwnFieldsAudit,
+    notices.NotificationAudit,
+    policies.CompanyPoliciesAudit,
+    webhooks.WebhooksAudit {
   'skill.created': Record<string, never>;
   'skill.renamed': Record<string, never>;
   'organisation.created': Record<string, never>;
@@ -39,6 +44,7 @@ export const ORGANISATION_DETAILS = {
   ...OWN_FIELDS_DETAILS,
   ...policies.COMPANY_POLICIES_DETAILS,
   ...notices.details,
+  ...webhooks.WEBHOOKS_DETAILS,
   'skill.created': none,
   'skill.renamed': none,
   'organisation.created': none,
@@ -65,6 +71,7 @@ export const ORGANISATION_TARGETS = {
   ...OWN_FIELDS_TARGETS,
   ...policies.COMPANY_POLICIES_TARGETS,
   ...notices.targets,
+  ...webhooks.WEBHOOKS_TARGETS,
   'skill.created': 'skill',
   'skill.renamed': 'skill',
   'organisation.created': 'organisation',

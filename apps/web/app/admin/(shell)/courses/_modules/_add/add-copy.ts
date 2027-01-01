@@ -1,4 +1,4 @@
-import type { Choice, Filled, LinkedKind, Tiled } from './choices';
+import type { AddonChoice, Choice, Filled, LinkedKind, Tiled } from './choices';
 
 const LINKED = 'Link or embed code';
 
@@ -49,7 +49,7 @@ export const TILE: Readonly<Record<Tiled, { name: string; format: string }>> = {
   collection: { name: 'Collection', format: 'Learners add entries' },
 };
 
-export const TITLE: Readonly<Record<Exclude<Choice, 'page'>, string>> = {
+export const TITLE: Readonly<Record<Exclude<Choice, AddonChoice | 'page'>, string>> = {
   video: 'Add a video',
   file: 'Add a file',
   link: 'Add a web page',
@@ -87,6 +87,16 @@ export const ADD_FILLED: Readonly<Record<Filled, string>> = {
   questions: TITLE.questions,
   collection: 'Add collection',
 };
+
+/** A lesson of an add-on, which has a name of its own. */
+export const ADDON = {
+  title: (name: string): string => `Add ${name}`,
+  by: (maker: string): string => `By ${maker}`,
+  madeBy: (maker: string): string => `Made by ${maker}.`,
+  add: 'Add lesson',
+  isStopped: 'This add-on is stopped for now, so nobody can open it. Ask an admin.',
+  isGone: 'This add-on is not there any more. Choose something else.',
+} as const;
 
 /** "Coach, link". */
 export const RECEIPT = {

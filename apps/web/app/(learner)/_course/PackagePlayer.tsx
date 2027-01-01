@@ -14,6 +14,7 @@ import {
   DONE_ON_OPEN,
   HOW_IT_COUNTS,
   LAUNCH_PROBLEM,
+  opensAddon,
   START_LABEL,
   type CoverNote,
 } from './package-copy';
@@ -64,8 +65,10 @@ function countsBy({ kind, completion }: Playable['course']): string {
 /** What says how it counts, until it is done. */
 function Counts({ course }: { course: Playable }): JSX.Element | null {
   const say = useWords();
+  const { addon } = course.course;
   return course.state === 'completed' ? null : (
     <Lines>
+      {addon ? <p>{opensAddon(addon)}</p> : null}
       <p>{say(countsBy(course.course))}</p>
     </Lines>
   );

@@ -126,6 +126,7 @@ export interface Things {
   ltiChoice: string;
   lineItem: string;
   scimToken: string;
+  webhook: string;
 }
 
 type Entries = Pick<Things, 'entryAttempt' | 'entry' | 'oldEntry' | 'waitingEntry' | 'spareEntry'>;
@@ -234,6 +235,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     ltiTool: (await first(schema.ltiTools)).id,
     ltiChoice: (await first(schema.ltiChoices)).id,
     scimToken: (await first(schema.scimTokens)).id,
+    webhook: (await first(schema.webhooks)).id,
   };
 }
 

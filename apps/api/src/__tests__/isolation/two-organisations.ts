@@ -18,6 +18,7 @@ import { testLaunchKey } from '../launch-key.js';
 import { ltiOptions } from '../lti-tool.js';
 import { asBytes, readZip } from '../read-zip.js';
 import { signedInAs } from '../test-app.js';
+import { outsideAddress } from '../webhooks.js';
 import {
   openUpload,
   seedThings,
@@ -131,7 +132,16 @@ export async function serverWith(
       box: secretBox(INSTALL_KEY),
       fetch: () => Promise.reject(new Error('no network in this test')),
     },
-    lti: ltiOptions({ fetch: () => Promise.reject(new Error('no network in this test')) }),
+    webhooks: {
+      box: secretBox(INSTALL_KEY),
+      post: () => Promise.resolve({ httpStatus: 204 }),
+      resolve: outsideAddress,
+    },
+    lti: ltiOptions({
+      fetch: () => Promise.reject(new Error('no network in this test')),
+      // Also that of the tool in every organisation, which is an add-on: unlisted, it does nothing.
+      addonHosts: ['addon.example.test', 'tool.example.test'],
+    }),
     mcp: testAccess(authenticate),
     media,
     scorm: {

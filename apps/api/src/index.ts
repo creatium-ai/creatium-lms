@@ -1,5 +1,6 @@
 import './instrument.js';
 import { companyLimits, createDb, ping, type JobName } from '@open-lms/db';
+import { addonHosts } from './addons/hosts.js';
 import { createApp } from './app.js';
 import { drainingHttp } from './draining-http.js';
 import { startSignIn } from './auth/authenticate.js';
@@ -42,6 +43,7 @@ import { moveInDeps } from './move-in/settings.js';
 import { s3MediaStore } from './storage/media-store.js';
 import { s3Settings } from './storage/s3-store.js';
 import { videoLimits } from './videos/settings.js';
+import { resealWebhooks } from './webhooks/settings.js';
 import { lessonFileMaxBytes } from './lesson-files/settings.js';
 
 setAddresses(process.env);
@@ -91,12 +93,21 @@ if (!lti.ok) {
   logger.warn(`LTI is off: ${lti.problem}. LTI launches and /lti answer 503 until then.`);
 }
 
+const addons = addonHosts(process.env);
+if (addons.problem) {
+  logger.warn(`Add-ons are off: ${addons.problem}.`);
+}
+
 const connectors = await loadConnectors(process.env, logTo(logger));
 const aiProviders = await loadAiProviders(process.env, logTo(logger));
 const creatium = creatiumOf(process.env, aiProviders, logTo(logger));
 const meetings = meetingsOf(process.env, aiProviders);
 // The same install key opens mail passwords even when AI calls are switched off.
 const mail = { mailer, box: aiProviders.box };
+const installMode = contextInstallMode(process.env);
+// A server that shares nothing about people tells add-ons nothing either.
+const toldAddons = installMode === 'connected' ? addons.hosts : [];
+const webhooks = { box: aiProviders.box, addonHosts: toldAddons };
 await mailer.start(savedMail(db, mail.box, logTo(logger)), logTo(logger));
 const { scorm, withContent } = await startScorm(process.env, db, logTo(logger), aiProviders.box);
 
@@ -130,7 +141,7 @@ const app = createApp({
   mcpOrigins: mcpAllowedOrigins(process.env),
   launchKey: launchSigning.key,
   launchSigningBroken: launchSigning.broken,
-  contextInstallMode: contextInstallMode(process.env),
+  contextInstallMode: installMode,
   connectors: connectors.on,
   connectorsBroken: connectors.broken,
   aiProviders,
@@ -139,7 +150,11 @@ const app = createApp({
   coursePictures,
   pushEnabled: !!push,
   scimBaseUrl: scimBaseUrl(process.env),
-  lti: { settings: lti, installMode: contextInstallMode(process.env) },
+  lti: {
+    settings: lti,
+    installMode,
+    addonHosts: addons.hosts,
+  },
   media,
   videoLimits: videoLimits(process.env),
   lessonFileMaxBytes: lessonFileMaxBytes(process.env),
@@ -147,6 +162,7 @@ const app = createApp({
   libraryPackages: libraryPackagesOn(process.env),
   invites,
   mail,
+  webhooks,
   sampleCourses,
   firstAdminPage: startFirstAdminPage(process.env, invites.accounts, logTo(logger)),
 });
@@ -171,6 +187,7 @@ const workers = startJobs(jobWorkers, {
   media,
   packages: scorm?.store,
   toolKey: lti.ok ? lti.settings.keyEncryptionKeys.current : undefined,
+  webhooks,
 });
 process.once('SIGTERM', () => {
   logger.info('api stopping');
@@ -186,6 +203,7 @@ void warnOfAccountsNotKept(db, logTo(logger));
 void resealAiKeys(db, aiProviders, logTo(logger));
 void resealCreatiumKeys(db, creatium, logTo(logger));
 void resealMeetingServers(db, meetings, logTo(logger));
+void resealWebhooks(db, webhooks, logTo(logger));
 
 if (scorm && creatium.status === 'ready') {
   const assistantsWrite = mcp.access?.writes === true;

@@ -270,6 +270,7 @@ describe('loading', () => {
       learner_skill_levels: counts['skill levels'],
       // None: a tool is an outside service, and an invented one would open nothing.
       lti_tools: 0,
+      lti_addons: 0,
       lti_launches: 0,
       lti_choices: 0,
       lti_line_items: 0,
@@ -296,6 +297,10 @@ describe('loading', () => {
       push_devices: 0,
       muted_notices: 0,
       mail_queue: 0,
+      // None: no other system is told anything.
+      webhooks: 0,
+      webhook_subjects: 0,
+      webhook_deliveries: 0,
       pending_import_codes: 0,
       // None: an organisation without a row has the defaults.
       mcp_settings: 0,

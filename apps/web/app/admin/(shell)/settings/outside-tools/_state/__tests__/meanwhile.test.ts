@@ -21,6 +21,13 @@ describe('a form of a tool that someone else saved meanwhile', () => {
     expect(theirs.hasOthers).toBe(false);
   });
 
+  it('says what they chose about who is in a course, when I chose otherwise', () => {
+    const typed = { ...valuesOf(opened), roster: 'emails' as const };
+    const { values, theirs } = keptOver(typed, { ...opened, roster: 'names' }, before);
+    expect(values.roster).toBe('emails');
+    expect(theirs.clashes).toEqual([{ label: 'Read who is in a course', theirs: 'names only' }]);
+  });
+
   it('takes their other changes, and says that they are there', () => {
     const typed = { ...valuesOf(opened), redirectUris: C };
     const now = { ...opened, name: 'Theirs', redirectUris: [] as string[], allowedFields: [] };

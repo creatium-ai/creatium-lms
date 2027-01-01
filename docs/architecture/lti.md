@@ -16,6 +16,7 @@ at `/lti` (like SCIM), because LTI has its own wire formats.
 | `LTI_KEY_ENCRYPTION_KEY`          | 32 bytes, base64: encrypts the platform's private keys                                         |
 | `LTI_KEY_ENCRYPTION_KEY_PREVIOUS` | Opens keys sealed under the key before                                                         |
 | `LTI_FRAME_ANCESTORS`             | Web app origins that may start and frame a launch; empty is `LMS_PUBLIC_URL`'s                 |
+| `LTI_ADDON_HOSTS`                 | Hosts of the [add-ons](../add-ons.md) an admin may install; empty is none                      |
 | `LTI_ALLOW_HTTP_TOOLS`            | `true` allows http tool addresses, for development only                                        |
 
 Until the first two are set, `/lti/*`, the admin LTI routes and the launch of an LTI course
@@ -31,7 +32,19 @@ they are written: no variable such as `$Person.name.full` is filled in, which LT
 platform. The answer carries what to enter at the tool: issuer, client id, deployment id, and
 the authentication, token and key set URLs. Registering, changing and removing a tool, and
 rotating the platform key, are recorded with the audit helper. A tool that a course, a lesson or
-an item offered in the library still opens cannot be removed. A change of the tool's key drops the access tokens it was given.
+an item offered in the library still opens cannot be removed. A tool's
+[webhooks](../webhooks.md) go with it. A change of the tool's key drops the access tokens it was given.
+
+**Add-ons.** With `LTI_ADDON_HOSTS` set, a tool can also come as one file ([guide](../add-ons.md)).
+`POST /admin/lti/addons/read` says what is in the file and keeps nothing. `POST /admin/lti/addons` reads it
+again, takes only what the file asks for and the admin allows, and adds the tool and its webhook together.
+All addresses in the file must be on listed hosts, and cannot be changed by hand afterwards.
+`PUT /admin/lti/addons` takes another file of an add-on that is there, by its domain. `read` answers what it would
+change and `seen`, which stands for the add-on as it was compared; the update is refused (409) once that is another one.
+`PUT /admin/lti/addons/:toolId/paused` stops one or lets it go on. Whether it is stopped, by an admin or
+because a host left the list, is asked at each launch, sign-in, token, service call, choice and webhook
+message (`addonStop` in `packages/db/src/addons/stopped.ts`). `GET /lesson-addons` gives a course author the
+kinds of lesson they bring: name, maker and icon. Such a lesson is stored as any other lesson in an outside tool.
 
 `POST /admin/lti/tools/:id/test` calls a saved tool's login address and key set and says whether
 they answer and whether a key there is usable. It says no more than that, for ten calls a minute:
@@ -282,9 +295,35 @@ carries the request's `reqId`.
 person never opened; what the tool sent is never repeated. A body
 that is not JSON or is too large is refused before it is read, and has the request's line only.
 
+## Who is in a course
+
+A tool can read the people of a course it is used in, with Names and Role Provisioning Services 2.0:
+`GET /lti/contexts/:courseId/memberships`. This is off for every tool.
+
+- **The choice.** An admin (`platform.manage`) turns it on for one tool: `roster` is `off`, `names`
+  or `emails`. Email addresses are a second choice. It is apart from what a launch says of the one
+  person who opens the tool. An `internal-only` install gives no tool anything, whatever is chosen.
+- **Turning it off** works at once. The choice is read again for every page, so a token from
+  before does not help. What the tool has read already stays with it.
+- **Which courses.** Only published ones where a learner can open this tool now: as a lesson that
+  is neither hidden nor taken out, or as the whole course. Any other is answered 404.
+- **Who.** The people who can open the course now: enrolled, access not ended, and active. When its
+  lesson opens for some people only, the others are not named. All of them are told of as learners:
+  who teaches or manages is not said. `user_id` is the `sub` of their launches. Someone who never
+  opened the tool gets that id here.
+- **Scope.** `contextmembership.readonly`, left out of a token when the tool may not have it. The
+  address is in the launch only when it may.
+- **Pages.** 100 people at most, fewer with `limit`, and the next page in a `Link` header. The
+  address of a page holds an enrolment's id, never a name. `role` and `rlid` are understood. The
+  changes since an earlier read (`differences`) are not offered.
+- **Limit.** 60 pages a minute for each tool, counted per API process.
+- **Records.** The audit log keeps who changed the choice, and once a day for each course that the
+  tool read it (`lti_tool.roster_read`). Each request has a log line, `lti roster read` or
+  `lti roster refused`, with ids and the number of people.
+
 ## Out of scope
 
-Names and Role Provisioning Services, multiple selections, non-resource Deep Linking items, line item create, change and delete
+Multiple selections, non-resource Deep Linking items, line item create, change and delete
 (`lineitem` scope), and the results service. Tools are registered by hand; dynamic registration
 is not offered.
 

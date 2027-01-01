@@ -4,6 +4,10 @@ import { detailLines, type UnitNames } from '../details';
 
 const ID = '11111111-1111-4111-8111-111111111101';
 const ROLE = { role: 'manager', mappingId: ID };
+const WEBHOOK = {
+  webhookHost: 'hooks.example.test',
+  webhookEvents: ['person.enrolled', 'course.completed'],
+};
 const RULE = { ruleId: ID, kind: 'group' };
 const ASSIGNED = { assignmentId: ID, kind: 'unit', due: 'fixed' };
 const MAPPING = { groupPath: '/Staff', role: 'manager', orgUnitId: ID };
@@ -90,11 +94,28 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
         'targetLinkUri',
         'custom',
         'allowedFields',
+        'roster',
       ],
     },
   ],
   'lti_tool.removed': ['lti_tool', {}],
+  'lti_tool.roster_read': ['lti_tool', { courseId: ID }],
+  'addon.updated': [
+    'lti_tool',
+    { addonDomain: 'quiz.example.test', toldFields: ['name'], readsPeople: 'off' },
+  ],
+  'addon.paused': ['lti_tool', {}],
+  'addon.resumed': ['lti_tool', {}],
+  'addon.installed': [
+    'lti_tool',
+    { addonDomain: 'quiz.example.test', toldFields: ['name', 'email'], readsPeople: 'names' },
+  ],
   'lti_key.rotated': ['lti_platform_key', {}],
+  'webhook.added': ['organisation', WEBHOOK],
+  'webhook.changed': ['organisation', WEBHOOK],
+  'webhook.secret_renewed': ['organisation', { webhookHost: 'hooks.example.test' }],
+  'webhook.removed': ['organisation', { webhookHost: 'hooks.example.test' }],
+  'webhook.tested': ['organisation', { webhookHost: 'hooks.example.test' }],
   'lesson_file.uploaded': ['lesson_file', { contentType: 'application/pdf' }],
   'lesson_file.refused': ['lesson_file', {}],
   'video_upload.started': ['video', {}],
@@ -350,6 +371,27 @@ describe('the details of a record', () => {
       'Now: off',
     ]);
     expect(linesOf({})).toEqual([]);
+  });
+
+  it('says where a webhook sends and when, and does not call it a mail server', () => {
+    expect(linesOf(WEBHOOK, {}, 'organisation')).toEqual([
+      'Sent to: hooks.example.test',
+      'Sent when: Person enrolled, Course completed',
+    ]);
+    expect(linesOf({ webhookEvents: ['something_new'] })).toEqual(['Sent when: something_new']);
+    expect(linesOf({ webhookIds: 'directory' })).toEqual(['Ids for people: of the directory sync']);
+  });
+
+  it('says what an add-on was allowed when it was installed', () => {
+    const agreed = { addonDomain: 'quiz.example.test', toldFields: ['name', 'email'] };
+    expect(linesOf({ ...agreed, readsPeople: 'names' }, {}, 'lti_tool')).toEqual([
+      'Add-on: quiz.example.test',
+      'Told about a learner: name, email address',
+      'People in a course: names only',
+    ]);
+    expect(linesOf({ toldFields: [], readsPeople: 'off' })).toEqual([
+      'People in a course: not allowed',
+    ]);
   });
 
   it('names the groups of tools an admin turned off and on for assistants', () => {

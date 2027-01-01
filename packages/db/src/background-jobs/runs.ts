@@ -19,6 +19,7 @@ export const JOB_NAMES = [
   'notifications',
   'lesson-pages',
   'course-backups',
+  'webhooks',
 ] as const;
 export type JobName = (typeof JOB_NAMES)[number];
 

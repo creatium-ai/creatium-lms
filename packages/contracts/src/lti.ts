@@ -10,6 +10,13 @@ export const LTI_FIELDS = ['name', 'email', 'roles'] as const;
 export const LtiField = z.enum(LTI_FIELDS);
 export type LtiField = z.infer<typeof LtiField>;
 
+/**
+ * Whether a tool may read who is in a course it is used in: not at all, names only, or names and
+ * email addresses.
+ */
+export const LtiRoster = z.enum(['off', 'names', 'emails']);
+export type LtiRoster = z.infer<typeof LtiRoster>;
+
 const MAX_REDIRECT_URIS = 10;
 const MAX_CUSTOM = 50;
 // A PEM or JWK public key is well under this; a pasted certificate chain would not be.
@@ -45,6 +52,8 @@ const toolFields = {
   /** Sent to the tool with every launch, as LTI custom parameters. */
   custom: Custom,
   allowedFields: z.array(LtiField).refine(unique, 'Each once'),
+  /** Left out: off for a new tool, and as it is for one that is changed. */
+  roster: LtiRoster.optional(),
 };
 
 export const LtiToolInput = z.strictObject({
@@ -73,6 +82,7 @@ export const LtiToolChange = z
         loginUrl: toolFields.loginUrl,
         targetLinkUri: toolFields.targetLinkUri,
         deepLinkUrl: toolFields.deepLinkUrl,
+        roster: toolFields.roster,
       })
       .partial()
       .refine(
@@ -113,6 +123,17 @@ export const LtiTool = z.object({
   ]),
   custom: z.record(z.string(), z.string()),
   allowedFields: z.array(LtiField),
+  /** An older API leaves it out. */
+  roster: LtiRoster.optional(),
+  /** It was installed from a file, which gives its addresses. Said only in the list. */
+  addon: z
+    .object({
+      maker: z.string(),
+      domain: z.string(),
+      /** Nothing of it works now: an admin paused it, or the server no longer allows its hosts. */
+      stopped: z.enum(['paused', 'not_listed']).optional(),
+    })
+    .optional(),
   platform: LtiPlatformDetails,
   createdAt: Timestamp,
   updatedAt: Timestamp,
@@ -126,6 +147,8 @@ export const LtiToolList = z.object({
    * tool's `allowedFields` change nothing.
    */
   sharesPersonData: z.boolean(),
+  /** Whoever runs the server allows add-ons, so one can be installed from a file. */
+  takesAddons: z.literal(true).optional(),
 });
 export type LtiToolList = z.infer<typeof LtiToolList>;
 
@@ -152,6 +175,8 @@ export const LtiToolChoices = z.object({
       hasResults: z.boolean().optional(),
       /** Whether this tool offers a content picker to authors. */
       canChoose: z.boolean().optional(),
+      /** An add-on that is stopped: nobody can open it now. */
+      isStopped: z.literal(true).optional(),
     }),
   ),
   isOff: z.boolean().optional(),

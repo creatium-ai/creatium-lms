@@ -6,6 +6,7 @@ import { type Weighed } from '../../enrolment-list/weigh.js';
 import { seenKey } from '../../course-spreadsheet/checked.js';
 import { seenKey as giveKey } from '../../give-courses/weigh.js';
 import { type Ask } from './two-organisations.js';
+import { anAddonFile } from '../addon-file.js';
 import { DELETION, ENTRY_SEEN, JOIN_CODE, REMOVAL, type Things } from './things.js';
 
 type With = Ask['with'];
@@ -1300,12 +1301,49 @@ const requests: Record<string, With | With[]> = {
   ),
   'GET /admin/scim/tokens': at(() => '/admin/scim/tokens'),
   'DELETE /admin/scim/tokens/:id': at((a) => `/admin/scim/tokens/${a.scimToken}`),
+  'GET /admin/webhooks': at(() => '/admin/webhooks'),
+  'POST /admin/webhooks': at(
+    () => '/admin/webhooks',
+    () => ({ url: 'https://hooks.example.test/new', events: ['course.completed'] }),
+  ),
+  'PUT /admin/webhooks/:id': at(
+    (a) => `/admin/webhooks/${a.webhook}`,
+    () => ({ events: ['person.enrolled'], revision: 0 }),
+  ),
+  'DELETE /admin/webhooks/:id': at((a) => `/admin/webhooks/${a.webhook}`),
+  'GET /admin/webhooks/:id/deliveries': at((a) => `/admin/webhooks/${a.webhook}/deliveries`),
+  'POST /admin/webhooks/:id/secret': at(
+    (a) => `/admin/webhooks/${a.webhook}/secret`,
+    () => ({ revision: 0 }),
+  ),
+  'POST /admin/webhooks/:id/test': at((a) => `/admin/webhooks/${a.webhook}/test`),
+  'POST /admin/lti/addons/read': at(
+    () => '/admin/lti/addons/read',
+    () => ({ file: anAddonFile() }),
+  ),
+  'POST /admin/lti/addons': at(
+    () => '/admin/lti/addons',
+    () => ({ file: anAddonFile(), allow: { fields: [], roster: 'off', events: [] } }),
+  ),
+  'PUT /admin/lti/addons': at(
+    () => '/admin/lti/addons',
+    () => ({
+      file: anAddonFile(),
+      allow: { fields: [], roster: 'off', events: [] },
+      seen: 'as it was',
+    }),
+  ),
+  'PUT /admin/lti/addons/:toolId/paused': at(
+    (a) => `/admin/lti/addons/${a.ltiTool}/paused`,
+    () => ({ paused: true }),
+  ),
   'POST /admin/lti/tools': at(
     () => '/admin/lti/tools',
     () => TOOL,
   ),
   'GET /admin/lti/tools': at(() => '/admin/lti/tools'),
   'GET /lti-tools': at(() => '/lti-tools'),
+  'GET /lesson-addons': at(() => '/lesson-addons'),
   'POST /lti-tools/:toolId/choices': at((a) => `/lti-tools/${a.ltiTool}/choices`),
   'GET /lti-choices/:choiceId': at((a) => `/lti-choices/${a.ltiChoice}`),
   'GET /admin/lti/tools/:toolId': at((a) => `/admin/lti/tools/${a.ltiTool}`),

@@ -15,6 +15,7 @@ export const CLAIMS = {
   custom: `${CLAIM_BASE}custom`,
   launchPresentation: `${CLAIM_BASE}launch_presentation`,
   toolPlatform: `${CLAIM_BASE}tool_platform`,
+  roster: 'https://purl.imsglobal.org/spec/lti-nrps/claim/namesroleservice',
   ags: 'https://purl.imsglobal.org/spec/lti-ags/claim/endpoint',
 } as const;
 
@@ -33,7 +34,11 @@ export const AGS_SCOPES = {
   score: `${AGS_SCOPE_BASE}score`,
 } as const;
 
-/** The scopes this platform grants. A token request may ask for more; it gets these of them. */
+/** Reads who is in a course. Granted only to a tool an admin allowed it. */
+export const ROSTER_SCOPE =
+  'https://purl.imsglobal.org/spec/lti-nrps/scope/contextmembership.readonly';
+
+/** The grade scopes this platform grants. A token request may ask for more; it gets these of them. */
 export const SUPPORTED_SCOPES: readonly string[] = Object.freeze([
   AGS_SCOPES.lineItemReadOnly,
   AGS_SCOPES.score,
@@ -43,6 +48,7 @@ export const MEDIA_TYPES = {
   lineItem: 'application/vnd.ims.lis.v2.lineitem+json',
   lineItems: 'application/vnd.ims.lis.v2.lineitemcontainer+json',
   score: 'application/vnd.ims.lis.v1.score+json',
+  roster: 'application/vnd.ims.lti-nrps.v2.membershipcontainer+json',
 } as const;
 
 export const CLIENT_ASSERTION_TYPE = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer';

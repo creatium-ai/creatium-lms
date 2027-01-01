@@ -17,6 +17,8 @@ export interface CurriculumItem {
   activity?: LinkShown['activity'];
   /** A package that only has pages. */
   untracked?: boolean;
+  /** The outside tool it opens, which can be an add-on with a name of its own. */
+  toolId?: string;
   /** What a file is. */
   fileType?: FileShown['fileType'];
   /** What it is called: its title, or where it has none its file or its address without the scheme. */
@@ -74,7 +76,7 @@ function nameOf(content: ShownContent): string {
 
 type Facts = Pick<
   CurriculumItem,
-  'kind' | 'activity' | 'untracked' | 'fileType' | 'about' | 'href' | 'preview'
+  'kind' | 'activity' | 'untracked' | 'toolId' | 'fileType' | 'about' | 'href' | 'preview'
 >;
 
 /** What only a link has: what it is, when it is more than a page, and whether it shows here. */
@@ -112,6 +114,7 @@ function factsOf(content: ShownContent): Facts {
   // An uploaded video has a file instead of an address, and is not opened from here.
   return {
     kind,
+    ...(content.kind === 'lti' && { toolId: content.toolId }),
     ...linkFacts(content),
     about,
     ...(content.url !== null && canFollow(kind, content.url) ? { href: content.url } : {}),

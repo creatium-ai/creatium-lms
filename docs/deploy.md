@@ -1559,6 +1559,7 @@ A course can open an outside tool, such as an AI coach, over LTI 1.3. This is of
 | `LTI_KEY_ENCRYPTION_KEY`          | 32 random bytes in base64. A secret: it encrypts the LMS's signing keys                          | None                           |
 | `LTI_KEY_ENCRYPTION_KEY_PREVIOUS` | The key before, only while [changing it](#change-the-lti-key). A secret                          | None                           |
 | `LTI_FRAME_ANCESTORS`             | Web app's origin, such as `https://learn.example.org`. More than one are separated by commas     | The origin of `LMS_PUBLIC_URL` |
+| `LTI_ADDON_HOSTS`                 | Host names of the [add-ons](add-ons.md) an admin may install, separated by commas                | None                           |
 | `CONTEXT_INSTALL_MODE`            | `connected` lets names, emails and roles reach a tool whose admin allows each. Otherwise none do | `internal-only`                |
 
 1. Send `/lti` and everything under it to the API at the address you choose. That can be the web
@@ -2039,10 +2040,10 @@ stays.
 An install has two keys of its own, apart from its passwords. Each is needed only for what it
 protects, and each is made with `openssl rand -base64 32`. Use a different value for each.
 
-| Variable on the API      | What it encrypts in the database                    | Needed for                                                                             |
-| ------------------------ | --------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `LTI_KEY_ENCRYPTION_KEY` | The keys the LMS signs LTI launches with            | [Learning tools](#learning-tools-lti)                                                  |
-| `CONNECTOR_SECRETS_KEY`  | Saved mail password, AI provider and connector keys | [Email](#email-invites), [an AI provider](ai-provider.md), [connectors](connectors.md) |
+| Variable on the API      | What it encrypts in the database                                     | Needed for                                                                                                      |
+| ------------------------ | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `LTI_KEY_ENCRYPTION_KEY` | The keys the LMS signs LTI launches with                             | [Learning tools](#learning-tools-lti)                                                                           |
+| `CONNECTOR_SECRETS_KEY`  | Saved mail password, AI provider and connector keys, webhook secrets | [Email](#email-invites), [an AI provider](ai-provider.md), [connectors](connectors.md), [webhooks](webhooks.md) |
 
 A new install on Render, Railway, CapRover, Coolify or Dokploy makes `CONNECTOR_SECRETS_KEY` itself.
 Read it in the environment variables of `api`. On Coolify and Dokploy it is

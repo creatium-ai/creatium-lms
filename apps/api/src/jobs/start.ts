@@ -23,9 +23,12 @@ import { startPageSweep } from '../lesson-pages/sweep.js';
 import { startOldUploadSweep } from '../scorm/package/old-uploads.js';
 import { startPackageSweep } from '../scorm/package/sweep.js';
 import { startVideoSweep } from '../videos/sweep.js';
+import { startWebhooks } from '../webhooks/send.js';
 import { stopAll, type StopJob } from './stop-all.js';
 
-interface Options extends Pick<AppOptions, 'connectors' | 'moveIn' | 'sampleCourses' | 'media'> {
+type Given = 'connectors' | 'moveIn' | 'sampleCourses' | 'media' | 'webhooks';
+
+interface Options extends Pick<AppOptions, Given> {
   db: Database;
   log: Log;
   push?: PushSettings;
@@ -59,6 +62,7 @@ export function startJobs(workers: Set<JobName>, options: Options) {
     started('old-mail', startMailSweep(db, log)),
     started('course-previews', startPreviewSweep(db, log)),
     started('overdue-moves', startMoveLimit(db, pauseHours, log)),
+    started('webhooks', startWebhooks(db, options.webhooks ?? {}, log)),
   ];
   if (sampleCourses) {
     const stopGiving = started('ready-made-courses', startReadyCourses(db, sampleCourses, log));

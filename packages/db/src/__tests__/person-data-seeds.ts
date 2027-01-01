@@ -17,6 +17,7 @@ import { questionTry } from './question-seeds.js';
 import { hashOf, launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedSessionDate, seedSignUp } from './session-seeds.js';
 import { seedPerson, seedUnit, type TestDb } from './test-db.js';
+import { seedWebhook } from './webhook-seeds.js';
 
 interface Named {
   id: string;
@@ -159,6 +160,7 @@ async function giveCourses(db: TestDb, { organisationId, person }: Around, group
   await db
     .insert(schema.mailQueue)
     .values({ ...place, courseId, kind: 'news', key: `req-of-the-admin ${counter}` });
+  await seedWebhook(db, organisationId, { userId: person.id, courseId });
   const path = await seedPath(db, organisationId, [courseId]);
   await seedAssignment(db, organisationId, path, { kind: 'person', userId: person.id });
   const [enrolment] = await db

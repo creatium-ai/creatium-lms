@@ -192,6 +192,30 @@ describe('editing a tool', () => {
     expect(vi.mocked(changeToolAction).mock.lastCall?.[1]).toEqual({ name: 'Practice coach 2' });
   });
 
+  it('lets a tool read who is in a course, and email addresses only with a second tick', async () => {
+    vi.mocked(changeToolAction).mockResolvedValue({ kind: 'changed' });
+    list();
+    await choose('Edit');
+    const tick = (name: string) => actor.click(dialog().getByRole('checkbox', { name }));
+    expect(dialog().queryByRole('checkbox', { name: 'Email addresses too' })).toBeNull();
+    await tick('Read who is in a course');
+    await tick('Email addresses too');
+    await press('Save');
+    const sent = { roster: 'emails', was: { roster: 'off' } };
+    expect(vi.mocked(changeToolAction).mock.lastCall?.[1]).toEqual(sent);
+  });
+
+  it.each([
+    ['names', 'Reads the names in a course'],
+    ['emails', 'Reads the names and email addresses in a course'],
+  ] as const)('says in the list that a tool reads people (%s)', (roster, expected) => {
+    list([aTool({ roster })]);
+    expect(screen.getByText(expected)).toBeTruthy();
+    cleanup();
+    list([aTool({ roster })], false);
+    expect(screen.queryByText(expected)).toBeNull();
+  });
+
   it('says with a change of the personal fields what they were when it opened', async () => {
     vi.mocked(changeToolAction).mockResolvedValue({ kind: 'changed' });
     list([aTool({ allowedFields: ['name', 'email'] })]);

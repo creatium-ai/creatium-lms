@@ -1,3 +1,4 @@
+import type { SeenAddon } from '@open-lms/contracts';
 import type { Playable } from './use-course';
 
 /** Why the content went away and the page is back at its start button. */
@@ -24,6 +25,10 @@ export const PAGES = 'Pages';
 
 /** The same of an outside tool, which says nothing until its result. */
 export const DONE_BY_TOOL = 'This course is done when the tool sends your result.';
+
+/** Before it opens: whose page it is that they go to. */
+export const opensAddon = ({ name, maker }: SeenAddon): string =>
+  `It opens ${name}, made by ${maker}.`;
 
 export const WAITS_FOR_TOOL =
   'Waiting for your result from the tool. It shows here when you come back to this page.';

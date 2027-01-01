@@ -40,6 +40,7 @@ const ALL = [
   'mcp',
   'meetings',
   'outside-tools',
+  'webhooks',
 ];
 
 describe('the menu each role sees', () => {

@@ -14,8 +14,11 @@ import {
   type LaunchRequest,
   type LaunchResult,
   OPENED_ITEM_KINDS,
+  type Transaction,
 } from '@open-lms/db';
+import { isStopped } from '../addons/stopped.js';
 import { cmi5Launch } from '../cmi5/launch.js';
+import { ApiError } from '../errors.js';
 import { type Log } from '../http/request-context.js';
 import { type Api } from '../http/route.js';
 import { afterLearning, giveNextIn } from '../next-courses/give.js';
@@ -31,6 +34,18 @@ const PLAYED_KINDS = OPENED_ITEM_KINDS;
 
 const isTool = ({ course, item }: Pick<Launched, 'course' | 'item'>): boolean =>
   (item ?? course).kind === 'lti';
+
+async function refuseStopped(
+  ctx: LtiContext,
+  { course, item }: Pick<Launched, 'course' | 'item'>,
+  tx: Transaction,
+): Promise<void> {
+  const { ltiToolId, contentUrl } = item ?? course;
+  const opensAt = contentUrl ?? undefined;
+  if (ltiToolId && (await isStopped(ctx, ltiToolId, 'launch', { tx, opensAt }))) {
+    throw new ApiError('lti_unavailable', 'This tool is stopped for now');
+  }
+}
 
 interface Servers {
   db: () => Database;
@@ -49,7 +64,7 @@ async function launched(
   const result = await launch(async (tx, started) => {
     // Refused before anything is kept: without the LTI settings the course must not count as begun.
     if (isTool(started)) {
-      servers.lti();
+      await refuseStopped(servers.lti(), started, tx);
     }
     await scorm.open(tx, started);
     return cmi5.open(tx, started);

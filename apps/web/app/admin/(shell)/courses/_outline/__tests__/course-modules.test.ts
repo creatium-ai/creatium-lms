@@ -98,6 +98,7 @@ describe('what a course is made of', () => {
     expect(itemOf(aToolCourse())).toEqual({
       key: 'content',
       kind: 'lti',
+      toolId: expect.any(String),
       name: 'tool.example.org/launch',
       about: 'Done when the tool sends back a result',
     });

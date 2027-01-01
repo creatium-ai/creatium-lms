@@ -27,6 +27,9 @@ export const MENU = {
   addresses: 'Our addresses',
   edit: 'Edit',
   test: 'Test connection',
+  update: 'Update from a file',
+  pause: 'Pause',
+  resume: 'Turn back on',
   remove: 'Remove',
 } as const;
 export const MAKE_COURSE = 'Add to library';
@@ -36,7 +39,10 @@ export const SAID = {
   changed: 'The tool was changed.',
   removed: 'The tool was removed.',
   added: 'The tool was added.',
+  updated: 'The tool was updated.',
 } as const;
+
+export const addonBy = (maker: string): string => `Add-on by ${maker}`;
 
 const KNOWN: Readonly<Record<LtiField, string>> = {
   name: 'name',
@@ -53,7 +59,17 @@ export function toldAbout({ allowedFields }: OutsideTool, sharesPersonData: bool
     : 'Is not told who the learner is';
 }
 
+/** Said of a tool that may read who is in a course. Nothing for one that may not. */
+export function readsPeople({ roster }: OutsideTool, sharesPersonData: boolean): string | null {
+  if (!sharesPersonData || roster === 'off') {
+    return null;
+  }
+  return roster === 'emails'
+    ? 'Reads the names and email addresses in a course'
+    : 'Reads the names in a course';
+}
+
 export const removeTitle = (name: string): string => `Remove ${name}?`;
 export const REMOVE_TEXT =
-  'It can no longer send results, and no course can open it. If you add it again, both sides need new addresses. What learners finished is kept.';
+  'It can no longer send results, no course can open it, and its webhooks are removed too. If you add it again, both sides need new addresses. What learners finished is kept.';
 export const REMOVE_CONFIRM = 'Remove tool';

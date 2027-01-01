@@ -11,6 +11,7 @@ import { fetchLtiTools } from '../../../../_api/lti-tools';
 import { loadMailSettings } from '../../../../_api/mail';
 import { fetchMcpSettings } from '../../../../_api/mcp-settings';
 import { fetchSetup } from '../../../../_api/setup';
+import { fetchWebhooks } from '../../../../_api/webhooks';
 import type { RowStates } from '../../../_ui/settings';
 
 const NOT_SET_UP = 'Not set up';
@@ -93,8 +94,20 @@ async function outsideTools(): Promise<string | null> {
   if (!tools.ok) {
     return tools.kind === 'off' ? onOff(false) : null;
   }
-  const count = tools.data.items.length;
-  return count === 0 ? NONE : `${count} ${count === 1 ? 'tool' : 'tools'}`;
+  const { items } = tools.data;
+  const count = items.length;
+  const stopped = items.filter(({ addon }) => addon?.stopped).length;
+  const text = `${count} ${count === 1 ? 'tool' : 'tools'}`;
+  return count === 0 ? NONE : `${text}${stopped > 0 ? `, ${stopped} stopped` : ''}`;
+}
+
+async function webhooks(): Promise<string | null> {
+  const answer = await fetchWebhooks();
+  if (!answer.ok) {
+    return null;
+  }
+  const count = answer.data.items.length;
+  return count === 0 ? NONE : `${count} ${count === 1 ? 'webhook' : 'webhooks'}`;
 }
 
 async function policies(): Promise<string | null> {
@@ -127,6 +140,7 @@ const READS: Readonly<Partial<Record<string, Read>>> = {
   mcp,
   meetings,
   'outside-tools': outsideTools,
+  webhooks,
 };
 
 /** Starts reading how each of these pages stands. Nothing waits for it: a slow one holds up no row. */

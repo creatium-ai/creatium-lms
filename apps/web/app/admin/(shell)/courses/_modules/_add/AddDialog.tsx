@@ -18,7 +18,7 @@ import { Actions } from './Actions';
 import { Back, Title } from './AddHead';
 import * as S from './add-styles';
 import { ChooseStep } from './ChooseStep';
-import { isFilled, isLinked, type Choice } from './choices';
+import { addonIdOf, isFilled, isLinked, opensTool, type Choice } from './choices';
 import { FileStep } from './FileStep';
 import { FilledFields } from './FilledFields';
 import { LessonFields } from './LessonFields';
@@ -103,8 +103,8 @@ function Step(props: BodyProps): JSX.Element | null {
   if (isFilled(choice)) {
     return <FilledFields kind={choice} lessons={props.filled} into={into} />;
   }
-  if (choice === 'tool') {
-    return <ToolLessonFields lesson={props.tool} into={into} />;
+  if (opensTool(choice)) {
+    return <ToolLessonFields lesson={props.tool} into={into} addonId={addonIdOf(choice)} />;
   }
   return isLinked(choice) ? (
     <S.WithPreview>

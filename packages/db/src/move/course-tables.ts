@@ -15,7 +15,14 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     table: schema.ltiTools,
     moves: columns(
       `id organisation_id name client_id deployment_id login_url redirect_uris jwks_url public_jwk
-       target_link_uri deep_link_url custom allowed_fields removed_at created_at updated_at`,
+       target_link_uri deep_link_url custom allowed_fields roster removed_at created_at updated_at`,
+    ),
+  },
+  {
+    // With its pause and its hosts, so the list of the new server decides whether it works there.
+    table: schema.ltiAddons,
+    moves: columns(
+      'tool_id organisation_id domain hosts maker description icon asked paused_at created_at',
     ),
   },
   {

@@ -6,9 +6,10 @@ import { moduleName, placeName } from '../../../../_api/module-name';
 import { usePageLms } from '../../../../_lms/use-page-lms';
 import { forLms } from '../../../../_lms/page-param';
 import { VisuallyHidden } from '../../../_ui/parts';
+import { AddonIcon } from '../_addons/AddonIcon';
+import { useAddonOf, type LessonAddon } from '../_addons/LessonAddons';
 import { itemLabel } from '../_copy/courses';
 import type { CurriculumItem, CurriculumModule } from './course-modules';
-import { KindIcon } from './KindIcon';
 import { LessonPreview } from './LessonPreview';
 import { OpeningLine } from '../_modules/OpeningLine';
 import { partsOf, PartsContext } from '../_modules/parts';
@@ -79,13 +80,18 @@ interface ItemProps {
   inHidden?: boolean;
 }
 
+/** An add-on is called by its own name. */
+const typeOf = (item: CurriculumItem, addon?: LessonAddon): string =>
+  addon ? addon.name : itemLabel(item);
+
 function Item({ item, look, inHidden }: ItemProps): JSX.Element {
-  const type = itemLabel(item);
+  const addon = useAddonOf(item.toolId);
+  const type = typeOf(item, addon);
   const Sign = look === 'rows' ? R.Kind : S.KindTile;
   return (
     <S.Item>
       <Sign>
-        <KindIcon kind={item.activity ?? item.kind} />
+        <AddonIcon addon={addon} kind={item.activity ?? item.kind} />
       </Sign>
       <S.ItemText>
         <ItemName item={item} quiet={item.hidden ?? inHidden} />

@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { loadMe } from '../../../_api/me';
 import { decidePage } from '../../_guard/decide';
 import { entryByKey } from '../../_menu/menu';
+import { LessonAddons } from './_addons/LessonAddons';
+import { loadLessonAddons } from './_addons/load';
 import { AnswersEntries } from './_collection/AnswersEntries';
 import { abilitiesOf } from './_course/abilities';
 import { loadPackagesStatus } from './_package/load-status';
@@ -14,9 +16,12 @@ export default async function CoursesLayout({ children }: { children: ReactNode 
     return children;
   }
   const { readProgress } = abilitiesOf(decision.me.permissions);
+  const [packages, addons] = await Promise.all([loadPackagesStatus(), loadLessonAddons()]);
   return (
-    <PackagesStatus {...await loadPackagesStatus()}>
-      <AnswersEntries value={readProgress}>{children}</AnswersEntries>
+    <PackagesStatus {...packages}>
+      <LessonAddons addons={addons}>
+        <AnswersEntries value={readProgress}>{children}</AnswersEntries>
+      </LessonAddons>
     </PackagesStatus>
   );
 }

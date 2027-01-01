@@ -7,6 +7,7 @@ import { PERSON_TABLES } from './person-tables.js';
 import { QUESTION_TABLES } from './question-tables.js';
 import { SAVED_TABLES } from './saved-tables.js';
 import { PERSON_FILES, type GivenTable } from './types.js';
+import { WEBHOOK_TABLES } from './webhook-tables.js';
 
 /**
  * Every table with rows about a person: `GIVEN_TABLES` go into the file of their data, and
@@ -15,6 +16,7 @@ import { PERSON_FILES, type GivenTable } from './types.js';
  */
 export const GIVEN_TABLES: readonly GivenTable[] = [
   ...PERSON_TABLES,
+  ...WEBHOOK_TABLES,
   ...NOTIFICATION_TABLES,
   ...LEARNING_TABLES,
   ...QUESTION_TABLES,

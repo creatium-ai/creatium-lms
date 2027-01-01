@@ -10,6 +10,7 @@ import {
   ANSWER,
   type Section,
 } from './section.js';
+import { SENT_SECTIONS } from './sent-sections.js';
 
 /** The parts of the page, by the names their rows have in the JSON files. */
 export const SECTIONS: Readonly<Record<string, Section>> = {
@@ -159,16 +160,7 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['opened_at', 'Opened'],
     ],
   },
-  emails: {
-    title: 'Emails the LMS sends by itself',
-    columns: [
-      ['kind', 'About'],
-      COURSE,
-      ['state', 'Status'],
-      ['created_at', 'Added'],
-      ['ended_at', 'Done'],
-    ],
-  },
+  ...SENT_SECTIONS,
   log: {
     title: 'Log',
     columns: [
