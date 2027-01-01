@@ -105,8 +105,9 @@ The page lists it by why, and the API answers it in `leftOut`: `count` says how 
 - A picture over 600 KB is made smaller, for up to 100 pictures in a course.
 - `key` works as for a course file, and so do the checks, the room of the company and the audit log.
 - The backup may be up to **512 MiB once unpacked**, with 20,000 files. What describes the course in it
-  may be 4 MiB for each file and 32 MiB in all. A backup with links in it, or with names that lead out
-  of it, is refused.
+  may be 4 MiB for each file and 32 MiB in all. An activity with a larger file, such as a page with
+  many pictures pasted into its text, is left out and named. A backup with links in it, or with names
+  that lead out of it, is refused.
 
 ## Files the LMS makes by itself
 
