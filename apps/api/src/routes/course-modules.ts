@@ -26,6 +26,7 @@ import { logFinished } from '../learning/log-events.js';
 import { type LtiContext } from '../lti/context.js';
 import { mayOpenAt, toolsAreOff } from '../lti/opens-at.js';
 import { actorOf } from '../people/answer.js';
+import { toCollectionValues } from './collection-values.js';
 import { noFile, notOffered } from './course-modules-refusals.js';
 import { noSuchCourse, notOpenable, toContent, toContentValues } from './course-shapes.js';
 import { sentOpening, shownMarks } from './lesson-opening.js';
@@ -82,6 +83,9 @@ function toItemContent(content: ItemContentInput): ItemContentValues | KeptFile 
   }
   if (content.kind === 'questions') {
     return toQuestionSetValues(content);
+  }
+  if (content.kind === 'collection') {
+    return toCollectionValues(content);
   }
   const { kind, url } = content;
   // Only a video may leave its address out to keep something: the file it has.

@@ -20,6 +20,7 @@ export type CallName =
   | 'complete'
   | 'classroom'
   | 'questions'
+  | 'entries'
   | 'coach'
   | 'result'
   | 'paths'
@@ -146,6 +147,7 @@ function newSession(person: PersonKey): Session {
       complete: 0,
       classroom: 0,
       questions: 0,
+      entries: 0,
       choice: 0,
       connections: 0,
       certificate: 0,

@@ -10,6 +10,7 @@ export const KIND_LABEL: Readonly<Partial<Record<ShownKind, string>>> = {
   file: 'File',
   session: 'Classroom session',
   questions: 'Questions',
+  collection: 'Collection',
   video: 'Video',
   coach: 'Coach',
   roleplay: 'Roleplay',

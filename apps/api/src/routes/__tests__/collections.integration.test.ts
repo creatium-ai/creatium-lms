@@ -1,0 +1,186 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  CollectionEntries,
+  CollectionEntry,
+  CourseEntries,
+  CourseModules,
+  ErrorBody,
+  ItemLaunchResponse,
+  MyOutline,
+} from '@open-lms/contracts';
+import { schema } from '@open-lms/db';
+import {
+  COLLECTION_FORM,
+  collectionItem,
+  ENTRY_FIELDS,
+  seedCourse,
+  seedItem,
+  seedModule,
+} from '@open-lms/db/testing';
+import { openWorld, type Actor, type World } from '../../__tests__/world.js';
+
+const EMPTY = { kind: null, contentUrl: null, completionRule: null, hasModules: true };
+
+let w: World;
+let admin: Actor;
+
+beforeAll(async () => {
+  w = await openWorld();
+  admin = await w.actor(['admin']);
+});
+afterAll(async () => {
+  await w.close();
+});
+
+const codeOf = (res: { status: number; body: unknown }) => [
+  res.status,
+  ErrorBody.parse(res.body).error.code,
+];
+const written = (word = 'Onboarding', more: Record<string, string> = {}) => ({
+  id: randomUUID(),
+  answers: { [ENTRY_FIELDS.name]: word, ...more },
+});
+
+/** A course with one collection, and how somebody joins it. */
+async function collection(settings?: Parameters<typeof collectionItem>[0], published = true) {
+  const courseId = await seedCourse(w.db, w.org, { ...EMPTY, published });
+  const module = await seedModule(w.db, { organisationId: w.org, courseId });
+  const itemId = await seedItem(w.db, module, 0, collectionItem(settings));
+  const join = async (who: Actor) => {
+    await w.db
+      .insert(schema.enrolments)
+      .values({ organisationId: w.org, userId: who.id, courseId });
+    const launched = await who.call('post', `/me/courses/${courseId}/items/${itemId}/launch`);
+    const { attempt, content } = ItemLaunchResponse.parse(launched.body);
+    return { who, content, mine: `/me/attempts/${attempt.attemptId}/entries` };
+  };
+  return { courseId, itemId, entries: `/courses/${courseId}/entries`, join };
+}
+
+const read = async (who: Actor, path: string) =>
+  CollectionEntries.parse((await who.call('get', path)).body);
+
+describe('a collection for the people of a course', () => {
+  it('shows the form without a field that was taken out, and what everyone added', async () => {
+    const { courseId, join } = await collection();
+    const one = await join(await w.actor());
+    const two = await join(await w.actor());
+    const fields = COLLECTION_FORM.fields.slice(0, 2);
+    expect(one.content).toEqual({ kind: 'collection', ...COLLECTION_FORM, fields });
+
+    const link = 'https://example.test/more';
+    const sent = written('Onboarding', { [ENTRY_FIELDS.link]: link });
+    const added = CollectionEntry.parse((await one.who.call('post', one.mine, sent)).body);
+    const values = added.answers.map(({ label, value }) => [label, value]);
+    expect(values).toEqual([
+      ['Word', 'Onboarding'],
+      ['Read more', link],
+    ]);
+    expect(added.mine).toBe(true);
+    await one.who.call('post', one.mine, written('Roadmap'));
+
+    const theirs = await read(two.who, two.mine);
+    expect(theirs.items.map(({ answers, mine }) => [answers[0].value, mine])).toEqual([
+      ['Roadmap', undefined],
+      ['Onboarding', undefined],
+    ]);
+    expect(theirs.counted).toBe(0);
+    expect(JSON.stringify(theirs)).not.toContain('@');
+    const outline = await one.who.call('get', `/me/courses/${courseId}/outline`);
+    expect(MyOutline.parse(outline.body).state).toBe('completed');
+  });
+
+  it('lets people change and remove only what is theirs', async () => {
+    const { join } = await collection();
+    const one = await join(await w.actor());
+    const two = await join(await w.actor());
+    const sent = await one.who.call('post', one.mine, written());
+    const { id, changedAt: was } = CollectionEntry.parse(sent.body);
+    const change = { was, answers: written('Changed').answers };
+    expect(codeOf(await two.who.call('put', `${two.mine}/${id}`, change))).toEqual([
+      404,
+      'not_found',
+    ]);
+    expect(codeOf(await two.who.call('delete', `${two.mine}/${id}`))).toEqual([404, 'not_found']);
+    expect(codeOf(await two.who.call('get', one.mine))).toEqual([404, 'not_found']);
+
+    const changed = await one.who.call('put', `${one.mine}/${id}`, change);
+    expect(CollectionEntry.parse(changed.body).answers[0].value).toBe('Changed');
+    const late = { ...change, was: '2026-01-01T00:00:00.000Z' };
+    expect(codeOf(await one.who.call('put', `${one.mine}/${id}`, late))).toEqual([409, 'conflict']);
+    expect((await one.who.call('delete', `${one.mine}/${id}`)).status).toBe(204);
+    expect((await read(one.who, one.mine)).items).toEqual([]);
+  });
+
+  it.each([
+    ['nothing in a field that has to be filled in', { [ENTRY_FIELDS.link]: 'https://a.test/' }],
+    ['a script for a link', written('A', { [ENTRY_FIELDS.link]: 'javascript:alert(1)' }).answers],
+    ['a field that was taken out', written('A', { [ENTRY_FIELDS.gone]: 'B' }).answers],
+  ])('refuses %s', async (_what, answers) => {
+    const { join } = await collection();
+    const { who, mine } = await join(await w.actor());
+    const res = await who.call('post', mine, { id: randomUUID(), answers });
+    expect(codeOf(res)).toEqual([409, 'conflict']);
+    expect((await read(who, mine)).items).toEqual([]);
+  });
+
+  it('cannot be completed by the learner alone', async () => {
+    const { join } = await collection();
+    const { who, mine } = await join(await w.actor());
+    const res = await who.call('post', mine.replace('/entries', '/complete'));
+    expect(codeOf(res)).toEqual([409, 'conflict']);
+  });
+});
+
+describe('the author side of a collection', () => {
+  it('lets in what waits, which completes the lesson', async () => {
+    const { courseId, entries, join } = await collection({ approval: true, entriesNeeded: 1 });
+    const one = await join(await w.actor());
+    const two = await join(await w.actor());
+    const sent = await one.who.call('post', one.mine, written());
+    const { id, changedAt: was, waiting } = CollectionEntry.parse(sent.body);
+    expect(waiting).toBe(true);
+    expect((await read(two.who, two.mine)).items).toEqual([]);
+    const list = async (show: string) =>
+      CourseEntries.parse((await admin.call('get', `${entries}?show=${show}`)).body).items;
+    expect(await list('waiting')).toMatchObject([{ id, lesson: { title: 'Words we use' } }]);
+    const late = { was: '2026-01-01T00:00:00.000Z' };
+    expect(codeOf(await admin.call('post', `${entries}/${id}/approve`, late))).toEqual([
+      409,
+      'conflict',
+    ]);
+    expect((await admin.call('post', `${entries}/${id}/approve`, { was })).status).toBe(200);
+    expect(await list('waiting')).toEqual([]);
+    expect((await read(two.who, two.mine)).items).toMatchObject([{ id }]);
+    const outline = await one.who.call('get', `/me/courses/${courseId}/outline`);
+    expect(MyOutline.parse(outline.body).state).toBe('completed');
+  });
+
+  it('removes any entry, and nobody else does', async () => {
+    const { entries, join } = await collection();
+    const one = await join(await w.actor(['manager']));
+    const sent = await one.who.call('post', one.mine, written());
+    const { id } = CollectionEntry.parse(sent.body);
+    expect(codeOf(await one.who.call('get', entries))).toEqual([403, 'forbidden']);
+    expect(codeOf(await one.who.call('delete', `${entries}/${id}`))).toEqual([403, 'forbidden']);
+    expect((await admin.call('delete', `${entries}/${id}`)).status).toBe(204);
+    expect(codeOf(await admin.call('delete', `${entries}/${id}`))).toEqual([404, 'not_found']);
+    expect((await read(one.who, one.mine)).items).toEqual([]);
+  });
+
+  it('keeps a form as it was sent, with the field that was taken out', async () => {
+    const { courseId, itemId } = await collection(undefined, false);
+    const path = `/courses/${courseId}/modules`;
+    const { revision, modules } = CourseModules.parse((await admin.call('get', path)).body);
+    const form = { kind: 'collection', ...COLLECTION_FORM };
+    expect(modules[0].items[0].content).toEqual(form);
+    const content = { ...form, seenBy: 'authors', entriesNeeded: 5 };
+    const items = [{ id: itemId, title: 'Words', content }];
+    const saved = await admin.call('put', path, {
+      revision,
+      modules: [{ id: modules[0].id, title: null, items }],
+    });
+    expect(CourseModules.parse(saved.body).modules[0].items[0].content).toEqual(content);
+  });
+});

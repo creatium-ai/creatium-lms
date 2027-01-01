@@ -10,6 +10,7 @@ import {
   type ProbedVideo,
   ruleOfPackage,
 } from '@open-lms/db';
+import { toCollectionValues } from '../routes/collection-values.js';
 import { toFileValues } from '../routes/file-values.js';
 import { sentOpening } from '../routes/lesson-opening.js';
 import { toValues } from '../routes/library.js';
@@ -72,6 +73,8 @@ class Lessons {
         return SESSION_VALUES;
       case 'questions':
         return toQuestionSetValues(this.questions.toSet(content));
+      case 'collection':
+        return toCollectionValues(content);
       default:
         return toValues(content) as ItemContentValues;
     }

@@ -72,6 +72,10 @@ export const LESSON_SECTIONS: Readonly<Record<string, Section>> = {
     title: 'Skill levels',
     columns: [['skill', 'Skill'], ['level', 'Level'], HOW, CHANGED],
   },
+  collection_entries: {
+    title: 'Entries in collections',
+    columns: [['lesson', 'Lesson'], ['created_at', 'Added'], CHANGED],
+  },
   scorm: { title: 'Saved by SCORM lessons', columns: [] },
   cmi5: { title: 'Saved by cmi5 lessons', columns: [] },
   statements: { title: 'Reported by lessons', columns: [] },

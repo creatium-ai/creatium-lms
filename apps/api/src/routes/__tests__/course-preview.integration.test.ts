@@ -12,6 +12,7 @@ import {
 import { deleteCourse, schema } from '@open-lms/db';
 import {
   COACH_ITEM,
+  collectionItem,
   FILE_ITEM,
   hideItem,
   PAGE_ITEM,
@@ -101,6 +102,7 @@ const KINDS: Record<CourseKind, { answer: number; item: () => Promise<NewItem> }
     answer: 409,
     item: async () => questionsItem({ questionIds: [await seedQuestion(w.db, w.org)] }),
   },
+  collection: { answer: 409, item: async () => collectionItem() },
 };
 
 describe('the outline of a course in the preview', () => {

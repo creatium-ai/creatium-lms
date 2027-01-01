@@ -86,9 +86,16 @@ const linkFacts = (content: ShownContent): Pick<Facts, 'activity' | 'preview'> =
       }
     : {};
 
+const HERE = ['page', 'session', 'questions', 'collection'] as const;
+/** Written or filled in here, so only when it is done is worth saying. */
+const isHere = (
+  content: ShownContent,
+): content is Extract<ShownContent, { kind: (typeof HERE)[number] }> =>
+  HERE.some((kind) => kind === content.kind);
+
 function factsOf(content: ShownContent): Facts {
   const { kind } = content;
-  if (content.kind === 'page' || content.kind === 'session' || content.kind === 'questions') {
+  if (isHere(content)) {
     return { kind, about: completionOf(content) };
   }
   if (content.kind === 'file') {

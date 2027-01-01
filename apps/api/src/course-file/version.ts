@@ -12,8 +12,9 @@ const OPENING_VERSION = 8;
 const SESSION_VERSION = 10;
 const MEETING_ROOM_VERSION = 11;
 const QUESTIONS_VERSION = 12;
+const COLLECTION_VERSION = 13;
 /** The newest that is read here. */
-export const NEWEST_VERSION = QUESTIONS_VERSION;
+export const NEWEST_VERSION = COLLECTION_VERSION;
 
 /** What a course says that every LMS with course files can read. */
 export const HEADER = { format: FORMAT, version: 1 } as const;
@@ -33,6 +34,9 @@ function versionOf(content: ItemContentInFile): number {
   }
   if (content.kind === 'questions') {
     return QUESTIONS_VERSION;
+  }
+  if (content.kind === 'collection') {
+    return COLLECTION_VERSION;
   }
   if (content.kind === 'file') {
     return FILE_LESSON_VERSION;

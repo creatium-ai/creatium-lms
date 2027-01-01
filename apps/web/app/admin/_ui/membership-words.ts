@@ -23,6 +23,8 @@ export const MEMBERSHIP_DID: Readonly<Record<string, string>> = {
   'enrolment.mark_removed': 'undid the completion of',
   'enrolment.attendance_marked': 'marked the attendance of',
   'enrolment.renewed': 'began to renew the certificate of',
+  'enrolment.entry_approved': 'approved an entry of',
+  'enrolment.entry_removed': 'removed an entry of',
   'enrolment.end_changed': 'changed when access ends for',
   'enrolment.exported': 'exported the learners of every course in',
   'enrolment_rule.created': 'added an enrollment rule to',
@@ -45,6 +47,8 @@ export const MEMBERSHIP_AFTER: Readonly<Record<string, AfterName>> = {
   'enrolment.mark_removed': inCourse,
   'enrolment.attendance_marked': inCourse,
   'enrolment.renewed': inCourse,
+  'enrolment.entry_approved': inCourse,
+  'enrolment.entry_removed': inCourse,
   'enrolment.end_changed': inCourse,
 };
 

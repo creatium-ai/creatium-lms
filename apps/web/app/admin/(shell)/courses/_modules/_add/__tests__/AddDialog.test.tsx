@@ -12,6 +12,7 @@ import { draftOf, FIRST_DRAFT, type Draft } from '../../draft';
 import { EDITOR_COPY, ITEM_ERRORS, LIMIT_COPY } from '../../editor-copy';
 import { ModulesEditor } from '../../ModulesEditor';
 import { AddDialog } from '../AddDialog';
+import { COLLECTION_COPY as L, COLLECTION_ERRORS } from '../../../_collection/collection-copy';
 import {
   ADD_COPY as C,
   ADD_LABEL,
@@ -89,6 +90,7 @@ describe('the first step', () => {
       TILE.simulation.name,
       TILE.session.name,
       TILE.questions.name,
+      TILE.collection.name,
       ROW.course,
       TILE.page.name + TILE.page.format,
       TILE.video.name + TILE.video.format,
@@ -149,6 +151,33 @@ describe('the first step', () => {
     expect(button(`${TILE.coach.name} ${TILE.coach.format}`)).toBeTruthy();
     expect(button(`${ROW.tool} Connected service`)).toBeTruthy();
     expect(button(LIBRARY_CARD)).toBeTruthy();
+  });
+
+  it('takes a collection, and has empty fields for the next one', async () => {
+    await open();
+    await press(new RegExp(`^${TILE.collection.name}`));
+    expect(screen.getByRole('dialog', { name: TITLE.collection })).toBeTruthy();
+    await press(ADD_FILLED.collection);
+    expect(screen.getByText(COLLECTION_ERRORS.title)).toBeTruthy();
+    expect(screen.getByText(COLLECTION_ERRORS.label)).toBeTruthy();
+    expect(lessons()).toEqual([]);
+
+    type(L.title, 'Plants we know');
+    type('Field 1', 'Plant');
+    await press(ADD_FILLED.collection);
+    expect(lessons()).toMatchObject([
+      {
+        title: 'Plants we know',
+        content: {
+          kind: 'collection',
+          fields: [{ label: 'Plant', type: 'short_text', required: true }],
+          seenBy: 'everyone',
+          approval: false,
+          entriesNeeded: 1,
+        },
+      },
+    ]);
+    expect(box(L.title).value).toBe('');
   });
 
   it.each([

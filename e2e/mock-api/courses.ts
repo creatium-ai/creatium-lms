@@ -5,6 +5,7 @@
 import type { AttemptProgress, CourseContent, Stretch } from '@open-lms/contracts';
 import {
   bookCourses,
+  collectionCourses,
   fileCourses,
   filmedCourses,
   linkedCourses,
@@ -411,6 +412,7 @@ const STARTS: Partial<Record<PersonKey, () => MockEnrolment[]>> = {
   'book-learner': bookCourses,
   'session-learner': sessionCourses,
   'question-learner': questionCourses,
+  'collection-learner': collectionCourses,
   'modules-learner': moduleCourses,
   'sample-learner': sampleCourses,
   'linked-learner': linkedCourses,

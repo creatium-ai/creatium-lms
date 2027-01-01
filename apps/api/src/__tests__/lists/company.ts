@@ -1,9 +1,12 @@
 import { sql } from 'drizzle-orm';
 import { schema } from '@open-lms/db';
 import {
+  collectionItem,
+  ENTRY_FIELDS,
   LINK_CONTENT,
   seedCompanyPolicy,
   seedCourse,
+  seedEntry,
   seedItem,
   seedModule,
   seedSessionDate,
@@ -46,6 +49,8 @@ export interface ListedCompany {
   removedItemsCourse: string;
   /** A course and one date of its classroom session, with everybody on it. */
   session: [string, string];
+  /** A published course where the learner added to a collection, and their attempt at it. */
+  entries: { course: string; attempt: string };
   /** Asked after that course. Everybody wrote something. */
   question: string;
   /** Published, and accepted by every second person. */
@@ -170,6 +175,31 @@ async function seedSession(
   return [courseId, dateId];
 }
 
+/** Many entries of one learner in one collection, added at a few moments only. */
+async function seedEntries(db: Db, organisationId: string, userId: string) {
+  const none = { kind: null, contentUrl: null, completionRule: null };
+  const course = await seedCourse(db, organisationId, { ...none, hasModules: true });
+  const module = await seedModule(db, { organisationId, courseId: course });
+  const itemId = await seedItem(db, module, 0, collectionItem());
+  const [{ id: enrolmentId }] = await db
+    .insert(s.enrolments)
+    .values({ organisationId, courseId: course, userId })
+    .returning();
+  const first = await seedEntry(db, { organisationId, enrolmentId, itemId });
+  await db.delete(s.collectionEntries).where(sql`id = ${first.entryId}`);
+  await db.insert(s.collectionEntries).values(
+    each((i) => ({
+      id: crypto.randomUUID(),
+      organisationId,
+      attemptId: first.attemptId,
+      answers: [{ fieldId: ENTRY_FIELDS.name, label: 'Word', value: nameOf(i) }],
+      approvedAt: at(i),
+      createdAt: at(i),
+    })),
+  );
+  return { course, attempt: first.attemptId };
+}
+
 /** Every second one is answered with a name. The others say neither who wrote nor when. */
 async function seedSurvey(db: Db, company: ListedCompany, people: string[]) {
   const { organisationId, course: courseId, question: id } = company;
@@ -291,6 +321,7 @@ export async function openListedCompany(): Promise<ListedCompany> {
     rows,
     removedItemsCourse,
     session: await seedSession(db, organisationId, people),
+    entries: await seedEntries(db, organisationId, learner.id),
     ...about,
   };
   await seedSurvey(db, company, people);

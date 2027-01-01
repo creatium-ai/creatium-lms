@@ -17,6 +17,7 @@ import {
   type PictureOrdered,
   pictureOrdered,
 } from './audit-course-files.js';
+import { ENTRY_DETAILS, ENTRY_TARGETS, type EntryAudit } from './audit-collections.js';
 import * as groups from './audit-course-groups.js';
 import { type SurveyChange, surveyChange } from './audit-course-survey.js';
 import { type ItemRestored, itemRestored } from './audit-course-modules.js';
@@ -109,6 +110,7 @@ const courseChange = ({ changed }: CourseChange): CourseChange => ({
 export interface CourseAudit
   extends
     CompletionAudit,
+    EntryAudit,
     news.AnnouncementAudit,
     glossary.TermAudit,
     groups.CourseGroupsAudit,
@@ -172,6 +174,7 @@ export const COURSE_DETAILS = {
   'enrolment.waitlisted': requestAnswered,
   'enrolment.declined': requestAnswered,
   ...COMPLETION_DETAILS,
+  ...ENTRY_DETAILS,
   'enrolment.end_changed': enrolmentEnd,
   'enrolment.exported': allLearnersExported,
   'enrolment_rule.created': ruleOnCourse,
@@ -209,6 +212,7 @@ export const COURSE_TARGETS = {
   'enrolment.waitlisted': 'person',
   'enrolment.declined': 'person',
   ...COMPLETION_TARGETS,
+  ...ENTRY_TARGETS,
   'enrolment.end_changed': 'person',
   'enrolment.exported': 'organisation',
   'enrolment_rule.created': 'course',

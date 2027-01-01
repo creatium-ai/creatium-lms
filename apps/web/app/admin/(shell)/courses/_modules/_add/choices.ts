@@ -23,7 +23,7 @@ export const TO_PRACTICE = [
 ] as const satisfies readonly Choice[];
 
 /** What is filled in here, without a link and without a file. */
-export const FILLED = ['session', 'questions'] as const;
+export const FILLED = ['session', 'questions', 'collection'] as const;
 export type Filled = (typeof FILLED)[number];
 
 export const isFilled = (choice: Choice | null): choice is Filled =>

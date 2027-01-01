@@ -10,7 +10,15 @@ import { launchCmi5, seedCmi5Package } from './cmi5-seeds.js';
 import { LINK_CONTENT, seedEnrolment } from './course-seeds.js';
 import { FILE_ITEM, seedLessonFile } from './file-seeds.js';
 import { seedEveryLtiTable } from './lti-seeds.js';
-import { LINK_ITEM, seedItem, seedModule, SESSION_ITEM, toolItem } from './module-seeds.js';
+import {
+  collectionItem,
+  LINK_ITEM,
+  seedEntry,
+  seedItem,
+  seedModule,
+  SESSION_ITEM,
+  toolItem,
+} from './module-seeds.js';
 import { seedInbox } from './notification-seeds.js';
 import { PAGE_ITEM, pageDoc, seedPage } from './page-seeds.js';
 import { QUESTION, questionTry } from './question-seeds.js';
@@ -284,11 +292,13 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   const fileId = await seedLessonFile(db, org, { uploadedBy: lead });
   await seedItem(db, module, 2, { ...FILE_ITEM, fileId });
   const itemId = await seedItem(db, module, 3, SESSION_ITEM);
+  const listId = await seedItem(db, module, 4, collectionItem());
   const [dividedFor] = await db
     .insert(schema.enrolments)
     .values({ organisationId: org, userId: lead, courseId: divided.id })
     .returning();
   const dateId = await seedSessionDate(db, { organisationId: org, itemId });
+  await seedEntry(db, { organisationId: org, enrolmentId: dividedFor.id, itemId: listId });
   await seedSignUp(db, { organisationId: org, enrolmentId: dividedFor.id, itemId, dateId });
   await db.insert(schema.libraryItems).values({ ...FILE_ITEM, organisationId: org, fileId });
   await db

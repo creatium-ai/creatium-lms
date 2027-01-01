@@ -8,6 +8,7 @@ import {
 } from '@open-lms/db';
 import { toLessonFile } from '../lesson-files/shape.js';
 import { toVideoFile } from '../videos/shape.js';
+import { toCollection } from './collection-values.js';
 import { isPageBeside, packageContent, toLinkShown, toolContent } from './link-shown.js';
 import { toQuestionSet } from './question-set-values.js';
 
@@ -26,6 +27,7 @@ type ContentColumns = Pick<
   LinkShown & {
     pageId?: string | null;
     fileId?: string | null;
+    collection?: string | null;
     skillIds?: string[];
     questionSet?: QuestionSet | null;
   };
@@ -56,15 +58,18 @@ function contentAt(
   };
 }
 
-const NO_ADDRESS = ['page', 'file', 'questions'] as const;
+const NO_ADDRESS = ['page', 'file', 'questions', 'collection'] as const;
 const hasNoAddress = (kind: CourseRow['kind']): kind is (typeof NO_ADDRESS)[number] =>
   NO_ADDRESS.some((one) => one === kind);
 
-/** What has no address: a page written here, questions of the bank, or an uploaded file. */
+/** What has no address: a page or a form written here, questions of the bank, or an uploaded file. */
 function ownContent(course: ContentColumns, file?: LessonFileRow): CourseContent | null {
   const { kind, pageId } = course;
   if (kind === 'questions') {
     return toQuestionSet(course.questionSet);
+  }
+  if (kind === 'collection') {
+    return toCollection(course.collection);
   }
   if (kind === 'page') {
     return pageId ? { kind, pageId } : null;

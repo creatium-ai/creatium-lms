@@ -134,10 +134,10 @@ export function useAdding(props: AddDialogProps) {
     ...{ filled, picking, direct, parts, library },
     steps,
     limit,
-    onSubmit: submitOf({ steps, form, direct, file, tool, filled, limit }),
   };
   return {
     ...state,
+    onSubmit: submitOf(state),
     /** Nothing is on its way, and no package or video is in. */
     isChoosing: !file.isSending && !parts.isBusy && stored.every((kind) => kind === 'choosing'),
     isStored: stored.includes('done'),

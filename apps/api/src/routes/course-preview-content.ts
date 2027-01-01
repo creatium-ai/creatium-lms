@@ -29,6 +29,8 @@ const OPENS: Record<CourseKind, boolean> = {
   session: false,
   // A try belongs to an attempt of a learner.
   questions: false,
+  // What is added to it belongs to an attempt of a learner.
+  collection: false,
 };
 
 /** What a lesson has besides its address. */

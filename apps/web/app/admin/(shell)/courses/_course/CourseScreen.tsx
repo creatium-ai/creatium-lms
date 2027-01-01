@@ -1,20 +1,17 @@
 'use client';
 
-import { AlertIcon, EmptyState, PageHeader, SectionCard } from '@open-lms/maker-ui';
+import { PageHeader } from '@open-lms/maker-ui';
 import { useState, type JSX, type ReactNode } from 'react';
 import type { Course } from '../../../../_api/course-shape';
-import { ActionLink, Card, PageStack } from '../../../_ui/parts';
+import { PageStack } from '../../../_ui/parts';
 import { AssignedSection } from '../_assigned/AssignedSection';
 import type { AssignedView } from '../_assigned/load';
-import { MISSING_COPY } from '../_copy/courses';
 import { DELETE_COPY } from '../_copy/delete';
+import type { EntriesView } from '../_entries/load';
 import { FeedbackSection } from '../_feedback/FeedbackSection';
 import type { FeedbackView } from '../_feedback/load';
-import { LEARNERS_COPY } from '../_learners/learners-copy';
-import { LearnersSection } from '../_learners/LearnersSection';
 import type { LearnersView } from '../_learners/load';
 import { CoursesProblem } from '../_list/CoursesProblem';
-import { COURSES_PATH } from '../_list/list-state';
 import type { MayReadView } from '../_mayread/load';
 import { MayReadSection } from '../_mayread/MayReadSection';
 import type { ModulesView } from '../_modules/load';
@@ -28,7 +25,9 @@ import { CoursePanel } from './CoursePanel';
 import { CourseTabs, type CourseTab } from './CourseTabs';
 import { DetailsPanel, type DetailsPanelProps } from './DetailsPanel';
 import type { CourseView } from './load';
-import { coursePath, stateOf, type LearnerCounts } from './model';
+import { MissingCourse } from './MissingCourse';
+import { stateOf, type LearnerCounts } from './model';
+import { People } from './People';
 import { contentsOf, knownOf, WHOLE } from './SavedOutline';
 import * as S from './styles';
 import { MarkNotice, type Mark } from './MarkNotice';
@@ -37,28 +36,7 @@ import { useMarkOnce } from './useMarkOnce';
 import { usePublish } from './usePublish';
 
 export type { Mark };
-
-/** Said by the page for a course that is not there, whoever asks. */
-export function MissingCourse({
-  back = COURSES_PATH,
-  title = MISSING_COPY.title,
-}: {
-  back?: string;
-  title?: string;
-}): JSX.Element {
-  return (
-    <PageStack>
-      <PageHeader title={title} />
-      <Card>
-        <EmptyState
-          icon={<AlertIcon />}
-          title={MISSING_COPY.body}
-          action={<ActionLink href={back}>{MISSING_COPY.back}</ActionLink>}
-        />
-      </Card>
-    </PageStack>
-  );
-}
+export { MissingCourse } from './MissingCourse';
 
 type Cards = 'catalog' | 'announcements' | 'glossary' | 'certificates' | 'grades' | 'skills';
 
@@ -84,6 +62,8 @@ export interface CourseScreenProps extends Pick<DetailsPanelProps, Cards> {
   learnerCount?: Promise<number | undefined>;
   /** The dates of its classroom sessions, where it has one. */
   sessions?: ReactNode;
+  /** What people added. Left out where the course has no collection, or not for this person. */
+  entries?: EntriesView;
   /** The address asks for a later page of the learners or a filter, whether or not it could be read. */
   atLearners?: boolean;
   abilities: Abilities;
@@ -102,24 +82,6 @@ type OneCourseProps = CourseScreenProps & {
   course: Course;
   onLeaving: (leaving: boolean) => void;
 };
-
-/** Who is enrolled, or who can say so. Enrolling is up on the picture once the course is published. */
-function People({ course, learners, abilities, mark }: OneCourseProps): JSX.Element {
-  return learners === null || learners.kind === 'missing' ? (
-    <SectionCard title={LEARNERS_COPY.title}>
-      <S.Standing>{LEARNERS_COPY.hidden}</S.Standing>
-    </SectionCard>
-  ) : (
-    <LearnersSection
-      course={{ id: course.id, title: course.title }}
-      view={learners}
-      base={coursePath(course.id)}
-      abilities={course.published ? { ...abilities, enrol: false } : abilities}
-      enrolNow={mark === 'enrol'}
-      withGroups
-    />
-  );
-}
 
 /** Enrolling, and a later page or a filter of the learners, open the page at its people. */
 const firstTab = ({ mark, atLearners }: OneCourseProps): CourseTab =>

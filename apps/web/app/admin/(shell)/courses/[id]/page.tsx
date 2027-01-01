@@ -11,6 +11,7 @@ import { CourseScreen, type Mark } from '../_course/CourseScreen';
 import { loadCountsOf } from '../_course/draft-counts';
 import { loadCourseView } from '../_course/load';
 import { courseName } from '../_course/title';
+import { loadEntries } from '../_entries/load';
 import { loadFeedback } from '../_feedback/load';
 import { loadGlossaryCard } from '../_glossary/load';
 import { loadGradesCard } from '../_grades/load';
@@ -144,6 +145,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
       loadMayRead(course, me.permissions),
       isPictureComing(course),
     ]);
+  const entries = abilities.manageCourses ? await loadEntries(course.id, content) : undefined;
   return (
     <FullCourse full={joining?.full ?? false}>
       <CourseScreen
@@ -157,6 +159,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
         removed={removed}
         sessions={await sessionsOf(course, content)}
         {...numbers}
+        entries={entries}
         atLearners={asksLearners(query)}
         mayRead={mayRead}
       />

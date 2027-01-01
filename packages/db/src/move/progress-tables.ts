@@ -63,6 +63,11 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
     atATime: LARGE,
   },
   {
+    table: schema.collectionEntries,
+    moves: columns('id organisation_id attempt_id answers approved_at created_at updated_at'),
+    atATime: LARGE,
+  },
+  {
     table: schema.scormAttempts,
     moves: columns(
       `attempt_id organisation_id package_id launch_id opened_at base live page applied finished

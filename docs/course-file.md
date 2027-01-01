@@ -39,7 +39,7 @@ the chapter it goes to. Use an LMS version that supports books to open or import
 
 ## What is not
 
-- Learners, their progress and scores, who the course is assigned to, and due dates.
+- Learners, their progress and scores, what they added to a collection, who the course is assigned to, and due dates.
 - Who made the course, and when. The file has no names of people and no ids of the LMS.
 - What a coach or roleplay may read about a learner. It is decided for each course.
 - Older versions of a package, and lessons that were taken out.
@@ -113,8 +113,9 @@ lesson of a module. Version 4 has a PDF, Word file or slide deck as a lesson. Ve
 package that says which lessons to finish first. Version 6 has an optional lesson. Version 7 has a
 hidden lesson or module. Version 8 has a day that a lesson or a module opens. Version 10 has a classroom
 session, with its dates to come and nobody who signed up. Version 11 has such a date in the
-[meeting room](online-meetings.md). Version 12 has a lesson of questions. Other courses still use
-version 1. Every version up to 12 can be imported.
+[meeting room](online-meetings.md). Version 12 has a lesson of questions. Version 13 has a
+collection: its form and settings, never what people added to it. Other courses still use version 1.
+Every version up to 13 can be imported.
 
 Questions that a lesson has chosen are in the file with their right answers, and go into the question
 bank of the LMS that imports it. For a lesson that takes questions of a category, the file has only the

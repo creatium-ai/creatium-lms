@@ -38,6 +38,7 @@ const CONTENT = [
   courseItems.fileId,
   courseItems.videoId,
   courseItems.questionSet,
+  courseItems.collection,
 ];
 
 // With other content it is no longer the one copied from the library. The editor says the same of
@@ -143,6 +144,7 @@ async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Pro
         fileId: sent(courseItems.fileId),
         videoId: sent(courseItems.videoId),
         questionSet: sent(courseItems.questionSet),
+        collection: sent(courseItems.collection),
         libraryItemId: stillCopied(rows.filter((row) => row.skillsChanged).map((row) => row.id)),
         updatedAt: sql`now()`,
       },

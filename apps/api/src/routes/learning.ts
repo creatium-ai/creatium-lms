@@ -35,6 +35,7 @@ import { MyCoursesListKey, noSuchCourse, toAttemptProgress, toMyCourse } from '.
 import { courseTool, progressTool, listMyCoursesTool } from './course-tools.js';
 import { registerLaunch } from './learning-launch.js';
 import { REFUSED } from './learning-refusals.js';
+import { registerMyEntries } from './my-entries.js';
 import { registerMyLessonSearch } from './my-lesson-search.js';
 import { registerMyNotes } from './my-notes.js';
 import { registerMyOutline } from './my-outline.js';
@@ -206,4 +207,5 @@ export function registerLearningRoutes(
   registerAttempt(api, db);
   registerMySessions(api, db);
   registerMyQuestions(api, db);
+  registerMyEntries(api, db);
 }

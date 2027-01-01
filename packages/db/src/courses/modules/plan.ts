@@ -82,6 +82,7 @@ const ITEM_FIELDS = [
   'fileId',
   'videoId',
   'questionSet',
+  'collection',
   'skillsChanged',
 ] as const;
 

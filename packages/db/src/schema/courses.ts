@@ -15,25 +15,12 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { COURSE_KINDS } from './course-kinds.js';
 import { COMPLETION_RULES, courseRules, markRules } from './course-rules.js';
 import { organisations } from './organisations.js';
 import { users } from './people.js';
 
-export const COURSE_KINDS = [
-  'link',
-  'video',
-  'coach',
-  'roleplay',
-  'scorm',
-  'cmi5',
-  'lti',
-  'page',
-  // None of these can be a whole course, which the table refuses: only an item of one.
-  'file',
-  'session',
-  'questions',
-] as const;
-export { COMPLETION_RULES };
+export { COMPLETION_RULES, COURSE_KINDS };
 export const VIDEO_STATES = ['uploading', 'completing', 'ready', 'deleting'] as const;
 export const VIDEO_CONTENT_TYPES = ['video/mp4', 'video/webm'] as const;
 

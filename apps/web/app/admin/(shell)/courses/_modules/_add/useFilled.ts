@@ -1,5 +1,6 @@
 'use client';
 
+import { useAddCollection } from '../../_collection/useCollection';
 import { useAddQuestionSet } from '../../_question-lesson/useQuestionSet';
 import { useAddSession } from '../../_session/useAddSession';
 import type { Draft, DraftItem } from '../draft';
@@ -16,7 +17,8 @@ interface FilledProps {
 export function useFilled(props: FilledProps) {
   const session = useAddSession(props);
   const questions = useAddQuestionSet(props);
-  return { session, questions } satisfies Record<Filled, unknown>;
+  const collection = useAddCollection(props);
+  return { session, questions, collection } satisfies Record<Filled, unknown>;
 }
 
 export type FilledLessons = ReturnType<typeof useFilled>;

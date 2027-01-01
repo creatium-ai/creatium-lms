@@ -46,6 +46,7 @@ export const TILE: Readonly<Record<Tiled, { name: string; format: string }>> = {
   simulation: { name: 'Simulation', format: LINKED },
   session: { name: 'Classroom session', format: 'Dates to sign up for' },
   questions: { name: 'Questions', format: 'From the question bank' },
+  collection: { name: 'Collection', format: 'Learners add entries' },
 };
 
 export const TITLE: Readonly<Record<Exclude<Choice, 'page'>, string>> = {
@@ -59,6 +60,7 @@ export const TITLE: Readonly<Record<Exclude<Choice, 'page'>, string>> = {
   simulation: 'Add a simulation',
   session: 'Add a classroom session',
   questions: 'Add questions',
+  collection: 'Add a collection',
   tool: 'Add an outside tool',
   library: 'From the library',
   course: 'From another course',
@@ -83,6 +85,7 @@ export const ADD_TOOL = 'Add tool';
 export const ADD_FILLED: Readonly<Record<Filled, string>> = {
   session: 'Add session',
   questions: TITLE.questions,
+  collection: 'Add collection',
 };
 
 /** "Coach, link". */

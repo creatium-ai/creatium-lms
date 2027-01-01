@@ -30,6 +30,8 @@ export type ItemContentValues = Omit<PlacedContent, 'kind'> &
     videoId?: string | null;
     /** Only a lesson of questions has one. */
     questionSet?: QuestionSet | null;
+    /** Only a collection has one: its form and settings, as JSON. */
+    collection?: string | null;
   };
 
 /** Content without an address: the item keeps its uploaded file, and the share to watch changes. */
@@ -47,6 +49,7 @@ export function itemColumns({
   fileId = null,
   videoId = null,
   questionSet = null,
+  collection = null,
   ...content
 }: ItemContentValues) {
   const skillIds = selected({ kind, ...content });
@@ -58,6 +61,7 @@ export function itemColumns({
     fileId,
     videoId,
     questionSet,
+    collection,
     ...(skillIds.length > 0 && { skillIds }),
   };
 }
@@ -70,6 +74,7 @@ const WITHOUT_ADDRESS: readonly CourseKindName[] = [
   'file',
   'session',
   'questions',
+  'collection',
 ];
 
 interface Playing {
@@ -103,6 +108,7 @@ export const OPENED_ITEM_KINDS = [
   'lti',
   'session',
   'questions',
+  'collection',
 ] as const;
 
 const canBeOpened = ({ kind }: { kind: CourseKindName }): boolean =>
@@ -161,6 +167,8 @@ export interface ItemValues extends Selection, Partial<Opening> {
   videoId: string | null;
   /** Only a lesson of questions has one. */
   questionSet?: QuestionSet | null;
+  /** Only a collection has one: its form and settings, as JSON. */
+  collection?: string | null;
 }
 
 export interface StoredItem extends ItemValues {

@@ -12,7 +12,11 @@ export {
 export {
   COACH_ITEM,
   questionsItem,
+  COLLECTION_FORM,
+  collectionItem,
+  ENTRY_FIELDS,
   ROLEPLAY_ITEM,
+  seedEntry,
   seedItem,
   seedModule,
   SESSION_ITEM,

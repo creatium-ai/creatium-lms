@@ -10,6 +10,7 @@ import { registerCatalogRoutes } from './catalog.js';
 import { registerCmi5PackageRoutes } from './cmi5-packages.js';
 import { registerCourseFileRoutes } from './course-file.js';
 import { registerCourseForAssistants } from './course-for-assistants.js';
+import { registerCourseEntries } from './course-entries.js';
 import { registerCourseModuleRoutes } from './course-modules.js';
 import { registerCourseParts } from './course-parts.js';
 import { registerCourseSkillRoutes } from './course-skills.js';
@@ -138,6 +139,7 @@ export function registerContentRoutes(
   registerCourseModuleRoutes(api, db, lti);
   registerCourseParts(api, db, lti);
   registerRemovedItems(api, db, lti);
+  registerCourseEntries(api, db);
   registerFeedbackAndNews(api, db);
   registerCourseForAssistants(api, db, sample.webOrigin);
   registerCoursePreviewRoutes(api, readOnly(db), scorm);

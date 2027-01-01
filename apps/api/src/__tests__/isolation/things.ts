@@ -99,6 +99,13 @@ export interface Things {
   questionAttempt: string;
   /** The try that runs there, at its only question. */
   questionTry: string;
+  /** The attempt of the caller at a collection in `dividedCourse`. */
+  entryAttempt: string;
+  /** Entries in it: each of these is changed by one request, and the third one waits. */
+  entry: string;
+  oldEntry: string;
+  waitingEntry: string;
+  spareEntry: string;
   /** The caller's, playing a file that is in storage. */
   playedCourse: string;
   /** The file it plays, which has captions in English. */
@@ -116,9 +123,14 @@ export interface Things {
   scimToken: string;
 }
 
+type Entries = Pick<Things, 'entryAttempt' | 'entry' | 'oldEntry' | 'waitingEntry' | 'spareEntry'>;
+/** When each of them was last changed. */
+export const ENTRY_SEEN = '2026-01-01T09:00:00.000Z';
+
 /** What `seedEveryTable` leaves to be found. */
 type Found = Omit<
   Things,
+  | keyof Entries
   | 'launch'
   | 'playedCourse'
   | 'playedVideo'
@@ -314,6 +326,22 @@ async function openQuestions(
   return { questionAttempt: attempt.id, questionTry: one.id };
 }
 
+/** More entries where the one of `seedEveryTable` is. */
+async function entries(db: Db, organisationId: string): Promise<Entries> {
+  const { collectionEntries } = schema;
+  const own = eq(collectionEntries.organisationId, organisationId);
+  const [{ attemptId, answers }] = await db.select().from(collectionEntries).where(own);
+  const row = { organisationId, attemptId, answers, updatedAt: new Date(ENTRY_SEEN) };
+  const made = [new Date(), new Date(), null, new Date()].map((approvedAt) => ({
+    ...row,
+    id: randomUUID(),
+    approvedAt,
+  }));
+  await db.insert(collectionEntries).values(made);
+  const [entry, oldEntry, waitingEntry, spareEntry] = made.map(({ id }) => id);
+  return { entryAttempt: attemptId, entry, oldEntry, waitingEntry, spareEntry };
+}
+
 /** An uploaded video the person may watch. */
 async function videoToWatch(
   db: Db,
@@ -417,6 +445,7 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
     ...(await videoToWatch(db, organisationId, lead)),
     launch: await launchCoach(db, organisationId, lead),
     ...(await openQuestions(db, organisationId, things)),
+    ...(await entries(db, organisationId)),
     deletedCourse: await deletedCourse(db, organisationId),
     removedItem: await removedItem(db, organisationId, things.dividedCourse),
     libraryPackage: await libraryPackage(db, organisationId, lead),

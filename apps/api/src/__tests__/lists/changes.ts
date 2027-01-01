@@ -76,6 +76,7 @@ const ANNOUNCEMENTS = {
   remove: removeFrom('course_announcements'),
   ...addTimed('course_announcements'),
 };
+const ENTRIES = { remove: removeFrom('collection_entries'), ...addTimed('collection_entries') };
 const PEOPLE = { move: rename('users', 'display_name') };
 const COURSES = { move: rename('courses', 'title'), ...addNamed('courses', 'title') };
 const UNITS = {
@@ -148,6 +149,8 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
     remove: (id, { course }) =>
       sql`update enrolments set removed_at = now() where course_id = ${course} and user_id = ${id}`,
   },
+  '/courses/:courseId/entries': ENTRIES,
+  '/me/attempts/:attemptId/entries': ENTRIES,
   '/courses/:courseId/removed-items': {
     remove: (id) =>
       sql`update course_items set removed_at = now() - interval '31 days' where id = ${id}`,

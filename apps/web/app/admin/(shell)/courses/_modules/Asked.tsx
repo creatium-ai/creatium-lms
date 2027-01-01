@@ -2,6 +2,7 @@
 
 import type { JSX } from 'react';
 import { AddDialog } from './_add/AddDialog';
+import { ChangeItem } from './ChangeItem';
 import { itemAt } from './changes';
 import {
   changedTo,
@@ -15,7 +16,6 @@ import {
 import { AskHideItem, AskHideModule } from './AskHide';
 import { AskRemoveItem, AskRemoveModule } from './AskRemove';
 import { EDITOR_COPY as C } from './editor-copy';
-import { ChangeItem } from './ChangeItem';
 import { ReplaceFileDialog } from '../_lesson-file/ReplaceFileDialog';
 import { ModuleSettings } from './ModuleSettings';
 import { askedAbout } from './module-asked';

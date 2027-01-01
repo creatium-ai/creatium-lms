@@ -1,6 +1,7 @@
 import {
   CaptionLanguage,
   Category,
+  CollectionInput,
   ContentUrl,
   CourseContentInput,
   CoverPhoto,
@@ -120,6 +121,7 @@ const ItemContent = z.discriminatedUnion(
     Tool,
     Session,
     QuestionsInFile,
+    CollectionInput,
   ],
   { error: 'A module has no lessons of this kind' },
 );

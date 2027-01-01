@@ -79,6 +79,7 @@ const itemsOf = (tx: Transaction, courseId: string) =>
         fileId: courseItems.fileId,
         videoId: courseItems.videoId,
         questionSet: courseItems.questionSet,
+        collection: courseItems.collection,
         started: exists(
           tx.select({ id: attempts.id }).from(attempts).where(isAt(courseItems.id)),
         ).mapWith(Boolean),
@@ -108,7 +109,7 @@ async function dividedInto(tx: Transaction, courseId: string): Promise<ReadModul
   }));
 }
 
-const ONLY_AN_ITEM_HAS = { pageId: null, fileId: null, questionSet: null };
+const ONLY_AN_ITEM_HAS = { pageId: null, fileId: null, questionSet: null, collection: null };
 
 /** A course that was never divided, as one module with one item. Both have the course's id. */
 function asOneModule(course: CourseRow, started: boolean): ReadModule[] {

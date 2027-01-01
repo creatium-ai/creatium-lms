@@ -99,7 +99,7 @@ describe('lessons that play uploaded videos', () => {
     }
   });
 
-  it('say version 3 beside a package inside a written lesson, which alone says 2, 4 beside a file, 5 with an order, 10 with a classroom session, 11 with one in the meeting room and 12 with questions', () => {
+  it('say version 3 beside a package inside a written lesson, which alone says 2, 4 beside a file, 5 with an order, 10 with a classroom session, 11 with one in the meeting room, 12 with questions and 13 with a collection', () => {
     const lesson = (content: Json) => ({ title: 'One', description: null, content });
     const wrapped = {
       kind: 'scorm',
@@ -121,6 +121,7 @@ describe('lessons that play uploaded videos', () => {
     expect(versionWith({ kind: 'session', dates: [] }, ordered)).toBe(10);
     expect(versionWith({ kind: 'session', dates: [{ meetingRoom: true }] })).toBe(11);
     expect(versionWith({ kind: 'questions' }, ordered)).toBe(12);
+    expect(versionWith({ kind: 'collection' }, ordered)).toBe(13);
   });
 
   it('are refused where uploaded videos are not set up', async () => {

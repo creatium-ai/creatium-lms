@@ -21,6 +21,7 @@ export type LessonKind =
   | 'Simulation'
   | 'Classroom session'
   | 'Questions'
+  | 'Collection'
   | 'Outside tool'
   | 'From the library'
   | 'From another course';

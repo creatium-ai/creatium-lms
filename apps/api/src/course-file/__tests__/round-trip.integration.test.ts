@@ -1,11 +1,15 @@
 import { CAPTIONS_MAX_BYTES } from '@open-lms/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type Actor } from '../../__tests__/world.js';
+import { schema } from '@open-lms/db';
 import {
   COACH_ITEM,
+  COLLECTION_FORM,
+  collectionItem,
   questionsItem,
   ROLEPLAY_ITEM,
   seedCourse,
+  seedEntry,
   seedItem,
   seedModule,
   seedQuestion,
@@ -88,7 +92,7 @@ describe('a course that is downloaded and brought in again', () => {
     await seedItem(w.db, module, 1, questionsItem({ category: 'Safety', count: 4 }));
     const zip = await w.download(author, id);
     const file = jsonIn(await filesIn(zip));
-    expect(file.version).toBe(8);
+    expect(file.version).toBe(12);
     const [chosen, drawn] = file.modules[0].lessons.map((one: { content: object }) => one.content);
     expect(chosen).toMatchObject({
       kind: 'questions',
@@ -103,6 +107,26 @@ describe('a course that is downloaded and brought in again', () => {
     const bank = (await other.call('get', '/questions')).body as { items: { id: string }[] };
     expect(bank.items).toHaveLength(1);
     expect(bank.items[0].id).not.toBe(questionId);
+  });
+
+  it('keeps the form of a collection, and nothing that people added to it', async () => {
+    const empty = { kind: null, contentUrl: null, completionRule: null, hasModules: true };
+    const id = await seedCourse(w.db, w.org, empty);
+    const module = await seedModule(w.db, { organisationId: w.org, courseId: id });
+    const itemId = await seedItem(w.db, module, 0, collectionItem());
+    const learner = { organisationId: w.org, userId: (await w.actor()).id, courseId: id };
+    const [enrolment] = await w.db.insert(schema.enrolments).values(learner).returning();
+    await seedEntry(w.db, { organisationId: w.org, enrolmentId: enrolment.id, itemId });
+    const zip = await w.download(author, id);
+    const file = jsonIn(await filesIn(zip));
+    expect(file.version).toBe(13);
+    // Without the field that its author took out.
+    const fields = COLLECTION_FORM.fields.slice(0, 2);
+    const form = { kind: 'collection', ...COLLECTION_FORM, fields };
+    expect(file.modules[0].lessons[0].content).toEqual(form);
+    const { course } = await w.bringIn(author, zip);
+    expect((await w.download(author, course.id)).equals(zip)).toBe(true);
+    expect(await w.db.$count(schema.collectionEntries)).toBe(1);
   });
 
   it('keeps captions as large as the LMS keeps any', async () => {

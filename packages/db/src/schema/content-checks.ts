@@ -34,6 +34,8 @@ type ContentColumns = Record<
   videoId?: AnyPgColumn;
   /** Only an item of a course has it: which questions its lesson asks. */
   questionSet?: AnyPgColumn;
+  /** Only an item of a course has one: the form of a collection. */
+  collection?: AnyPgColumn;
   /** Set on an item that left its course. It lets go of its file, so the clean-up can take it. */
   removedAt?: AnyPgColumn;
 };
@@ -131,6 +133,14 @@ const orQuestions = (t: ContentColumns) =>
       and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)`
     : sql``;
 
+/** Only an item of a course can be a collection. What somebody adds to it can finish it. */
+const orCollection = (t: ContentColumns) =>
+  t.collection
+    ? sql`
+    or (${t.kind} = 'collection' and ${t.completionRule} = 'on_result'
+      and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)`
+    : sql``;
+
 /** As for a course's own content, which `courses_rule_fits_kind` holds to the same. */
 export const contentChecks = (table: string, t: ContentColumns) => [
   check(
@@ -147,7 +157,7 @@ export const contentChecks = (table: string, t: ContentColumns) => [
     or (${t.kind} = 'lti' and ${t.completionRule} = 'tool_reports'
       and ${t.contentUrl} is not null and ${t.durationSeconds} is null and ${t.completionPercent} is null)
     or (${t.kind} in ('page', 'file') and ${t.completionRule} = 'on_confirm'
-      and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)${orSession(t)}${orQuestions(t)}`,
+      and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)${orSession(t)}${orQuestions(t)}${orCollection(t)}`,
   ),
   pageFitsKind(table, t),
   check(`${table}_file_fits_kind`, fileFitsKind(t)),

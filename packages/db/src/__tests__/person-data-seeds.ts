@@ -214,6 +214,13 @@ async function giveCourses(db: TestDb, { organisationId, person }: Around, group
     .insert(schema.launchResults)
     .values({ launchId: randomUUID(), organisationId, attemptId: attempt.id, score: 0.8 });
   await db.insert(schema.questionTries).values(questionTry(organisationId, attempt.id));
+  await db.insert(schema.collectionEntries).values({
+    id: randomUUID(),
+    organisationId,
+    attemptId: attempt.id,
+    answers: [{ fieldId: randomUUID(), label: 'Word', value: `The word of ${person.name}` }],
+    approvedAt: new Date(),
+  });
   return { courseId, attemptId: attempt.id };
 }
 
