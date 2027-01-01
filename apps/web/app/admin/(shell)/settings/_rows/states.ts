@@ -2,6 +2,7 @@ import 'server-only';
 import { AI_PROVIDER_NAMES } from '@open-lms/contracts';
 import { readAiCoachToEdit } from '../../../../_api/ai-coach';
 import { fetchAiProviders } from '../../../../_api/ai-provider';
+import { fetchBadges } from '../../../../_api/badges';
 import { fetchPolicies } from '../../../../_api/company-policies';
 import { fetchConnectorApps } from '../../../../_api/connector-apps';
 import { fetchCreatium } from '../../../../_api/creatium';
@@ -95,10 +96,20 @@ async function policies(): Promise<string | null> {
   return count === 0 ? NONE : `${count} published`;
 }
 
+async function badges(): Promise<string | null> {
+  const answer = await fetchBadges();
+  if (!answer.ok) {
+    return null;
+  }
+  const count = answer.data.items.length;
+  return count === 0 ? NONE : `${count} ${count === 1 ? 'badge' : 'badges'}`;
+}
+
 /** By the page's key in the menu. A page without a line here is a row without a value. */
 const READS: Readonly<Partial<Record<string, Read>>> = {
   general: company,
   policies,
+  badges,
   email,
   ai: aiProvider,
   'ai-coach': aiCoach,

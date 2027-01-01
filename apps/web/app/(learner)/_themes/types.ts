@@ -2,6 +2,7 @@ import type { BrandLook, CalendarLink, LearnerThemeId, MyCompanyPolicy } from '@
 import type { LmsRow } from '../../_lms/row';
 import type { ComponentType, ReactNode } from 'react';
 import type { MyCourse, MyCourseList } from '../../_api/my-course';
+import type { OwnBadges } from '../../_badges/my-badges';
 import type { Brand, Ground } from '../_home/brand';
 import type { Coach, LearnerHome } from '../_home/model';
 import type { Connector, Course, Learning, Upskill } from '../_learning/model';
@@ -99,6 +100,8 @@ export interface SettingsProps {
   lms?: readonly LmsRow[];
   /** Left out with an API that has no calendar links yet, and `failed` when it could not be read. */
   calendar?: CalendarLink | 'failed';
+  /** The badges they were given, once they have one. */
+  badges?: OwnBadges;
   /** The company's published policies, once it has one. */
   policies?: readonly MyCompanyPolicy[];
 }

@@ -27,6 +27,7 @@ const ALL = [
   'general',
   'people-fields',
   'policies',
+  'badges',
   'email',
   'jobs',
   'notifications',

@@ -62,6 +62,16 @@ export const SETTINGS_ENTRIES: readonly AdminMenuEntry[] = [
     summary: 'What people have to read and accept.',
   },
   {
+    key: 'badges',
+    label: 'Badges',
+    path: '/admin/settings/badges',
+    icon: 'award',
+    permission: PLATFORM,
+    section: 'settings',
+    tab: 'company',
+    summary: 'What people get for a course they finished, or from you.',
+  },
+  {
     key: 'email',
     label: 'Email',
     path: '/admin/settings/email',
