@@ -27,6 +27,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/modules/restore.ts putBack',
     'courses/modules/restore.ts removedItem',
     'courses/modules/revision.ts nextRevision',
+    'courses/groups/sets.ts requireUnused',
     'courses/modules/room.ts roomIn',
     'courses/modules/write.ts divide',
     'courses/modules/write.ts removeItems',
