@@ -1,5 +1,8 @@
 'use client';
-import { styled } from '@mui/material/styles';
+import { styled, type Theme } from '@mui/material/styles';
+
+const line = (theme: Theme): string => '1px solid ' + theme.maker.border.default;
+
 export const Nav = styled('nav')(({ theme }) => ({
   color: theme.maker.text.primary,
   '& button, & summary': {
@@ -40,7 +43,7 @@ export const Turns = styled(Nav)(({ theme }) => ({
     display: 'flex',
     alignItems: 'center',
     gap: 8,
-    border: '1px solid ' + theme.maker.border.default,
+    border: line(theme),
     justifyContent: 'start',
   },
   '& [data-next]': { justifyContent: 'end', textAlign: 'end' },
@@ -50,6 +53,14 @@ export const Turns = styled(Nav)(({ theme }) => ({
     '& [data-next]': { gridColumn: 2 },
   },
   '@media print': { display: 'none' },
+}));
+
+/** What a reader can press on a branching page: plain lines, like a list. */
+export const Ways = styled(Nav)(({ theme }) => ({
+  marginBlock: 24,
+  '& button': { borderTop: line(theme), borderRadius: 0 },
+  '& button:last-child': { borderBottom: line(theme) },
+  '& [data-soft]': { color: theme.maker.text.secondary },
 }));
 
 export const Heading = styled('h2')({ overflowWrap: 'anywhere', scrollMarginBlockStart: 96 });

@@ -1,3 +1,4 @@
+import { bookDoc } from '@open-lms/contracts';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { attemptProgress } from '../../../../test/learning';
@@ -87,4 +88,52 @@ it('can be opened again when no answer came', async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   });
   expect(await screen.findByText('Read these words')).toBeTruthy();
+});
+
+const branching = bookDoc([
+  {
+    id: 'start',
+    title: 'A customer calls',
+    level: 1,
+    content: [],
+    choices: [{ label: 'Listen', to: 'end' }],
+  },
+  { id: 'end', title: 'The call is over', level: 1, content: [] },
+]);
+const toTheEnd = async () => {
+  vi.mocked(launchItem).mockResolvedValue({
+    ok: true,
+    data: { ...itemAnswer({ content, attempt: attemptProgress() }), page: branching } as never,
+  });
+  await show();
+  const listen = await screen.findByRole('button', { name: 'Listen' });
+  expect(confirmFinished).not.toHaveBeenCalled();
+  await act(async () => {
+    fireEvent.click(listen);
+  });
+};
+
+it('is done at the ending of a branching page, without a press', async () => {
+  const completedAt = '2026-12-06T10:00:00.000Z';
+  vi.mocked(confirmFinished).mockResolvedValue({
+    ok: true,
+    data: attemptProgress({ progress: 1, completedAt }),
+  });
+  await toTheEnd();
+  expect(confirmFinished).toHaveBeenCalledOnce();
+  expect(screen.queryByRole('button', { name: 'I have finished' })).toBeNull();
+});
+
+it('can be tried again there when it did not save', async () => {
+  vi.mocked(confirmFinished).mockResolvedValue({
+    ok: false,
+    failure: { code: 'internal', status: 500, requestId: null },
+  });
+  await toTheEnd();
+  expect(await screen.findByText('That did not save. Try again.')).toBeTruthy();
+  expect(confirmFinished).toHaveBeenCalledOnce();
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'I have finished' }));
+  });
+  expect(confirmFinished).toHaveBeenCalledTimes(2);
 });

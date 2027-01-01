@@ -708,3 +708,28 @@ describe('the writing screen', () => {
     expect(told.onClose).not.toHaveBeenCalled();
   });
 });
+
+it('waits for the words of a choice before it saves', async () => {
+  const saved = bookDoc([
+    {
+      id: 'start',
+      level: 1,
+      title: 'Start',
+      content: [],
+      choices: [{ label: 'Go on', to: 'end' }],
+    },
+    { id: 'end', level: 1, title: 'End', content: [] },
+  ]);
+  calls.read.mockResolvedValue({ ok: true, data: { id: ONE, revision: 3, doc: saved } });
+  show({ pageId: ONE, title: 'Guide' });
+  const field = await screen.findByRole('textbox', { name: 'Choice' });
+  fireEvent.change(field, { target: { value: '' } });
+  await press(C.done);
+  await screen.findByText(STATE_TEXT.missing_choice);
+  expect(calls.save).not.toHaveBeenCalled();
+  fireEvent.change(field, { target: { value: 'Leave' } });
+  await press(C.done);
+  await waitFor(() => expect(calls.save).toHaveBeenCalled());
+  const doc = PageDocInput.parse(calls.save.mock.calls.at(-1)?.[1]);
+  expect(doc.book?.chapters[0]?.choices).toEqual([{ label: 'Leave', to: 'end' }]);
+});

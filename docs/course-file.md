@@ -32,7 +32,8 @@ it, so has the file. Give the file only to people who may see that.
 
 The file keeps the chapter order, titles and pictures in the page JSON. Its optional `book` index
 (version 1) gives each chapter a stable ID, a level (1 or 2) and the zero-based position of its
-title heading. Use an LMS version that supports books to open or import one. A book holds up to
+title heading. A chapter of a branching page also has its `choices`, each with a `label` and the ID of
+the chapter it goes to. Use an LMS version that supports books to open or import one. A book holds up to
 100 entries with titles of up to 200 characters. All chapters together share the page limits of
 200,000 JSON characters, 50 pictures, 20 videos and 10 embeds. Books cannot include SCORM packages.
 
