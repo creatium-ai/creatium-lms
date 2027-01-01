@@ -27,6 +27,7 @@ const said = (mark: Mark, opens: { lesson?: object; module?: object }) => {
 it('says after copying that the copy has the same days, only when there are any', () => {
   expect(said('copied', { lesson: AT })).toContain(COPY_COURSE.sameDays);
   expect(said('copied', { module: AT })).toContain(COPY_COURSE.sameDays);
+  expect(said('again', { lesson: AT })).toContain(COPY_COURSE.sameDays);
   expect(said('copied', { lesson: { afterDays: 7 } })).not.toContain(COPY_COURSE.sameDays);
   expect(said('copied', {})).not.toContain(COPY_COURSE.sameDays);
   expect(said('changed', { lesson: AT })).not.toContain(COPY_COURSE.sameDays);

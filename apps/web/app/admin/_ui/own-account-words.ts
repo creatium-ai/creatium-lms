@@ -24,11 +24,17 @@ const BADGE_PAGE_DID: Readonly<Record<string, string>> = {
   'badge.page_closed': 'took a badge off its public page on',
 };
 
+/** Which emails and alerts the person gets. */
+const NOTICE_CHOICE_DID: Readonly<Record<string, string>> = {
+  'person.notice_choice_changed': 'changed the emails and alerts of',
+};
+
 /** All of what a person does to their own account with a word of its own. */
 export const OWN_ACCOUNT_DID: Readonly<Record<string, string>> = {
   ...OWN_SIGN_IN_DID,
   ...CALENDAR_LINK_DID,
   ...BADGE_PAGE_DID,
+  ...NOTICE_CHOICE_DID,
 };
 
 /** What a person does to themselves, the first two also an admin to them. */

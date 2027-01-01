@@ -2,16 +2,18 @@ import { PersonChangesBody, type OwnField, type Person } from '@open-lms/contrac
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import type { Heard } from '../../../_form/save-seen';
 import { useSeen } from '../../../_form/useSeen';
-import { FIELDS, ownKey, type EditKey, type Field } from '../_actions/fields';
+import { FIELDS, isWorkKey, ownKey, type EditKey, type Field } from '../_actions/fields';
 import { FIELD_COPY, REASON_COPY } from '../_copy/reasons';
+import { WORK_COPY } from '../_copy/work';
 import { cleaned, editOf, firstWrong, partsOf, valuesOf, type Values } from './edit-values';
 import { canHold, HALF_A_DATE, OWN_VALUE_COPY } from './own-values';
 import type { Reason } from './rules';
+import { canStart } from './work-values';
 import type { PersonChanges, SentResult } from './usePersonChanges';
 
 type Errors = Partial<Values>;
 
-const MOVED: ReadonlySet<Reason> = new Set(['email_moved', 'own_moved']);
+const MOVED: ReadonlySet<Reason> = new Set(['email_moved', 'name_moved', 'own_moved']);
 const AT_THE_EMAIL: ReadonlySet<Reason> = new Set(['email_taken', 'email_fixed']);
 
 const heard =
@@ -25,12 +27,22 @@ const heard =
 
 const isField = (key: EditKey): key is Field => (FIELDS as readonly string[]).includes(key);
 
+function copyFor(key: EditKey, fields: readonly OwnField[]): string | undefined {
+  if (isField(key)) {
+    return FIELD_COPY[key];
+  }
+  if (isWorkKey(key)) {
+    return WORK_COPY[key];
+  }
+  const own = fields.find(({ id }) => ownKey(id) === key);
+  return own && OWN_VALUE_COPY[own.kind];
+}
+
 /** What to say at each of these when it cannot be stored. */
 const errorsFor = (keys: readonly EditKey[], fields: readonly OwnField[]): Errors =>
   Object.fromEntries(
     keys.flatMap((key) => {
-      const own = fields.find(({ id }) => ownKey(id) === key);
-      const said = isField(key) ? FIELD_COPY[key] : own && OWN_VALUE_COPY[own.kind];
+      const said = copyFor(key, fields);
       return said ? [[key, said]] : [];
     }),
   );
@@ -78,6 +90,9 @@ function wrongIn(
 ) {
   const { displayName, email } = change;
   const errors: Errors = {};
+  if (isHalfTyped(idOf('startDate')) || !canStart(change.startDate ?? '')) {
+    errors.startDate = WORK_COPY.startDate;
+  }
   for (const field of fields) {
     const key = ownKey(field.id);
     if (isHalfTyped(idOf(key))) {

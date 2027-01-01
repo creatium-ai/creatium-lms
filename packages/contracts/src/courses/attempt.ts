@@ -7,7 +7,6 @@ import { CompletedDay, CompletionMark } from './completion-mark.js';
 import { CourseContent, CourseKind, MAX_VIDEO_SECONDS } from './content.js';
 import { CourseCover } from './cover.js';
 import { EnrolmentRemovalReview } from './enrolment.js';
-import { LearnerFileFields } from './learner-file-fields.js';
 import { PageDoc } from './page.js';
 import { pageOf, PageQuery } from './paging.js';
 import { ScormLaunch } from './scorm.js';
@@ -172,6 +171,8 @@ export const MyCourse = z.object({
   attempt: AttemptProgress.nullable(),
   /** Left out unless the course is made of modules. */
   itemCounts: ItemCounts.optional(),
+  /** The groups of this course the person is in, by name. Left out for none, and in the list. */
+  groups: z.array(z.string()).optional(),
 });
 export type MyCourse = z.infer<typeof MyCourse>;
 
@@ -233,43 +234,6 @@ export type ReportCourseList = z.infer<typeof ReportCourseList>;
 
 export const CourseProgressQuery = PageQuery;
 export type CourseProgressQuery = z.infer<typeof CourseProgressQuery>;
-
-/**
- * Which people of a course. `late`: past their due date now. `not_finished`: every other than the
- * finished, the late ones too. `not_started`: unfinished with no course attempt.
- * Only `all` includes people removed from the course.
- */
-export const LearnerStatus = z.enum(['all', 'finished', 'late', 'not_finished', 'not_started']);
-export type LearnerStatus = z.infer<typeof LearnerStatus>;
-
-/**
- * Which people of one course, and of them only those of a team with the teams below it, or only
- * those of a group. A person reads about teams and groups they may see, and no others.
- */
-const LEARNER_FILTER = {
-  status: LearnerStatus.default('all'),
-  unitId: z.guid().optional(),
-  groupId: z.guid().optional(),
-};
-interface OneOf {
-  unitId?: string;
-  groupId?: string;
-}
-const notBoth = ({ unitId, groupId }: OneOf): boolean =>
-  unitId === undefined || groupId === undefined;
-const NOT_BOTH = { path: ['groupId'], error: 'Choose a team or a group, not both' };
-
-export const CourseLearnersQuery = PageQuery.extend(LEARNER_FILTER).refine(notBoth, NOT_BOTH);
-export type CourseLearnersQuery = z.infer<typeof CourseLearnersQuery>;
-
-/** The list's filters without its pages, and optional columns in file order. */
-export const LearnersFileQuery = z
-  .strictObject({
-    ...LEARNER_FILTER,
-    fields: LearnerFileFields.optional(),
-  })
-  .refine(notBoth, NOT_BOTH);
-export type LearnersFileQuery = z.infer<typeof LearnersFileQuery>;
 
 /** The most people one CSV file holds, as in the audit log's. More are refused, never cut short. */
 export const LEARNERS_FILE_ROWS = AUDIT_LIMITS.exportRows;

@@ -28,6 +28,8 @@ import {
 } from './rules';
 import { PersonSkills, usePersonSkills } from './PersonSkills';
 import type { JobView } from './JobTitle';
+import { SkillEvidence } from './SkillEvidence';
+import type { SkillEvidenceView } from './skill-evidence';
 import { PersonNumbers } from './PersonNumbers';
 import { PriorLearning } from './PriorLearning';
 import type { PriorLearningView } from './prior-learning';
@@ -95,6 +97,7 @@ interface OnePersonProps {
   courses?: PersonCoursesView | null;
   job?: JobView;
   priorLearning?: PriorLearningView | null;
+  evidence?: SkillEvidenceView | null;
   ownFields?: OwnFieldsView | null;
 }
 
@@ -110,10 +113,11 @@ function useOwnFields(view: OwnFieldsView | null | undefined) {
   };
 }
 
-function hasMain({ person, courses, job, priorLearning }: OnePersonProps) {
+function hasMain({ person, courses, job, priorLearning, evidence }: OnePersonProps) {
   return (
     courses ||
     priorLearning ||
+    evidence ||
     isWaiting(person) ||
     (job && job !== 'error' && (job.title || job.skills.length > 0))
   );
@@ -127,7 +131,6 @@ function OnePerson(props: OnePersonProps): JSX.Element {
   // A role or a deactivation ends the invite, and a new email its link.
   const changes = usePersonChanges(person, invites.forget);
   const abilities = abilitiesFor(viewer, person);
-  const note = accessNote(abilities);
   const { beside, ...form } = useOwnFields(ownFields);
   useAddedMark(added);
   if (changes.outcome?.result.kind === 'gone') {
@@ -141,7 +144,7 @@ function OnePerson(props: OnePersonProps): JSX.Element {
         canEdit={abilities.canEdit}
         {...{ changes, ...form }}
         back={BACK}
-        notes={<Notes added={added} stale={changes.stale} note={note} />}
+        notes={<Notes added={added} stale={changes.stale} note={accessNote(abilities)} />}
       />
       {person.learning ? <PersonNumbers learning={person.learning} /> : null}
       <L.Columns data-single={!hasMain({ ...props, job: skills.job }) || undefined}>
@@ -149,11 +152,13 @@ function OnePerson(props: OnePersonProps): JSX.Element {
           {courses ? <CoursesSection view={courses} /> : null}
           <PersonSkills {...skills} />
           <PriorLearning personId={person.id} view={props.priorLearning} />
+          {props.evidence ? <SkillEvidence view={props.evidence} /> : null}
           <InviteSection {...invite} />
         </L.Main>
         <SideCard
           {...{ person, viewer, abilities, changes, teamRoles, groups, job }}
           ownFields={beside}
+          work={form.editing ? undefined : person.work}
         />
       </L.Columns>
     </L.Page>
@@ -175,6 +180,8 @@ export interface PersonScreenProps {
   job?: JobView;
   /** What they learned elsewhere; null or left out when there is none the viewer may see. */
   priorLearning?: PriorLearningView | null;
+  /** What they finished for a skill; null or left out when there is none the viewer may see. */
+  evidence?: SkillEvidenceView | null;
   /** The company's own fields; null or left out when there is none the viewer may see. */
   ownFields?: OwnFieldsView | null;
 }

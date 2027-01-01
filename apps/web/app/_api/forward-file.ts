@@ -12,7 +12,7 @@ export const refusedHere = (code: 'validation_failed' | 'payload_too_large', sta
 interface FileCall<T> extends Pick<ApiCall<T>, 'path' | 'query' | 'shape'> {
   /** The most the API takes. */
   bytes: number;
-  /** What kind of file it is. A spreadsheet if not said. */
+  /** What the API calls the file. A CSV file when left out. */
   type?: string;
 }
 

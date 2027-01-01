@@ -61,6 +61,7 @@ describe('everything served in the learner area goes through the guard', () => {
       'learner/(home)/page.tsx',
       'learner/calendar/page.tsx',
       'learner/catalog/page.tsx',
+      'learner/notes/page.tsx',
       'learner/notifications/page.tsx',
       'play/page.tsx',
       'settings/desktop/page.tsx',

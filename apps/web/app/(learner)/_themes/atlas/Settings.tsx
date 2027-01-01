@@ -13,6 +13,7 @@ import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
 import { LEARNER_HOME, SETTINGS_TITLE } from '../../_ui/routes';
 import { useSelf } from '../_shared/account-context';
 import { ConnectedCount } from '../_shared/ConnectorNews';
+import { NOTICES_COPY } from '../_shared/notice-copy';
 import { RememberEmpty } from '../known-empty';
 import {
   CalendarCard,
@@ -23,6 +24,7 @@ import {
   MyLms,
   MyPolicies,
   PriorLearning,
+  NoticeSwitches,
 } from '../paper/parts';
 import { Profile } from '../paper/Profile';
 import paper from '../paper/settings.module.css';
@@ -91,8 +93,36 @@ function AccountLinks({ download, hasMessage }: LinksProps): JSX.Element | null 
 
 type Parts = SettingsProps & { phone: boolean };
 
+/** What the person has from the company, and what it tells them. */
+function FromCompany({ badges, notices, policies, priorLearning, phone }: Parts): JSX.Element {
+  return (
+    <>
+      {badges && (
+        <Disclosure label={MY_BADGES} inline={!phone}>
+          <MyBadges {...badges} />
+        </Disclosure>
+      )}
+      {notices && (
+        <Disclosure label={NOTICES_COPY.title} inline={!phone}>
+          <NoticeSwitches items={notices} />
+        </Disclosure>
+      )}
+      {policies && (
+        <Disclosure label={MINE.title} inline={!phone}>
+          <MyPolicies items={policies} />
+        </Disclosure>
+      )}
+      {priorLearning && (
+        <Disclosure label={PRIOR.title} inline={!phone}>
+          <PriorLearning items={priorLearning} />
+        </Disclosure>
+      )}
+    </>
+  );
+}
+
 function Services(parts: Parts): JSX.Element {
-  const { google, lms, calendar, desktopApp, badges, policies, priorLearning, phone } = parts;
+  const { google, lms, calendar, desktopApp, phone } = parts;
   const showSignIn = useShowsApps(google ? 1 : 0);
   return (
     <div className={styles.services}>
@@ -111,21 +141,7 @@ function Services(parts: Parts): JSX.Element {
           <CalendarCard calendar={calendar} />
         </Disclosure>
       )}
-      {badges && (
-        <Disclosure label={MY_BADGES} inline={!phone}>
-          <MyBadges {...badges} />
-        </Disclosure>
-      )}
-      {policies && (
-        <Disclosure label={MINE.title} inline={!phone}>
-          <MyPolicies items={policies} />
-        </Disclosure>
-      )}
-      {priorLearning && (
-        <Disclosure label={PRIOR.title} inline={!phone}>
-          <PriorLearning items={priorLearning} />
-        </Disclosure>
-      )}
+      <FromCompany {...parts} />
       {desktopApp && <DesktopLink />}
     </div>
   );

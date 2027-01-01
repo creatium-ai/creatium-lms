@@ -6,7 +6,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { REMINDER_ROUTES } from '../../mock-api/reminders.ts';
 
-const OFF = { enabled: false, managers: false, daysBefore: [7, 1], daysAfter: [1, 7] };
+const OFF = {
+  ...{ enabled: false, managers: false, completions: false },
+  ...{ daysBefore: [7, 1], daysAfter: [1, 7] },
+};
 const ON = { ...OFF, enabled: true };
 
 function install(state = { mail: 'sent' }) {
@@ -15,8 +18,8 @@ function install(state = { mail: 'sent' }) {
   return {
     save: (to, was) => call('PUT', { ...to, was }),
     read: () => {
-      const { enabled, managers, daysBefore, daysAfter } = call('GET').body;
-      return { enabled, managers, daysBefore, daysAfter };
+      const { enabled, managers, completions, daysBefore, daysAfter } = call('GET').body;
+      return { enabled, managers, completions, daysBefore, daysAfter };
     },
   };
 }
@@ -68,4 +71,15 @@ test('weekly email can be stopped while mail is unavailable', () => {
   assert.equal(reminders.save(ON, weekly).status, 200);
   assert.equal(reminders.save(weekly, ON).status, 409);
   assert.deepEqual(reminders.read(), ON);
+});
+
+test('the email about who finished is a choice of its own, also while mail is unavailable', () => {
+  const both = { ...ON, managers: true, completions: true };
+  const reminders = install({ mail: 'not_configured', reminders: both });
+  const late = { ...both, completions: false };
+  assert.equal(reminders.save(late, both).status, 200);
+  assert.deepEqual(reminders.read(), late);
+  assert.equal(reminders.save(both, late).status, 409);
+  assert.equal(reminders.save({ ...ON, completions: true }, late).status, 409);
+  assert.equal(reminders.save(ON, late).status, 200);
 });

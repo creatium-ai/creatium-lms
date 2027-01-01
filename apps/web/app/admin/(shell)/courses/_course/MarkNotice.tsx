@@ -1,15 +1,22 @@
 import { Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { Course } from '../../../../_api/course-shape';
-import { COPY_COURSE } from '../_copy/copy';
+import { COPY_COURSE, START_AGAIN } from '../_copy/copy';
 import { MARK_COPY } from '../_copy/courses';
 import { AI_KINDS } from '../_mayread/copy';
 import type { ModulesView } from '../_modules/load';
 
 /** Why the page was opened: after saving, or to enrol people straight away. */
-export type Mark = 'added' | 'changed' | 'copied' | 'enrol' | null;
+export type Mark = 'added' | 'changed' | 'copied' | 'again' | 'offered' | 'enrol' | null;
 
 const isAi = ({ content }: Course): boolean => AI_KINDS.some((kind) => kind === content?.kind);
+
+const COPIES: readonly Mark[] = ['copied', 'again', 'offered'];
+const DONE = { ...MARK_COPY, again: START_AGAIN.again, offered: START_AGAIN.offered };
+
+/** A press after a lost answer opens the copy as it is by now, which can be published. */
+const doneText = (mark: keyof typeof DONE, published: boolean): string =>
+  published && (mark === 'copied' || mark === 'again') ? DONE.copiedLive : DONE[mark];
 
 interface MarkNoticeProps {
   mark: Mark;
@@ -29,14 +36,15 @@ export function MarkNotice({ mark, course, content }: MarkNoticeProps): JSX.Elem
   if (mark === 'added' && course.published) {
     return <Notice tone="info">{MARK_COPY.addedLive}</Notice>;
   }
-  if (mark === 'copied') {
-    return (
-      <Notice tone="info">
-        {course.published ? MARK_COPY.copiedLive : MARK_COPY.copied}
-        {hasFixedDays(content) ? ` ${COPY_COURSE.sameDays}` : null}
-        {isAi(course) ? ` ${COPY_COURSE.readsNothing}` : null}
-      </Notice>
-    );
+  if (mark === null || mark === 'enrol') {
+    return null;
   }
-  return mark === null || mark === 'enrol' ? null : <Notice tone="info">{MARK_COPY[mark]}</Notice>;
+  const isCopy = COPIES.includes(mark);
+  return (
+    <Notice tone={mark === 'offered' ? 'warning' : 'info'}>
+      {doneText(mark, course.published)}
+      {isCopy && hasFixedDays(content) ? ` ${COPY_COURSE.sameDays}` : null}
+      {isCopy && isAi(course) ? ` ${COPY_COURSE.readsNothing}` : null}
+    </Notice>
+  );
 }

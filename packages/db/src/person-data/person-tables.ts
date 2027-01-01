@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { columns } from '../move/types.js';
 import * as schema from '../schema.js';
-import { courseTitle, groupName, teamName, toolName } from './names.js';
+import { courseTitle, groupName, teamName } from './names.js';
 import { type GivenTable, type PersonKey } from './types.js';
 
 export const own = ({ userId }: PersonKey) => sql`user_id = ${userId}`;
@@ -10,7 +10,7 @@ export const ofAttempt = ({ userId }: PersonKey) =>
     where e.user_id = ${userId})`;
 export const PLACE = columns('organisation_id user_id');
 
-/** Who a person is in the company, and what they connected and agreed to. */
+/** Who a person is in the company, and what it gave them. */
 export const PERSON_TABLES: readonly GivenTable[] = [
   {
     table: schema.users,
@@ -70,6 +70,20 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     whose: own,
   },
   {
+    table: schema.workDetails,
+    time: schema.workDetails.updatedAt,
+    file: 'person',
+    as: 'work',
+    why: 'whether they have a direct manager, and since when they work here',
+    gives: columns('start_date updated_at'),
+    leaves: [...PLACE, 'direct_manager_id'],
+    reads: {
+      // The file names nobody else, so it says only that there is one.
+      direct_manager: sql`case when direct_manager_id is not null then 'a colleague' end`,
+    },
+    whose: own,
+  },
+  {
     table: schema.roleAssignments,
     time: schema.roleAssignments.createdAt,
     file: 'person',
@@ -101,57 +115,6 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     gives: columns('source created_at'),
     leaves: [...PLACE, 'group_id', 'source_id'],
     reads: { group: groupName(sql`group_id`) },
-    whose: own,
-  },
-  {
-    table: schema.connectorConnections,
-    time: schema.connectorConnections.connectedAt,
-    file: 'services',
-    as: 'connected_services',
-    why: 'the services they connected, by name only',
-    gives: columns('provider connected_at last_synced_at coaches_may_use'),
-    leaves: [
-      ...PLACE,
-      ...columns(
-        `id sealed_key sealed_with problem next_sync_at sync_claim ready_made_client_id
-         app_missing_since`,
-      ),
-    ],
-    whose: own,
-  },
-  {
-    table: schema.ltiSubjects,
-    time: schema.ltiSubjects.createdAt,
-    file: 'services',
-    as: 'outside_tools',
-    why: 'the outside tools they opened, and the made-up id each tool knows them by',
-    gives: columns('subject created_at'),
-    leaves: [...PLACE, 'tool_id'],
-    reads: { tool: toolName(sql`tool_id`) },
-    whose: own,
-  },
-  {
-    table: schema.consents,
-    time: schema.consents.updatedAt,
-    file: 'services',
-    as: 'consents',
-    why: 'what they agreed to',
-    gives: columns('source granted updated_at'),
-    leaves: PLACE,
-    whose: own,
-  },
-  {
-    table: schema.consentEvents,
-    time: schema.consentEvents.recordedAt,
-    file: 'services',
-    as: 'consent_history',
-    why: 'every answer they gave',
-    gives: columns('source granted notice_version recorded_at'),
-    leaves: [...PLACE, 'id', 'actor_id'],
-    // Nobody is kept as having recorded what the person answered themselves.
-    reads: {
-      by: sql`case when coalesce(actor_id, user_id) = user_id then 'the person' else 'an admin' end`,
-    },
     whose: own,
   },
   {

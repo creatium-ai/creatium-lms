@@ -16,6 +16,7 @@ A lesson or a module can open on a fixed day and time (`opens_at`), or some days
 - A date that is moved later closes the lesson again, also for somebody who opened it. What they saved is kept. A lesson that is open in a browser at that moment cannot save any more until it opens again.
 - Course previews open everything and show the date for somebody who starts now.
 - A copy of a course and a course file keep both kinds. The copied course says so when it has fixed dates.
+- Modules and lessons taken from another course keep theirs. A lesson taken without its module, and without a date of its own, takes the date of the module.
 - The API has one field, `opens`: `{ "at": "2027-01-05T14:00:00Z" }` or `{ "afterDays": 7 }`. Left out of a save, it stays as it is. `null` takes it away.
 
 ## Database

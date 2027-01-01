@@ -6,7 +6,7 @@ import { loadMyPolicies } from '../../_policies/my-policies';
 import { loadMyPriorLearning } from '../../_prior-learning/mine';
 import { loadLmsRows } from '../../_lms/rows';
 import { learnerFailure, learnerPage, learnerTitle } from '../_guard/learner-page';
-import { loadCalendarLink, loadConnectors } from '../_learning/load';
+import { loadCalendarLink, loadConnectors, loadNoticeChoices } from '../_learning/load';
 import { currentTheme } from '../_themes/current';
 import { SETTINGS_TITLE } from '../_ui/routes';
 
@@ -26,7 +26,7 @@ async function googleLinkedSince(): Promise<string | undefined> {
 }
 
 export default learnerPage<Props>(async ({ me }, { searchParams }) => {
-  const [own, calendar, lms, google, badges, policies, priorLearning] = await Promise.all([
+  const [own, calendar, lms, google, badges, policies, priorLearning, notices] = await Promise.all([
     loadConnectors(),
     loadCalendarLink(),
     loadLmsRows(me.manyLms),
@@ -34,6 +34,7 @@ export default learnerPage<Props>(async ({ me }, { searchParams }) => {
     loadMyBadges(),
     loadMyPolicies(),
     loadMyPriorLearning(),
+    loadNoticeChoices(),
   ]);
   if (!own.ok) {
     return learnerFailure(own.failure);
@@ -52,6 +53,7 @@ export default learnerPage<Props>(async ({ me }, { searchParams }) => {
       badges={badges}
       policies={policies}
       priorLearning={priorLearning}
+      notices={notices}
       calendar={calendar.ok ? calendar.data : 'failed'}
     />
   );

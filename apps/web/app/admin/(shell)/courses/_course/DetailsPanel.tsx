@@ -27,6 +27,8 @@ export interface DetailsPanelProps {
   certificates?: ReactNode;
   /** Whether the course gives a grade, for someone who may change it. */
   grades?: ReactNode;
+  /** Which skills finishing it is shown for. */
+  skills?: ReactNode;
   /** What the course asks once it is finished. */
   feedback?: ReactNode;
   /** Only present for authors with catalog settings access. */
@@ -38,7 +40,7 @@ export interface DetailsPanelProps {
 }
 
 /** What the page loads for someone who may change the course, and shows as it is. */
-export type AuthorCards = Pick<DetailsPanelProps, 'catalog' | 'announcements' | 'wiki'>;
+export type AuthorCards = Pick<DetailsPanelProps, 'catalog' | 'announcements' | 'wiki' | 'skills'>;
 
 function Facts({
   course,
@@ -86,6 +88,7 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
         {props.wiki}
         {props.certificates}
         {props.grades}
+        {props.skills}
         {feedback}
         {mayRead}
         {props.catalog}

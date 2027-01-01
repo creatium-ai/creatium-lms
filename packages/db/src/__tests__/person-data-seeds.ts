@@ -74,6 +74,14 @@ async function fillOwnFields(db: TestDb, place: { organisationId: string; userId
   ]);
 }
 
+async function fillWork(db: TestDb, place: { organisationId: string; userId: string }) {
+  const displayName = `Head baker ${counter}`;
+  const directManagerId = await seedPerson(db, place.organisationId, { displayName });
+  await db
+    .insert(schema.workDetails)
+    .values({ ...place, directManagerId, startDate: '2024-03-01' });
+}
+
 async function placeInCompany(db: TestDb, { organisationId, person, admin }: Around) {
   const place = { organisationId, userId: person.id };
   const unit = await seedUnit(db, organisationId, { name: `Bakery ${counter}` });
@@ -103,6 +111,7 @@ async function placeInCompany(db: TestDb, { organisationId, person, admin }: Aro
   await fillOwnFields(db, place);
   await seedPriorLearning(db, place);
   await seedBadge(db, place.organisationId, { heldBy: [place.userId] });
+  await fillWork(db, place);
   await seedCompanyPolicy(db, place.organisationId, { acceptedBy: [place.userId] });
   const report = await seedSavedReport(db, place.organisationId, place.userId);
   await seedReportEmail(db, {
@@ -167,6 +176,13 @@ async function giveCourses(db: TestDb, { organisationId, person }: Around, group
   await db
     .insert(schema.courseRenewals)
     .values({ organisationId, enrolmentId: enrolment.id, certificateId: award.id });
+  await db.insert(schema.learnerNotes).values({
+    ...place,
+    id: randomUUID(),
+    courseId,
+    text: 'Ask about the rye oven',
+    atSeconds: 83,
+  });
   await db.insert(schema.surveyAnswers).values([
     {
       ...place,
@@ -188,6 +204,18 @@ async function giveCourses(db: TestDb, { organisationId, person }: Around, group
 }
 
 type Attempted = Awaited<ReturnType<typeof giveCourses>>;
+
+/** A group of the course itself, which is not one of the company's. */
+async function joinCourseGroup(db: TestDb, around: Around, courseId: string) {
+  const place = { organisationId: around.organisationId, courseId };
+  const [group] = await db
+    .insert(schema.courseGroups)
+    .values({ ...place, name: `Morning class ${counter}` })
+    .returning();
+  await db
+    .insert(schema.courseGroupMembers)
+    .values({ ...place, groupId: group.id, userId: around.person.id });
+}
 
 async function openTools(db: TestDb, around: Around, { courseId, attemptId }: Attempted) {
   const { organisationId, person, admin, mentor } = around;
@@ -328,6 +356,7 @@ export async function seedPersonData(
   const { unit, group } = await placeInCompany(db, around);
   const attempted = await giveCourses(db, around, group);
   await askForCourse(db, around);
+  await joinCourseGroup(db, around, attempted.courseId);
   await seedInbox(db, organisationId, person.id, attempted.courseId);
   const opened = await openTools(db, around, attempted);
   const { scormAttemptId, secrets } = await playPackages(db, around);

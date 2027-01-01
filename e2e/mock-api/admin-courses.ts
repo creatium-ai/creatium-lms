@@ -5,9 +5,16 @@ import { readFileSync } from 'node:fs';
 import { readPolicy, savePolicy } from './certificates.ts';
 import { listTheirs, reviewTheirs } from './prior-learning.ts';
 import { gradebookFile, gradebookOf, readGrading, saveGrading } from './grades.ts';
+import {
+  listAssessmentSkills,
+  readSkillLinks,
+  saveSkillLinks,
+  skillEvidence,
+} from './skill-links.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   endOfDay,
+  ENROLMENT_LIST_TYPE,
   ENROLMENT_REVIEW_CHANGED,
   IMPORT_MEDIA_TYPE,
   RemoveEnrolmentQuery,
@@ -44,6 +51,7 @@ import { failure, type Answer, type SentCode } from './answers.ts';
 import { categoriesToFill, categoryRefused } from './category-limit.ts';
 import { changedMeanwhile, type SeenBefore } from './changed-meanwhile.ts';
 import { mark, takeBack } from './completion-mark.ts';
+import { addCourseParts } from './course-parts.ts';
 import {
   changeDates,
   changeRuleDue,
@@ -55,6 +63,8 @@ import {
 } from './course-due.ts';
 import { publishedUnseen as publishedSince } from './delete-seen.ts';
 import { checkAssignFile, saveAssignFile, type FileCall } from './assign-file.ts';
+import { checkList, saveList, type ListCall } from './enrolment-list.ts';
+import { checkGiveCourses, saveGiveCourses } from './give-courses.ts';
 import { checkSpreadsheet, importSpreadsheet, type GivenCourse } from './course-spreadsheet.ts';
 import {
   COURSES,
@@ -80,6 +90,12 @@ import {
   type DeletedOne,
 } from './deleted-courses.ts';
 import { ownDueOf } from './due-body.ts';
+import {
+  countCategoryRule,
+  createCategoryRule,
+  deleteCategoryRule,
+  listCategoryRules,
+} from './category-rules.ts';
 import { createRule, deleteRule, dryRun, type RuleBook } from './enrolment-rules.ts';
 import { fileOf, fileOfAll, standing } from './learner-file.ts';
 import { amongAsked } from './learners-among.ts';
@@ -147,6 +163,8 @@ interface State {
   rules: EnrolmentRule[];
   /** See RuleBook. */
   byRule: Set<string>;
+  /** Enrolments that a list of another system gave, so that a list may take them away. */
+  byList: Set<string>;
   tooMany: boolean;
   refuseNext: boolean;
   breakNext: boolean;
@@ -246,6 +264,7 @@ function stateFor(token: string): State {
     enrolments: seedEnrolments(token),
     rules: [],
     byRule: new Set(),
+    byList: new Set(),
     removalReviews: new Map(),
     failure: null,
     refuseNext: false,
@@ -575,6 +594,7 @@ function remove(call: Call, course: Course, userId: string | undefined): Answer 
       return failure('conflict', [detail]);
     }
     removeOwn(bookOf(call), row);
+    call.state.byList.delete(row.enrolmentId);
     call.state.removalReviews.delete(row.enrolmentId);
   }
   return ok(enrolmentOf(shown(call, row)));
@@ -732,26 +752,76 @@ const fileCall = (call: Call): FileCall => ({
   },
 });
 
+interface Given {
+  person: Person;
+  course: Course;
+}
+
+/** Enrolls one person by hand, or takes them back, with these days. */
+function assign(
+  call: Call,
+  { person, course }: Given,
+  ownDueAt: string | null,
+  endsAt: string | null,
+): Enrolled {
+  const { state } = call;
+  const row = rowOf(call, course, person.id) ?? enrolled(course.id, person, randomUUID());
+  if (!state.enrolments.includes(row)) {
+    state.enrolments.push(row);
+  }
+  if (row.removedAt !== null || state.byRule.has(row.enrolmentId)) {
+    state.removalReviews.delete(row.enrolmentId);
+  }
+  Object.assign(row, { removedAt: null, byHand: true, ownDueAt, endsAt });
+  state.byRule.delete(row.enrolmentId);
+  state.byList.delete(row.enrolmentId);
+  return row;
+}
+
+/** Every course for every person, unless the next enrollment is to be refused or to end unclear. */
+function giveCourses(call: Call): Answer {
+  const { state, body } = call;
+  const refused = refusedOnce(state, 'refuseNext');
+  if (refused) {
+    return refused;
+  }
+  const answer = saveGiveCourses(body, fileCall(call), (given, due) =>
+    assign(call, given, due ? ownDueOf(due) : null, null),
+  );
+  return refusedOnce(state, 'breakNext') ?? answer;
+}
+
+const listCall = (call: Call): ListCall => ({
+  ...fileCall(call),
+  isByList: ({ enrolmentId }) => call.state.byList.has(enrolmentId),
+});
+
+/** What a list of another system changes: what it gives it may take away, and nothing else. */
+const changeByList = (call: Call): Answer =>
+  saveList({
+    ...listCall(call),
+    seen: call.query.get('seen'),
+    give: (person, course) => {
+      const row = assign(call, { person, course }, null, null);
+      call.state.byList.add(row.enrolmentId);
+    },
+    take: (person, course) => {
+      const row = rowOf(call, course, person.id);
+      if (row) {
+        removeOwn(bookOf(call), row);
+        call.state.byList.delete(row.enrolmentId);
+      }
+    },
+  });
+
 /** Null when the answer is to be lost: the courses are assigned all the same. */
 function assignFile(call: Call): Answer | null {
   const { state, query } = call;
   const answer = saveAssignFile({
     ...fileCall(call),
     seen: query.get('seen'),
-    assign: ({ person, course, due, ends }) => {
-      const row = rowOf(call, course, person.id) ?? enrolled(course.id, person, randomUUID());
-      if (!state.enrolments.includes(row)) {
-        state.enrolments.push(row);
-      }
-      if (row.removedAt !== null || state.byRule.has(row.enrolmentId)) {
-        state.removalReviews.delete(row.enrolmentId);
-      }
-      Object.assign(row, {
-        ...{ removedAt: null, byHand: true },
-        ...{ ownDueAt: due && endOfDay(due), endsAt: ends && endOfDay(ends) },
-      });
-      state.byRule.delete(row.enrolmentId);
-    },
+    assign: ({ person, course, due, ends }) =>
+      assign(call, { person, course }, due && endOfDay(due), ends && endOfDay(ends)),
   });
   const isLost = state.loseNext;
   state.loseNext = false;
@@ -838,7 +908,7 @@ type Give = (rows: Enrolled[]) => Answer;
 /** The learners of a course the caller may see and the filters leave, as `give` has them. */
 function learnersOf(call: Call, course: Course, give: Give): Answer {
   const rows = seen(call).filter((row) => row.courseId === course.id);
-  const isAmong = amongAsked(call.token, call.query);
+  const isAmong = amongAsked(call.token, call.query, course.id);
   if ((call.mine !== null && rows.length === 0) || isAmong === null) {
     return failure('not_found');
   }
@@ -969,7 +1039,45 @@ const ROUTES: readonly Route[] = [
     run: (call) => checkAssignFile(fileCall(call)),
   },
   { method: 'POST', pattern: at('/enrolments/spreadsheet'), access: ENROL, run: assignFile },
+  {
+    method: 'POST',
+    pattern: at('/enrolments/several/check'),
+    access: ENROL,
+    run: (call) => checkGiveCourses(call.body, fileCall(call)),
+  },
+  { method: 'POST', pattern: at('/enrolments/several'), access: ENROL, run: giveCourses },
+  {
+    method: 'POST',
+    pattern: at('/enrolments/list/check'),
+    access: ENROL,
+    run: (call) => checkList(listCall(call)),
+  },
+  { method: 'POST', pattern: at('/enrolments/list'), access: ENROL, run: changeByList },
   { method: 'GET', pattern: at('/course-categories'), access: MANAGE, run: byCategory },
+  {
+    method: 'GET',
+    pattern: at('/category-rules'),
+    access: ENROL,
+    run: (call) => listCategoryRules(bookOf(call)),
+  },
+  {
+    method: 'POST',
+    pattern: at('/category-rules/dry-run'),
+    access: ENROL,
+    run: (call) => countCategoryRule(bookOf(call), call.body),
+  },
+  {
+    method: 'POST',
+    pattern: at('/category-rules'),
+    access: ENROL,
+    run: (call) => createCategoryRule(bookOf(call), call.body),
+  },
+  {
+    method: 'DELETE',
+    pattern: at(String.raw`\/category-rules\/([^/]+)`),
+    access: ENROL,
+    run: (call, [id]) => deleteCategoryRule(bookOf(call), id),
+  },
   {
     method: 'PATCH',
     pattern: at('/course-categories'),
@@ -1089,6 +1197,17 @@ const ROUTES: readonly Route[] = [
       ),
   },
   {
+    method: 'POST',
+    pattern: at(`${ONE}\\/modules\\/([^/]+)\\/parts`),
+    access: MANAGE,
+    run: (call, [id, moduleId]) =>
+      withCourse(call, id, (course) =>
+        addCourseParts(call.token, { course, moduleId }, call.body, (from) =>
+          courseNow(call.token, from),
+        ),
+      ),
+  },
+  {
     method: 'GET',
     pattern: at(`${ONE}/certificate-settings`),
     access: MANAGE,
@@ -1111,6 +1230,24 @@ const ROUTES: readonly Route[] = [
     pattern: at(`${ONE}/grade-settings`),
     access: MANAGE,
     run: (call, [id]) => withCourse(call, id, () => saveGrading(call.token, id, call.body)),
+  },
+  {
+    method: 'GET',
+    pattern: at('/assessment-skills'),
+    access: MANAGE,
+    run: listAssessmentSkills,
+  },
+  {
+    method: 'GET',
+    pattern: at(`${ONE}/skills`),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, () => readSkillLinks(call.token, id)),
+  },
+  {
+    method: 'PUT',
+    pattern: at(`${ONE}/skills`),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, () => saveSkillLinks(call.token, id, call.body)),
   },
   {
     method: 'POST',
@@ -1228,6 +1365,12 @@ const ROUTES: readonly Route[] = [
   },
   {
     method: 'GET',
+    pattern: at('/progress/people/([^/]+)/skill-evidence'),
+    access: REPORT,
+    run: (call, [id]) => skillEvidence(call.token, coursesOf(call, id)),
+  },
+  {
+    method: 'GET',
     pattern: at(`\\/progress${ONE}\\/learners`),
     access: REPORT,
     overUnits: true,
@@ -1273,6 +1416,10 @@ const FAILED: Record<'broken' | 'forbidden', SentCode> = {
   broken: 'internal',
   forbidden: 'forbidden',
 };
+
+/** Who is in one course now. */
+export const enrolledNow = (token: string, courseId: string): Enrolled[] =>
+  stateFor(token).enrolments.filter((row) => row.courseId === courseId && row.removedAt === null);
 
 /** The enrollments of the people in a manager's units, or in one of them. None is removed. */
 export function teamEnrolments(token: string, unit?: string): Enrolled[] {
@@ -1333,7 +1480,8 @@ function reachOf(token: string, { access, overUnits }: Route): Pick<Call, 'mine'
 }
 
 async function given(req: IncomingMessage): Promise<Pick<Call, 'body' | 'text'>> {
-  return req.headers['content-type'] === IMPORT_MEDIA_TYPE
+  const type = req.headers['content-type'];
+  return type === IMPORT_MEDIA_TYPE || type === ENROLMENT_LIST_TYPE
     ? { body: {}, text: await readText(req) }
     : { body: (await readJson(req)) as Partial<Course> };
 }
@@ -1445,7 +1593,7 @@ async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
 }
 
 export const isCoursesPath = (pathname: string): boolean =>
-  /^\/(__courses|courses|deleted-courses|course-categories|enrolments|progress)(\/|$)/.test(
+  /^\/(__courses|assessment-skills|courses|deleted-courses|course-categories|category-rules|enrolments|progress)(\/|$)/.test(
     pathname,
   );
 

@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import * as schema from '../schema.js';
+import { COURSE_PEOPLE_TABLES } from './course-people-tables.js';
 import { columns, type MovedTable } from './types.js';
 
 /** What a page of pictures or documents holds, as each can be large. */
@@ -7,7 +8,7 @@ const LARGE = 10;
 
 const PACKAGE_FILE = columns('package_id path_key path size content_type');
 
-/** What people can learn. */
+/** What people can learn, and then who is given it. */
 export const COURSE_TABLES: readonly MovedTable[] = [
   {
     // As it is, so courses keep their tool. It refuses to open until its owner adds the new address.
@@ -134,6 +135,10 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     ),
   },
   {
+    table: schema.courseSkills,
+    moves: columns('course_id skill_id organisation_id'),
+  },
+  {
     table: schema.assessmentSkills,
     moves: columns('id organisation_id course_item_id library_item_id skill_id'),
   },
@@ -165,4 +170,5 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     whose: (organisationId) =>
       sql`package_id in (select id from cmi5_packages where organisation_id = ${organisationId})`,
   },
+  ...COURSE_PEOPLE_TABLES,
 ];

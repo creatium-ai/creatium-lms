@@ -3,6 +3,7 @@ import type {
   CalendarLink,
   LearnerThemeId,
   MyCompanyPolicy,
+  NoticeChoices,
   PriorLearning,
 } from '@open-lms/contracts';
 import type { LmsRow } from '../../_lms/row';
@@ -112,6 +113,8 @@ export interface SettingsProps {
   policies?: readonly MyCompanyPolicy[];
   /** What the person learned elsewhere. Left out with an API that does not know of it yet. */
   priorLearning?: readonly PriorLearning[] | 'failed';
+  /** The emails and alerts they get, and which of them they turned off. */
+  notices?: NoticeChoices['items'];
 }
 
 /**

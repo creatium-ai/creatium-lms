@@ -256,6 +256,8 @@ describe('an audit record as a sentence', () => {
     ['course.announcement_deleted', 'Asha Rao deleted an announcement from Safety basics'],
     ['course.exported', 'Asha Rao exported Safety basics'],
     ['course.learners_exported', 'Asha Rao exported the learners of Safety basics'],
+    ['course.group_added', 'Asha Rao added a group to Safety basics'],
+    ['course.group_set_changed', 'Asha Rao changed a set of groups of Safety basics'],
     ['course.picture_ordered', 'Asha Rao had a picture made for Safety basics'],
   ])('names the course that was changed (%s)', (action, expected) => {
     const subject = { ...PERSON, type: 'course', name: 'Safety basics' };
@@ -273,6 +275,13 @@ describe('an audit record as a sentence', () => {
     const subject = { ...PERSON, type: 'organisation', name: null };
     expect(sentence(event({ action: 'enrolment.exported', subject }))).toBe(
       'Asha Rao exported the learners of every course in this organization',
+    );
+  });
+
+  it('says that someone gave several courses at once', () => {
+    const subject = { ...PERSON, type: 'organisation', name: null };
+    expect(sentence(event({ action: 'enrolment.several_added', subject }))).toBe(
+      'Asha Rao gave courses to people in this organization',
     );
   });
 

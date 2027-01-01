@@ -1,7 +1,6 @@
 import { getTableName, sql, type SQL } from 'drizzle-orm';
 import { getTableConfig, type PgColumn } from 'drizzle-orm/pg-core';
 import { COURSE_TABLES } from './course-tables.js';
-import { ENROLMENT_TABLES } from './enrolment-tables.js';
 import { PEOPLE_TABLES } from './people-tables.js';
 import { PROGRESS_TABLES } from './progress-tables.js';
 import { type MovedTable } from './types.js';
@@ -15,7 +14,6 @@ import { type MovedTable } from './types.js';
 export const MOVED_TABLES = [
   ...PEOPLE_TABLES,
   ...COURSE_TABLES,
-  ...ENROLMENT_TABLES,
   ...PROGRESS_TABLES,
 ];
 

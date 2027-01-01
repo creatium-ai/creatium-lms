@@ -88,6 +88,10 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
     ),
   },
   {
+    table: schema.mutedNotices,
+    moves: columns('organisation_id user_id notice channel created_at'),
+  },
+  {
     table: schema.learnerActivity,
     moves: columns('user_id organisation_id last_active_at'),
   },
@@ -146,6 +150,10 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
       `field_id user_id organisation_id about kind is_unique text_value number_value date_value
        option_id updated_at`,
     ),
+  },
+  {
+    table: schema.workDetails,
+    moves: columns('user_id organisation_id direct_manager_id start_date updated_at'),
   },
   {
     table: schema.roleSkillTargets,

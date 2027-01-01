@@ -11,6 +11,7 @@ import {
   MyBadges,
   MyLms,
   MyPolicies,
+  NoticeSwitches,
   PriorLearning,
 } from './parts';
 import ui from './ui.module.css';
@@ -24,6 +25,7 @@ export function Settings({
   badges,
   policies,
   priorLearning,
+  notices,
   ...own
 }: SettingsProps): JSX.Element {
   return (
@@ -37,6 +39,7 @@ export function Settings({
       {lms ? <MyLms items={lms} /> : null}
       <CalendarCard calendar={calendar} />
       {badges ? <MyBadges {...badges} /> : null}
+      {notices ? <NoticeSwitches items={notices} /> : null}
       {policies ? <MyPolicies items={policies} /> : null}
       {priorLearning ? <PriorLearning items={priorLearning} /> : null}
       {desktopApp ? <DesktopLink /> : null}

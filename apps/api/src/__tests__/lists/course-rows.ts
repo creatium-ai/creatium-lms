@@ -116,4 +116,7 @@ export async function giveCourse(
     createdAt: at(i),
   }));
   await db.insert(s.enrolmentRules).values(rows);
+  // No course is in it, so it gives nobody anything.
+  const ofCategory = rows.map(({ courseId: _course, ...row }) => ({ ...row, category: 'Listed' }));
+  await db.insert(s.categoryRules).values(ofCategory);
 }

@@ -23,6 +23,7 @@ const refuse = (code: FailureCode, status: number) =>
   });
 
 beforeEach(() => {
+  vi.mocked(revalidatePath).mockReset();
   vi.mocked(enrollInCourse).mockReset();
   vi.mocked(readMyCourse)
     .mockReset()

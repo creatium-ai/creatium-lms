@@ -23,6 +23,7 @@ import type { AddressParams } from '../_list/list-state';
 import { loadMayRead } from '../_mayread/load';
 import { loadModules } from '../_modules/load';
 import { loadRemoved } from '../_removed/load';
+import { loadSkillsCard } from '../_skills/load';
 import { loadOtherTools } from '../_tool/load';
 import { loadWikiCard } from '../_wiki/load';
 
@@ -33,7 +34,7 @@ interface PageProps {
 
 export const generateMetadata = adminTitle('courses', { name: courseName });
 
-const MARKS = ['added', 'changed', 'copied', 'enrol'] as const;
+const MARKS = ['added', 'changed', 'copied', 'again', 'offered', 'enrol'] as const;
 
 function markOf(query: AddressParams | undefined): Mark {
   return MARKS.find((mark) => query?.[mark] === '1') ?? null;
@@ -63,15 +64,16 @@ function loadPeople({ id, published }: Course, abilities: Abilities, query: Addr
 /** What only someone who may change the course sets up in its Details. */
 async function loadSettings(course: Course, abilities: Abilities, lms: string) {
   if (!abilities.manageCourses) {
-    return { certificates: null, grades: null, announcements: null, wiki: null };
+    return { certificates: null, grades: null, announcements: null, wiki: null, skills: null };
   }
-  const [certificates, grades, announcements, wiki] = await Promise.all([
+  const [certificates, grades, announcements, wiki, skills] = await Promise.all([
     loadCertificateCard(course, lms),
     loadGradesCard(course.id),
     loadAnnouncementsCard(course, abilities.sendAnnouncements),
     loadWikiCard(course),
+    loadSkillsCard(course.id),
   ]);
-  return { certificates, grades, announcements, wiki };
+  return { certificates, grades, announcements, wiki, skills };
 }
 
 /**

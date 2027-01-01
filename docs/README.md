@@ -102,6 +102,7 @@ The long versions, with every setting and command.
 - [Renewing a certificate](certificate-renewal.md)
 - [The wiki of a course](course-wiki.md)
 - [Assign courses from a spreadsheet](assign-from-a-spreadsheet.md)
+- [Update courses from another system](courses-from-another-system.md)
 - [Write a book with chapters](books.md)
 - [A course as a file](course-file.md)
 - [Analytics](analytics.md) and the [audit log](audit-log.md)

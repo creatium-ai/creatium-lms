@@ -100,6 +100,7 @@ describe('one course', () => {
     const menu = openMore();
     expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       'Copy course',
+      'Start again with new people',
       'Download course',
       'Unpublish',
       'Audit log',

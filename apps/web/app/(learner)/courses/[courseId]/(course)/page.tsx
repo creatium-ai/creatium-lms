@@ -43,7 +43,7 @@ async function sampleOf(courseId: string) {
 }
 
 /** A course of several items is a list to choose from; one of a single item opens as that item. */
-async function modulesOf({ course }: MyCourse, openFailed: boolean) {
+async function modulesOf({ course, groups }: MyCourse, openFailed: boolean) {
   const result = await readOutlineOnce(course.id);
   if (!result.ok) {
     return courseRefused(result.failure);
@@ -52,7 +52,7 @@ async function modulesOf({ course }: MyCourse, openFailed: boolean) {
   const { Course, Panel } = await currentTheme();
   const only = opensAs(outline);
   if (only === undefined) {
-    return <Course course={toCourse(outline, course.description)} />;
+    return <Course course={{ ...toCourse(outline, course.description), groups }} />;
   }
   const about = course.description;
   return (

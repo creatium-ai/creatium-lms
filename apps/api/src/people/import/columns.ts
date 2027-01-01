@@ -15,7 +15,7 @@ export interface Columns<Name extends string> {
   needed: readonly [Name, ...Name[]];
 }
 
-const plain = (heading: string): string =>
+export const plain = (heading: string): string =>
   heading
     .trim()
     .toLowerCase()
@@ -95,7 +95,7 @@ function placesOf<Name extends string>(names: readonly (Name | undefined)[]): Ma
   const places = new Map<Name, number>();
   names.forEach((name, at) => {
     if (name && places.has(name)) {
-      throw columnsFault(`The first line names the ${name} column twice`);
+      throw columnsFault(`The first line names the ${name.trim()} column twice`);
     }
     if (name) {
       places.set(name, at);

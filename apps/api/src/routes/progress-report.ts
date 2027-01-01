@@ -79,7 +79,7 @@ function registerCourseReports(api: Api, db: () => Database): void {
     response: CourseProgress,
     mcp: courseLearnersTool,
     handler: async ({ principal, scope, params, query: { cursor, ...query } }) => {
-      await mustSeeAmong(db(), { principal, scope }, query);
+      await mustSeeAmong(db(), { principal, scope }, params.courseId, query);
       const after = decodeCursor(EnrolmentListKey, cursor);
       return learnersPage(db(), {
         scope,
@@ -112,10 +112,10 @@ function registerLearnersFile(api: Api, db: () => Database): void {
     ...A_FILE,
     errors: ['not_found'],
     handler: async ({ principal, scope, params: { courseId }, query, requestId }) => {
-      await mustSeeAmong(db(), { principal, scope }, query);
+      const named = await mustSeeAmong(db(), { principal, scope }, courseId, query);
       const { csv, rows } = await learnersFile(db(), { scope, courseId, ...query });
       const { status: filter, unitId, groupId } = query;
-      const details = { filter, rows: String(rows), unitId, groupId };
+      const details = { filter, rows: String(rows), unitId, groupId, ...named };
       await recordLearnersFile(db(), actorOf(principal, requestId), courseId, details);
       return csv;
     },

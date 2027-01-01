@@ -5,6 +5,7 @@ import { PERSON_TABLES } from './person-tables.js';
 import { REPORT_TABLES } from './report-tables.js';
 import { PRIOR_LEARNING_TABLES } from './prior-learning-tables.js';
 import { SAVED_TABLES } from './saved-tables.js';
+import { SERVICE_TABLES } from './service-tables.js';
 import { PERSON_FILES, type GivenTable } from './types.js';
 
 /**
@@ -14,6 +15,7 @@ import { PERSON_FILES, type GivenTable } from './types.js';
  */
 export const GIVEN_TABLES: readonly GivenTable[] = [
   ...PERSON_TABLES,
+  ...SERVICE_TABLES,
   ...REPORT_TABLES,
   ...NOTIFICATION_TABLES,
   ...LEARNING_TABLES,

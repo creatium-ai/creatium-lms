@@ -14,6 +14,8 @@ import { durationText, KIND_LABEL } from '../_courses/course-row';
 import { LocalDate } from '../_courses/LocalDate';
 import { AndDueDay } from '../_courses/DueDay';
 import { dueOfCourse, type PathDue } from '../_courses/path-groups';
+import { LessonNotes } from '../_notes/LessonNotes';
+import { NoteMoments } from '../_notes/moments';
 import { SurveyCard } from '../_survey/SurveyCard';
 import { coursePath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { FramedNews } from './AfterCourse';
@@ -25,7 +27,8 @@ import { Under, useLessonFrame, useLessonParts, type LessonFrameProps } from './
 import { Outcomes } from './Outcomes';
 import { Column, Split } from './Outline.styles';
 import { PLAYERS } from './players';
-import { useCourse, type Playable } from './use-course';
+import { useCourse, type LivePlayable, type Playable } from './use-course';
+import { YourGroups } from './YourGroups';
 import { completedOn } from '../_courses/completed-on';
 
 export interface CourseViewProps {
@@ -85,11 +88,12 @@ interface PageProps {
   objectives: readonly string[] | undefined;
   /** The player. */
   children: ReactNode;
+  notes: ReactNode;
   survey: ReactNode;
 }
 
 /** The player with its title and what it came to, and how far it is beside them. */
-function Page({ course, due, objectives, children, survey }: PageProps): JSX.Element {
+function Page({ course, due, objectives, children, notes, survey }: PageProps): JSX.Element {
   const parts = useLessonParts();
   return (
     <Split>
@@ -108,6 +112,7 @@ function Page({ course, due, objectives, children, survey }: PageProps): JSX.Ele
             </p>
           </Title>
         </TitleRow>
+        {notes}
         <Completed course={course} />
         {survey}
         {course.course.description ? <Description>{course.course.description}</Description> : null}
@@ -135,19 +140,20 @@ function Award({ course, opens }: { course: Playable; opens: boolean }): JSX.Ele
   ) : null;
 }
 
-/** One course: what it is, how far the learner is, and the player for its kind. */
-export function CourseView({ course: source, paths, openFailed = false }: CourseViewProps) {
-  const live = useCourse(source);
-  const Frame = useLessonFrame();
-  if (live.midway !== null) {
-    return <MidwayMessage midway={live.midway} paths={paths} endsAt={source.endsAt} />;
-  }
+interface PlayedProps {
+  live: LivePlayable;
+  paths: AuthPaths;
+  openFailed: boolean;
+}
+
+/** The player, or why there is none, with the certificate the course came to. */
+function Played({ live, paths, openFailed }: PlayedProps): JSX.Element {
   const { course } = live;
-  const due = dueOfCourse(source, course.state === 'completed');
   const Player = playerFor(course);
-  const player = (
+  const Frame = useLessonFrame();
+  return (
     <>
-      {openFailed && course === source && canTryAgain(course) ? <OpenFailed /> : null}
+      {openFailed && canTryAgain(course) ? <OpenFailed /> : null}
       {Player ? (
         <Player live={live} paths={paths} />
       ) : (
@@ -157,14 +163,37 @@ export function CourseView({ course: source, paths, openFailed = false }: Course
       {Frame ? <FramedNews /> : null}
     </>
   );
-  const survey = <SurveyCard courseId={course.course.id} isDone={course.state === 'completed'} />;
-  return Frame === null ? (
-    <Page {...{ course, due, survey }} objectives={source.course.objectives}>
-      {player}
-    </Page>
-  ) : (
-    <Frame title={course.course.title} lesson={course} due={due} back={TO_COURSES} after={survey}>
-      {player}
-    </Frame>
+}
+
+/** One course: what it is, how far the learner is, and the player for its kind. */
+export function CourseView({ course: source, paths, openFailed = false }: CourseViewProps) {
+  const live = useCourse(source);
+  const Frame = useLessonFrame();
+  if (live.midway !== null) {
+    return <MidwayMessage midway={live.midway} paths={paths} endsAt={source.endsAt} />;
+  }
+  const { course } = live;
+  const due = dueOfCourse(source, course.state === 'completed');
+  const player = <Played live={live} paths={paths} openFailed={openFailed && course === source} />;
+  const survey = (
+    <>
+      <YourGroups groups={source.groups} />
+      <SurveyCard courseId={course.course.id} isDone={course.state === 'completed'} />
+    </>
+  );
+  const notes = playerFor(course) ? <LessonNotes courseId={course.course.id} /> : null;
+  const { title } = course.course;
+  return (
+    <NoteMoments>
+      {Frame === null ? (
+        <Page {...{ course, due, notes, survey }} objectives={source.course.objectives}>
+          {player}
+        </Page>
+      ) : (
+        <Frame {...{ title, due, notes }} lesson={course} back={TO_COURSES} after={survey}>
+          {player}
+        </Frame>
+      )}
+    </NoteMoments>
   );
 }

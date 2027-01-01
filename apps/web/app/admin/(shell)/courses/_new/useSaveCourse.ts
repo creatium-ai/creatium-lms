@@ -141,6 +141,7 @@ function noteOf({ courseId, edit, needsRequired }: NewCourseState, isLive: boole
 function packagesOf(course: NewCourseState, { run, over, isLive }: ReturnType<typeof useSaving>) {
   const { courseId, edit } = course;
   const packages: PackageHost = {
+    courseId,
     note: noteOf(course, isLive),
     isDraft: !isLive,
     isLive,

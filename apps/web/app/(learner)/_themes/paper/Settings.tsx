@@ -12,6 +12,7 @@ import {
   MyBadges,
   MyLms,
   MyPolicies,
+  NoticeSwitches,
   PriorLearning,
 } from './parts';
 import { Profile } from './Profile';
@@ -40,6 +41,7 @@ export function Settings({
   badges,
   policies,
   priorLearning,
+  notices,
   ...own
 }: SettingsProps): JSX.Element {
   const showsApps = useShowsApps(own.connectors.length);
@@ -53,6 +55,7 @@ export function Settings({
           {lms ? <MyLms items={lms} /> : null}
           <CalendarCard calendar={calendar} />
           {badges ? <MyBadges {...badges} /> : null}
+          {notices ? <NoticeSwitches items={notices} /> : null}
           {policies ? <MyPolicies items={policies} /> : null}
           {priorLearning ? <PriorLearning items={priorLearning} /> : null}
           {desktopApp ? <DesktopLink /> : null}

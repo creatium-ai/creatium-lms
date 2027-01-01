@@ -1,6 +1,9 @@
 import { seenKey as assignKey } from '../../assign-file/assignments.js';
 import { type Judged } from '../../assign-file/judge.js';
+import { listKey } from '../../enrolment-list/changes.js';
+import { type Weighed } from '../../enrolment-list/weigh.js';
 import { seenKey } from '../../course-spreadsheet/checked.js';
+import { seenKey as giveKey } from '../../give-courses/weigh.js';
 import { type Ask } from './two-organisations.js';
 import { DELETION, JOIN_CODE, REMOVAL, type Things } from './things.js';
 
@@ -11,6 +14,9 @@ const at =
   (ids) => ({ path: path(ids), ...(body && { body: body(ids) }), type });
 
 const LINK = { kind: 'link', url: 'https://learn.example.test/a' };
+/** Parts of another course for the course with modules. */
+const PARTS = { fromRevision: 0, revision: 0, wasPublished: true };
+const partsPath = (a: Things) => `/courses/${a.dividedCourse}/modules/${a.module}/parts`;
 const NEW_ITEM = { title: 'New', content: { ...LINK } };
 const iconPath = ({ iconVersion }: Things) => '/admin/brand/icon?version=' + iconVersion;
 const versionedIconPath = ({ iconVersion }: Things) =>
@@ -31,7 +37,16 @@ const CSV = Buffer.from('email,name\nnew@example.test,New\n');
 const COURSES = Buffer.from('course,lesson,address\nNew,One,https://learn.example.test/a\n');
 /** A course that the admin does not have yet. */
 const ASSIGNED = (a: Things) => Buffer.from(`email,course\n${a.leadEmail},${a.videoCourse}\n`);
+const CHOICE = (a: Things) => ({ userIds: [a.lead], courseIds: [a.askedCourse] });
+/** What the check says of that choice: all of it is new, nothing is left out, and emails go out. */
+const CHOICE_KEY = (a: Things) => {
+  const pair = { userId: a.lead, courseId: a.askedCourse, dueAt: null };
+  return giveKey([{ ...pair, endsAt: null, endIsNew: false }], new Map(), [[], [], true]);
+};
 const NO_LINE = [{ outcome: 'refused', line: { line: 2 } }] as Judged[];
+const LISTED = (a: Things) =>
+  Buffer.from(`email,course,change\n${a.leadEmail},${a.videoCourse},add\n`);
+const NO_LISTED = [{ outcome: 'refused', line: { line: 2 } }] as Weighed[];
 const FILE = Buffer.from('not a zip');
 const CAPTIONS = Buffer.from('WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n');
 const TOOL = {
@@ -43,6 +58,7 @@ const TOOL = {
 };
 // Only ever compared with the one on the attempt.
 const LAUNCH = '7d6f5c1e-3f0a-4c8e-9a51-0c2b4e8f1a90';
+const NEW_NOTE = { id: '5b0e6a52-1d3c-4f7e-8a90-6c1d2e3f4a5b', text: 'New', atSeconds: 12 };
 const PROVIDER = '/admin/ai-provider/openai';
 const devices = '/me/devices';
 const phone = { token: 'test-phone' };
@@ -109,6 +125,11 @@ const requests: Record<string, With | With[]> = {
     () => ({ displayName: 'New name' }),
   ),
   'GET /me/calendar-link': at(() => '/me/calendar-link'),
+  'GET /me/notice-choices': at(() => '/me/notice-choices'),
+  'PUT /me/notice-choices': at(
+    () => '/me/notice-choices',
+    () => ({ notice: 'course_due', channel: 'email', on: false }),
+  ),
   'GET /me/devices': at(() => devices),
   'PUT /me/devices': at(
     () => devices,
@@ -170,6 +191,10 @@ const requests: Record<string, With | With[]> = {
     at(
       (a) => `/people/${a.person}`,
       (a) => ({ ownFields: [{ id: a.ownField, value: a.ownOption }] }),
+    ),
+    at(
+      (a) => `/people/${a.person}`,
+      (a) => ({ directManagerId: a.person }),
     ),
   ],
   'POST /people/:id/deactivate': at((a) => `/people/${a.person}/deactivate`),
@@ -606,6 +631,10 @@ const requests: Record<string, With | With[]> = {
       }),
     ),
   ],
+  'POST /courses/:courseId/modules/:moduleId/parts': [
+    at(partsPath, (a) => ({ ...PARTS, fromCourseId: a.course, itemIds: [a.course] })),
+    at(partsPath, (a) => ({ ...PARTS, fromCourseId: a.course, moduleIds: [a.module] })),
+  ],
   'GET /courses/:courseId/catalog': at((a) => `/courses/${a.course}/catalog`),
   'PUT /courses/:courseId/catalog': at(
     (a) => `/courses/${a.course}/catalog`,
@@ -619,6 +648,12 @@ const requests: Record<string, With | With[]> = {
     () => '/me/catalog/code',
     () => ({ code: JOIN_CODE }),
   ),
+  'GET /courses/:courseId/skills': at((a) => `/courses/${a.course}/skills`),
+  'PUT /courses/:courseId/skills': at(
+    (a) => `/courses/${a.course}/skills`,
+    (a) => ({ skillIds: [], was: [a.skill] }),
+  ),
+  'GET /me/skills/:skillId/courses': at((a) => `/me/skills/${a.skill}/courses`),
   'GET /me/catalog': at(() => '/me/catalog'),
   'PUT /me/catalog/:courseId': at((a) => `/me/catalog/${a.course}`),
   'DELETE /me/catalog/:courseId': at((a) => `/me/catalog/${a.course}`),
@@ -666,6 +701,43 @@ const requests: Record<string, With | With[]> = {
   'GET /me/courses/:courseId/wiki': at((a) => `/me/courses/${a.course}/wiki`),
   'GET /me/courses/:courseId/wiki/pictures/:pictureId': at(
     (a) => `/me/courses/${a.course}/wiki/pictures/${a.wikiPicture}`,
+  ),
+  'GET /courses/:courseId/groups': at((a) => `/courses/${a.course}/groups`),
+  'POST /courses/:courseId/groups': at(
+    (a) => `/courses/${a.course}/groups`,
+    (a) => ({ name: 'Morning class', personIds: [a.lead] }),
+  ),
+  'PATCH /courses/:courseId/groups/:groupId': at(
+    (a) => `/courses/${a.course}/groups/${a.courseGroup}`,
+    (a) => ({ name: 'Evening class', add: [a.lead] }),
+  ),
+  'DELETE /courses/:courseId/groups/:groupId': at(
+    (a) => `/courses/${a.course}/groups/${a.courseGroup}`,
+  ),
+  'GET /courses/:courseId/group-people': at(
+    (a) => `/courses/${a.course}/group-people?groupId=${a.courseGroup}`,
+  ),
+  // One person cannot be split, so a company's own course answers that.
+  'GET /courses/:courseId/group-split': at((a) => `/courses/${a.course}/group-split?into=2`),
+  'POST /courses/:courseId/group-split': at(
+    (a) => `/courses/${a.course}/group-split`,
+    (a) => ({
+      groups: [
+        { name: 'Group 1', personIds: [a.lead] },
+        { name: 'Group 2', personIds: [] },
+      ],
+    }),
+  ),
+  'POST /courses/:courseId/group-sets': at(
+    (a) => `/courses/${a.course}/group-sets`,
+    (a) => ({ name: 'Classes', groupIds: [a.courseGroup, a.otherCourseGroup] }),
+  ),
+  'PATCH /courses/:courseId/group-sets/:setId': at(
+    (a) => `/courses/${a.course}/group-sets/${a.courseGroupSet}`,
+    () => ({ name: 'Classes' }),
+  ),
+  'DELETE /courses/:courseId/group-sets/:setId': at(
+    (a) => `/courses/${a.course}/group-sets/${a.courseGroupSet}`,
   ),
   'GET /courses/:courseId/survey': at((a) => `/courses/${a.course}/survey`),
   'PUT /courses/:courseId/survey': at(
@@ -807,6 +879,21 @@ const requests: Record<string, With | With[]> = {
     ASSIGNED,
     'text/csv',
   ),
+  'POST /enrolments/several/check': at(() => '/enrolments/several/check', CHOICE),
+  'POST /enrolments/several': at(
+    () => '/enrolments/several',
+    (a) => ({ ...CHOICE(a), seen: CHOICE_KEY(a) }),
+  ),
+  'POST /enrolments/list/check': at(
+    () => '/enrolments/list/check',
+    LISTED,
+    'application/octet-stream',
+  ),
+  'POST /enrolments/list': at(
+    (a) => `/enrolments/list?seen=${listKey(LISTED(a), NO_LISTED, false)}`,
+    LISTED,
+    'application/octet-stream',
+  ),
   'PUT /courses/:courseId/enrolments/:userId': at(
     (a) => `/courses/${a.course}/enrolments/${a.person}`,
   ),
@@ -824,6 +911,25 @@ const requests: Record<string, With | With[]> = {
   'DELETE /courses/:courseId/enrolments/:userId/completion': at(
     (a) => `/courses/${a.course}/enrolments/${a.person}/completion`,
   ),
+  'GET /category-rules': at(() => '/category-rules'),
+  'POST /category-rules/dry-run': at(
+    () => '/category-rules/dry-run',
+    (a) => ({ category: 'Real category', target: { kind: 'group', groupId: a.group } }),
+  ),
+  'POST /category-rules': [
+    at(
+      () => '/category-rules',
+      (a) => ({ category: 'Real category', target: { kind: 'group', groupId: a.group } }),
+    ),
+    at(
+      () => '/category-rules',
+      (a) => ({
+        category: 'Real category',
+        target: { kind: 'unit', orgUnitId: a.unit, includeDescendants: true },
+      }),
+    ),
+  ],
+  'DELETE /category-rules/:ruleId': at((a) => `/category-rules/${a.categoryRule}`),
   'GET /courses/:courseId/enrolment-rules': at((a) => `/courses/${a.course}/enrolment-rules`),
   'POST /courses/:courseId/enrolment-rules/dry-run': [
     at(
@@ -859,6 +965,10 @@ const requests: Record<string, With | With[]> = {
     at(
       (a) => `/courses/${a.course}/enrolment-rules`,
       (a) => ({ target: { kind: 'course', afterCourseId: a.dividedCourse } }),
+    ),
+    at(
+      (a) => `/courses/${a.course}/enrolment-rules`,
+      (a) => ({ target: { kind: 'course', afterCourseId: a.dividedCourse, enrolled: true } }),
     ),
   ],
   'PATCH /courses/:courseId/enrolment-rules/:ruleId': at(
@@ -935,6 +1045,28 @@ const requests: Record<string, With | With[]> = {
     () => ({ withNames: true, answers: [{ questionId: LAUNCH, stars: 5 }] }),
   ),
   'POST /me/courses/:courseId/survey/skip': at((a) => `/me/courses/${a.course}/survey/skip`),
+  'GET /me/notes': [
+    at(() => '/me/notes'),
+    at((a) => `/me/notes?courseId=${a.course}`),
+    at((a) => `/me/notes?courseId=${a.dividedCourse}&itemId=${a.item}`),
+  ],
+  'GET /me/notes/:noteId': at((a) => `/me/notes/${a.note}`),
+  // Its own id is the sender's to pick, so it names nothing.
+  'POST /me/notes': [
+    at(
+      () => '/me/notes',
+      (a) => ({ ...NEW_NOTE, courseId: a.course }),
+    ),
+    at(
+      () => '/me/notes',
+      (a) => ({ ...NEW_NOTE, courseId: a.dividedCourse, itemId: a.item }),
+    ),
+  ],
+  'PUT /me/notes/:noteId': at(
+    (a) => `/me/notes/${a.note}`,
+    () => ({ text: 'Changed', atSeconds: null, version: 1 }),
+  ),
+  'DELETE /me/notes/:noteId': at((a) => `/me/notes/${a.note}?version=1`),
   'GET /me/lesson-search': at(() => '/me/lesson-search?q=real'),
   'POST /me/courses/:courseId/launch': at((a) => `/me/courses/${a.course}/launch`),
   'GET /me/courses/:courseId/items/:itemId/file': at(
@@ -1025,6 +1157,7 @@ const requests: Record<string, With | With[]> = {
     at((a) => `/progress/courses/${a.course}/lessons`),
     at((a) => `/progress/courses/${a.course}/lessons?unitId=${a.unit}`),
     at((a) => `/progress/courses/${a.course}/lessons?groupId=${a.group}`),
+    at((a) => `/progress/courses/${a.course}/lessons?courseGroupId=${a.courseGroup}`),
   ],
   'GET /progress/courses/:courseId/gradebook': [
     at((a) => `/progress/courses/${a.dividedCourse}/gradebook`),
@@ -1038,6 +1171,8 @@ const requests: Record<string, With | With[]> = {
     at((a) => `/progress/courses/${a.course}/learners?status=not_finished`),
     at((a) => `/progress/courses/${a.course}/learners?unitId=${a.unit}`),
     at((a) => `/progress/courses/${a.course}/learners?groupId=${a.group}`),
+    at((a) => `/progress/courses/${a.course}/learners?courseGroupId=${a.courseGroup}`),
+    at((a) => `/progress/courses/${a.course}/learners?courseGroupSetId=${a.courseGroupSet}`),
   ],
   'GET /progress/courses/:courseId/learners/:userId/lessons': at(
     (a) => `/progress/courses/${a.dividedCourse}/learners/${a.lead}/lessons`,
@@ -1046,6 +1181,7 @@ const requests: Record<string, With | With[]> = {
     at((a) => `/progress/courses/${a.course}/learners/export`),
     at((a) => `/progress/courses/${a.course}/learners/export?unitId=${a.unit}`),
     at((a) => `/progress/courses/${a.course}/learners/export?groupId=${a.group}`),
+    at((a) => `/progress/courses/${a.course}/learners/export?courseGroupId=${a.courseGroup}`),
   ],
   'GET /progress/learners/export': [
     at(() => '/progress/learners/export'),
@@ -1065,6 +1201,9 @@ const requests: Record<string, With | With[]> = {
   'POST /progress/people/:id/prior-learning/:priorLearningId/review': at(
     (a) => `/progress/people/${a.person}/prior-learning/${a.theirPriorLearning}/review`,
     () => ({ revision: 1, decision: 'accept' }),
+  ),
+  'GET /progress/people/:id/skill-evidence': at(
+    (a) => `/progress/people/${a.person}/skill-evidence`,
   ),
   'GET /progress/summary': [
     at(() => '/progress/summary'),
@@ -1161,7 +1300,10 @@ const requests: Record<string, With | With[]> = {
   'GET /admin/reminders': at(() => '/admin/reminders'),
   'PUT /admin/reminders': at(
     () => '/admin/reminders',
-    () => ({ enabled: false, managers: false, daysBefore: [7], daysAfter: [] }),
+    () => ({
+      ...{ enabled: false, managers: false, completions: false },
+      ...{ daysBefore: [7], daysAfter: [] },
+    }),
   ),
   'POST /admin/scim/tokens': at(
     () => '/admin/scim/tokens',

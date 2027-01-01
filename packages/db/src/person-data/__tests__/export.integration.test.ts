@@ -53,10 +53,27 @@ const records = () =>
 
 describe("one person's data", () => {
   it('has rows of every table in the list', async () => {
-    const { outcome, data } = await readAs(admin, seeded.person.id);
+    const { outcome, data } = await readAs({ ...admin, id: seeded.person.id });
     expect(outcome).toEqual({ ok: true, file: 'the file' });
     expect(Object.keys(data)).toEqual(GIVEN_TABLES.map(({ as }) => as));
     expect(Object.keys(data).filter((as) => data[as].length === 0)).toEqual([]);
+  });
+
+  it('gives their private notes to themselves and to no admin', async () => {
+    const { data } = await readAs({ ...admin, id: seeded.person.id });
+    expect(data.lesson_notes).toEqual([
+      expect.objectContaining({
+        text: 'Ask about the rye oven',
+        at_seconds: 83,
+        course: expect.stringMatching(/^Bread/),
+      }),
+    ]);
+    const asked = await readAs(admin, seeded.person.id);
+    expect(asked.outcome.ok).toBe(true);
+    expect(asked.data).not.toHaveProperty('lesson_notes');
+    expect(JSON.stringify(asked.data)).not.toContain('rye oven');
+    const others = GIVEN_TABLES.map(({ as }) => as).filter((as) => as !== 'lesson_notes');
+    expect(Object.keys(asked.data)).toEqual(others);
   });
 
   it('keeps anonymous feedback separate and gives only the named answers of this learner', async () => {
@@ -80,6 +97,17 @@ describe("one person's data", () => {
     );
     const values = ['Rye bread', '2026-12-28', '12.5', '4711'];
     expect(own.sort()).toEqual(names.map((name, at) => [name, values[at]]));
+  });
+
+  it('says that they have a direct manager, without a name, and their first day', async () => {
+    const { data } = await readAs(admin, seeded.person.id);
+    expect(data.work).toEqual([
+      {
+        direct_manager: 'a colleague',
+        start_date: '2024-03-01',
+        updated_at: expect.any(String),
+      },
+    ]);
   });
 
   it('names nobody else, and has no secret', async () => {

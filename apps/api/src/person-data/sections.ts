@@ -33,6 +33,10 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
     title: 'Details your company added',
     columns: [['field', 'Field'], ['value', 'Value'], CHANGED],
   },
+  work: {
+    title: 'Work',
+    columns: [['direct_manager', 'Direct manager'], ['start_date', 'Start date'], CHANGED],
+  },
   roles: { title: 'Roles', columns: [['role', 'Role'], ['team', 'Only for team'], HOW, SINCE] },
   teams: { title: 'Teams', columns: [['team', 'Team'], HOW, SINCE] },
   groups: { title: 'Groups', columns: [['group', 'Group'], HOW, SINCE] },
@@ -57,6 +61,10 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['completed_at', 'Completed'],
       ['removed_at', 'Removed'],
     ],
+  },
+  course_groups: {
+    title: 'Groups in courses',
+    columns: [COURSE, ['group', 'Group'], SINCE],
   },
   course_requests: {
     title: 'Courses asked for',
@@ -123,6 +131,14 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
   ...REPORT_SECTIONS,
   notification_groups: { title: 'Notification groups', columns: [['group', 'Group'], SINCE] },
   notification_people: { title: 'Chosen for notifications', columns: [['created_at', 'Chosen']] },
+  notices_off: {
+    title: 'Emails and alerts you turned off',
+    columns: [
+      ['notice', 'About'],
+      ['channel', 'Sent by'],
+      ['created_at', 'Turned off'],
+    ],
+  },
   devices: {
     title: 'Phones for alerts',
     columns: [
