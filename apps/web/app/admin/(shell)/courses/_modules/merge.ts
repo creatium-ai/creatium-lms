@@ -112,6 +112,9 @@ function itemOnce(now: Draft, change: Adding<'add_item'>): Change | null {
   return arrivedAs(item, itemAt(now, item.key)) ? null : { do: 'change_item', home, item };
 }
 
+const itemGone = (now: Draft, change: Adding<'remove_item'>): Change | null =>
+  canGo(now, change.item) ? change : null;
+
 /**
  * A change as it is done again on `now`; null when there is nothing left of it to do. A removal
  * takes away only what is still as it was, and never a package: nothing here tells whether someone
@@ -136,7 +139,7 @@ function changeAgain(sides: Sides, now: Draft, change: Change): Change | null {
     case 'remove_module':
       return { ...change, holding: change.holding.filter(({ content }) => !isPackage(content)) };
     case 'remove_item':
-      return canGo(now, change.item) ? change : null;
+      return itemGone(now, change);
     default:
       return change;
   }

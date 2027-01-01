@@ -77,9 +77,8 @@ describe('what the log calls each change', () => {
     ]);
   });
 
-  it('puts people enrolled by hand and enrollment rules in one filter', () => {
-    const enrolling = ACTION_GROUPS.enrolment.filter((action) => action.startsWith('enrolment'));
-    expect(enrolling.sort()).toEqual([
+  it('keeps what was done to one enrollment apart from the rules', () => {
+    expect([...ACTION_GROUPS.enrolment].sort()).toEqual([
       'enrolment.added',
       'enrolment.declined',
       'enrolment.due_changed',
@@ -91,6 +90,9 @@ describe('what the log calls each change', () => {
       'enrolment.renewed',
       'enrolment.several_added',
       'enrolment.waitlisted',
+    ]);
+    const rules = ACTION_GROUPS.enrolmentRules.filter((action) => action.startsWith('enrolment'));
+    expect(rules.sort()).toEqual([
       'enrolment_rule.category_added',
       'enrolment_rule.category_removed',
       'enrolment_rule.created',
@@ -98,6 +100,7 @@ describe('what the log calls each change', () => {
       'enrolment_rule.due_changed',
     ]);
     expect(GROUP_LABELS.enrolment).toBe('Enrollment');
+    expect(GROUP_LABELS.enrolmentRules).toBe('Enrollment rules');
   });
 
   it('lets the log be filtered by changes to the settings of Claude and ChatGPT', () => {
@@ -105,8 +108,10 @@ describe('what the log calls each change', () => {
     expect(GROUP_LABELS.mcp).toBe('Claude and ChatGPT');
   });
 
-  it('keeps what was done to learning paths, with who got which courses', () => {
-    const paths = ACTION_GROUPS.enrolment.filter((action) => action.startsWith('learning_path.'));
+  it('keeps what was done to learning paths, with the rules that give courses', () => {
+    const paths = ACTION_GROUPS.enrolmentRules.filter((action) =>
+      action.startsWith('learning_path.'),
+    );
     expect(paths).toHaveLength(7);
     expect(Object.values(GROUP_LABELS)).not.toContain('Learning paths');
   });
@@ -141,12 +146,20 @@ describe('what the log calls each change', () => {
     expect(ACTION_GROUPS.organisation).toContain('organisation.setup_completed');
   });
 
+  it('has policies, badges and saved reports on their own, apart from the company', () => {
+    expect(ACTION_GROUPS.policies).toContain('company_policy.published');
+    expect(ACTION_GROUPS.badges).toContain('badge.given');
+    expect(ACTION_GROUPS.reports).toContain('saved_report.exported');
+    expect(GROUP_LABELS).toMatchObject({ policies: 'Policies', badges: 'Badges' });
+    expect(GROUP_LABELS.reports).toBe('Saved reports');
+  });
+
   it('puts every action in exactly one group, small enough to ask for', () => {
     const grouped = GROUP_KEYS.flatMap((key) => [...ACTION_GROUPS[key]]);
     expect([...grouped].sort()).toEqual([...AUDIT_ACTIONS].sort());
     expect(Object.keys(GROUP_LABELS)).toEqual([...GROUP_KEYS]);
-    GROUP_KEYS.forEach((key) =>
-      expect(ACTION_GROUPS[key].length).toBeLessThanOrEqual(AUDIT_LIMITS.actions),
-    );
+    // All of them at once, so that a failure names every group that is too large.
+    const tooLarge = GROUP_KEYS.filter((key) => ACTION_GROUPS[key].length > AUDIT_LIMITS.actions);
+    expect(tooLarge).toEqual([]);
   });
 });

@@ -32,7 +32,7 @@ function open(settings: CompanyRegistration | null = OFF, waiting = NOBODY) {
   }
   return row;
 }
-const toggle = (name: string) => fireEvent.click(screen.getByRole('switch', { name: ON }));
+const toggle = (name: string) => fireEvent.click(screen.getByRole('switch', { name }));
 const domains = (value: string) =>
   fireEvent.change(screen.getByLabelText('Email domains'), { target: { value } });
 /** Said once to a screen reader, beside the notice that is seen. */
