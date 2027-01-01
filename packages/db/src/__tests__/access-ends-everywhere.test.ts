@@ -24,6 +24,7 @@ const WITHOUT_THE_END: Record<string, [number, string]> = {
   'courses/enrol-by-hand.ts': [1, 'an admin changes a due date'],
   'courses/enrolment-list.ts': [1, 'a list takes back what a list gave, also after the end'],
   'courses/enrolments.ts': [4, 'an admin enrolls and removes'],
+  'courses/given-by-list.ts': [1, 'notes who gave it for all who have it, also after the end'],
   'courses/groups/members.ts': [1, 'an admin puts people in a group, also after the end'],
   'courses/groups/people.ts': [1, 'an admin chooses among everyone in the course'],
   'courses/items/total.ts': [1, 'only when somebody who lost the course finished it'],
