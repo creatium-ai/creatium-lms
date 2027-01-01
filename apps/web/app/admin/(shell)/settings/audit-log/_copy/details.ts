@@ -43,8 +43,6 @@ const COURSE_FIELDS: Readonly<Record<string, string>> = {
   withNames: 'whether answers show names',
   questions: 'feedback questions',
 };
-const GROUP_FIELDS: Readonly<Record<string, string>> = { name: 'name', externalId: 'directory id' };
-const LIBRARY_FIELDS: Readonly<Record<string, string>> = { title: 'name', thumbnail: 'picture' };
 // The first setup, what an assistant may connect to, and the AI coach.
 const ORGANISATION_FIELDS: Readonly<Record<string, string>> = {
   name: 'organization name',
@@ -62,8 +60,8 @@ const ORGANISATION_FIELDS: Readonly<Record<string, string>> = {
 const FIELDS_OF: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   unit: UNIT_FIELDS,
   course: COURSE_FIELDS,
-  group: GROUP_FIELDS,
-  library_item: LIBRARY_FIELDS,
+  group: { name: 'name', externalId: 'directory id' },
+  library_item: { title: 'name', thumbnail: 'picture' },
   learning_path: { title: 'name' },
   lti_tool: TOOL_FIELDS,
   organisation: ORGANISATION_FIELDS,
