@@ -34,6 +34,7 @@ import { webhookPost } from '../webhooks/post.js';
 import { deliver } from '../webhooks/send.js';
 import { checkedWebhookUrl, webhookBox, type Webhooks } from '../webhooks/settings.js';
 import { inOrder, toDelivery, toWebhook } from '../webhooks/shown.js';
+import { registerNewSecret } from './webhook-secret.js';
 
 const PATH = '/admin/webhooks';
 const ONE = `${PATH}/:id` as const;
@@ -54,7 +55,7 @@ const REFUSALS: Record<WebhookRefusal, () => ApiError> = {
   too_many: () =>
     conflict('limit', `A company can have ${WEBHOOK_LIMITS.webhooks} webhooks at most`),
   stopped: () => conflict('addon', 'The add-on it belongs to is stopped'),
-  changed_meanwhile: () => changedMeanwhile('this webhook', ['events']),
+  changed_meanwhile: () => changedMeanwhile('this webhook', ['revision']),
 };
 
 function done<T>(result: T | WebhookRefusal): T {
@@ -85,12 +86,12 @@ function registerAdd(api: Api, db: GetDb, webhooks: Webhooks): void {
         ...{ ...body, id, url, events: inOrder(body.events) },
         ...{ secret: box.seal(secret, owner), limit: WEBHOOK_LIMITS.webhooks },
       });
-      return { ...toWebhook(done(row)), secret };
+      return { ...toWebhook(done(row), webhooks), secret };
     },
   });
 }
 
-function registerChange(api: Api, db: GetDb, { box }: Webhooks): void {
+function registerChange(api: Api, db: GetDb, webhooks: Webhooks): void {
   api.route({
     method: 'put',
     path: ONE,
@@ -100,9 +101,9 @@ function registerChange(api: Api, db: GetDb, { box }: Webhooks): void {
     response: Webhook,
     errors: ['not_found', 'conflict'],
     handler: async ({ principal, requestId, params: { id }, body }) => {
-      const edit = { id, events: inOrder(body.events), was: inOrder(body.was) };
+      const edit = { ...body, id, events: inOrder(body.events) };
       const actor = actorOf(principal, requestId);
-      return toWebhook(done(await changeWebhookEvents(db(), actor, policy, edit)), box);
+      return toWebhook(done(await changeWebhookEvents(db(), actor, policy, edit)), webhooks);
     },
   });
 }
@@ -125,7 +126,7 @@ function registerRemove(api: Api, db: GetDb): void {
 
 /** Sent at once, while the admin waits, and never tried again. */
 function registerTest(api: Api, db: GetDb, webhooks: Webhooks): void {
-  const { post = webhookPost() } = webhooks;
+  const { post = webhookPost(), now } = webhooks;
   api.route({
     method: 'post',
     path: `${ONE}/test`,
@@ -140,7 +141,7 @@ function registerTest(api: Api, db: GetDb, webhooks: Webhooks): void {
       if (taken === 'too_many') {
         throw conflict('tests', 'Wait a few minutes before you send another test');
       }
-      const { row } = await deliver({ db: db(), box, post }, done(taken));
+      const { row } = await deliver({ db: db(), box, post, now }, done(taken));
       if (!row) {
         // It was removed while its test was on the way.
         throw noSuchWebhook();
@@ -170,7 +171,7 @@ function registerReads(api: Api, db: GetDb, webhooks: Webhooks): void {
       const directory = await usesDirectorySync(db(), organisationId);
       return {
         items: rows.map((row) => ({
-          ...toWebhook(row, box),
+          ...toWebhook(row, webhooks),
           ...(stopped.has(row.toolId ?? '') && { stopped: true as const }),
         })),
         ...(!box && { needsKey: true as const }),
@@ -202,6 +203,7 @@ export function registerWebhookRoutes(api: Api, db: GetDb, webhooks: Webhooks): 
   registerReads(api, db, webhooks);
   registerAdd(api, db, webhooks);
   registerChange(api, db, webhooks);
+  registerNewSecret(api, db, webhooks, done);
   registerRemove(api, db);
   registerTest(api, db, webhooks);
 }

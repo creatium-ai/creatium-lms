@@ -1164,10 +1164,14 @@ const requests: Record<string, With | With[]> = {
   ),
   'PUT /admin/webhooks/:id': at(
     (a) => `/admin/webhooks/${a.webhook}`,
-    () => ({ events: ['person.enrolled'], was: ['course.completed'] }),
+    () => ({ events: ['person.enrolled'], revision: 0 }),
   ),
   'DELETE /admin/webhooks/:id': at((a) => `/admin/webhooks/${a.webhook}`),
   'GET /admin/webhooks/:id/deliveries': at((a) => `/admin/webhooks/${a.webhook}/deliveries`),
+  'POST /admin/webhooks/:id/secret': at(
+    (a) => `/admin/webhooks/${a.webhook}/secret`,
+    () => ({ revision: 0 }),
+  ),
   'POST /admin/webhooks/:id/test': at((a) => `/admin/webhooks/${a.webhook}/test`),
   'POST /admin/lti/addons/read': at(
     () => '/admin/lti/addons/read',

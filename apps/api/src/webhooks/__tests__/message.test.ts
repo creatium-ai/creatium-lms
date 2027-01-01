@@ -28,7 +28,7 @@ it('is signed over its id, the time and the body, with the secret the admin was 
   const secret = newWebhookSecret();
   expect(secret).toMatch(/^whsec_[A-Za-z0-9+/]{43}=$/);
   const body = webhookBody(told);
-  const headers = webhookHeaders({ id: ID, body, secret }, 1_798_797_600_500);
+  const headers = webhookHeaders({ id: ID, body, secrets: [secret] }, 1_798_797_600_500);
   const key = Buffer.from(secret.replace('whsec_', ''), 'base64');
   const signature = createHmac('sha256', key).update(`${ID}.1798797600.${body}`).digest('base64');
   expect(headers).toMatchObject({

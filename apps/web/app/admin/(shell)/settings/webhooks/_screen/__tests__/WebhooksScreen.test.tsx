@@ -9,6 +9,7 @@ import {
   addWebhookAction,
   changeWebhookAction,
   removeWebhookAction,
+  renewSecretAction,
   testWebhookAction,
 } from '../../_actions';
 import * as C from '../../_copy';
@@ -23,6 +24,7 @@ vi.mock('../../_actions', () => ({
   addWebhookAction: vi.fn(),
   changeWebhookAction: vi.fn(),
   removeWebhookAction: vi.fn(),
+  renewSecretAction: vi.fn(),
   testWebhookAction: vi.fn(),
 }));
 
@@ -32,6 +34,7 @@ const HOOK = {
   url: `https://${HOST}/lms`,
   events: ['person.enrolled' as const],
   createdAt: '2026-12-31T08:00:00.000Z',
+  revision: 3,
 };
 const SENT: WebhookDelivery = {
   ...{ id: '22222222-2222-4222-8222-222222222222', event: 'person.enrolled' },
@@ -207,7 +210,7 @@ describe('a webhook', () => {
     );
   });
 
-  it('sends the events it had with a change, and says when somebody else was first', async () => {
+  it('sends the revision it had with a change, and says when somebody else was first', async () => {
     vi.mocked(changeWebhookAction).mockResolvedValue({
       ...{ kind: 'refused', reason: 'moved', requestId: null },
     });
@@ -217,8 +220,41 @@ describe('a webhook', () => {
     await press(C.CHANGE.submit);
     expect(changeWebhookAction).toHaveBeenCalledWith(HOOK.id, {
       events: ['person.enrolled', 'course.completed'],
-      was: ['person.enrolled'],
+      revision: 3,
     });
+    expect(screen.getByRole('alert').textContent).toContain('Someone else changed this webhook');
+  });
+
+  it('gets a new secret after a question, and shows it once', async () => {
+    vi.mocked(renewSecretAction).mockResolvedValue({ kind: 'renewed', secret: SECRET });
+    show(one());
+    await press(`${C.RENEW.open}: ${HOST}`);
+    expect(screen.getByText(C.RENEW.text)).toBeTruthy();
+    expect(screen.queryByText(C.RENEW.again)).toBeNull();
+    await press(C.RENEW.submit);
+    expect(renewSecretAction).toHaveBeenCalledWith(HOOK.id, { revision: 3 });
+    expect(screen.getByText(SECRET)).toBeTruthy();
+    await actor.keyboard('{Escape}');
+    expect(screen.getByText(SECRET)).toBeTruthy();
+    await press(C.SECRET.close);
+    expect(screen.queryByText(SECRET)).toBeNull();
+    expect(screen.getAllByText(C.RENEW.done).length).toBeGreaterThan(0);
+  });
+
+  it('says when the old secret still signs, and that one more change ends it', async () => {
+    show(one({ webhook: { ...HOOK, oldSecretUntil: '2027-01-02T10:00:00.000Z' } }));
+    expect(screen.getByText(new RegExp(C.OLD_SECRET))).toBeTruthy();
+    await press(`${C.RENEW.open}: ${HOST}`);
+    expect(screen.getByText(C.RENEW.again)).toBeTruthy();
+  });
+
+  it('gets no new secret when somebody else was first', async () => {
+    vi.mocked(renewSecretAction).mockResolvedValue({
+      ...{ kind: 'refused', reason: 'moved', requestId: null },
+    });
+    show(one());
+    await press(`${C.RENEW.open}: ${HOST}`);
+    await press(C.RENEW.submit);
     expect(screen.getByRole('alert').textContent).toContain('Someone else changed this webhook');
   });
 

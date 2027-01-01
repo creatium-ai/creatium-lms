@@ -7,6 +7,7 @@ import {
   WebhookList,
   type NewWebhookBody,
   type WebhookEventsBody,
+  type WebhookSeen,
 } from '@open-lms/contracts';
 import { z } from 'zod';
 import { callAdminApi, type ApiResult } from './admin-call';
@@ -27,6 +28,12 @@ export const createWebhook = (body: NewWebhookBody): Promise<ApiResult<IssuedWeb
 
 export const changeWebhook = (id: string, body: WebhookEventsBody): Promise<ApiResult<Webhook>> =>
   callAdminApi({ method: 'PUT', path: one(id), body, shape: Webhook });
+
+export const renewWebhookSecret = (
+  id: string,
+  body: WebhookSeen,
+): Promise<ApiResult<IssuedWebhook>> =>
+  callAdminApi({ method: 'POST', path: `${one(id)}/secret`, body, shape: IssuedWebhook });
 
 // The API answers a removal with no body, which reads as null.
 export const removeWebhook = (id: string): Promise<ApiResult<null>> =>

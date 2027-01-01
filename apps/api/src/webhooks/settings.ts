@@ -5,8 +5,8 @@ import { type Log } from '../http/request-context.js';
 import { checkedLookup, mayCall } from '../lti/tool-address.js';
 import { INSTALL_KEY_VAR } from '../modules/secrets/install-key.js';
 import { type SecretBox } from '../modules/secrets/secret-box.js';
-import { webhookSecretOwner } from './message.js';
 import { hostAsNumbers, WEBHOOK_RULES, type Post } from './post.js';
+import { sealedAgain } from './secrets.js';
 
 export interface Webhooks {
   /** Keeps the secrets. Without it no webhook can be added and nothing is sent. */
@@ -16,6 +16,8 @@ export interface Webhooks {
   /** Stand in for the network in tests. */
   post?: Post;
   resolve?: typeof lookup;
+  /** Stands in for the clock in tests. */
+  now?: () => number;
 }
 
 export function webhookBox({ box }: Webhooks): SecretBox {
@@ -58,11 +60,9 @@ export async function resealWebhooks(db: Database, { box }: Webhooks, log: Log):
   }
   try {
     for (const row of await allWebhookSecrets(db)) {
-      const sealed = { sealedKey: row.sealedSecret, sealedWith: row.sealedWith };
-      const owner = webhookSecretOwner({ ...row, webhookId: row.id });
-      const secret = box.isOld(sealed) ? box.open(sealed, owner) : undefined;
-      if (secret !== undefined) {
-        await resealWebhookSecret(db, row, box.seal(secret, owner));
+      const again = sealedAgain(box, { ...row, webhookId: row.id });
+      if (again.secret || again.oldSecret) {
+        await resealWebhookSecret(db, row, again);
       }
     }
   } catch (err) {

@@ -18572,6 +18572,31 @@
           "primaryKey": false,
           "notNull": true
         },
+        "old_sealed_secret": {
+          "name": "old_sealed_secret",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "old_sealed_with": {
+          "name": "old_sealed_with",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "old_secret_until": {
+          "name": "old_secret_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -18639,6 +18664,10 @@
         "webhooks_https": {
           "name": "webhooks_https",
           "value": "\"webhooks\".\"url\" like 'https://%'"
+        },
+        "webhooks_old_secret": {
+          "name": "webhooks_old_secret",
+          "value": "num_nonnulls(\"webhooks\".\"old_sealed_secret\", \"webhooks\".\"old_sealed_with\", \"webhooks\".\"old_secret_until\") in (0, 3)"
         }
       },
       "isRLSEnabled": false

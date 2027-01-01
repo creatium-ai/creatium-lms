@@ -3,7 +3,6 @@
 import { WEBHOOK_EVENTS, WEBHOOK_LIMITS, type WebhookEvent } from '@open-lms/contracts';
 import { Button, Dialog, Notice, TextField } from '@open-lms/maker-ui';
 import { useEffect, useId, useRef, useState, type FormEvent, type JSX } from 'react';
-import { Copyable } from '../../../../../_ui/Copyable';
 import * as Parts from '../../sign-in/_screen/styles';
 import { addWebhookAction } from '../_actions';
 import * as C from '../_copy';
@@ -11,6 +10,7 @@ import type { AddResult } from '../_state/change';
 import type { IdChoices } from '../_state/load';
 import { EventBoxes } from './EventBoxes';
 import { IdsChoice, type ChosenIds } from './IdsChoice';
+import { SecretStep } from './SecretStep';
 import type { WebhookChanges } from './useWebhookChanges';
 
 export interface AddWebhookProps {
@@ -84,20 +84,6 @@ function AddForm({ form, formId, choices, said }: AddFormProps): JSX.Element {
         </Notice>
       ) : null}
     </Parts.Form>
-  );
-}
-
-/** The secret, shown this once. The way to copy it takes the focus. */
-function SecretStep({ secret }: { secret: string }): JSX.Element {
-  const copy = useRef<HTMLButtonElement>(null);
-  useEffect(() => copy.current?.focus(), []);
-  return (
-    <Parts.Stack>
-      <Notice tone="warning" role="alert">
-        {C.SECRET.warning} {C.SECRET.hint}
-      </Notice>
-      <Copyable label={C.SECRET.label} value={secret} copy={C.SECRET.copy} copyRef={copy} />
-    </Parts.Stack>
   );
 }
 

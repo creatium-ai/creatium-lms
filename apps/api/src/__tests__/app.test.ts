@@ -397,6 +397,7 @@ describe('the routes', () => {
       'put /admin/webhooks/:id': 'platform.manage',
       'delete /admin/webhooks/:id': 'platform.manage',
       'get /admin/webhooks/:id/deliveries': 'platform.manage',
+      'post /admin/webhooks/:id/secret': 'platform.manage',
       'post /admin/webhooks/:id/test': 'platform.manage',
       'get /admin/group-role-mappings': 'roles.manage',
       'post /admin/group-role-mappings': 'roles.manage',

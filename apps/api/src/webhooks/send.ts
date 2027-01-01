@@ -11,8 +11,9 @@ import {
 import { type Log } from '../http/request-context.js';
 import { jobSchedule } from '../jobs/track.js';
 import { type SecretBox } from '../modules/secrets/secret-box.js';
-import { webhookBody, webhookHeaders, webhookSecretOwner } from './message.js';
+import { webhookBody, webhookHeaders } from './message.js';
 import { webhookPost, type Post, type Posted } from './post.js';
+import { openSecrets } from './secrets.js';
 import { type Webhooks } from './settings.js';
 
 const EVERY_MS = 60_000;
@@ -32,16 +33,21 @@ interface Sending {
   box: SecretBox;
   post: Post;
   addonHosts?: readonly string[];
+  now?: () => number;
 }
 
-async function tried({ box, post }: Sending, taken: TakenDelivery): Promise<Posted> {
-  const { id, url, sealedSecret: sealedKey, sealedWith } = taken;
-  const secret = box.open({ sealedKey, sealedWith }, webhookSecretOwner(taken));
-  if (secret === undefined) {
+async function tried(
+  { box, post, now = Date.now }: Sending,
+  taken: TakenDelivery,
+): Promise<Posted> {
+  const { id, url } = taken;
+  const at = now();
+  const secrets = openSecrets(box, taken, at);
+  if (!secrets) {
     return { failure: 'SECRET_LOST' };
   }
   const body = webhookBody(taken);
-  return post(url, { headers: webhookHeaders({ id, body, secret }), body });
+  return post(url, { headers: webhookHeaders({ id, body, secrets }, at), body });
 }
 
 /** Sends one message that this server took, and writes how it went. */
@@ -108,11 +114,8 @@ class Turns {
  * One round over every address with something to send. Each company has its own share of a round.
  * Safe on several servers at once.
  */
-export async function sendWebhooks(
-  sending: Sending,
-  mayGoOn: () => boolean,
-  now: () => number = Date.now,
-): Promise<void> {
+export async function sendWebhooks(sending: Sending, mayGoOn: () => boolean): Promise<void> {
+  const { now = Date.now } = sending;
   const ids = await webhooksToSend(sending.db, sending.addonHosts);
   const turns = new Turns(ids, await companiesOfWebhooks(sending.db, ids));
   const lane = async () => {
@@ -130,7 +133,7 @@ export async function sendWebhooks(
  */
 export function startWebhooks(
   db: Database,
-  { box, addonHosts, post = webhookPost() }: Webhooks,
+  { box, addonHosts, post = webhookPost(), now }: Webhooks,
   log: Log,
   everyMs = EVERY_MS,
 ) {
@@ -138,7 +141,8 @@ export function startWebhooks(
   const work = async () => {
     const until = Date.now() + ROUND_MS;
     if (box) {
-      await sendWebhooks({ db, box, post, addonHosts }, () => !stopped && Date.now() < until);
+      const sending = { db, box, post, addonHosts, now };
+      await sendWebhooks(sending, () => !stopped && Date.now() < until);
     }
     const late = await endLateWebhookDeliveries(db);
     if (late > 0) {

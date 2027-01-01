@@ -12,6 +12,7 @@ import {
   noteWebhookDelivery,
   removeOldWebhookDeliveries,
   removeWebhook,
+  renewWebhookSecret,
   takeWebhookDeliveries,
   webhooksToSend,
 } from '../index.js';
@@ -159,6 +160,11 @@ describe('a message for an add-on', () => {
     await t.db.insert(ltiAddons).values({
       ...{ toolId, organisationId: world.org, domain: HOSTS[0], hosts: HOSTS, maker: 'A maker' },
       asked: { fields: [], roster: 'off', events: [] },
+    });
+    // With a secret before this one, neither of them signs anything for it.
+    await renewWebhookSecret(t.db, world.admin, ADMINS, {
+      ...{ id: webhookId, revision: 0, oldUntil: new Date(Date.now() + 3_600_000) },
+      secret: { sealedKey: 'next', sealedWith: 'k1' },
     });
     await seedEnrolment(t.db, world.org);
     const due = async (hosts?: string[]) => (await webhooksToSend(t.db, hosts)).includes(webhookId);

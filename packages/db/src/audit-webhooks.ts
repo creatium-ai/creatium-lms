@@ -18,6 +18,7 @@ export type WebhookWithEvents = WebhookPlace & { webhookEvents: WebhookEventName
 export interface WebhooksAudit {
   'webhook.added': WebhookAdded;
   'webhook.changed': WebhookWithEvents;
+  'webhook.secret_renewed': WebhookPlace;
   'webhook.removed': WebhookPlace;
   'webhook.tested': WebhookPlace;
 }
@@ -44,6 +45,7 @@ export const WEBHOOKS_DETAILS: {
 } = {
   'webhook.added': added,
   'webhook.changed': withEvents,
+  'webhook.secret_renewed': place,
   'webhook.removed': place,
   'webhook.tested': place,
 };
@@ -51,6 +53,7 @@ export const WEBHOOKS_DETAILS: {
 export const WEBHOOKS_TARGETS = {
   'webhook.added': 'organisation',
   'webhook.changed': 'organisation',
+  'webhook.secret_renewed': 'organisation',
   'webhook.removed': 'organisation',
   'webhook.tested': 'organisation',
 } as const satisfies Record<keyof WebhooksAudit, string>;
