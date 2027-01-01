@@ -317,18 +317,20 @@ describe('a round', () => {
     org = await seedOrganisation(t.db);
     admin = await signIn.caller(org, 'it_admin');
     const other = await busy('other', 1);
-    let letGo: () => void = () => undefined;
-    const held = new Promise<void>((done) => (letGo = done));
+    /** Two of the first company and the other one have begun, in whatever order. */
+    const allBegun = () => {
+      expect(calls()).toContain(other);
+      expect(calls().length).toBeGreaterThanOrEqual(3);
+    };
     let open = 0;
     let most = 0;
     post.mockImplementation(async (url) => {
       if (url === other) {
-        letGo();
         return { httpStatus: 200 };
       }
       open += 1;
       most = Math.max(most, open);
-      await held;
+      await vi.waitFor(allBegun, { timeout: 10_000 });
       open -= 1;
       return { httpStatus: 200 };
     });
