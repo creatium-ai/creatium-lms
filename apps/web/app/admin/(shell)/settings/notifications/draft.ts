@@ -5,7 +5,7 @@ import type {
 } from '@open-lms/contracts';
 import type { Audience } from '../../courses/_actions/assign';
 import type { CoursePick } from '../../courses/_actions/find-courses';
-import { future, countPeople } from './copy';
+import { future, countPeople, momentOf } from './copy';
 
 export const everyone = 'everyone';
 export const people = 'people';
@@ -112,6 +112,8 @@ export function prepare(draft: Draft): Ready | string {
     }
     body.sendAt = time;
   }
-  const act = body.sendAt ? 'Schedule for' : 'Send to';
-  return { body, question: `${act} ${target.name}?` };
+  const question = body.sendAt
+    ? `Schedule for ${target.name}: ${momentOf(body.sendAt)}?`
+    : `Send to ${target.name}?`;
+  return { body, question };
 }

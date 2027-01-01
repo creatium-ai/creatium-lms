@@ -1,6 +1,6 @@
 'use client';
 
-import type { PictureBody } from '@open-lms/contracts';
+import { shownModules, type PictureBody } from '@open-lms/contracts';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
@@ -102,7 +102,7 @@ export function useNewCourse(owner: string): NewCourseState {
   const { setNoUpload, hasOwnPicture, ...own } = useUpload(values.coverPhoto, () =>
     set({ coverPhoto: '' }),
   );
-  const lessons = edit.draft.flatMap(({ items }) => items);
+  const lessons = shownModules(edit.draft).flatMap(({ items }) => items);
   const needsRequired = lessons.length > 0 && lessons.every((item) => item.optional);
   const [blocked, setBlocked] = useState<object | null>(null);
   const step = useStep(checkDetails(values).ok, needsRequired);

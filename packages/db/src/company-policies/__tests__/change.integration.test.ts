@@ -1,0 +1,232 @@
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { auditAbout, seedActor } from '../../__tests__/people.js';
+import {
+  constraintOf,
+  openTestDb,
+  seedOrganisation,
+  sqlStateOf,
+  type OpenTestDb,
+} from '../../__tests__/test-db.js';
+import { nameParties } from '../../audit-log/parties.js';
+import { type PeopleActor } from '../../people/types.js';
+import { companyPolicies, companyPolicyAcceptances, companyPolicyVersions } from '../../schema.js';
+import { changeCompanyPolicy, createCompanyPolicy } from '../change.js';
+import { deleteCompanyPolicyDraft } from '../delete.js';
+import { acceptCompanyPolicy } from '../mine.js';
+import { findCompanyPolicy, listCompanyPolicies } from '../read.js';
+import { LIMIT, madePolicy, newPolicy, RULES, save, TEXT } from './seeds.js';
+
+let t: OpenTestDb;
+let admin: PeopleActor;
+
+beforeAll(async () => {
+  t = await openTestDb();
+});
+afterAll(() => t.close());
+beforeEach(async () => {
+  admin = await seedActor(t.db, await seedOrganisation(t.db), 'it_admin');
+});
+
+const versionsOf = (id: string) =>
+  t.db
+    .select({ version: companyPolicyVersions.version, body: companyPolicyVersions.body })
+    .from(companyPolicyVersions)
+    .where(eq(companyPolicyVersions.policyId, id))
+    .orderBy(companyPolicyVersions.version);
+const now = (id: string) => findCompanyPolicy(t.db, admin.organisationId, id);
+
+describe('a new policy', () => {
+  it('is a draft without a version until it is published', async () => {
+    const draft = await madePolicy(t.db, admin, { publish: false });
+    expect(draft).toMatchObject({ version: 0, publishedAt: null, revision: 0 });
+    expect(await versionsOf(draft.id)).toEqual([]);
+    const published = await save(t.db, admin, draft, {});
+    expect(published).toMatchObject({
+      ok: true,
+      policy: { version: 1, revision: 1, publishedAt: expect.any(Date) },
+    });
+    expect(await versionsOf(draft.id)).toEqual([{ version: 1, body: 'Be kind.' }]);
+  });
+
+  it('stays a draft while it is only saved', async () => {
+    const draft = await madePolicy(t.db, admin, { publish: false });
+    const saved = await save(t.db, admin, draft, { title: 'Rules', publish: false });
+    expect(saved).toMatchObject({ ok: true, policy: { title: 'Rules', version: 0, revision: 1 } });
+  });
+
+  it('is made once for one key, and refused when the same key asks for another', async () => {
+    const asked = newPolicy();
+    const first = await createCompanyPolicy(t.db, admin, RULES, asked);
+    expect(await createCompanyPolicy(t.db, admin, RULES, asked)).toEqual(first);
+    const other = await createCompanyPolicy(t.db, admin, RULES, { ...asked, title: 'Other' });
+    expect(other).toEqual({ ok: false, refused: 'made_otherwise' });
+    expect(await listCompanyPolicies(t.db, admin.organisationId)).toHaveLength(1);
+  });
+
+  it('is refused over the limit, and for someone who may not', async () => {
+    for (let at = 0; at < LIMIT; at++) {
+      await madePolicy(t.db, admin);
+    }
+    expect(await createCompanyPolicy(t.db, admin, RULES, newPolicy())).toEqual({
+      ok: false,
+      refused: 'too_many',
+    });
+    const manager = await seedActor(t.db, await seedOrganisation(t.db), 'admin');
+    expect(await createCompanyPolicy(t.db, manager, RULES, newPolicy())).toEqual({
+      ok: false,
+      refused: 'not_allowed',
+    });
+  });
+});
+
+describe('new words of a published policy', () => {
+  it('are a new version, and what people accepted counts only when the admin says so', async () => {
+    const policy = await madePolicy(t.db, admin);
+    const reader = { organisationId: admin.organisationId, userId: admin.id };
+    await acceptCompanyPolicy(t.db, reader, { policyId: policy.id, version: 1 });
+    const second = await save(t.db, admin, policy, { content: TEXT('Two'), acceptAgain: false });
+    expect(second).toMatchObject({ ok: true, policy: { version: 2, accepted: 1, people: 1 } });
+    const third = await save(t.db, admin, (await now(policy.id))!, {
+      content: TEXT('Three'),
+      acceptAgain: true,
+    });
+    expect(third).toMatchObject({ ok: true, policy: { version: 3, accepted: 0, people: 1 } });
+    expect(await versionsOf(policy.id)).toEqual([
+      { version: 1, body: 'Be kind.' },
+      { version: 2, body: 'Two' },
+      { version: 3, body: 'Three' },
+    ]);
+    const kept = await t.db
+      .select()
+      .from(companyPolicyAcceptances)
+      .where(eq(companyPolicyAcceptances.policyId, policy.id));
+    expect(kept).toMatchObject([{ version: 1, userId: admin.id }]);
+  });
+
+  it('need the answer whether people have to accept them again', async () => {
+    const policy = await madePolicy(t.db, admin);
+    const refused = { ok: false, refused: 'say_accept_again' };
+    expect(await save(t.db, admin, policy, { content: TEXT('Two') })).toEqual(refused);
+    expect(await save(t.db, admin, policy, { title: 'Two' })).toEqual(refused);
+    expect(await versionsOf(policy.id)).toHaveLength(1);
+  });
+
+  it('make no version when only the switch moves, or nothing at all', async () => {
+    const policy = await madePolicy(t.db, admin);
+    expect(await save(t.db, admin, policy, {})).toEqual({ ok: true, policy });
+    const saved = await save(t.db, admin, policy, { mustAccept: false });
+    expect(saved).toMatchObject({
+      ok: true,
+      policy: { mustAccept: false, version: 1, revision: 1 },
+    });
+    const again = await save(t.db, admin, (await now(policy.id))!, { content: TEXT('Two') });
+    expect(again).toMatchObject({ ok: true, policy: { version: 2 } });
+  });
+
+  it('are refused over a change the sender has not seen', async () => {
+    const policy = await madePolicy(t.db, admin);
+    await save(t.db, admin, policy, { mustAccept: false });
+    expect(await save(t.db, admin, policy, { title: 'Late', acceptAgain: true })).toEqual({
+      ok: false,
+      refused: 'changed',
+    });
+    expect(await now(policy.id)).toMatchObject({ title: 'Code of conduct' });
+  });
+});
+
+describe('deleting', () => {
+  const remove = (id: string, revision = 0, who = admin) =>
+    deleteCompanyPolicyDraft(t.db, who, RULES, { id, revision });
+
+  it('takes a draft away, and says so in the audit log', async () => {
+    const draft = await madePolicy(t.db, admin, { publish: false });
+    expect(await remove(draft.id)).toEqual({ ok: true });
+    expect(await now(draft.id)).toBeUndefined();
+    expect((await auditAbout(t.db, draft.id)).at(-1)).toMatchObject({
+      action: 'company_policy.deleted',
+      actorId: admin.id,
+      details: { name: 'Code of conduct' },
+    });
+    const party = { type: 'company_policy', id: draft.id };
+    const nameOf = await t.db.transaction((tx) => nameParties(tx, admin.organisationId, [party]));
+    expect(nameOf('company_policy', draft.id)).toMatchObject({
+      name: 'Code of conduct',
+      status: 'deleted',
+    });
+    expect(await remove(draft.id)).toEqual({ ok: false, refused: 'not_found' });
+  });
+
+  it('never takes a published policy, optional or not', async () => {
+    for (const mustAccept of [true, false]) {
+      const policy = await madePolicy(t.db, admin, { mustAccept });
+      expect(await remove(policy.id)).toEqual({ ok: false, refused: 'published' });
+      expect(await now(policy.id)).toEqual(policy);
+      expect(await versionsOf(policy.id)).toHaveLength(1);
+    }
+  });
+
+  it('is refused over a change unseen, for another company and without the right', async () => {
+    const draft = await madePolicy(t.db, admin, { publish: false });
+    await save(t.db, admin, draft, { title: 'Rules', publish: false });
+    expect(await remove(draft.id, 0)).toEqual({ ok: false, refused: 'changed' });
+    const other = await seedActor(t.db, await seedOrganisation(t.db), 'it_admin');
+    expect(await remove(draft.id, 1, other)).toEqual({ ok: false, refused: 'not_found' });
+    const manager = await seedActor(t.db, admin.organisationId, 'manager');
+    expect(await remove(draft.id, 1, manager)).toEqual({ ok: false, refused: 'not_allowed' });
+    expect(await now(draft.id)).toMatchObject({ title: 'Rules' });
+  });
+});
+
+it('is not there for another company', async () => {
+  const policy = await madePolicy(t.db, admin);
+  const other = await seedActor(t.db, await seedOrganisation(t.db), 'it_admin');
+  const given = { ...newPolicy(), id: policy.id, revision: 0, acceptAgain: true };
+  expect(await changeCompanyPolicy(t.db, other, RULES, given)).toEqual({
+    ok: false,
+    refused: 'not_found',
+  });
+  expect(await findCompanyPolicy(t.db, other.organisationId, policy.id)).toBeUndefined();
+  expect(await listCompanyPolicies(t.db, other.organisationId)).toEqual([]);
+});
+
+it('leaves what happened in the audit log', async () => {
+  const policy = await madePolicy(t.db, admin);
+  await save(t.db, admin, policy, { title: 'Rules', mustAccept: false, acceptAgain: false });
+  const about = await auditAbout(t.db, policy.id);
+  expect(about.map(({ action, details }) => [action, details])).toEqual([
+    ['company_policy.created', {}],
+    ['company_policy.published', { policyVersion: '1', acceptAgain: 'yes' }],
+    ['company_policy.changed', { changed: ['title', 'mustAccept'] }],
+    ['company_policy.published', { policyVersion: '2', acceptAgain: 'no' }],
+  ]);
+  expect(about.every(({ actorId }) => actorId === admin.id)).toBe(true);
+});
+
+describe('the tables', () => {
+  it('never change a version or an acceptance', async () => {
+    const policy = await madePolicy(t.db, admin);
+    const reader = { organisationId: admin.organisationId, userId: admin.id };
+    await acceptCompanyPolicy(t.db, reader, { policyId: policy.id, version: 1 });
+    const RESTRICT = '23001';
+    const words = t.db.update(companyPolicyVersions).set({ body: 'Other' });
+    expect(await sqlStateOf(words.where(eq(companyPolicyVersions.policyId, policy.id)))).toBe(
+      RESTRICT,
+    );
+    const when = t.db.update(companyPolicyAcceptances).set({ acceptedAt: new Date(0) });
+    expect(await sqlStateOf(when.where(eq(companyPolicyAcceptances.policyId, policy.id)))).toBe(
+      RESTRICT,
+    );
+  });
+
+  it('take one kind of words, and only https', async () => {
+    const { organisationId } = admin;
+    const insert = (words: object) =>
+      constraintOf(
+        t.db.insert(companyPolicies).values({ organisationId, title: 'Rules', ...words }),
+      );
+    expect(await insert({})).toBe('company_policies_one_content');
+    expect(await insert({ url: 'http://example.test' })).toBe('company_policies_https');
+    expect(await insert({ url: 'https://example.test' })).toBeUndefined();
+  });
+});

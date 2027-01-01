@@ -4,6 +4,7 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { ChevronRightIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
+import { CourseNews } from '../../_announcements/CourseNews';
 import { EarnedCertificate } from '../../_certificates/EarnedCertificate';
 import type { LessonCalls } from '../../_course/calls';
 import { Outcomes } from '../../_course/Outcomes';
@@ -81,6 +82,7 @@ export function Course({ course, back }: Props & { back?: LessonCalls['home'] })
   return (
     <div className={styles.course}>
       <Back {...back} />
+      <CourseNews />
       <section aria-label="Course details">
         <Cover title={course.title} picture={course.cover} />
         <h1>{course.title}</h1>

@@ -15,6 +15,7 @@ vi.mock(
 const first = { items: [], nextCursor: null };
 const { id, title } = myCourse().course;
 const offer = { id, title, cover: '/cover.jpg' };
+const offers = () => ({ items: [offer], nextCursor: null });
 const enroll = () => {
   const button = screen.getByRole('button', { name: `Enroll in ${title}` });
   button.focus();
@@ -25,7 +26,7 @@ beforeEach(() => resetNavigation('/courses'));
 afterEach(cleanup);
 
 it('focuses the first active heading in Room only when the learner picks it', async () => {
-  renderInTheme(<Room first={first} offers={[offer]} enroll={async () => 'enrolled'} />);
+  renderInTheme(<Room first={first} offers={offers()} enroll={async () => 'enrolled'} />);
   enroll();
   const pick = await screen.findByRole('button', { name: `Make active: ${title}` });
   pick.focus();
@@ -37,7 +38,7 @@ it.each(THEMES)(
   'keeps the row and the focus of the course named in the address in $name',
   async ({ Courses }) => {
     renderInTheme(
-      <Courses first={first} offers={[offer]} asked={id} enroll={async () => 'enrolled'} />,
+      <Courses first={first} offers={offers()} asked={id} enroll={async () => 'enrolled'} />,
     );
     enroll();
     await waitFor(() =>
@@ -50,7 +51,7 @@ it.each(THEMES)(
 );
 
 it('says what the list in Room is about', () => {
-  renderInTheme(<Room first={first} offers={[offer]} />);
+  renderInTheme(<Room first={first} offers={offers()} />);
   expect(screen.getByRole('heading', { name: 'Courses you can join' })).toBeTruthy();
   expect(screen.queryByText('Assigned to you')).toBeNull();
 });
@@ -63,7 +64,7 @@ it('leaves focus alone when Room opens with a saved choice', () => {
 
 it.each(THEMES)('focuses a completed course without a link in $name', async ({ Courses }) => {
   const row = toCourseRow(legacyCourse());
-  renderInTheme(<Courses first={first} offers={[offer]} enroll={async () => row} />);
+  renderInTheme(<Courses first={first} offers={offers()} enroll={async () => row} />);
   enroll();
   await waitFor(() => expect(document.activeElement?.getAttribute('data-course')).toBe(row.key));
 });
