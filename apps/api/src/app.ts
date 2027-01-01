@@ -76,6 +76,14 @@ function withMail(given: AppOptions): WithMail {
   return { ...given, mail, invites: { ...given.invites, mailer } };
 }
 
+/** What a company keeps beside its courses. */
+function registerCompanyRoutes(api: Api, db: () => Database): void {
+  registerCompanyPolicyRoutes(api, db);
+  registerMyCompanyPolicyRoutes(api, db);
+  registerSavedReportRoutes(api, db);
+  registerCompanyCalendarRoutes(api, db);
+}
+
 function registerDataRoutes(
   api: Api,
   db: () => Database,
@@ -112,10 +120,7 @@ function registerDataRoutes(
   registerMailRoutes(api, db, options.mail, invites);
   registerJobRoutes(api, db, options.jobWorkers);
   registerNotificationRoutes(api, db, options.pushEnabled);
-  registerCompanyPolicyRoutes(api, db);
-  registerMyCompanyPolicyRoutes(api, db);
-  registerSavedReportRoutes(api, db);
-  registerCompanyCalendarRoutes(api, db);
+  registerCompanyRoutes(api, db);
 }
 
 /** The launch routes exist only on an install that holds a launch key. */

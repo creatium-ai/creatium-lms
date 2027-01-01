@@ -89,3 +89,4 @@ export const CourseSummary = z.object({
 export type CourseSummary = z.infer<typeof CourseSummary>;
 
 export * from './learner/index.js';
+export * from './prior-learning.js';

@@ -15,6 +15,7 @@ import { seedEveryLtiTable } from './lti-seeds.js';
 import { LINK_ITEM, seedItem, seedModule, toolItem } from './module-seeds.js';
 import { seedInbox } from './notification-seeds.js';
 import { PAGE_ITEM, pageDoc, seedPage } from './page-seeds.js';
+import { seedPriorLearning } from './prior-learning-seeds.js';
 import { launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedOrganisation, seedPerson, seedUnit, type TestDb } from './test-db.js';
 import { fileItem, READY, seedCaptions, seedFileEnrolment, seedVideo } from './video-seeds.js';
@@ -281,6 +282,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   const report = await seedSavedReport(db, org, lead, { shared: true });
   await seedReportEmail(db, { organisationId: org, userId: lead, reportId: report });
   await seedCalendarEvent(db, org, { unitIds: [unit] });
+  await seedPriorLearning(db, { organisationId: org, userId: lead });
   await db.insert(schema.learnerProfiles).values({ organisationId: org, userId: lead });
   await db
     .insert(schema.learnerSkillLevels)

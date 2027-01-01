@@ -35,6 +35,7 @@ vi.mock('../../_api/ai-coach', async (load) => ({
 vi.mock('../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../_announcements/latest', () => ({ latestNews: async () => null }));
 vi.mock('../../_api/connections', () => ({ listMyConnections: vi.fn() }));
+vi.mock('../../_prior-learning/mine', () => ({ loadMyPriorLearning: vi.fn() }));
 vi.mock('../../_api/calendar-link', () => ({
   readCalendarLink: vi.fn(async () => ({ ok: true, data: undefined })),
 }));

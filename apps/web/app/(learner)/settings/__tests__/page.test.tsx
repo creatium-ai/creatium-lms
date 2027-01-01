@@ -21,6 +21,7 @@ vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../../_api/my-sign-in', () => ({ readMySignIn: vi.fn(), deleteMyGoogle: vi.fn() }));
 vi.mock('../../../_auth/google', () => ({ offersGoogle: vi.fn(async () => false) }));
 vi.mock('../../../_api/connections', () => ({ listMyConnections: vi.fn() }));
+vi.mock('../../../_prior-learning/mine', () => ({ loadMyPriorLearning: vi.fn() }));
 vi.mock('../../../_api/calendar-link', () => ({ readCalendarLink: vi.fn() }));
 
 const BROKEN = {

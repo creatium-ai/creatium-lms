@@ -63,6 +63,7 @@ const REPORT = {
   shared: false,
 };
 const policies = '/company-policies';
+const priorLearning = '/me/prior-learning';
 const POLICY = {
   title: 'Travel',
   content: { kind: 'text', text: 'Take the train.' },
@@ -118,6 +119,20 @@ const requests: Record<string, With | With[]> = {
   ),
   'POST /me/calendar-link': at(() => '/me/calendar-link'),
   'DELETE /me/calendar-link': at(() => '/me/calendar-link'),
+  'GET /me/prior-learning': at(() => priorLearning),
+  'POST /me/prior-learning': at(
+    () => priorLearning,
+    () => ({ title: 'First aid', issuer: 'Northwind Training', issuedOn: '2026-03-01' }),
+  ),
+  'DELETE /me/prior-learning/:priorLearningId': at((a) => `${priorLearning}/${a.priorLearning}`),
+  'GET /me/prior-learning/:priorLearningId/file': at(
+    (a) => `${priorLearning}/${a.priorLearning}/file`,
+  ),
+  'PUT /me/prior-learning/:priorLearningId/file': at(
+    (a) => `${priorLearning}/${a.priorLearning}/file`,
+    () => Buffer.from('%PDF-1.7 %%EOF'),
+    'application/octet-stream',
+  ),
   'GET /me/sign-in': at(() => '/me/sign-in'),
   'PUT /me/password': at(
     () => '/me/password',
@@ -994,6 +1009,16 @@ const requests: Record<string, With | With[]> = {
     at(() => '/progress/at-risk'),
     at((a) => `/progress/at-risk?unit=${a.unit}`),
   ],
+  'GET /progress/people/:id/prior-learning': at(
+    (a) => `/progress/people/${a.person}/prior-learning`,
+  ),
+  'GET /progress/people/:id/prior-learning/:priorLearningId/file': at(
+    (a) => `/progress/people/${a.person}/prior-learning/${a.theirPriorLearning}/file`,
+  ),
+  'POST /progress/people/:id/prior-learning/:priorLearningId/review': at(
+    (a) => `/progress/people/${a.person}/prior-learning/${a.theirPriorLearning}/review`,
+    () => ({ revision: 1, decision: 'accept' }),
+  ),
   'GET /progress/summary': [
     at(() => '/progress/summary'),
     at((a) => `/progress/summary?unit=${a.unit}`),

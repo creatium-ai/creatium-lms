@@ -1433,6 +1433,11 @@ The API reads the type from the file and never from its name, and keeps nothing 
 no lesson or library item has is removed after a day, and counts toward `COMPANY_MAX_STORAGE_MB` until
 then. The API does not look for viruses: scan files before they are uploaded if your rules ask for it.
 
+People can add certificates from elsewhere in their settings, each with a PDF, PNG or JPEG of up to 5 MB
+and 20 MB together. Those files are in the database, go when their person is deleted, and count toward
+`COMPANY_MAX_STORAGE_MB` too. The API reads their type from the file and does not look for viruses here
+either, so a reviewer always saves such a file and never opens it inside the LMS.
+
 ### Captions
 
 Captions are `.vtt` or `.srt` files of up to 1 MB, in up to 10 languages for each video. They are kept

@@ -150,6 +150,18 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
     moves: columns('organisation_id user_id skill_id level source scored_at updated_at'),
   },
   {
+    table: schema.priorLearning,
+    moves: columns(
+      `id organisation_id user_id title issuer issued_on expires_on link state reason reviewed_by
+       reviewed_at revision created_at updated_at`,
+    ),
+  },
+  {
+    table: schema.priorLearningFiles,
+    moves: columns('prior_learning_id organisation_id user_id content_type bytes created_at'),
+    atATime: 2,
+  },
+  {
     table: schema.consents,
     moves: columns('organisation_id user_id source granted updated_at'),
   },

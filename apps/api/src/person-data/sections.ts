@@ -1,4 +1,5 @@
 import { LESSON_SECTIONS } from './lesson-sections.js';
+import { PRIOR_SECTIONS } from './prior-sections.js';
 import { REPORT_SECTIONS } from './report-sections.js';
 import {
   SINCE,
@@ -45,6 +46,7 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
     title: 'Survey answers sent with your name',
     columns: [COURSE, ['answered_at', 'Answered']],
   },
+  ...PRIOR_SECTIONS,
   enrollments: {
     title: 'Enrollments',
     columns: [

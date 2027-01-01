@@ -3,6 +3,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { readPolicy, savePolicy } from './certificates.ts';
+import { listTheirs, reviewTheirs } from './prior-learning.ts';
 import { gradebookFile, gradebookOf, readGrading, saveGrading } from './grades.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
@@ -1212,6 +1213,18 @@ const ROUTES: readonly Route[] = [
     pattern: at('/progress/people/([^/]+)/courses'),
     access: REPORT,
     run: (call, [id]) => pageOf(coursesOf(call, id), call.query),
+  },
+  {
+    method: 'GET',
+    pattern: at('/progress/people/([^/]+)/prior-learning'),
+    access: REPORT,
+    run: (call, [id]) => listTheirs(call.token, id),
+  },
+  {
+    method: 'POST',
+    pattern: at('/progress/people/([^/]+)/prior-learning/([^/]+)/review'),
+    access: REPORT,
+    run: (call, [id, one]) => reviewTheirs(call.token, [id, one], call.body),
   },
   {
     method: 'GET',

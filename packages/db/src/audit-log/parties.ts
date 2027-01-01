@@ -4,6 +4,7 @@ import { notDeleted } from '../courses/not-deleted.js';
 import * as schema from '../schema.js';
 import { keptNames } from './kept-names.js';
 import { type Lookup, type Named } from './lookup.js';
+import { platformKeys, tools } from './tool-parties.js';
 import { type AuditPartyRecord } from './types.js';
 import { uploadsOf } from './uploads.js';
 import { type PartyKey } from './within.js';
@@ -18,8 +19,6 @@ const {
   lessonFiles,
   jobRoles,
   libraryItems,
-  ltiPlatformKeys,
-  ltiTools,
   learningPaths,
   organisations,
   orgUnits,
@@ -92,26 +91,6 @@ const tokens: Lookup = async (tx, organisationId, ids) => {
     row.id,
     { name: row.label, status: row.revokedAt ? 'revoked' : 'active' },
   ]);
-};
-
-const tools: Lookup = async (tx, organisationId, ids) => {
-  const rows = await tx
-    .select({ id: ltiTools.id, name: ltiTools.name, removedAt: ltiTools.removedAt })
-    .from(ltiTools)
-    .where(and(eq(ltiTools.organisationId, organisationId), inArray(ltiTools.id, ids)));
-  return rows.map((row) => [
-    row.id,
-    { name: row.name, status: row.removedAt ? 'removed' : 'active' },
-  ]);
-};
-
-// The keys belong to the install, not to an organisation, and have no name.
-const platformKeys: Lookup = async (tx, _organisationId, ids) => {
-  const rows = await tx
-    .select({ kid: ltiPlatformKeys.kid })
-    .from(ltiPlatformKeys)
-    .where(inArray(ltiPlatformKeys.kid, ids));
-  return rows.map((row) => [row.kid, { name: null, status: 'active' }]);
 };
 
 type NamedTable =
