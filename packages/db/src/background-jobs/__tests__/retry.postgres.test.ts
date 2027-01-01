@@ -219,6 +219,46 @@ it.skipIf(!url).each([
   },
 );
 
+it.skipIf(!url).each([
+  { outcome: 'partly', winner: 'finish' },
+  { outcome: 'failed', winner: 'finish' },
+  { outcome: 'partly', winner: 'claim' },
+  { outcome: 'failed', winner: 'claim' },
+] as const)(
+  'settles a pending retry when a late $outcome result races the claim and $winner wins',
+  async ({ outcome, winner }) => {
+    const name = 'notifications';
+    try {
+      const original = await staleRetry(name);
+      const finish = (db: Database) => finishJob(db, name, original, { outcome, failures: 2 });
+      const claim = (db: Database) => startJob(db, name, true);
+      const runId =
+        winner === 'finish'
+          ? (await firstWhileBlocked(finish, () => claim(pg.db))).second
+          : (await firstWhileBlocked(claim, () => finish(pg.db))).first;
+      const row = (await readJobs(pg.db)).find((job) => job.name === name);
+      if (winner === 'finish' && outcome === 'partly') {
+        expect(runId).toBeNull();
+        expect(row).toMatchObject({ runId: original, retryRunId: null, outcome, failures: 2 });
+      } else {
+        expect(runId).toEqual(expect.any(String));
+        expect(runId).not.toBe(original);
+        expect(row).toMatchObject({
+          runId,
+          retryRunId: original,
+          outcome: 'running',
+          failures: 0,
+          finishedAt: null,
+        });
+      }
+      expect(await requestRetry(pg.db, name, original)).toBe('refused');
+      expect(await claim(pg.db)).toBeNull();
+    } finally {
+      await pg.db.delete(backgroundJobs).where(eq(backgroundJobs.name, name));
+    }
+  },
+);
+
 async function heartbeatOf(db: Database, name: JobName) {
   const [row] = await db
     .select({ heartbeat: sql<string>`${backgroundJobs.heartbeatAt}::text` })
