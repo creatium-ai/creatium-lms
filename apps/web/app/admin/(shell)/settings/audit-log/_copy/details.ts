@@ -26,6 +26,8 @@ const FIELDS: Readonly<Record<string, string>> = {
   externalId: 'directory id',
   invite: 'invitation',
   ownFields: 'your own fields',
+  directManager: 'direct manager',
+  startDate: 'start date',
 };
 const GROUP_FIELDS: Readonly<Record<string, string>> = { name: 'name', externalId: 'directory id' };
 const LIBRARY_FIELDS: Readonly<Record<string, string>> = { title: 'name', thumbnail: 'picture' };

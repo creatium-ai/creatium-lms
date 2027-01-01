@@ -56,6 +56,12 @@ export const IMPORT_REASONS = [
   'unknown_team',
   /** Several teams have the name. Written with the one above, "Sales > North", it can be told. */
   'ambiguous_team',
+  /** Nobody here or in the file has the email of the direct manager, or they are deactivated. */
+  'unknown_manager',
+  /** The direct manager is the person themselves. */
+  'own_manager',
+  /** The direct manager reports to the person, over one or more others. */
+  'manager_loop',
   'people_limit',
   /** These are about someone who is here already, and whom a file does not change. */
   'deactivated',
@@ -67,7 +73,7 @@ export const IMPORT_REASONS = [
   'above_you',
   /** They are not an admin, and a file does not make anyone here one. */
   'admin_role',
-  /** These are about one of the company's own fields, which `reasonField` names. */
+  /** These are about one of the company's own fields, or the start date. `reasonField` names it. */
   'own_invalid',
   /** Not digits and a point, or more digits than `OWN_VALUE_LIMITS` has. */
   'own_not_number',
@@ -85,11 +91,11 @@ export const ImportReason = z.enum(IMPORT_REASONS);
 export type ImportReason = z.infer<typeof ImportReason>;
 
 /**
- * What an import would make of one thing about a person. A name is replaced, and a team takes the
- * place of the one they have. A role is added, so `to` holds all of `from`. An empty list: none.
+ * What an import would make of one thing about a person. A name, a direct manager and a start date
+ * are replaced, and a team takes the place of the one they have. A role is added, so `to` holds all of `from`. An empty list: none.
  */
 export const ImportChange = z.object({
-  what: z.enum(['name', 'team', 'role']),
+  what: z.enum(['name', 'team', 'role', 'direct_manager', 'start_date']),
   from: z.array(z.string()),
   to: z.array(z.string()),
 });
@@ -106,6 +112,12 @@ export const ImportOwnChange = z.tuple([
 ]);
 export type ImportOwnChange = z.infer<typeof ImportOwnChange>;
 
+/** How the file of the lines that were left out names these two columns. */
+export const WORK_COLUMNS = {
+  directManager: 'direct manager email',
+  startDate: 'employment start date',
+} as const;
+
 /** One person of the file. Every cell is text as it was typed, whatever character it starts with. */
 export const ImportRow = z.object({
   /** The line of the file it starts on; the first line is 1. */
@@ -117,10 +129,13 @@ export const ImportRow = z.object({
   outcome: ImportOutcome,
   /** Set for `refused` only. */
   reason: ImportReason.optional(),
-  /** The name of the own field that the reason is about. */
+  /** The name of the own field, or of the start date, that the reason is about. */
   reasonField: z.string().optional(),
   /** The cells of `ownColumns`, in that order. Set for `refused` only, in a file that has some. */
   ownFields: z.array(z.string()).optional(),
+  /** The cells of the direct manager and the start date. Set for `refused` only, when filled. */
+  directManager: z.string().optional(),
+  startDate: z.string().optional(),
   /** Set for `changed` only. */
   changes: z.array(ImportChange).optional(),
   /** The same for own fields. Left out when none of them changes. */

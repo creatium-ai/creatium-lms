@@ -98,6 +98,17 @@ describe("one person's data", () => {
     expect(own.sort()).toEqual(names.map((name, at) => [name, values[at]]));
   });
 
+  it('says that they have a direct manager, without a name, and their first day', async () => {
+    const { data } = await readAs(admin, seeded.person.id);
+    expect(data.work).toEqual([
+      {
+        direct_manager: 'a colleague',
+        start_date: '2024-03-01',
+        updated_at: expect.any(String),
+      },
+    ]);
+  });
+
   it('names nobody else, and has no secret', async () => {
     const text = JSON.stringify((await readAs(admin, seeded.person.id)).data);
     const everybody = await t.db.select().from(schema.users);

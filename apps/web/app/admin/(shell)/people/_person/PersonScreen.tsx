@@ -151,6 +151,7 @@ function OnePerson(props: OnePersonProps): JSX.Element {
         <SideCard
           {...{ person, viewer, abilities, changes, teamRoles, groups, job }}
           ownFields={beside}
+          work={form.editing ? undefined : person.work}
         />
       </L.Columns>
     </L.Page>

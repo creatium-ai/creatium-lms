@@ -34,6 +34,7 @@ export * from './schema/assessment-skills.js';
 export * from './schema/course-skills.js';
 export * from './schema/own-fields.js';
 export * from './schema/own-field-values.js';
+export * from './schema/work-details.js';
 export * from './schema/learner-profiles.js';
 export * from './schema/context.js';
 export * from './schema/attempts.js';

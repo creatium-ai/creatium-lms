@@ -130,6 +130,10 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
     ),
   },
   {
+    table: schema.workDetails,
+    moves: columns('user_id organisation_id direct_manager_id start_date updated_at'),
+  },
+  {
     table: schema.roleSkillTargets,
     moves: columns('organisation_id job_role_id skill_id target_level created_at updated_at'),
   },

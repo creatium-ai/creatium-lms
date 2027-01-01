@@ -932,6 +932,13 @@
       "when": 1798789390742,
       "tag": "0134_course_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1798791137442,
+      "tag": "0135_work_details",
+      "breakpoints": true
     }
   ]
 }

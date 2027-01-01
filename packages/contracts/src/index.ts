@@ -63,6 +63,7 @@ export * from './scim-tokens.js';
 export * from './setup.js';
 export * from './whole-characters.js';
 export * from './seen-name.js';
+export * from './work-details.js';
 
 export const HealthResponse = z.object({
   status: z.literal('ok'),

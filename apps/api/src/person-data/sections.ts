@@ -30,6 +30,10 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
     title: 'Details your company added',
     columns: [['field', 'Field'], ['value', 'Value'], CHANGED],
   },
+  work: {
+    title: 'Work',
+    columns: [['direct_manager', 'Direct manager'], ['start_date', 'Start date'], CHANGED],
+  },
   roles: { title: 'Roles', columns: [['role', 'Role'], ['team', 'Only for team'], HOW, SINCE] },
   teams: { title: 'Teams', columns: [['team', 'Team'], HOW, SINCE] },
   groups: { title: 'Groups', columns: [['group', 'Group'], HOW, SINCE] },
