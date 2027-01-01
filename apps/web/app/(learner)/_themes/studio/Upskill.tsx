@@ -58,6 +58,18 @@ function Name({ upskill }: { upskill: UpskillData }): JSX.Element {
   );
 }
 
+/** Without a plan, one plain line in the list offers to make one. */
+function NoPlan({ upskill }: { upskill: UpskillData }): JSX.Element {
+  return (
+    <li className={ui.row}>
+      <span className={ui.text}>
+        <b>No plan for this skill yet</b>
+      </span>
+      <MyPlan skill={upskill} plan={null} className={`${ui.button} ${ui.start}`} />
+    </li>
+  );
+}
+
 /** Everything that helps with one skill, or is in one course, by kind. It opens on the first with items. */
 export function Upskill({ upskill }: { upskill: UpskillData }): JSX.Element {
   const [tab, setTab] = useState<(typeof TABS)[number]>(
@@ -82,13 +94,13 @@ export function Upskill({ upskill }: { upskill: UpskillData }): JSX.Element {
           ))}
         </div>
       </header>
-      {items.length === 0 ? (
-        <p className={ui.empty}>{tab.empty}</p>
-      ) : (
+      {items.length === 0 ? <p className={ui.empty}>{tab.empty}</p> : null}
+      {items.length === 0 && upskill.plan !== null ? null : (
         <ol className={ui.rows} aria-label={tab.label}>
           {items.map((item, index) => (
             <Item key={item.id} item={item} number={index + 1} />
           ))}
+          {upskill.plan === null ? <NoPlan upskill={upskill} /> : null}
         </ol>
       )}
     </div>
