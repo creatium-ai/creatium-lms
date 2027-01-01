@@ -31,7 +31,8 @@ function reportedBy({ scorm: run, cmi5: played, lti: result, completedAt }: Kept
   return result && fromTool(result);
 }
 
-function toScore(kept: KeptResult): ReportedScore[] {
+/** What one attempt reported, as everyone is told it. Empty when that is nothing. */
+export function toScore(kept: KeptResult): ReportedScore[] {
   const reported = reportedBy(kept);
   const says = reported && (reported.scaled ?? reported.raw ?? reported.verdict) !== null;
   return says ? [{ item: kept.item, ...reported }] : [];

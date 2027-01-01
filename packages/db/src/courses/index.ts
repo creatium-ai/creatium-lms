@@ -50,6 +50,8 @@ export { launchItem, type ItemLaunchRequest } from './items/launch.js';
 export { findActiveCourse, pickActiveCourse } from './active-course.js';
 export { findMyOutline, type MyItem, type MyModule, type MyOutline } from './items/outline.js';
 export { settleCourse } from './items/total.js';
+export { judgeGradesWith, type PassRule } from './items/pass-grade.js';
+export { type GradeCategoryJson, type GradeLevelJson } from '../schema/course-rules.js';
 export { type PublishResult } from './modules/publish.js';
 export {
   launchCourse,

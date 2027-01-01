@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   ChangeCourseGrades,
+  completesCourse,
   courseGrade,
   CourseGradeSettings,
   gradeShares,
 } from '../course-grade.js';
+import { levelOf } from '../grade-rules.js';
 
 const a = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const b = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -162,6 +164,143 @@ describe('a change of the grade settings', () => {
 });
 
 it('shares the grade out by weight', () => {
-  expect(gradeShares([2, 1, 1, 0])).toEqual([0.5, 0.25, 0.25, 0]);
-  expect(gradeShares([0, 0])).toEqual([0, 0]);
+  expect(gradeShares([2, 1, 1, 0].map((weight) => ({ weight })))).toEqual([0.5, 0.25, 0.25, 0]);
+  expect(gradeShares([{ weight: 0 }, { weight: 0 }])).toEqual([0, 0]);
+});
+
+const [practice, exam] = [
+  'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+];
+const grouped = (practiceWeight: number, examWeight: number, extra: object = {}) =>
+  CourseGradeSettings.parse({
+    enabled: true,
+    weights: [
+      { itemId: a, weight: 1, categoryId: practice },
+      { itemId: b, weight: 3, categoryId: practice },
+      { itemId: c, weight: 5, categoryId: exam },
+    ],
+    categories: [
+      { id: practice, name: 'Practice', weight: practiceWeight },
+      { id: exam, name: 'Final test', weight: examWeight },
+    ],
+    ...extra,
+  });
+const scored = (...all: [string, number][]) => new Map(all);
+
+describe('categories', () => {
+  it('weigh the average of each, in which the lessons count as they do without', () => {
+    const grade = courseGrade(grouped(40, 60), scored([a, 1], [b, 0.6], [c, 0.5]));
+    expect(grade).toEqual({
+      status: 'graded',
+      score: 0.58,
+      categories: [
+        { id: practice, score: 0.7, final: true },
+        { id: exam, score: 0.5, final: true },
+      ],
+    });
+  });
+
+  it('are left out while they have no score, and one of weight 0 is not waited for', () => {
+    expect(courseGrade(grouped(40, 60), scored([a, 1]))).toMatchObject({
+      status: 'pending',
+      missing: [b, c],
+      soFar: 1,
+      categories: [
+        { score: 1, final: false },
+        { score: null, final: false },
+      ],
+    });
+    const oneCounts = courseGrade(grouped(0, 1), scored([c, 0.5]));
+    expect(oneCounts).toMatchObject({ status: 'graded', score: 0.5 });
+  });
+
+  it('give the grade of today when there is only one, whatever its weight', () => {
+    const scores = scored([a, 1 / 3], [b, 2 / 3], [c, 0.71]);
+    const plain = CourseGradeSettings.parse(policy(1, 7, 3));
+    const weights = policy(1, 7, 3).weights.map((row) => ({ ...row, categoryId: practice }));
+    const categories = [{ id: practice, name: 'All', weight: 7 }];
+    expect(courseGrade({ enabled: true, weights, categories }, scores)).toMatchObject(
+      courseGrade(plain, scores),
+    );
+  });
+
+  it('share the grade out, and a lesson in none has no share', () => {
+    const lessons = [
+      { weight: 1, categoryId: practice },
+      { weight: 3, categoryId: practice },
+      { weight: 9 },
+    ];
+    const categories = [
+      { id: practice, name: 'Practice', weight: 40 },
+      { id: exam, name: 'Empty', weight: 60 },
+    ];
+    expect(gradeShares(lessons, categories)).toEqual([0.25, 0.75, 0]);
+  });
+
+  it('refuse an unknown one, a name used twice, and a grade in which nothing counts', () => {
+    const { weights } = policy(1, 1, 1);
+    const unknown = { enabled: true, weights: [{ ...weights[0], categoryId: exam }] };
+    expect(CourseGradeSettings.safeParse(unknown).success).toBe(false);
+    const categories = [
+      { id: practice, name: 'Same', weight: 1 },
+      { id: exam, name: 'same ', weight: 1 },
+    ];
+    expect(CourseGradeSettings.safeParse({ ...policy(1, 1, 1), categories }).success).toBe(false);
+    const change = { was: { enabled: false }, settings: grouped(0, 0) };
+    expect(ChangeCourseGrades.safeParse(change).success).toBe(false);
+  });
+});
+
+describe('a pass grade', () => {
+  const pass = (percent: number) => grouped(1, 1, { passPercent: percent });
+  const done = (rules: CourseGradeSettings, scores: Map<string, number>) =>
+    completesCourse(rules, courseGrade(rules, scores));
+
+  it('is met by a final grade at it or above, and by no grade so far', () => {
+    const at70 = scored([a, 0.7], [b, 0.7], [c, 0.7]);
+    expect(done(pass(70), at70)).toBe(true);
+    expect(done(pass(71), at70)).toBe(false);
+    expect(done(pass(70), scored([a, 1], [b, 1]))).toBe(false);
+  });
+
+  it('stops nobody without one, with grades off, or where nothing counts', () => {
+    expect(done(grouped(1, 1), new Map())).toBe(true);
+    expect(done({ enabled: false }, new Map())).toBe(true);
+    expect(done({ enabled: true, weights: [], passPercent: 70 }, new Map())).toBe(true);
+  });
+
+  it.each([0, 101, 69.5])('cannot be %s percent', (passPercent) => {
+    const rules = { ...policy(1, 1, 1), passPercent };
+    expect(CourseGradeSettings.safeParse(rules).success).toBe(false);
+  });
+});
+
+describe('named levels', () => {
+  const levels = [
+    { name: 'Developing', from: 0 },
+    { name: 'Competent', from: 60 },
+    { name: 'Proficient', from: 85 },
+  ];
+  it.each([
+    [0, 'Developing'],
+    [0.5999, 'Developing'],
+    [0.6, 'Competent'],
+    [0.85, 'Proficient'],
+    [1, 'Proficient'],
+  ])('call a grade of %s %s', (score, name) => {
+    expect(levelOf(levels, score)).toBe(name);
+  });
+  it('are none in a course that names none', () => {
+    expect(levelOf(undefined, 1)).toBeUndefined();
+  });
+  it.each([
+    { wrong: [levels[1], levels[2]] },
+    { wrong: [levels[0], levels[2], levels[1]] },
+    { wrong: [levels[0], { name: 'developing', from: 50 }] },
+    { wrong: [levels[0], { name: ' ', from: 50 }] },
+  ])('start at 0, go up, and have names of their own: $wrong', ({ wrong }) => {
+    const rules = { ...policy(1, 1, 1), levels: wrong };
+    expect(CourseGradeSettings.safeParse(rules).success).toBe(false);
+  });
 });

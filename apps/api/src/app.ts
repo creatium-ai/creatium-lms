@@ -1,6 +1,6 @@
 import express, { type Express } from 'express';
 import helmet from 'helmet';
-import { type Database } from '@open-lms/db';
+import { judgeGradesWith, type Database } from '@open-lms/db';
 import { httpLogger } from '@open-lms/logger';
 import { checkCompany, checkNoMoveFinishing, signInNotWired } from './auth/authenticate.js';
 import { databaseOf } from './database-of.js';
@@ -10,6 +10,7 @@ import { createApi, type Api } from './http/route.js';
 import { ltiContext, ltiFromEnv, type LtiContext } from './lti/context.js';
 import { mountLti } from './lti/endpoint.js';
 import { notWorking } from './not-working.js';
+import { passesCourse } from './progress/course-grades.js';
 import { registerConnection } from './mcp/discovery.js';
 import { mountAssistants } from './mcp/mount.js';
 import { NO_AI_PROVIDERS } from './modules/ai-provider/settings.js';
@@ -133,6 +134,7 @@ function registerConnectors(api: Api, options: AppOptions): void {
 }
 
 export function createApp(given: AppOptions = {}): Express {
+  judgeGradesWith(passesCourse);
   const options = withMail(given);
   const app = express();
   app.use(assignRequestId);

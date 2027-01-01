@@ -11,13 +11,12 @@ import { GRADEBOOK_COPY as C } from './copy';
 import { GradesDialog } from './GradesDialog';
 import type { GradebookView, PersonGrades } from './load';
 
-type Lessons = Extract<GradebookView, { kind: 'book' }>['lessons'];
+type Book = Extract<GradebookView, { kind: 'book' }>;
+/** What there is a column for, besides the person. */
+type Shown = Pick<Book, 'lessons' | 'categories' | 'enabled'>;
 
-export interface GradesTableProps {
+export interface GradesTableProps extends Shown {
   rows: PersonGrades[];
-  lessons: Lessons;
-  /** Whether the course gives a grade. */
-  enabled: boolean;
   busy: boolean;
 }
 
@@ -34,11 +33,11 @@ const Heading = styled('span')({
 const Grade = styled('span')({ fontWeight: 600, fontVariantNumeric: 'tabular-nums' });
 
 const None = (): JSX.Element => <Muted>{GRADES_COPY.none}</Muted>;
-const GradeCell = ({ grade }: PersonGrades): JSX.Element =>
+const GradeCell = ({ grade }: { grade: string | null }): JSX.Element =>
   grade === null ? <None /> : <Grade>{grade}</Grade>;
 
 /** The name stays in view while the lessons scroll sideways, and the grade ends the row. */
-const columnsFor = (lessons: Lessons, enabled: boolean): TableColumn<PersonGrades>[] => [
+const columnsFor = ({ lessons, categories, enabled }: Shown): TableColumn<PersonGrades>[] => [
   { key: 'name', header: C.name, width: NAME_WIDTH, pinned: true, cell: ({ name }) => name },
   ...lessons.map(({ id, title }, index) => ({
     key: id,
@@ -48,6 +47,12 @@ const columnsFor = (lessons: Lessons, enabled: boolean): TableColumn<PersonGrade
       const score = lines[index]?.score ?? null;
       return score ? <ScoreText score={score} /> : <None />;
     },
+  })),
+  ...categories.map(({ id, name }, index) => ({
+    key: id,
+    header: <Heading>{name}</Heading>,
+    width: LESSON_WIDTH,
+    cell: ({ totals }: PersonGrades) => <GradeCell grade={totals[index] ?? null} />,
   })),
   ...(enabled
     ? [{ key: 'grade', header: GRADES_COPY.grade, width: LESSON_WIDTH, cell: GradeCell }]
@@ -63,16 +68,18 @@ function captionOf({ lines, grade }: PersonGrades, enabled: boolean): string {
 }
 
 /** The gradebook: a table where there is room, and on a phone a list that opens each person. */
-export function GradesTable({ rows, lessons, enabled, busy }: GradesTableProps): JSX.Element {
+export function GradesTable({ rows, busy, ...shown }: GradesTableProps): JSX.Element {
+  const { categories, enabled } = shown;
   const [seen, setSeen] = useState<string | null>(null);
   const open = rows.find(({ key }) => key === seen);
+  const columns = columnsFor(shown);
   return (
     <>
       <WideOnly>
         <CalmTable
-          minWidth={NAME_WIDTH + (lessons.length + (enabled ? 1 : 0)) * LESSON_WIDTH}
+          minWidth={NAME_WIDTH + (columns.length - 1) * LESSON_WIDTH}
           caption={C.table}
-          columns={columnsFor(lessons, enabled)}
+          columns={columns}
           rows={rows}
           getRowId={({ key }) => key}
           getRowLabel={({ name }) => name}
@@ -90,7 +97,9 @@ export function GradesTable({ rows, lessons, enabled, busy }: GradesTableProps):
           }))}
         />
       </NarrowOnly>
-      {open ? <GradesDialog person={open} enabled={enabled} onClose={() => setSeen(null)} /> : null}
+      {open ? (
+        <GradesDialog person={open} {...{ categories, enabled }} onClose={() => setSeen(null)} />
+      ) : null}
     </>
   );
 }

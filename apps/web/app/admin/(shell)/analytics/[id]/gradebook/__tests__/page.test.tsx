@@ -91,6 +91,24 @@ describe('the gradebook page', () => {
     expect(dialog.textContent).toContain('ExamNo score yet');
   });
 
+  it('has the grade in each category before the course grade, and its level', async () => {
+    const [ada] = book().items;
+    const totals = [{ id: 'practice', score: 0.8, final: false }];
+    const levels = [{ name: 'Developing', from: 0 }];
+    answer(
+      book({
+        categories: [{ id: 'practice', name: 'Practice', weight: 1 }],
+        levels,
+        items: [{ ...ada, grade: { status: 'graded', score: 0.8, categories: totals } }],
+      }),
+    );
+    await open();
+    expect(cells()).toEqual([
+      ['Name', 'Quiz', 'Exam', 'Practice', 'Course grade'],
+      ['Ada', '80% Passed', 'No score yet', '80% so far', '80%, Developing'],
+    ]);
+  });
+
   it('has no grade column while the course gives none, and says so', async () => {
     answer(book({ enabled: false }));
     await open();

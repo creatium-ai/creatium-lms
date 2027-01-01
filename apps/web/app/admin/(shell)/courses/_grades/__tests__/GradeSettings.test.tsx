@@ -1,4 +1,4 @@
-import type { CourseGrading } from '@open-lms/contracts';
+import type { CourseGradeSettings, CourseGrading } from '@open-lms/contracts';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COURSE_ID } from '../../../../../../test/courses';
@@ -106,5 +106,93 @@ describe('the grade settings of a course', () => {
   it('ask no weight for a course that is one thing of its own', async () => {
     await show(grading({ lessons: [{ id: COURSE_ID, title: 'Whole', weight: 1 }] }));
     expect(screen.queryByRole('textbox')).toBeNull();
+  });
+});
+
+describe('what a course may add to its grade', () => {
+  const [practice, final] = [
+    'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+  ];
+  const full = grading({
+    lessons: [
+      { id: quiz, title: 'Quiz', weight: 1, categoryId: practice },
+      { id: exam, title: 'Exam', weight: 1, categoryId: final },
+    ],
+    passPercent: 70,
+    categories: [
+      { id: practice, name: 'Practice', weight: 1 },
+      { id: final, name: 'Final test', weight: 3 },
+    ],
+    levels: [{ name: 'Developing', from: 0 }],
+  });
+  const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  const open = () => press('Change more grade settings');
+  const fill = (name: string, value: string) =>
+    fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } });
+  const sent = () => (api.mock.lastCall?.[0] as { body: { settings: object; was: object } }).body;
+
+  it('stays closed, with a line that says what there is', async () => {
+    await show(full);
+    expect(screen.getByText(/Pass at 70%, 2 categories, 1 level/)).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: 'Pass grade in percent' })).toBeNull();
+    expect(screen.getByText('Counts 75%')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+  });
+
+  it('puts every lesson in the first category, and saves with the rest', async () => {
+    await show();
+    expect(screen.getByText(/No pass grade, categories or levels/)).toBeTruthy();
+    open();
+    fill('Pass grade in percent', '80');
+    press('Add category');
+    expect(save().disabled).toBe(true);
+    fill('Category 1', 'Practice');
+    press('Add level');
+    fill('Level 1', 'Developing');
+    expect(screen.getAllByText('Counts 50%')).toHaveLength(2);
+    api.mockResolvedValueOnce({ ok: true, data: full });
+    fireEvent.click(save());
+    await screen.findByText('Grade settings saved.');
+    const { settings } = sent();
+    expect(settings).toMatchObject({
+      passPercent: 80,
+      categories: [{ name: 'Practice', weight: 1 }],
+      levels: [{ name: 'Developing', from: 0 }],
+    });
+    const { weights, categories } = settings as Extract<CourseGradeSettings, { enabled: true }>;
+    expect(weights.map(({ categoryId }) => categoryId)).toEqual(Array(2).fill(categories?.[0].id));
+  });
+
+  it('moves the lessons of a category that goes to the one that is left', async () => {
+    await show(full);
+    open();
+    press('Remove category 2');
+    expect(screen.getAllByText('Counts 50%')).toHaveLength(2);
+    press('Remove category 1');
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.getAllByText('Counts 50%')).toHaveLength(2);
+  });
+
+  it.each([
+    ['Pass grade in percent', '0', /whole number from 1 to 100/],
+    ['Weight of category 1', 'x', /Give each category its own name/],
+    ['Category 1', 'final test', /Give each category its own name/],
+    ['Lowest percentage of level 1', '5', /Give each level its own name/],
+  ])('cannot be saved with %s "%s", and stays open', async (name, value, why) => {
+    await show(full);
+    open();
+    fill(name, value);
+    expect(screen.getByText(why)).toBeTruthy();
+    expect(save().disabled).toBe(true);
+    press('Hide more grade settings');
+    expect(screen.getByText(why)).toBeTruthy();
+  });
+
+  it('is only the levels for a course that is one thing of its own', async () => {
+    await show(grading({ lessons: [{ id: COURSE_ID, title: 'Whole', weight: 1 }] }));
+    open();
+    expect(screen.queryByRole('group', { name: 'Categories' })).toBeNull();
+    expect(screen.getByRole('group', { name: 'Levels' })).toBeTruthy();
   });
 });

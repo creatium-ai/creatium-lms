@@ -2,7 +2,9 @@
 import {
   ChangeCourseGrades,
   courseGrade,
+  gradeSettingsOf,
   type CourseGrading,
+  type CourseGradeSettings,
   type GradebookRow,
   type GradedLesson,
   type LessonScore,
@@ -28,6 +30,16 @@ export const readGrading = (token: string, courseId: string): Answer => ({
   body: gradingOf(token, courseId),
 });
 
+type Enabled = Extract<CourseGradeSettings, { enabled: true }>;
+
+function changed(now: CourseGrading, { weights, ...rules }: Enabled): CourseGrading {
+  const lessons = now.lessons.map(({ id, title, weight }) => {
+    const { itemId: _id, ...row } = weights.find(({ itemId }) => itemId === id) ?? { weight };
+    return { id, title, ...row };
+  });
+  return { ...rules, lessons, hasScores: now.hasScores };
+}
+
 export function saveGrading(token: string, courseId: string, body: unknown): Answer {
   const input = ChangeCourseGrades.safeParse(body);
   if (!input.success) {
@@ -35,14 +47,7 @@ export function saveGrading(token: string, courseId: string, body: unknown): Ans
   }
   const { settings } = input.data;
   const now = gradingOf(token, courseId);
-  const weights = new Map(
-    settings.enabled ? settings.weights.map(({ itemId, weight }) => [itemId, weight]) : [],
-  );
-  const lessons = now.lessons.map((lesson) => ({
-    ...lesson,
-    weight: weights.get(lesson.id) ?? lesson.weight,
-  }));
-  const next = { ...now, enabled: settings.enabled, lessons };
+  const next = settings.enabled ? changed(now, settings) : { ...now, enabled: false };
   saved.set(keyOf(token, courseId), next);
   return { status: 200, body: next };
 }
@@ -59,13 +64,11 @@ const scoreIn = (lesson: GradedLesson, scaled: number): LessonScore => ({
 const scoresAt = (index: number): LessonScore[] =>
   [scoreIn(LESSONS[0], 0.9), scoreIn(LESSONS[1], 0.4)].slice(0, 2 - (index % 3));
 
-function gradeOf({ enabled, lessons }: CourseGrading, scores: readonly LessonScore[]) {
-  const weights = lessons.map(({ id, weight }) => ({ itemId: id, weight }));
-  return courseGrade(
-    enabled ? { enabled, weights } : { enabled },
+const gradeOf = (grading: CourseGrading, scores: readonly LessonScore[]) =>
+  courseGrade(
+    gradeSettingsOf(grading),
     new Map(scores.map(({ lessonId, scaled }) => [lessonId, scaled])),
   );
-}
 
 /** What the gradebook says besides its people, and a row for each of those who have the course. */
 export function gradebookOf(token: string, courseId: string, rows: readonly Enrolled[]) {
@@ -76,7 +79,8 @@ export function gradebookOf(token: string, courseId: string, rows: readonly Enro
       const scores = scoresAt(index);
       return { enrolmentId, userId, displayName, email, scores, grade: gradeOf(grading, scores) };
     });
-  return { enabled: grading.enabled, lessons: grading.lessons, people };
+  const { hasScores: _seen, ...shown } = grading;
+  return { ...shown, people };
 }
 
 /** The gradebook as a file. The real one is tested where it is made. */
@@ -93,10 +97,11 @@ export function myGrades(courseId: string): MyCourseGrades {
   }
   const scores = scoresAt(1);
   const lessons = LESSONS.map((lesson, index) => ({ ...lesson, weight: 3 - 2 * index }));
+  const rules = { enabled: true as const, lessons, passPercent: 70 };
   return {
-    enabled: true,
-    lessons,
+    ...rules,
     scores,
-    grade: gradeOf({ enabled: true, lessons, hasScores: true }, scores),
+    grade: gradeOf({ ...rules, hasScores: true }, scores),
+    completed: false,
   };
 }

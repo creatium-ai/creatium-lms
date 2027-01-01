@@ -1,12 +1,18 @@
 import { z } from 'zod';
 import { LearnerProgress, ReportedScore } from './attempt.js';
 import { CourseListQuery } from './course.js';
-import { CourseGradeResult, GradeWeight } from './course-grade.js';
+import { CourseGradeResult, type CourseGradeSettings } from './course-grade.js';
+import { GradeRules, GradeWeight } from './grade-rules.js';
 import { MAX_COURSE_ITEMS } from './modules.js';
 import { PageQuery, pageOf } from './paging.js';
 
 /** A lesson that can bring a score. A course that is one thing of its own has its own id here. */
-export const GradedLesson = z.object({ id: z.guid(), title: z.string(), weight: GradeWeight });
+export const GradedLesson = z.object({
+  id: z.guid(),
+  title: z.string(),
+  weight: GradeWeight,
+  categoryId: z.guid().optional(),
+});
 export type GradedLesson = z.infer<typeof GradedLesson>;
 
 const GradedLessons = z.array(GradedLesson).max(MAX_COURSE_ITEMS);
@@ -17,8 +23,34 @@ export const CourseGrading = z.object({
   lessons: GradedLessons,
   /** People already have scores here, so other weights change grades they can see. */
   hasScores: z.boolean(),
+  ...GradeRules.shape,
 });
 export type CourseGrading = z.infer<typeof CourseGrading>;
+
+/** The settings of a course, from the course as it is read. */
+export function gradeSettingsOf({
+  enabled,
+  lessons,
+  passPercent,
+  categories = [],
+  levels = [],
+}: Omit<CourseGrading, 'hasScores'>): CourseGradeSettings {
+  if (!enabled) {
+    return { enabled };
+  }
+  const weights = lessons.map(({ id: itemId, weight, categoryId }) => ({
+    itemId,
+    weight,
+    ...(categoryId !== undefined && { categoryId }),
+  }));
+  return {
+    enabled,
+    weights,
+    ...(passPercent !== undefined && { passPercent }),
+    ...(categories.length > 0 && { categories }),
+    ...(levels.length > 0 && { levels }),
+  };
+}
 
 /** A score in the gradebook, by its lesson. A lesson without one is left out. */
 export const LessonScore = ReportedScore.omit({ item: true }).extend({ lessonId: z.guid() });
@@ -40,6 +72,7 @@ export const Gradebook = pageOf(GradebookRow).extend({
   course: z.object({ id: z.guid(), title: z.string() }),
   enabled: z.boolean(),
   lessons: GradedLessons,
+  ...GradeRules.shape,
 });
 export type Gradebook = z.infer<typeof Gradebook>;
 
@@ -51,6 +84,9 @@ export const MyCourseGrades = z.discriminatedUnion('enabled', [
     lessons: GradedLessons,
     scores: z.array(LessonScore),
     grade: CourseGradeResult,
+    /** They completed the course, so no pass grade stands between them and that. */
+    completed: z.boolean().optional(),
+    ...GradeRules.shape,
   }),
 ]);
 export type MyCourseGrades = z.infer<typeof MyCourseGrades>;

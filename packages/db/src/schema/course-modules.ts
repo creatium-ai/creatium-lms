@@ -145,6 +145,8 @@ export const courseItems = pgTable(
     libraryItemId: uuid('library_item_id'),
     /** How much its score counts in the course grade next to the others. With 0 not at all. */
     gradeWeight: integer('grade_weight').notNull().default(1),
+    /** One of the course's `grade_categories`. One that is not there any more is as none. */
+    gradeCategoryId: uuid('grade_category_id'),
     removedAt: timestamp('removed_at', { withTimezone: true }),
     ...timestamps,
   },

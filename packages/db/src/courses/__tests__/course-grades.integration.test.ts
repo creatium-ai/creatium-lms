@@ -135,4 +135,83 @@ describe('the grade settings of a course', () => {
       .where(eq(courses.id, who.courseId));
     expect((await read())?.lessons).toMatchObject([{ id: who.courseId, weight: 1 }]);
   });
+
+  describe('with categories, levels and a pass grade', () => {
+    const [practice, exam] = [
+      'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+    ];
+    const extras = {
+      passPercent: 70,
+      categories: [
+        { id: practice, name: 'Practice', weight: 1 },
+        { id: exam, name: 'Final test', weight: 2 },
+      ],
+      levels: [
+        { name: 'Developing', from: 0 },
+        { name: 'Proficient', from: 85 },
+      ],
+    };
+    const full = (changes: object = {}): GradePolicy => ({
+      enabled: true,
+      weights: [
+        { itemId: who.items[0], weight: 1, categoryId: practice },
+        { itemId: who.items[2], weight: 1, categoryId: exam },
+      ],
+      ...extras,
+      ...changes,
+    });
+
+    it('come back as they were saved, and go again', async () => {
+      const saved = await save(full(), OFF);
+      expect(saved).toMatchObject({
+        ...extras,
+        lessons: [{ categoryId: practice }, { categoryId: exam }],
+      });
+      await save(weights(1, 1), full());
+      const plain = await read();
+      expect(plain).not.toHaveProperty('categories');
+      expect(plain).not.toHaveProperty('passPercent');
+      expect(plain?.lessons[0]).not.toHaveProperty('categoryId');
+    });
+
+    it.each([
+      { passPercent: 71 },
+      { levels: [{ name: 'Developing', from: 0 }] },
+      { categories: [...extras.categories].reverse() },
+    ])('refuse the second of two people when the first changed %o', async (changes) => {
+      await save(full(), OFF);
+      await save(full(changes), full());
+      expect(await save(full({ passPercent: 5 }), full())).toBe('changed_meanwhile');
+    });
+
+    it('leave a lesson without a category that is not there any more', async () => {
+      await save(full(), OFF);
+      await t.db
+        .update(courses)
+        .set({ gradeCategories: extras.categories.slice(1) })
+        .where(eq(courses.id, who.courseId));
+      expect((await read())?.lessons.map(({ categoryId }) => categoryId)).toEqual([
+        undefined,
+        exam,
+      ]);
+    });
+
+    it('are refused for a course that is one thing of its own, but for its levels', async () => {
+      await t.db.execute(sql`delete from course_items where course_id = ${who.courseId}`);
+      await t.db
+        .update(courses)
+        .set({ hasModules: false, kind: 'scorm', completionRule: 'content_reports' })
+        .where(eq(courses.id, who.courseId));
+      const whole = { enabled: true, weights: [{ itemId: who.courseId, weight: 1 }] } as const;
+      expect(await save({ ...whole, passPercent: 70 }, OFF)).toBe('has_no_lessons');
+      const { levels } = extras;
+      expect(await save({ ...whole, levels }, OFF)).toMatchObject({ enabled: true, levels });
+    });
+
+    it.each([0, 101])('never store a pass grade of %i', async (gradePassPercent) => {
+      const change = t.db.update(courses).set({ gradePassPercent });
+      await expect(change.where(eq(courses.id, who.courseId))).rejects.toThrow();
+    });
+  });
 });
