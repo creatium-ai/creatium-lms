@@ -8,7 +8,7 @@ import {
   type AttachLibraryPackageAnswer,
 } from '../../_actions/attach-library-package';
 import { Stack } from '../pick/styles';
-import { attachNotice, type AttachNotice } from './attach-copy';
+import { attachNotice, type AttachNotice, type PackageReview } from './attach-copy';
 import { packagePages, type LoadPackagePage, type PackageKind } from './package-pages';
 import type { ReviewedPackageTarget } from './target';
 
@@ -28,7 +28,7 @@ export interface PackagePickerProps {
   load: LoadPackagePage;
   onAttached: (modules: CourseModules) => void;
   /** Opens a fresh review. A returned outline does not prove which write occurred. */
-  onReview: (modules: CourseModules | null) => void;
+  onReview: (review: PackageReview) => void;
   /** Hears when an answer is awaited, so nothing around it is closed meanwhile. */
   onSending?: (isSending: boolean) => void;
 }
@@ -135,7 +135,7 @@ function Picker(props: PackagePickerProps): JSX.Element {
         </Notice>
       ) : null}
       {review ? (
-        <Button type="button" onClick={() => onReview(review.modules)}>
+        <Button type="button" onClick={() => onReview(review)}>
           Review course
         </Button>
       ) : null}
