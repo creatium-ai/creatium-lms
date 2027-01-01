@@ -29,6 +29,7 @@ export const ITEM_KINDS = [
   'page',
   'file',
   'lti',
+  'session',
 ] as const;
 
 /** The same bounds as the API's shapes. A place is counted from 0, so it also holds the bound. */
@@ -171,7 +172,7 @@ export const courseItems = pgTable(
     check('course_items_description_length', sql`char_length(${t.description}) <= 500`),
     check(
       'course_items_kind_known',
-      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti')`,
+      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti', 'session')`,
     ),
     index('course_items_removed')
       .on(t.removedAt)

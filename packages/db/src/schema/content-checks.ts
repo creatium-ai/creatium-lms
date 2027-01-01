@@ -108,6 +108,14 @@ const pageFitsKind = (table: string, t: ContentColumns) =>
       when 'scorm' then true else ${t.pageId} is null end`,
   );
 
+/** Only an item can be a classroom session. Its dates are in `session_dates`. */
+const orSession = (t: ContentColumns) =>
+  t.videoId
+    ? sql`
+    or (${t.kind} = 'session' and ${t.completionRule} = 'on_result'
+      and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)`
+    : sql``;
+
 /** As for a course's own content, which `courses_rule_fits_kind` holds to the same. */
 export const contentChecks = (table: string, t: ContentColumns) => [
   check(
@@ -124,7 +132,7 @@ export const contentChecks = (table: string, t: ContentColumns) => [
     or (${t.kind} = 'lti' and ${t.completionRule} = 'tool_reports'
       and ${t.contentUrl} is not null and ${t.durationSeconds} is null and ${t.completionPercent} is null)
     or (${t.kind} in ('page', 'file') and ${t.completionRule} = 'on_confirm'
-      and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)`,
+      and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)${orSession(t)}`,
   ),
   pageFitsKind(table, t),
   check(`${table}_file_fits_kind`, fileFitsKind(t)),

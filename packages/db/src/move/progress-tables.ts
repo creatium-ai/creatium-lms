@@ -15,6 +15,20 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
     ),
   },
   {
+    table: schema.sessionDates,
+    moves: columns(
+      `id organisation_id item_id starts_at ends_at time_zone place link places leader revision
+       canceled_at reminded_at created_at`,
+    ),
+  },
+  {
+    table: schema.sessionSignUps,
+    moves: columns(
+      `id organisation_id date_id attempt_id state signed_up_at mark marked_at marked_by
+       lesson_done_at course_done_at`,
+    ),
+  },
+  {
     table: schema.courseCertificates,
     moves: columns(
       `id organisation_id enrolment_id completed_at completed_on expires_on company course recipient

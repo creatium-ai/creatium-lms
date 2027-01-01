@@ -1,0 +1,187 @@
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { type Transaction } from '../../audit.js';
+import { sessionDates, sessionSignUps } from '../../schema.js';
+import { type Database } from '../../sign-in.js';
+import { holdAccess } from '../access.js';
+import { holdAttempt } from '../items/total.js';
+import { type AttemptOwner } from '../progress.js';
+import { rowsOf } from '../raw.js';
+import { countOf, isComing, type SessionDateRow, type SignUpRow } from './rows.js';
+import { settleDate } from './settle.js';
+import { type Refusal, refusalOf, type Standing, standingOf } from './standing.js';
+
+/** A date as its learner sees it. `mine` is null without a sign-up. */
+export interface MyDate {
+  date: SessionDateRow;
+  going: number;
+  waiting: number;
+  mine: Pick<SignUpRow, 'state' | 'mark'> | null;
+}
+
+export interface MySessionDates {
+  dates: MyDate[];
+  /** The lesson is done, so there is nothing left to choose. */
+  done: boolean;
+}
+
+export type MySessionsResult = ({ status: 'found' } & MySessionDates) | { status: Refusal };
+
+/** `gone`: no date of this lesson that can still be chosen. `full`: it has no free place. */
+export type ChooseResult = MySessionsResult | { status: 'gone' | 'full' | 'done' };
+
+/** Those to come, and those the learner was on: a canceled one only until it would have begun. */
+async function datesFor(db: Database, attemptId: string, { itemId, done }: Standing) {
+  const mine = and(
+    eq(sessionSignUps.dateId, sessionDates.id),
+    eq(sessionSignUps.attemptId, attemptId),
+  );
+  const ofMine = sql`(${sessionSignUps.id} is not null
+    and (${sessionDates.canceledAt} is null or ${sessionDates.startsAt} > now()))`;
+  const dates = await db
+    .select({
+      date: sessionDates,
+      going: countOf('going'),
+      waiting: countOf('waiting'),
+      mine: { state: sessionSignUps.state, mark: sessionSignUps.mark },
+    })
+    .from(sessionDates)
+    .leftJoin(sessionSignUps, mine)
+    .where(
+      and(eq(sessionDates.itemId, itemId), sql`(${isComing(sql`session_dates`)} or ${ofMine})`),
+    )
+    .orderBy(asc(sessionDates.startsAt), asc(sessionDates.id));
+  return { status: 'found' as const, dates, done };
+}
+
+export async function mySessions(db: Database, owner: AttemptOwner): Promise<MySessionsResult> {
+  const found = await standingOf(db, owner);
+  const refused = refusalOf(found);
+  return refused || !found
+    ? { status: refused ?? 'not_found' }
+    : datesFor(db, owner.attemptId, found);
+}
+
+/** What the learner is on and can still leave. At most one, which `choose` sees to. */
+const openSignUps = (tx: Transaction, attemptId: string) =>
+  rowsOf<{ id: string; dateId: string }>(
+    tx,
+    sql`select s.id::text as "id", s.date_id::text as "dateId"
+        from session_sign_ups s join session_dates d on d.id = s.date_id
+        where s.attempt_id = ${attemptId} and s.mark is null and ${isComing()}`,
+  );
+
+/** In the order of their ids, so that two people who swap dates do not wait for each other. */
+const holdDates = (tx: Transaction, itemId: string, ids: readonly string[]) =>
+  tx
+    .select({ date: sessionDates, coming: sql<boolean>`${isComing(sql`session_dates`)}` })
+    .from(sessionDates)
+    .where(and(eq(sessionDates.itemId, itemId), inArray(sessionDates.id, [...ids])))
+    .orderBy(asc(sessionDates.id))
+    .for('no key update');
+
+const isFull = async (tx: Transaction, { id, places }: SessionDateRow): Promise<boolean> =>
+  places !== null &&
+  (await tx.$count(
+    sessionSignUps,
+    and(eq(sessionSignUps.dateId, id), eq(sessionSignUps.state, 'going')),
+  )) >= places;
+
+const isOn = async (tx: Transaction, dateId: string, attemptId: string): Promise<boolean> =>
+  (await tx.$count(
+    sessionSignUps,
+    and(eq(sessionSignUps.dateId, dateId), eq(sessionSignUps.attemptId, attemptId)),
+  )) > 0;
+
+export interface Choice extends AttemptOwner {
+  /** Null gives up what the learner had. */
+  dateId: string | null;
+  waitlist: boolean;
+}
+
+/** Puts the learner on the date, which the caller holds and has settled. */
+async function takePlace(
+  tx: Transaction,
+  { organisationId, attemptId, waitlist }: Choice,
+  date: SessionDateRow,
+): Promise<'full' | undefined> {
+  const full = await isFull(tx, date);
+  if (full && !waitlist) {
+    return 'full';
+  }
+  await tx.insert(sessionSignUps).values({
+    organisationId,
+    dateId: date.id,
+    attemptId,
+    state: full ? 'waiting' : 'going',
+    // Later than that of everyone who held the date before, which the start of this is not.
+    signedUpAt: sql`clock_timestamp()`,
+  });
+  return undefined;
+}
+
+async function choose(
+  tx: Transaction,
+  choice: Choice,
+  found: Standing,
+): Promise<'gone' | 'full' | 'done' | undefined> {
+  const { attemptId, dateId } = choice;
+  const before = await openSignUps(tx, attemptId);
+  const wantedId = dateId?.toLowerCase();
+  const ids = [...before.map((row) => row.dateId), ...(wantedId ? [wantedId] : [])];
+  const held = ids.length > 0 ? await holdDates(tx, found.itemId, ids) : [];
+  const wanted = held.find(({ date }) => date.id === wantedId);
+  if (wantedId && !wanted?.coming) {
+    return 'gone';
+  }
+  if (wanted && (await isOn(tx, wanted.date.id, attemptId))) {
+    return before.some((row) => row.dateId === wantedId) ? undefined : 'gone';
+  }
+  if (wanted && found.done) {
+    return 'done';
+  }
+  const refused = wanted && (await settleAndTake(tx, choice, wanted.date, found));
+  if (refused) {
+    return refused;
+  }
+  for (const { id, dateId: left } of before) {
+    await tx.delete(sessionSignUps).where(eq(sessionSignUps.id, id));
+    const date = held.find((one) => one.date.id === left && one.coming)?.date;
+    if (date) {
+      await settleDate(tx, date, found);
+    }
+  }
+  return undefined;
+}
+
+async function settleAndTake(
+  tx: Transaction,
+  choice: Choice,
+  date: SessionDateRow,
+  lesson: Standing,
+) {
+  // Whoever waits comes first, and whoever lost the course no longer takes a place.
+  await settleDate(tx, date, lesson);
+  return takePlace(tx, choice, date);
+}
+
+/**
+ * Signs the caller up for one date in place of the one they had, or gives that up. The attempt and
+ * the enrolment are held, and then the dates, so the last place is given once. A refusal leaves
+ * them on the date they had.
+ */
+export const chooseSession = (db: Database, choice: Choice): Promise<ChooseResult> =>
+  db.transaction(async (tx) => {
+    const early = await standingOf(tx, choice);
+    if (!early) {
+      return { status: 'not_found' };
+    }
+    await holdAttempt(tx, sql`${choice.attemptId}::uuid`);
+    await holdAccess(tx, sql`${early.enrolmentId}::uuid`);
+    const found = await standingOf(tx, choice);
+    const refused = refusalOf(found);
+    if (refused || !found) {
+      return { status: refused ?? 'not_found' };
+    }
+    const why = await choose(tx, choice, found);
+    return why ? { status: why } : datesFor(tx, choice.attemptId, found);
+  });

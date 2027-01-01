@@ -1,8 +1,7 @@
 import {
-  type MarkedComplete,
-  markedComplete,
-  type MarkRemoved,
-  markRemoved,
+  COMPLETION_DETAILS,
+  COMPLETION_TARGETS,
+  type CompletionAudit,
 } from './audit-completion-marks.js';
 import {
   type AllLearnersExported,
@@ -22,6 +21,7 @@ import { type Deleted, deleted } from './audit-names.js';
 import { count as countOf } from './audit-people.js';
 import { id, oneOf } from './audit-roles.js';
 import { type DueKind, dueKind, type RuleOnCourse, ruleOnCourse } from './audit-rules.js';
+import { SESSION_DETAILS, SESSION_TARGETS, type SessionAudit } from './audit-sessions.js';
 import { SCORM_VERSIONS } from './schema.js';
 
 export { countsToRecord, type ModulesChanged, modulesChanged };
@@ -139,7 +139,7 @@ const surveyChange = ({ changed }: SurveyChange): SurveyChange => ({
   changed: changed.map((field) => oneOf(SURVEY_FIELDS, field, 'a changed field')),
 });
 
-export interface CourseAudit {
+export interface CourseAudit extends CompletionAudit, SessionAudit {
   'course.created': CourseCreated;
   'course.updated': CourseChange;
   'course.published': Record<string, never>;
@@ -159,8 +159,6 @@ export interface CourseAudit {
   'enrolment.added': EnrolmentGiven;
   'enrolment.removed': EnrolmentTaken;
   'enrolment.due_changed': EnrolmentGiven;
-  'enrolment.marked_complete': MarkedComplete;
-  'enrolment.mark_removed': MarkRemoved;
   'enrolment.end_changed': EnrolmentEnd;
   'enrolment.exported': AllLearnersExported;
   'enrolment_rule.created': RuleOnCourse;
@@ -169,6 +167,7 @@ export interface CourseAudit {
 }
 
 export const COURSE_DETAILS = {
+  ...SESSION_DETAILS,
   'course.created': courseCreated,
   'course.updated': courseChange,
   'course.published': none,
@@ -188,8 +187,7 @@ export const COURSE_DETAILS = {
   'enrolment.added': enrolmentGiven,
   'enrolment.removed': enrolmentTaken,
   'enrolment.due_changed': enrolmentGiven,
-  'enrolment.marked_complete': markedComplete,
-  'enrolment.mark_removed': markRemoved,
+  ...COMPLETION_DETAILS,
   'enrolment.end_changed': enrolmentEnd,
   'enrolment.exported': allLearnersExported,
   'enrolment_rule.created': ruleOnCourse,
@@ -198,6 +196,7 @@ export const COURSE_DETAILS = {
 };
 
 export const COURSE_TARGETS = {
+  ...SESSION_TARGETS,
   'course.created': 'course',
   'course.updated': 'course',
   'course.published': 'course',
@@ -217,8 +216,7 @@ export const COURSE_TARGETS = {
   'enrolment.added': 'person',
   'enrolment.removed': 'person',
   'enrolment.due_changed': 'person',
-  'enrolment.marked_complete': 'person',
-  'enrolment.mark_removed': 'person',
+  ...COMPLETION_TARGETS,
   'enrolment.end_changed': 'person',
   'enrolment.exported': 'organisation',
   'enrolment_rule.created': 'course',

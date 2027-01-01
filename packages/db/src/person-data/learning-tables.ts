@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { dueAtOfEnrolment } from '../courses/due.js';
 import { columns } from '../move/types.js';
 import * as schema from '../schema.js';
@@ -14,6 +14,7 @@ const ofEnrolment = ({ userId }: PersonKey) =>
 export const ofAttempt = ({ userId }: PersonKey) =>
   sql`attempt_id in (select a.id from attempts a join enrolments e on e.id = a.enrolment_id
     where e.user_id = ${userId})`;
+const ofDate = (what: SQL): SQL => sql`(select ${what} from session_dates d where d.id = date_id)`;
 /** What a person learns, how far they got and how well. */
 export const LEARNING_TABLES: readonly GivenTable[] = [
   {
@@ -144,6 +145,24 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     },
     whose: ofEnrolment,
     clean: cleanState,
+  },
+  {
+    table: schema.sessionSignUps,
+    time: schema.sessionSignUps.signedUpAt,
+    file: 'learning',
+    as: 'session_sign_ups',
+    why: 'the dates they signed up for, and whether they were there',
+    gives: columns('attempt_id state signed_up_at mark marked_at'),
+    leaves: columns('id organisation_id date_id marked_by lesson_done_at course_done_at'),
+    reads: {
+      lesson: ofDate(itemTitle(sql`d.item_id`)),
+      starts_at: ofDate(sql`d.starts_at`),
+      ends_at: ofDate(sql`d.ends_at`),
+      time_zone: ofDate(sql`d.time_zone`),
+      place: ofDate(sql`d.place`),
+      canceled_at: ofDate(sql`d.canceled_at`),
+    },
+    whose: ofAttempt,
   },
   {
     table: schema.launchResults,
