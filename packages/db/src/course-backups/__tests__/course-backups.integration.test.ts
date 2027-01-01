@@ -110,13 +110,17 @@ describe('the choice of a company', () => {
   });
 });
 
+/** As deleting does: a deleted course is always a draft. */
+const markDeleted = (id: string) =>
+  t.db.update(courses).set({ published: false, deletedAt: new Date() }).where(eq(courses.id, id));
+
 describe('whose turn it is', () => {
   it('is each course once a round, of open companies that turned it on', async () => {
     const [other, closed] = [await seedOrganisation(t.db), await seedOrganisation(t.db)];
     await seedCourse(t.db, other);
     await seedCourse(t.db, closed);
     const deleted = await seedCourse(t.db, org);
-    await t.db.update(courses).set({ deletedAt: new Date() }).where(eq(courses.id, deleted));
+    await markDeleted(deleted);
     await save('weekly');
     await t.db
       .insert(courseBackupSettings)
@@ -230,7 +234,7 @@ describe('the files that stay', () => {
       (await listCourseBackups(t.db, { organisationId: org, limit: 9 })).items[0].courseGone;
     await seedCourseBackup(t.db, { organisationId: org, courseId: course });
     expect(await list()).toBe(false);
-    await t.db.update(courses).set({ deletedAt: new Date() }).where(eq(courses.id, course));
+    await markDeleted(course);
     expect(await list()).toBe(false);
     await t.db.delete(courses).where(eq(courses.id, course));
     expect(await list()).toBe(true);

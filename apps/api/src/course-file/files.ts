@@ -22,12 +22,12 @@ export class Files {
   }
 
   sizeOf(name: string): number {
-    return this.of(name).size;
+    return this.entry(name).size;
   }
 
   /** All of one small file, checked against its size and checksum. */
   async read(name: string, maxBytes: number): Promise<Buffer> {
-    const file = this.of(name);
+    const file = this.entry(name);
     if (file.size > maxBytes) {
       throw refusedFile('This file in the course file is too large', name);
     }
@@ -49,11 +49,12 @@ export class Files {
     return value;
   }
 
-  open = (name: string): Readable => this.listing.open(this.of(name));
+  open = (name: string): Readable => this.listing.open(this.entry(name));
 
   has = (name: string): boolean => this.byName.has(name);
 
-  private of(name: string) {
+  /** How one file lies in the zip. */
+  entry(name: string): ZipListing['files'][number] {
     const file = this.byName.get(name);
     if (!file) {
       throw refusedFile('This file is missing in the course file', name);
