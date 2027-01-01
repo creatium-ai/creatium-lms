@@ -140,6 +140,18 @@ describe('a file from Google Drive', () => {
     expect([await kept(), store.keys().length]).toEqual(before);
   });
 
+  it('is a PDF when it was written in Google’s own editor', async () => {
+    const mimeType = 'application/vnd.google-apps.presentation';
+    google.picks.set('slides', { name: 'Welcome', bytes: pdf(), mimeType });
+    const ticket = await ticketFor(google, 'google_drive');
+    const res = await post('copy', { ticket, fileId: 'slides' });
+    expect(res.body).toMatchObject({
+      fileName: 'Welcome.pdf',
+      byteSize: pdf().length,
+      contentType: PDF_TYPE,
+    });
+  });
+
   it('belongs to the person who signed in, with the app it began with', async () => {
     const other = await w.actor(['author']);
     const back = google.approve(await urlFor('google_drive'), 'ada');
@@ -166,6 +178,46 @@ describe('a file from Google Drive', () => {
     expect((await post('copy', { ticket, fileId: 'p1' }, leaving)).status).toBe(403);
   });
 
+  it('is one copy for each pick, also when two are asked for at once', async () => {
+    const before = await kept();
+    const ticket = await ticketFor(google, 'google_drive');
+    const both = await Promise.all([1, 2].map(() => post('copy', { ticket, fileId: 'p1' })));
+    expect(both.map(({ status }) => status).sort()).toEqual([201, 409]);
+    expect(await kept()).toBe(before + 1);
+  });
+
+  it('has nothing left to clean up by the time its provider is asked', async () => {
+    const ticket = await ticketFor(google, 'google_drive');
+    const left: Promise<number>[] = [];
+    google.closed = () => {
+      left.push(w.db.$count(connectorSignIns));
+      return false;
+    };
+    expect((await post('copy', { ticket, fileId: 'p1' })).status).toBe(201);
+    expect(new Set(await Promise.all(left))).toEqual(new Set([0]));
+  });
+
+  it('leaves nothing of the sign-in after a copy that failed', async () => {
+    const ticket = await ticketFor(google, 'google_drive');
+    google.fail = { status: 500 };
+    expect(whyOf(await post('copy', { ticket, fileId: 'p1' }))).toBe('provider_unavailable');
+    expect(await w.db.$count(connectorSignIns)).toBe(0);
+  });
+
+  it('is forgotten when the person leaves it, and by nobody else', async () => {
+    const other = await w.actor(['author']);
+    const ticket = await ticketFor(google, 'google_drive');
+    expect((await post('close', { ticket }, other)).status).toBe(204);
+    expect(await w.db.$count(connectorSignIns)).toBe(1);
+    expect((await post('close', { ticket })).status).toBe(204);
+    expect(await w.db.$count(connectorSignIns)).toBe(0);
+    expect(whyOf(await post('copy', { ticket, fileId: 'p1' }))).toBe('sign_in_over');
+    // Before there is a ticket, the state stands for it.
+    const back = google.approve(await urlFor('google_drive'), 'ada');
+    await post('close', { ticket: back.state });
+    expect(whyOf(await post('open', back))).toBe('sign_in_over');
+  });
+
   it('is forgotten when its time is over', async () => {
     const ticket = await ticketFor(google, 'google_drive');
     await w.db.update(connectorSignIns).set({ expiresAt: new Date(0) });
@@ -189,10 +241,12 @@ describe('a file from OneDrive', () => {
     const inside = await post('list', { ticket, folderId: 'A!1' });
     expect(inside.body.items).toMatchObject([{ name: 'Huge.pdf', fits: false }]);
     const before = await kept();
-    expect(whyOf(await post('copy', { ticket, fileId: 'A!3' }))).toBe('payload_too_large');
-    expect(whyOf(await post('copy', { ticket, fileId: 'A!1' }))).toBe('file_not_there');
+    const copy = async (fileId: string) =>
+      post('copy', { ticket: await ticketFor(microsoft, 'onedrive'), fileId });
+    expect(whyOf(await copy('A!3'))).toBe('payload_too_large');
+    expect(whyOf(await copy('A!1'))).toBe('file_not_there');
     expect(await kept()).toBe(before);
-    const res = await post('copy', { ticket, fileId: 'A!2' });
+    const res = await copy('A!2');
     expect(res.body).toMatchObject({ fileName: 'Plan.docx', contentType: WORD_TYPE });
   });
 });

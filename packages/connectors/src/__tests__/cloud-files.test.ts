@@ -12,6 +12,7 @@ import {
 const PDF = 'application/pdf';
 const WORD = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const TYPES = [PDF, WORD];
+const OWN = 'application/vnd.google-apps.';
 const RETURN = 'https://lms.example.test/connections/return';
 const verifier = 'v'.repeat(43);
 const challenge = createHash('sha256').update(verifier).digest('base64url');
@@ -67,7 +68,10 @@ describe('a file of Google Drive', () => {
     const asked = new URL(askUrl(source, fake)).searchParams;
     expect(asked.get('scope')).toBe('https://www.googleapis.com/auth/drive.file');
     expect(asked.get('trigger_onepick')).toBe('true');
-    expect(asked.get('mimetypes')).toBe(TYPES.join(','));
+    expect(asked.get('mimetypes')?.split(',')).toEqual([
+      ...TYPES,
+      ...['document', 'spreadsheet', 'presentation'].map((kind) => OWN + kind),
+    ]);
     expect(asked.has('access_type')).toBe(false);
     expect(source.list).toBeUndefined();
   });
@@ -83,14 +87,28 @@ describe('a file of Google Drive', () => {
     expect(await textOf(source.open(token, 'p1', signal))).toBe(bytes.toString());
   });
 
-  it('is none when it is trashed, one of Google’s own documents, or no id at all', async () => {
+  it('is a PDF when it was written in Google’s own editor', async () => {
+    const [source, fake] = await google();
+    fake.picks.set('doc', { name: 'Notes', bytes, mimeType: `${OWN}document` });
+    const token = await signIn(source, fake);
+    expect(await source.find(token, 'doc', signal)).toEqual({
+      id: 'doc',
+      name: 'Notes.pdf',
+      byteSize: null,
+    });
+    expect(await textOf(source.openAsPdf!(token, 'doc', signal))).toBe(bytes.toString());
+    const gone = source.openAsPdf!(token, '../about', signal);
+    await expect(gone).rejects.toThrow('unavailable');
+  });
+
+  it('is none when it is trashed, something without bytes, or no id at all', async () => {
     const [source, fake] = await google();
     fake.picks.set('gone', { name: 'Old.pdf', bytes, trashed: true });
-    fake.picks.set('doc', { name: 'Notes', bytes, size: null });
+    fake.picks.set('form', { name: 'Questions', bytes, mimeType: `${OWN}form` });
     const token = await signIn(source, fake);
     const asked = fake.requests.length;
     expect(await source.find(token, 'gone', signal)).toBeUndefined();
-    expect(await source.find(token, 'doc', signal)).toBeUndefined();
+    expect(await source.find(token, 'form', signal)).toBeUndefined();
     expect(fake.requests).toHaveLength(asked + 2);
     expect(await source.find(token, '../about', signal)).toBeUndefined();
     await expect(source.open(token, '../about', signal)).rejects.toThrow('unavailable');

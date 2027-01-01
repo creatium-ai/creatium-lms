@@ -14,7 +14,5 @@ export const CLOUD_COPY = {
     more: 'Show more',
     retry: 'Try again',
     folder: 'Folder',
-    tooLarge: 'Too large for this LMS',
-    empty: 'No PDF, Word or PowerPoint file here.',
   },
 } as const;

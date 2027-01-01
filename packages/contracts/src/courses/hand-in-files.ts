@@ -14,6 +14,9 @@ export const HAND_IN_FILE_LIMITS = {
   allFileBytes: 50 * MIB,
 } as const;
 
+/** The `path` of a detail: this one file has more bytes than one may have. */
+export const HAND_IN_FILE_TOO_LARGE = 'fileBytes';
+
 /** What a file can be, as learned from its bytes: PDF, Word, PowerPoint, Excel, PNG or JPEG. */
 export const HAND_IN_FILE_TYPES = [
   ...LESSON_FILE_TYPES,

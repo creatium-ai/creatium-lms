@@ -4,7 +4,8 @@ import { type PersonalProvider, type ProviderApp } from './types.js';
 export interface CloudFile {
   id: string;
   name: string;
-  byteSize: number;
+  /** Null for a document of the provider's own editor: it is a file only once it is made one. */
+  byteSize: number | null;
 }
 
 export interface CloudEntry {
@@ -50,4 +51,10 @@ export interface CloudFileSource {
   find(token: string, fileId: string, signal: AbortSignal): Promise<CloudFile | undefined>;
   /** The bytes of it as they arrive. */
   open(token: string, fileId: string, signal: AbortSignal): Promise<ReadableStream<Uint8Array>>;
+  /** The same of a file without a size, as a PDF. Left out where there are none. */
+  openAsPdf?(
+    token: string,
+    fileId: string,
+    signal: AbortSignal,
+  ): Promise<ReadableStream<Uint8Array>>;
 }

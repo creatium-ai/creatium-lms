@@ -1,5 +1,6 @@
 import {
   HAND_IN_FILE_LIMITS as LIMITS,
+  HAND_IN_FILE_TOO_LARGE,
   KeepHandInFileQuery,
   MyHandInFileParams,
   MyHandIns,
@@ -26,8 +27,11 @@ const MIB = 1024 ** 2;
 const TOO_LARGE = 'payload_too_large';
 const PATH = '/me/attempts/:attemptId/hand-in-files/:fileId';
 
-const tooLarge = (): ApiError =>
-  new ApiError(TOO_LARGE, `Choose a file of ${LIMITS.fileBytes / MIB} MB or less`);
+/** Its detail tells it from a person without room, which has the same code. */
+export const fileTooLarge = (): ApiError => {
+  const message = `Choose a file of ${LIMITS.fileBytes / MIB} MB or less`;
+  return new ApiError(TOO_LARGE, message, [{ path: HAND_IN_FILE_TOO_LARGE, message }]);
+};
 
 const NOT_KEPT: Record<Exclude<HandInFileResult['status'], 'saved'>, () => ApiError> = {
   ...REFUSED,
@@ -41,14 +45,14 @@ const NOT_KEPT: Record<Exclude<HandInFileResult['status'], 'saved'>, () => ApiEr
     ),
 };
 
-const ownerOf = ({ organisationId, id: userId }: Principal, params: MyHandInFileParams) => ({
+export const ownerOf = ({ organisationId, id: userId }: Principal, params: MyHandInFileParams) => ({
   organisationId,
   userId,
   attemptId: params.attemptId,
   id: params.fileId.toLowerCase(),
 });
 
-const NOT_TAKEN = [
+export const NOT_TAKEN = [
   'not_found',
   'conflict',
   TOO_LARGE,
@@ -64,7 +68,7 @@ const taking = {
 } as const;
 
 /** What the learner sees after a change, or why there was none. */
-function answered(result: HandInFileResult): MyHandIns {
+export function answered(result: HandInFileResult): MyHandIns {
   if (result.status !== 'saved') {
     throw NOT_KEPT[result.status]();
   }
@@ -72,8 +76,10 @@ function answered(result: HandInFileResult): MyHandIns {
 }
 
 /** The bytes as they came, with the type that they have. */
-async function contentOf(raw: RawBody): Promise<Pick<NewHandInFile, 'bytes' | 'contentType'>> {
-  const bytes = await readBytes(raw, LIMITS.fileBytes, tooLarge);
+export async function contentOf(
+  raw: RawBody,
+): Promise<Pick<NewHandInFile, 'bytes' | 'contentType'>> {
+  const bytes = await readBytes(raw, LIMITS.fileBytes, fileTooLarge);
   const contentType = await handInFileTypeOf(bytes);
   if (!contentType) {
     throw new ApiError(

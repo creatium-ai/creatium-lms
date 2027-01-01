@@ -32,14 +32,11 @@ const open = vi.fn<() => typeof popup | null>();
 type Reply = { status?: number; json: unknown };
 let replies: Record<string, (body: Record<string, string>) => Reply>;
 let asked: string[];
-
-const refusal = (path: string, status = 409): Reply => ({
-  status,
-  json: { error: { code: 'conflict', requestId: null, paths: [path] } },
-});
+let closed: unknown[];
 
 beforeEach(() => {
   asked = [];
+  closed = [];
   replies = {
     '': () => ({ json: { items: [DRIVE, ONEDRIVE] } }),
     '/google_drive/sign-in': () => ({
@@ -57,6 +54,10 @@ beforeEach(() => {
   vi.stubGlobal('open', open);
   vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
     const path = url.slice(PATH.length);
+    if (path === '/close') {
+      closed.push(JSON.parse(init.body as string));
+      return Response.json(null);
+    }
     asked.push(path);
     const { status = 200, json } = replies[path]!(
       JSON.parse((init.body as string | undefined) ?? '{}') as Record<string, string>,
@@ -103,6 +104,8 @@ describe('a file from elsewhere', () => {
     expect(await screen.findByText('Price list.pdf')).toBeTruthy();
     expect(copied).toHaveBeenCalledWith({ ticket: 't1', fileId: 'p1' });
     expect(popup.close).toHaveBeenCalled();
+    // The copy has ended it.
+    expect(closed).toEqual([]);
   });
 
   it('is picked from the folders of a drive, without those that are too large', async () => {
@@ -143,6 +146,17 @@ describe('a file from elsewhere', () => {
     expect(screen.getByRole('button', { name: COMPUTER })).toBeTruthy();
     await back();
     expect(asked).not.toContain('/open');
+    expect(closed).toEqual([{ ticket: 'file-1' }]);
+  });
+
+  it('can be left at the list too, and its ticket is forgotten', async () => {
+    replies['/list'] = () => ({ json: { items: [], next: null } });
+    renderInTheme(<Part />);
+    await press('OneDrive');
+    await left();
+    await back({ state: 'file-2', fileId: '' });
+    await press('Cancel');
+    expect(closed).toEqual([{ ticket: 't1' }]);
   });
 
   it.each([
@@ -164,13 +178,17 @@ describe('a file from elsewhere', () => {
     expect(asked).toEqual(['']);
   });
 
-  it('says why it was not copied, and offers no second try with a sign-in that is over', async () => {
-    replies['/copy'] = () => refusal('sign_in_over');
+  it.each([
+    ['sign_in_over', /sign-in there is over/],
+    // Another file could be tried again after this.
+    ['provider_unavailable', /did not arrive/],
+  ])('says why it was not copied, and offers no second try: %s', async (code, words) => {
+    replies['/copy'] = () => ({ status: 409, json: { error: { code, requestId: null } } });
     renderInTheme(<Part />);
     await press('Google Drive');
     await left();
     await back();
-    expect(await screen.findByText(/sign-in there is over/)).toBeTruthy();
+    expect(await screen.findByText(words)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 });

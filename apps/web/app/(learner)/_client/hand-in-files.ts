@@ -30,6 +30,22 @@ export const keepHandInFile = (
   });
 };
 
+/** Four minutes for the copy itself, and the way to it. */
+const COPY_MS = 275_000;
+
+/** Keeps a copy of a file that was picked in a drive, as an upload of it would. */
+export const copyHandInFile = (
+  attemptId: string,
+  { id, ticket, fileId }: { id: string; ticket: string; fileId: string },
+): Promise<ClientResult<MyHandIns>> =>
+  callLearnerApi({
+    method: 'POST',
+    path: `${pathOf(attemptId, id)}/copy`,
+    body: { ticket, fileId },
+    shape: MyHandIns,
+    timeoutMs: COPY_MS,
+  });
+
 export const dropHandInFile = (
   attemptId: string,
   fileId: string,

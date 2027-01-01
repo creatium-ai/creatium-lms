@@ -62,9 +62,11 @@ export interface FileRefusal {
   code: string;
   /** How much a company may keep, where that is what is full. */
   limit?: number;
+  /** A pick works once, so the same one cannot be tried again. */
+  isUsed?: boolean;
 }
 
-export const mayRetry = ({ code }: FileRefusal): boolean => !FINAL.has(code);
+export const mayRetry = ({ code, isUsed }: FileRefusal): boolean => !isUsed && !FINAL.has(code);
 
 /** Why a file was not taken, in one line. */
 export function refusalText({ code, limit }: FileRefusal): string {

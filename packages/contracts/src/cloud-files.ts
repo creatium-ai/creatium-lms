@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { FinishSignInBody } from './connectors.js';
 
-/** Where an author can copy a file from. */
+/** Where a file can be copied from: by an author for a course, or by a learner for their work. */
 export const CloudProvider = z.enum(['google_drive', 'onedrive']);
 export type CloudProvider = z.infer<typeof CloudProvider>;
 
@@ -56,6 +56,10 @@ export const CloudFileList = z.object({
   next: z.string().nullable(),
 });
 export type CloudFileList = z.infer<typeof CloudFileList>;
+
+/** Ends a pick before its copy: by its ticket, or by the `state` while there is none yet. */
+export const CloseCloudFilesBody = z.strictObject({ ticket: Ticket });
+export type CloseCloudFilesBody = z.infer<typeof CloseCloudFilesBody>;
 
 export const CopyCloudFileBody = z.strictObject({ ticket: Ticket, fileId: FileId });
 export type CopyCloudFileBody = z.infer<typeof CopyCloudFileBody>;

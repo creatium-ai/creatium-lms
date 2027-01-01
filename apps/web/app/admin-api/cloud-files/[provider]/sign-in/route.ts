@@ -3,5 +3,5 @@ import { startCloudSignIn } from '../../../../_api/cloud-files';
 import { adminRoute } from '../../../admin-route';
 
 export const POST = adminRoute<ConnectorSignIn, { provider: string }>(({ params }) =>
-  startCloudSignIn(params.provider),
+  startCloudSignIn('lesson', params.provider),
 );

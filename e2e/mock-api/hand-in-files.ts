@@ -1,11 +1,14 @@
 // The files beside the work for an assignment in the mock API: kept with the learner until the
 // work is handed in, and then with that version (apps/api/src/routes/my-hand-in-files.ts).
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { HAND_IN_FILE_LIMITS, type HandInFile } from '@open-lms/contracts';
+import { HAND_IN_FILE_LIMITS, type CopyCloudFileBody, type HandInFile } from '@open-lms/contracts';
+import { takePicked } from './cloud-files.ts';
 import { sendFile } from './media.ts';
+import { tokenOf } from './sessions.ts';
 
-const PATH = /^\/me\/attempts\/([\w-]+)\/hand-in-files\/([\w-]+)$/;
+const PATH = /^\/me\/attempts\/([\w-]+)\/hand-in-files\/([\w-]+)(\/copy)?$/;
 const PDF = 'application/pdf';
+const WORD = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 interface Kept {
   file: HandInFile;
@@ -53,6 +56,25 @@ const refused = (status: number, code: string): FileAnswer => ({
   body: { error: { code, message: `mock ${code}`, requestId: 'mock' } },
 });
 
+/** What was sent, or what was picked in a drive. Undefined when its ticket is over. */
+async function sentOrPicked(req: IncomingMessage, url: URL) {
+  const bytes = await bytesOf(req);
+  if (req.method !== 'POST') {
+    return { name: url.searchParams.get('fileName') ?? 'file.pdf', body: bytes };
+  }
+  const token = tokenOf(req.headers.authorization);
+  return takePicked(token, JSON.parse(bytes.toString()) as CopyCloudFileBody);
+}
+
+/** As the real one: told from the bytes. */
+const typeOf = (body: Buffer): HandInFile['type'] | undefined => {
+  const start = body.toString('latin1', 0, 5);
+  if (start === '%PDF-') {
+    return PDF;
+  }
+  return start.startsWith('PK') ? WORD : undefined;
+};
+
 async function change(
   req: IncomingMessage,
   url: URL,
@@ -64,15 +86,16 @@ async function change(
     drafts.set(attemptId, others);
     return { status: 200, body: mine(attemptId) };
   }
-  const body = await bytesOf(req);
-  if (!body.toString('latin1').startsWith('%PDF-')) {
-    return refused(415, 'unsupported_file');
-  }
-  if (others.length >= HAND_IN_FILE_LIMITS.files) {
+  const sent = await sentOrPicked(req, url);
+  if (!sent || others.length >= HAND_IN_FILE_LIMITS.files) {
     return refused(409, 'conflict');
   }
-  const name = url.searchParams.get('fileName') ?? 'file.pdf';
-  const file: HandInFile = { id, name, type: PDF, size: body.length };
+  const { name, body } = sent;
+  const type = typeOf(body);
+  if (!type) {
+    return refused(415, 'unsupported_file');
+  }
+  const file: HandInFile = { id, name, type, size: body.length };
   kept.set(id, { file, body });
   drafts.set(attemptId, [...others, file]);
   return { status: 200, body: mine(attemptId) };
@@ -82,7 +105,7 @@ async function change(
 export function sendKept(req: IncomingMessage, res: ServerResponse, id: string): boolean {
   const found = kept.get(id);
   if (found) {
-    sendFile(req, res, found.body, PDF, {
+    sendFile(req, res, found.body, found.file.type, {
       'content-disposition': `inline; filename="${found.file.name}"`,
     });
   }
@@ -96,13 +119,13 @@ export function answerHandInFiles(
   url: URL,
   { isTheirs, mine, send }: Asked,
 ): boolean {
-  const [, attemptId, id] = PATH.exec(url.pathname) ?? [];
+  const [, attemptId, id, copy] = PATH.exec(url.pathname) ?? [];
   if (attemptId === undefined || id === undefined) {
     return false;
   }
   if (!isTheirs(attemptId)) {
     send(refused(404, 'not_found'));
-  } else if (req.method === 'PUT' || req.method === 'DELETE') {
+  } else if (req.method === (copy ? 'POST' : 'PUT') || req.method === 'DELETE') {
     void change(req, url, [attemptId, id], mine).then(send);
   } else if (!sendKept(req, res, id)) {
     send(refused(404, 'not_found'));

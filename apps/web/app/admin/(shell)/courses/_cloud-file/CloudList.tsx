@@ -5,6 +5,7 @@ import { Button, Notice, Spinner } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { readableSize } from '../_upload/amounts';
 import { Soft } from '../_upload/styles';
+import type { CloudApi } from './cloud-api';
 import { CLOUD_COPY } from './cloud-copy';
 import * as S from './cloud-styles';
 import { OpenTitle } from './OpenTitle';
@@ -12,40 +13,41 @@ import { useCloudList } from './useCloudList';
 
 const C = CLOUD_COPY.list;
 
-const aboutOf = ({ kind, byteSize, fits }: CloudFileEntry): string => {
+const aboutOf = ({ kind, byteSize, fits }: CloudFileEntry, tooLarge: string): string => {
   if (kind === 'folder') {
     return C.folder;
   }
-  return fits ? readableSize(byteSize ?? 0) : C.tooLarge;
+  return fits ? readableSize(byteSize ?? 0) : tooLarge;
 };
 
 interface EntriesProps {
   label: string;
   items: CloudFileEntry[];
+  tooLarge: string;
   onChoose: (one: CloudFileEntry) => void;
 }
 
-const Entries = ({ label, items, onChoose }: EntriesProps): JSX.Element => (
+const Entries = ({ label, items, tooLarge, onChoose }: EntriesProps): JSX.Element => (
   <S.Entries aria-label={label}>
     {items.map((one) => (
       <li key={one.id}>
         <S.Entry type="button" disabled={!one.fits} onClick={() => onChoose(one)}>
-          <span>{one.name}</span> <span>{aboutOf(one)}</span>
+          <span>{one.name}</span> <span>{aboutOf(one, tooLarge)}</span>
         </S.Entry>
       </li>
     ))}
   </S.Entries>
 );
 
-type FolderState = ReturnType<typeof useCloudList>;
+type FolderState = ReturnType<typeof useCloudList> & { empty: string };
 
 /** What is said under the files: that there are none, more to come, or what went wrong. */
-function Rest({ items, next, isLoading, problem, more }: FolderState): JSX.Element | null {
+function Rest({ items, next, isLoading, problem, more, empty }: FolderState): JSX.Element | null {
   if (isLoading) {
     return <Spinner label={C.loading} />;
   }
   if (problem === null && next === null) {
-    return items.length === 0 ? <Soft>{C.empty}</Soft> : null;
+    return items.length === 0 ? <Soft>{empty}</Soft> : null;
   }
   return (
     <>
@@ -60,6 +62,7 @@ function Rest({ items, next, isLoading, problem, more }: FolderState): JSX.Eleme
 }
 
 interface CloudListProps {
+  api: CloudApi;
   /** Whose drive it is, as people call it. */
   from: string;
   ticket: string;
@@ -67,9 +70,9 @@ interface CloudListProps {
   onCancel: () => void;
 }
 
-/** The author's own drive, with only its folders and the files that can be a lesson. */
-export function CloudList({ from, ticket, onPick, onCancel }: CloudListProps): JSX.Element {
-  const list = useCloudList(ticket);
+/** A person's own drive, with only its folders and the files that can be taken. */
+export function CloudList({ api, from, ticket, onPick, onCancel }: CloudListProps): JSX.Element {
+  const list = useCloudList(api, ticket);
   const { folder, items, enter, back } = list;
   const label = folder ?? from;
   return (
@@ -89,10 +92,11 @@ export function CloudList({ from, ticket, onPick, onCancel }: CloudListProps): J
         <Entries
           label={label}
           items={items}
+          tooLarge={api.words.tooLarge}
           onChoose={(one) => (one.kind === 'folder' ? enter(one) : onPick(one))}
         />
       ) : null}
-      <Rest {...list} />
+      <Rest {...list} empty={api.words.empty} />
     </S.Open>
   );
 }

@@ -42,9 +42,9 @@ The API also needs the web address of your LMS in `LMS_WEB_URL`, starting with h
 
 Learners only see the tools you added.
 
-## Copy a file into a course
+## Copy a file into a course, or hand it in
 
-With Google Drive or OneDrive set up, people who make courses can copy a PDF, Word or PowerPoint file from it. They sign in for that one file, and the LMS keeps its own copy. `docs/connectors.md` says what to add at Google.
+With Google Drive or OneDrive set up, people who make courses can copy a PDF, Word or PowerPoint file from it. They sign in for that one file, and the LMS keeps its own copy. People who learn can pick a file the same way when they hand in work. A Google document comes as a PDF. `docs/connectors.md` says what to add at Google.
 
 ## Take it away
 
