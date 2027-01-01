@@ -127,7 +127,13 @@ export async function openCourseWorld(
         organisationId: w.org,
         doc: asBook
           ? bookDoc([
-              { id: 'start', title: 'Start', level: 1, content: [] },
+              {
+                id: 'start',
+                title: 'Start',
+                level: 1,
+                content: [],
+                choices: [{ label: 'Read on', to: 'details' }],
+              },
               {
                 id: 'details',
                 title: 'Details',
