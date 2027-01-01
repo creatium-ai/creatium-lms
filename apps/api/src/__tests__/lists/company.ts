@@ -4,6 +4,7 @@ import { LINK_CONTENT, seedCompanyPolicy, seedCourse } from '@open-lms/db/testin
 import { openWorld, type Actor, type World } from '../world.js';
 import { ALIKE, at, each, idOf, idsOf, KEPT, nameOf, skillNameOf, uniqueNameOf } from './alike.js';
 import { enrol, giveCourse, givePaths, seedCourses, seedPaths } from './course-rows.js';
+import { seedMessageLists } from './message-rows.js';
 import { seedNotifications } from './notification-rows.js';
 import { keepListSession } from './session.js';
 
@@ -41,6 +42,8 @@ export interface ListedCompany {
   path: string;
   group: string;
   unit: string;
+  /** The learner's, with hundreds of messages. */
+  conversation: string;
   job: string;
   rows: SeededRows;
 }
@@ -211,6 +214,8 @@ export async function openListedCompany(): Promise<ListedCompany> {
   const acceptedBy = people.filter((_, i) => i % 2 === 0);
   const policy = await seedCompanyPolicy(db, organisationId, { acceptedBy });
   const question = crypto.randomUUID();
+  const writers = { organisationId, learner: learner.id, people };
+  const conversation = await seedMessageLists(db, writers);
   const about = {
     course: courses[KEPT],
     path: paths[KEPT],
@@ -218,6 +223,7 @@ export async function openListedCompany(): Promise<ListedCompany> {
     unit,
     question,
     policy,
+    conversation,
   };
   const company = {
     world,

@@ -5,7 +5,7 @@ import { rowsOf } from '../courses/raw.js';
 import { keysOf, MOVED_TABLES, rowsOfCompany } from '../move/tables.js';
 import { type Database } from '../sign-in.js';
 import { GIVEN_TABLES } from './tables.js';
-import { type GivenTable, type PersonKey, type PersonRow } from './types.js';
+import { type GivenTable, type PersonAsked, type PersonKey, type PersonRow } from './types.js';
 
 const ROWS = 200;
 
@@ -63,7 +63,7 @@ async function readTable(
 /** Everything the list gives of one person, all as of one moment. */
 export async function readPersonData(
   db: Database,
-  person: PersonKey,
+  person: PersonAsked,
   take: TakeRows,
 ): Promise<void> {
   await db.transaction(
@@ -74,8 +74,9 @@ export async function readPersonData(
         sql`select email from users
           where id = ${person.userId} and organisation_id = ${person.organisationId}`,
       );
-      for (const given of found ? GIVEN_TABLES : []) {
-        await readTable(tx, given, { person, email: found.email, take });
+      const given = GIVEN_TABLES.filter(({ ownOnly }) => !(ownOnly && person.byOther));
+      for (const table of found ? given : []) {
+        await readTable(tx, table, { person, email: found.email, take });
       }
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' },

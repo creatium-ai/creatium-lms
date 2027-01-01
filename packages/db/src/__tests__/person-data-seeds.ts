@@ -11,6 +11,7 @@ import { seedCourse } from './course-seeds.js';
 import { joinUnit, seedRule } from './enrolment-rules.js';
 import { seedAssignment, seedPath } from './learning-paths.js';
 import { digest, secret, seedLtiTool } from './lti-seeds.js';
+import { seedConversation } from './message-seeds.js';
 import { seedInbox } from './notification-seeds.js';
 import { hashOf, launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedPerson, seedUnit, type TestDb } from './test-db.js';
@@ -114,6 +115,15 @@ async function askForCourse(db: TestDb, { organisationId, person }: Around) {
   await db
     .insert(schema.courseRequests)
     .values({ organisationId, userId: person.id, courseId, waitingSince: new Date() });
+}
+
+/** What they wrote, with an address of somebody else in it, and what they were sent. */
+async function writeMessages(db: TestDb, { organisationId, person, mentor }: Around) {
+  await seedConversation(db, organisationId, [
+    [person.id, mentor.id, `Is the oven free? I also asked ${mentor.email}`],
+    [mentor.id, person.id, `Yes. ${mentor.name}`],
+  ]);
+  await db.insert(schema.messageOptOuts).values({ organisationId, userId: person.id });
 }
 
 async function giveCourses(db: TestDb, { organisationId, person }: Around, groupId: string) {
@@ -317,6 +327,7 @@ export async function seedPersonData(
   const attempted = await giveCourses(db, around, group);
   await askForCourse(db, around);
   await seedInbox(db, organisationId, person.id, attempted.courseId);
+  await writeMessages(db, around);
   const opened = await openTools(db, around, attempted);
   const { scormAttemptId, secrets } = await playPackages(db, around);
   const by = { id: admin.id, organisationId, requestId: 'req-of-the-admin' };
