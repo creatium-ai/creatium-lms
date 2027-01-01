@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -37,6 +38,8 @@ export const sessionDates = pgTable(
     timeZone: text('time_zone').notNull(),
     place: text('place'),
     link: text('link'),
+    /** Online, in a room on the company's own meeting server. */
+    inMeetingRoom: boolean('in_meeting_room').notNull().default(false),
     /** Empty: as many as want to. */
     places: integer('places'),
     leader: text('leader'),
@@ -62,7 +65,10 @@ export const sessionDates = pgTable(
     }).onDelete('cascade'),
     check('session_dates_ends_later', sql`${t.endsAt} > ${t.startsAt}`),
     check('session_dates_time_zone_length', sql`char_length(${t.timeZone}) between 1 and 128`),
-    check('session_dates_is_somewhere', sql`${t.place} is not null or ${t.link} is not null`),
+    check(
+      'session_dates_is_somewhere',
+      sql`${t.place} is not null or ${t.link} is not null or ${t.inMeetingRoom}`,
+    ),
     check('session_dates_place_length', sql`char_length(${t.place}) between 1 and 200`),
     check('session_dates_leader_length', sql`char_length(${t.leader}) between 1 and 200`),
     check(
@@ -87,6 +93,8 @@ export const sessionSignUps = pgTable(
     state: text('state', { enum: SIGN_UP_STATES }).notNull(),
     /** The place in the line. */
     signedUpAt: at('signed_up_at').notNull().defaultNow(),
+    /** When they first went into the meeting room. A hint for whoever marks, and no mark. */
+    joinedAt: at('joined_at'),
     mark: text('mark', { enum: ATTENDANCE }),
     markedAt: at('marked_at'),
     markedBy: uuid('marked_by').references(() => users.id, { onDelete: 'set null' }),

@@ -187,6 +187,7 @@ describe('loading', () => {
       ai_provider_keys: 0,
       creatium_keys: 0,
       creatium_courses: 0,
+      meeting_servers: 0,
       // None: a package is files in the store, and the sample writes only to the database.
       scorm_packages: 0,
       package_leftovers: 0,

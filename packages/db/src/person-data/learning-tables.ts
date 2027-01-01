@@ -173,7 +173,7 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     file: 'learning',
     as: 'session_sign_ups',
     why: 'the dates they signed up for, and whether they were there',
-    gives: columns('attempt_id state signed_up_at mark marked_at'),
+    gives: columns('attempt_id state signed_up_at joined_at mark marked_at'),
     leaves: columns('id organisation_id date_id marked_by lesson_done_at course_done_at'),
     reads: {
       lesson: ofDate(itemTitle(sql`d.item_id`)),

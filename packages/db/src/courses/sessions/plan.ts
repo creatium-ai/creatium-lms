@@ -1,6 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { type AuditActor, type Transaction } from '../../audit.js';
-import { courseItems, courses, sessionDates } from '../../schema.js';
+import { findMeetingServer } from '../../meeting-server.js';
+import { courseItems, courses, sessionDates, sessionSignUps } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { recordDate } from './dates-log.js';
 import {
@@ -22,11 +23,12 @@ const MAX_COMING = 100;
 
 /**
  * `past`: it would start before now, or has started. `taken`: the id stands for another date.
- * `changed`: somebody changed it since the author opened it. Nothing was written.
+ * `changed`: somebody changed it since the author opened it. `no_room`: the company has no meeting
+ * server to put it on. Nothing was written.
  */
 export type PlanResult =
   | { status: 'saved'; dateId: string }
-  | { status: 'not_found' | 'past' | 'full' | 'taken' | 'changed' | 'canceled' };
+  | { status: 'not_found' | 'past' | 'full' | 'taken' | 'changed' | 'canceled' | 'no_room' };
 
 export type NewSessionDate = DateOf & { itemId: string; values: SessionDateValues };
 
@@ -43,6 +45,17 @@ async function holdLesson(tx: Transaction, wanted: NewSessionDate) {
     .for('no key update', { of: courseItems });
   return lesson as typeof lesson | undefined;
 }
+
+/** A date cannot be moved into a room that no server makes. One that is in it already stays. */
+const lacksRoom = async (
+  tx: Transaction,
+  organisationId: string,
+  { inMeetingRoom }: SessionDateValues,
+  before?: SessionDateRow,
+): Promise<boolean> =>
+  !!inMeetingRoom &&
+  !before?.inMeetingRoom &&
+  (await findMeetingServer(tx, organisationId)) === undefined;
 
 export const addSessionDate = (
   db: Database,
@@ -66,6 +79,9 @@ export const addSessionDate = (
     if ((await tx.$count(sessionDates, coming)) >= MAX_COMING) {
       return { status: 'full' };
     }
+    if (await lacksRoom(tx, organisationId, values)) {
+      return { status: 'no_room' };
+    }
     await tx.insert(sessionDates).values({ id: dateId, organisationId, itemId, ...values });
     await recordDate(tx, actor, 'added', { courseId, itemId, ...values });
     return { status: 'saved', dateId };
@@ -81,7 +97,7 @@ const mayChange = ({ date, coming }: Held) => {
 };
 
 /** What people who signed up have to know. A new number of places or a new trainer is no news. */
-const NEWS = ['startsAt', 'endsAt', 'place', 'link'] as const;
+const NEWS = ['startsAt', 'endsAt', 'place', 'link', 'inMeetingRoom'] as const;
 
 async function tellOfChange(
   tx: Transaction,
@@ -126,6 +142,13 @@ async function write(tx: Transaction, held: Held, values: SessionDateValues) {
     })
     .where(eq(sessionDates.id, held.date.id))
     .returning();
+  if (differing(held.date, values, ['startsAt', 'inMeetingRoom']).length > 0) {
+    // Someone may have come early. That was for the time or the room before this change.
+    await tx
+      .update(sessionSignUps)
+      .set({ joinedAt: null })
+      .where(eq(sessionSignUps.dateId, held.date.id));
+  }
   return date;
 }
 
@@ -153,6 +176,9 @@ export const changeSessionDate = (
     }
     if (isPast(values.startsAt)) {
       return { status: 'past' };
+    }
+    if (await lacksRoom(tx, of.organisationId, values, held.date)) {
+      return { status: 'no_room' };
     }
     const date = await write(tx, held, values);
     await recordDate(tx, actor, 'changed', { courseId: of.courseId, ...date });

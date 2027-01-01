@@ -9,6 +9,7 @@ const WRITTEN = {
   timeZone: sessionDates.timeZone,
   place: sessionDates.place,
   link: sessionDates.link,
+  inMeetingRoom: sessionDates.inMeetingRoom,
   places: sessionDates.places,
   leader: sessionDates.leader,
 };
