@@ -352,13 +352,7 @@ describe('reading a video transcript', () => {
     });
   }
 
-  it('refreshes changed captions in place without replacing the active cue or the other language', async () => {
-    const { german, english } = await captioned();
-    await toggleTranscript();
-    german.load('Original');
-    const cue = screen.getByRole('button', { name: /Original/ });
-    cue.focus();
-    const sibling = english.element.src;
+  async function renewGermanText() {
     const data = playback({
       url: '/media/videos/renewed',
       captions: ['de', 'en'],
@@ -368,6 +362,39 @@ describe('reading a video transcript', () => {
     await act(async () => {
       fireEvent.error(video());
     });
+  }
+
+  it.each([
+    [21, 10, 1],
+    [41, 21, 21],
+    [21, 25, 21],
+  ])('keeps a valid transcript page when %i cues become %i', async (before, after, first) => {
+    const { german } = await captioned();
+    await toggleTranscript();
+    german.load(...Array.from({ length: before }, (_, i) => `Old ${i + 1}`));
+    for (let i = 20; i < before; i += 20) {
+      fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    }
+    expect(screen.getByText(`Old ${before}`)).toBeTruthy();
+    await renewGermanText();
+    german.load(...Array.from({ length: after }, (_, i) => `Updated ${i + 1}`));
+    expect(screen.getByText(`Updated ${first}`)).toBeTruthy();
+    if (after > 20) {
+      fireEvent.click(screen.getByRole('button', { name: 'Previous page' }));
+      expect(screen.getByText('Updated 1')).toBeTruthy();
+    } else {
+      expect(screen.queryByRole('navigation', { name: 'Transcript pages' })).toBeNull();
+    }
+  });
+
+  it('refreshes changed captions in place without replacing the active cue or the other language', async () => {
+    const { german, english } = await captioned();
+    await toggleTranscript();
+    german.load('Original');
+    const cue = screen.getByRole('button', { name: /Original/ });
+    cue.focus();
+    const sibling = english.element.src;
+    await renewGermanText();
     expect(new URL(german.element.src).searchParams.get('v')).toBe(DONE);
     expect(english.element.src).toBe(sibling);
     german.load('Updated');
