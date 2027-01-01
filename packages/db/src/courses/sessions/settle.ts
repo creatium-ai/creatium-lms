@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, inArray, ne, sql } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import { sessionDates, sessionSignUps } from '../../schema.js';
 import { rowsOf } from '../raw.js';
