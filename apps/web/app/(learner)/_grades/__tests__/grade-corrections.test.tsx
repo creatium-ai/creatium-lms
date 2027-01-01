@@ -28,6 +28,7 @@ it.each([
       enabled: true,
       lessons,
       scores: [],
+      markedComplete: [],
       grade: { status: 'pending', missing: [lessonId], soFar: null },
     });
     const { rerender } = renderInTheme(pending);
@@ -39,6 +40,7 @@ it.each([
         enabled: true,
         lessons,
         scores: [{ lessonId, raw, scaled, verdict: null, final: true }],
+        markedComplete: [],
         grade: { status: 'graded', score: scaled },
       }),
     );

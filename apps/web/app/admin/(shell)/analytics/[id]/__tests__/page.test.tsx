@@ -5,6 +5,7 @@ import { aLearner, COURSE_ID } from '../../../../../../test/courses';
 import { managerOfATeam, personWith } from '../../../../../../test/me';
 import { renderInTheme } from '../../../../../../test/render';
 import { fetchCourseLearners, fetchLessonReport } from '../../../../../_api/courses';
+import { fetchHandIns } from '../../../../../_api/hand-ins';
 import { loadMe, type Me } from '../../../../../_api/me';
 import page from '../page';
 
@@ -13,6 +14,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/admin/analytics',
 }));
 vi.mock('../../../../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../../../../_api/hand-ins', () => ({ fetchHandIns: vi.fn(), reviewHandIn: vi.fn() }));
 vi.mock('../../../../../_api/courses', () => ({
   fetchCourseLearners: vi.fn(),
   fetchLessonReport: vi.fn(),
@@ -31,6 +33,8 @@ beforeEach(() => {
   vi.mocked(fetchCourseLearners).mockReset();
   vi.mocked(fetchLessonReport).mockReset().mockResolvedValue({ items: [] });
   answer({ ok: true, data: { items: [aLearner()], nextCursor: null } });
+  const none = { items: [], nextCursor: null, assignments: 0 };
+  vi.mocked(fetchHandIns).mockResolvedValue({ ok: true, data: none });
 });
 afterEach(cleanup);
 
@@ -64,6 +68,24 @@ describe('completion by lesson', () => {
     ]);
     await user.keyboard(' ');
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('leads from a poll to its results, and from no other lesson anywhere', async () => {
+    vi.mocked(fetchLessonReport).mockResolvedValue({
+      items: [
+        { id: 'a', moduleTitle: null, title: 'Your say', started: 7, finished: 6, poll: true },
+        { id: 'b', moduleTitle: null, title: 'Review', started: 5, finished: 2 },
+      ],
+    });
+    await open(managerOfATeam());
+    await userEvent.click(toggle());
+    const table = await screen.findByRole('table', { name: 'Completion by lesson' });
+    await within(table).findByText('Your say');
+    expect(
+      within(table)
+        .getAllByRole('link')
+        .map((link) => [link.textContent, link.getAttribute('href')]),
+    ).toEqual([['Your say', `/admin/analytics/${COURSE_ID}/polls/a`]]);
   });
 
   it('shows an empty course', async () => {

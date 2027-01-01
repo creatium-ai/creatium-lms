@@ -9,6 +9,8 @@ export type RuleOnCourse = {
   kind: (typeof ENROLMENT_RULE_KINDS)[number];
   /** The course people finish first, for a rule that waits for one. */
   afterCourseId?: string;
+  /** Being enrolled in that course is enough. */
+  enrolled?: 'yes';
   due?: DueKind;
 };
 
@@ -19,5 +21,6 @@ export const ruleOnCourse = (given: RuleOnCourse): RuleOnCourse => ({
   ruleId: id(given.ruleId),
   kind: oneOf(ENROLMENT_RULE_KINDS, given.kind, 'a rule kind'),
   ...(given.afterCourseId === undefined ? {} : { afterCourseId: id(given.afterCourseId) }),
+  ...(given.enrolled === undefined ? {} : { enrolled: 'yes' as const }),
   ...dueKind(given.due),
 });

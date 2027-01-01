@@ -152,6 +152,10 @@ An older API does not know PDFs, Word files and slides as lessons either. It can
 course that has one, and saving them can end in an error. A file lesson that it takes out can keep its file
 in storage until the course is deleted for good.
 
+An older API does not know assignments as lessons either. It cannot show the modules of a course that has
+one. **Don't add an assignment to a course until no older API is running**, and don't go back to an older
+release once a course has one.
+
 For the release that adds lesson file upload retries, apply the database migration, roll out the new
 API, and drain the old API instances before deploying the new web app. A lost upload response can be
 retried without creating another file only if both requests reach an API that understands the upload
@@ -173,6 +177,9 @@ in it, and does not say so. A choice that somebody has stays, but the answer is 
 
 **Don't mark a lesson as optional until no older API is running.** An older API still counts it, so a
 course can stay unfinished for somebody who has done every required lesson.
+
+**Don't add a poll to a course until no older API is running.** An older API cannot show a course with
+a poll in it, to its author or to its learners.
 
 **Don't hide a lesson or a module until no older API is running.** An older API still shows it to
 learners and counts it.

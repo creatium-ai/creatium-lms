@@ -1,4 +1,4 @@
-import { MAX_PAGE_SIZE, type ReportedScore } from '@open-lms/contracts';
+import { MAX_PAGE_SIZE, MAX_SCORE, type ReportedScore } from '@open-lms/contracts';
 import { type Database, type KeptResult, listKeptResults } from '@open-lms/db';
 import { type cmi5, lti, type scorm } from '@open-lms/standards';
 import { outcomeOf } from '../cmi5/outcome.js';
@@ -20,18 +20,41 @@ function fromTool(kept: NonNullable<KeptResult['lti']>): Reported {
   return { scaled: scoreScaled, raw: kept.scoreGiven, verdict: null, final };
 }
 
-function reportedBy({ scorm: run, cmi5: played, lti: result, completedAt }: KeptResult) {
+/** It is final once the work is accepted: until then the learner may hand in again. */
+function fromTrainer({ score, decision }: NonNullable<KeptResult['handIn']>): Reported {
+  const scaled = score === null ? null : score / MAX_SCORE;
+  return { scaled, raw: score, verdict: null, final: decision === 'accept' };
+}
+
+/** It stands, whatever the lesson reports later, until a trainer corrects it again. */
+const fromCorrection = (score: number): Reported => ({
+  scaled: score / MAX_SCORE,
+  raw: score,
+  verdict: null,
+  final: true,
+  corrected: true,
+});
+
+function reportedBy(kept: KeptResult): Reported | null {
+  const { scorm: run, cmi5: played, lti: result, handIn, completedAt } = kept;
   const completed = completedAt !== null;
+  if (kept.corrected !== null) {
+    return fromCorrection(kept.corrected);
+  }
   if (run) {
     return fromPackage(run, completed);
   }
   if (played) {
     return fromPackage(outcomeOf(played.record as cmi5.Cmi5Registration), completed);
   }
-  return result && fromTool(result);
+  if (result) {
+    return fromTool(result);
+  }
+  return handIn && fromTrainer(handIn);
 }
 
-function toScore(kept: KeptResult): ReportedScore[] {
+/** What one attempt reported, as everyone is told it. Empty when that is nothing. */
+export function toScore(kept: KeptResult): ReportedScore[] {
   const reported = reportedBy(kept);
   const says = reported && (reported.scaled ?? reported.raw ?? reported.verdict) !== null;
   return says ? [{ item: kept.item, ...reported }] : [];
@@ -62,6 +85,24 @@ function onePerLesson(scores: readonly ReportedScore[]): ReportedScore[] {
     }
   }
   return [...chosen.values()];
+}
+
+/** What a lesson reported of one enrolment, as if nobody had corrected it. */
+export async function uncorrectedScore(
+  db: Database,
+  organisationId: string,
+  { enrolmentId, itemId }: { enrolmentId: string; itemId: string | null },
+): Promise<Reported | null> {
+  const kept = await listKeptResults(db, organisationId, [enrolmentId]);
+  const ofLesson = kept
+    .filter(({ item }) => (item?.id ?? null) === itemId)
+    .flatMap((one) => toScore({ ...one, corrected: null }));
+  const [score] = onePerLesson(ofLesson);
+  if (!score) {
+    return null;
+  }
+  const { item: _item, ...reported } = score;
+  return reported;
 }
 
 type Scored<T> = T & { scores: ReportedScore[] };

@@ -48,9 +48,11 @@ const FINISH_TIMEOUT_MS = 35_000;
 const ROOT = '/learner-api';
 
 interface ClientCall<T> {
-  method: 'GET' | 'POST' | 'DELETE';
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE';
   path: string;
   body?: unknown;
+  /** Sent as it is, in place of a body. */
+  file?: Blob;
   shape: ZodType<T>;
   /** Lets the request finish after the page has gone. */
   keepalive?: boolean;
@@ -82,12 +84,11 @@ function refusal<T>(status: number, body: unknown): ClientResult<T> {
 
 function send(call: ClientCall<unknown>): Promise<Response> {
   const hasBody = call.body !== undefined;
+  const type = hasBody ? 'application/json' : call.file && 'application/octet-stream';
   return fetch(`${ROOT}${call.path}`, {
     method: call.method,
-    headers: hasBody
-      ? { accept: 'application/json', 'content-type': 'application/json' }
-      : { accept: 'application/json' },
-    body: hasBody ? JSON.stringify(call.body) : undefined,
+    headers: { accept: 'application/json', ...(type && { 'content-type': type }) },
+    body: hasBody ? JSON.stringify(call.body) : call.file,
     credentials: 'same-origin',
     cache: 'no-store',
     keepalive: call.keepalive,

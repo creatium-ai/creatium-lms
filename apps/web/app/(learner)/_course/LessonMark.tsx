@@ -1,6 +1,14 @@
 'use client';
 
-import { BookIcon, ChatIcon, FileIcon, PlayIcon, TargetIcon, UsersIcon } from '@open-lms/maker-ui';
+import {
+  BookIcon,
+  ChartIcon,
+  ChatIcon,
+  FileIcon,
+  PlayIcon,
+  TargetIcon,
+  UsersIcon,
+} from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { LinkActivity } from '@open-lms/contracts';
 import type { LinkShown } from '../../_api/link-activity';
@@ -14,6 +22,8 @@ const LESSON_ICONS: Readonly<Record<MyCourseKind | LinkActivity, typeof BookIcon
   link: FileIcon,
   page: FileIcon,
   file: FileIcon,
+  poll: ChartIcon,
+  assignment: FileIcon,
   video: PlayIcon,
   coach: ChatIcon,
   roleplay: UsersIcon,

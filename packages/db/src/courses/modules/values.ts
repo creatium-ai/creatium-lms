@@ -1,5 +1,6 @@
 import { type Selection, selected } from '../../assessment-skills.js';
 import * as schema from '../../schema.js';
+import { type PeerReviewJson, type PollJson } from '../../schema.js';
 import { type Opening } from '../items/opening.js';
 import { shownIn } from '../items/shown.js';
 import {
@@ -27,6 +28,15 @@ export type ItemContentValues = Omit<PlacedContent, 'kind'> &
     fileId?: string | null;
     /** Only an uploaded video has one, and no address. */
     videoId?: string | null;
+    /** Only an assignment has them. The ways are written as `text,link`. */
+    instructions?: string | null;
+    handInWays?: string | null;
+    /** Only an assignment that other learners review has it. */
+    peerReview?: PeerReviewJson | null;
+    /** Only a poll has one. */
+    poll?: PollJson | null;
+    /** The author did not say whether files can come too: an item that is there stays as it is. */
+    filesNotSaid?: true;
   };
 
 /** Content without an address: the item keeps its uploaded file, and the share to watch changes. */
@@ -43,6 +53,11 @@ export function itemColumns({
   pageId = null,
   fileId = null,
   videoId = null,
+  instructions = null,
+  handInWays = null,
+  peerReview = null,
+  poll = null,
+  filesNotSaid: _said,
   ...content
 }: ItemContentValues) {
   const skillIds = selected({ kind, ...content });
@@ -53,12 +68,23 @@ export function itemColumns({
     pageId,
     fileId,
     videoId,
+    instructions,
+    handInWays,
+    peerReview,
+    poll,
     ...(skillIds.length > 0 && { skillIds }),
   };
 }
 
 /** What is not at an address of its own: it was uploaded, or written here. */
-const WITHOUT_ADDRESS: readonly CourseKindName[] = ['scorm', 'cmi5', 'page', 'file'];
+const WITHOUT_ADDRESS: readonly CourseKindName[] = [
+  'scorm',
+  'cmi5',
+  'page',
+  'file',
+  'assignment',
+  'poll',
+];
 
 interface Playing {
   kind: CourseKindName;
@@ -81,7 +107,17 @@ export function canBeItem<T extends Playing>(
  * The kinds a learner can open as an item. A coach or roleplay opens only as a whole course yet,
  * so with one as an item nobody could finish the course.
  */
-export const OPENED_ITEM_KINDS = ['link', 'video', 'scorm', 'cmi5', 'page', 'file', 'lti'] as const;
+export const OPENED_ITEM_KINDS = [
+  'link',
+  'video',
+  'scorm',
+  'cmi5',
+  'page',
+  'file',
+  'lti',
+  'assignment',
+  'poll',
+] as const;
 
 const canBeOpened = ({ kind }: { kind: CourseKindName }): boolean =>
   (OPENED_ITEM_KINDS as readonly CourseKindName[]).includes(kind);
@@ -137,6 +173,12 @@ export interface ItemValues extends Selection, Partial<Opening> {
   fileId: string | null;
   /** Only an uploaded video has one: its file. */
   videoId: string | null;
+  /** Only an assignment has them. The ways are written as `text,link`. */
+  instructions?: string | null;
+  handInWays?: string | null;
+  peerReview?: PeerReviewJson | null;
+  /** Only a poll has one: what it asks. */
+  poll?: PollJson | null;
 }
 
 export interface StoredItem extends ItemValues {

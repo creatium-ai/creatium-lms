@@ -16,8 +16,10 @@ import { markedByName } from './mark-read.js';
 import { timeOfAllRounds } from './played.js';
 import { renewing } from './renewing.js';
 import { toPage, type Page } from './paging.js';
+import { covers } from './person-in-scope.js';
+import { unopened } from './unopened.js';
 
-const { attempts, courses, enrolments, users } = schema;
+const { attempts, courses, enrolments } = schema;
 
 export interface PersonCourse extends EnrolmentProgress {
   course: CoverRow & { id: string; title: string; published: boolean };
@@ -28,20 +30,6 @@ export interface PersonCoursesRequest {
   userId: string;
   after?: EnrolmentKey;
   limit: number;
-}
-
-async function covers(db: Database, scope: UnitScope, userId: string): Promise<boolean> {
-  const [person] = await db
-    .select({ id: users.id })
-    .from(users)
-    .where(
-      and(
-        eq(users.id, userId),
-        eq(users.organisationId, scope.organisationId),
-        personInScope(scope, users.id),
-      ),
-    );
-  return person !== undefined;
 }
 
 /**
@@ -64,8 +52,7 @@ export async function listPersonCourses(
         published: courses.published,
         ...coverColumns,
       },
-      attempt: attempts,
-      due: dueOfEnrolment,
+      ...{ attempt: attempts, unopened, due: dueOfEnrolment },
       markedByName,
       renewing,
       timeSpentSeconds: timeOfAllRounds,

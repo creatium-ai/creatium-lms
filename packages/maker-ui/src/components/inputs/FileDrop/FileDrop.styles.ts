@@ -42,7 +42,7 @@ export const DropZone = styled('div')(({ theme }) => {
 
 export const DropIcon = styled('span')(({ theme }) => ({
   display: 'inline-flex',
-  color: theme.maker.input.color.icon,
+  color: theme.maker.scale.ink['700'],
 }));
 
 // Nobody drags a file on a touch screen, and the button below says what to do there.
@@ -74,7 +74,7 @@ export const FileThumb = styled('div')(({ theme }) => {
     overflow: 'hidden',
     borderRadius: theme.maker.corner.controlSm,
     background: theme.maker.surface.inset,
-    color: theme.maker.input.color.icon,
+    color: theme.maker.scale.ink['700'],
     '& img': { width: '100%', height: '100%', objectFit: 'cover' },
   };
 });

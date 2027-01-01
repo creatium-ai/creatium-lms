@@ -2,10 +2,11 @@ import { sql, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { soonestDuesOf } from '../courses/due.js';
 import { rowsOf } from '../courses/raw.js';
+import { isMuted } from '../notices/muted.js';
 import { type Database } from '../sign-in.js';
 import { dayOf, keyOf, RECENT_REMINDERS, remindedToday, remindersOver } from './days.js';
-import { COURSE_DUE } from './settings.js';
-import { dropPastWeeks, FIRST_LOOK, managerReminders } from './weekly.js';
+import { COURSE_DUE, TEAM_FINISHED, TEAM_LATE } from './settings.js';
+import { addFinished, dropPastWeeks, firstLook, managerReminders } from './weekly.js';
 
 const LOOK_EVERY_MINUTES = 60;
 // So no statement takes longer in a larger company. Adding a reminder costs more than finding it.
@@ -54,6 +55,13 @@ const NEWEST = sql`(
     where ${dayOf(sql`due.at`)} + days >= ${dayOf(sql`s.looked_at`)}
     order by days desc limit 1)`;
 
+const muted = (): SQL =>
+  isMuted(
+    { organisationId: sql`s.organisation_id`, userId: sql`due.user_id` },
+    COURSE_DUE,
+    'email',
+  );
+
 /**
  * The key says what was sent, so each is added once, however often this runs. Sort before inserting
  * so an empty queue is not scanned again as it fills.
@@ -72,7 +80,7 @@ const addReminders = (
     from due_reminder_settings s
     cross join due
     cross join lateral ${NEWEST} reminder
-    where s.organisation_id = ${organisationId}
+    where s.organisation_id = ${organisationId} and not ${muted()}
       ${weekly ? sql`and not ${remindedToday(sql`due.user_id`, COURSE_DUE)}` : sql.empty()}
     ${weekly ? sql`union all ${managerReminders(organisationId)}` : sql.empty()}
     order by user_id
@@ -105,19 +113,21 @@ export function queueReminders(
   minutes = LOOK_EVERY_MINUTES,
 ): Promise<number> {
   return db.transaction(async (tx) => {
-    const [mine] = await rowsOf<{ weekly: boolean }>(
+    const [mine] = await rowsOf<{ late: boolean; finished: boolean }>(
       tx,
-      sql`select ${FIRST_LOOK} as weekly from due_reminder_settings s
+      sql`select ${firstLook(TEAM_LATE)} as late, ${firstLook(TEAM_FINISHED)} as finished
+        from due_reminder_settings s
         where s.organisation_id = ${organisationId}
         and ${isTime(minutes)} for no key update of s skip locked`,
     );
     if (!mine) {
       return 0;
     }
-    if (mine.weekly) {
+    if (mine.late || mine.finished) {
       await dropPastWeeks(tx, organisationId);
     }
-    const count = await remindAll(tx, organisationId, mine.weekly);
+    const reminders = await remindAll(tx, organisationId, mine.late);
+    const count = reminders + (mine.finished ? await addFinished(tx, organisationId) : 0);
     await tx.execute(sql`update due_reminder_settings set looked_at = now()
       where organisation_id = ${organisationId}`);
     return count;

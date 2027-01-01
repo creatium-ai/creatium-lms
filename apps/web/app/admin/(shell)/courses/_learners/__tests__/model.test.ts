@@ -29,6 +29,12 @@ describe('a learner in the report', () => {
     });
   });
 
+  it('says nothing of a visit while only marks by hand say how far they are', () => {
+    const learner = aLearner({ attempt: { ...attempt, progress: 0.5, unopened: true } });
+    expect(toRow(learner)).toMatchObject({ progress: '50% done', lastActiveAt: null });
+    expect(toRow({ ...learner, completedAt: DONE }).lastActiveAt).toBeNull();
+  });
+
   it('says when it was completed, with a full bar even for a share under 100%', () => {
     const learner = aLearner({ completedAt: DONE, attempt: { ...attempt, progress: 0.9 } });
     expect(toRow(learner)).toMatchObject({

@@ -99,7 +99,11 @@ export interface CourseLearnersRequest extends Among {
   limit: number;
 }
 
-async function covers(db: Database, scope: UnitScope, courseId: string): Promise<boolean> {
+export async function coversCourse(
+  db: Database,
+  scope: UnitScope,
+  courseId: string,
+): Promise<boolean> {
   const [course] = await db
     .select({ id: courses.id })
     .from(courses)
@@ -130,7 +134,7 @@ export async function listCourseLearners(
   db: Database,
   request: CourseLearnersRequest,
 ): Promise<Page<LearnerProgress, EnrolmentKey> | undefined> {
-  if (!(await covers(db, request.scope, request.courseId))) {
+  if (!(await coversCourse(db, request.scope, request.courseId))) {
     return undefined;
   }
   const chosen = { where: ofCourse(request), first: oldestFirst, limit: request.limit + 1 };

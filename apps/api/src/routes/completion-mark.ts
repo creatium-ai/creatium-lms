@@ -15,6 +15,7 @@ import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { toEnrolment } from './enrolment-dates.js';
+import { registerLessonMark } from './lesson-mark.js';
 
 const ACCESS = 'enrolments.manage';
 const PATH = '/courses/:courseId/enrolments/:userId/completion';
@@ -105,4 +106,5 @@ const registerUndoing = (api: Api, db: () => Database): void =>
 export function registerCompletionMark(api: Api, db: () => Database): void {
   registerMarking(api, db);
   registerUndoing(api, db);
+  registerLessonMark(api, db);
 }

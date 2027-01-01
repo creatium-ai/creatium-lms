@@ -18,6 +18,7 @@ describe('what the log calls each change', () => {
       'course.created',
       'course.deleted',
       'course.deleted_for_good',
+      'course.due_dates_changed',
       'course.exported',
       'course.item_restored',
       'course.learners_exported',
@@ -34,6 +35,18 @@ describe('what the log calls each change', () => {
       'video_upload.cancelled',
       'video_upload.refused',
       'video_upload.started',
+    ]);
+  });
+
+  it('has the groups inside courses on their own, apart from the groups of people', () => {
+    expect(GROUP_LABELS.courseGroups).toBe('Groups in courses');
+    expect([...ACTION_GROUPS.courseGroups].sort()).toEqual([
+      'course.group_added',
+      'course.group_changed',
+      'course.group_deleted',
+      'course.group_set_added',
+      'course.group_set_changed',
+      'course.group_set_deleted',
     ]);
   });
 
@@ -72,11 +85,20 @@ describe('what the log calls each change', () => {
       'enrolment.due_changed',
       'enrolment.end_changed',
       'enrolment.exported',
+      'enrolment.grade_corrected',
+      'enrolment.hand_in_reviewed',
+      'enrolment.lesson_mark_removed',
+      'enrolment.lesson_marked',
       'enrolment.mark_removed',
       'enrolment.marked_complete',
+      'enrolment.peer_review_given',
+      'enrolment.peer_review_removed',
       'enrolment.removed',
       'enrolment.renewed',
+      'enrolment.several_added',
       'enrolment.waitlisted',
+      'enrolment_rule.category_added',
+      'enrolment_rule.category_removed',
       'enrolment_rule.created',
       'enrolment_rule.deleted',
       'enrolment_rule.due_changed',

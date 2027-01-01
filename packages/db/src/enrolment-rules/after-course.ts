@@ -11,14 +11,14 @@ interface Owed {
 
 /**
  * Who has finished a course that gives another one, and is not given it yet or has no start of its
- * due date. The people are those of the "course" branch of the view "enrolment_rule_matches",
+ * due date. The people are those who finished, as in the view "enrolment_rule_matches",
  * without the deactivated, whom an apply leaves out: they would be found again each time.
  */
 const owed = (what: SQL, where: SQL): SQL => sql`select distinct ${what}
   from enrolment_rules r
   join enrolments e on e.organisation_id = r.organisation_id and e.course_id = r.after_course_id
   join users u on u.id = e.user_id and u.status <> 'deactivated'
-  where r.kind = 'course' and e.completed_at is not null
+  where r.kind = 'course' and not r.on_enrolled and e.completed_at is not null
     and (e.removed_at is null or e.completed_at <= e.removed_at)
     and (
       not exists (select 1 from enrolments given
@@ -126,6 +126,7 @@ async function coursesAfter(
     .where(
       and(
         eq(enrolmentRules.afterCourseId, courseId),
+        eq(enrolmentRules.onEnrolled, false),
         eq(enrolmentRules.organisationId, organisationId),
       ),
     );

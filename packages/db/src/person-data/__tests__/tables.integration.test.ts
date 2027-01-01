@@ -96,10 +96,10 @@ describe('the list of tables with personal data', () => {
     expect(found.filter((table) => !listed.includes(table))).toEqual(['new_one']);
   });
 
-  it('orders by a time column except for survey outcomes, which have no timestamp', () => {
+  it('orders by a time column except for survey outcomes and answers to polls, which have none', () => {
     for (const { table, time } of GIVEN_TABLES) {
       if (time === null) {
-        expect(getTableName(table)).toBe('survey_asked');
+        expect(['survey_asked', 'poll_answers']).toContain(getTableName(table));
         continue;
       }
       expect(time.table).toBe(table);

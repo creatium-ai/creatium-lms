@@ -16,13 +16,14 @@ export function registerLessonHistory(api: Api, db: () => Database): void {
       if (!lessons) {
         throw noSuchCourse();
       }
-      const items = lessons.map(({ attempt, ...lesson }) => ({
+      const items = lessons.map(({ attempt, mark, ...lesson }) => ({
         ...lesson,
         attempt: attempt && {
           startedAt: iso(attempt.startedAt),
           lastActivityAt: iso(attempt.lastActivityAt),
           completedAt: isoOrNull(attempt.completedAt),
         },
+        mark: mark && { ...mark, markedAt: iso(mark.markedAt) },
       }));
       return { items };
     },

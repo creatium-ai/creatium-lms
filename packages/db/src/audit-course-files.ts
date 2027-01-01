@@ -1,6 +1,6 @@
 import { count as countOf } from './audit-people.js';
+import { courseGroupName, groupSetName } from './audit-course-groups.js';
 import { id, oneOf } from './audit-roles.js';
-import { type Among } from './courses/course-scope.js';
 import { LEARNER_STATUSES, type LearnerStatus } from './courses/learner-status.js';
 
 /** What the file of a course held, on its way out or in. */
@@ -23,9 +23,19 @@ export const courseCreated = (given: CourseCreated): CourseCreated => {
 /** Which people of the course a file was asked for, and how many it held. Never who. */
 export type LearnersExported = { filter: LearnerStatus; rows: string } & Among;
 
-const among = ({ unitId, groupId }: Among): Among => ({
+/** A group or a set of the course itself is kept by its name, as it has no page of its own. */
+interface Among {
+  unitId?: string;
+  groupId?: string;
+  courseGroup?: string;
+  groupSet?: string;
+}
+
+const among = ({ unitId, groupId, courseGroup, groupSet }: Among): Among => ({
   ...(unitId === undefined ? {} : { unitId: id(unitId) }),
   ...(groupId === undefined ? {} : { groupId: id(groupId) }),
+  ...(courseGroup === undefined ? {} : { courseGroup: courseGroupName(courseGroup) }),
+  ...(groupSet === undefined ? {} : { groupSet: groupSetName(groupSet) }),
 });
 
 export const learnersExported = ({ filter, rows, ...of }: LearnersExported): LearnersExported => ({

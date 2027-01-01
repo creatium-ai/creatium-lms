@@ -22,7 +22,7 @@ const HEADINGS = {
   ends: 'access ends',
 } as const;
 type Typed = AssignFileRow['typed'];
-interface FileLine {
+export interface FileLine {
   line: number;
   typed: Typed;
 }
@@ -39,7 +39,7 @@ export interface Assigned {
   due: string | null;
   ends: string | null;
 }
-type Judged = AssignFileRow & { found?: Assigned };
+export type Judged = AssignFileRow & { found?: Assigned };
 
 function linesOf(text: string): { lines: FileLine[]; ignored: string[] } | null {
   const [first = '', ...rest] = text.replace(/^\uFEFF/, '').split(/\r\n|\n/);
@@ -148,7 +148,7 @@ function assign(row: Row, person: Person, course: Course, held: Enrolled | undef
   return { ...row, ...days, earlierDue: null, outcome, notes, found: { person, course, ...days } };
 }
 
-function judge({ line, typed }: FileLine, { people, courses, rowOf }: Company): Judged {
+export function judge({ line, typed }: FileLine, { people, courses, rowOf }: Company): Judged {
   const person = personOf(typed.email, people);
   const course = courseOf(typed.course, courses);
   const row: Row = {
@@ -227,7 +227,7 @@ function weigh(text: string, company: Company, courseEmails: boolean) {
   return { check, given };
 }
 
-const badFile = (): Answer =>
+export const badFile = (): Answer =>
   failure('validation_failed', [{ path: 'file.columns', message: 'mock' }]);
 
 /** The answer for a quote that nothing closes. No cell of a test's file goes over two lines. */

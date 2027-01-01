@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type { CourseContent, LessonFile } from '@open-lms/contracts';
 import type { MockAttempt, MockCourse, MockEnrolment } from './courses.ts';
 import { LESSON_FILES } from './lesson-files.ts';
+import { helpPoll } from './poll-content.ts';
 import { MOCK_API_PORT } from './personas.ts';
 import { uploadedFile } from './uploaded-file.ts';
 
@@ -37,6 +38,12 @@ export const MODULE_COURSES = {
   files: course('10'),
   /** A page written as a book. */
   book: course('11'),
+  /** Work to hand in, then a page. */
+  assignment: course('13'),
+  /** A poll, then a page elsewhere. */
+  poll: course('14'),
+  /** Work that other learners review. */
+  peers: course('15'),
 } as const;
 
 const NUMBER = {
@@ -51,6 +58,9 @@ const NUMBER = {
   filmed: 9,
   files: 10,
   book: 11,
+  assignment: 13,
+  poll: 14,
+  peers: 15,
 } as const;
 /** The id of an item by its place in the course, counted from 1 over all modules. */
 export const itemId = (key: keyof typeof NUMBER, place: number): string =>
@@ -306,6 +316,60 @@ export const bookCourses = (): MockEnrolment[] => [
     {
       title: 'Reading',
       items: [{ title: 'Trees', content: { kind: 'page', pageId: course('12') } }],
+    },
+  ]),
+];
+
+export const pollCourses = (): MockEnrolment[] => [
+  made('poll', { title: 'Better sales calls' }, [
+    {
+      title: 'Before you start',
+      items: [
+        { title: 'What helps you', content: helpPoll() },
+        { title: 'How a call goes', content: page('a-call') },
+      ],
+    },
+  ]),
+];
+
+export const assignmentCourses = (): MockEnrolment[] => [
+  made('assignment', { title: 'Speaking up' }, [
+    {
+      title: 'Your talk',
+      items: [
+        {
+          title: 'Plan a talk',
+          content: {
+            kind: 'assignment',
+            instructions: 'Plan a talk of ten minutes. Say how it starts and how it ends.',
+            accepts: ['text', 'link'],
+            files: true,
+          },
+        },
+        { title: 'Before you go on', content: page('before-you-go-on') },
+      ],
+    },
+  ]),
+  made('peers', { title: 'Giving feedback' }, [
+    {
+      title: 'Each other',
+      items: [
+        {
+          title: 'A short note',
+          content: {
+            kind: 'assignment',
+            instructions: 'Write a note to a colleague.',
+            accepts: ['text'],
+            peerReview: {
+              reviews: 1,
+              questions: [
+                { text: 'What is good?', answer: 'words' },
+                { text: 'How clear is it?', answer: 'points' },
+              ],
+            },
+          },
+        },
+      ],
     },
   ]),
 ];

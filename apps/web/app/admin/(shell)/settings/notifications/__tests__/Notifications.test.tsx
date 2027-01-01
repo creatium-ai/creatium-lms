@@ -260,3 +260,13 @@ it('schedules for course learners in local time', async () => {
   const sendAt = local.toISOString();
   expect(sendAction).toHaveBeenCalledWith({ title, message, audience, sendAt });
 });
+
+it('opens the scheduled one the address asked for, where it stands in the list', async () => {
+  const opened: AdminNotification = { ...row, state: 'scheduled' };
+  const view = { kind: 'rows' as const, rows: [opened], state, next: null, recovered: false };
+  renderInTheme(<Notifications view={view} opened={opened} />);
+  const line = screen.getByText(title).closest('details');
+  await waitFor(() => expect(line?.open).toBe(true));
+  expect(line?.contains(document.activeElement)).toBe(true);
+  expect(window.location.pathname + window.location.search).toBe(path);
+});

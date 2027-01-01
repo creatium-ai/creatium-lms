@@ -64,6 +64,7 @@ describe('lesson history', () => {
           lastActivityAt: again.lastActivityAt,
           completedAt: finished.attempt.completedAt,
         },
+        mark: null,
       },
       {
         id: second,
@@ -73,8 +74,9 @@ describe('lesson history', () => {
           lastActivityAt: practice.lastActivityAt,
           completedAt: null,
         },
+        mark: null,
       },
-      { id: last, title: 'Review', attempt: null },
+      { id: last, title: 'Review', attempt: null, mark: null },
     ]);
   });
 
@@ -91,7 +93,7 @@ describe('lesson history', () => {
     const who = await seedEnrolment(t.db, organisationId, { title: 'Tour' });
     const request = { ...who, scope: wholeOrganisation(organisationId) };
     const lesson = { id: who.courseId, title: 'Tour' };
-    expect(await lessonHistory(t.db, request)).toEqual([{ ...lesson, attempt: null }]);
+    expect(await lessonHistory(t.db, request)).toEqual([{ ...lesson, attempt: null, mark: null }]);
     await launchItem(t.db, { ...who, itemId: who.courseId });
     expect(await lessonHistory(t.db, request)).toMatchObject([
       { ...lesson, attempt: { startedAt: expect.any(Date), completedAt: null } },

@@ -1,9 +1,11 @@
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { stillOpen } from '../courses/access.js';
 import { dueOfEnrolment, pathDayOfEnrolment, type DueJson } from '../courses/due.js';
 import { rowsOf } from '../courses/raw.js';
 import { readForEmail, type TakenEmail } from '../mail-queue/index.js';
+import { isMuted } from '../notices/muted.js';
 import { type Database } from '../sign-in.js';
+import { COURSE_ASSIGNED } from './settings.js';
 
 export interface LetterCourse {
   id: string;
@@ -46,6 +48,13 @@ const byDay = (one: LetterCourse, other: LetterCourse): number => {
   return first < second ? -1 : 1;
 };
 
+const muted = (): SQL =>
+  isMuted(
+    { organisationId: sql`enrolments.organisation_id`, userId: sql`enrolments.user_id` },
+    COURSE_ASSIGNED,
+    'email',
+  );
+
 const readRows = (db: Database, { claim, userId }: TakenEmail): Promise<Row[]> =>
   rowsOf<Row>(
     db,
@@ -58,6 +67,7 @@ const readRows = (db: Database, { claim, userId }: TakenEmail): Promise<Row[]> =
         join organisations o on o.id = enrolments.organisation_id
         join course_email_settings s on s.organisation_id = o.id
         where enrolments.user_id = ${userId}
+          and not ${muted()}
           and enrolments.removed_at is null and enrolments.completed_at is null
           and ${stillOpen(sql`enrolments`)}
           and enrolments.course_id in (select q.course_id from mail_queue q where q.claim = ${claim})`,
@@ -66,8 +76,9 @@ const readRows = (db: Database, { claim, userId }: TakenEmail): Promise<Row[]> =
 /**
  * Who the email goes to and the courses in it, or nothing when there is nothing left to say. Asked
  * right before sending: they still have the course, their access has not ended, they did not
- * complete it and are not deactivated, and the company still has these emails on. A course that is
- * not published any more goes back to the queue first, and has an email of its own once it is.
+ * complete it, are not deactivated and did not turn these emails off for themselves, and the company
+ * still has them on. A course that is not published any more goes back to the queue first, and has an
+ * email of its own once it is.
  */
 export async function readCourseLetter(
   db: Database,

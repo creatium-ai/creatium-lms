@@ -6,6 +6,8 @@ import type { CallName } from '../mock-api/sessions';
 const MOCK_API_URL = `http://localhost:${MOCK_API_PORT}`;
 
 export type Control =
+  /** With a comment, changes are asked for. Without one, the work is accepted. */
+  | { action: 'review-hand-in'; itemId: string; comment?: string }
   | { action: 'prerequisite'; courseId: string }
   | { action: 'in-order'; courseId: string }
   | {
@@ -34,6 +36,7 @@ export type Control =
         | 'fail-names'
         | 'fail-connectors'
         | 'fail-calendar'
+        | 'fail-notices'
         | 'fail-choices'
         | 'short-launches'
         | 'short-playback'

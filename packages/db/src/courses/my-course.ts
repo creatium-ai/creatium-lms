@@ -66,7 +66,10 @@ export function attemptStateOf(attempt: AttemptRecord | null): AttemptState | nu
 
 /** How a course is completed, in words a page can explain. */
 export type LearnerCompletion =
-  | { rule: 'on_open' | 'on_confirm' | 'on_result' | 'content_reports' | 'tool_reports' }
+  | {
+      rule:
+        'on_open' | 'on_confirm' | 'on_result' | 'content_reports' | 'tool_reports' | 'on_answer';
+    }
   | { rule: 'watched_share'; percent: number };
 
 /** A course as its learner sees it before opening it. The address comes only with a launch. */
@@ -101,6 +104,8 @@ export interface MyCourse extends OwnMark, CourseAccess {
   /** How far the person is with the course as a whole. */
   attempt: AttemptState | null;
   itemCounts?: ItemCounts;
+  /** The groups of the course this person is in. Left out where nobody looked, and for none. */
+  groups?: string[];
 }
 
 interface MyCourseRow {
@@ -112,6 +117,7 @@ interface MyCourseRow {
   access?: AccessJson;
   countedAs: CountedAs;
   pathDay?: string | null;
+  groups?: string[] | null;
 }
 
 type Played<Kind> = Pick<CourseRecord, 'completionPercent' | 'completionRule' | 'contentUrl'> & {
@@ -129,8 +135,8 @@ export function completionOf(course: Played<CourseKindName>): LearnerCompletion 
   if (course.kind === 'lti') {
     return { rule: 'tool_reports' };
   }
-  if (course.completionRule === 'on_result') {
-    return { rule: 'on_result' };
+  if (course.completionRule === 'on_result' || course.completionRule === 'on_answer') {
+    return { rule: course.completionRule };
   }
   return { rule: course.completionRule === 'on_open' ? 'on_open' : 'on_confirm' };
 }
@@ -176,12 +182,19 @@ export function toMyCourse(row: MyCourseRow): MyCourse {
     course: toSeenCourse(course, attempt),
     attempt: attemptStateOf(attempt),
     ...(counts ? { itemCounts: counts } : {}),
+    ...(row.groups ? { groups: row.groups } : {}),
   };
 }
 
 export type MyCourseResult =
   | { status: 'found'; course: MyCourse }
   | { status: 'not_found' | 'not_enrolled' | 'not_published' };
+
+/** The names alone, never who else is in them. For a read of `enrolments`. */
+const groupsOfEnrolment = sql<string[] | null>`(
+  select json_agg(g.name order by lower(g.name))
+  from course_group_members m join course_groups g on g.id = m.group_id
+  where m.user_id = ${enrolments.userId} and m.course_id = ${enrolments.courseId})`;
 
 const askedCourse = ({ courseId, organisationId }: LaunchRequest) =>
   and(eq(courses.id, courseId), eq(courses.organisationId, organisationId), notDeleted);
@@ -198,6 +211,7 @@ export async function findMyCourse(db: Database, request: LaunchRequest): Promis
       access: accessOfEnrolment,
       countedAs,
       pathDay: pathDayOfEnrolment,
+      groups: groupsOfEnrolment,
     })
     .from(courses)
     .leftJoin(

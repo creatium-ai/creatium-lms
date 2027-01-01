@@ -5,11 +5,13 @@ import { type PgColumn } from 'drizzle-orm/pg-core';
 import { type Express } from 'express';
 import { deleteCourse, schema } from '@open-lms/db';
 import {
+  ASSIGNMENT_ITEM,
   COACH_CONTENT,
   LINK_CONTENT,
   seedCaptions,
   seedCourse,
   seedCourseFile,
+  seedItem,
   unnamed,
   VIDEO_CONTENT,
   type OpenTestDb,
@@ -36,6 +38,11 @@ export interface Things {
   leadEmail: string;
   person: string;
   group: string;
+  /** A group of `course` itself, and a set that it is in. */
+  courseGroup: string;
+  /** Of the same course, as a set has at least two. */
+  otherCourseGroup: string;
+  courseGroupSet: string;
   /** One the company directory keeps, which only SCIM changes. */
   scimGroup: string;
   mapping: string;
@@ -56,9 +63,12 @@ export interface Things {
   module: string;
   item: string;
   rule: string;
+  categoryRule: string;
   path: string;
   assignment: string;
   certificate: string;
+  /** The caller's own, on `course`. They have one on `item` too. */
+  note: string;
   libraryItem: string;
   /** A SCORM package in the library, for any course. */
   libraryPackage: string;
@@ -74,7 +84,22 @@ export interface Things {
   itemPicture: string;
   /** An item of the divided course that plays a file in storage. */
   videoItem: string;
+  /** A poll that shows names, and the course it is in. */
+  pollCourse: string;
+  pollItem: string;
   attempt: string;
+  /** Waits for a review, in `dividedCourse`. */
+  handIn: string;
+  /** The attempt it is in, and the assignment of that attempt. */
+  handInAttempt: string;
+  handInLesson: string;
+  /** The file of `handIn`. */
+  handInFile: string;
+  /** What the caller said of the work of somebody else, and that work. */
+  peerReview: string;
+  reviewedWork: string;
+  /** At an assignment nothing was handed in for. */
+  openAttempt: string;
   /** The caller's, playing a file that is in storage. */
   playedCourse: string;
   /** The file it plays, which has captions in English. */
@@ -95,7 +120,13 @@ export interface Things {
 /** What `seedEveryTable` leaves to be found. */
 type Found = Omit<
   Things,
-  'launch' | 'playedCourse' | 'playedVideo' | 'deletedCourse' | 'removedItem' | 'libraryPackage'
+  | 'launch'
+  | 'playedCourse'
+  | 'playedVideo'
+  | 'deletedCourse'
+  | 'removedItem'
+  | 'libraryPackage'
+  | 'otherCourseGroup'
 >;
 
 export type Db = OpenTestDb['db'];
@@ -120,10 +151,13 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
   );
   const attempt = await first(schema.attempts, (row) => row.enrolmentId === enrolment.id);
   const asked = await first(schema.courseRequests);
+  const review = await first(schema.peerReviews);
+  const handIn = await first(schema.handIns, ({ id }) => id !== review.handInId);
   const video = await first(schema.videos, (row) => row.state === 'uploading');
   const lineItem = await first(schema.ltiLineItems);
   const pageItem = await first(schema.courseItems, ({ kind }) => kind === 'page');
   const fileItem = await first(schema.courseItems, ({ kind }) => kind === 'file');
+  const poll = await first(schema.courseItems, ({ kind }) => kind === 'poll');
   const kept = await first(schema.libraryItems, ({ kind }) => kind === 'page');
   const pageOf = (item: Row) => first(schema.lessonPages, ({ id }) => id === item.pageId);
   return {
@@ -137,6 +171,8 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     leadEmail: email as string,
     person: (await first(schema.users, (row) => row.id !== lead)).id,
     group: (await first(schema.groups, (row) => row.source === 'manual')).id,
+    courseGroup: (await first(schema.courseGroups)).id,
+    courseGroupSet: (await first(schema.courseGroupSets)).id,
     scimGroup: (await first(schema.groups, (row) => row.source === 'scim')).id,
     mapping: (await first(schema.groupRoleMappings)).id,
     jobRole: (await first(schema.jobRoles)).id,
@@ -156,6 +192,8 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     item: (await first(schema.courseItems, ({ kind }) => kind === 'link')).id,
     file: fileItem.fileId as string,
     fileItem: fileItem.id,
+    pollCourse: poll.courseId as string,
+    pollItem: poll.id,
     pageItem: pageItem.id,
     itemPicture: ((await pageOf(pageItem)).pictureIds as string[])[0],
     videoItem: (await first(schema.courseItems, ({ videoId }) => videoId !== null)).id,
@@ -163,11 +201,19 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     pageVersion: (await first(schema.lessonPageVersions)).id,
     pagePicture: ((await pageOf(kept)).pictureIds as string[])[0],
     certificate: (await first(schema.courseCertificates)).id,
+    note: (await first(schema.learnerNotes)).id,
     rule: (await first(schema.enrolmentRules)).id,
+    categoryRule: (await first(schema.categoryRules)).id,
     path: (await first(schema.learningPaths)).id,
     assignment: (await first(schema.learningPathAssignments)).id,
     libraryItem: (await first(schema.libraryItems)).id,
     attempt: attempt.id,
+    handIn: handIn.id,
+    handInAttempt: handIn.attemptId as string,
+    handInLesson: (await first(schema.courseItems, ({ kind }) => kind === 'assignment')).id,
+    handInFile: (await first(schema.handInFiles, (row) => row.handInId === handIn.id)).id,
+    peerReview: review.id,
+    reviewedWork: review.handInId as string,
     video: video.id,
     ltiTool: (await first(schema.ltiTools)).id,
     ltiChoice: (await first(schema.ltiChoices)).id,
@@ -208,7 +254,16 @@ async function join(db: Db, organisationId: string, things: Found): Promise<void
   await db.insert(schema.roleAssignments).values({ ...held, role: 'manager', orgUnitId: unit });
   await db
     .insert(schema.enrolments)
-    .values({ organisationId, userId: lead, courseId: dividedCourse });
+    .values({ organisationId, userId: lead, courseId: dividedCourse })
+    .onConflictDoNothing();
+  await db.insert(schema.learnerNotes).values({
+    id: randomUUID(),
+    organisationId,
+    userId: lead,
+    courseId: dividedCourse,
+    itemId: things.item,
+    text: 'Real note on a lesson',
+  });
   await db
     .update(schema.courses)
     .set({ published: true })
@@ -235,6 +290,21 @@ async function launchCoach(db: Db, organisationId: string, userId: string): Prom
     .insert(schema.attempts)
     .values({ organisationId, enrolmentId: enrolment.id, state: { launchId } });
   return launchId;
+}
+
+/** An assignment that the person has begun, with nothing handed in. */
+async function openAssignment(db: Db, organisationId: string, things: Found): Promise<string> {
+  const { dividedCourse: courseId, module: id, handInAttempt } = things;
+  const itemId = await seedItem(db, { id, organisationId, courseId }, 9, ASSIGNMENT_ITEM);
+  const [{ enrolmentId }] = await db
+    .select()
+    .from(schema.attempts)
+    .where(eq(schema.attempts.id, handInAttempt));
+  const [attempt] = await db
+    .insert(schema.attempts)
+    .values({ organisationId, enrolmentId, itemId, number: 9 })
+    .returning();
+  return attempt.id;
 }
 
 /** An uploaded video the person may watch. */
@@ -313,6 +383,12 @@ async function removedItem(db: Db, organisationId: string, courseId: string): Pr
   return id;
 }
 
+async function otherCourseGroup(db: Db, organisationId: string, courseId: string) {
+  const values = { organisationId, courseId, name: 'Other real class' };
+  const [{ id }] = await db.insert(schema.courseGroups).values(values).returning();
+  return id;
+}
+
 /** One of each thing of an organisation made by `seedEveryTable`. */
 export async function seedThings(db: Db, organisationId: string): Promise<Things> {
   await db
@@ -325,15 +401,19 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
     .update(schema.creatiumCourses)
     .set({ status: 'ready', courseId: things.course, lessonId: 'lesson-1' })
     .where(eq(schema.creatiumCourses.organisationId, organisationId));
+  // A category is there once a course has it. A draft is given to nobody.
+  await seedCourse(db, organisationId, { category: 'Real category', published: false });
   const { lead } = things;
   await keepRealCmi5Records(db, organisationId, lead);
   return {
     ...things,
     ...(await videoToWatch(db, organisationId, lead)),
     launch: await launchCoach(db, organisationId, lead),
+    openAttempt: await openAssignment(db, organisationId, things),
     deletedCourse: await deletedCourse(db, organisationId),
     removedItem: await removedItem(db, organisationId, things.dividedCourse),
     libraryPackage: await libraryPackage(db, organisationId, lead),
+    otherCourseGroup: await otherCourseGroup(db, organisationId, things.course),
   };
 }
 

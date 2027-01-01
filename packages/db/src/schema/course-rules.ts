@@ -1,5 +1,13 @@
 import { sql, type SQL } from 'drizzle-orm';
-import { check, foreignKey, index, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  check,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  type AnyPgColumn,
+} from 'drizzle-orm/pg-core';
 import { ltiTools } from './lti-tools.js';
 
 type AddressColumns = Record<
@@ -85,9 +93,36 @@ const deletionRules = (t: Record<'deletedAt' | 'deletedBy' | 'published', AnyPgC
   check('courses_deleted_is_draft', sql`${t.deletedAt} is null or not ${t.published}`),
 ];
 
+export interface GradeCategoryJson {
+  id: string;
+  name: string;
+  weight: number;
+}
+/** `from`: the lowest percentage with this name. */
+export interface GradeLevelJson {
+  name: string;
+  from: number;
+}
+
+/** How a course gives a grade. What each of its lessons counts is in `course_items`. */
+export const gradeColumns = {
+  gradesEnabled: boolean('grades_enabled').notNull().default(false),
+  /** The least grade that completes the course. Empty: its lessons alone do. */
+  gradePassPercent: integer('grade_pass_percent'),
+  /** Groups of lessons that count together. `course_items` says which lesson is in which. */
+  gradeCategories: jsonb('grade_categories').$type<GradeCategoryJson[]>().notNull().default([]),
+  /** Names for grades, the lowest first. They say nothing of anyone's skill levels. */
+  gradeLevels: jsonb('grade_levels').$type<GradeLevelJson[]>().notNull().default([]),
+};
+
+const gradeChecks = (t: Record<'gradePassPercent', AnyPgColumn>) => [
+  check('courses_grade_pass_percent_in_range', sql`${t.gradePassPercent} between 1 and 100`),
+];
+
 type CourseColumns = Parameters<typeof addressChecks>[0] &
   Parameters<typeof contentChecks>[0] &
   Parameters<typeof deletionRules>[0] &
+  Parameters<typeof gradeChecks>[0] &
   Parameters<typeof ltiCourseRules>[0];
 
 export const courseRules = (t: CourseColumns) => [
@@ -95,6 +130,7 @@ export const courseRules = (t: CourseColumns) => [
   ...addressChecks(t),
   ...ltiCourseRules(t),
   ...deletionRules(t),
+  ...gradeChecks(t),
 ];
 
 type MarkColumns = Record<

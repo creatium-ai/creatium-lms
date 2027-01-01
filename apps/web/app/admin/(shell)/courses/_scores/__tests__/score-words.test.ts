@@ -28,6 +28,7 @@ describe('a score in words', () => {
     ['a verdict beside points', { raw: 4, verdict: 'failed' }, '4 points, failed'],
     ['a verdict alone', { verdict: 'passed' }, 'Passed'],
     ['the other verdict alone', { verdict: 'failed' }, 'Failed'],
+    ['one that a trainer set', { scaled: 0.85, corrected: true }, '85%, corrected'],
     ['not final', { scaled: 0.4, final: false }, '40% so far'],
     ['points that are not final', { raw: 17, final: false }, '17 points so far'],
     ['a verdict that is not final', { verdict: 'failed', final: false }, 'Failed so far'],

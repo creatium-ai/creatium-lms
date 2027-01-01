@@ -32,6 +32,7 @@ test('the history of a single video has just its recorded dates', async () => {
   assert.deepEqual(data.items, [
     {
       ...PICTURED,
+      mark: null,
       attempt: {
         startedAt: '2026-11-02T10:00:00.000Z',
         lastActivityAt: '2026-12-01T15:30:00.000Z',

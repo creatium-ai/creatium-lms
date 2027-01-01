@@ -4,10 +4,17 @@ export { type AttemptState } from './attempt-state.js';
 export { type LearningEvent, type OnLearned } from './events.js';
 export { assignByFile, type Assignment, type AssignByFileResult } from './assign-by-file.js';
 export * from './assign-file.js';
+export * from './enrolment-list.js';
 export * from './authoring.js';
 export { createCourseOnce, type CourseTryResult } from './create-try.js';
 export { type CourseSeen } from './changed-meanwhile.js';
 export { copyCourse } from './copy/index.js';
+export {
+  addCourseParts,
+  type CourseParts,
+  type PartsRefusal,
+  type PartsResult,
+} from './parts/index.js';
 export {
   deleteCourse,
   type CourseDeleteResult,
@@ -15,6 +22,13 @@ export {
   type DeleteSeenResult,
 } from './delete.js';
 export { type DueCourse } from './due-courses.js';
+export {
+  changeDueForMany,
+  lookAtDueForMany,
+  type DueForMany,
+  type DueForManyResult,
+  type DueLookResult,
+} from './due-for-many.js';
 export * from './delete-for-good.js';
 export * from './deleted-list.js';
 export { lastDeletionOf } from './last-deletion.js';
@@ -24,10 +38,13 @@ export * from './certificates.js';
 export * from './course-grades.js';
 export * from './gradebook.js';
 export { findGradedCourse, type GradedCourse } from './graded-lessons.js';
+export { readCourseSkills, saveCourseSkills } from './course-skills.js';
+export * from './skill-evidence.js';
 export * from './certificate-download.js';
 export * from './renew.js';
 export * from './catalog.js';
 export * from './catalog-settings.js';
+export * from './groups/index.js';
 export {
   type CourseKey,
   type JoinRules,
@@ -62,12 +79,15 @@ export { type EnrolmentKey, type EnrolmentProgress, type MyCoursesKey } from './
 export * from './enrolments.js';
 export { type AskedDays } from './access-end.js';
 export * from './enrol-by-hand.js';
+export * from './items/lesson-mark.js';
 export { launchItem, type ItemLaunchRequest } from './items/launch.js';
 export { findActiveCourse, pickActiveCourse } from './active-course.js';
 export { findMyOutline, type MyItem, type MyModule, type MyOutline } from './items/outline.js';
 export { type Opening } from './items/opening.js';
 export { shownIn } from './items/shown.js';
 export { settleCourse } from './items/total.js';
+export { judgeGradesWith, type PassRule } from './items/pass-grade.js';
+export { type GradeCategoryJson, type GradeLevelJson } from '../schema/course-rules.js';
 export { type PublishResult } from './modules/publish.js';
 export {
   launchCourse,
@@ -78,6 +98,9 @@ export {
   type LaunchResult,
 } from './launch.js';
 export * from './launch-result.js';
+export * from './hand-ins/index.js';
+export * from './grade-corrections/index.js';
+export * from './peer-reviews/index.js';
 export * from './learners-file.js';
 export * from './learners-of-all.js';
 export * from './lesson-report.js';
@@ -85,6 +108,7 @@ export { type LearnerStatus } from './learner-status.js';
 export { lessonHistory } from './lesson-history.js';
 export * from './lists.js';
 export { type CompletionMark } from './mark-read.js';
+export { listMarkedLessons } from './marked-lessons.js';
 export * from './made-pictures.js';
 export * from './picture-status.js';
 export * from './modules/index.js';
@@ -93,6 +117,7 @@ export { readMySummary, type MySummary } from './my-summary.js';
 export * from './package-leftovers.js';
 export { type Page } from './paging.js';
 export * from './person-courses.js';
+export * from './poll/index.js';
 export * from './preview/index.js';
 export * from './progress-counts.js';
 export * from './progress.js';

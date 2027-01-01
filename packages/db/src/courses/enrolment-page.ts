@@ -50,6 +50,7 @@ export interface EnrolmentProgress extends CourseDue {
 interface EnrolmentWithAttempt {
   enrolment: EnrolmentRow;
   attempt: Parameters<typeof attemptStateOf>[0];
+  unopened: boolean;
   due: DueJson;
   markedByName: string | null;
   renewing: boolean;
@@ -57,12 +58,20 @@ interface EnrolmentWithAttempt {
   timeSpentSeconds: number;
 }
 
+function stateFor(
+  attempt: EnrolmentWithAttempt['attempt'],
+  unopened: boolean,
+): AttemptState | null {
+  const state = attemptStateOf(attempt);
+  return state && unopened ? { ...state, unopened } : state;
+}
 const withTime = (attempt: AttemptState | null, timeSpentSeconds: number): AttemptState | null =>
   attempt && { ...attempt, timeSpentSeconds };
 
 export const progressOf = ({
   enrolment,
   attempt,
+  unopened,
   due,
   markedByName,
   renewing,
@@ -75,6 +84,6 @@ export const progressOf = ({
   endsAt: enrolment.removedAt ? null : enrolment.endsAt,
   ...toMark(enrolment, markedByName),
   ...(renewing && !enrolment.removedAt ? { renewing } : {}),
-  attempt: withTime(attemptStateOf(attempt), timeSpentSeconds),
+  attempt: withTime(stateFor(attempt, unopened), timeSpentSeconds),
   ...toDue(due),
 });

@@ -6,6 +6,7 @@ import { savedFile } from '../saved-file';
 const HEADERS = {
   'content-type': 'application/zip',
   'content-disposition': 'attachment; filename="Fire safety.zip"',
+  'content-security-policy': "default-src 'none'",
   'x-powered-by': 'the API',
 };
 const context = { params: Promise.resolve({ id: 'c1' }) };
@@ -23,6 +24,7 @@ it('hands the bytes on under the name the API gave, kept nowhere', async () => {
   expect(Object.fromEntries(answer.headers)).toMatchObject({
     'content-type': 'application/zip',
     'content-disposition': HEADERS['content-disposition'],
+    'content-security-policy': "default-src 'none'",
     'cache-control': 'no-store',
     'x-content-type-options': 'nosniff',
   });

@@ -10,9 +10,11 @@ import { launchCmi5, seedCmi5Package } from './cmi5-seeds.js';
 import { LINK_CONTENT, seedEnrolment } from './course-seeds.js';
 import { FILE_ITEM, seedLessonFile } from './file-seeds.js';
 import { seedEveryLtiTable } from './lti-seeds.js';
-import { LINK_ITEM, seedItem, seedModule, toolItem } from './module-seeds.js';
+import { LINK_ITEM, seedHandIn, seedItem, seedModule, toolItem } from './module-seeds.js';
 import { seedInbox } from './notification-seeds.js';
 import { PAGE_ITEM, pageDoc, seedPage } from './page-seeds.js';
+import { peerItem, seedPeerReview } from './peer-review-seeds.js';
+import { pollOf, seedAnsweredPoll } from './poll-seeds.js';
 import { launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedOrganisation, seedPerson, seedUnit, type TestDb } from './test-db.js';
 import { fileItem, READY, seedCaptions, seedFileEnrolment, seedVideo } from './video-seeds.js';
@@ -138,11 +140,32 @@ async function seedOwnField(db: TestDb, organisationId: string, userId: string):
     .values({ organisationId, userId, fieldId, kind, isUnique, optionId: option.id });
 }
 
+async function seedCourseGroup(db: TestDb, enrolment: typeof schema.enrolments.$inferSelect) {
+  const { organisationId, courseId, userId } = enrolment;
+  const place = { organisationId, courseId };
+  const [group] = await db
+    .insert(schema.courseGroups)
+    .values({ ...place, name: 'Real class' })
+    .returning();
+  await db.insert(schema.courseGroupMembers).values({ ...place, groupId: group.id, userId });
+  const [set] = await db
+    .insert(schema.courseGroupSets)
+    .values({ ...place, name: 'Real classes' })
+    .returning();
+  await db
+    .insert(schema.courseGroupSetGroups)
+    .values({ ...place, setId: set.id, groupId: group.id });
+}
+
 /** An organisation with at least one row in every table that belongs to one. */
 export async function seedEveryTable(db: TestDb): Promise<string> {
   const org = await seedOrganisation(db);
   await db.insert(schema.organisationSetups).values({ organisationId: org });
   const lead = await seedPerson(db, org, { externalId: `real-${org}`, status: 'active' });
+  const head = await seedPerson(db, org);
+  await db
+    .insert(schema.workDetails)
+    .values({ organisationId: org, userId: lead, directManagerId: head, startDate: '2024-03-01' });
   await db.insert(schema.companyMoves).values({
     organisationId: org,
     startedBy: lead,
@@ -187,6 +210,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     .values({ organisationId: org, userId: lead, courseId: course.id })
     .returning();
   await seedSurvey(db, enrolment);
+  await seedCourseGroup(db, enrolment);
   await seedCertificate(db, enrolment);
   const [attempt] = await db
     .insert(schema.attempts)
@@ -217,7 +241,10 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     .values({ organisationId: org, title: 'Real course of modules' })
     .returning();
   const module = await seedModule(db, { organisationId: org, courseId: divided.id });
-  await seedItem(db, module);
+  const itemId = await seedItem(db, module);
+  await db
+    .insert(schema.lessonMarks)
+    .values({ organisationId: org, enrolmentId: enrolment.id, itemId, reason: 'On site' });
   const { pageId } = await seedPage(db, org);
   await seedItem(db, module, 1, { ...PAGE_ITEM, pageId });
   const film = await seedVideo(db, org, divided.id, READY);
@@ -238,7 +265,17 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   // One file that an item of a course and one of the library share.
   const fileId = await seedLessonFile(db, org, { uploadedBy: lead });
   await seedItem(db, module, 2, { ...FILE_ITEM, fileId });
+  const taskId = await seedItem(db, module, 3, peerItem());
+  const [dividedFor] = await db
+    .insert(schema.enrolments)
+    .values({ organisationId: org, userId: lead, courseId: divided.id })
+    .returning();
+  const ofLead = { organisationId: org, enrolmentId: dividedFor.id, itemId: taskId };
+  const work = await seedHandIn(db, ofLead);
+  const reviewed = { organisationId: org, courseId: divided.id, itemId: taskId };
+  await seedPeerReview(db, { ...reviewed, reviewerAttemptId: work.attemptId });
   await db.insert(schema.libraryItems).values({ ...FILE_ITEM, organisationId: org, fileId });
+  await seedAnsweredPoll(db, enrolment, pollOf({ withNames: true }));
   await db
     .insert(schema.activeCourses)
     .values({ organisationId: org, userId: lead, courseId: course.id });
@@ -250,6 +287,9 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.enrolmentRules)
     .values({ organisationId: org, courseId: course.id, kind: 'organisation', dueDays: 30 });
+  await db
+    .insert(schema.categoryRules)
+    .values({ organisationId: org, category: 'Real category', kind: 'organisation' });
   const [path] = await db
     .insert(schema.learningPaths)
     .values({ organisationId: org, title: 'Real path' })
@@ -411,6 +451,14 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     userId: lead,
     keyHash: createHash('sha256').update(`calendar ${org}`).digest('hex'),
   });
+  await db.insert(schema.learnerNotes).values({
+    id: randomUUID(),
+    organisationId: org,
+    userId: lead,
+    courseId: course.id,
+    text: 'Real note',
+    atSeconds: 83,
+  });
   await db.insert(schema.personInvites).values({
     organisationId: org,
     userId: lead,
@@ -435,5 +483,8 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.assessmentSkills)
     .values({ organisationId: org, courseItemId: test, skillId: skill.id });
+  await db
+    .insert(schema.courseSkills)
+    .values({ organisationId: org, courseId: course.id, skillId: skill.id });
   return org;
 }

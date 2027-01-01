@@ -14,6 +14,7 @@ const SOLID = `var(--solid, ${WHITE})`;
 const ON_SOLID = `var(--on-solid, ${NIGHT})`;
 const PRESSED = `color-mix(in srgb, ${SOLID} 80%, transparent)`;
 const CLEAR = 'transparent';
+const WARM = '#E3C98E';
 const TITLE = { fontSize: 30, fontWeight: 300, lineHeight: 1.2, letterSpacing: '-0.02em' };
 
 const surface = {
@@ -23,6 +24,7 @@ const surface = {
   muted: GLASS,
   action: SOLID,
   actionPressed: PRESSED,
+  selected: SOLID,
   actionSecondary: CLEAR,
   tertiaryHover: GLASS,
   tertiaryPressed: LINE,
@@ -52,12 +54,24 @@ const noShadow = {
   actionSecondaryHover: 'none',
   actionSecondaryPressed: 'none',
 };
+// A field stays white with dark words in it. What stands around it is on the dark glass.
+const input = {
+  color: {
+    label: WHITE,
+    helper: SOFT,
+    messageError: WARM,
+    disabledFill: GLASS,
+    disabledText: SOFT,
+    dragoverFill: GLASS,
+  },
+};
 const notice = { bg: 'rgb(0 0 0 / 42%)', bar: WHITE };
 
 /** The shared parts read Maker's tokens. These are the same tokens in Room's dark glass. */
 const colors = {
   maker: {
     surface,
+    input,
     gradients: flat,
     shadows: noShadow,
     text: { primary: WHITE, secondary: SOFT, onAction: ON_SOLID, disabled: SOFT },
@@ -70,7 +84,7 @@ const colors = {
     },
     additive: {
       overlay: { closeColor: SOFT },
-      notice: { info: notice, neutral: notice, warning: { ...notice, bar: '#E3C98E' } },
+      notice: { info: notice, neutral: notice, warning: { ...notice, bar: WARM } },
       skeleton: { highlight: LINE },
       card: { surface: surface.card, edge: CLEAR, shadow: { outer: 'none' } },
       shell: { ...extra.shell, pageTitleCompact: { fontSize: 28 } },

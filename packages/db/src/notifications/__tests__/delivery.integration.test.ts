@@ -193,3 +193,25 @@ it('rejects receipts with either foreign key from another company', async () => 
     await myNotifications(db, { ...person, organisationId: other.organisationId }, { limit: 5 }),
   ).toEqual([]);
 });
+
+it('finds words in the title or the message, and only what the person may see', async () => {
+  const { admin, organisationId, person, inbox } = await setup();
+  const other = await setup();
+  const give = (title: string, message: string, as = admin) =>
+    createNotification(db, as, rights, { title, message, audience: everyone });
+  await give('Fire drill', 'Leave by the stairs.');
+  await give('Kitchen', 'The FIRE door stays closed.');
+  await give('100% done', 'Well done.');
+  await give('Fire drill', 'Theirs.', other.admin);
+  const titles = (rows: { title: string }[]) => rows.map(({ title }) => title);
+  const ofAdmin = async (search: string) =>
+    titles(await listNotifications(db, organisationId, { limit: 9, search }));
+  const ofPerson = async (search: string) =>
+    titles(await myNotifications(db, person, { limit: 9, search }));
+  expect(await inbox()).toHaveLength(3);
+  for (const find of [ofAdmin, ofPerson]) {
+    expect((await find('fire')).sort()).toEqual(['Fire drill', 'Kitchen']);
+    expect(await find('0%')).toEqual(['100% done']);
+    expect(await find('theirs')).toEqual([]);
+  }
+});

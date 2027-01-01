@@ -14,18 +14,28 @@ export const MEMBERSHIP_DID: Readonly<Record<string, string>> = {
   'group.person_added': 'added',
   'group.person_removed': 'removed',
   'enrolment.added': 'enrolled',
+  'enrolment.several_added': 'gave courses to people in',
   'enrolment.removed': 'took back the enrollment of',
   'enrolment.due_changed': 'changed the due date of',
   'enrolment.waitlisted': 'put on the waitlist',
   'enrolment.declined': 'declined the request of',
   'enrolment.marked_complete': 'marked',
   'enrolment.mark_removed': 'undid the completion of',
+  'enrolment.lesson_marked': 'marked a lesson as completed for',
+  'enrolment.lesson_mark_removed': 'undid a completed lesson of',
   'enrolment.renewed': 'began to renew the certificate of',
+  'enrolment.grade_corrected': 'corrected a score of',
+  'enrolment.hand_in_reviewed': 'reviewed the assignment of',
+  'enrolment.peer_review_given': 'gave another learner the assignment of',
+  'enrolment.peer_review_removed': 'took away a review of the assignment of',
   'enrolment.end_changed': 'changed when access ends for',
+  'course.due_dates_changed': 'changed due dates in',
   'enrolment.exported': 'exported the learners of every course in',
   'enrolment_rule.created': 'added an enrollment rule to',
   'enrolment_rule.deleted': 'removed an enrollment rule from',
   'enrolment_rule.due_changed': 'changed a due date of',
+  'enrolment_rule.category_added': 'assigned a course category in',
+  'enrolment_rule.category_removed': 'took back a course category in',
 };
 
 /** What follows the name of a person who was enrolled or put in a group. */
@@ -39,11 +49,18 @@ export const MEMBERSHIP_AFTER: Readonly<Record<string, AfterName>> = {
   'enrolment.declined': inCourse,
   'enrolment.marked_complete': (role, place) => `as completed ${inCourse(role, place)}`,
   'enrolment.mark_removed': inCourse,
+  'enrolment.lesson_marked': inCourse,
+  'enrolment.lesson_mark_removed': inCourse,
   'enrolment.renewed': inCourse,
+  'enrolment.grade_corrected': inCourse,
+  'enrolment.hand_in_reviewed': inCourse,
+  'enrolment.peer_review_given': inCourse,
+  'enrolment.peer_review_removed': inCourse,
   'enrolment.end_changed': inCourse,
 };
 
 const COUNTED: Readonly<Record<string, (people: string) => string>> = {
+  'course.due_dates_changed': (people) => `changed the due date of ${people} in`,
   'group.members_added': (people) => `added ${people} to`,
   'group.members_removed': (people) => `removed ${people} from`,
 };

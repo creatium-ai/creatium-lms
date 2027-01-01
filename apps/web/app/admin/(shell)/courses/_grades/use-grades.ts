@@ -1,13 +1,12 @@
 'use client';
 
-import type { CourseGrading } from '@open-lms/contracts';
+import { gradeSettingsOf, type CourseGrading } from '@open-lms/contracts';
 import { useState } from 'react';
 import {
   broughtUpToDate,
   checked,
   different,
   draftOf,
-  settingsOf,
   type Draft,
   type SavePolicy,
 } from './policy';
@@ -52,7 +51,8 @@ export function useGrades({ courseId, initial, save }: GradesProps) {
     }
     setOutcome('saving');
     try {
-      const result = await save(courseId, { settings: check.settings, was: settingsOf(saved) });
+      const was = gradeSettingsOf(saved);
+      const result = await save(courseId, { settings: check.settings, was });
       if (result.kind === 'saved') {
         setSaved(result.grading);
         setDraft(draftOf(result.grading));
@@ -70,7 +70,7 @@ export function useGrades({ courseId, initial, save }: GradesProps) {
     outcome,
     saving,
     problem: check.ok ? null : check.problem,
-    changed: different(saved, draft),
+    changed: different(saved, draft, check),
     cancel: () => edit(draftOf(saved)),
   };
 }

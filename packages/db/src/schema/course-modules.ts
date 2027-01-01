@@ -5,6 +5,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -16,7 +17,10 @@ import { contentChecks, linkShownColumns, namedByItem } from './content-checks.j
 import { httpAddress } from './course-rules.js';
 import { COMPLETION_RULES, courses, videos } from './courses.js';
 import { libraryItems } from './library-items.js';
+import { openingChecks, openingColumns } from './opening-columns.js';
 import { organisations } from './organisations.js';
+import { type PeerReviewJson } from './peer-review-json.js';
+import { type PollJson } from './poll-json.js';
 
 /** What an item can be. With `lti` it opens an outside tool, which reports to that item alone. */
 export const ITEM_KINDS = [
@@ -29,6 +33,8 @@ export const ITEM_KINDS = [
   'page',
   'file',
   'lti',
+  'assignment',
+  'poll',
 ] as const;
 
 /** The same bounds as the API's shapes. A place is counted from 0, so it also holds the bound. */
@@ -37,23 +43,6 @@ export const MAX_MODULE_ITEMS = 100;
 export const MAX_COURSE_ITEMS = 200;
 
 const lastPlace = (count: number) => sql.raw(String(count - 1));
-
-/** The longest a lesson can stay closed after someone starts the course. */
-export const MAX_OPENS_AFTER_DAYS = 730;
-
-/** When learners can open it: at one moment, so many days after they were enrolled, or always. */
-const openingColumns = () => ({
-  opensAt: timestamp('opens_at', { withTimezone: true }),
-  opensAfterDays: integer('opens_after_days'),
-});
-
-const openingChecks = (table: string, t: Record<'opensAt' | 'opensAfterDays', AnyPgColumn>) => [
-  check(
-    `${table}_opens_after_days_in_range`,
-    sql`${t.opensAfterDays} between 0 and ${sql.raw(String(MAX_OPENS_AFTER_DAYS))}`,
-  ),
-  check(`${table}_opens_one_way`, sql`${t.opensAt} is null or ${t.opensAfterDays} is null`),
-];
 
 const timestamps = {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -111,6 +100,27 @@ const copiedFrom = (t: Record<'libraryItemId' | 'courseId' | 'organisationId', A
     .where(sql`${t.libraryItemId} is not null`),
 ];
 
+/** What only an assignment has, and what only a poll has. */
+const ownKindChecks = (
+  t: Record<'kind' | 'instructions' | 'handInWays' | 'peerReview' | 'poll', AnyPgColumn>,
+) => [
+  check('course_items_poll_fits_kind', sql`(${t.poll} is not null) = (${t.kind} = 'poll')`),
+  check(
+    'course_items_peer_review_fits_kind',
+    sql`${t.peerReview} is null or ${t.kind} = 'assignment'`,
+  ),
+  check(
+    'course_items_assignment_fits_kind',
+    sql`(${t.instructions} is not null) = (${t.kind} = 'assignment')
+      and (${t.handInWays} is not null) = (${t.kind} = 'assignment')`,
+  ),
+  check('course_items_instructions_length', sql`char_length(${t.instructions}) between 1 and 5000`),
+  check(
+    'course_items_hand_in_ways_known',
+    sql`${t.handInWays} ~ '^(text|link|file)(,(text|link|file)){0,2}$'`,
+  ),
+];
+
 /** The uploaded file an item plays. It belongs to the same organisation. */
 const playedFile = (t: Record<'videoId' | 'kind' | 'organisationId', AnyPgColumn>) => [
   // Without a cascade: a file is kept while an item names it.
@@ -164,11 +174,20 @@ export const courseItems = pgTable(
     /** Only a tool lesson has one: the tool its address belongs to. */
     ltiToolId: uuid('lti_tool_id'),
     ltiParams: text('lti_params'),
+    /** Only an assignment has them: what to do, and what learners can hand in, as `text,link`. */
+    instructions: text('instructions'),
+    handInWays: text('hand_in_ways'),
+    /** Only an assignment that other learners review has it. */
+    peerReview: jsonb('peer_review').$type<PeerReviewJson>(),
+    /** Only a poll has one: what it asks. What people answered is in `poll_answers`. */
+    poll: jsonb('poll').$type<PollJson>(),
     ...linkShownColumns(),
     /** Where its content was copied from. A later change there does not reach this item. */
     libraryItemId: uuid('library_item_id'),
     /** How much its score counts in the course grade next to the others. With 0 not at all. */
     gradeWeight: integer('grade_weight').notNull().default(1),
+    /** One of the course's `grade_categories`. One that is not there any more is as none. */
+    gradeCategoryId: uuid('grade_category_id'),
     removedAt: timestamp('removed_at', { withTimezone: true }),
     ...timestamps,
   },
@@ -193,7 +212,7 @@ export const courseItems = pgTable(
     check('course_items_description_length', sql`char_length(${t.description}) <= 500`),
     check(
       'course_items_kind_known',
-      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti')`,
+      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti', 'assignment', 'poll')`,
     ),
     index('course_items_removed')
       .on(t.removedAt)
@@ -212,5 +231,6 @@ export const courseItems = pgTable(
     ...openingChecks('course_items', t),
     ...namedByItem('course_items', t),
     ...contentChecks('course_items', t),
+    ...ownKindChecks(t),
   ],
 );

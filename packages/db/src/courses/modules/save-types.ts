@@ -20,7 +20,9 @@ export interface SavedModules {
  * saw a draft, and learners would get this at once. `started`: the course was never divided, and
  * now cannot be. `not_an_item`: it plays something that is not an item yet. `unknown`: an id is not
  * one of this course's. `no_such_skill`: a selected skill is unavailable. `no_such_page`: a page
- * is not the company's. `shown_lesson`: it is published, and learners would see none of its lessons.
+ * is not the company's. `poll_answered`: people answered this poll, so its answers and its names
+ * stay. `reviews_begun`: learners review each other's work for this assignment already, so how they
+ * do that stays. `shown_lesson`: it is published, and learners would see none of its lessons.
  * `no_package`: an item was sent as a package and none was uploaded to it.
  */
 export type SaveRefusal =
@@ -31,6 +33,8 @@ export type SaveRefusal =
   | 'not_an_item'
   | 'unknown'
   | 'kind_in_use'
+  | 'poll_answered'
+  | 'reviews_begun'
   | 'not_launchable'
   | 'required_lesson'
   | 'shown_lesson'

@@ -1,7 +1,16 @@
 import { CAPTIONS_MAX_BYTES } from '@open-lms/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type Actor } from '../../__tests__/world.js';
-import { COACH_ITEM, ROLEPLAY_ITEM } from '@open-lms/db/testing';
+import { schema } from '@open-lms/db';
+import {
+  ASSIGNMENT_ITEM,
+  COACH_ITEM,
+  ROLEPLAY_ITEM,
+  seedCourse,
+  seedHandIn,
+  seedItem,
+  seedModule,
+} from '@open-lms/db/testing';
 import {
   type CourseWorld,
   filesIn,
@@ -65,6 +74,35 @@ describe('a course that is downloaded and brought in again', () => {
     const { course } = await w.bringIn(author, zip);
     expect(course.content).toMatchObject({ kind: item.kind, targetId: item.launchTargetId });
     expect((await w.download(author, course.id)).equals(zip)).toBe(true);
+  });
+
+  it('keeps an assignment, and nothing that was handed in for it', async () => {
+    const empty = { kind: null, contentUrl: null, completionRule: null, hasModules: true };
+    const id = await seedCourse(w.db, w.org, empty);
+    const module = await seedModule(w.db, { organisationId: w.org, courseId: id });
+    const itemId = await seedItem(w.db, module, 0, ASSIGNMENT_ITEM);
+    await seedItem(w.db, module, 1, {
+      ...ASSIGNMENT_ITEM,
+      handInWays: 'text,file',
+      optional: true,
+    });
+    const learner = { organisationId: w.org, userId: (await w.actor()).id, courseId: id };
+    const [enrolment] = await w.db.insert(schema.enrolments).values(learner).returning();
+    await seedHandIn(w.db, { organisationId: w.org, enrolmentId: enrolment.id, itemId });
+    const zip = await w.download(author, id);
+    const file = jsonIn(await filesIn(zip));
+    expect(file.version).toBe(19);
+    expect(file.modules[0].lessons[1].optional).toBe(true);
+    expect(file.modules[0].lessons[0].content).toEqual({
+      kind: 'assignment',
+      instructions: ASSIGNMENT_ITEM.instructions,
+      accepts: ['text', 'link'],
+    });
+    expect(file.modules[0].lessons[1].content).toMatchObject({ accepts: ['text'], files: true });
+    const { course } = await w.bringIn(author, zip);
+    expect((await w.download(author, course.id)).equals(zip)).toBe(true);
+    expect(await w.db.$count(schema.handIns)).toBe(1);
+    expect(await w.db.$count(schema.handInFiles)).toBe(1);
   });
 
   it('keeps captions as large as the LMS keeps any', async () => {

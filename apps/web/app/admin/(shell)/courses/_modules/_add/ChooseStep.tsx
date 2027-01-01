@@ -41,11 +41,18 @@ const OPTIONS: readonly Option[] = [
   { choice: 'tool', name: ROW.tool, format: 'Connected service', icon: <KindIcon kind="lti" /> },
   lesson('coach'),
   lesson('roleplay'),
+  lesson('poll'),
   { choice: 'library', name: ROW.library, format: 'Use again', icon: <AddIcon name="library" /> },
 ];
 
-// Each goes in by its link, so the field above takes it too.
-const secondary = ['link', 'assessment', 'simulation'] as const;
+// The first three go in by their link, so the field above takes them too.
+const SECONDARY: readonly { choice: Choice; name: string }[] = [
+  { choice: 'link', name: TILE.link.name },
+  { choice: 'assessment', name: TILE.assessment.name },
+  { choice: 'simulation', name: TILE.simulation.name },
+  { choice: 'assignment', name: TILE.assignment.name },
+  { choice: 'course', name: ROW.course },
+];
 
 function CardButton({
   option,
@@ -79,14 +86,14 @@ export function ChooseStep(props: ChooseStepProps): JSX.Element {
       {props.limit ? <S.Note>{props.limit}</S.Note> : null}
       <MoreChoices>
         <span>Or choose what to add</span>
-        {secondary.map((choice) => (
+        {SECONDARY.map(({ choice, name }) => (
           <S.TextButton
             key={choice}
             type="button"
             data-choice={choice}
             onClick={() => props.onChoose(choice)}
           >
-            {TILE[choice].name}
+            {name}
           </S.TextButton>
         ))}
       </MoreChoices>
