@@ -1,16 +1,15 @@
 'use client';
 
-import { Button, Notice } from '@open-lms/maker-ui';
-import { useEffect, useRef, type JSX, type MouseEventHandler, type ReactNode } from 'react';
+import { Notice } from '@open-lms/maker-ui';
+import { useEffect, useRef, type JSX, type ReactNode } from 'react';
 import { useCalls } from '../_course/calls';
 import { NewTabLink } from '../_course/Video.styles';
 import { Steps } from './Practice.styles';
 import type { Saving } from './refused-result';
-import type { PracticeResult } from './use-result';
 
 interface PracticeTroubleProps {
-  result: PracticeResult;
-  retryUnconfirmed: MouseEventHandler<HTMLButtonElement>;
+  saving: Saving;
+  children: JSX.Element;
   /** The session ended early, by the coach's own word. */
   broken: boolean;
   /** Null where this server has no sign-in of its own to link to. */
@@ -29,20 +28,9 @@ function InNewTab({ href, children }: { href: string; children: ReactNode }): JS
   );
 }
 
-function SaveAgain({ onClick }: { onClick: MouseEventHandler<HTMLButtonElement> }): JSX.Element {
-  return (
-    <Button size="sm" variant="secondary" onClick={onClick}>
-      Save again
-    </Button>
-  );
-}
+type HeldProps = Pick<PracticeTroubleProps, 'signInPath' | 'children'>;
 
-interface HeldProps {
-  signInPath: string | null;
-  onSave: () => void;
-}
-
-function SignedOut({ signInPath, onSave }: HeldProps): JSX.Element {
+function SignedOut({ signInPath, children }: HeldProps): JSX.Element {
   const { home } = useCalls();
   return (
     <Notice tone="warning">
@@ -52,13 +40,13 @@ function SignedOut({ signInPath, onSave }: HeldProps): JSX.Element {
         {signInPath === null ? null : (
           <InNewTab href={signInAddress(signInPath, home.href)}>Sign in in a new tab</InNewTab>
         )}
-        <SaveAgain onClick={onSave} />
+        {children}
       </Steps>
     </Notice>
   );
 }
 
-function Unsure({ onSave }: Pick<HeldProps, 'onSave'>): JSX.Element {
+function Unsure({ children }: Pick<HeldProps, 'children'>): JSX.Element {
   const { home } = useCalls();
   return (
     <Notice tone="warning">
@@ -66,7 +54,7 @@ function Unsure({ onSave }: Pick<HeldProps, 'onSave'>): JSX.Element {
       somebody else, sign out in a new tab, sign in as yourself, then save it here.
       <Steps>
         <InNewTab href={home.href}>Open {home.title} in a new tab</InNewTab>
-        <SaveAgain onClick={onSave} />
+        {children}
       </Steps>
     </Notice>
   );
@@ -86,20 +74,15 @@ function InView({ children }: { children: ReactNode }): JSX.Element {
   return <div ref={root}>{children}</div>;
 }
 
-function Reason({ result, signInPath, retryUnconfirmed }: PracticeTroubleProps): JSX.Element {
-  const { saving, retry } = result;
+function Reason({ saving, signInPath, children }: PracticeTroubleProps): JSX.Element {
   if (saving === 'failed') {
-    return (
-      <Notice tone="warning">
-        We could not confirm your result was saved. <SaveAgain onClick={retryUnconfirmed} />
-      </Notice>
-    );
+    return <Notice tone="warning">We could not confirm your result was saved. {children}</Notice>;
   }
   if (saving === 'signed_out') {
-    return <SignedOut signInPath={signInPath} onSave={retry} />;
+    return <SignedOut signInPath={signInPath}>{children}</SignedOut>;
   }
   if (saving === 'unsure') {
-    return <Unsure onSave={retry} />;
+    return <Unsure>{children}</Unsure>;
   }
   if (LOST[saving] !== undefined) {
     return <Notice tone="info">{LOST[saving]}</Notice>;
@@ -113,7 +96,7 @@ function Reason({ result, signInPath, retryUnconfirmed }: PracticeTroubleProps):
 
 /** Why the result of the session is not saved, and what can still be done. */
 export function PracticeTrouble(props: PracticeTroubleProps): JSX.Element | null {
-  const { saving } = props.result;
+  const { saving } = props;
   const isWell = saving === 'saving' || saving === 'saved' || (saving === 'none' && !props.broken);
   return isWell ? null : (
     <InView key={saving}>
