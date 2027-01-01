@@ -172,7 +172,9 @@ it.each([
   await screen.findByText('The list has changed. Check it and choose again.');
   expect(await find(one)).toBeTruthy();
   expect(await find(choose(now.total))).toBeTruthy();
-  expect(document.activeElement).toBe(screen.getByRole('region', { name: 'People' }));
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'People' })),
+  );
   action.mockResolvedValueOnce(now);
   await click(choose(now.total));
   expect(await use(now.total + 1)).toBeTruthy();
@@ -211,7 +213,9 @@ it('retries the same page and focuses its results', async () => {
   await click('Try again');
   await find(choose(25));
   expect(action.mock.calls[1]).toEqual(action.mock.calls[0]);
-  expect(document.activeElement).toBe(screen.getByRole('region', { name: 'People' }));
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'People' })),
+  );
 });
 
 it('lists chosen people and moves focus on removal, including the last one', async () => {

@@ -6,6 +6,8 @@ export interface MenuPage {
   level: number;
   /** Null for a heading above other pages. */
   url: string | null;
+  /** No browser shows it in our frame, such as a PDF: it opens in a tab. */
+  newTab?: true;
 }
 
 /** What a launch gave to open. It holds the launch's secret: never shown, kept or shared. */
@@ -25,6 +27,8 @@ export interface PackageOpening {
   lastsMs: number;
   /** The pages of a content package, which reports nothing. Left out for everything else. */
   menu?: readonly MenuPage[];
+  /** The first of them opens in a tab, so there is no frame to begin with. */
+  startsInTab?: true;
 }
 
 export const NOW_AND_THEN_MS = 30_000;
@@ -57,13 +61,13 @@ function pagesOf(folder: string, menu?: readonly PackagePage[]) {
   if (menu === undefined) {
     return { url: folder, reports: true };
   }
-  const pages = menu.map(({ title, level, href }) => ({
-    title,
-    level,
-    url: addressIn(folder, href),
-  }));
+  const pages = menu.map(({ title, level, href, newTab }): MenuPage => {
+    const url = addressIn(folder, href);
+    return { title, level, url, ...(url !== null && newTab && { newTab }) };
+  });
   const first = pages.find(({ url }) => url !== null);
-  return { url: first?.url ?? folder, reports: false, menu: pages };
+  const startsInTab = first?.newTab && { startsInTab: first.newTab };
+  return { url: first?.url ?? folder, reports: false, menu: pages, ...startsInTab };
 }
 
 /** What to open for a launched package or tool; null when the course is no longer one. */
