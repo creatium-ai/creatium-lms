@@ -172,7 +172,9 @@ it.each([
   await screen.findByText('The list has changed. Check it and choose again.');
   expect(await find(one)).toBeTruthy();
   expect(await find(choose(now.total))).toBeTruthy();
-  expect(document.activeElement).toBe(screen.getByRole('region', { name: 'People' }));
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'People' })),
+  );
   action.mockResolvedValueOnce(now);
   await click(choose(now.total));
   expect(await use(now.total + 1)).toBeTruthy();
@@ -189,13 +191,31 @@ it('retains the selection and retries a failed bulk request', async () => {
   expect(await use(27)).toBeTruthy();
 });
 
+it.each(['results', 'search'])('keeps focus on %s when the next page arrives', async (target) => {
+  const pending = Promise.withResolvers<ReturnType<typeof page>>();
+  show(26);
+  await find(choose(26));
+  action.mockReturnValueOnce(pending.promise);
+  await click('Next');
+  const field = screen.getByLabelText(search);
+  if (target === 'search') {
+    await userEvent.click(field);
+  }
+  await act(async () => pending.resolve({ items: [people[25]!], total: 26, nextCursor: null }));
+  expect(await screen.findByRole(checked, { name: /Member 25/ })).toBeTruthy();
+  const results = screen.getByRole('region', { name: 'People' });
+  expect(document.activeElement).toBe(target === 'search' ? field : results);
+});
+
 it('retries the same page and focuses its results', async () => {
   action.mockRejectedValueOnce(new Error());
   show(25);
   await click('Try again');
   await find(choose(25));
   expect(action.mock.calls[1]).toEqual(action.mock.calls[0]);
-  expect(document.activeElement).toBe(screen.getByRole('region', { name: 'People' }));
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'People' })),
+  );
 });
 
 it('lists chosen people and moves focus on removal, including the last one', async () => {

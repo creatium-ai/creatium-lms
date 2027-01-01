@@ -72,6 +72,26 @@ describe('giving a group a course, down to the call the API gets', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it.each([
+    ['2026-11-03T11:00:00.000Z', 'created Nov 3, 2026'],
+    ['2026-11-02T11:00:00.000Z', 'ID 222202'],
+  ])(
+    'identifies a same-named course created at %s through confirmation',
+    async (createdAt, hint) => {
+      const id = '22222222-2222-4222-8222-222222222202';
+      const items = [aCourse(), aCourse({ id, createdAt })];
+      vi.mocked(fetchCourses).mockResolvedValue(answer({ items, nextCursor: null }));
+      const label = `${TITLE} (${hint})`;
+      await openAndPick(new RegExp(hint));
+      await dialog().findByText(/2 people will get/);
+      expect(dialog().getByRole('button', { name: /^Course/ }).textContent).toContain(label);
+      expect(dryRunRule).toHaveBeenCalledWith(id, TARGET);
+      fireEvent.click(save());
+      await waitFor(() => expect(said).toHaveBeenCalledWith(`Book club now has ${label}.`));
+      expect(createRule).toHaveBeenCalledWith(id, { target: TARGET });
+    },
+  );
+
   it('sends the due date that is set', async () => {
     await openAndPick();
     await dialog().findByText(/2 people will get/);

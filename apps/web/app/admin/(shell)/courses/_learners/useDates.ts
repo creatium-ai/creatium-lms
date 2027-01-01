@@ -87,6 +87,11 @@ export function useDates(asked: DatesAsked) {
     if (plan.kind === 'nothing') {
       asked.onClose();
     } else if (plan.kind === 'send') {
+      // A reverted field was left out of this save. Let a conflict refresh supply its latest value.
+      setTyped({
+        ...(plan.body.due !== undefined && { due: form.due }),
+        ...(plan.body.endsAt !== undefined && { end: form.end }),
+      });
       await send(plan.body);
     }
   };
