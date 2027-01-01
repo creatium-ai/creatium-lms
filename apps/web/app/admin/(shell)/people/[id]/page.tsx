@@ -32,15 +32,15 @@ export default adminPage('people', async ({ me }, props: PageProps | undefined) 
   const id = params?.id;
   const [view, teamRoles, groups, courses, job, ownFields, priorLearning, evidence] =
     await Promise.all([
-    loadPersonView(id),
-    loadTeamRoles(me, id),
-    loadPersonGroups(me, id),
-    loadPersonCourses(me, id),
-    loadJob(id, me.permissions),
-    loadOwnFields(id),
-    loadPriorLearning(me, id),
-    loadSkillEvidence(me, id),
-  ]);
+      loadPersonView(id),
+      loadTeamRoles(me, id),
+      loadPersonGroups(me, id),
+      loadPersonCourses(me, id),
+      loadJob(id, me.permissions),
+      loadOwnFields(id),
+      loadPriorLearning(me, id),
+      loadSkillEvidence(me, id),
+    ]);
   const viewer = { id: me.id, permissions: me.permissions };
   return (
     <PersonScreen
