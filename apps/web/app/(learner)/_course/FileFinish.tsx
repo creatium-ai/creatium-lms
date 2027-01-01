@@ -3,7 +3,7 @@
 import { Button } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { FinishNotice } from './FinishNotice';
-import { useFinish } from './LinkPlayer';
+import { useFinish } from './use-finish';
 import type { LivePlayable } from './use-course';
 
 interface FinishProps {

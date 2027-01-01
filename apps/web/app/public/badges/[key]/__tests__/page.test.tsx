@@ -28,7 +28,7 @@ const answer = (data: PublicBadge) =>
 const refuse = (status: number) =>
   vi
     .mocked(readPublicBadge)
-    .mockResolvedValue({ ok: false, failure: { code: 'refused', status, requestId: null } });
+    .mockResolvedValue({ ok: false, failure: { code: 'unexpected', status, requestId: null } });
 const draw = async () => renderInTheme(await PublicBadgePage(props));
 const words = () => screen.getByRole('main').textContent;
 

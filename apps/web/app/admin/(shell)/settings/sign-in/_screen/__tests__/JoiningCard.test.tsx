@@ -71,7 +71,7 @@ describe('joining by work email', () => {
     ]);
     press('Save');
     await told('Saved.');
-    const [saved] = actions.saveJoiningAction.mock.calls[0];
+    const saved = actions.saveJoiningAction.mock.calls[0]?.[0];
     expect(saved).toMatchObject({ needsApproval: false });
   });
 

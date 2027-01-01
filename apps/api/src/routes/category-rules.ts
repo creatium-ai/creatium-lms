@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  CategoryRule,
+  type CategoryRule,
   CategoryRuleCount,
   CategoryRuleCountBody,
   CategoryRuleParams,

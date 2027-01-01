@@ -2,7 +2,7 @@
 
 import { useId, type FormEvent } from 'react';
 import { isCourseFull, isModuleFull, roomIn } from '../changes';
-import { calledIn, type Draft, type DraftItem, type DraftModule } from '../draft';
+import { calledIn, type DraftItem } from '../draft';
 import { LIMIT_COPY } from '../editor-copy';
 import type { PackageUpload } from '../../_package/usePackageUpload';
 import type { VideoItem } from '../useVideoItem';
@@ -15,11 +15,16 @@ import { useNewFile, type NewFile } from './useNewFile';
 import { useNewFiles, type NewFiles } from './useNewFiles';
 import { usePicking } from './usePicking';
 import { useSteps, type Steps } from './useSteps';
-import { useCourseParts } from './parts/useCourseParts';
+import { useCourseParts, type CourseParts } from './parts/useCourseParts';
 import type { AddDialogProps } from './AddDialog';
 
 /** Why nothing more goes into this module, or null. Whole modules go beside it, full or not. */
-function limitOf(draft: Draft, module: DraftModule, takesModules: boolean): string | null {
+function limitOf(
+  { draft, module }: AddDialogProps,
+  choice: Choice | null,
+  { ticked }: CourseParts,
+): string | null {
+  const takesModules = choice === 'course' && ticked.lessons.length === 0;
   if (isCourseFull(draft)) {
     return LIMIT_COPY.course;
   }
@@ -118,8 +123,7 @@ export function useAdding(props: AddDialogProps) {
   const library = useLibraryPackage(files, steps.title);
   const tool = useAddTool({ draft, form, isWanted: steps.choice === 'tool', onSave: save });
   const parts = useCourseParts(props);
-  const takesModules = steps.choice === 'course' && parts.ticked.lessons.length === 0;
-  const limit = limitOf(draft, module, takesModules);
+  const limit = limitOf(props, steps.choice, parts);
   const stored = [upload.stage.kind, video.state.stage.kind];
   const state = {
     formId,

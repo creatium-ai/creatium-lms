@@ -3,6 +3,7 @@ import {
   BrandPicture,
   CourseWiki,
   MyCourseWiki,
+  MyWikiDate,
   type WikiPictureParams,
 } from '@open-lms/contracts';
 import { callAdminApi } from './admin-call';
@@ -20,6 +21,13 @@ export const startCourseWiki = (courseId: string) =>
 /** For the signed-in learner, as it is now. */
 export const fetchMyWiki = (courseId: string) =>
   callApi({ method: 'GET', path: `/me${pathOf(courseId)}`, shape: MyCourseWiki });
+
+/** Only when it was last written on, without its words. */
+export const fetchMyWikiDate = (courseId: string) =>
+  callApi({
+    ...{ method: 'GET', path: `/me${pathOf(courseId)}`, query: { only: 'date' } },
+    shape: MyWikiDate,
+  });
 
 export const readMyWikiPicture = ({ courseId, pictureId }: WikiPictureParams) =>
   callApi({

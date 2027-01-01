@@ -2,7 +2,8 @@ import {
   BrandPicture,
   CourseParams,
   CourseWiki,
-  MyCourseWiki,
+  MyWikiAnswer,
+  MyWikiQuery,
   PageDoc,
   WikiPictureParams,
 } from '@open-lms/contracts';
@@ -11,6 +12,7 @@ import {
   type Database,
   findCourseWiki,
   findMyWiki,
+  findMyWikiDate,
   findMyWikiPicture,
   startCourseWiki,
 } from '@open-lms/db';
@@ -70,6 +72,13 @@ function registerForAuthors(api: Api, db: UseDb): void {
   });
 }
 
+function found<Page>(page: Page | undefined): Page {
+  if (page === undefined) {
+    throw noSuchCourse();
+  }
+  return page;
+}
+
 /** For as long as they have the course and it is published. There is no way to change it here. */
 function registerForLearners(api: Api, db: UseDb): void {
   api.route({
@@ -77,14 +86,16 @@ function registerForLearners(api: Api, db: UseDb): void {
     path: `/me${PATH}`,
     access: 'signed-in',
     params: CourseParams,
-    response: MyCourseWiki,
+    query: MyWikiQuery,
+    response: MyWikiAnswer,
     errors: ['not_found'],
-    handler: async ({ principal, params }) => {
+    handler: async ({ principal, params, query }) => {
       const { organisationId, id: userId } = principal;
-      const page = await findMyWiki(db(), { organisationId, userId, courseId: params.courseId });
-      if (page === undefined) {
-        throw noSuchCourse();
+      const request = { organisationId, userId, courseId: params.courseId };
+      if (query.only === 'date') {
+        return { page: found(await findMyWikiDate(db(), request)) };
       }
+      const page = found(await findMyWiki(db(), request));
       return { page: page && { ...page, doc: PageDoc.parse(page.doc) } };
     },
   });

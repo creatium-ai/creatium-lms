@@ -10,8 +10,10 @@ const OPTIONAL_VERSION = 6;
 const HIDDEN_VERSION = 7;
 const OPENING_VERSION = 8;
 const SEVERAL_FILES_VERSION = 9;
-/** The newest that is read here. It knows the texts between lessons. */
-export const NEWEST_VERSION = 10;
+/** The numbers from 10 to 15 are kept for other parts of a course. */
+const TEXTS_VERSION = 16;
+/** The newest that is read here. */
+export const NEWEST_VERSION = TEXTS_VERSION;
 
 /** What a course says that every LMS with course files can read. */
 export const HEADER = { format: FORMAT, version: 1 } as const;
@@ -41,7 +43,7 @@ type Marks = Partial<Pick<Lesson, 'optional' | 'hidden' | 'opens' | 'textAbove'>
 /** The first version that knows what the author set on these lessons and modules. */
 function markedVersion(all: readonly Marks[]): number | undefined {
   if (all.some(({ textAbove, textBelow }) => textAbove || textBelow)) {
-    return NEWEST_VERSION;
+    return TEXTS_VERSION;
   }
   if (all.some(({ opens }) => opens)) {
     return OPENING_VERSION;

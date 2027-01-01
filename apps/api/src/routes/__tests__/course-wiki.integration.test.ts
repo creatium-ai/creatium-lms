@@ -57,6 +57,18 @@ describe('the wiki of a course', () => {
     });
   });
 
+  it('tells a learner when it was written, without its words', async () => {
+    const { learner, path, start, mine } = await course();
+    const date = async () => (await learner.call('get', `/me${path}?only=date`)).body;
+    const id = await start();
+    expect(await date()).toEqual({ page: null });
+    await save(author, id, 1, 'Words');
+    expect(await date()).toEqual({ page: { editedAt: (await mine())?.editedAt } });
+    expect((await learner.call('get', `/me${path}?only=words`)).status).toBe(400);
+    const outsider = await w.actor();
+    expect((await outsider.call('get', `/me${path}?only=date`)).status).toBe(404);
+  });
+
   it('is only read by learners', async () => {
     const { learner, path, start } = await course();
     const id = await start();

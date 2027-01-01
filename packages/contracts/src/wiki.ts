@@ -24,6 +24,17 @@ export const MyCourseWiki = z.object({
 });
 export type MyCourseWiki = z.infer<typeof MyCourseWiki>;
 
+/** Left out: the whole page. `date`: only when it was last written on, for the way to it. */
+export const MyWikiQuery = z.strictObject({ only: z.literal('date').optional() });
+export const MyWikiDate = z.object({
+  page: MyCourseWiki.shape.page.unwrap().omit({ doc: true }).nullable(),
+});
+export type MyWikiDate = z.infer<typeof MyWikiDate>;
+/** Either of the two. */
+export const MyWikiAnswer = z.object({
+  page: MyCourseWiki.shape.page.unwrap().partial({ doc: true }).nullable(),
+});
+
 export const WikiPictureParams = z.object({ courseId: z.guid(), pictureId: z.guid() });
 export type WikiPictureParams = z.infer<typeof WikiPictureParams>;
 

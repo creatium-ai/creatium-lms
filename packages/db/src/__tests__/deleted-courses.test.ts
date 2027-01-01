@@ -88,6 +88,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/due.ts dueOfEnrolmentAt',
     'courses/item-counts.ts itemCounts',
     'courses/wiki/mine.ts findMyWiki',
+    'courses/wiki/mine.ts findMyWikiDate',
     'courses/wiki/mine.ts findMyWikiPicture',
     // The preview reads it without an enrolment, once it found the course with the condition.
     'courses/items/outline.ts rowsOf',
