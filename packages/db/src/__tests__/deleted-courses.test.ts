@@ -104,6 +104,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   'only published courses, and the database lets no deleted one be published': [
     'learning-paths/mine.ts NEXT_COURSE',
     'learning-paths/mine.ts findMyPath',
+    'learning-paths/report.ts progressOfAll',
     'learning-paths/standing.ts PROGRESS',
     'mail-queue/sendable.ts mayBeTold',
     // Each is a part of a statement that asks `MAY_LEARN`, or says why someone may not.

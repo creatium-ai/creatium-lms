@@ -49,6 +49,21 @@ export async function listReportedPaths(
   return { ...page, items: page.items.map(({ id, title }) => ({ id, title })) };
 }
 
+/**
+ * How far each learner of the path is, for all of them at once. `PROGRESS` asks for one learner at a
+ * time, which suits a page of them and not everyone on a path.
+ */
+function progressOfAll(scope: UnitScope, pathId: string): SQL {
+  const courses = sql`array(select c.id from learning_path_courses pc
+    join courses c on c.id = pc.course_id and c.published where pc.path_id = ${pathId})`;
+  return sql`select l.due_at, cardinality(${courses}) as total, count(e.completed_at)::int as done
+    from learning_path_learners l
+    join users u on u.id = l.user_id
+    left join enrolments e on e.user_id = l.user_id and e.course_id = any(${courses})
+    where l.path_id = ${pathId} and ${STANDING} and ${personInScope(scope)}
+    group by l.id`;
+}
+
 /** How many people the caller may see are on the path, done, and late. */
 export async function pathCounts(
   db: Database,
@@ -60,14 +75,12 @@ export async function pathCounts(
     sql`select p.id::text as "id", p.title, n.learners as "learners",
           n.completed as "completed", n.overdue as "overdue"
         from learning_paths p
-        cross join lateral (
+        cross join (
           select count(*)::int as learners,
             (count(*) filter (where ${COMPLETE}))::int as completed,
             (count(*) filter (where ${OVERDUE}))::int as overdue
-          from learning_path_learners l
-          join users u on u.id = l.user_id
-          ${PROGRESS}
-          where l.path_id = p.id and ${STANDING} and ${personInScope(scope)}
+          from (${progressOfAll(scope, pathId)}) l
+          cross join lateral (select l.total, l.done) s
         ) n
         where p.id = ${pathId} and p.organisation_id = ${scope.organisationId}
           and ${visible(scope)}`,

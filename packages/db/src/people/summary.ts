@@ -1,4 +1,4 @@
-import { and, asc, count, eq, exists, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
 import {
   attempts,
   courses,
@@ -85,14 +85,16 @@ export interface LearningOfPerson {
   lastActiveAt: Date | null;
 }
 
-// An attempt at the course as a whole: every enrolment has one from its first opening on.
-const opened = (db: Database) =>
-  exists(
-    db
-      .select({ id: attempts.id })
-      .from(attempts)
-      .where(and(eq(attempts.enrolmentId, enrolments.id), isNull(attempts.itemId))),
-  );
+// An attempt at the course as a whole: every enrolment has one from its first opening on. Asked for
+// as a value: Postgres may answer an `exists` here by reading the attempts of everyone there is.
+function opened(db: Database) {
+  const attempt = db
+    .select({ id: attempts.id })
+    .from(attempts)
+    .where(and(eq(attempts.enrolmentId, enrolments.id), isNull(attempts.itemId)))
+    .limit(1);
+  return sql`(${attempt}) is not null`;
+}
 
 // Counted as the overview's completion rate is: a removed enrolment and an unpublished course are
 // left out.
