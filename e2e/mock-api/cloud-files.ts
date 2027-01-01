@@ -106,7 +106,9 @@ export const isCloudFilesPath = (pathname: string): boolean =>
 
 async function answerLearner(req: IncomingMessage, path: string): Promise<Answer> {
   const token = tokenOf(req.headers.authorization);
-  return sessionFor(token) ? answer(req, path, token) : failure('unauthenticated');
+  return sessionFor(token)
+    ? answer(req, path, token)
+    : personaFailure({ status: 401, code: 'unauthenticated' });
 }
 
 export async function answerCloudFiles(

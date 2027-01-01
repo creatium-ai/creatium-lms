@@ -67,7 +67,7 @@ async function sentOrPicked(req: IncomingMessage, url: URL) {
 }
 
 /** As the real one: told from the bytes. */
-const typeOf = (body: Buffer): string | undefined => {
+const typeOf = (body: Buffer): HandInFile['type'] | undefined => {
   const start = body.toString('latin1', 0, 5);
   if (start === '%PDF-') {
     return PDF;

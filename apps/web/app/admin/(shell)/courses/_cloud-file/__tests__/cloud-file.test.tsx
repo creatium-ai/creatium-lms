@@ -34,11 +34,6 @@ let replies: Record<string, (body: Record<string, string>) => Reply>;
 let asked: string[];
 let closed: unknown[];
 
-const refusal = (path: string, status = 409): Reply => ({
-  status,
-  json: { error: { code: 'conflict', requestId: null, paths: [path] } },
-});
-
 beforeEach(() => {
   asked = [];
   closed = [];
