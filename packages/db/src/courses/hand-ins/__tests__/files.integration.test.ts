@@ -14,6 +14,7 @@ import { withFiles } from '../file-list.js';
 import {
   findHandIn,
   handInWork,
+  hasFilesNotHandedIn,
   keepHandInFile,
   myHandIns,
   type NewHandInFile,
@@ -83,6 +84,20 @@ describe('a file for the next version', () => {
       versions: [{ number: 1, files: [shown] }],
       files: [],
     });
+  });
+
+  it('is known to wait until it is handed in, for its person and course only', async () => {
+    const a = await begun();
+    const b = await seedAssignment(t.db, org);
+    const waits = (who: Partial<typeof a> = {}) => hasFilesNotHandedIn(t.db, { ...a, ...who });
+    expect(await waits()).toBe(false);
+    const file = await a.kept();
+    expect(await waits()).toBe(true);
+    expect(await waits({ userId: b.userId })).toBe(false);
+    expect(await waits({ courseId: b.courseId })).toBe(false);
+    expect(await waits({ organisationId: randomUUID() })).toBe(false);
+    await a.handInWith([file]);
+    expect(await waits()).toBe(false);
   });
 
   it('is kept once when it is sent again', async () => {
@@ -165,7 +180,9 @@ describe('files and a renewal', () => {
     await a.handInWith([sent], version);
     await a.review(version, ACCEPT);
     await expiresIn(t.db, a, 20);
+    expect(await hasFilesNotHandedIn(t.db, a)).toBe(true);
     expect(await renew(t.db, a)).toMatchObject({ status: 'started' });
+    expect(await hasFilesNotHandedIn(t.db, a)).toBe(false);
     return { a, sent, extra };
   }
 

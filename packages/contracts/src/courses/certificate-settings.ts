@@ -20,3 +20,10 @@ export const MyCourseCertificate = z.strictObject({
   status: z.enum(['valid', 'expired', 'withdrawn']),
 });
 export type MyCourseCertificate = z.infer<typeof MyCourseCertificate>;
+
+/** The newest certificate of one course, for the person who earned it. */
+export const MyEarnedCertificate = MyCourseCertificate.extend({
+  ...CertificateParams.shape,
+  /** Files wait in the course that were not handed in. A renewal removes them. Left out without any. */
+  filesNotHandedIn: z.literal(true).optional(),
+});

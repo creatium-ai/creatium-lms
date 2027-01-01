@@ -55,6 +55,7 @@ earlier round: they complete nothing in the new one, and its own final score goe
 learners review it, work of an earlier round is given to nobody any more.
 
 A file that was added and never handed in is the one thing that goes: nobody could hand it in or take
-it away any more. Files that were handed in stay with their work.
+it away any more. The learner is told before they confirm. Files that were handed in stay with their
+work.
 
 All of it is in the file of a person's data, and moves with the company to another server.
