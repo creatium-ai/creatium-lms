@@ -15,12 +15,13 @@ const MAY_PASS: ReadonlySet<string> = new Set(['error', 'unreachable', 'auth_una
 
 type Asked = Awaited<ReturnType<typeof enrollInCourse | typeof takeBackRequest>>;
 
+function afterFailure(failure: Parameters<typeof stateOfFailure>[0]): 'failed' | 'refused' {
+  return MAY_PASS.has(stateOfFailure(failure).kind) ? 'failed' : 'refused';
+}
+
 async function answerOf(asked: Asked, courseId: string): Promise<EnrollAnswer> {
   if (!asked.ok) {
-    if (asked.failure.code === 'not_found') {
-      return 'unavailable';
-    }
-    return MAY_PASS.has(stateOfFailure(asked.failure).kind) ? 'failed' : 'refused';
+    return asked.failure.code === 'not_found' ? 'unavailable' : afterFailure(asked.failure);
   }
   const { data } = asked;
   switch (data.status) {
@@ -72,5 +73,5 @@ export async function joinWithCode(code: string, courseId?: string): Promise<Cod
   if (failure.code === 'too_many_requests') {
     return 'too_many';
   }
-  return MAY_PASS.has(stateOfFailure(failure).kind) ? 'failed' : 'refused';
+  return afterFailure(failure);
 }
