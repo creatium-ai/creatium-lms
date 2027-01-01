@@ -114,6 +114,7 @@ export const AUDIT_ACTIONS = [
   'saved_report.changed',
   'saved_report.deleted',
   'saved_report.exported',
+  'saved_report.email_changed',
   'unit.updated',
   'unit.deleted',
   'unit.member_added',

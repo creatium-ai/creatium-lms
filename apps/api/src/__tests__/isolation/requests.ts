@@ -241,6 +241,10 @@ const requests: Record<string, With | With[]> = {
     () => ({ ...REPORT, revision: 0 }),
   ),
   'DELETE /me/saved-reports/:id': at((a) => `/me${savedReports}/${a.savedReport}?revision=0`),
+  'PUT /me/saved-reports/:id/email': at(
+    (a) => `/me${savedReports}/${a.savedReport}/email`,
+    () => ({ every: 'month' }),
+  ),
   'GET /saved-reports/:id/rows': at((a) => `${savedReports}/${a.savedReport}/rows`),
   'GET /saved-reports/:id/export': at((a) => `${savedReports}/${a.savedReport}/export`),
   'GET /company-policies': at(() => policies),

@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, count, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { courses, enrolments, personSortName, users } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { learnerRows } from './learner-rows.js';
@@ -53,6 +53,20 @@ export async function reportPosition(
 const beyond = ({ sortName, userId, title, courseId }: ReportPosition): SQL =>
   sql`(${personSortName}, ${users.id}, ${courses.title}, ${courses.id})
     > (${sortName}::text, ${userId}::uuid, ${title}::text, ${courseId}::uuid)`;
+
+/** How many lines `listAllLearners` has without a limit. */
+export async function countAllLearners(
+  db: Database,
+  asked: Omit<AllLearnersRequest, 'limit'>,
+): Promise<number> {
+  const rows = await db
+    .select({ lines: count() })
+    .from(enrolments)
+    .innerJoin(users, eq(users.id, enrolments.userId))
+    .innerJoin(courses, eq(courses.id, enrolments.courseId))
+    .where(ofAllCourses(asked));
+  return rows[0].lines;
+}
 
 /** One page of `listAllLearners`, in the same order. */
 export async function pageOfAllLearners(

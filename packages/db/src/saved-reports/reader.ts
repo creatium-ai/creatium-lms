@@ -1,7 +1,7 @@
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, ne, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
+import { countsForEmail } from '../due-reminders/weekly.js';
 import { roleAssignments, users } from '../schema.js';
-import { type Database } from '../sign-in.js';
 import { type ReportReader } from './types.js';
 
 export interface RoleOfPerson {
@@ -39,13 +39,28 @@ export async function holdReader(
   return (active as typeof active | undefined) && readerOf(person, await rolesHeld(tx, person));
 }
 
-const rolesHeld = (
-  db: Database | Transaction,
-  { userId, organisationId }: { userId: string; organisationId: string },
+/**
+ * The roles that count for an email, which goes out while nobody signs in: one from a sign-in group
+ * only for a week after the last sign-in, as for the weekly email to team managers.
+ */
+export const rolesForEmail = (
+  tx: Transaction,
+  person: { userId: string; organisationId: string },
 ): Promise<RoleOfPerson[]> =>
-  db
+  rolesHeld(tx, person, countsForEmail(roleAssignments.source, roleAssignments.signedInAt));
+
+const rolesHeld = (
+  tx: Transaction,
+  { userId, organisationId }: { userId: string; organisationId: string },
+  counts?: SQL,
+): Promise<RoleOfPerson[]> =>
+  tx
     .select({ role: roleAssignments.role, unitId: roleAssignments.orgUnitId })
     .from(roleAssignments)
     .where(
-      and(eq(roleAssignments.userId, userId), eq(roleAssignments.organisationId, organisationId)),
+      and(
+        eq(roleAssignments.userId, userId),
+        eq(roleAssignments.organisationId, organisationId),
+        counts,
+      ),
     );

@@ -361,6 +361,7 @@ describe('the routes', () => {
       'post /me/saved-reports': 'signed-in',
       'put /me/saved-reports/:id': 'signed-in',
       'delete /me/saved-reports/:id': 'signed-in',
+      'put /me/saved-reports/:id/email': 'signed-in',
       'get /me/company-policies': 'signed-in',
       'get /me/company-policies/open': 'signed-in',
       'get /me/company-policies/:id': 'signed-in',

@@ -63,6 +63,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'saved_report.changed': ['saved_report', { changed: ['name', 'unitId', 'fields', 'shared'] }],
   'saved_report.deleted': ['saved_report', {}],
   'saved_report.exported': ['saved_report', { lines: '4' }],
+  'saved_report.email_changed': ['saved_report', { every: 'week' }],
   'role.exported': ['organisation', { lines: '4' }],
   'role.given': ['person', ROLE],
   'role.removed': ['person', ROLE],
@@ -575,6 +576,15 @@ describe('the details of a record', () => {
     expect(linesOf({ added: '1', updated: '2', existing: '0' }, {}, 'organisation')).toEqual([
       '1 person added',
       '2 people changed',
+    ]);
+  });
+
+  it('says how often somebody gets a report by email', () => {
+    const said = ['week', 'month', 'never'].map((every) => linesOf({ every }, {}, 'saved_report'));
+    expect(said).toEqual([
+      ['They get it by email every week'],
+      ['They get it by email every month'],
+      ['They get no more emails about it'],
     ]);
   });
 

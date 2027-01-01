@@ -5,6 +5,7 @@ import { FULL } from './_copy';
 const OWN = {
   full: FULL,
   full_shared: `Your company can share up to ${SAVED_REPORT_LIMITS.shared} reports. Save this one without sharing it.`,
+  full_emails: `You can get up to ${SAVED_REPORT_LIMITS.emails} reports by email. Stop one to get another.`,
   no_such_choice: 'That team, group or course is gone, or you cannot see it. Choose another.',
   moved:
     'This report was changed in another window, so nothing was saved. Copy what you typed, then reload the page.',

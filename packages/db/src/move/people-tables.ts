@@ -73,6 +73,10 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
     ),
   },
   {
+    table: schema.reportSchedules,
+    moves: columns('report_id user_id organisation_id every next_at created_at'),
+  },
+  {
     table: schema.learnerActivity,
     moves: columns('user_id organisation_id last_active_at'),
   },

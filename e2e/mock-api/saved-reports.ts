@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   NewSavedReportBody,
   REPORT_FIELD_LABELS,
+  ReportEmailBody,
   SavedReportChangesBody,
   type ReportField,
   type SavedReport,
@@ -69,6 +70,16 @@ const shown = ({ key: _key, owner, ...report }: Kept, { token, actorId }: Caller
   };
 };
 
+/** Each Monday or month, or never, for whoever asks. */
+function email(report: Kept, caller: Caller, body: unknown): Answer {
+  const input = ReportEmailBody.safeParse(body);
+  if (!input.success) {
+    return invalid();
+  }
+  report.emailEvery = input.data.every;
+  return ok(shown(report, caller));
+}
+
 const NAMELESS = { unitName: null, groupName: null, courseTitle: null };
 
 function create(list: Kept[], caller: Caller, body: unknown): Answer {
@@ -78,7 +89,13 @@ function create(list: Kept[], caller: Caller, body: unknown): Answer {
   }
   const { key } = input.data;
   const made = list.find((report) => report.key === key);
-  const more = { id: randomUUID(), owner: caller.actorId, revision: 0, ...NAMELESS };
+  const more = {
+    id: randomUUID(),
+    owner: caller.actorId,
+    revision: 0,
+    emailEvery: null,
+    ...NAMELESS,
+  };
   const report = made ?? { ...input.data, ...more, updatedAt: new Date().toISOString() };
   if (!made) {
     list.push(report);
@@ -122,7 +139,8 @@ async function answerOne(
     return failure('not_found');
   }
   if (req.method === 'PUT') {
-    return change(report, caller, await readJson(req));
+    const body = await readJson(req);
+    return part === 'email' ? email(report, caller, body) : change(report, caller, body);
   }
   if (req.method === 'DELETE') {
     list.splice(list.indexOf(report), 1);

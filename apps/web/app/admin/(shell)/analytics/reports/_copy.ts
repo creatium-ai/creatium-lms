@@ -78,6 +78,15 @@ export const REPORT = {
 export const linesText = (count: number): string =>
   count === 1 ? '1 line on this page' : `${count} lines on this page`;
 
+export const EMAIL = {
+  label: 'Email it to me',
+  never: 'Never',
+  week: 'Every Monday',
+  month: 'On the 1st of each month',
+  saved: 'Saved. You get it by email from the next one on.',
+  stopped: 'Saved. You get no more emails about this report.',
+} as const;
+
 export const FORM = {
   title: 'Report',
   name: 'Name',

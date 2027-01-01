@@ -1,5 +1,6 @@
 import {
   NewSavedReportBody,
+  ReportEmailBody,
   ReportRows,
   ReportRowsQuery,
   SAVED_REPORT_LIMITS,
@@ -13,6 +14,7 @@ import {
   changeSavedReport,
   createSavedReport,
   deleteSavedReport,
+  emailSavedReport,
   findSavedReport,
   listSavedReports,
   recordReportFile,
@@ -86,7 +88,7 @@ function registerReport(api: Api, db: () => Database): void {
     params: SavedReportParams,
     response: SavedReport,
     handler: async ({ principal, scope, params }) =>
-      toReport(await found(db(), { principal, scope }, params.id)),
+      toReport(await found(db(), { principal, scope }, params.id), mayKeepReports(principal)),
   });
 
   /** Only who made it. */
@@ -122,6 +124,23 @@ function registerDeletion(api: Api, db: () => Database): void {
         throw refusalOf(outcome.refused);
       }
       return null;
+    },
+  });
+}
+
+function registerEmail(api: Api, db: () => Database): void {
+  /** For the caller alone. Each email asks anew what they may see. */
+  api.route({
+    method: 'put',
+    path: '/me/saved-reports/:id/email',
+    access: 'signed-in',
+    params: SavedReportParams,
+    body: ReportEmailBody,
+    response: SavedReport,
+    handler: async ({ principal, requestId, params: { id }, body: { every } }) => {
+      const wanted = { id, every, limit: limits.emails };
+      const actor = actorOf(principal, requestId);
+      return reportOr(await emailSavedReport(db(), actor, readerNow, wanted));
     },
   });
 }
@@ -167,5 +186,6 @@ export function registerSavedReportRoutes(api: Api, db: () => Database): void {
   registerReports(api, db);
   registerReport(api, db);
   registerDeletion(api, db);
+  registerEmail(api, db);
   registerRows(api, db);
 }

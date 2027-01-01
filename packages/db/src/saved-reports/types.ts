@@ -22,6 +22,9 @@ export interface ReportReader {
   manages: boolean;
 }
 
+/** How often somebody gets a report by email. */
+export type ReportEvery = 'week' | 'month';
+
 export interface SavedReportRow extends ReportSettings {
   id: string;
   revision: number;
@@ -33,6 +36,8 @@ export interface SavedReportRow extends ReportSettings {
   unitName: string | null;
   groupName: string | null;
   courseTitle: string | null;
+  /** How often the reader gets it by email. Null: not at all. */
+  emailEvery: ReportEvery | null;
 }
 
 /**
@@ -46,6 +51,7 @@ export type ReportRefusal =
   | 'no_such_choice'
   | 'too_many'
   | 'too_many_shared'
+  | 'too_many_emails'
   | 'made_otherwise'
   | 'changed'
   | 'busy';

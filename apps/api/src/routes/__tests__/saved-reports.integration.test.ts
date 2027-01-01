@@ -162,6 +162,32 @@ describe('who may keep and open reports', () => {
   });
 });
 
+describe('a report by email', () => {
+  const email = (who: Caller, id: string, every: string | null) =>
+    w.as(who).put(`${MINE}/${id}/email`).send({ every });
+
+  it('is asked for by each reader for themselves, and stopped', async () => {
+    const { id } = await save(admin);
+    expect((await email(manager, id, 'week').expect(200)).body.emailEvery).toBe('week');
+    const everyOf = async (who: Caller) =>
+      (await w.as(who).get(`${REPORTS}/${id}`).expect(200)).body.emailEvery;
+    expect([await everyOf(manager), await everyOf(admin)]).toEqual(['week', null]);
+    await email(manager, id, 'day').expect(400);
+    await email(manager, id, null).expect(200);
+    expect(await everyOf(manager)).toBeNull();
+  });
+
+  it('is not for a report the person cannot open, nor for an auditor', async () => {
+    const { id } = await save(admin, { shared: false });
+    await email(manager, id, 'week').expect(404);
+    const auditor = await w.signedIn(tree.org, 'auditor');
+    const shared = await save(admin);
+    await email(auditor, shared.id, 'week').expect(403);
+    const { body } = await w.as(auditor).get(`${REPORTS}/${shared.id}`).expect(200);
+    expect(body).not.toHaveProperty('emailEvery');
+  });
+});
+
 describe('a change of a report', () => {
   const put = (who: Caller, id: string, body: object) =>
     w

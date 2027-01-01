@@ -1,4 +1,4 @@
-import { sql, type SQL } from 'drizzle-orm';
+import { sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { mappingSource } from '../sign-in-groups.js';
 import { peopleByUnit } from '../unit-scope.js';
@@ -11,9 +11,14 @@ export const FIRST_LOOK = sql`${MANAGERS_ON} and s.looked_at <= ${MONDAY}`;
 // Nothing tells the LMS that somebody left a sign-in group before they sign in again. A day, as for an
 // AI assistant, would leave out nearly everybody: this is sent once a week, as Monday begins.
 const GROUP_SIGN_IN_HOURS = 7 * 24;
+
+/** Whether a role counts for an email to who holds it. */
+export const countsForEmail = (source: SQLWrapper, signedInAt: SQLWrapper): SQL =>
+  sql`(${source} not like ${mappingSource('%')}
+    or ${signedInAt} > now() - make_interval(hours => ${GROUP_SIGN_IN_HOURS}))`;
+
 export const TEAM_MANAGER = sql`r.role = 'manager' and r.org_unit_id is not null and m.status = 'active'
-  and (r.source not like ${mappingSource('%')}
-    or r.signed_in_at > now() - make_interval(hours => ${GROUP_SIGN_IN_HOURS}))`;
+  and ${countsForEmail(sql`r.source`, sql`r.signed_in_at`)}`;
 
 export const weeklyKey = (manager: SQL) =>
   sql`${TEAM_LATE} || ' ' || ${manager} || ' ' || to_char(${MONDAY} at time zone 'UTC', 'YYYY-MM-DD')`;

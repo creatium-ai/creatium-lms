@@ -5,7 +5,7 @@ import { button, DETAIL_TYPE, layout, type MailLinks, type MailWords } from './i
 import { inviteColours } from './invite-message.js';
 import { latePeopleTable, type LatePerson } from './late-people-html.js';
 import { type MailMessage } from './mailer.js';
-import { plainName, withPlainTitles } from './names.js';
+import { learnerName, withPlainTitles } from './names.js';
 import { sentenceText } from './sentence.js';
 
 interface ManagerLinks extends MailLinks {
@@ -14,16 +14,10 @@ interface ManagerLinks extends MailLinks {
 
 const OPEN = 'Open Analytics';
 
-/** A directory can put an address in the display name too. */
-function learnerName(value: string | null): string {
-  const name = plainName(value ?? '');
-  return name && !name.normalize('NFKC').includes('@') ? name : 'Learner';
-}
-
 const howLate = (days: number): string =>
   days === 0 ? 'Less than 1 day' : `${days} ${days === 1 ? 'day' : 'days'}`;
 
-const andMore = (count: number, one: string, many: string): string[] =>
+export const andMore = (count: number, one: string, many: string): string[] =>
   count > 0 ? [`And ${count} more ${count === 1 ? one : many}`] : [];
 
 /** The reader has already picked the people furthest behind, and the first late courses of each. */
@@ -45,7 +39,7 @@ const personText = ({ name, courses }: LatePerson): string =>
   );
 
 /** The room above the button. Outlook ignores the margin of a table, and would join the two. */
-const SPACE =
+export const SPACE =
   '<div aria-hidden="true" style="height:24px;font-size:1px;line-height:24px">&nbsp;</div>';
 
 function listOf(letter: ManagerLetter) {

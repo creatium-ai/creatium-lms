@@ -125,6 +125,20 @@ is opened it says how things stand at that moment.
   It never turns into one about everyone.
 - An auditor opens what others share, and saves nothing.
 
+**Email it to me** on a report sends it every Monday, or on the 1st of each month, in UTC. Everyone
+chooses this for themselves, never for others, for up to 10 reports.
+
+- All reports of one person that are due come in one email, each with its first 20 lines, how many
+  there are, and the report's own columns. It is sent as well when nobody is in a report.
+- **What somebody may see is checked again right before each email is sent**: their account, their
+  roles, their teams, and whether they can still open the report. Without that, nothing is sent. What
+  they see in the email is what they would see on the page at that moment.
+- A role that comes from a sign-in group counts for 7 days after the last sign-in, because the LMS
+  does not hear sooner that somebody left the group.
+- The emails go through the [mail queue](mail-queue.md). When no mail could be sent for some weeks,
+  one goes out and not one for each of them. After a backup is put back they go on with the next
+  Monday or 1st.
+
 A person can have 50 reports, and a company 200 shared ones. A report goes away with the account of who
 made it. Making, changing, deleting and exporting one is in the audit log, without its name.
 
@@ -143,6 +157,7 @@ made it. Making, changing, deleting and exporting one is in the audit log, witho
 | `GET /saved-reports` and `/saved-reports/<id>`            | The reports the caller can open, and the choices of one                       |
 | `GET /saved-reports/<id>/rows`                            | What it says now, a page at a time                                            |
 | `GET /saved-reports/<id>/export`                          | The same lines as a CSV file                                                  |
+| `PUT /me/saved-reports/<id>/email`                        | `{ "every": "week" }`, `"month"`, or `null` to stop                           |
 | `POST /me/saved-reports`, `PUT` and `DELETE` with `/<id>` | Makes, changes or deletes a report                                            |
 
 The gradebook has the latest score of each lesson. A course grade is final once every lesson that

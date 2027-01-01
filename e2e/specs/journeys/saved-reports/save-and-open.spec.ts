@@ -40,6 +40,16 @@ test('a report is saved, opened again, taken as a file and deleted', async ({ pa
     expect(text).toContain('Asha Example');
   });
 
+  await test.step('it comes by email every Monday, until that is stopped', async () => {
+    const choice = page.getByRole('combobox', { name: 'Email it to me' });
+    await choice.click();
+    await page.getByRole('option', { name: 'Every Monday' }).click();
+    await expect(page.getByText('Saved. You get it by email from the next one on.')).toHaveCount(2);
+    await page.reload();
+    await expect(choice).toContainText('Every Monday');
+    await expectSound(page);
+  });
+
   await test.step('it is deleted after one question', async () => {
     await press(page, 'Delete');
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
