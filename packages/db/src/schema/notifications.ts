@@ -126,33 +126,6 @@ export const notificationReceipts = pgTable(
   ],
 );
 
-export const pushDevices = pgTable(
-  'push_devices',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    organisationId: company(),
-    userId: uuid('user_id').notNull(),
-    token: text('token').notNull(),
-    keyHash: text('key_hash').notNull(),
-    platform: text('platform', { enum: ['android', 'ios'] }).notNull(),
-    timeZone: text('time_zone').notNull(),
-    createdAt: at('created_at').notNull().defaultNow(),
-    seenAt: at('seen_at').notNull().defaultNow(),
-  },
-  (t) => [
-    foreignKey({
-      name: 'push_devices_user_company_fk',
-      columns: [t.userId, t.organisationId],
-      foreignColumns: [users.id, users.organisationId],
-    }).onDelete(cascade),
-    check('push_devices_platform', sql`${t.platform} in ('android', 'ios')`),
-    check('push_devices_token_length', sql`length(${t.token}) between 1 and 4096`),
-    // A 4096 byte token can exceed the size of a Postgres index entry.
-    uniqueIndex('push_devices_token').on(sql`md5(${t.token})`),
-    index('push_devices_owner').on(t.organisationId, t.userId, t.seenAt),
-  ],
-);
-
 export const notificationGroups = pgTable(
   'notification_groups',
   {
