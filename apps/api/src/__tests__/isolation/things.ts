@@ -401,14 +401,14 @@ async function entries(db: Db, organisationId: string): Promise<Entries> {
 /** An assignment that the person has begun, with nothing handed in. */
 async function openAssignment(db: Db, organisationId: string, things: Found): Promise<string> {
   const { dividedCourse: courseId, module: id, handInAttempt } = things;
-  const itemId = await seedItem(db, { id, organisationId, courseId }, 9, ASSIGNMENT_ITEM);
+  const itemId = await seedItem(db, { id, organisationId, courseId }, 10, ASSIGNMENT_ITEM);
   const [{ enrolmentId }] = await db
     .select()
     .from(schema.attempts)
     .where(eq(schema.attempts.id, handInAttempt));
   const [attempt] = await db
     .insert(schema.attempts)
-    .values({ organisationId, enrolmentId, itemId, number: 9 })
+    .values({ organisationId, enrolmentId, itemId, number: 10 })
     .returning();
   return attempt.id;
 }

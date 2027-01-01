@@ -1,4 +1,4 @@
-import { HOW, COURSE, CHANGED, type Section } from './section.js';
+import { HOW, COURSE, CHANGED, SCORE, type Section } from './section.js';
 
 /** What somebody did in lessons, and what came of it. */
 export const LESSON_SECTIONS: Readonly<Record<string, Section>> = {
@@ -43,7 +43,7 @@ export const LESSON_SECTIONS: Readonly<Record<string, Section>> = {
     title: 'Answers to the questions of lessons',
     columns: [
       ['number', 'Try'],
-      ['score', 'Score (0 to 100)'],
+      SCORE,
       ['passed', 'Passed'],
       ['started_at', 'Started'],
       ['finished_at', 'Finished'],
@@ -66,17 +66,13 @@ export const LESSON_SECTIONS: Readonly<Record<string, Section>> = {
       ['number', 'Version'],
       ['handed_in_at', 'Handed in'],
       ['decision', 'Review'],
-      ['score', 'Score (0 to 100)'],
+      SCORE,
       ['reviewed_at', 'Reviewed'],
     ],
   },
   corrected_scores: {
     title: 'Scores that a trainer corrected',
-    columns: [
-      ['number', 'Correction'],
-      ['score', 'Score (0 to 100)'],
-      ['corrected_at', 'Corrected'],
-    ],
+    columns: [['number', 'Correction'], SCORE, ['corrected_at', 'Corrected']],
   },
   assignment_files: {
     title: 'Files handed in for assignments',
