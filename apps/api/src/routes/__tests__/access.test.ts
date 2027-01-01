@@ -153,6 +153,12 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['put', '/courses/:courseId/grade-settings', 'courses.manage'],
   ['get', '/progress/courses/:courseId/gradebook', OVER_UNITS],
   ['get', '/progress/courses/:courseId/gradebook/export', OVER_UNITS],
+  [
+    'post',
+    '/progress/courses/:courseId/gradebook/spreadsheet/check',
+    changesOverUnits('progress.read'),
+  ],
+  ['post', '/progress/courses/:courseId/gradebook/spreadsheet', changesOverUnits('progress.read')],
   ['get', '/me/courses/:courseId/grades', 'signed-in'],
   ['get', '/me/courses/:courseId/certificate', 'signed-in'],
   ['post', '/me/courses/:courseId/certificate/renewal', 'signed-in'],

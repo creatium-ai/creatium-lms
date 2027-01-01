@@ -1,17 +1,17 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
-import { courses, gradeCorrections } from '../../schema.js';
+import { gradeCorrections } from '../../schema.js';
 import { requireSeen } from '../../seen-name.js';
 import { type Database } from '../../sign-in.js';
 import { type LearningEvent } from '../events.js';
-import { addUpEnrolment, holdAttempt } from '../items/total.js';
-import { notDeleted } from '../not-deleted.js';
+import { holdAttempt } from '../items/total.js';
 import {
   findLessonToCorrect,
   type LessonOfPerson,
   type LessonToCorrect,
   type NotYet,
 } from './rows.js';
+import { settle } from './settle.js';
 
 export interface Correction {
   /** From 0 to 100. Null takes the last correction back. */
@@ -69,25 +69,6 @@ function isSaid({ corrections: [last] }: LessonToCorrect, by: string | null, ask
 }
 
 /**
- * The grade is looked at again: with the new score it may reach the pass grade, and then the course
- * is completed. Publishing a draft does this for everyone. A completion is never taken back.
- */
-async function settle(
-  tx: Transaction,
-  { enrolmentId }: LessonToCorrect,
-  who: Omit<LearningEvent, 'type' | 'attemptId'>,
-): Promise<LearningEvent[]> {
-  const [course] = await tx
-    .select({ published: courses.published })
-    .from(courses)
-    .where(
-      and(eq(courses.id, who.courseId), eq(courses.organisationId, who.organisationId), notDeleted),
-    );
-  const attemptId = course?.published ? await addUpEnrolment(tx, enrolmentId) : undefined;
-  return attemptId === undefined ? [] : [{ type: 'course_completed', ...who, attemptId }];
-}
-
-/**
  * Corrects one person's score in one lesson. What the lesson reported stays beside it. Who may see
  * the person is asked again once everything is held.
  */
@@ -121,7 +102,8 @@ export const correctGrade = (
       targetId: userId,
       details: { courseId },
     });
-    const events = await settle(tx, held, { organisationId, userId, courseId });
+    const person = { enrolmentId: held.enrolmentId, userId };
+    const events = await settle(tx, { organisationId, courseId }, [person]);
     const saved = await findLessonToCorrect(tx, of);
     return saved
       ? { status: 'saved', lesson: saved, changed: true, events }

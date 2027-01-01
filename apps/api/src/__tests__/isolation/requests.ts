@@ -31,6 +31,8 @@ const CSV = Buffer.from('email,name\nnew@example.test,New\n');
 const COURSES = Buffer.from('course,lesson,address\nNew,One,https://learn.example.test/a\n');
 /** A course that the admin does not have yet. */
 const ASSIGNED = (a: Things) => Buffer.from(`email,course\n${a.leadEmail},${a.videoCourse}\n`);
+const GRADES = (a: Things) =>
+  Buffer.from(`email,lesson,score,reason\n${a.leadEmail},No such lesson,80,Marked again\n`);
 const NO_LINE = [{ outcome: 'refused', line: { line: 2 } }] as Judged[];
 const FILE = Buffer.from('not a zip');
 const CAPTIONS = Buffer.from('WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n');
@@ -922,6 +924,17 @@ const requests: Record<string, With | With[]> = {
   ],
   'GET /progress/courses/:courseId/gradebook/export': at(
     (a) => `/progress/courses/${a.dividedCourse}/gradebook/export`,
+  ),
+  'POST /progress/courses/:courseId/gradebook/spreadsheet/check': at(
+    (a) => `/progress/courses/${a.dividedCourse}/gradebook/spreadsheet/check`,
+    GRADES,
+    'text/csv',
+  ),
+  // The key of no check: refused for one's own, once the course is found.
+  'POST /progress/courses/:courseId/gradebook/spreadsheet': at(
+    (a) => `/progress/courses/${a.dividedCourse}/gradebook/spreadsheet?seen=${'0'.repeat(128)}`,
+    GRADES,
+    'text/csv',
   ),
   'GET /progress/courses/:courseId/gradebook/:userId/lessons/:lessonId': at(
     (a) => `/progress/courses/${a.dividedCourse}/gradebook/${a.lead}/lessons/${a.handInLesson}`,

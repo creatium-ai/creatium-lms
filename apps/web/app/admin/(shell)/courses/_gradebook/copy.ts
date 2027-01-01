@@ -19,6 +19,7 @@ export const GRADEBOOK_COPY = {
   noMatch: 'No people match that search',
   clear: 'Clear search',
   export: 'Export CSV',
+  import: 'Import scores',
   busy: 'Exporting',
 } as const;
 

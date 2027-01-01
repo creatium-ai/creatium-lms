@@ -18,7 +18,7 @@ import type { Enrolled } from './courses-data.ts';
 import { csvOf } from './learner-file.ts';
 import { MODULE_COURSES } from './module-courses.ts';
 
-const LESSONS: GradedLesson[] = [
+export const LESSONS: GradedLesson[] = [
   { id: '7a7a7a7a-0000-4000-8000-000000000001', title: 'Safety quiz', weight: 1 },
   { id: '7a7a7a7a-0000-4000-8000-000000000002', title: 'Final test', weight: 1 },
 ];
@@ -116,7 +116,7 @@ export function gradebookOf(token: string, courseId: string, rows: readonly Enro
 type Asked = OfPerson & { lessonId: string; rows: readonly Enrolled[] };
 
 /** One score with its corrections. Undefined for a person or a lesson that is not in the book. */
-function lessonGradeOf({ rows, lessonId, ...who }: Asked): LessonGrade | undefined {
+export function lessonGradeOf({ rows, lessonId, ...who }: Asked): LessonGrade | undefined {
   const index = rows
     .filter(({ removedAt }) => removedAt === null)
     .findIndex(({ userId }) => userId === who.userId);
