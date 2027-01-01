@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { holdCompanyStorage } from './company-storage.js';
 import { recordAudit, type AuditActor } from './audit.js';
 import { holdOpenCompany } from './company-access.js';

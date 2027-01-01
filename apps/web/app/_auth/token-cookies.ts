@@ -79,6 +79,12 @@ export function writeTokens(jar: CookieWriter, tokens: Tokens): void {
   }
 }
 
+/** Lets in who came from another LMS. It ends with the browser, and is never renewed. */
+export function writeVisit(jar: CookieWriter, token: string): void {
+  clearTokens(jar);
+  jar.set(ACCESS_TOKEN_COOKIE, token, cookieOptions('/'));
+}
+
 export function clearTokens(jar: CookieWriter): void {
   for (const name of [ACCESS_TOKEN_COOKIE, SECOND_PART, REFRESH_TOKEN_COOKIE]) {
     jar.set(name, '', cookieOptions('/', 0));

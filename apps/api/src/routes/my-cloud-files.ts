@@ -12,7 +12,7 @@ import { type Connectors } from '../modules/connectors/settings.js';
 import { asked, no } from './cloud-file-parts.js';
 import { takeTicket, registerPicking, type CloudPicking } from './cloud-file-picking.js';
 import { personOf } from './my-connector-parts.js';
-import { answered, contentOf, fileTooLarge, NOT_TAKEN, ownerOf } from './my-hand-in-files.js';
+import { answered, contentOf, fileTooLarge, NOT_TAKEN, ownFile } from './my-hand-in-files.js';
 
 /** What an upload would have sent. A file that is too large is refused before any of it is read. */
 async function arrived({ name, byteSize, open }: ArrivingFile) {
@@ -57,7 +57,7 @@ export function registerMyCloudFileRoutes(
       if (!file) {
         throw no('file_not_there');
       }
-      const mine = { ...ownerOf(principal, params), ...file, limits: LIMITS };
+      const mine = { ...(await ownFile(db(), principal, params)), ...file, limits: LIMITS };
       return answered(await keepHandInFile(db(), mine));
     },
   });

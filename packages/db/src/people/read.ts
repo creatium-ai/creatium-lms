@@ -1,4 +1,5 @@
 import { and, asc, eq, exists, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { FROM_OTHER_LMS } from '../lti/from-other-lms.js';
 import { hasText } from '../search-text.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -16,7 +17,8 @@ export function toRecord(row: PersonRow, roles: RoleHeld[]): PersonRecord {
     email: row.email,
     displayName: row.displayName,
     status: row.status,
-    hasSignedIn: row.externalId !== null,
+    // Who comes from another LMS has been here, with no sign-in of ours to go by.
+    hasSignedIn: row.externalId !== null || row.source === FROM_OTHER_LMS,
     source: row.source,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,

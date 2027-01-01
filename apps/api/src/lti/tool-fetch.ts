@@ -33,8 +33,8 @@ function answerOf(message: IncomingMessage): Response {
 
 /**
  * `fetch` for an address an admin typed in. Node's own takes no lookup, so it could not keep a
- * name from leading to this server. It only reads, and never follows a redirect: the answer that
- * asks for one is handed back.
+ * name from leading to this server. It never follows a redirect: the answer that asks for one is
+ * handed back. A body is sent when it is text, and nothing else is.
  */
 export function toolFetch(rules: AddressRules): Fetch {
   const lookup = checkedLookup(rules);
@@ -54,8 +54,9 @@ export function toolFetch(rules: AddressRules): Fetch {
       // Unlike fetch, node:http does not unpack a compressed answer.
       'accept-encoding': 'identity',
     };
+    const { method, body, signal } = init;
     return new Promise((resolve, reject) => {
-      send(url, { agent, headers, lookup, signal: init.signal ?? undefined })
+      send(url, { agent, headers, lookup, method, signal: signal ?? undefined })
         .on('response', (message) => {
           // A status such as 999 is no answer a Response can hold. Thrown from a listener it would
           // end the whole process, so here it only fails this call.
@@ -69,7 +70,7 @@ export function toolFetch(rules: AddressRules): Fetch {
         .on('error', reject)
         // An answer that asks to change the protocol is closed with neither of the two above.
         .on('close', () => reject(new Error('the tool closed the connection without an answer')))
-        .end();
+        .end(typeof body === 'string' ? body : undefined);
     });
   };
 }

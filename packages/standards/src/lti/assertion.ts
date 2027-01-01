@@ -62,7 +62,8 @@ const FAULTS: [new (...args: never[]) => Error, AssertionRefusal][] = [
   [errors.JOSENotSupported, 'bad_algorithm'],
 ];
 
-function refusalOf(err: unknown): AssertionRefusal {
+/** Passes on what is not the token's own fault, such as a key set that cannot be fetched. */
+export function refusalOf(err: unknown): AssertionRefusal {
   const fault = FAULTS.find(([type]) => err instanceof type);
   if (!fault) {
     throw err;

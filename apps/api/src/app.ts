@@ -9,6 +9,7 @@ import { assignRequestId, logTo, requestFields, silentLog } from './http/request
 import { createApi, type Api } from './http/route.js';
 import { ltiContext, ltiFromEnv, type LtiContext } from './lti/context.js';
 import { mountLti } from './lti/endpoint.js';
+import { withLtiVisitors } from './lti/visitor.js';
 import { notWorking } from './not-working.js';
 import { passesCourse } from './progress/course-grades.js';
 import { registerConnection } from './mcp/discovery.js';
@@ -19,7 +20,6 @@ import { PICTURE_DEFAULTS } from './modules/course-picture/settings.js';
 import { registerManyLms } from './my-lms/register.js';
 import { registerUploadRoutes } from './videos/register.js';
 import { registerWaysIn } from './my-lms/ways-in.js';
-import { registerAddonRoutes } from './routes/addons.js';
 import { registerAiProviderRoutes } from './routes/ai-provider.js';
 import { registerPageDraft } from './routes/page-draft.js';
 import { startMail } from './mail/start.js';
@@ -47,8 +47,6 @@ import { registerFirstAdminRoutes } from './routes/first-admin.js';
 import { registerGroupRoleMappingRoutes } from './routes/group-role-mappings.js';
 import { registerGroupRoutes } from './routes/groups.js';
 import { registerLaunchKeyRoutes } from './routes/launch-keys.js';
-import { registerLibraryRoutes } from './routes/library.js';
-import { registerLtiToolRoutes } from './routes/lti-tools.js';
 import { registerMoveInRoutes } from './routes/move-in.js';
 import { registerMoveOutRoutes } from './routes/move-out.js';
 import { registerPausedMoveRoutes } from './routes/paused-move.js';
@@ -57,13 +55,12 @@ import { registerMyConnectorRoutes } from './routes/my-connectors.js';
 import { registerOpenApiRoutes } from './routes/openapi.js';
 import { registerOrgTreeRoutes } from './routes/org-tree.js';
 import { registerOverviewRoutes } from './routes/overview.js';
+import { registerMaterialRoutes, registerToolRoutes } from './routes/outside-tools.js';
 import { registerPeopleRoutes } from './routes/people.js';
 import { registerProfileRoutes } from './routes/profile.js';
-import { registerQuestionRoutes } from './routes/questions.js';
 import { registerSetupRoutes } from './routes/setup.js';
 import { registerScimTokenRoutes } from './routes/scim-tokens.js';
 import { registerStatusRoutes } from './routes/status.js';
-import { registerWebhookRoutes } from './routes/webhooks.js';
 import { registerWebsiteBrandRoutes } from './routes/website-brand.js';
 import { mountScim } from './scim/endpoint.js';
 import type { InviteSetup } from './invites/setup.js';
@@ -78,24 +75,6 @@ function withMail(given: AppOptions): WithMail {
   const mail = given.mail ?? { mailer: startMail({}) };
   const mailer = given.mail?.mailer ?? given.invites?.mailer ?? mail.mailer;
   return { ...given, mail, invites: { ...given.invites, mailer } };
-}
-
-/** What courses are put together from: the library and the question bank. */
-function registerMaterialRoutes(api: Api, db: () => Database, lti: () => LtiContext): void {
-  registerLibraryRoutes(api, db, lti);
-  registerQuestionRoutes(api, db);
-}
-
-/** The other systems an admin lets in: outside tools, add-ons, and the addresses that are told. */
-function registerToolRoutes(
-  api: Api,
-  db: () => Database,
-  lti: () => LtiContext,
-  webhooks: AppOptions['webhooks'] = {},
-): void {
-  registerLtiToolRoutes(api, db, lti);
-  registerAddonRoutes(api, { db, lti, webhooks });
-  registerWebhookRoutes(api, db, webhooks);
 }
 
 function registerDataRoutes(
@@ -126,7 +105,7 @@ function registerDataRoutes(
   const ai = options.aiProviders ?? NO_AI_PROVIDERS;
   const maker = { ai, ...(options.coursePictures ?? PICTURE_DEFAULTS) };
   registerContentRoutes(api, db, lti, { ...options, maker, webOrigin: invites.webOrigin });
-  registerToolRoutes(api, db, lti, options.webhooks);
+  registerToolRoutes(api, { db, lti, webhooks: options.webhooks, webOrigin: invites.webOrigin });
   registerMaterialRoutes(api, db, lti);
   registerAiProviderRoutes(api, db, ai);
   registerCreatiumRoutes(api, db, options.creatium ?? NO_CREATIUM, options.scorm !== undefined);
@@ -163,6 +142,10 @@ function registerConnectors(api: Api, options: AppOptions): void {
   }
 }
 
+/** Who is asking: a person of this LMS, or somebody another LMS sent for one course. */
+const signInOf = ({ db, authenticate = signInNotWired }: AppOptions) =>
+  checkCompany(db, withLtiVisitors(db, authenticate));
+
 export function createApp(given: AppOptions = {}): Express {
   judgeGradesWith(passesCourse);
   const options = withMail(given);
@@ -175,7 +158,7 @@ export function createApp(given: AppOptions = {}): Express {
     });
   }
   app.use(helmet());
-  const authenticate = checkCompany(options.db, options.authenticate ?? signInNotWired);
+  const authenticate = signInOf(options);
   const log = options.logger ? logTo(options.logger) : silentLog;
   const mayChange = checkNoMoveFinishing(options.db);
   const api = createApi(app, authenticate, log, mayChange, options.running);

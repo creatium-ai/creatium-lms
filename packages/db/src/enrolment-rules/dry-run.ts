@@ -1,5 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { rowsOf } from '../courses/raw.js';
+import { FROM_OTHER_LMS } from '../lti/from-other-lms.js';
 import { type Database } from '../sign-in.js';
 import { circleOf, type Circle } from './circle.js';
 import { existingRule } from './existing.js';
@@ -15,6 +16,10 @@ export interface RuleCounts {
 }
 export type RuleDryRun = RuleCounts | { status: Missing } | Circle;
 
+/** They came for one course, so nothing for the whole company and nothing that follows is theirs. */
+const isOurOwn = (person: SQL): SQL => sql`exists (select 1 from users own
+  where own.id = ${person} and own.source <> ${FROM_OTHER_LMS})`;
+
 // The same people as the matching branch of the view "enrolment_rule_matches".
 export function coveredBy({ organisationId, target }: Omit<RuleOfCourse, 'courseId'>): SQL {
   if (target.kind === 'group') {
@@ -27,14 +32,17 @@ export function coveredBy({ organisationId, target }: Omit<RuleOfCourse, 'course
   }
   if (target.kind === 'course' && target.enrolled) {
     return sql`select a.user_id from enrolments a
-      where a.course_id = ${target.afterCourseId} and a.removed_at is null`;
+      where a.course_id = ${target.afterCourseId} and a.removed_at is null
+        and ${isOurOwn(sql`a.user_id`)}`;
   }
   if (target.kind === 'course') {
     return sql`select a.user_id from enrolments a
       where a.course_id = ${target.afterCourseId} and a.completed_at is not null
-        and (a.removed_at is null or a.completed_at <= a.removed_at)`;
+        and (a.removed_at is null or a.completed_at <= a.removed_at)
+        and ${isOurOwn(sql`a.user_id`)}`;
   }
-  return sql`select u.id as user_id from users u where u.organisation_id = ${organisationId}`;
+  return sql`select u.id as user_id from users u where u.organisation_id = ${organisationId}
+    and u.source <> ${FROM_OTHER_LMS}`;
 }
 
 /**

@@ -6,6 +6,7 @@ import { lockedPeopleCapacity } from './capacity.js';
 import { type OwnValueGiven } from '../own-fields/value.js';
 import { ownValuesRefusal } from '../own-fields/values-write.js';
 import { expireLiveInvite } from '../invites/end.js';
+import { FROM_OTHER_LMS } from '../lti/from-other-lms.js';
 import { movedFields } from '../moved-since.js';
 import * as schema from '../schema.js';
 import { requireSeen } from '../seen-name.js';
@@ -138,7 +139,7 @@ function nameMoved(row: typeof users.$inferSelect, given: PersonChanges): boolea
 }
 
 function emailRefusal(row: typeof users.$inferSelect, given: PersonChanges): Refusal | undefined {
-  if (row.externalId !== null) {
+  if (row.externalId !== null || row.source === FROM_OTHER_LMS) {
     return 'email_fixed';
   }
   const email = row.email.toLowerCase();
@@ -175,11 +176,7 @@ export function editStep(given: PersonChanges | ScimAttributes): Step<AccountSce
     }
     await tx
       .update(users)
-      .set({
-        ...sync,
-        displayName: given.displayName,
-        email,
-      })
+      .set({ ...sync, displayName: given.displayName, email })
       .where(eq(users.id, row.id));
     await expireLiveInvite(tx, row.id, changed);
     return { action: 'person.updated', targetId: row.id, details: { changed } };

@@ -43,3 +43,5 @@ export type { ToolKeyRefusal, ToolKeyResult, ToolPublicJwk } from './tool-key.js
 
 export * from './vocabulary.js';
 export * from './deep-link.js';
+export * from './visit.js';
+export * from './send-score.js';

@@ -23,9 +23,9 @@ import {
 import { z } from 'zod';
 import { decodeCursor, encodeCursor } from '../cursor.js';
 import { ApiError } from '../errors.js';
-import { type Principal } from '../auth/principal.js';
 import { type Log } from '../http/request-context.js';
 import { type Api } from '../http/route.js';
+import { ownAttempt } from '../learning/own-attempt.js';
 import { afterLearning, giveNextIn } from '../next-courses/give.js';
 import { EnrolmentListKey } from './course-shapes.js';
 import { checkedWith, toMyEntry } from './entry-shapes.js';
@@ -45,12 +45,6 @@ const NOT_SAVED: Record<EntryRefusal, () => ApiError> = {
       { path: ENTRIES_FULL, message: `At most ${MAX_ENTRIES_EACH}` },
     ]),
 };
-
-const ownerOf = ({ organisationId, id: userId }: Principal, params: { attemptId: string }) => ({
-  organisationId,
-  userId,
-  ...params,
-});
 
 const toMyGroups = ({ mode, setId, items }: EntryGroups): MyLessonGroups => ({
   mode,
@@ -79,7 +73,11 @@ function registerReading(api: Api, db: () => Database): void {
     handler: async ({ principal, params, query: { cursor, group, ...query } }) => {
       const after = decodeCursor(EnrolmentListKey, cursor);
       const page = { ...query, groupId: group, after };
-      const result = await listMyEntries(db(), ownerOf(principal, params), page);
+      const result = await listMyEntries(
+        db(),
+        await ownAttempt(db(), principal, params.attemptId),
+        page,
+      );
       if (result.status !== 'found') {
         throw NOT_SAVED[result.status]();
       }
@@ -102,7 +100,8 @@ function registerWriting(api: Api, db: () => Database): void {
     errors: ['not_found', 'conflict', 'opens_after'],
     handler: async ({ principal, params, body, log }) => {
       const { answers, ...told } = body;
-      const sent = { ...ownerOf(principal, params), ...told, check: checkedWith(answers) };
+      const mine = await ownAttempt(db(), principal, params.attemptId);
+      const sent = { ...mine, ...told, check: checkedWith(answers) };
       return toSaved(db(), log, principal.id, await addEntry(db(), sent));
     },
   });
@@ -119,7 +118,12 @@ function registerWriting(api: Api, db: () => Database): void {
       const { answers, was, ...told } = body;
       const asked = Object.keys(answers);
       const sent = { was: new Date(was), asked, check: checkedWith(answers) };
-      const entry = { ...ownerOf(principal, params), entryId: params.entryId, ...told, ...sent };
+      const entry = {
+        ...(await ownAttempt(db(), principal, params.attemptId)),
+        entryId: params.entryId,
+        ...told,
+        ...sent,
+      };
       return toSaved(db(), log, principal.id, await changeEntry(db(), entry));
     },
   });
@@ -139,7 +143,7 @@ export function registerMyEntries(api: Api, db: () => Database): void {
     status: 204,
     errors: ['not_found', 'conflict', 'opens_after'],
     handler: async ({ principal, params }) => {
-      const owner = ownerOf(principal, params);
+      const owner = await ownAttempt(db(), principal, params.attemptId);
       const { status } = await removeMyEntry(db(), { ...owner, entryId: params.entryId });
       if (status !== 'removed') {
         throw NOT_SAVED[status]();

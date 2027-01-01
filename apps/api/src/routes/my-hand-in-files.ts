@@ -21,6 +21,7 @@ import { readBytes } from '../http/read-bytes.js';
 import { type Api } from '../http/route.js';
 import { handInFile, sendingFile } from './hand-in-file.js';
 import { toMyHandIns } from './hand-in-shapes.js';
+import { ownAttempt } from '../learning/own-attempt.js';
 import { REFUSED } from './learning-refusals.js';
 
 const MIB = 1024 ** 2;
@@ -45,10 +46,9 @@ const NOT_KEPT: Record<Exclude<HandInFileResult['status'], 'saved'>, () => ApiEr
     ),
 };
 
-export const ownerOf = ({ organisationId, id: userId }: Principal, params: MyHandInFileParams) => ({
-  organisationId,
-  userId,
-  attemptId: params.attemptId,
+/** The file as the person's own, of an attempt that is theirs. */
+export const ownFile = async (db: Database, principal: Principal, params: MyHandInFileParams) => ({
+  ...(await ownAttempt(db, principal, params.attemptId)),
   id: params.fileId.toLowerCase(),
 });
 
@@ -103,7 +103,7 @@ export function registerMyHandInFiles(api: Api, db: () => Database): void {
     rawBody: 'application/octet-stream',
     errors: NOT_TAKEN,
     handler: async ({ principal, params, query, raw }) => {
-      const file = { ...ownerOf(principal, params), ...(await contentOf(raw)) };
+      const file = { ...(await ownFile(db(), principal, params)), ...(await contentOf(raw)) };
       const named = { ...file, name: query.fileName, limits: LIMITS };
       return answered(await keepHandInFile(db(), named));
     },
@@ -115,7 +115,7 @@ export function registerMyHandInFiles(api: Api, db: () => Database): void {
     method: 'delete',
     errors: ['not_found', 'conflict'],
     handler: async ({ principal, params }) =>
-      answered(await removeHandInFile(db(), ownerOf(principal, params))),
+      answered(await removeHandInFile(db(), await ownFile(db(), principal, params))),
   });
 
   api.route({
@@ -125,7 +125,7 @@ export function registerMyHandInFiles(api: Api, db: () => Database): void {
     access: 'signed-in',
     params: MyHandInFileParams,
     handler: async ({ principal, params }) => {
-      const result = await readMyHandInFile(db(), ownerOf(principal, params));
+      const result = await readMyHandInFile(db(), await ownFile(db(), principal, params));
       if (result.status !== 'found') {
         throw result.status === 'not_found' ? handInFile(undefined) : NOT_KEPT[result.status]();
       }

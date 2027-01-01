@@ -10,6 +10,7 @@ import {
 import { mediaFor, previewFor, type Database, type PreviewRequest } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
+import { ownAttempt } from '../learning/own-attempt.js';
 import { MEDIA_PATH, playbackFor } from '../videos/playback.js';
 import { sendMedia } from '../videos/send-media.js';
 import { type VideoOptions } from './video-uploads.js';
@@ -40,10 +41,10 @@ function registerRenewal(api: Api, { db, store }: VideoOptions): void {
       'conflict',
       'storage_unavailable',
     ],
-    handler: ({ principal, params, body, log }) => {
+    handler: async ({ principal, params, body, log }) => {
       store();
-      const { organisationId, id: userId } = principal;
-      return playbackFor(db(), { organisationId, userId, ...params, ...body }, log);
+      const mine = await ownAttempt(db(), principal, params.attemptId);
+      return playbackFor(db(), { ...mine, ...body }, log);
     },
   });
 }

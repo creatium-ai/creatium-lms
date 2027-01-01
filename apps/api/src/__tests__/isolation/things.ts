@@ -157,6 +157,7 @@ export interface Things {
   priorLearning: string;
   theirPriorLearning: string;
   ltiTool: string;
+  sharedCourse: string;
   ltiChoice: string;
   lineItem: string;
   scimToken: string;
@@ -290,6 +291,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     video: video.id,
     priorLearning: (await first(schema.priorLearning)).id,
     ltiTool: (await first(schema.ltiTools)).id,
+    sharedCourse: (await first(schema.ltiSharedCourses)).id,
     ltiChoice: (await first(schema.ltiChoices)).id,
     scimToken: (await first(schema.scimTokens)).id,
     webhook: (await first(schema.webhooks)).id,

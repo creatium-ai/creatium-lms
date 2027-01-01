@@ -17,6 +17,7 @@ export const JOB_LABELS = {
   'lesson-pages': 'Deleted course and lesson cleanup',
   'course-backups': 'Automatic course files',
   webhooks: 'Webhooks',
+  'scores-to-other-lms': 'Scores for other LMSs',
 } as const;
 
 export const JobKey = z.enum(Object.keys(JOB_LABELS) as (keyof typeof JOB_LABELS)[]);

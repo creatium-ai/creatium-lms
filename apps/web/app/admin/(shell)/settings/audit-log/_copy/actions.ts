@@ -24,8 +24,16 @@ const COURSE_FILES = startingWith(
   ...['course.exported', 'course.backup_', 'course_backups.', 'course.scorm_', 'course.cmi5_'],
   ...['course.video_', 'video_upload.'],
 );
+/** Set on the page of the outside tools, so they are found there. */
+const FOR_OTHER_LMS = startingWith('course.shared_with_lms', 'course.lms_sharing_');
 /** Filters of their own: the log is asked for 30 actions at most. */
-const APART = [...IN_COURSE_GROUPS, ...ON_SESSIONS, ...IN_GLOSSARIES, ...COURSE_FILES];
+const APART = [
+  ...IN_COURSE_GROUPS,
+  ...ON_SESSIONS,
+  ...IN_GLOSSARIES,
+  ...COURSE_FILES,
+  ...FOR_OTHER_LMS,
+];
 
 /** The kinds of change the log can be filtered by. Every action is in exactly one. */
 export const ACTION_GROUPS = {
@@ -48,7 +56,7 @@ export const ACTION_GROUPS = {
   coach: startingWith('ai_coach.'),
   brand: startingWith('brand.'),
   connectors: startingWith('connector.', 'connector_app.', 'meeting_server.'),
-  tools: startingWith('lti_', 'addon.'),
+  tools: [...startingWith('lti_', 'addon.'), ...FOR_OTHER_LMS],
   webhooks: startingWith('webhook.'),
   organisation: startingWith(
     'organisation.',

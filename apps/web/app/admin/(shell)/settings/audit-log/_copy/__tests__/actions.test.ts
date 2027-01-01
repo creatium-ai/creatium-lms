@@ -71,6 +71,16 @@ describe('what the log calls each change', () => {
     ]);
   });
 
+  it('has the courses that another LMS opens beside the outside tools', () => {
+    expect(ACTION_GROUPS.tools).toEqual(
+      expect.arrayContaining([
+        'course.shared_with_lms',
+        'course.lms_sharing_changed',
+        'course.lms_sharing_ended',
+      ]),
+    );
+  });
+
   it('keeps the library in its own filter', () => {
     expect(GROUP_LABELS.library).toBe('Library');
     expect([...ACTION_GROUPS.library].sort()).toEqual([

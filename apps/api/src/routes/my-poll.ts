@@ -2,6 +2,7 @@ import { AnswerPollBody, AnswerPollResponse, AttemptParams } from '@open-lms/con
 import { answerPoll, type Database, type PollRefusal } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
+import { ownAttempt } from '../learning/own-attempt.js';
 import { afterLearning, giveNextIn } from '../next-courses/give.js';
 import { toAttemptProgress } from './course-shapes.js';
 import { REFUSED } from './learning-refusals.js';
@@ -26,8 +27,10 @@ export function registerMyPoll(api: Api, db: () => Database): void {
     body: AnswerPollBody,
     response: AnswerPollResponse,
     handler: async ({ principal, params: { attemptId }, body, log }) => {
-      const { organisationId, id: userId } = principal;
-      const result = await answerPoll(db(), { organisationId, userId, attemptId, ...body });
+      const result = await answerPoll(db(), {
+        ...(await ownAttempt(db(), principal, attemptId)),
+        ...body,
+      });
       if (result.status !== 'ok') {
         throw refusalOf(result.status);
       }

@@ -7,6 +7,7 @@ import {
 import { type Database, type PeerResult, sendReview, takeWork } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
+import { ownAttempt } from '../learning/own-attempt.js';
 import { afterLearning, giveNextIn } from '../next-courses/give.js';
 import { toMyHandIns } from './hand-in-shapes.js';
 import { REFUSED } from './learning-refusals.js';
@@ -39,8 +40,15 @@ export function registerMyPeerReviews(api: Api, db: () => Database): void {
     params: AttemptParams,
     response: MyHandIns,
     errors: ['not_found', 'conflict'],
-    handler: async ({ principal: { organisationId, id: userId }, params }) =>
-      toMyHandIns(foundOrRefuse(await takeWork(db(), { organisationId, userId, ...params }))),
+    handler: async ({ principal, params }) =>
+      toMyHandIns(
+        foundOrRefuse(
+          await takeWork(db(), {
+            ...params,
+            ...(await ownAttempt(db(), principal, params.attemptId)),
+          }),
+        ),
+      ),
   });
 
   /** Sends my review, once. */
@@ -52,8 +60,8 @@ export function registerMyPeerReviews(api: Api, db: () => Database): void {
     body: SendPeerReviewBody,
     response: MyHandIns,
     errors: ['not_found', 'conflict'],
-    handler: async ({ principal: { organisationId, id: userId }, params, body, log }) => {
-      const sent = { organisationId, userId, ...params, ...body };
+    handler: async ({ principal, params, body, log }) => {
+      const sent = { ...params, ...(await ownAttempt(db(), principal, params.attemptId)), ...body };
       const result = foundOrRefuse(await sendReview(db(), sent));
       await afterLearning(log, result.events, giveNextIn(db()));
       return toMyHandIns(result);

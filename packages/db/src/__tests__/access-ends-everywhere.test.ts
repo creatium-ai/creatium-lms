@@ -45,6 +45,7 @@ const WITHOUT_THE_END: Record<string, [number, string]> = {
     4,
     'who a rule would add, as applying it does: who finished or is enrolled, also after the end',
   ],
+  'lti/shared-scores.ts': [1, 'who finished is still told to the other LMS after the end'],
   'overview/learning.ts': [1, 'reports keep everyone'],
   'overview/units.ts': [1, 'reports keep everyone'],
   'people/summary.ts': [1, 'reports keep everyone'],

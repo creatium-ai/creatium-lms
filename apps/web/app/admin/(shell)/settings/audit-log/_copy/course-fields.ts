@@ -1,3 +1,5 @@
+import { SHARED_FIELDS } from './tool-fields';
+
 /** What a change to a course was about. */
 export const COURSE_FIELDS: Readonly<Record<string, string>> = {
   title: 'name',
@@ -18,4 +20,5 @@ export const COURSE_FIELDS: Readonly<Record<string, string>> = {
   enabled: 'whether it asks for feedback',
   withNames: 'whether answers show names',
   questions: 'feedback questions',
+  ...SHARED_FIELDS,
 };

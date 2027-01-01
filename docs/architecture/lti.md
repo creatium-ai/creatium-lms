@@ -322,6 +322,53 @@ A tool can read the people of a course it is used in, with Names and Role Provis
   tool read it (`lti_tool.roster_read`). Each request has a log line, `lti roster read` or
   `lti roster refused`, with ids and the number of people.
 
+## The other way round: another LMS opens a course
+
+Here the LMS is the **tool**. An admin registers the other LMS with one course (`lti_shared_courses`),
+on Settings, Outside tools. The checks are in `packages/standards/src/lti/visit.ts`, the steps in
+`apps/api/src/lti/shared-visit.ts`, and the two addresses the other LMS uses are on the web app:
+`/auth/lti/{id}/login` and `/auth/lti/{id}/launch`.
+
+1. **Login.** The issuer, and the client and deployment ids where sent, must be the saved ones. The
+   browser goes to the saved sign-in address with a new state and nonce. Only their hashes are kept,
+   for 10 minutes. A third secret stays in an `HttpOnly` cookie of this browser.
+2. **Launch.** State and cookie are used up together, before the token is read. Then the `id_token` has
+   to be signed with a key from the saved key address, and name the saved issuer, client and
+   deployment, our launch address, the nonce, and a time in the last 5 minutes.
+3. **Account.** Registration, issuer and subject find the account, or make one with no role and a
+   made-up address that gets no mail. The email the other LMS sends is not read, so nobody is ever
+   matched to an account that was there. The person is enrolled in the course. A name that was missing
+   is taken from a later visit. No rule or learning path for the whole company, and no course after
+   a course, covers the account.
+4. **Visit.** The browser gets a token for 8 hours (`lti_shared_visits`, as a hash). The API gives it
+   no role and no permission whatever the account holds, and answers only the routes in
+   `apps/api/src/http/only-course.ts`, for this course. It is no sign-in for anything else.
+5. **This browser.** The token waits up to 10 minutes in a cookie of its own, and
+   `/auth/lti/{id}/continue` lets the person in. When somebody else is signed in,
+   `/auth/lti/{id}/ask` asks before it changes who is signed in.
+
+A changed connection, or a removed one, ends every visit.
+
+**Scores** go back only where the admin ticked it, when the course is finished: "Completed", and the
+course grade out of 100 where the course has one. Once it is ticked, that is also for who came and
+finished before. The `scores-to-other-lms` job sends them, and tries
+again for a while when the other LMS does not answer. The score address comes from the signed launch
+and must be https.
+
+**Our key.** Each shared course has a key of its own, published at `/lti/jwks/{id}` and sealed like the
+platform's. With one key for all, a company could enter the client id of another company, and its
+score address, and be handed a token that is not its own. The job seals the keys anew within a
+minute after `LTI_KEY_ENCRYPTION_KEY` changed.
+
+| Message                             | Fields                                                                           |
+| ----------------------------------- | -------------------------------------------------------------------------------- |
+| `visit from another LMS opened`     | `sharedId`                                                                       |
+| `visit from another LMS refused`    | `sharedId` and `reason`: `other_lms`, `state`, `nonce`, or what the token lacked |
+| `keys of the other LMS unavailable` | `sharedId` and `reason`                                                          |
+
+Not offered: a course inside a frame of the other LMS, choosing a course from there (Deep Linking),
+its list of members, and dynamic registration.
+
 ## Out of scope
 
 Multiple selections, non-resource Deep Linking items, line item create, change and delete

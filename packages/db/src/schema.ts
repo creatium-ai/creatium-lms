@@ -64,6 +64,7 @@ export * from './schema/groups.js';
 export * from './schema/scim.js';
 export * from './schema/lti-tools.js';
 export * from './schema/lti-launches.js';
+export * from './schema/lti-shared.js';
 export * from './schema/category-rules.js';
 export * from './schema/enrolment-rules.js';
 export * from './schema/ai-coaches.js';

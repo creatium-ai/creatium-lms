@@ -3,6 +3,7 @@ import {
   startChoice,
   findLtiTool,
   LAUNCH_LIFETIME_SECONDS,
+  sharedCourseKey,
   spendLtiAuth,
   spendLtiStart,
   type AuthenticatedLaunch,
@@ -13,6 +14,7 @@ import { isStopped } from '../addons/stopped.js';
 import { choiceToken } from './choice-return.js';
 import { launchFor } from './claims.js';
 import { logLaunched, refusedAddress } from './log-lines.js';
+import { postPage, withState } from './post-page.js';
 import { rosterAddress } from './roster-endpoint.js';
 import { readSignIn, type Refused } from './sign-in-request.js';
 import {
@@ -113,25 +115,6 @@ async function start(ctx: LtiContext, req: Request, res: Response): Promise<void
   res.location(login).end();
 }
 
-async function postPage(
-  ctx: LtiContext,
-  res: Response,
-  action: string,
-  fields: Record<string, string>,
-) {
-  const page = await lti.formPostPage({
-    action,
-    fields,
-    frameAncestors: ctx.settings.frameAncestors,
-  });
-  res.status(200).set(page.headers).set('Content-Security-Policy', page.contentSecurityPolicy);
-  res.type('html').send(page.html);
-}
-
-// The tool's state goes back as it came, and is left out when it sent none.
-const withState = (fields: Record<string, string>, state: string | undefined) =>
-  state === undefined ? fields : { ...fields, state };
-
 async function signedLaunch(ctx: LtiContext, spent: AuthenticatedLaunch, nonce: string) {
   const { publicUrl } = ctx.settings;
   const launch = launchFor(
@@ -210,9 +193,19 @@ async function authenticate(ctx: LtiContext, req: Request, res: Response): Promi
   await postPage(ctx, res, redirectUri, fields);
 }
 
+/** A tool may keep our public keys for five minutes. */
+const keepKeys = (res: Response): Response => res.set('Cache-Control', 'public, max-age=300');
+
 export function registerLaunchEndpoints(router: Router, ctx: () => LtiContext): void {
   router.get('/jwks', async (_req, res) => {
-    res.set('Cache-Control', 'public, max-age=300').json(await ctx().keys.keySet());
+    keepKeys(res).json(await ctx().keys.keySet());
+  });
+  router.get('/jwks/:sharedId', async (req, res) => {
+    const { sharedId } = req.params;
+    const key = UUID.test(sharedId) ? await sharedCourseKey(ctx().db(), sharedId) : undefined;
+    keepKeys(res)
+      .status(key ? 200 : 404)
+      .json({ keys: key ? [key] : [] });
   });
   router.post('/start', readForm, (req, res) => start(ctx(), req, res));
   router.get('/auth', (req, res) => authenticate(ctx(), req, res));

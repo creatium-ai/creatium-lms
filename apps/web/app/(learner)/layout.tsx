@@ -123,38 +123,52 @@ const PHONE = (
   </Suspense>
 );
 
+/** Nothing to choose while a policy waits, nor for who came from another LMS for one course. */
+const isAlone = (me: Me, policy: unknown): boolean =>
+  policy !== null || me.onlyCourse !== undefined;
+
+/** The pictures of the company, with the one behind everything asked for at once. */
+function earlyPictures(...of: Parameters<typeof companyPictures>) {
+  const pictures = companyPictures(...of);
+  loadEarly(pictures.background);
+  return pictures;
+}
+
 /** The theme's frame, and the page or why it cannot be shown. Each page checks again for itself. */
 export default async function LearnerLayout({ children }: { children: ReactNode }) {
   const { decision, account, brand: view, theme, coach, policy } = await loadFrame();
   const { Shell, ground, id } = theme;
   const frame = { account, brand: brandOf(ground), signOutPath: SIGN_OUT_PATH };
   if (decision.kind === 'state') {
-    const { state } = decision;
     return (
-      (await pageInstead(state)) ?? (
+      (await pageInstead(decision.state)) ?? (
         <Shell person={null} look={null} background={null} {...frame}>
-          <LearnerStateScreen {...state} signInPath={SIGN_IN_PATH} signOutPath={SIGN_OUT_PATH} />
+          <LearnerStateScreen
+            {...decision.state}
+            signInPath={SIGN_IN_PATH}
+            signOutPath={SIGN_OUT_PATH}
+          />
         </Shell>
       )
     );
   }
   const { me } = decision;
-  const { logo, icon, background } = companyPictures(view, me.organisationId);
-  loadEarly(background);
-  // Before the frame, so that it is there before anything in the page asks the server.
+  const { logo, icon, background } = earlyPictures(view, me.organisationId);
+  const alone = isAlone(me, policy);
   return companyFrame(
     me.organisationId,
     <>
+      {/* First, so that it is there before anything in the page asks the server. */}
       <LmsTab id={me.organisationId} />
       <LearnerLayoutScope layout={view.layout}>
         <Shell
           {...frame}
-          person={policy ? null : personOf(me)}
+          person={alone ? null : personOf(me)}
           brand={{ ...brandOf(ground, view.name), ...(logo ? { picture: logo } : {}) }}
           look={view.look}
           background={background}
-          coach={policy ? null : coach}
-          phone={policy ? undefined : PHONE}
+          coach={alone ? null : coach}
+          phone={alone ? undefined : PHONE}
         >
           <Unseen key={me.organisationId} icon={icon} logo={logo} id={id} />
           <FrameTheme value={id}>

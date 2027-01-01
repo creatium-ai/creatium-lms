@@ -10,6 +10,10 @@ export {
 export * from './platform-keys.js';
 export * from './roster.js';
 export * from './scores.js';
+export * from './shared-courses.js';
+export * from './shared-keys.js';
+export * from './shared-scores.js';
+export * from './shared-visits.js';
 export * from './tool-results.js';
 export { type LtiToolUse } from './tool-use.js';
 export { createLtiTool } from './add-tool.js';

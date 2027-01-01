@@ -20,6 +20,7 @@ import { type Guest, MeetingError, type Room } from '../modules/meetings/provide
 import { PROVIDERS } from '../modules/meetings/providers.js';
 import { meetingServerOf, type Meetings, NO_MEETINGS } from '../modules/meetings/settings.js';
 import { MARKS } from './course-sessions.js';
+import { ownAttempt } from '../learning/own-attempt.js';
 import { REFUSED } from './learning-refusals.js';
 import { registerMeetingServer } from './meeting-server.js';
 
@@ -109,10 +110,9 @@ function registerSessionRoom(api: Api, db: () => Database, meetings: Meetings): 
     response: RoomAddress,
     errors: ['not_found', 'conflict', 'opens_after', 'too_many_requests', 'provider_unavailable'],
     cacheControl: PRIVATE,
-    handler: ({ principal, params, log }) => {
-      const { organisationId, id: userId } = principal;
-      const ask = (enters: boolean) =>
-        roomForLearner(db(), { organisationId, userId, ...params, enters });
+    handler: async ({ principal, params, log }) => {
+      const mine = await ownAttempt(db(), principal, params.attemptId);
+      const ask = (enters: boolean) => roomForLearner(db(), { ...params, ...mine, enters });
       return enter({ principal, log, moderates: false, ask });
     },
   });

@@ -188,6 +188,7 @@ const workers = startJobs(jobWorkers, {
   packages: scorm?.store,
   toolKey: lti.ok ? lti.settings.keyEncryptionKeys.current : undefined,
   webhooks,
+  lti: { settings: lti, installMode: contextInstallMode(process.env) },
 });
 process.once('SIGTERM', () => {
   logger.info('api stopping');

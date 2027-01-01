@@ -17,6 +17,7 @@ describe('the server', () => {
     'startMailSweep',
     'startNotificationSweep',
     'startReadyCourses',
+    'startLtiScores',
     'startConnectorSync',
     'startCreatiumCourses',
     'startMoveLimit',

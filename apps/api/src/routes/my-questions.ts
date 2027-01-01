@@ -17,6 +17,7 @@ import {
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
+import { ownAttempt } from '../learning/own-attempt.js';
 import { afterLearning, giveNextIn } from '../next-courses/give.js';
 import { REFUSED } from './learning-refusals.js';
 import { judgeOf, toShown } from './question-answer.js';
@@ -82,8 +83,9 @@ function registerTries(api: Api, db: UseDb): void {
     params: AttemptParams,
     response: MyQuestions,
     errors: ['not_found', 'conflict', 'opens_after'],
-    handler: async ({ principal: { organisationId, id: userId }, params }) => {
-      const result = await myQuestions(db(), { organisationId, userId, ...params });
+    handler: async ({ principal, params }) => {
+      const mine = await ownAttempt(db(), principal, params.attemptId);
+      const result = await myQuestions(db(), { ...params, ...mine });
       if (result.status !== 'found') {
         throw NOT_NOW[result.status]();
       }
@@ -99,8 +101,9 @@ function registerTries(api: Api, db: UseDb): void {
     params: AttemptParams,
     response: MyQuestions,
     errors: ['not_found', 'conflict', 'opens_after'],
-    handler: async ({ principal: { organisationId, id: userId }, params, log }) => {
-      const result = await beginTry(db(), { organisationId, userId, ...params });
+    handler: async ({ principal, params, log }) => {
+      const mine = await ownAttempt(db(), principal, params.attemptId);
+      const result = await beginTry(db(), { ...params, ...mine });
       if (result.status !== 'begun') {
         throw NOT_NOW[result.status]();
       }
@@ -123,9 +126,14 @@ export function registerMyQuestions(api: Api, db: UseDb): void {
     body: AnswerQuestionBody,
     response: AnswerQuestionResponse,
     errors: ['not_found', 'conflict', 'opens_after'],
-    handler: async ({ principal: { organisationId, id: userId }, params, body, log }) => {
+    handler: async ({ principal, params, body, log }) => {
       const { place, answer } = body;
-      const sent = { organisationId, userId, ...params, place, judge: judgeOf(answer) };
+      const sent = {
+        ...params,
+        ...(await ownAttempt(db(), principal, params.attemptId)),
+        place,
+        judge: judgeOf(answer),
+      };
       const result = await answerQuestion(db(), sent);
       if (result.status !== 'answered') {
         throw NOT_NOW[result.status]();

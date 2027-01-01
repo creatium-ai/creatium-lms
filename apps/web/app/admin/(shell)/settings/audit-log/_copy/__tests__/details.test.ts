@@ -216,6 +216,23 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'course.backup_downloaded': ['course', {}],
   'course.backup_deleted': ['course', { name: 'Fire safety' }],
   'course.exported': ['course', { modules: '2', lessons: '12' }],
+  'course.shared_with_lms': ['course', {}],
+  'course.lms_sharing_changed': [
+    'course',
+    {
+      changed: [
+        'name',
+        'issuer',
+        'clientId',
+        'deploymentId',
+        'authenticationUrl',
+        'tokenUrl',
+        'jwksUrl',
+        'sendScores',
+      ],
+    },
+  ],
+  'course.lms_sharing_ended': ['course', {}],
   'course.learners_exported': ['course', { filter: 'late', rows: '3' }],
   'course.group_added': ['course', { courseGroup: 'Morning class', people: '3' }],
   'course.group_changed': [
