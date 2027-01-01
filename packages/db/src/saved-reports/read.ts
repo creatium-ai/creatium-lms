@@ -3,10 +3,10 @@ import { type Transaction } from '../audit.js';
 import { courseInScope } from '../courses/course-scope.js';
 import { type LearnerStatus } from '../courses/learner-status.js';
 import { notDeleted } from '../courses/not-deleted.js';
-import { courses, groups, orgUnits, savedReports, users } from '../schema.js';
+import { courses, groups, orgUnits, reportSchedules, savedReports, users } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { unitInScope, type UnitScope } from '../unit-scope.js';
-import { type ReportReader, type SavedReportRow } from './types.js';
+import { type ReportEvery, type ReportReader, type SavedReportRow } from './types.js';
 
 const r = savedReports;
 
@@ -27,6 +27,7 @@ const COLUMNS = {
   unitName: orgUnits.name,
   groupName: groups.name,
   courseTitle: courses.title,
+  emailEvery: reportSchedules.every,
 };
 
 const courseSeen = (scope: UnitScope): SQL | undefined =>
@@ -61,6 +62,10 @@ const selectReports = (db: Database | Transaction, reader: ReportReader, id?: st
       ),
     )
     .leftJoin(courses, courseSeen(scope))
+    .leftJoin(
+      reportSchedules,
+      and(eq(reportSchedules.reportId, r.id), eq(reportSchedules.userId, reader.userId)),
+    )
     .where(
       and(
         eq(r.organisationId, organisationId),
@@ -75,13 +80,14 @@ type Selected = Awaited<ReturnType<typeof selectReports>>[number];
 
 const rowOf =
   ({ userId, scope, manages }: ReportReader) =>
-  ({ report, ownerName, ...names }: Selected): SavedReportRow => {
+  ({ report, ownerName, emailEvery, ...names }: Selected): SavedReportRow => {
     const { organisationId: _company, ownerId, createdAt: _made, status, ...rest } = report;
     const mine = ownerId === userId;
     return {
       ...rest,
       ...names,
       status: status as LearnerStatus,
+      emailEvery: emailEvery as ReportEvery | null,
       mine,
       canDelete: mine || manages,
       // Whoever reads some teams only reads no other names.
@@ -91,7 +97,7 @@ const rowOf =
 
 /** The reports this person can open, by name. */
 export async function listSavedReports(
-  db: Database,
+  db: Database | Transaction,
   reader: ReportReader,
 ): Promise<SavedReportRow[]> {
   return (await selectReports(db, reader)).map(rowOf(reader));

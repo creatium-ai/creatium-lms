@@ -10,6 +10,7 @@ import { fileNameOf } from '../../../courses/_learners/learner-filter';
 import { ChangeNotice } from '../../../settings/sign-in/_screen/ChangeNotice';
 import * as C from '../_copy';
 import type { RowsView } from '../_state/rows';
+import { EmailChoice, useEmailChoice } from './EmailChoice';
 import { ReportTable } from './ReportTable';
 import { ReportTop } from './ReportTop';
 import * as S from './styles';
@@ -62,6 +63,7 @@ export function ReportScreen({
 }): JSX.Element {
   const file = useFileExport(C.filePath(report.id), fileNameOf(report.name));
   const deleting = useDeleting(report);
+  const email = useEmailChoice(report);
   return (
     <PageStack>
       <ReportTop
@@ -70,6 +72,7 @@ export function ReportScreen({
         actions={<Actions report={report} file={file} deleting={deleting} />}
       />
       <ChangeNotice changes={deleting.changes} shown={report} />
+      <ChangeNotice changes={email.changes} shown={report} />
       {C.isMissing(report) ? (
         <Notice tone="warning" role="status">
           {C.REPORT.missing}
@@ -80,6 +83,7 @@ export function ReportScreen({
           {C.FILE_PROBLEMS[file.problem]}
         </Notice>
       ) : null}
+      <EmailChoice report={report} changes={email.changes} choose={email.choose} />
       <ReportTable report={report} view={rows} />
     </PageStack>
   );

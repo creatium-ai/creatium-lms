@@ -1,4 +1,4 @@
-import { savedReports } from '../schema.js';
+import { reportSchedules, savedReports } from '../schema.js';
 import { type TestDb } from './test-db.js';
 
 /** A report of who is late, about everyone its reader may see. */
@@ -21,3 +21,15 @@ export async function seedSavedReport(
     .returning();
   return id;
 }
+
+/** Somebody gets a report by email. It is due at once unless said. */
+export const seedReportEmail = (
+  db: TestDb,
+  given: Omit<typeof reportSchedules.$inferInsert, 'every' | 'nextAt'> & {
+    every?: 'week' | 'month';
+    nextAt?: Date;
+  },
+) =>
+  db
+    .insert(reportSchedules)
+    .values({ every: 'week', nextAt: new Date(Date.now() - 1000), ...given });

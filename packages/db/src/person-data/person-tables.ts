@@ -171,18 +171,6 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     whose: own,
   },
   {
-    table: schema.savedReports,
-    time: schema.savedReports.createdAt,
-    file: 'person',
-    as: 'saved_reports',
-    why: 'the progress reports they made',
-    gives: columns('name shared created_at updated_at'),
-    leaves: columns(
-      'id organisation_id owner_id status unit_id group_id course_id fields revision',
-    ),
-    whose: ({ userId }) => sql`owner_id = ${userId}`,
-  },
-  {
     table: schema.mailQueue,
     time: schema.mailQueue.createdAt,
     file: 'person',

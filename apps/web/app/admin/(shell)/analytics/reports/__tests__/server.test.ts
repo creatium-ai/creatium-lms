@@ -5,7 +5,7 @@ import { managerOfATeam, personWith } from '../../../../../../test/me';
 import { callApi, type FailureCode } from '../../../../../_api/call';
 import { callApiFile } from '../../../../../_api/call-file';
 import { loadMe } from '../../../../../_api/me';
-import { deleteReportAction, saveReportAction } from '../_actions';
+import { deleteReportAction, emailReportAction, saveReportAction } from '../_actions';
 import { GET as exportFile } from '../[reportId]/export/route';
 import { GET as findCourses } from '../courses/route';
 
@@ -33,10 +33,12 @@ describe('saving and deleting a report', () => {
     await saveReportAction(null, { ...GIVEN, key: ID });
     await saveReportAction(ID, { ...GIVEN, revision: 1 });
     await deleteReportAction(ID, 1);
+    await emailReportAction(ID, 'week');
     expect(asked()).toEqual([
       ['POST', '/me/saved-reports'],
       ['PUT', `/me/saved-reports/${ID}`],
       ['DELETE', `/me/saved-reports/${ID}`],
+      ['PUT', `/me/saved-reports/${ID}/email`],
     ]);
     expect(revalidatePath).toHaveBeenCalledWith('/admin/analytics/reports', 'layout');
   });
@@ -46,6 +48,7 @@ describe('saving and deleting a report', () => {
     expect(await saveReportAction('../x', { ...GIVEN, revision: 1 })).toEqual(refused);
     expect(await saveReportAction(null, { ...GIVEN, key: ID, fields: [] })).toEqual(refused);
     expect(await deleteReportAction(ID, 'x')).toEqual(refused);
+    expect(await emailReportAction(ID, 'day')).toEqual(refused);
     expect(callApi).not.toHaveBeenCalled();
   });
 
@@ -53,6 +56,7 @@ describe('saving and deleting a report', () => {
     ['moved', ['conflict', 409, 'body.revision']],
     ['full', ['conflict', 409, 'limit']],
     ['full_shared', ['conflict', 409, 'sharedLimit']],
+    ['full_emails', ['conflict', 409, 'emailLimit']],
     ['no_such_choice', ['conflict', 409, 'choice']],
     ['busy', ['conflict', 409]],
     ['gone', ['not_found', 404]],

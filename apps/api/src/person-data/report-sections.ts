@@ -10,4 +10,11 @@ export const REPORT_SECTIONS = {
       ['created_at', 'Made'],
     ],
   },
+  reports_by_email: {
+    title: 'Reports they get by email',
+    columns: [
+      ['every', 'Every'],
+      ['created_at', 'Since'],
+    ],
+  },
 } as const satisfies Readonly<Record<string, Section>>;

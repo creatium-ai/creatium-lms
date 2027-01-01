@@ -4,6 +4,7 @@ import {
   SavedReport,
   SavedReports,
   type NewSavedReportBody,
+  type ReportEmailBody,
   type SavedReportChangesBody,
 } from '@open-lms/contracts';
 import { z } from 'zod';
@@ -31,6 +32,9 @@ export const createReport = (body: NewSavedReportBody) =>
 
 export const changeReport = (id: string, body: SavedReportChangesBody) =>
   callAdminApi({ method: 'PUT', path: mine(id), body, shape: SavedReport });
+
+export const changeReportEmail = (id: string, body: ReportEmailBody) =>
+  callAdminApi({ method: 'PUT', path: `${mine(id)}/email`, body, shape: SavedReport });
 
 export const deleteReport = (id: string, revision: number) =>
   callAdminApi({

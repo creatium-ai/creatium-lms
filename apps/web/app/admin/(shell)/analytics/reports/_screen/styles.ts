@@ -17,6 +17,9 @@ export const Columns = styled('div')(({ theme }) => ({
   },
 }));
 
+/** One choice, no wider than its words need. */
+export const Narrow = styled('div')({ width: '100%', maxWidth: 320 });
+
 export const Wrong = styled('p')(({ theme }) => ({
   ...theme.typography.bodySm,
   margin: 0,

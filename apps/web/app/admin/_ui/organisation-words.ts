@@ -24,6 +24,7 @@ export const ORGANISATION_DID: Readonly<Record<string, string>> = {
   'saved_report.changed': 'changed',
   'saved_report.deleted': 'deleted',
   'saved_report.exported': 'downloaded',
+  'saved_report.email_changed': 'changed their emails about',
   'own_field.created': 'created',
   'own_field.updated': 'changed',
   'own_field.deleted': 'deleted',

@@ -10,7 +10,7 @@ import { ApiError } from '../errors.js';
 const conflict = (message: string, path?: string) => (): ApiError =>
   new ApiError('conflict', message, path === undefined ? undefined : [{ path, message }]);
 
-const { reports, shared } = SAVED_REPORT_LIMITS;
+const { reports, shared, emails } = SAVED_REPORT_LIMITS;
 const GONE = 'The team, group or course is gone. Choose another';
 
 const REFUSALS: Record<ReportRefusal, () => ApiError> = {
@@ -20,6 +20,7 @@ const REFUSALS: Record<ReportRefusal, () => ApiError> = {
   no_such_choice: conflict(GONE, 'choice'),
   too_many: conflict(`You can have up to ${reports} reports`, 'limit'),
   too_many_shared: conflict(`Your company can share up to ${shared} reports`, 'sharedLimit'),
+  too_many_emails: conflict(`You can get up to ${emails} reports by email`, 'emailLimit'),
   made_otherwise: conflict('This report was made already, but not like this', 'body.key'),
   changed: conflict('Someone changed this report, so nothing was saved', 'body.revision'),
   busy: conflict('Someone else is changing reports right now. Try again.'),
@@ -43,7 +44,8 @@ export const toSummary = (report: SavedReportRow): SavedReportSummary => ({
   updatedAt: report.updatedAt.toISOString(),
 });
 
-export const toReport = (report: SavedReportRow): SavedReport => ({
+/** `byEmail`: whether the reader can get reports by email. */
+export const toReport = (report: SavedReportRow, byEmail = true): SavedReport => ({
   ...toSummary(report),
   unitId: report.unitId,
   groupId: report.groupId,
@@ -54,6 +56,7 @@ export const toReport = (report: SavedReportRow): SavedReport => ({
   fields: fieldsOf(report),
   revision: report.revision,
   canDelete: report.canDelete,
+  ...(byEmail && { emailEvery: report.emailEvery }),
 });
 
 export function reportOr(outcome: ReportOutcome): SavedReport {

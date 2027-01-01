@@ -1,6 +1,7 @@
 import 'server-only';
 import {
   NewSavedReportBody,
+  ReportEmailBody,
   SavedReportChangesBody,
   SavedReportParams,
   SavedReportSeen,
@@ -8,7 +9,12 @@ import {
 } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import type { ApiFailure, ApiResult } from '../../../../../_api/admin-call';
-import { changeReport, createReport, deleteReport } from '../../../../../_api/saved-reports';
+import {
+  changeReport,
+  changeReportEmail,
+  createReport,
+  deleteReport,
+} from '../../../../../_api/saved-reports';
 import { REPORTS_PATH } from '../_copy';
 import type { ReportReason } from '../_reasons';
 
@@ -41,6 +47,7 @@ const REASONS: Readonly<Record<ApiFailure['kind'], ReportReason>> = {
 const CONFLICTS: Readonly<Record<string, ReportReason>> = {
   limit: 'full',
   sharedLimit: 'full_shared',
+  emailLimit: 'full_emails',
   choice: 'no_such_choice',
   'body.revision': 'moved',
   'body.key': 'made_otherwise',
@@ -63,12 +70,9 @@ function send(id: unknown, input: unknown): Promise<ApiResult<SavedReport>> | nu
   return params.success && body.success ? changeReport(params.data.id, body.data) : null;
 }
 
-/** Makes a report, without an `id`, or changes one. */
-export async function saveReport(
-  id: unknown,
-  input: unknown,
-): Promise<{ kind: 'saved'; report: SavedReport } | Refused> {
-  const answer = await send(id, input);
+type Saved = { kind: 'saved'; report: SavedReport } | Refused;
+
+function savedOr(answer: ApiResult<SavedReport> | null): Saved {
   if (answer === null) {
     return refused('failed');
   }
@@ -77,6 +81,18 @@ export async function saveReport(
   }
   revalidatePath(REPORTS_PATH, 'layout');
   return { kind: 'saved', report: answer.data };
+}
+
+/** Makes a report, without an `id`, or changes one. */
+export const saveReport = async (id: unknown, input: unknown): Promise<Saved> =>
+  savedOr(await send(id, input));
+
+/** Sends a report to this person by email, every week or month, or stops it. */
+export async function emailReport(id: unknown, every: unknown): Promise<Saved> {
+  const params = SavedReportParams.safeParse({ id });
+  const body = ReportEmailBody.safeParse({ every });
+  const isAsked = params.success && body.success;
+  return savedOr(isAsked ? await changeReportEmail(params.data.id, body.data) : null);
 }
 
 /** Deletes a report as it was shown. */

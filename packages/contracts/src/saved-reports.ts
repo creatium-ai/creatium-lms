@@ -11,6 +11,8 @@ export const SAVED_REPORT_LIMITS = {
   reports: 50,
   /** Shared reports one company can have. */
   shared: 200,
+  /** Reports one person can get by email. */
+  emails: 10,
 } as const;
 
 /** What a report can say about a person in a course, in the order its columns stand. */
@@ -105,6 +107,17 @@ export const SavedReportSeen = z.strictObject({
     .transform(Number),
 });
 
+/** Each Monday, or on the first of each month. */
+export const ReportEvery = z.enum(['week', 'month']);
+export type ReportEvery = z.infer<typeof ReportEvery>;
+
+/** Always for the caller: nobody asks for another person. */
+export const ReportEmailBody = z.strictObject({
+  /** Null to stop. */
+  every: ReportEvery.nullable(),
+});
+export type ReportEmailBody = z.infer<typeof ReportEmailBody>;
+
 export const SavedReportParams = z.object({ id: Id });
 
 export const SavedReportSummary = z.object({
@@ -132,6 +145,11 @@ export const SavedReport = SavedReportSummary.extend({
   revision: Count,
   /** Its owner, and for a shared one also who manages the company's settings. */
   canDelete: z.boolean(),
+  /**
+   * How often the caller gets it by email. Null: not at all. Left out for who can have none, as an
+   * auditor, and by an API from before there were any.
+   */
+  emailEvery: ReportEvery.nullable().optional(),
 });
 export type SavedReport = z.infer<typeof SavedReport>;
 

@@ -165,6 +165,32 @@ describe('who may keep and open reports', () => {
   });
 });
 
+describe('a report by email', () => {
+  const email = (who: Caller, id: string, every: string | null) =>
+    w.as(who).put(`${MINE}/${id}/email`).send({ every });
+
+  it('is asked for by each reader for themselves, and stopped', async () => {
+    const { id } = await save(admin);
+    expect((await email(manager, id, 'week').expect(200)).body.emailEvery).toBe('week');
+    const everyOf = async (who: Caller) =>
+      (await w.as(who).get(`${REPORTS}/${id}`).expect(200)).body.emailEvery;
+    expect([await everyOf(manager), await everyOf(admin)]).toEqual(['week', null]);
+    await email(manager, id, 'day').expect(400);
+    await email(manager, id, null).expect(200);
+    expect(await everyOf(manager)).toBeNull();
+  });
+
+  it('is not for a report the person cannot open, nor for an auditor', async () => {
+    const { id } = await save(admin, { shared: false });
+    await email(manager, id, 'week').expect(404);
+    const auditor = await w.signedIn(tree.org, 'auditor');
+    const shared = await save(admin);
+    await email(auditor, shared.id, 'week').expect(403);
+    const { body } = await w.as(auditor).get(`${REPORTS}/${shared.id}`).expect(200);
+    expect(body).not.toHaveProperty('emailEvery');
+  });
+});
+
 describe('saved reports follow the roles of this sign-in', () => {
   const ask = (who: Caller, id: string) => {
     const calls = w.as(who);
@@ -172,6 +198,7 @@ describe('saved reports follow the roles of this sign-in', () => {
       add: () => calls.post(MINE).send({ ...LATE, key: crypto.randomUUID() }),
       change: () => calls.put(`${MINE}/${id}`).send({ ...LATE, name: 'Another', revision: 0 }),
       remove: () => calls.delete(`${MINE}/${id}`).query({ revision: 0 }),
+      email: () => calls.put(`${MINE}/${id}/email`).send({ every: 'week' }),
       reads: ['', `/${id}`, `/${id}/rows`, `/${id}/export`].map((part) => `${REPORTS}${part}`),
     };
   };
@@ -183,12 +210,13 @@ describe('saved reports follow the roles of this sign-in', () => {
     await asked.add().expect(403);
     await asked.change().expect(403);
     await asked.remove().expect(403);
+    await asked.email().expect(403);
     for (const path of asked.reads) {
       await w.as(admin).get(path).expect(403);
     }
     vi.unstubAllEnvs();
     const { body } = await w.as(admin).get(`${REPORTS}/${id}`).expect(200);
-    expect(body).toMatchObject({ name: LATE.name, revision: 0 });
+    expect(body).toMatchObject({ name: LATE.name, revision: 0, emailEvery: null });
   });
 
   it('and reach one team when that is all it gives', async () => {
@@ -203,6 +231,12 @@ describe('saved reports follow the roles of this sign-in', () => {
     const own = await save(both);
     const names = (await rows(both, own.id)).items.map(({ cells }) => cells[0]);
     expect(names).not.toContain('Bo');
+    await w.as(both).put(`${MINE}/${own.id}/email`).send({ every: 'week' }).expect(200);
+    const [kept] = await w.db
+      .select({ codeRoles: schema.reportSchedules.codeRoles })
+      .from(schema.reportSchedules)
+      .where(eq(schema.reportSchedules.reportId, own.id));
+    expect(kept).toEqual({ codeRoles: false });
   });
 });
 

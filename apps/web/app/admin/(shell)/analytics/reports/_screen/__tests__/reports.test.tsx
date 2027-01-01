@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { navigation, resetNavigation } from '../../../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../../../test/render';
-import { deleteReportAction, saveReportAction } from '../../_actions';
+import { deleteReportAction, emailReportAction, saveReportAction } from '../../_actions';
 import type { RowsView } from '../../_state/rows';
 import { ReportFormScreen } from '../ReportFormScreen';
 import { ReportScreen } from '../ReportScreen';
@@ -14,7 +14,11 @@ vi.mock(
   'next/navigation',
   async () => (await import('../../../../../../../test/next-navigation')).navigationMock,
 );
-vi.mock('../../_actions', () => ({ saveReportAction: vi.fn(), deleteReportAction: vi.fn() }));
+vi.mock('../../_actions', () => ({
+  saveReportAction: vi.fn(),
+  deleteReportAction: vi.fn(),
+  emailReportAction: vi.fn(),
+}));
 vi.mock('../../../../courses/_actions/actions', () => ({ findAudiencesAction: vi.fn() }));
 
 const ID = '11111111-1111-4111-8111-111111111111';
@@ -37,9 +41,11 @@ const ROWS: RowsView = {
   next: 'c2',
   recovered: false,
 };
+const EMAIL_ME = 'Email it to me';
 const actor = userEvent.setup();
 const save = vi.mocked(saveReportAction);
 const remove = vi.mocked(deleteReportAction);
+const email = vi.mocked(emailReportAction);
 const press = (name: string) => actor.click(screen.getByRole('button', { name }));
 const open = (more: Partial<SavedReport> = {}, rows: RowsView = ROWS) =>
   renderInTheme(<ReportScreen report={{ ...REPORT, ...more }} rows={rows} />);
@@ -49,6 +55,7 @@ beforeEach(() => {
   window.sessionStorage.clear();
   Element.prototype.scrollIntoView = vi.fn();
   save.mockReset().mockResolvedValue({ kind: 'saved', report: REPORT });
+  email.mockReset().mockResolvedValue({ kind: 'saved', report: REPORT });
   remove.mockReset().mockResolvedValue({ kind: 'deleted' });
 });
 afterEach(cleanup);
@@ -104,6 +111,24 @@ describe('a report', () => {
     open({ unitName: null }, { ...ROWS, rows: [], next: null } as RowsView);
     expect(screen.getByText(/is gone, or you cannot see it/)).toBeTruthy();
     expect(screen.getByText('Nobody is in this report now')).toBeTruthy();
+  });
+
+  it('comes by email as often as the person chooses, if they can get any', async () => {
+    open();
+    expect(screen.queryByRole('combobox', { name: EMAIL_ME })).toBeNull();
+    cleanup();
+    open({ mine: false, canDelete: false, emailEvery: null });
+    const choose = async (name: string) => {
+      await actor.click(screen.getByRole('combobox', { name: EMAIL_ME }));
+      await actor.click(screen.getByRole('option', { name }));
+    };
+    await choose('Every Monday');
+    expect(email).toHaveBeenCalledWith(ID, 'week');
+    // Once to see, and once in the region that is read out.
+    expect(screen.getAllByText('Saved. You get it by email from the next one on.')).toHaveLength(2);
+    email.mockResolvedValue({ kind: 'refused', reason: 'full_emails', requestId: null });
+    await choose('On the 1st of each month');
+    expect(screen.getByRole('alert').textContent).toMatch(/up to 10 reports by email/);
   });
 
   it('is deleted after one question', async () => {

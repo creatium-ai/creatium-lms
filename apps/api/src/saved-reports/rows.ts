@@ -1,6 +1,7 @@
 import { LEARNERS_FILE_ROWS, type ReportRows } from '@open-lms/contracts';
 import {
   choiceMissing,
+  countAllLearners,
   listAllLearners,
   pageOfAllLearners,
   type AllLearnersRequest,
@@ -64,6 +65,25 @@ export async function reportPage(
     })),
     nextCursor: reportCursor(next),
   };
+}
+
+/** What an email says of a report: its first lines, and how many there are. */
+export interface ToldReport extends Pick<ReportRows, 'fields'> {
+  lines: ReportRows['items'][number]['cells'][];
+  total: number;
+  /** Its team, group or course is gone, or not for the reader to see. */
+  gone: boolean;
+}
+
+export async function tellReport(
+  db: Database,
+  about: { scope: UnitScope; report: SavedReportRow },
+  limit: number,
+): Promise<ToldReport> {
+  const asked = askedOf(about.scope, about.report);
+  const { fields, items } = await reportPage(db, about, { limit });
+  const total = asked ? await countAllLearners(db, asked) : 0;
+  return { fields, lines: items.map(({ cells }) => cells), total, gone: !asked };
 }
 
 /** The same lines as one file. Refused rather than cut short. */
