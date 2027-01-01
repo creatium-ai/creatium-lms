@@ -41,12 +41,15 @@ describe('an auditor', () => {
     },
   );
 
-  // A write anyone may make is about their own learning, or proved by the token in an invite link.
+  // A write anyone may make is about their own learning, or proved by the token in an invite link,
+  // or by the signed answer of another LMS.
   it('writes only what everyone may: their own learning and the first password of an invite', () => {
     const open = writes.filter((route) => allows(route.access, AUDITOR));
     expect(open.map(nameOf)).toEqual(writes.filter(forEveryone).map(nameOf));
     expect(open.filter(({ path }) => !path.startsWith('/me/')).map(nameOf)).toEqual([
       'post /invites/open/:token/password',
+      'post /from-other-lms/:sharedId/start',
+      'post /from-other-lms/:sharedId/finish',
     ]);
   });
 
