@@ -1,6 +1,6 @@
 {
-  "id": "8f347ae2-2dbf-4747-a371-25bc45c00634",
-  "prevId": "5706deed-e8af-43ea-8ea5-cec0fecb4b6c",
+  "id": "5706deed-e8af-43ea-8ea5-cec0fecb4b6c",
+  "prevId": "f9427225-d818-4ee8-b612-754b3ad9dc6b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -18461,6 +18461,90 @@
       },
       "isRLSEnabled": false
     },
+    "public.pending_import_codes": {
+      "name": "pending_import_codes",
+      "schema": "",
+      "columns": {
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "pending_import_codes_overdue": {
+          "name": "pending_import_codes_overdue",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pending_import_codes_person_organisation_fk": {
+          "name": "pending_import_codes_person_organisation_fk",
+          "tableFrom": "pending_import_codes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "person_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pending_import_codes_organisation_id_person_id_pk": {
+          "name": "pending_import_codes_organisation_id_person_id_pk",
+          "columns": [
+            "organisation_id",
+            "person_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.company_join_requests": {
       "name": "company_join_requests",
       "schema": "",
@@ -19906,429 +19990,6 @@
       },
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.badge_awards": {
-      "name": "badge_awards",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "badge_id": {
-          "name": "badge_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "earned_by": {
-          "name": "earned_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "given_at": {
-          "name": "given_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "taken_back_at": {
-          "name": "taken_back_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "taken_back_by_admin": {
-          "name": "taken_back_by_admin",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        }
-      },
-      "indexes": {
-        "badge_awards_held": {
-          "name": "badge_awards_held",
-          "columns": [
-            {
-              "expression": "badge_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"badge_awards\".\"taken_back_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "badge_awards_of_person": {
-          "name": "badge_awards_of_person",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "badge_awards_of_company": {
-          "name": "badge_awards_of_company",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "badge_awards_badge": {
-          "name": "badge_awards_badge",
-          "tableFrom": "badge_awards",
-          "tableTo": "badges",
-          "columnsFrom": [
-            "badge_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "badge_awards_person": {
-          "name": "badge_awards_person",
-          "tableFrom": "badge_awards",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "badge_awards_by_admin": {
-          "name": "badge_awards_by_admin",
-          "value": "not \"badge_awards\".\"taken_back_by_admin\" or \"badge_awards\".\"taken_back_at\" is not null"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.badge_goals": {
-      "name": "badge_goals",
-      "schema": "",
-      "columns": {
-        "badge_id": {
-          "name": "badge_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "course_id": {
-          "name": "course_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "path_id": {
-          "name": "path_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "badge_goals_of_company": {
-          "name": "badge_goals_of_company",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "badge_goals_of_course": {
-          "name": "badge_goals_of_course",
-          "columns": [
-            {
-              "expression": "course_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "badge_goals_of_path": {
-          "name": "badge_goals_of_path",
-          "columns": [
-            {
-              "expression": "path_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "badge_goals_badge": {
-          "name": "badge_goals_badge",
-          "tableFrom": "badge_goals",
-          "tableTo": "badges",
-          "columnsFrom": [
-            "badge_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "badge_goals_course": {
-          "name": "badge_goals_course",
-          "tableFrom": "badge_goals",
-          "tableTo": "courses",
-          "columnsFrom": [
-            "course_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "badge_goals_path": {
-          "name": "badge_goals_path",
-          "tableFrom": "badge_goals",
-          "tableTo": "learning_paths",
-          "columnsFrom": [
-            "path_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "badge_goals_one": {
-          "name": "badge_goals_one",
-          "value": "num_nonnulls(\"badge_goals\".\"course_id\", \"badge_goals\".\"path_id\") = 1"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.badges": {
-      "name": "badges",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "about": {
-          "name": "about",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "shape": {
-          "name": "shape",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "active": {
-          "name": "active",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "revision": {
-          "name": "revision",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "badges_list": {
-          "name": "badges_list",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "badges_organisation_id_organisations_id_fk": {
-          "name": "badges_organisation_id_organisations_id_fk",
-          "tableFrom": "badges",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "badges_company": {
-          "name": "badges_company",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "organisation_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "badges_name": {
-          "name": "badges_name",
-          "value": "char_length(\"badges\".\"name\") between 1 and 80"
-        },
-        "badges_about": {
-          "name": "badges_about",
-          "value": "char_length(\"badges\".\"about\") between 1 and 500"
-        },
-        "badges_shape": {
-          "name": "badges_shape",
-          "value": "\"badges\".\"shape\" in ('round', 'shield', 'hexagon', 'star')"
-        }
-      },
       "isRLSEnabled": false
     }
   },

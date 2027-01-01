@@ -1,6 +1,6 @@
 {
-  "id": "a9ead197-4018-4a92-b7e2-e08311bd0c61",
-  "prevId": "48fdd6c0-a2c9-478b-a554-675418cbed7f",
+  "id": "48fdd6c0-a2c9-478b-a554-675418cbed7f",
+  "prevId": "8f347ae2-2dbf-4747-a371-25bc45c00634",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -18461,6 +18461,90 @@
       },
       "isRLSEnabled": false
     },
+    "public.pending_import_codes": {
+      "name": "pending_import_codes",
+      "schema": "",
+      "columns": {
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "pending_import_codes_overdue": {
+          "name": "pending_import_codes_overdue",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pending_import_codes_person_organisation_fk": {
+          "name": "pending_import_codes_person_organisation_fk",
+          "tableFrom": "pending_import_codes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "person_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pending_import_codes_organisation_id_person_id_pk": {
+          "name": "pending_import_codes_organisation_id_person_id_pk",
+          "columns": [
+            "organisation_id",
+            "person_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.company_join_requests": {
       "name": "company_join_requests",
       "schema": "",
@@ -19406,24 +19490,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "import_uid": {
-          "name": "import_uid",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "import_part": {
-          "name": "import_part",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "import_hash": {
-          "name": "import_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -19509,15 +19575,6 @@
             "id",
             "organisation_id"
           ]
-        },
-        "calendar_events_import": {
-          "name": "calendar_events_import",
-          "nullsNotDistinct": false,
-          "columns": [
-            "organisation_id",
-            "import_uid",
-            "import_part"
-          ]
         }
       },
       "policies": {},
@@ -19557,10 +19614,6 @@
         "calendar_events_course_has_one": {
           "name": "calendar_events_course_has_one",
           "value": "(\"calendar_events\".\"audience\" = 'course') = (\"calendar_events\".\"course_id\" is not null)"
-        },
-        "calendar_events_import_is_whole": {
-          "name": "calendar_events_import_is_whole",
-          "value": "num_nonnulls(\"calendar_events\".\"import_uid\", \"calendar_events\".\"import_part\", \"calendar_events\".\"import_hash\") in (0, 3)"
         }
       },
       "isRLSEnabled": false

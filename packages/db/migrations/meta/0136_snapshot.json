@@ -1,6 +1,6 @@
 {
-  "id": "d09bb9e9-9eae-4a43-af92-e4450de474f7",
-  "prevId": "1667cdfe-b182-40d7-a6f2-4ec05d6148c4",
+  "id": "e0d16a53-e6e1-4acc-89c3-69e5cd4f22fb",
+  "prevId": "52134f0a-7527-40d9-9e23-ad726ad9eb2b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -18397,87 +18397,33 @@
       },
       "isRLSEnabled": false
     },
-    "public.company_join_requests": {
-      "name": "company_join_requests",
+    "public.pending_import_codes": {
+      "name": "pending_import_codes",
       "schema": "",
       "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
         "organisation_id": {
           "name": "organisation_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "email": {
-          "name": "email",
-          "type": "text",
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "code_hash": {
-          "name": "code_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tries": {
-          "name": "tries",
-          "type": "integer",
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
-          "default": 0
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "confirmed_at": {
-          "name": "confirmed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
+          "default": "now()"
         }
       },
       "indexes": {
-        "company_join_requests_email": {
-          "name": "company_join_requests_email",
-          "columns": [
-            {
-              "expression": "email",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "company_join_requests_expiry": {
-          "name": "company_join_requests_expiry",
-          "columns": [
-            {
-              "expression": "expires_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "company_join_requests_one_waiting": {
-          "name": "company_join_requests_one_waiting",
+        "pending_import_codes_overdue": {
+          "name": "pending_import_codes_overdue",
           "columns": [
             {
               "expression": "organisation_id",
@@ -18486,117 +18432,53 @@
               "nulls": "last"
             },
             {
-              "expression": "email",
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "person_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
-          "isUnique": true,
-          "where": "\"company_join_requests\".\"confirmed_at\" is not null",
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
         }
       },
       "foreignKeys": {
-        "company_join_requests_organisation_id_organisations_id_fk": {
-          "name": "company_join_requests_organisation_id_organisations_id_fk",
-          "tableFrom": "company_join_requests",
-          "tableTo": "organisations",
+        "pending_import_codes_person_organisation_fk": {
+          "name": "pending_import_codes_person_organisation_fk",
+          "tableFrom": "pending_import_codes",
+          "tableTo": "users",
           "columnsFrom": [
+            "person_id",
             "organisation_id"
           ],
           "columnsTo": [
-            "id"
+            "id",
+            "organisation_id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "pending_import_codes_organisation_id_person_id_pk": {
+          "name": "pending_import_codes_organisation_id_person_id_pk",
+          "columns": [
+            "organisation_id",
+            "person_id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "company_join_requests_lower_case": {
-          "name": "company_join_requests_lower_case",
-          "value": "\"company_join_requests\".\"email\" = lower(\"company_join_requests\".\"email\")"
-        },
-        "company_join_requests_tries": {
-          "name": "company_join_requests_tries",
-          "value": "\"company_join_requests\".\"tries\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.company_registrations": {
-      "name": "company_registrations",
-      "schema": "",
-      "columns": {
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "enabled": {
-          "name": "enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "needs_approval": {
-          "name": "needs_approval",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "domains": {
-          "name": "domains",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
-        },
-        "revision": {
-          "name": "revision",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "company_registrations_organisation_id_organisations_id_fk": {
-          "name": "company_registrations_organisation_id_organisations_id_fk",
-          "tableFrom": "company_registrations",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "company_registrations_domains": {
-          "name": "company_registrations_domains",
-          "value": "cardinality(\"company_registrations\".\"domains\") <= 20"
-        },
-        "company_registrations_on_with_domain": {
-          "name": "company_registrations_on_with_domain",
-          "value": "not \"company_registrations\".\"enabled\" or cardinality(\"company_registrations\".\"domains\") > 0"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

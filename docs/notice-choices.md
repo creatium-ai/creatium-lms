@@ -16,7 +16,8 @@ is one kind of notice and the way it arrives.
 - **Only the email or the alert stops.** Due dates stay on the home page and in the course. Messages
   still come to the inbox.
 - **It counts from the next send.** An email that waits in the [queue](mail-queue.md) is checked again
-  right before it goes out. Turning it on again does not bring back what was skipped.
+  right before it goes out. Turned on again within a day, what was skipped
+  can still come.
 - **Nobody else changes.** The audit log says who turned what on or off.
 
 Some emails have no switch, because people need them: invites, sign-in codes, and the notice that

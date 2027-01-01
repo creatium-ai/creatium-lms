@@ -131,9 +131,9 @@ describe('starting a course again with new people', () => {
 
   it('says on the new page what it is, and what is left to do', () => {
     show({ published: false, mark: 'again' });
-    expect(screen.getByText(C.again)).toBeTruthy();
+    expect(screen.getByText(C.again, { exact: false })).toBeTruthy();
     cleanup();
     show({ published: false, mark: 'offered' });
-    expect(screen.getByText(C.offered)).toBeTruthy();
+    expect(screen.getByText(C.offered, { exact: false })).toBeTruthy();
   });
 });

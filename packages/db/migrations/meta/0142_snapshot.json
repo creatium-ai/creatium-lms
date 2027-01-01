@@ -1,6 +1,6 @@
 {
-  "id": "99ac946a-3055-4cbd-a170-8163c0c0a832",
-  "prevId": "006e149a-67a2-41ac-bcf5-9925bc7fc5be",
+  "id": "006e149a-67a2-41ac-bcf5-9925bc7fc5be",
+  "prevId": "118f2662-1fb7-46e8-bb5e-48ddaa423db3",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -18430,6 +18430,90 @@
       },
       "isRLSEnabled": false
     },
+    "public.pending_import_codes": {
+      "name": "pending_import_codes",
+      "schema": "",
+      "columns": {
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "pending_import_codes_overdue": {
+          "name": "pending_import_codes_overdue",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pending_import_codes_person_organisation_fk": {
+          "name": "pending_import_codes_person_organisation_fk",
+          "tableFrom": "pending_import_codes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "person_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pending_import_codes_organisation_id_person_id_pk": {
+          "name": "pending_import_codes_organisation_id_person_id_pk",
+          "columns": [
+            "organisation_id",
+            "person_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.company_join_requests": {
       "name": "company_join_requests",
       "schema": "",
@@ -19115,390 +19199,6 @@
         "report_schedules_every": {
           "name": "report_schedules_every",
           "value": "\"report_schedules\".\"every\" in ('week', 'month')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.calendar_event_audience": {
-      "name": "calendar_event_audience",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "event_id": {
-          "name": "event_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "group_id": {
-          "name": "group_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "org_unit_id": {
-          "name": "org_unit_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "calendar_event_audience_of_company": {
-          "name": "calendar_event_audience_of_company",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "calendar_event_audience_by_group": {
-          "name": "calendar_event_audience_by_group",
-          "columns": [
-            {
-              "expression": "group_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "calendar_event_audience_by_unit": {
-          "name": "calendar_event_audience_by_unit",
-          "columns": [
-            {
-              "expression": "org_unit_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "calendar_event_audience_event_fk": {
-          "name": "calendar_event_audience_event_fk",
-          "tableFrom": "calendar_event_audience",
-          "tableTo": "calendar_events",
-          "columnsFrom": [
-            "event_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "calendar_event_audience_group_fk": {
-          "name": "calendar_event_audience_group_fk",
-          "tableFrom": "calendar_event_audience",
-          "tableTo": "groups",
-          "columnsFrom": [
-            "group_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "calendar_event_audience_unit_fk": {
-          "name": "calendar_event_audience_unit_fk",
-          "tableFrom": "calendar_event_audience",
-          "tableTo": "org_units",
-          "columnsFrom": [
-            "org_unit_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "calendar_event_audience_group": {
-          "name": "calendar_event_audience_group",
-          "nullsNotDistinct": false,
-          "columns": [
-            "event_id",
-            "group_id"
-          ]
-        },
-        "calendar_event_audience_unit": {
-          "name": "calendar_event_audience_unit",
-          "nullsNotDistinct": false,
-          "columns": [
-            "event_id",
-            "org_unit_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "calendar_event_audience_is_one": {
-          "name": "calendar_event_audience_is_one",
-          "value": "num_nonnulls(\"calendar_event_audience\".\"group_id\", \"calendar_event_audience\".\"org_unit_id\") = 1"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.calendar_events": {
-      "name": "calendar_events",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "all_day": {
-          "name": "all_day",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "starts_at": {
-          "name": "starts_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ends_at": {
-          "name": "ends_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "time_zone": {
-          "name": "time_zone",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "place": {
-          "name": "place",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "link": {
-          "name": "link",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "audience": {
-          "name": "audience",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "course_id": {
-          "name": "course_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "revision": {
-          "name": "revision",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "calendar_events_by_end": {
-          "name": "calendar_events_by_end",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "ends_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "calendar_events_course": {
-          "name": "calendar_events_course",
-          "columns": [
-            {
-              "expression": "course_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "calendar_events_organisation_id_organisations_id_fk": {
-          "name": "calendar_events_organisation_id_organisations_id_fk",
-          "tableFrom": "calendar_events",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "calendar_events_course_company_fk": {
-          "name": "calendar_events_course_company_fk",
-          "tableFrom": "calendar_events",
-          "tableTo": "courses",
-          "columnsFrom": [
-            "course_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "calendar_events_company": {
-          "name": "calendar_events_company",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "organisation_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "calendar_events_title": {
-          "name": "calendar_events_title",
-          "value": "char_length(\"calendar_events\".\"title\") between 1 and 120"
-        },
-        "calendar_events_place": {
-          "name": "calendar_events_place",
-          "value": "char_length(\"calendar_events\".\"place\") between 1 and 200"
-        },
-        "calendar_events_note": {
-          "name": "calendar_events_note",
-          "value": "char_length(\"calendar_events\".\"note\") between 1 and 1000"
-        },
-        "calendar_events_link": {
-          "name": "calendar_events_link",
-          "value": "\"calendar_events\".\"link\" ~ '^https://' and char_length(\"calendar_events\".\"link\") <= 2048"
-        },
-        "calendar_events_time_zone": {
-          "name": "calendar_events_time_zone",
-          "value": "char_length(\"calendar_events\".\"time_zone\") between 1 and 128"
-        },
-        "calendar_events_ends_later": {
-          "name": "calendar_events_ends_later",
-          "value": "\"calendar_events\".\"ends_at\" > \"calendar_events\".\"starts_at\""
-        },
-        "calendar_events_whole_days": {
-          "name": "calendar_events_whole_days",
-          "value": "not \"calendar_events\".\"all_day\" or (\"calendar_events\".\"starts_at\" at time zone 'UTC' = date_trunc('day', \"calendar_events\".\"starts_at\" at time zone 'UTC') and \"calendar_events\".\"ends_at\" at time zone 'UTC' = date_trunc('day', \"calendar_events\".\"ends_at\" at time zone 'UTC'))"
-        },
-        "calendar_events_audience": {
-          "name": "calendar_events_audience",
-          "value": "\"calendar_events\".\"audience\" in ('everyone', 'chosen', 'course')"
-        },
-        "calendar_events_course_has_one": {
-          "name": "calendar_events_course_has_one",
-          "value": "(\"calendar_events\".\"audience\" = 'course') = (\"calendar_events\".\"course_id\" is not null)"
         }
       },
       "isRLSEnabled": false

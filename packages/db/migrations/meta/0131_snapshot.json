@@ -1,6 +1,6 @@
 {
-  "id": "edbb1959-0d9e-4384-b7be-09f1fb5838d6",
-  "prevId": "7ac74b5d-8256-4f7a-b9b3-26d0ef32e68a",
+  "id": "a6da2abf-ee04-4cba-a184-daba20b19ecb",
+  "prevId": "afef53d3-5a10-4362-974b-73dac6114776",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -11802,222 +11802,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.category_rules": {
-      "name": "category_rules",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "category": {
-          "name": "category",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "group_id": {
-          "name": "group_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "org_unit_id": {
-          "name": "org_unit_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "include_descendants": {
-          "name": "include_descendants",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "due_at": {
-          "name": "due_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "due_days": {
-          "name": "due_days",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "category_rules_one_per_target": {
-          "name": "category_rules_one_per_target",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lower(\"category\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "kind",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "coalesce(\"group_id\", \"org_unit_id\", \"organisation_id\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "include_descendants",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "category_rules_group": {
-          "name": "category_rules_group",
-          "columns": [
-            {
-              "expression": "group_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "category_rules_org_unit": {
-          "name": "category_rules_org_unit",
-          "columns": [
-            {
-              "expression": "org_unit_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "category_rules_organisation_id_organisations_id_fk": {
-          "name": "category_rules_organisation_id_organisations_id_fk",
-          "tableFrom": "category_rules",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "category_rules_group_organisation_fk": {
-          "name": "category_rules_group_organisation_fk",
-          "tableFrom": "category_rules",
-          "tableTo": "groups",
-          "columnsFrom": [
-            "group_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "category_rules_unit_organisation_fk": {
-          "name": "category_rules_unit_organisation_fk",
-          "tableFrom": "category_rules",
-          "tableTo": "org_units",
-          "columnsFrom": [
-            "org_unit_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "category_rules_id_organisation_id_unique": {
-          "name": "category_rules_id_organisation_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "organisation_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "category_rules_category_length": {
-          "name": "category_rules_category_length",
-          "value": "char_length(\"category_rules\".\"category\") between 1 and 60"
-        },
-        "category_rules_target_fits_kind": {
-          "name": "category_rules_target_fits_kind",
-          "value": "\"category_rules\".\"kind\" in ('group', 'unit', 'organisation')\n        and (\"category_rules\".\"kind\" = 'group') = (\"category_rules\".\"group_id\" is not null)\n        and (\"category_rules\".\"kind\" = 'unit') = (\"category_rules\".\"org_unit_id\" is not null)\n        and (\"category_rules\".\"kind\" = 'unit' or not \"category_rules\".\"include_descendants\")"
-        },
-        "category_rules_one_due_kind": {
-          "name": "category_rules_one_due_kind",
-          "value": "\"category_rules\".\"due_at\" is null or \"category_rules\".\"due_days\" is null"
-        },
-        "category_rules_due_days_range": {
-          "name": "category_rules_due_days_range",
-          "value": "\"category_rules\".\"due_days\" between 1 and 3650"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.enrolment_rule_coverage": {
       "name": "enrolment_rule_coverage",
       "schema": "",
@@ -12213,19 +11997,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "on_enrolled": {
-          "name": "on_enrolled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "category_rule_id": {
-          "name": "category_rule_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "include_descendants": {
           "name": "include_descendants",
           "type": "boolean",
@@ -12327,22 +12098,6 @@
           "method": "btree",
           "with": {}
         },
-        "enrolment_rules_category_rule": {
-          "name": "enrolment_rules_category_rule",
-          "columns": [
-            {
-              "expression": "category_rule_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"enrolment_rules\".\"category_rule_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "enrolment_rules_org_kind": {
           "name": "enrolment_rules_org_kind",
           "columns": [
@@ -12438,21 +12193,6 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "enrolment_rules_category_rule_organisation_fk": {
-          "name": "enrolment_rules_category_rule_organisation_fk",
-          "tableFrom": "enrolment_rules",
-          "tableTo": "category_rules",
-          "columnsFrom": [
-            "category_rule_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -12466,18 +12206,12 @@
             "group_id",
             "org_unit_id",
             "include_descendants",
-            "after_course_id",
-            "on_enrolled",
-            "category_rule_id"
+            "after_course_id"
           ]
         }
       },
       "policies": {},
       "checkConstraints": {
-        "enrolment_rules_enrolled_only_in_course": {
-          "name": "enrolment_rules_enrolled_only_in_course",
-          "value": "\"enrolment_rules\".\"kind\" = 'course' or not \"enrolment_rules\".\"on_enrolled\""
-        },
         "enrolment_rules_kind_known": {
           "name": "enrolment_rules_kind_known",
           "value": "\"enrolment_rules\".\"kind\" in ('group', 'unit', 'organisation', 'course')"
@@ -17589,6 +17323,90 @@
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.pending_import_codes": {
+      "name": "pending_import_codes",
+      "schema": "",
+      "columns": {
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "pending_import_codes_overdue": {
+          "name": "pending_import_codes_overdue",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pending_import_codes_person_organisation_fk": {
+          "name": "pending_import_codes_person_organisation_fk",
+          "tableFrom": "pending_import_codes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "person_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pending_import_codes_organisation_id_person_id_pk": {
+          "name": "pending_import_codes_organisation_id_person_id_pk",
+          "columns": [
+            "organisation_id",
+            "person_id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

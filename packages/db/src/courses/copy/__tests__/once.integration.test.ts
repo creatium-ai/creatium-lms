@@ -41,7 +41,7 @@ async function divided(organisationId = org) {
 }
 
 async function copied(actor: AuditActor, id: string, key?: string) {
-  const copy = await copyCourse(t.db, actor, id, key);
+  const copy = await copyCourse(t.db, actor, id, { key });
   if (!copy || copy === 'copy_deleted') {
     throw new Error(`there is no copy: ${String(copy)}`);
   }
@@ -114,7 +114,7 @@ describe('a copy asked for with a key', () => {
     await deleted(first.id);
     const before = await copiesIn(org);
 
-    expect(await copyCourse(t.db, person(org, ANN), id, KEY)).toBe('copy_deleted');
+    expect(await copyCourse(t.db, person(org, ANN), id, { key: KEY })).toBe('copy_deleted');
     expect(await copiesIn(org)).toBe(before);
   });
 
@@ -124,7 +124,7 @@ describe('a copy asked for with a key', () => {
     await remove(first.id);
     await restore(first.id);
 
-    expect(await copyCourse(t.db, person(org, ANN), id, KEY)).toMatchObject({
+    expect(await copyCourse(t.db, person(org, ANN), id, { key: KEY })).toMatchObject({
       isNew: false,
       course: { id: first.id, deletedAt: null },
     });
@@ -132,7 +132,7 @@ describe('a copy asked for with a key', () => {
 
   it('goes through copy, delete, retry, restore, retry as the one copy it is', async () => {
     const id = await divided();
-    const retry = () => copyCourse(t.db, person(org, ANN), id, KEY);
+    const retry = () => copyCourse(t.db, person(org, ANN), id, { key: KEY });
     const first = await copied(person(org, ANN), id, KEY);
     const before = await copiesIn(org);
     await remove(first.id);
@@ -195,7 +195,7 @@ describe('a copy asked for with a key', () => {
     const id = await divided();
     await copied(person(org, ANN), id, KEY);
     const elsewhere = await seedOrganisation(t.db);
-    expect(await copyCourse(t.db, person(elsewhere, ANN), id, KEY)).toBeUndefined();
+    expect(await copyCourse(t.db, person(elsewhere, ANN), id, { key: KEY })).toBeUndefined();
     expect(await copiesIn(elsewhere)).toBe(0);
   });
 });

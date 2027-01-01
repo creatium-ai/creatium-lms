@@ -107,12 +107,15 @@ describe('a note that is being written', () => {
     const saver = fresh();
     type(saver, 'One');
     await settle();
+    expect(saver.view().behind).toBe(false);
     type(saver, 'One two');
     await settle();
     expect(change).not.toHaveBeenCalled();
+    expect(saver.view().behind).toBe(true);
     arrive(yes(note('One')));
     await settle();
     expect(change.mock.calls[0]?.[1]).toMatchObject({ text: 'One two', version: 1 });
+    expect(saver.view().behind).toBe(false);
   });
 });
 
@@ -144,6 +147,33 @@ describe('without an answer', () => {
       { text: 'Mine and more', atSeconds: null, version: 2 },
       { keepalive: true },
     );
+  });
+});
+
+describe('what passes by itself', () => {
+  it('knows its own words after two lost answers', async () => {
+    change.mockResolvedValueOnce(no(0)).mockResolvedValueOnce(no(0)).mockResolvedValueOnce(no(409));
+    read.mockResolvedValue(yes(note('Mine', 2)));
+    const saver = saved();
+    type(saver, 'Mine');
+    await settle();
+    type(saver, 'Mine and');
+    await settle();
+    type(saver, 'Mine and more');
+    await settle(4000);
+    expect(saver.view()).toMatchObject({ theirs: null, status: 'saved' });
+    expect(change.mock.lastCall?.[1]).toMatchObject({ text: 'Mine and more', version: 2 });
+  });
+
+  it('waits while a company moves in, and does not say there are too many notes', async () => {
+    const moving = { code: 'move_finishing', status: 409, requestId: null };
+    create.mockResolvedValueOnce({ ok: false, failure: moving });
+    const saver = fresh();
+    type(saver, 'Hold on');
+    await settle();
+    expect(saver.view().status).toBe('retrying');
+    await settle(2000);
+    expect(saver.view().status).toBe('saved');
   });
 });
 

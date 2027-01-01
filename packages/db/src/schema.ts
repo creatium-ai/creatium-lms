@@ -78,3 +78,4 @@ export * from './schema/prior-learning.js';
 export * from './schema/badges.js';
 export * from './schema/background-jobs.js';
 export * from './schema/learner-notes.js';
+export * from './schema/pending-import-codes.js';

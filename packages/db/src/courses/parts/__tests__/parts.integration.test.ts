@@ -85,13 +85,18 @@ describe('parts of another course', () => {
     await t.db.update(courseModules).set({ opensAt: at }).where(eq(courseModules.id, from.id));
     const plain = await seedItem(t.db, from, 0, { title: 'Plain' });
     const dated = await seedItem(t.db, from, 1, { title: 'Dated', opensAfterDays: 7 });
+    const day = (date: string) => ({ opensAt: new Date(`${date}T09:00:00Z`) });
+    const early = await seedItem(t.db, from, 2, { title: 'Early', ...day('2027-02-01') });
+    const late = await seedItem(t.db, from, 3, { title: 'Late', ...day('2027-04-01') });
     const whole = await seedModule(t.db, from, 1, 'Whole');
     await t.db
       .update(courseModules)
       .set({ opensAfterDays: 3 })
       .where(eq(courseModules.id, whole.id));
     await seedItem(t.db, whole, 0, { title: 'Inside' });
-    expect(await add({ moduleIds: [whole.id], itemIds: [plain, dated] })).toMatchObject({
+    expect(
+      await add({ moduleIds: [whole.id], itemIds: [plain, dated, early, late] }),
+    ).toMatchObject({
       status: 'added',
     });
     const [, copied] = await modulesOf(into.courseId);
@@ -102,6 +107,8 @@ describe('parts of another course', () => {
       new Map([
         ['Plain', [at, null]],
         ['Dated', [null, 7]],
+        ['Early', [at, null]],
+        ['Late', [day('2027-04-01').opensAt, null]],
         ['Inside', [null, null]],
       ]),
     );

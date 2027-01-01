@@ -1,7 +1,8 @@
 'use client';
 
-import { Button, Notice } from '@open-lms/maker-ui';
+import { Button } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { FinishNotice } from './FinishNotice';
 import { useFinish } from './LinkPlayer';
 import type { LivePlayable } from './use-course';
 
@@ -26,9 +27,7 @@ export function FileFinish({ live, quiet = false }: FinishProps): JSX.Element {
           I have finished
         </Button>
       ) : null}
-      {finish.status === 'failed' ? (
-        <Notice tone="warning">That did not save. Try again.</Notice>
-      ) : null}
+      <FinishNotice status={finish.status} />
     </>
   );
 }
