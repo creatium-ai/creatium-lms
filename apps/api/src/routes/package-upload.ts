@@ -69,7 +69,7 @@ const inModule = (
   query: AppendModulePackageQuery,
 ): Place => ({
   courseId: lower(courseId),
-  target: { moduleId: lower(moduleId) },
+  target: { moduleId: lower(moduleId), wasPublished: query.wasPublished },
   revisionSeen: query.revision,
 });
 const atItem = ({ courseId, itemId }: ItemParams, seen: PackageSeen): Place => ({
