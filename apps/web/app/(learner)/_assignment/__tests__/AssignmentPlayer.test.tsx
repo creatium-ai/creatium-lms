@@ -66,6 +66,7 @@ const press = (name: string) =>
 const sent = () => vi.mocked(sendHandIn).mock.calls.map(([, body]) => body);
 
 beforeEach(() => {
+  window.sessionStorage.clear();
   vi.stubGlobal('matchMedia', () => new EventTarget());
   resetNavigation('/');
   const begun = attemptProgress({ progress: 0 });
@@ -95,6 +96,8 @@ describe('an assignment for a learner', () => {
     });
     expect(screen.getByText('Waiting for review')).toBeTruthy();
     expect(screen.queryByRole('button', { name: C.send })).toBeNull();
+    // How far the course is, is read again.
+    expect(readOutline).toHaveBeenCalled();
   });
 
   it('keeps the work, and sends the same id again, when no answer came', async () => {
@@ -190,6 +193,45 @@ describe('an assignment for a learner', () => {
     write('One\u0007\nTwo\u0000');
     await press(C.send);
     expect(sent()[0]?.work).toEqual({ format: 'text', text: 'One\nTwo' });
+  });
+
+  it('hands in the same link once more after its answer got lost and changes were asked', async () => {
+    const link = { format: 'link', url: 'https://example.org/talk' } as const;
+    const sendBack = ok({ items: [version({ work: link, review: revise })], canHandIn: true });
+    vi.mocked(sendHandIn)
+      .mockResolvedValueOnce(refused('offline', 0))
+      .mockResolvedValueOnce(sendBack);
+    await show();
+    await act(async () => void fireEvent.click(screen.getByRole('radio', { name: 'Link' })));
+    const type = () =>
+      fireEvent.change(screen.getByLabelText(C.link), { target: { value: link.url } });
+    type();
+    await press(C.send);
+    await press(C.send);
+    type();
+    await press(C.sendAgain);
+    const [lost, again, newer] = sent();
+    expect(again?.id).toBe(lost?.id);
+    expect(newer?.id).not.toBe(lost?.id);
+  });
+
+  it('opens the link of a learner apart from this page', async () => {
+    const work = { format: 'link', url: 'https://example.org/talk' } as const;
+    vi.mocked(readHandIns).mockResolvedValue(ok({ items: [version({ work })], canHandIn: false }));
+    await show();
+    const link = await screen.findByRole('link', { name: work.url });
+    expect(link.getAttribute('rel')).toContain('noopener');
+  });
+
+  it('moves the focus to what became of the work, and says that it is handed in', async () => {
+    await show();
+    expect(document.activeElement?.textContent).not.toContain('Waiting for review');
+    write('One');
+    await press(C.send);
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { name: /^Waiting for review/ }),
+    );
+    expect(screen.getByText(C.handedIn).getAttribute('role')).toBe('status');
   });
 
   it('can be read again when its work did not load', async () => {

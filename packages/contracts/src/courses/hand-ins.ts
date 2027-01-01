@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { CourseParams } from './course.js';
 import { pageOf, PageQuery } from './paging.js';
 import { LinkHandIn, TextHandIn } from './peer-review.js';
-import { WorkText } from './plain-text.js';
+import { SeenText } from './plain-text.js';
 
 export const MAX_SCORE = 100;
 const Score = z.int().min(0).max(MAX_SCORE);
@@ -102,7 +102,7 @@ export type HandInForReview = z.infer<typeof HandInForReview>;
 export const ReviewHandInBody = z
   .strictObject({
     decision: Decision,
-    comment: WorkText.nullable().default(null),
+    comment: SeenText.nullable().default(null),
     score: Score.nullable().default(null),
   })
   .refine(({ decision, comment }) => decision === 'accept' || comment !== null, {

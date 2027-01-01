@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ContentUrl } from './content.js';
 import { Title } from './course.js';
-import { WorkText } from './plain-text.js';
+import { SeenText, WorkText } from './plain-text.js';
 
 export const MAX_REVIEW_POINTS = 8;
 const ReviewerCount = z.int().min(1).max(3);
@@ -17,7 +17,7 @@ export const PeerReviewTask = z.strictObject({
 });
 export type PeerReviewTask = z.infer<typeof PeerReviewTask>;
 
-export const TextHandIn = z.strictObject({ format: z.literal('text'), text: WorkText });
+export const TextHandIn = z.strictObject({ format: z.literal('text'), text: SeenText });
 export const LinkHandIn = z.strictObject({ format: z.literal('link'), url: ContentUrl });
 
 /** A file reference must belong to this person and task before it can be accepted. */

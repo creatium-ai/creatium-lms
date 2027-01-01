@@ -40,6 +40,7 @@ export const State = styled('h2')(({ theme }) => ({
   gap: theme.maker.space.sm,
   margin: 0,
   color: TEAL,
+  '&:focus': { outline: 'none' },
   '& > span': { ...theme.typography.bodySm, color: theme.maker.text.secondary },
 }));
 

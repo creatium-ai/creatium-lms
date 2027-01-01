@@ -1,4 +1,4 @@
-import { MAX_SCORE, withoutControl, type ReviewHandInBody } from '@open-lms/contracts';
+import { canBeSeen, MAX_SCORE, withoutControl, type ReviewHandInBody } from '@open-lms/contracts';
 import { HAND_IN_COPY as C } from './copy';
 
 export interface ReviewDraft {
@@ -21,7 +21,8 @@ function scoreOf(typed: string): number | null | undefined {
 
 /** The answer as typed, or what is wrong with it. Asking for changes takes a comment. */
 export function checkReview(draft: ReviewDraft, decision: Decision): Checked {
-  const comment = withoutControl(draft.comment).trim() || null;
+  const written = withoutControl(draft.comment).trim();
+  const comment = canBeSeen(written) ? written : null;
   const score = scoreOf(draft.score);
   const errors: ReviewErrors = {
     ...(decision === 'revise' && comment === null && { comment: C.commentMissing }),

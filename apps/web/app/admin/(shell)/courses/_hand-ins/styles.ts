@@ -16,7 +16,7 @@ export const Quiet = styled('p')(({ theme }) => ({
   color: theme.maker.text.secondary,
 }));
 
-export const Said = styled(Quiet)({});
+export const Said = styled(Quiet)({ '&:focus': { outline: 'none' } });
 
 /** The parts of the dialog under each other. */
 export const Parts = styled('div')(({ theme }) => ({

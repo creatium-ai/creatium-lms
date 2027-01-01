@@ -49,7 +49,7 @@ export const isForTheGuard = ({ code }: Refusal): boolean => FOR_THE_GUARD.has(c
 /** What takes the place of a course that can no longer be shown. */
 export function midwayOf({ code, requestId, unsaved }: Refusal): Midway {
   const kind = MIDWAY[code];
-  return kind ? { kind, requestId: null, unsaved } : { kind: 'error_midway', requestId };
+  return kind ? { kind, requestId: null, unsaved } : { kind: 'error_midway', requestId, unsaved };
 }
 
 export const MAYBE_LOST = 'Your latest work here may not have been saved.';
@@ -59,6 +59,8 @@ const WHILE_UNSAVED: Partial<Record<MessageKind, string>> = {
   unenrolled_midway: 'Your enrollment was removed while you were here.',
   unpublished_midway: 'It was taken offline while you were here.',
   item_not_found: 'It may have been taken out, or the link may be old.',
+  signed_out_midway: 'Your sign-in ended while you were here. Sign in again to carry on.',
+  error_midway: 'Try again. If it keeps happening, tell support what you were doing and when.',
 };
 
 /** The words of a message where the usual ones are not enough: undefined where they are. */

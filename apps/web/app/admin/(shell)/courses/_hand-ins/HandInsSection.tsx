@@ -11,7 +11,7 @@ import {
   type RowListItem,
 } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
-import { useState, type JSX } from 'react';
+import { useEffect, useRef, useState, type JSX } from 'react';
 import { LocalDate } from '../../../../(learner)/_courses/LocalDate';
 import { HAND_IN_COPY as C, learnerName, STATE } from './copy';
 import type { HandInsView } from './load';
@@ -88,6 +88,21 @@ const Filter = ({ list }: { list: List }): JSX.Element => (
   />
 );
 
+/** What came of the last answer. It has the focus then: the row that was opened has often gone. */
+function Said({ said }: { said: { text: string } | null }): JSX.Element {
+  const line = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (said) {
+      line.current?.focus();
+    }
+  }, [said]);
+  return (
+    <S.Said ref={line} role="status" tabIndex={-1}>
+      {said?.text}
+    </S.Said>
+  );
+}
+
 export interface HandInsSectionProps {
   courseId: string;
   view: HandInsView;
@@ -98,10 +113,10 @@ export function HandInsSection({ courseId, view }: HandInsSectionProps): JSX.Ele
   const router = useRouter();
   const list = useHandIns(courseId, view);
   const [open, setOpen] = useState<HandInRow | null>(null);
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useState<{ text: string } | null>(null);
   const onSaved = (text: string) => {
     setOpen(null);
-    setSaid(text);
+    setSaid({ text });
     void list.again();
     // How far the learner is changed too.
     router.refresh();
@@ -115,7 +130,7 @@ export function HandInsSection({ courseId, view }: HandInsSectionProps): JSX.Ele
   return (
     <SectionCard title={C.title} actions={<Filter list={list} />}>
       <S.Stack aria-busy={list.busy}>
-        <S.Said role="status">{said}</S.Said>
+        <Said said={said} />
         <Rows list={list} onOpen={setOpen} />
         <div role="alert">{list.failed ? <Unread list={list} /> : null}</div>
         {list.next !== null && !list.failed ? <More list={list} /> : null}

@@ -89,6 +89,32 @@ describe('the hand-ins of a course', () => {
     expect(screen.getByText('The work of Ada Lindqvist is accepted.')).toBeTruthy();
     expect(screen.getByText(C.noneWaiting)).toBeTruthy();
     expect(refresh).toHaveBeenCalledOnce();
+    expect(document.activeElement?.textContent).toBe('The work of Ada Lindqvist is accepted.');
+  });
+
+  it('asks before an answer that is typed is thrown away', async () => {
+    const escape = () => act(async () => void fireEvent.keyDown(document.body, { key: 'Escape' }));
+    await show();
+    await open();
+    const type = (value: string) =>
+      fireEvent.change(screen.getByLabelText(C.comment), { target: { value } });
+    type('Say how it ends.');
+    await escape();
+    expect(screen.getByText(C.leaveTitle)).toBeTruthy();
+    await press(C.stay);
+    expect(screen.getByLabelText<HTMLTextAreaElement>(C.comment).value).toBe('Say how it ends.');
+    await escape();
+    await press(C.leave);
+    expect(screen.queryByText('Ten minutes long.')).toBeNull();
+    expect(answerHandIn).not.toHaveBeenCalled();
+  });
+
+  it('closes without a question when nothing is typed', async () => {
+    await show();
+    await open();
+    await act(async () => void fireEvent.keyDown(document.body, { key: 'Escape' }));
+    expect(screen.queryByText(C.leaveTitle)).toBeNull();
+    expect(screen.queryByText('Ten minutes long.')).toBeNull();
   });
 
   it('asks for a comment before it asks for changes', async () => {

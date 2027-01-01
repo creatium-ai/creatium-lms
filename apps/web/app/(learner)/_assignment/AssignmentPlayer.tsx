@@ -2,7 +2,8 @@
 
 import type { AssignmentContent, LaunchResponse } from '@open-lms/contracts';
 import { Button, Notice } from '@open-lms/maker-ui';
-import type { JSX } from 'react';
+import { useEffect, useRef, type JSX, type RefObject } from 'react';
+import { VisuallyHidden } from '../../admin/_ui/parts';
 import { useLessonFrame } from '../_course/look';
 import { NotOpen } from '../_course/NotOpen';
 import { FrameTitle, Sheet } from '../_course/PagePlayer.styles';
@@ -27,6 +28,17 @@ const Trouble = ({ trouble }: Pick<HandIns, 'trouble'>): JSX.Element => (
   </div>
 );
 
+/** The form goes once the work is handed in, so what became of it takes the focus and is read out. */
+function useResultFocus(handedIn: number): RefObject<HTMLHeadingElement | null> {
+  const result = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (handedIn > 0) {
+      result.current?.focus();
+    }
+  }, [handedIn]);
+  return result;
+}
+
 interface MineProps extends Pick<PlayerProps, 'live'> {
   attemptId: string;
   task: AssignmentContent;
@@ -39,7 +51,8 @@ interface MineProps extends Pick<PlayerProps, 'live'> {
  */
 function Mine({ live, attemptId, task: { accepts }, readTask }: MineProps): JSX.Element {
   const work = useHandIns(attemptId, live, { accepts, readTask });
-  const { mine, read, trouble } = work;
+  const { mine, read, trouble, handedIn } = work;
+  const result = useResultFocus(handedIn);
   if (mine === undefined) {
     return <S.Quiet role="status">{C.loading}</S.Quiet>;
   }
@@ -60,8 +73,9 @@ function Mine({ live, attemptId, task: { accepts }, readTask }: MineProps): JSX.
   return (
     <>
       <Trouble trouble={trouble} />
+      <VisuallyHidden role="status">{handedIn > 0 ? C.handedIn : null}</VisuallyHidden>
       {asksForChanges ? null : form}
-      <HandedIn versions={mine.items} />
+      <HandedIn versions={mine.items} newestState={result} />
       {asksForChanges ? form : null}
     </>
   );
@@ -81,7 +95,7 @@ export function AssignmentPlayer({ live }: PlayerProps): JSX.Element {
         {isFramed ? <FrameTitle aria-hidden="true">{live.course.course.title}</FrameTitle> : null}
         <S.Parts>
           <S.Written>{task.instructions}</S.Written>
-          <Mine live={live} attemptId={attemptId} task={task} readTask={again} />
+          <Mine key={attemptId} live={live} attemptId={attemptId} task={task} readTask={again} />
         </S.Parts>
       </Sheet>
     </Stage>

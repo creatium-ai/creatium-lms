@@ -13,6 +13,7 @@ describe('work that is handed in', () => {
 
   it.each([
     { format: 'text', text: '  ' },
+    { format: 'text', text: '\u200b\u2060' },
     { format: 'link', url: 'javascript:alert(1)' },
     { format: 'link', url: 'https://name:word@example.test' },
     { format: 'file', fileId: id },
@@ -39,6 +40,13 @@ describe('a review', () => {
     expect(ReviewHandInBody.safeParse({ decision: 'revise' }).success).toBe(false);
     const said = { decision: 'revise', comment: 'Add an ending.' };
     expect(ReviewHandInBody.safeParse(said).success).toBe(true);
+  });
+
+  it('takes no comment that nobody can see', () => {
+    for (const decision of ['accept', 'revise']) {
+      const said = { decision, comment: '\u200b' };
+      expect(ReviewHandInBody.safeParse(said).success).toBe(false);
+    }
   });
 
   it.each([-1, 101, 50.5])('refuses a score of %s', (score) => {

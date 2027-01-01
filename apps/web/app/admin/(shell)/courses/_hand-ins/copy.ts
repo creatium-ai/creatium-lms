@@ -23,6 +23,10 @@ export const HAND_IN_COPY = {
   revise: 'Ask for changes',
   sending: 'Saving',
   close: 'Close',
+  leaveTitle: 'Throw away your answer?',
+  leaveBody: 'What you typed is not sent yet.',
+  leave: 'Throw it away',
+  stay: 'Keep it',
   earlierRound: 'from before the renewal',
   earlierRoundSaid:
     'From before this person began to renew their certificate. Your answer does not complete the lesson they have to do again.',

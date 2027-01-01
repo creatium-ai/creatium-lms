@@ -100,7 +100,10 @@ export function useReview({ courseId, row, onSaved }: ReviewProps) {
     }
     setSending(null);
   };
-  return { work, isOutdated: isOutdated(row, work), ...typed, sending, problem, answer };
+  const { comment, score } = typed.draft;
+  /** An answer is begun and can still be sent. */
+  const isTyped = work?.canReview === true && `${comment}${score}`.trim() !== '';
+  return { work, isOutdated: isOutdated(row, work), ...typed, isTyped, sending, problem, answer };
 }
 
 export type Reviewing = ReturnType<typeof useReview>;

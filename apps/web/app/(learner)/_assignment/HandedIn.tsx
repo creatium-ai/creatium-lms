@@ -1,7 +1,7 @@
 'use client';
 
 import type { HandIn } from '@open-lms/contracts';
-import type { JSX } from 'react';
+import type { JSX, RefObject } from 'react';
 import { LocalDate } from '../_courses/LocalDate';
 import { ASSIGNMENT_COPY as C, scoreText, stateText, versionText } from './copy';
 import * as S from './styles';
@@ -29,10 +29,16 @@ function Answer({ review }: { review: NonNullable<HandIn['review']> }): JSX.Elem
   );
 }
 
+interface VersionProps {
+  version: HandIn;
+  /** Where the focus goes once this is handed in. */
+  state?: RefObject<HTMLHeadingElement | null>;
+}
+
 /** One version: what became of it, what the trainer said, and the work itself. */
-const Version = ({ version }: { version: HandIn }): JSX.Element => (
+const Version = ({ version, state }: VersionProps): JSX.Element => (
   <S.Version>
-    <S.State>
+    <S.State ref={state} tabIndex={state && -1}>
       {stateText(version)}
       <span>
         {versionText(version.number)}, <LocalDate iso={version.handedInAt} dayFirst />
@@ -44,15 +50,20 @@ const Version = ({ version }: { version: HandIn }): JSX.Element => (
   </S.Version>
 );
 
+interface HandedInProps {
+  versions: readonly HandIn[];
+  newestState: VersionProps['state'];
+}
+
 /** The newest version, and the ones before it folded away. */
-export function HandedIn({ versions }: { versions: readonly HandIn[] }): JSX.Element | null {
+export function HandedIn({ versions, newestState }: HandedInProps): JSX.Element | null {
   const [newest, ...earlier] = versions;
   if (!newest) {
     return null;
   }
   return (
     <>
-      <Version version={newest} />
+      <Version version={newest} state={newestState} />
       {earlier.length > 0 ? (
         <S.Earlier>
           <summary>{C.earlier}</summary>

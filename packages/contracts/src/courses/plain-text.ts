@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { canBeSeen, NOT_SEEN } from '../seen-name.js';
 
 const LINE_BREAKS = new Set([0x09, 0x0a, 0x0d]);
 
@@ -24,3 +25,5 @@ export const NO_CONTROL = 'Control characters are not allowed';
 
 /** What someone writes at length: a task, the work handed in for it, or a comment on that. */
 export const WorkText = z.string().trim().min(1).max(5000).refine(manyLines, NO_CONTROL);
+/** The same, where somebody else has to read it. */
+export const SeenText = WorkText.refine(canBeSeen, NOT_SEEN);

@@ -115,6 +115,20 @@ describe('handing in an assignment', () => {
     expect(outline).toMatchObject({ state: 'completed', itemCounts: { total: 1, completed: 1 } });
   });
 
+  it('gives the next course when the work that is accepted finishes this one', async () => {
+    const { who, courseId, one } = await waiting();
+    const next = await seedCourse(w.db, w.org);
+    const admin = await w.actor(['admin']);
+    const target = { kind: 'course', afterCourseId: courseId };
+    expect((await admin.call('post', `/courses/${next}/enrolment-rules`, { target })).status).toBe(
+      201,
+    );
+    const isGiven = async () => (await who.call('get', `/me/courses/${next}`)).status;
+    expect(await isGiven()).not.toBe(200);
+    await trainer.call('post', `${one}/review`, ACCEPT);
+    expect(await isGiven()).toBe(200);
+  });
+
   it('is one version when it is sent twice, and never a second while one waits', async () => {
     const { who, mine } = await opened();
     const sent = written();
@@ -135,6 +149,7 @@ describe('handing in an assignment', () => {
   it.each([
     ['a script for an address', { format: 'link', url: 'javascript:alert(1)' }],
     ['only spaces', { format: 'text', text: '   ' }],
+    ['what nobody can see', { format: 'text', text: '\u200b' }],
     ['half an emoji', { format: 'text', text: 'bad \ud800 end' }],
   ])('refuses %s', async (_what, work) => {
     const { who, mine } = await opened();
@@ -231,6 +246,7 @@ describe('answering a hand-in', () => {
 
   it.each([
     ['changes without a word', { decision: 'revise' }],
+    ['a comment nobody can see', { decision: 'revise', comment: '\u200b' }],
     ['a score over 100', { decision: 'accept', score: 101 }],
   ])('refuses %s', async (_what, body) => {
     const { one } = await waiting();

@@ -10,6 +10,7 @@ export const ASSIGNMENT_COPY = {
   send: 'Hand in',
   sendAgain: 'Hand in again',
   sending: 'Handing in',
+  handedIn: 'Your work is handed in.',
   loading: 'Loading your work',
   earlier: 'Earlier versions',
   comment: 'From your trainer',

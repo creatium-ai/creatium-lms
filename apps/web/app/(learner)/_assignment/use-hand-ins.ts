@@ -7,12 +7,13 @@ import { readHandIns, sendHandIn } from '../_client/hand-ins';
 import { isTransient, type ClientResult } from '../_client/learner-api';
 import type { LivePlayable } from '../_course/use-course';
 import type { Trouble } from './copy';
+import { useTypedWork, type TypedWork } from './typed-work';
 import { checkWork, type WorkDraft } from './work-draft';
 
 const CONFLICT = 'conflict';
 
 /** What was handed in so far. Undefined until it is read, and null when it could not be. */
-function useMine(attemptId: string, fail: LivePlayable['fail']) {
+function useMine(attemptId: string, fail: LivePlayable['fail'], { isUnsent, compare }: TypedWork) {
   const [mine, setMine] = useState<MyHandIns | null>();
   const hasLeft = useHasLeft();
   /** Shows an answer. False for one that may come through on another try. */
@@ -23,15 +24,16 @@ function useMine(attemptId: string, fail: LivePlayable['fail']) {
       }
       if (answer.ok) {
         setMine(answer.data);
+        compare(answer.data);
         return true;
       }
       if (isTransient(answer.failure) || answer.failure.code === CONFLICT) {
         return false;
       }
-      fail(answer.failure);
+      fail(isUnsent() ? { ...answer.failure, unsaved: true } : answer.failure);
       return true;
     },
-    [fail, hasLeft],
+    [fail, hasLeft, isUnsent, compare],
   );
   const read = useCallback(async () => {
     setMine((now) => now ?? undefined);
@@ -45,16 +47,23 @@ function useMine(attemptId: string, fail: LivePlayable['fail']) {
 
 /**
  * The same id goes with the same work until the server has answered, so a press after a lost
- * answer adds nothing.
+ * answer adds nothing. After an answer it is forgotten: the same link can then be handed in again.
  */
-function usePressId() {
+function usePress(attemptId: string) {
   const last = useRef<{ id: string; work: string } | null>(null);
-  return (work: HandedInWork): string => {
+  const idOf = (work: HandedInWork): string => {
     const written = JSON.stringify(work);
     if (last.current?.work !== written) {
       last.current = { id: crypto.randomUUID(), work: written };
     }
     return last.current.id;
+  };
+  return async (work: HandedInWork): Promise<ClientResult<MyHandIns>> => {
+    const answer = await sendHandIn(attemptId, { id: idOf(work), work });
+    if (answer.ok || !isTransient(answer.failure)) {
+      last.current = null;
+    }
+    return answer;
   };
 }
 
@@ -70,21 +79,21 @@ const takenAs = (draft: WorkDraft, accepts: readonly HandInWay[]): WorkDraft =>
 
 /** The work of a learner for one assignment: what is there, what is typed, and handing it in. */
 export function useHandIns(attemptId: string, live: LivePlayable, { accepts, readTask }: Task) {
-  const { mine, show, read } = useMine(attemptId, live.fail);
-  const [typed, setDraft] = useState<WorkDraft>({ way: 'text', text: '', link: '' });
-  const draft = takenAs(typed, accepts);
+  const typing = useTypedWork(attemptId);
+  const { mine, show, read } = useMine(attemptId, live.fail, typing);
+  const draft = takenAs(typing.typed, accepts);
   const [trouble, setTrouble] = useState<Trouble | null>(null);
   const [isSending, setSending] = useState(false);
   const busy = useRef(false);
-  const idOf = usePressId();
+  const press = usePress(attemptId);
   const change = (next: Partial<WorkDraft>) => {
     setTrouble(null);
-    setDraft((now) => ({ ...now, ...next }));
+    typing.write(next);
   };
   const settle = async (answer: ClientResult<MyHandIns>): Promise<void> => {
     if (answer.ok) {
       show(answer);
-      setDraft((now) => ({ ...now, text: '', link: '' }));
+      typing.landed();
       await live.refresh();
     } else if (answer.failure.code === CONFLICT) {
       setTrouble('changed');
@@ -102,12 +111,11 @@ export function useHandIns(attemptId: string, live: LivePlayable, { accepts, rea
     }
     busy.current = true;
     setSending(true);
-    const { work } = checked;
-    await settle(await sendHandIn(attemptId, { id: idOf(work), work }));
+    await settle(await press(checked.work));
     busy.current = false;
     setSending(false);
   };
-  return { mine, read, draft, change, trouble, isSending, send };
+  return { mine, read, draft, change, trouble, isSending, handedIn: typing.handedIn, send };
 }
 
 export type HandIns = ReturnType<typeof useHandIns>;

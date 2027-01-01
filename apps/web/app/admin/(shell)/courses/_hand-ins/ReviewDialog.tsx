@@ -1,8 +1,9 @@
 'use client';
 
 import type { HandInForReview } from '@open-lms/contracts';
-import { Button, Dialog, Notice, TextArea, TextField } from '@open-lms/maker-ui';
-import type { JSX } from 'react';
+import { Button, ConfirmDialog, Dialog, Notice, TextArea, TextField } from '@open-lms/maker-ui';
+import { useState, type JSX } from 'react';
+import { useCloseWarning } from '../../../../_ui/useCloseWarning';
 import { HAND_IN_COPY as C, learnerName } from './copy';
 import * as S from './styles';
 import { useReview, type Reviewing, type ReviewProps } from './useReview';
@@ -71,6 +72,38 @@ const Work = ({ work }: { work: HandInForReview }): JSX.Element => (
   </>
 );
 
+/** Asks before the window takes an answer along that was typed and not sent. */
+function useLeaving({ isTyped }: Reviewing, leave: () => void) {
+  const [isAsking, setAsking] = useState(false);
+  useCloseWarning(isTyped);
+  const question = (
+    <ConfirmDialog
+      open={isAsking}
+      tone="danger"
+      title={C.leaveTitle}
+      message={C.leaveBody}
+      confirmLabel={C.leave}
+      cancelLabel={C.stay}
+      onClose={() => setAsking(false)}
+      onConfirm={leave}
+    />
+  );
+  return { close: () => (isTyped ? setAsking(true) : leave()), question };
+}
+
+const Body = (review: Reviewing): JSX.Element => {
+  const { work, problem } = review;
+  return (
+    <S.Parts>
+      {work === undefined ? <S.Quiet role="status">{C.loading}</S.Quiet> : null}
+      {work === null ? <Notice tone="warning">{C.gone}</Notice> : null}
+      {work ? <Work work={work} /> : null}
+      {work?.canReview ? <Fields {...review} /> : null}
+      <div role="alert">{problem ? <Notice tone="warning">{problem}</Notice> : null}</div>
+    </S.Parts>
+  );
+};
+
 interface ReviewDialogProps extends ReviewProps {
   /** `isOutdated`: what the list says of this work is no longer so. */
   onClose: (isOutdated: boolean) => void;
@@ -80,35 +113,27 @@ interface ReviewDialogProps extends ReviewProps {
 export function ReviewDialog(props: ReviewDialogProps): JSX.Element {
   const { row } = props;
   const review = useReview(props);
-  const { work, problem, sending, isOutdated } = review;
-  const onClose = () => props.onClose(isOutdated);
-  const canReview = work?.canReview ?? false;
+  const { close, question } = useLeaving(review, () => props.onClose(review.isOutdated));
+  const closeButton = (
+    <Button variant="secondary" onClick={close}>
+      {C.close}
+    </Button>
+  );
   return (
-    <Dialog
-      open
-      dividers
-      phone="sheet"
-      title={learnerName(row.learner)}
-      description={row.lesson.title}
-      busy={sending !== null}
-      onClose={onClose}
-      actions={
-        canReview ? (
-          <Answers {...review} />
-        ) : (
-          <Button variant="secondary" onClick={onClose}>
-            {C.close}
-          </Button>
-        )
-      }
-    >
-      <S.Parts>
-        {work === undefined ? <S.Quiet role="status">{C.loading}</S.Quiet> : null}
-        {work === null ? <Notice tone="warning">{C.gone}</Notice> : null}
-        {work ? <Work work={work} /> : null}
-        {canReview ? <Fields {...review} /> : null}
-        <div role="alert">{problem ? <Notice tone="warning">{problem}</Notice> : null}</div>
-      </S.Parts>
-    </Dialog>
+    <>
+      <Dialog
+        open
+        dividers
+        phone="sheet"
+        title={learnerName(row.learner)}
+        description={row.lesson.title}
+        busy={review.sending !== null}
+        onClose={close}
+        actions={review.work?.canReview ? <Answers {...review} /> : closeButton}
+      >
+        <Body {...review} />
+      </Dialog>
+      {question}
+    </>
   );
 }

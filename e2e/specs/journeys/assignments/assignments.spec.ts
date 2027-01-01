@@ -49,9 +49,12 @@ for (const theme of ['atlas', 'paper', 'studio'] as const) {
     await expectNoHorizontalOverflow(page);
     await expectNoA11yViolations(page);
 
-    await learner.main.getByRole('textbox', { name: 'Your answer' }).fill('I start with a story.');
+    const answer = learner.main.getByRole('textbox', { name: 'Your answer' });
+    await answer.fill('I start with a story.');
+    await page.reload();
+    await expect(answer).toHaveValue('I start with a story.');
     await learner.button('Hand in').click();
-    await expect(learner.main.getByText('Waiting for review')).toBeVisible();
+    await expect(learner.main.getByRole('heading', { name: /^Waiting for review/ })).toBeFocused();
     await expect(learner.button('Hand in')).toHaveCount(0);
 
     const comment = 'Say how it ends.';

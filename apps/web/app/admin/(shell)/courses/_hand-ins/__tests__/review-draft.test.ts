@@ -10,8 +10,8 @@ describe('an answer as a trainer types it', () => {
     });
   });
 
-  it('needs words to ask for changes', () => {
-    expect(checkReview({ comment: ' ', score: '' }, 'revise')).toEqual({
+  it.each([' ', '\u200b'])('needs words that can be seen to ask for changes: %j', (comment) => {
+    expect(checkReview({ comment, score: '' }, 'revise')).toEqual({
       ok: false,
       errors: { comment: C.commentMissing },
     });
