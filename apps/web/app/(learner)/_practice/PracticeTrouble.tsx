@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, Notice } from '@open-lms/maker-ui';
-import { useEffect, useRef, type JSX, type ReactNode } from 'react';
+import { useEffect, useRef, type JSX, type MouseEventHandler, type ReactNode } from 'react';
 import { useCalls } from '../_course/calls';
 import { NewTabLink } from '../_course/Video.styles';
 import { Steps } from './Practice.styles';
@@ -10,6 +10,7 @@ import type { PracticeResult } from './use-result';
 
 interface PracticeTroubleProps {
   result: PracticeResult;
+  retryUnconfirmed: MouseEventHandler<HTMLButtonElement>;
   /** The session ended early, by the coach's own word. */
   broken: boolean;
   /** Null where this server has no sign-in of its own to link to. */
@@ -28,7 +29,7 @@ function InNewTab({ href, children }: { href: string; children: ReactNode }): JS
   );
 }
 
-function SaveAgain({ onClick }: { onClick: () => void }): JSX.Element {
+function SaveAgain({ onClick }: { onClick: MouseEventHandler<HTMLButtonElement> }): JSX.Element {
   return (
     <Button size="sm" variant="secondary" onClick={onClick}>
       Save again
@@ -85,12 +86,12 @@ function InView({ children }: { children: ReactNode }): JSX.Element {
   return <div ref={root}>{children}</div>;
 }
 
-function Reason({ result, signInPath }: PracticeTroubleProps): JSX.Element {
+function Reason({ result, signInPath, retryUnconfirmed }: PracticeTroubleProps): JSX.Element {
   const { saving, retry } = result;
   if (saving === 'failed') {
     return (
       <Notice tone="warning">
-        Your result did not save. <SaveAgain onClick={retry} />
+        We could not confirm your result was saved. <SaveAgain onClick={retryUnconfirmed} />
       </Notice>
     );
   }

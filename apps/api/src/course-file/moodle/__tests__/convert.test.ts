@@ -190,6 +190,33 @@ describe('the backup of a Moodle course', () => {
     expect(made.leftOut.first.map(({ why }) => why)).toEqual(['too_long', 'too_long']);
   });
 
+  it('leaves out only the activity that is longer than one file may be', async () => {
+    const large = page(`<img src="data:image/png;base64,${'A'.repeat(4 * MIB)}">`, { name: 'Map' });
+    const made = await read(inOne(page('<p>One</p>'), large, page('<p>Two</p>')));
+    expect(lessonsOf(made).map(({ title }) => title)).toEqual(['Exits', 'Exits']);
+    expect(made.leftOut).toEqual({
+      count: 1,
+      first: [{ section: 'Start', title: 'Map', kind: 'page', why: 'too_long' }],
+    });
+  });
+
+  /** Nine links. The settings of each are a file of this many bytes. */
+  const withSettingsOf = (bytes: number): Backup => {
+    const end = '--></module>';
+    const data = `${'<module><!--'.padEnd(bytes - end.length, 'x')}${end}`;
+    const links = Array.from({ length: 9 }, () => link('https://example.test/map'));
+    const more = links.map((_one, at) => ({ name: `activities/url_${at + 1}/module.xml`, data }));
+    return { ...inOne(...links), more };
+  };
+
+  it('counts only what it reads towards the limit on all files together', async () => {
+    const { leftOut } = await read(withSettingsOf(4 * MIB + 1));
+    expect(leftOut.first.map(({ why }) => why)).toEqual(Array(9).fill('too_long'));
+    await expect(read(withSettingsOf(4 * MIB))).rejects.toMatchObject({
+      ...{ code: 'package_refused', message: expect.stringContaining('more than one course') },
+    });
+  });
+
   it('leaves out what a course has no room for, and names only the first', async () => {
     const activities = Array.from({ length: MAX_MODULE_ITEMS + 1 }, () => page('<p>One</p>'));
     const full = { name: 'Full', activities };

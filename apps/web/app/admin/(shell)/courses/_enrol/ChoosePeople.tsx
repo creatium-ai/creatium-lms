@@ -2,7 +2,7 @@
 
 import { MAX_SEARCH_LENGTH } from '@open-lms/contracts';
 import { Button, Checkbox, Notice, SearchField } from '@open-lms/maker-ui';
-import { useEffect, useRef, type JSX, type Ref } from 'react';
+import { useEffect, useRef, type JSX, type MouseEvent, type Ref, type RefObject } from 'react';
 import type { Candidate } from '../_actions/enrol';
 import { DueField } from '../_due/DueField';
 import { chosenText, ENROL_COPY as C, searchFailed } from './enrol-copy';
@@ -45,10 +45,22 @@ function Found({
   found,
   enrolment,
   at,
-}: ChoosingProps & { at: Ref<HTMLUListElement> }): JSX.Element {
+  search,
+}: ChoosingProps & {
+  at: Ref<HTMLUListElement>;
+  search: RefObject<HTMLInputElement | null>;
+}): JSX.Element {
+  // The retry button disappears immediately. Keep keyboard focus in the search
+  // without opening the onscreen keyboard for someone tapping the button.
+  function retry(event: MouseEvent) {
+    if (event.detail === 0) {
+      search.current?.focus();
+    }
+    found.loadPage();
+  }
   if (found.failure && found.next === null) {
     const again = (
-      <Button size="sm" variant="secondary" onClick={found.loadPage}>
+      <Button size="sm" variant="secondary" onClick={retry}>
         {C.retry}
       </Button>
     );
@@ -117,6 +129,7 @@ function useFocusOnLastPage(next: string | null) {
 export function ChoosePeople({ enrolment }: Pick<ChoosingProps, 'enrolment'>): JSX.Element {
   const found = useCandidates();
   const list = useFocusOnLastPage(found.next);
+  const search = useRef<HTMLInputElement>(null);
   const more = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     // The warning can push the focused button below the dialog footer.
@@ -128,15 +141,15 @@ export function ChoosePeople({ enrolment }: Pick<ChoosingProps, 'enrolment'>): J
     <S.Stack>
       <DueField due={enrolment.due} />
       <SearchField
+        ref={search}
         aria-label={C.search}
         placeholder={C.search}
         size="md"
         maxLength={MAX_SEARCH_LENGTH}
-        debounceMs={350}
         onChange={found.search}
       />
       <ChoiceBar found={found} enrolment={enrolment} />
-      <Found found={found} enrolment={enrolment} at={list} />
+      <Found found={found} enrolment={enrolment} at={list} search={search} />
       {found.next === null ? null : (
         <>
           {found.failure ? (

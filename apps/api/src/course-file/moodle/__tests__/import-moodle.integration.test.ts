@@ -93,6 +93,25 @@ describe('a course from the backup of one in Moodle', () => {
     expect(await allCourses()).toHaveLength(before.length);
   });
 
+  it('is made without a page that is too long, and names it', async () => {
+    const content = `<img src="data:image/png;base64,${'A'.repeat(4 * 1024 ** 2)}">`;
+    const [start] = BACKUP.sections;
+    const activities = [...start.activities, { kind: 'page', name: 'Map', values: { content } }];
+    const res = await send(author, mbz({ sections: [{ ...start, activities }] }));
+    expect(res.status).toBe(201);
+    const { course, leftOut } = ImportedMoodleCourse.parse(res.body);
+    expect(leftOut).toEqual({
+      count: 2,
+      first: [
+        { section: 'Start', title: 'Ready?', kind: 'quiz', why: 'activity' },
+        { section: 'Start', title: 'Map', kind: 'page', why: 'too_long' },
+      ],
+    });
+    const { body } = await author.call('get', `/courses/${course.id}/modules`);
+    const titles = body.modules[0].items.map(({ title }: { title: string }) => title);
+    expect(titles).toEqual(['Exits', 'Plan', 'Tour']);
+  });
+
   it('leaves nothing when the file is refused', async () => {
     const counts = async () => [
       (await allCourses()).length,
