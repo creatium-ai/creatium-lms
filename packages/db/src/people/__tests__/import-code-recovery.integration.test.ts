@@ -1,13 +1,15 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { policy, seedActor } from '../../__tests__/people.js';
+import { auditAbout, policy, seedActor } from '../../__tests__/people.js';
 import {
   openTestDb,
   seedOrganisation,
   seedPerson,
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
-import { pendingImportCodes, users } from '../../schema.js';
+import { madeField } from '../../own-fields/__tests__/seeds.js';
+import { ownValuesOf } from '../../own-fields/values-read.js';
+import { pendingImportCodes, personFieldValues, users } from '../../schema.js';
 import { importPeople, type ImportedPerson } from '../import.js';
 import { peopleAt } from '../import-here.js';
 import { clearPendingImportCodes, listPendingImportCodeIds } from '../pending-import-codes.js';
@@ -97,24 +99,47 @@ it('rolls back pending IDs with a rolled back import', async () => {
   expect(await t.db.$count(users, eq(users.email, 'rollback@example.test'))).toBe(0);
 });
 
-it('rolls back the import when saving pending setup fails', async () => {
+it('rolls back the person and field on setup failure and records them once on retry', async () => {
   const { actor, organisationId } = await setup();
   const email = 'queue-failure@example.test';
+  const { id } = await madeField(t.db, actor, { isUnique: true });
+  const run = (value: string) =>
+    importPeople(t.db, actor, rules, batch({ ...person(email), ownFields: [{ id, value }] }));
+  const pending = () => listPendingImportCodeIds(t.db, organisationId, later, 10);
+  const audits = () => auditAbout(t.db, organisationId);
+  const before = await audits();
   await t.db.execute(
     sql.raw(`alter table pending_import_codes
     add constraint probe_refuse_queue check (false) not valid`),
   );
   try {
-    await expect(importPeople(t.db, actor, rules, batch(person(email)))).rejects.toThrow(
-      /insert into "pending_import_codes"/,
-    );
+    await expect(run('A')).rejects.toThrow(/insert into "pending_import_codes"/);
     expect(await t.db.$count(users, eq(users.email, email))).toBe(0);
-    expect(await listPendingImportCodeIds(t.db, organisationId, later, 10)).toEqual([]);
+    expect(await t.db.$count(personFieldValues, eq(personFieldValues.fieldId, id))).toBe(0);
+    expect(await pending()).toEqual([]);
+    expect(await audits()).toEqual(before);
   } finally {
     await t.db.execute(
       sql.raw('alter table pending_import_codes drop constraint probe_refuse_queue'),
     );
   }
+
+  const retry = await run('A');
+  if (!retry.ok) {
+    throw new Error(retry.refused);
+  }
+  expect(retry.added).toHaveLength(1);
+  const personId = retry.added[0].id;
+  const fields = () => ownValuesOf(t.db, organisationId, personId, 'all');
+  expect(await fields()).toEqual([{ id, value: 'A' }]);
+  expect(await pending()).toEqual([personId]);
+  const recorded = await audits();
+  expect(recorded.slice(before.length)).toMatchObject([{ action: 'person.imported' }]);
+
+  expect(await run('B')).toMatchObject({ ok: true, added: [], changed: 0 });
+  expect(await fields()).toEqual([{ id, value: 'A' }]);
+  expect(await pending()).toEqual([personId]);
+  expect(await audits()).toEqual(recorded);
 });
 
 it('lists overdue IDs only for the tenant, and clears only its selected IDs', async () => {
