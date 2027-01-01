@@ -10,13 +10,13 @@ import { WriteForm } from './WriteForm';
 const NOTHING = { title: '', text: '' };
 const TEXT = { label: 'Text', placeholder: 'Write your question or idea' };
 
-/** Writes a post, and opens it. */
 interface NewPostProps {
   /** The course whose posts it goes to. */
   courseId?: string;
   onClose: () => void;
 }
 
+/** Writes a post, and opens it. */
 export function NewPost({ courseId, onClose }: NewPostProps): JSX.Element {
   const writing = useWriting(NOTHING, true);
   const { busy, error, run } = useChange();

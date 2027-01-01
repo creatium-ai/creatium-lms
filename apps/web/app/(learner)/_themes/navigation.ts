@@ -48,7 +48,10 @@ export function openSection(
   if (pathname.startsWith('/skills/')) {
     return { section: 'home', current: SUBPAGE };
   }
-  const found = menu.find(({ href }) => pathname === href || pathname.startsWith(`${href}/`));
+  // The page of Community is under the home, and is no part of it: the longest address is the one.
+  const [found] = menu
+    .filter(({ href }) => pathname === href || pathname.startsWith(`${href}/`))
+    .sort((a, b) => b.href.length - a.href.length);
   return found
     ? { section: found.section, current: found.href === pathname ? 'page' : SUBPAGE }
     : null;

@@ -19,6 +19,8 @@ is one kind of notice and the way it arrives.
 - **It counts from the next send.** An email that waits in the [queue](mail-queue.md) is checked again
   right before it goes out. Turned on again within a day, what was skipped
   can still come.
+- **The phone switch is for every alert.** An alert only counts what is new in the inbox, so new
+  replies in Community are in it too.
 - **Nobody else changes.** The audit log says who turned what on or off.
 
 Some emails have no switch, because people need them: invites, sign-in codes, and the notice that

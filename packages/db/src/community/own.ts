@@ -38,8 +38,9 @@ export function editCommunityPost(
     if (held.version !== version) {
       return 'changed';
     }
-    await tx.execute(sql`update community_posts
-      set title = ${title}::text, body = ${text}, version = version + 1, edited_at = now()
+    // The time of the change itself: a report may have come in while this one waited for the post.
+    await tx.execute(sql`update community_posts set title = ${title}::text, body = ${text},
+      version = version + 1, edited_at = clock_timestamp()
       where organisation_id = ${me.organisationId} and id = ${held.id}`);
     return 'saved';
   });

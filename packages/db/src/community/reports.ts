@@ -53,6 +53,8 @@ export interface CommunityReportRow {
   isReply: boolean;
   author: CommunityAuthor;
   people: number;
+  /** It was changed after the first report, so somebody reported other words. */
+  edited: boolean;
   at: string;
 }
 
@@ -69,6 +71,7 @@ export const listCommunityReports = (
     db,
     sql`select p.id::text as id, post.id::text as "postId", post.title, p.body as text,
         p.parent_id is not null as "isReply", ${authorOf} as author, told.people,
+        coalesce(p.edited_at > told.at, false) as edited,
         ${timeText(sql`told.at`)} as at
       from community_posts p ${withAuthor}
       join community_posts post on post.id = coalesce(p.parent_id, p.id)

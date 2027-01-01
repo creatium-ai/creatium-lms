@@ -41,7 +41,7 @@ const full = (more: Partial<CommunityPost> = {}): CommunityPost => ({
 });
 const report: CommunityReport = {
   ...{ id: REPLY, postId: ID, title: 'Swap a shift', text: 'Bad words', isReply: true },
-  ...{ author: { name: null }, people: 2, at },
+  ...{ author: { name: null }, people: 2, edited: false, at },
 };
 const showList = (page = list(), reports: CommunityReport[] = [], asked = {}) =>
   renderInTheme(<Space asked={asked} page={page} reports={reports} />);
@@ -58,7 +58,7 @@ const confirm = (name: string) =>
   fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name }));
 
 beforeEach(() => {
-  resetNavigation('/community');
+  resetNavigation('/learner/community');
   for (const call of [post, reply, edit, change]) {
     vi.mocked(call).mockResolvedValue('done');
   }
@@ -74,7 +74,7 @@ describe('the list', () => {
     const [first, second] = screen.getAllByRole('listitem');
     expect(first?.textContent).toMatch(/Rules.*Pinned.*Closed/);
     const link = within(second!).getByRole('link', { name: /Swap a shift.*Ana Ruiz.*2 replies/ });
-    expect(link.getAttribute('href')).toBe(`/community/${ID}`);
+    expect(link.getAttribute('href')).toBe(`/learner/community/${ID}`);
   });
 
   it('says what to do when it is empty, or when no post has the words', () => {
@@ -111,7 +111,7 @@ describe('the list', () => {
     const [[first], [second]] = vi.mocked(post).mock.calls as [[{ id: string }], [unknown]];
     expect(first).toMatchObject({ title: 'Hello', text: 'One\nTwo' });
     expect(second).toEqual(first);
-    expect(navigation.push).toHaveBeenCalledWith(`/community/${first.id}`);
+    expect(navigation.push).toHaveBeenCalledWith(`/learner/community/${first.id}`);
   });
 });
 
@@ -129,6 +129,16 @@ describe('what was reported', () => {
     confirm('Remove');
     await waitFor(() => expect(change).toHaveBeenCalledWith('remove', REPLY));
   });
+});
+
+it('says when what was reported was changed after that', () => {
+  const page = list({ moderates: true });
+  showList(page, [report]);
+  expect(screen.queryByText('Edited')).toBeNull();
+  cleanup();
+  showList(page, [{ ...report, edited: true }]);
+  const area = within(screen.getByRole('region', { name: 'Reported' }));
+  expect(area.getByText('Edited')).toBeTruthy();
 });
 
 describe('one post', () => {
@@ -186,7 +196,7 @@ describe('one post', () => {
     choose('Delete');
     expect(screen.getByRole('alertdialog').textContent).toContain('with all its replies');
     confirm('Delete');
-    await waitFor(() => expect(navigation.push).toHaveBeenCalledWith('/community'));
+    await waitFor(() => expect(navigation.push).toHaveBeenCalledWith('/learner/community'));
     expect(change).toHaveBeenCalledWith('delete', ID);
   });
 

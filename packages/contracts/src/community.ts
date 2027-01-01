@@ -136,6 +136,8 @@ export const CommunityReport = z.object({
   isReply: z.boolean(),
   author: CommunityAuthor,
   people: z.int().positive(),
+  /** It was changed after the first report: what was reported may have been other words. */
+  edited: z.boolean(),
   at: time,
 });
 export type CommunityReport = z.infer<typeof CommunityReport>;

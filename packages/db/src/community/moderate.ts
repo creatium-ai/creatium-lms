@@ -1,10 +1,11 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { type AuditEvent, recordAudit, type Transaction } from '../audit.js';
+import { recordAudit, type Transaction } from '../audit.js';
 import { holdOpenCompany } from '../company-access.js';
 import { openScene, stillAllowed } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { communityPosts, communityReports } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { IN_COURSE } from './audit.js';
 import { emptyHeld } from './own.js';
 import { getCommunitySettings } from './settings.js';
 import { type HeldPost, holdPost } from './space.js';
@@ -14,7 +15,7 @@ export const PINNED = 3;
 
 /** `full`: as many posts as can be are pinned already. */
 export type ModerationResult = 'done' | 'not_found' | 'not_allowed' | 'full';
-type Did = Extract<AuditEvent['action'], `community.${string}`>;
+type Did = keyof typeof IN_COURSE;
 /** What was done, for the record. `done`: it stood so already, which is recorded nowhere. */
 type Step = (
   tx: Transaction,
@@ -63,7 +64,11 @@ const moderate = (
     if (isResult(outcome)) {
       return outcome;
     }
-    await recordAudit(tx, actor, { action: outcome, targetId: actor.organisationId, details: {} });
+    const where =
+      held.courseId === null
+        ? { action: outcome, targetId: actor.organisationId }
+        : { action: IN_COURSE[outcome], targetId: held.courseId };
+    await recordAudit(tx, actor, { ...where, details: {} });
     return 'done';
   });
 

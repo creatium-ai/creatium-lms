@@ -107,7 +107,9 @@
   overflow-wrap: anywhere;
 }
 
+/* As high as its line, so an address alone in a line is easy to hit. */
 .text a {
+  display: inline-block;
   text-decoration: underline;
   text-underline-offset: 2px;
 }

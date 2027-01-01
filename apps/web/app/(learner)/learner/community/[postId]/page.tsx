@@ -1,8 +1,8 @@
-import { communityPost } from '../../../_api/community';
-import { askedOf, type SearchParams } from '../../_community/place';
-import { Post } from '../../_community/Post';
-import { TITLE } from '../../_community/words';
-import { learnerFailure, learnerPage, learnerTitle } from '../../_guard/learner-page';
+import { communityPost } from '../../../../_api/community';
+import { askedOf, type SearchParams } from '../../../_community/place';
+import { Post } from '../../../_community/Post';
+import { TITLE } from '../../../_community/words';
+import { learnerFailure, learnerPage, learnerTitle } from '../../../_guard/learner-page';
 
 interface Props {
   params: Promise<{ postId: string }>;

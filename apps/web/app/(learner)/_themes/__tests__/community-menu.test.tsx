@@ -9,7 +9,7 @@ vi.mock(
   'next/navigation',
   async () => (await import('../../../../test/next-navigation')).navigationMock,
 );
-beforeEach(() => resetNavigation('/community/abc'));
+beforeEach(() => resetNavigation('/learner/community/abc'));
 afterEach(cleanup);
 
 const BRAND = { logo: 'Example', picture: null, owner: 'Example' };

@@ -15,7 +15,7 @@ const reportedBy = (people: number): string =>
   `Reported by ${people === 1 ? '1 person' : `${people} people`}`;
 
 function Report({ report, changing }: { report: CommunityReport; changing: Changing }) {
-  const { id, postId, title, text, isReply, author, people } = report;
+  const { id, postId, title, text, isReply, author, people, edited } = report;
   const { asked, ask, close } = useAsking();
   const { busy, run } = changing;
   return (
@@ -26,6 +26,7 @@ function Report({ report, changing }: { report: CommunityReport; changing: Chang
       <p className={styles.facts}>
         <span>{`${isReply ? 'Reply' : 'Post'} by ${nameOf(author)}`}</span>
         <span>{reportedBy(people)}</span>
+        {edited ? <span>Edited</span> : null}
       </p>
       <p className={styles.text}>{text}</p>
       <div className={styles.buttons}>

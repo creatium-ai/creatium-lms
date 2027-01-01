@@ -2,8 +2,16 @@ import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openTestDb, type TestDb } from '../../__tests__/test-db.js';
 import { copyCourse } from '../../courses/index.js';
-import { communityCourses, courses, enrolments, roleAssignments } from '../../schema.js';
 import {
+  auditEvents,
+  communityCourses,
+  courses,
+  enrolments,
+  roleAssignments,
+} from '../../schema.js';
+import {
+  closeCommunityPost,
+  closeCommunityReports,
   communityCourse,
   type CommunityMe,
   createCommunityReply,
@@ -177,6 +185,39 @@ describe('who runs a space', () => {
     expect(await listCommunityReports(db, tia, courseId)).toMatchObject([{ id: last }]);
     expect(await listCommunityReports(db, admin)).toMatchObject([{ id: everybody }]);
   });
+});
+
+it('what is done in the space of a course is on record under that course', async () => {
+  const place = await withCourse(db);
+  const { organisationId, author, admin, ana, ben, courseId } = place;
+  const [id, everybody] = [await inCourse(place, ana), await posted(db, ana)];
+  await reportCommunityPost(db, ben, id);
+  await closeCommunityReports(db, author, RUNS, id);
+  for (const on of [true, false]) {
+    await pinCommunityPost(db, author, RUNS, { id, pinned: on });
+    await closeCommunityPost(db, author, RUNS, { id, closed: on });
+  }
+  await removeCommunityPost(db, author, RUNS, id);
+  await removeCommunityPost(db, admin, RUNS, everybody);
+  const { action, targetType, targetId, details } = auditEvents;
+  const rows = await db
+    .select({ action, targetType, targetId, details })
+    .from(auditEvents)
+    .where(eq(auditEvents.organisationId, organisationId));
+  const of = (type: string) => rows.filter((row) => row.targetType === type);
+  const did = ['post_closed', 'post_opened', 'post_pinned', 'post_removed', 'post_unpinned'];
+  const names = [...did, 'reports_closed'].map((name) => `community.course_${name}`);
+  expect(
+    of('course')
+      .map((row) => row.action)
+      .sort(),
+  ).toEqual(names);
+  expect(of('course').every((row) => row.targetId === courseId)).toBe(true);
+  // Nothing says who wrote it, or what.
+  expect(rows.every((row) => JSON.stringify(row.details) === '{}')).toBe(true);
+  expect(of('organisation')).toMatchObject([
+    { action: 'community.post_removed', targetId: organisationId },
+  ]);
 });
 
 describe('the switch of a course', () => {

@@ -31,10 +31,11 @@ files, likes or HTML. The post with the newest reply is first.
 
 Whoever may change the settings of the company runs Community. Whoever may change courses runs the
 discussions of the courses, and nothing in Community itself. They also see, on the same page, what
-was reported. They can keep it or remove it. They can also remove any post or reply, close a post
+was reported, and "Edited" when it was changed after the first report. They can keep it or remove it. They can also remove any post or reply, close a post
 for new replies, and pin up to three posts to the top. Nobody is told who reported something, and an
 admin does not see a report about their own post: another admin has to. Each of these is in the
-audit log, without the text and without the name of the writer.
+audit log, without the text and without the name of the writer. One in the discussion of a course
+says which course.
 
 ## The switch of a course
 
@@ -49,6 +50,10 @@ Somebody gets a notice in the bell when there is a new reply to their post, or i
 replied. A post has one notice, which becomes new again with the next reply. There are no emails,
 and no notice for somebody who can't open the post any more. Each person can turn these notices off
 under **Settings > Emails and alerts**.
+
+Like every new notice in the bell, it also counts in the [alert on the phone](deploy.md#phone-alerts)
+of somebody who has the phone app. The alert says only how many notices are new. The phone switch on
+the same page, **Alert my phone about new messages**, turns those alerts off, also for replies.
 
 ## Limits
 

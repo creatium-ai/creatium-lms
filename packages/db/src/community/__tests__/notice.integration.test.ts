@@ -3,11 +3,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openTestDb, type TestDb } from '../../__tests__/test-db.js';
 import { chooseNotice, noticeChoices } from '../../notices/index.js';
 import {
+  claimPhoneAlerts,
   countUnopened,
   listNotifications,
   openAllNotifications,
+  registerDevice,
 } from '../../notifications/index.js';
-import { notifications, users } from '../../schema.js';
+import { notificationReceipts, notifications, users } from '../../schema.js';
 import { deleteCommunityPost, updateCommunitySettings } from '../index.js';
 import { bellOf, company, PAGE, posted, replied, RULES } from './seeds.js';
 
@@ -45,6 +47,24 @@ describe('a new reply', () => {
     expect(await countUnopened(db, ana)).toBe(0);
     await replied(db, ben, postId);
     expect(await bellOf(db, ana)).toEqual([{ title: TITLE, opened: false, postId }]);
+  });
+
+  it('rings the phone, unless the person turned alerts on it off', async () => {
+    const { ana, ben } = await company(db);
+    const phone = { key: 'A'.repeat(43), platform: 'ios', timeZone: 'UTC' } as const;
+    await registerDevice(db, ana, { ...phone, token: 'phone of Ana' });
+    const notice = { notice: 'message', channel: 'phone' } as const;
+    await replied(db, ben, await posted(db, ana));
+    const noon = new Date();
+    noon.setUTCHours(12, 0, 0, 0);
+    const ofAna = eq(notificationReceipts.userId, ana.id);
+    await db.update(notificationReceipts).set({ sentAt: noon }).where(ofAna);
+    const turn = (on: boolean) =>
+      chooseNotice(db, { ...ana, requestId: 'request' }, { ...notice, on });
+    await turn(false);
+    expect(await claimPhoneAlerts(db, noon)).toEqual([]);
+    await turn(true);
+    expect(await claimPhoneAlerts(db, noon)).toMatchObject([{ userId: ana.id, count: 1 }]);
   });
 
   it('tells nobody who turned it off, is deactivated, or took the reply back', async () => {

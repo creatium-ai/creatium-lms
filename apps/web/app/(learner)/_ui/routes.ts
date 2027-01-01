@@ -9,7 +9,7 @@ export const CATALOG_PATH = '/learner/catalog';
 export const MY_COURSES_PATH = '/courses';
 export const MY_COURSES_TITLE = 'My courses';
 /** Posts and replies. One post has a page of its own, whichever space it is in. */
-export const COMMUNITY_PATH = '/community';
+export const COMMUNITY_PATH = '/learner/community';
 export const SETTINGS_PATH = '/settings';
 export const SETTINGS_TITLE = 'Settings';
 export const MAIN_ID = 'learner-main';

@@ -10,6 +10,7 @@ import {
   COMMUNITY_LIMITS,
   createCommunityReply,
   deleteCommunityPost,
+  editCommunityPost,
   getCommunitySettings,
   listCommunityPosts,
   listCommunityReports,
@@ -41,7 +42,7 @@ describe('a report', () => {
     expect(await listCommunityReports(db, admin)).toEqual([
       {
         ...{ id, postId, title: 'Flour', text: 'Bad words', isReply: true, people: 2 },
-        ...{ author: { name: 'Ben Ode' }, at: expect.any(String) },
+        ...{ author: { name: 'Ben Ode' }, edited: false, at: expect.any(String) },
       },
     ]);
   });
@@ -57,6 +58,21 @@ describe('a report', () => {
       await reportCommunityPost(db, ben, postId);
     }
     expect(await reportCommunityPost(db, ben, id)).toBe('limit');
+  });
+
+  it('says when the text was changed after the first report, and not before', async () => {
+    const { admin, ana, ben, person } = await company(db);
+    const id = await posted(db, ana, 'Flour', 'Words');
+    const change = (text: string, version: number) =>
+      editCommunityPost(db, ana, { id, text, version });
+    expect(await change('Bad words', 1)).toBe('saved');
+    await reportCommunityPost(db, ben, id);
+    expect(await listCommunityReports(db, admin)).toMatchObject([{ edited: false }]);
+    expect(await change('Fine words', 2)).toBe('saved');
+    await reportCommunityPost(db, await person(), id);
+    expect(await listCommunityReports(db, admin)).toMatchObject([
+      { text: 'Fine words', edited: true },
+    ]);
   });
 
   it('goes with the text when that is deleted', async () => {

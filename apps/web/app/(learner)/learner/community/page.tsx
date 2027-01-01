@@ -1,7 +1,7 @@
-import type { SearchParams } from '../_community/place';
-import { spacePage } from '../_community/space-page';
-import { TITLE } from '../_community/words';
-import { learnerPage, learnerTitle } from '../_guard/learner-page';
+import type { SearchParams } from '../../_community/place';
+import { spacePage } from '../../_community/space-page';
+import { TITLE } from '../../_community/words';
+import { learnerPage, learnerTitle } from '../../_guard/learner-page';
 
 interface Props {
   searchParams: Promise<SearchParams>;

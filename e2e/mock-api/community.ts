@@ -31,6 +31,8 @@ interface Written {
   closed: boolean;
   pinned: boolean;
   reporters: Set<string>;
+  /** Changed after somebody reported it. */
+  changedSince: boolean;
 }
 interface State {
   enabled: boolean;
@@ -165,7 +167,8 @@ function write({ state, me, body, rest }: Call): Answer {
   const place = { courseId: courseId ?? null, postId };
   const at = new Date().toISOString();
   const rules = { version: 1, closed: false, pinned: false, reporters: new Set<string>() };
-  state.written.push({ title: '', ...input.data, ...rules, ...place, by: me, at });
+  const report = { changedSince: false };
+  state.written.push({ title: '', ...input.data, ...rules, ...report, ...place, by: me, at });
   return ok({ id: input.data.id }, 201);
 }
 
@@ -195,7 +198,8 @@ function changeMine({ state, me, method, rest, body }: Call): Answer {
   if (input.data.version !== one.version) {
     return failure('conflict');
   }
-  Object.assign(one, { ...input.data, version: one.version + 1 });
+  const changedSince = one.reporters.size > 0;
+  Object.assign(one, { ...input.data, version: one.version + 1, changedSince });
   return NOTHING;
 }
 
@@ -211,9 +215,14 @@ const reportsOf = ({ state, courseId }: Call): Answer => {
   const reported = state.written.filter(
     (one) => one.reporters.size > 0 && one.courseId === courseId,
   );
-  const items = reported.map(({ id, postId, title, text, by, at, reporters }) => ({
+  const items = reported.map(({ id, postId, title, text, by, at, reporters, changedSince }) => ({
     ...{ id, text, at, postId: postId ?? id, title: find(state, postId ?? id)?.title ?? title },
-    ...{ isReply: postId !== null, author: authorOf(by), people: reporters.size },
+    ...{
+      isReply: postId !== null,
+      author: authorOf(by),
+      people: reporters.size,
+      edited: changedSince,
+    },
   }));
   return ok({ items });
 };
@@ -231,6 +240,7 @@ function forModerator(call: Call): Answer {
   }
   if (area === 'reports') {
     one.reporters.clear();
+    one.changedSince = false;
     return NOTHING;
   }
   if (method === 'DELETE') {
