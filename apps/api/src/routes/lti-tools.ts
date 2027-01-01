@@ -9,6 +9,7 @@ import {
   LtiToolParams,
 } from '@open-lms/contracts';
 import {
+  addonsOf,
   changeLtiTool,
   createLtiTool,
   findLtiTool,
@@ -47,7 +48,7 @@ const notNow = () =>
 const mayRotate = ({ settings }: LtiContext): boolean =>
   !companiesSignUp(process.env) || settings.keyEncryptionKeys.previous !== undefined;
 
-function registerCreateAndList(api: Api, db: () => Database, lti: () => LtiContext): void {
+function registerCreate(api: Api, db: () => Database, lti: () => LtiContext): void {
   api.route({
     method: 'post',
     path: PATH,
@@ -71,6 +72,9 @@ function registerCreateAndList(api: Api, db: () => Database, lti: () => LtiConte
       return toLtiTool(tool, settings);
     },
   });
+}
+
+function registerList(api: Api, db: () => Database, lti: () => LtiContext): void {
   api.route({
     method: 'get',
     path: PATH,
@@ -78,11 +82,16 @@ function registerCreateAndList(api: Api, db: () => Database, lti: () => LtiConte
     response: LtiToolList,
     errors: ['lti_unavailable'],
     handler: async ({ principal }) => {
-      const { settings, installMode } = lti();
-      const tools = await listLtiTools(db(), principal.organisationId);
+      const { settings, installMode, addonHosts } = lti();
+      const { organisationId } = principal;
+      const tools = await listLtiTools(db(), organisationId);
+      const addons = new Map(
+        (await addonsOf(db(), organisationId)).map((one) => [one.toolId, one]),
+      );
       return {
-        items: tools.map((tool) => toLtiTool(tool, settings)),
+        items: tools.map((tool) => toLtiTool(tool, settings, addons.get(tool.id))),
         sharesPersonData: installMode === 'connected',
+        ...(addonHosts.length > 0 && { takesAddons: true as const }),
       };
     },
   });
@@ -193,7 +202,8 @@ function registerKeys(api: Api, db: () => Database, lti: () => LtiContext): void
 }
 
 export function registerLtiToolRoutes(api: Api, db: () => Database, lti: () => LtiContext): void {
-  registerCreateAndList(api, db, lti);
+  registerCreate(api, db, lti);
+  registerList(api, db, lti);
   registerLtiToolChoices(api, db, lti);
   registerReadAndChange(api, db, lti);
   registerRemove(api, db, lti);

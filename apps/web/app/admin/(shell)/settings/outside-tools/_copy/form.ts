@@ -92,6 +92,8 @@ export const movedText = (differs: string, isOtherTicks: boolean, isOtherKey: bo
 export const KEEP_KEY =
   'A key is saved, and is not shown again. Paste a new one only to replace it.';
 
+export const FROM_FILE = 'Its addresses and its key come from the file of its maker.';
+
 export const KEY_KIND = 'The key of the tool';
 export const KEY_KINDS: readonly { value: KeyKind; label: string; description: string }[] = [
   {

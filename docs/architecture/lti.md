@@ -16,6 +16,7 @@ at `/lti` (like SCIM), because LTI has its own wire formats.
 | `LTI_KEY_ENCRYPTION_KEY`          | 32 bytes, base64: encrypts the platform's private keys                                         |
 | `LTI_KEY_ENCRYPTION_KEY_PREVIOUS` | Opens keys sealed under the key before                                                         |
 | `LTI_FRAME_ANCESTORS`             | Web app origins that may start and frame a launch; empty is `LMS_PUBLIC_URL`'s                 |
+| `LTI_ADDON_HOSTS`                 | Hosts of the [add-ons](../add-ons.md) an admin may install; empty is none                      |
 | `LTI_ALLOW_HTTP_TOOLS`            | `true` allows http tool addresses, for development only                                        |
 
 Until the first two are set, `/lti/*`, the admin LTI routes and the launch of an LTI course
@@ -33,6 +34,11 @@ the authentication, token and key set URLs. Registering, changing and removing a
 rotating the platform key, are recorded with the audit helper. A tool that a course, a lesson or
 an item offered in the library still opens cannot be removed. A tool's
 [webhooks](../webhooks.md) go with it. A change of the tool's key drops the access tokens it was given.
+
+**Add-ons.** With `LTI_ADDON_HOSTS` set, a tool can also come as one file ([guide](../add-ons.md)).
+`POST /admin/lti/addons/read` says what is in the file and keeps nothing. `POST /admin/lti/addons` reads it
+again, takes only what the file asks for and the admin allows, and adds the tool and its webhook together.
+All addresses in the file must be on listed hosts, and cannot be changed by hand afterwards.
 
 `POST /admin/lti/tools/:id/test` calls a saved tool's login address and key set and says whether
 they answer and whether a key there is usable. It says no more than that, for ten calls a minute:

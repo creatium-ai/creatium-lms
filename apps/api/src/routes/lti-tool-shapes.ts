@@ -4,7 +4,12 @@ import {
   type LtiToolInput,
   type LtiPlatformKey,
 } from '@open-lms/contracts';
-import { type LtiToolRow, type LtiToolValues, type PlatformKeyRow } from '@open-lms/db';
+import {
+  type AddonRow,
+  type LtiToolRow,
+  type LtiToolValues,
+  type PlatformKeyRow,
+} from '@open-lms/db';
 import { lti } from '@open-lms/standards';
 import { ApiError } from '../errors.js';
 import { type LtiSettings } from '../lti/settings.js';
@@ -69,7 +74,7 @@ export async function toToolValues(
   return { ...rest, ...(key ? await keyColumns(key) : {}) };
 }
 
-export function toLtiTool(row: LtiToolRow, settings: LtiSettings): LtiTool {
+export function toLtiTool(row: LtiToolRow, settings: LtiSettings, addon?: AddonRow): LtiTool {
   const { publicUrl } = settings;
   return {
     id: row.id,
@@ -84,6 +89,7 @@ export function toLtiTool(row: LtiToolRow, settings: LtiSettings): LtiTool {
     custom: row.custom,
     allowedFields: row.allowedFields,
     roster: row.roster,
+    ...(addon && { addon: { maker: addon.maker, domain: addon.domain } }),
     platform: {
       issuer: publicUrl,
       clientId: row.clientId,

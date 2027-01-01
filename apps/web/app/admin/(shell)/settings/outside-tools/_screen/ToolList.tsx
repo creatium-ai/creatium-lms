@@ -47,6 +47,7 @@ function ToolRow(props: ToolRowProps): JSX.Element {
         <Rows.Name>{tool.name}</Rows.Name>
         <Rows.Facts>
           <span>{new URL(tool.targetLinkUri).host}</span>
+          {tool.addon ? <span>{C.addonBy(tool.addon.maker)}</span> : null}
           <span>{C.toldAbout(tool, sharesPersonData)}</span>
           {people ? <span>{people}</span> : null}
         </Rows.Facts>

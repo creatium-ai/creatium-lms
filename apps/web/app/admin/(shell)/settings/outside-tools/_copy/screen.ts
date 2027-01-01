@@ -38,6 +38,8 @@ export const SAID = {
   added: 'The tool was added.',
 } as const;
 
+export const addonBy = (maker: string): string => `Add-on by ${maker}`;
+
 const KNOWN: Readonly<Record<LtiField, string>> = {
   name: 'name',
   email: 'email address',

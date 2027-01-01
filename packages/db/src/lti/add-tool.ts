@@ -36,16 +36,35 @@ export function createLtiTool(
       .values({ ...values, id, organisationId: actor.organisationId })
       .onConflictDoNothing()
       .returning();
-    if (!tool) {
-      return addedBefore(tx, id as string);
-    }
-    const about = { targetId: tool.id, details: {} };
-    await recordAudit(tx, actor, { action: 'lti_tool.registered', ...about });
-    if (tool.roster !== 'off') {
-      // Who let a tool read lists of people is looked for by this, also when it was so from the start.
-      const details = { changed: ['roster' as const] };
-      await recordAudit(tx, actor, { action: 'lti_tool.changed', targetId: tool.id, details });
-    }
-    return tool;
+    return tool ? recordRegistered(tx, actor, tool) : addedBefore(tx, id as string);
   });
+}
+
+/** A new tool, for a caller that has looked whether the actor may. */
+export async function registerLtiTool(
+  tx: Transaction,
+  actor: PeopleActor,
+  values: LtiToolValues,
+): Promise<LtiToolRow> {
+  const { organisationId } = actor;
+  const [tool] = await tx
+    .insert(ltiTools)
+    .values({ ...values, organisationId })
+    .returning();
+  return recordRegistered(tx, actor, tool);
+}
+
+async function recordRegistered(
+  tx: Transaction,
+  actor: PeopleActor,
+  tool: LtiToolRow,
+): Promise<LtiToolRow> {
+  const about = { targetId: tool.id, details: {} };
+  await recordAudit(tx, actor, { action: 'lti_tool.registered', ...about });
+  if (tool.roster !== 'off') {
+    // Who let a tool read lists of people is looked for by this, also when it was so from the start.
+    const details = { changed: ['roster' as const] };
+    await recordAudit(tx, actor, { action: 'lti_tool.changed', targetId: tool.id, details });
+  }
+  return tool;
 }

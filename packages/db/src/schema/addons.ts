@@ -1,0 +1,49 @@
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  foreignKey,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { type WebhookEventName } from '../audit-webhooks.js';
+import { ltiTools, type LtiField, type LtiRoster } from './lti-tools.js';
+
+/** What an add-on may be told and may read, or what its file asks for. */
+export interface AddonAccessRow {
+  fields: LtiField[];
+  roster: LtiRoster;
+  events: WebhookEventName[];
+}
+
+/**
+ * The outside tools that came from a file. What one may do is on the tool and its webhook; here is
+ * who makes it, and what its file asked for, to compare the next file with.
+ */
+export const ltiAddons = pgTable(
+  'lti_addons',
+  {
+    toolId: uuid('tool_id').primaryKey(),
+    organisationId: uuid('organisation_id').notNull(),
+    domain: text('domain').notNull(),
+    maker: text('maker').notNull(),
+    description: text('description'),
+    asked: jsonb('asked').$type<AddonAccessRow>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    // One of each in a company.
+    unique('lti_addons_domain').on(t.organisationId, t.domain),
+    foreignKey({
+      name: 'lti_addons_tool_fk',
+      columns: [t.toolId, t.organisationId],
+      foreignColumns: [ltiTools.id, ltiTools.organisationId],
+    }).onDelete('cascade'),
+    check('lti_addons_domain_length', sql`char_length(${t.domain}) between 1 and 253`),
+    check('lti_addons_maker_length', sql`char_length(${t.maker}) between 1 and 200`),
+    check('lti_addons_asked_object', sql`jsonb_typeof(${t.asked}) = 'object'`),
+  ],
+);

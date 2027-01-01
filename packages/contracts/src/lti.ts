@@ -125,6 +125,8 @@ export const LtiTool = z.object({
   allowedFields: z.array(LtiField),
   /** An older API leaves it out. */
   roster: LtiRoster.optional(),
+  /** It was installed from a file, which gives its addresses. Said only in the list. */
+  addon: z.object({ maker: z.string(), domain: z.string() }).optional(),
   platform: LtiPlatformDetails,
   createdAt: Timestamp,
   updatedAt: Timestamp,
@@ -138,6 +140,8 @@ export const LtiToolList = z.object({
    * tool's `allowedFields` change nothing.
    */
   sharesPersonData: z.boolean(),
+  /** Whoever runs the server allows add-ons, so one can be installed from a file. */
+  takesAddons: z.literal(true).optional(),
 });
 export type LtiToolList = z.infer<typeof LtiToolList>;
 

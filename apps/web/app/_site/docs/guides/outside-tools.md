@@ -26,6 +26,16 @@ openssl rand -base64 32
 3. Copy **Our addresses** back to them.
 4. Choose **Test connection**.
 
+## Add one from a file
+
+Some tools come as one file, called an add-on. Whoever runs the server has to allow its maker first, in `LTI_ADDON_HOSTS`.
+
+1. Choose **Add from a file** and choose the file.
+2. Read what it asks for, and tick only what you allow.
+3. Choose **Add tool**, and give its maker the addresses, and the secret if there is one.
+
+Its code runs at its maker, never in your LMS.
+
 ## Use it in a course
 
 1. In the course's content, choose **Add lesson**, then **Outside tool**.

@@ -2,6 +2,7 @@ import { seenKey as assignKey } from '../../assign-file/assignments.js';
 import { type Judged } from '../../assign-file/judge.js';
 import { seenKey } from '../../course-spreadsheet/checked.js';
 import { type Ask } from './two-organisations.js';
+import { anAddonFile } from '../addon-file.js';
 import { DELETION, REMOVAL, type Things } from './things.js';
 
 type With = Ask['with'];
@@ -1003,6 +1004,14 @@ const requests: Record<string, With | With[]> = {
   'DELETE /admin/webhooks/:id': at((a) => `/admin/webhooks/${a.webhook}`),
   'GET /admin/webhooks/:id/deliveries': at((a) => `/admin/webhooks/${a.webhook}/deliveries`),
   'POST /admin/webhooks/:id/test': at((a) => `/admin/webhooks/${a.webhook}/test`),
+  'POST /admin/lti/addons/read': at(
+    () => '/admin/lti/addons/read',
+    () => ({ file: anAddonFile() }),
+  ),
+  'POST /admin/lti/addons': at(
+    () => '/admin/lti/addons',
+    () => ({ file: anAddonFile(), allow: { fields: [], roster: 'off', events: [] } }),
+  ),
   'POST /admin/lti/tools': at(
     () => '/admin/lti/tools',
     () => TOOL,

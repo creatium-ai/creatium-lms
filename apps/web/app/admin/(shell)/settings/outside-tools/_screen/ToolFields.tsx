@@ -127,15 +127,13 @@ function Privacy({ form, sharesPersonData }: Omit<ToolFieldsProps, 'tool'>): JSX
   );
 }
 
-/** What an admin copies from the tool, and what the tool may know. */
-export function ToolFields({ form, tool, sharesPersonData }: ToolFieldsProps): JSX.Element {
+/** Where the tool is and how it proves itself. An add-on has these from its file. */
+function Connection({ form, tool }: Omit<ToolFieldsProps, 'sharesPersonData'>): JSX.Element {
+  if (tool?.addon) {
+    return <S.Soft>{C.FROM_FILE}</S.Soft>;
+  }
   return (
     <>
-      <TextField
-        {...about(form, 'name')}
-        maxLength={NAME_LENGTH}
-        onChange={(event) => form.set({ name: event.target.value })}
-      />
       <AddressLine form={form} field="loginUrl" />
       <AddressLine form={form} field="targetLinkUri" />
       <AddressLine form={form} field="deepLinkUrl" />
@@ -147,6 +145,20 @@ export function ToolFields({ form, tool, sharesPersonData }: ToolFieldsProps): J
         onChange={(event) => form.set({ redirectUris: event.target.value })}
       />
       <KeyFields form={form} tool={tool} />
+    </>
+  );
+}
+
+/** What an admin copies from the tool, and what the tool may know. */
+export function ToolFields({ form, tool, sharesPersonData }: ToolFieldsProps): JSX.Element {
+  return (
+    <>
+      <TextField
+        {...about(form, 'name')}
+        maxLength={NAME_LENGTH}
+        onChange={(event) => form.set({ name: event.target.value })}
+      />
+      <Connection form={form} tool={tool} />
       <CustomLines form={form} tool={tool} />
       <Privacy form={form} sharesPersonData={sharesPersonData} />
       {form.problem ? (

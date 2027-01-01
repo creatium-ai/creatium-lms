@@ -256,6 +256,7 @@ describe('loading', () => {
       learner_skill_levels: counts['skill levels'],
       // None: a tool is an outside service, and an invented one would open nothing.
       lti_tools: 0,
+      lti_addons: 0,
       lti_launches: 0,
       lti_choices: 0,
       lti_line_items: 0,

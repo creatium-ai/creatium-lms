@@ -1,0 +1,62 @@
+import type { AddonRead } from '@open-lms/contracts';
+import { NEEDS_KEY } from '../../webhooks/_copy';
+
+export const OPEN = 'Add from a file';
+export const CHOOSE = {
+  title: 'Add a tool from a file',
+  lead: 'An add-on is an outside tool that comes as one file from its maker. You see what it wants before anything is added.',
+  label: 'Add-on file',
+  hint: 'A .json file from the maker of the tool.',
+  drop: 'Drag the file here',
+  button: 'Choose file',
+  type: 'Choose a .json file.',
+  size: 'This file is too large for an add-on.',
+} as const;
+
+type Addon = Extract<AddonRead, { kind: 'addon' }>;
+export const askTitle = ({ name }: Addon): string => `Add ${name}?`;
+export const madeBy = ({ maker, domain }: Addon): string =>
+  `Made by ${maker} and run at ${domain}.`;
+
+export const ASK = {
+  always:
+    'It opens in a new tab on the server of its maker. It always gets a random ID for each learner and the name of the course, and it sends back scores for its own lessons.',
+  group: 'It also asks for this. Tick only what you allow.',
+  nothing: 'It asks for nothing else.',
+  events: 'Tell it about everyone in your organization',
+  eventsHint:
+    'It gets the random ID, the course and the time. If you also allow names or email addresses, it can tell who it is about.',
+  nothingShared:
+    'This server tells add-ons nothing about people, so it gets no more than that. Whoever runs your server can change that.',
+  submit: 'Add tool',
+  busy: 'Adding',
+} as const;
+
+/** What is wrong with the chosen file, with what its maker has to know. */
+export function fileProblem(read: Exclude<AddonRead, Addon>): string {
+  if (read.kind === 'there') {
+    return `You have this add-on already. It is called ${read.name}.`;
+  }
+  if (read.kind === 'not_listed') {
+    return `Your server does not allow this add-on. Ask whoever runs it to allow ${read.hosts.join(', ')}.`;
+  }
+  const parts =
+    read.parts.length > 0 ? ` Tell its maker to look at: ${read.parts.join(', ')}.` : '';
+  return `This file is not an add-on we can use.${parts}`;
+}
+
+const INSIDE = 'Its webhook has an address inside a private network, so it was not added.';
+/** Why it was not added, by what the API names. */
+export const NOT_ADDED: Readonly<Record<string, string>> & { other: string } = {
+  there: 'You have this add-on already.',
+  hosts: 'Your server no longer allows this add-on. Ask whoever runs it.',
+  webhook: 'The address of its webhook is in your list of webhooks. Remove it there first.',
+  limit:
+    'You have as many webhooks as there can be. Remove one, or do not tick what it is told about everyone.',
+  'body.url': INSIDE,
+  CONNECTOR_SECRETS_KEY: NEEDS_KEY,
+  other: 'It was not added. Choose the file again.',
+};
+
+export const SECRET_LEAD =
+  'Enter these at the tool, so that it knows your LMS. Copy the secret now: it is not shown again.';

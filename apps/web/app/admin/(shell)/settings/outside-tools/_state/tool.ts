@@ -17,6 +17,8 @@ export interface OutsideTool extends Pick<
   keyUrl: string | null;
   /** Whether it may read who is in a course. */
   roster: LtiRoster;
+  /** Who makes it, when it was added from a file. Its addresses are then not changed by hand. */
+  addon?: LtiTool['addon'];
 }
 
 export function toOutsideTool(tool: LtiTool): OutsideTool {
@@ -33,6 +35,7 @@ export function toOutsideTool(tool: LtiTool): OutsideTool {
     allowedFields,
     roster: tool.roster ?? 'off',
     platform,
+    ...(tool.addon && { addon: tool.addon }),
     keyUrl: key.kind === 'jwks_url' ? key.url : null,
   };
 }

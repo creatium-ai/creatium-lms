@@ -90,34 +90,50 @@ export const addWebhook = (
   db: Database,
   actor: PeopleActor,
   policy: PeoplePolicy,
-  { id, url, events, secret, limit, ...ids }: NewWebhook,
+  webhook: NewWebhook,
 ): Promise<WebhookRow | WebhookRefusal> =>
   changingWebhooks(db, actor, policy, async (tx) => {
     const { organisationId } = actor;
-    const there = await listWebhooks(tx, organisationId);
-    // Also after an answer that was lost: its secret is not shown a second time.
-    if (there.some((row) => row.url === url)) {
-      return 'already_there';
-    }
-    if (there.length >= limit) {
-      return 'too_many';
-    }
-    const refused = await idsRefused(tx, organisationId, ids);
-    if (refused) {
-      return refused;
-    }
-    const { sealedKey: sealedSecret, sealedWith } = secret;
-    const [row] = await tx
-      .insert(webhooks)
-      .values({ id, organisationId, url, events, ...ids, sealedSecret, sealedWith })
-      .returning();
-    await recordAudit(tx, actor, {
-      action: 'webhook.added',
-      targetId: organisationId,
-      details: { webhookHost: hostOf(url), webhookEvents: events, ...idsOf(ids) },
-    });
-    return row;
+    const refused =
+      (await noRoomFor(tx, organisationId, webhook)) ??
+      (await idsRefused(tx, organisationId, webhook));
+    return refused ?? insertWebhook(tx, actor, webhook);
   });
+
+/** Why the list takes no such address. */
+export async function noRoomFor(
+  tx: Transaction,
+  organisationId: string,
+  { url, limit }: Pick<NewWebhook, 'url' | 'limit'>,
+): Promise<'already_there' | 'too_many' | undefined> {
+  const there = await listWebhooks(tx, organisationId);
+  // Also after an answer that was lost: its secret is not shown a second time.
+  if (there.some((row) => row.url === url)) {
+    return 'already_there';
+  }
+  return there.length >= limit ? 'too_many' : undefined;
+}
+
+/** For a caller that has looked whether it may be added. */
+export async function insertWebhook(
+  tx: Transaction,
+  actor: PeopleActor,
+  { id, url, events, secret, toolId, directoryIds }: NewWebhook,
+): Promise<WebhookRow> {
+  const { organisationId } = actor;
+  const ids = { toolId, directoryIds };
+  const { sealedKey: sealedSecret, sealedWith } = secret;
+  const [row] = await tx
+    .insert(webhooks)
+    .values({ id, organisationId, url, events, ...ids, sealedSecret, sealedWith })
+    .returning();
+  await recordAudit(tx, actor, {
+    action: 'webhook.added',
+    targetId: organisationId,
+    details: { webhookHost: hostOf(url), webhookEvents: events, ...idsOf(ids) },
+  });
+  return row;
+}
 
 interface EventsEdit {
   id: string;

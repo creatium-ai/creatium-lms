@@ -1,0 +1,13 @@
+'use server';
+
+import { installFromFile, readFile, type InstallResult, type ReadResult } from './install';
+
+// Server actions, so Next.js checks that a call comes from this site before it runs. What comes
+// is read again as untrusted input by the function it is handed to.
+export async function readAddonAction(input: unknown): Promise<ReadResult> {
+  return readFile(input);
+}
+
+export async function installAddonAction(input: unknown): Promise<InstallResult> {
+  return installFromFile(input);
+}

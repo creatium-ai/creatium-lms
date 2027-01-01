@@ -38,7 +38,7 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 - Items in the content library
 - Someone's own account at a connector, when it ends because they left or because the server has had no app for it for a week
 - What a coach or roleplay may read about a learner
-- LTI tools and keys, directory sync tokens, Claude and ChatGPT settings, and the first setup
+- LTI tools and keys, add-ons and what each was allowed, directory sync tokens, Claude and ChatGPT settings, and the first setup
 - The brand: its look, logo, pictures and learner theme
 - The AI coach, and the AI provider and model. Never the key
 - Connectors, and the apps people connect through. Never a key or a secret

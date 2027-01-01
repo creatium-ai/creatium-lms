@@ -31,7 +31,7 @@ export const ACTION_GROUPS = {
   coach: startingWith('ai_coach.'),
   brand: startingWith('brand.'),
   connectors: startingWith('connector.', 'connector_app.'),
-  tools: startingWith('lti_'),
+  tools: startingWith('lti_', 'addon.'),
   webhooks: startingWith('webhook.'),
   organisation: startingWith('organisation.', 'skill.', 'own_field.', 'company_policy.'),
   notifications: startingWith('notification.', 'notification_group.'),

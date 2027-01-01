@@ -1,4 +1,5 @@
 import { type Database } from '@open-lms/db';
+import { addonHosts } from '../addons/hosts.js';
 import { ApiError } from '../errors.js';
 import { type Log } from '../http/request-context.js';
 import { type InstallMode } from '../modules/context/build-context-packet.js';
@@ -47,12 +48,16 @@ export interface LtiContext {
   checkLimit: Limiter;
   rosterLimit: Limiter;
   installMode: InstallMode;
+  /** The hosts add-ons may have. Empty while nobody may install one. */
+  addonHosts: readonly string[];
   log: Log;
 }
 
 export interface LtiOptions {
   settings: LtiSettingsResult;
   installMode: InstallMode;
+  /** `LTI_ADDON_HOSTS`. Left out: add-ons are off. */
+  addonHosts?: readonly string[];
   /** For tests: the tools' addresses are called with this. */
   fetch?: Fetch;
 }
@@ -60,6 +65,7 @@ export interface LtiOptions {
 export const ltiFromEnv = (): LtiOptions => ({
   settings: ltiSettings(process.env),
   installMode: contextInstallMode(process.env),
+  addonHosts: addonHosts(process.env).hosts,
 });
 
 const TOKENS_PER_MINUTE = 30;
@@ -85,6 +91,7 @@ function contextOf(
     checkLimit: windowLimiter(CHECKS_PER_MINUTE, MINUTE_MS),
     rosterLimit: windowLimiter(ROSTER_PAGES_PER_MINUTE, MINUTE_MS),
     installMode: options.installMode,
+    addonHosts: options.addonHosts ?? [],
     log,
   };
 }

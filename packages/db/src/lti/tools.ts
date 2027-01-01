@@ -1,3 +1,4 @@
+import { forgetAddon, isFixedByFile } from '../addons/of-tool.js';
 import { openOrganisation } from '../company-access.js';
 import { isDeepStrictEqual } from 'node:util';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
@@ -116,6 +117,8 @@ export type LtiToolChange =
   | { status: 'changed'; tool: LtiToolRow }
   | { status: 'not_allowed' }
   | { status: 'not_found' }
+  /** It is an add-on, and its addresses and key come from its file. */
+  | { status: 'from_file' }
   | LtiToolChangedMeanwhile;
 
 /** `was` left out: nothing is compared. */
@@ -143,6 +146,9 @@ export function changeLtiTool(
     const clash = changedMeanwhile(before, changes, was);
     if (clash) {
       return clash;
+    }
+    if (await isFixedByFile(tx, id, changedFields(before, changes))) {
+      return { status: 'from_file' };
     }
     requireSeen('name', changes.name, before.name);
     return { status: 'changed', tool: await writeTool(tx, actor, before, changes) };
@@ -197,6 +203,7 @@ export function removeLtiTool(
       .where(eq(ltiTools.id, id));
     await dropTokens(tx, id);
     await removeWebhooksOfTool(tx, actor, id);
+    await forgetAddon(tx, id);
     await recordAudit(tx, actor, { action: 'lti_tool.removed', targetId: id, details: {} });
     return 'removed';
   });

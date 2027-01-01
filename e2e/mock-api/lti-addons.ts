@@ -1,0 +1,66 @@
+// The add-on routes of the mock API: outside tools that come as one file. It allows one host.
+import {
+  addonAbout,
+  addonAsks,
+  AddonFile,
+  addonTool,
+  InstallAddonBody,
+  isWithinAsks,
+  type AddonRead,
+  type LtiTool,
+  type LtiToolInput,
+} from '@open-lms/contracts';
+import { failure, type Answer } from './answers.ts';
+
+const LISTED = 'quiz.example.org';
+const SECRET = 'whsec_bWFkZSB1cCBmb3IgdGhlIGJyb3dzZXIgdGVzdHM=';
+const PATH = /^\/admin\/lti\/addons(\/read)?$/;
+export const isAddonsPath = (pathname: string): boolean => PATH.test(pathname);
+
+function fileOf(text: string): AddonFile | undefined {
+  try {
+    return AddonFile.safeParse(JSON.parse(text)).data;
+  } catch {
+    return undefined;
+  }
+}
+
+function read(file: AddonFile | undefined, tools: readonly LtiTool[]): AddonRead {
+  if (!file) {
+    return { kind: 'wrong', parts: ['initiate_login_uri'] };
+  }
+  const about = addonAbout(file);
+  if (about.domain !== LISTED) {
+    return { kind: 'not_listed', hosts: [about.domain] };
+  }
+  const there = tools.find(({ addon }) => addon?.domain === about.domain);
+  return there
+    ? { kind: 'there', name: there.name }
+    : { kind: 'addon', name: addonTool(file).name, ...about, asks: addonAsks(file) };
+}
+
+/** `make` registers the tool as one that was typed in by hand. */
+export function onAddons(
+  pathname: string,
+  body: { file?: string; allow?: unknown },
+  tools: LtiTool[],
+  make: (input: LtiToolInput) => LtiTool,
+): Answer {
+  const file = fileOf(body.file ?? '');
+  const found = read(file, tools);
+  if (pathname.endsWith('/read')) {
+    return { status: 200, body: found };
+  }
+  const given = InstallAddonBody.safeParse(body);
+  const isFine = given.success && file && isWithinAsks(given.data.allow, addonAsks(file));
+  if (!isFine || found.kind !== 'addon') {
+    return found.kind === 'there'
+      ? failure('conflict', [{ path: 'there', message: 'Installed already' }])
+      : failure('validation_failed', [{ path: 'allow', message: 'Refused' }]);
+  }
+  const { fields: allowedFields, roster, events } = given.data.allow;
+  const tool = make({ ...addonTool(file), allowedFields, roster });
+  const { maker, domain } = addonAbout(file);
+  tools.push({ ...tool, addon: { maker, domain } });
+  return { status: 201, body: { tool, ...(events.length > 0 && { secret: SECRET }) } };
+}

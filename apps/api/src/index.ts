@@ -1,5 +1,6 @@
 import './instrument.js';
 import { companyLimits, createDb, ping, type JobName } from '@open-lms/db';
+import { addonHosts } from './addons/hosts.js';
 import { createApp } from './app.js';
 import { drainingHttp } from './draining-http.js';
 import { startSignIn } from './auth/authenticate.js';
@@ -91,6 +92,11 @@ if (!lti.ok) {
   logger.warn(`LTI is off: ${lti.problem}. LTI launches and /lti answer 503 until then.`);
 }
 
+const addons = addonHosts(process.env);
+if (addons.problem) {
+  logger.warn(`Add-ons are off: ${addons.problem}.`);
+}
+
 const connectors = await loadConnectors(process.env, logTo(logger));
 const aiProviders = await loadAiProviders(process.env, logTo(logger));
 const creatium = creatiumOf(process.env, aiProviders, logTo(logger));
@@ -138,7 +144,11 @@ const app = createApp({
   coursePictures,
   pushEnabled: !!push,
   scimBaseUrl: scimBaseUrl(process.env),
-  lti: { settings: lti, installMode: contextInstallMode(process.env) },
+  lti: {
+    settings: lti,
+    installMode: contextInstallMode(process.env),
+    addonHosts: addons.hosts,
+  },
   media,
   videoLimits: videoLimits(process.env),
   lessonFileMaxBytes: lessonFileMaxBytes(process.env),

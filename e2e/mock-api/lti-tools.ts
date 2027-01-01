@@ -3,6 +3,7 @@ import { browser, browserPath, picker, pickerPath } from './tool-picker.ts';
 // real ones. Each access token has its own tools. It calls no address.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddLtiToolBody, LtiTool, LtiToolChange, LtiToolInput } from '@open-lms/contracts';
+import { isAddonsPath, onAddons } from './lti-addons.ts';
 import { failure, withId, type Answer } from './answers.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 import { movedFields } from './lti-tool-seen.ts';
@@ -29,7 +30,7 @@ export const withAddress = <T extends { url?: string }>(content: T): T & { url: 
 });
 
 /** How the mock install stands for one token (see helpers/outside-tools-api.ts). */
-export type LtiToolsControl = 'off' | 'names_nobody' | 'no_tools';
+export type LtiToolsControl = 'off' | 'names_nobody' | 'no_tools' | 'takes_addons';
 
 const states = new Map<string, LtiTool[]>();
 const installs = new Map<string, LtiToolsControl>();
@@ -86,10 +87,12 @@ function onList(
   tools: LtiTool[],
   method: string,
   { addKey, ...body }: AddLtiToolBody,
-  sharesPersonData: boolean,
+  install: LtiToolsControl | undefined,
 ): Answer {
   if (method === 'GET') {
-    return { status: 200, body: { items: tools, sharesPersonData } };
+    const sharesPersonData = install !== 'names_nobody';
+    const takesAddons = install === 'takes_addons' || undefined;
+    return { status: 200, body: { items: tools, sharesPersonData, takesAddons } };
   }
   if (isPlain(body)) {
     return plainRefused();
@@ -148,8 +151,13 @@ async function answerAdmin(
   const hasBody = method === 'PATCH' || (method === 'POST' && !test);
   const body = hasBody ? await readJson(req) : {};
   const tools = toolsOf(token);
+  if (isAddonsPath(url.pathname)) {
+    return install === 'takes_addons'
+      ? onAddons(url.pathname, body, tools, made)
+      : failure('not_found');
+  }
   if (id === undefined) {
-    return onList(tools, method, body as AddLtiToolBody, install !== 'names_nobody');
+    return onList(tools, method, body as AddLtiToolBody, install);
   }
   return withId([id], (toolId) => {
     const tool = tools.find((one) => one.id === toolId);
@@ -186,6 +194,7 @@ export const isLtiToolsPath = (pathname: string): boolean =>
   pickerPath(pathname) ||
   pathname === CHOICES_PATH ||
   pathname === CONTROL_PATH ||
+  isAddonsPath(pathname) ||
   TOOL_PATH.test(pathname);
 
 export async function answerLtiTools(
