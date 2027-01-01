@@ -21,7 +21,6 @@ export const lookText = (problem: FileProblem): string =>
   LOOK[problem] ?? answerOf('file_unreadable');
 
 const ANSWERS: Readonly<Record<string, string>> = {
-  payload_too_large: TOO_BIG,
   forbidden: 'You can no longer make courses. Your roles may have changed.',
   content_unavailable:
     'It has uploads in it, and those are not set up on this LMS. Ask the person who runs it to set them up.',
@@ -67,17 +66,29 @@ function refusedText([problem = '']: readonly string[]): string {
   return hasPlace ? `${changed} What is wrong is in ${placeOf(problem)}.` : changed;
 }
 
-type End = NotStored & { allSent: boolean };
+export type End = NotStored & { allSent: boolean };
 
 /** The server can fail after saving, even if the last progress event never arrived. */
 export const isUnclear = ({ code, allSent }: End): boolean =>
   code === 'internal' || (allSent && (code === 'unreachable' || code === 'unexpected'));
 
+/** What only one kind of file is told. */
+interface OwnWords {
+  refused: (problems: readonly string[]) => string;
+  tooBig: string;
+}
+
 /** Why no course was made, in words of our own. */
-export function refusalText(end: End): string {
+export function refusalText(
+  end: End,
+  { refused, tooBig }: OwnWords = { refused: refusedText, tooBig: TOO_BIG },
+): string {
   const { code, problems, limit } = end;
   if (code === 'package_refused') {
-    return refusedText(problems);
+    return refused(problems);
+  }
+  if (code === 'payload_too_large') {
+    return tooBig;
   }
   if (isUnclear(end)) {
     return LOST_AFTER;

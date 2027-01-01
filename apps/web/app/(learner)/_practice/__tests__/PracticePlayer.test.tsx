@@ -30,7 +30,7 @@ const ADDRESS = `${SITE}/session/a?embed=true`;
 const START = 'Start coaching';
 const PATHS = { signInPath: null, signOutPath: null };
 const COMPLETED = 'Course completed';
-const NOT_SAVED = /did not save/;
+const UNCONFIRMED = /We could not confirm your result was saved/;
 
 const refused = (code: string, status: number) => ({
   ok: false as const,
@@ -194,18 +194,41 @@ describe('a coach that is open', () => {
     expect(sendLaunchResult).toHaveBeenCalledTimes(1);
   });
 
-  it('offers to save again what did not save', async () => {
+  it('offers to save again when the result is unconfirmed', async () => {
     vi.mocked(sendLaunchResult).mockResolvedValueOnce(refused('offline', 0));
     await says(REPORT);
-    expect(screen.getByText(NOT_SAVED)).toBeTruthy();
+    expect(screen.getByText(UNCONFIRMED)).toBeTruthy();
     expect(screen.queryByText(COMPLETED)).toBeNull();
 
     vi.mocked(sendLaunchResult).mockResolvedValue(saved(0.8));
     await press('Save again');
     expect(sendLaunchResult).toHaveBeenLastCalledWith(LAUNCH_ID, { score: 0.8 });
-    expect(screen.queryByText(NOT_SAVED)).toBeNull();
+    expect(screen.queryByText(UNCONFIRMED)).toBeNull();
     expect(screen.getByText(COMPLETED)).toBeTruthy();
+    expect(document.activeElement).toBe(frame());
   });
+
+  it.each(['Close', 'the session'])(
+    'leaves focus on %s after a delayed keyboard retry',
+    async (where) => {
+      let answer: (result: ClientResult<LaunchResultResponse>) => void = () => undefined;
+      vi.mocked(sendLaunchResult)
+        .mockResolvedValueOnce(refused('internal', 500))
+        .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      await says(REPORT);
+      const again = screen.getByRole('button', { name: 'Save again' });
+      again.focus();
+      await userEvent.keyboard('{Enter}');
+      const close = screen.getByRole('button', { name: 'Close' });
+      if (where === 'the session') {
+        frame()?.focus();
+      }
+      await act(async () => answer(saved(0.8)));
+      expect(document.activeElement).toBe(where === 'Close' ? close : frame());
+      expect(sendLaunchResult).toHaveBeenCalledTimes(2);
+      expect(screen.getByText(/Practice score: 80%/)).toBeTruthy();
+    },
+  );
 
   it('waits for the end to save before the score, and a score that fails can be sent again', async () => {
     let endSaves: (result: ClientResult<LaunchResultResponse>) => void = () => undefined;
@@ -218,7 +241,7 @@ describe('a coach that is open', () => {
 
     await act(async () => endSaves(saved(null)));
     expect(sendLaunchResult).toHaveBeenLastCalledWith(LAUNCH_ID, { score: 0.8 });
-    expect(await screen.findByText(NOT_SAVED)).toBeTruthy();
+    expect(await screen.findByText(UNCONFIRMED)).toBeTruthy();
 
     vi.mocked(sendLaunchResult).mockResolvedValue(saved(0.8));
     await press('Save again');

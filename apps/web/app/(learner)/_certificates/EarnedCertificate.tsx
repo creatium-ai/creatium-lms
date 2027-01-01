@@ -2,11 +2,13 @@
 
 import { styled } from '@mui/material/styles';
 import { CourseParams } from '@open-lms/contracts';
-import { useEffect, useState } from 'react';
+import { Button } from '@open-lms/maker-ui';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { EarnedAward } from '../../_certificates/earned-award';
 import { LocalDate } from '../_courses/LocalDate';
 import { forLms } from '../../_lms/page-param';
 import { pageLms } from '../../_lms/page-lms';
+import { useSeenAgain } from '../_themes/_shared/use-seen-again';
 import { CertificateButton, type CertificateView } from './Certificate';
 import { isRenewable } from './renewal';
 import { RenewCertificate } from './RenewCertificate';
@@ -23,7 +25,9 @@ const Below = styled('div')(({ theme }) => ({
   '& > b': { flexBasis: '100%', fontWeight: 500, color: theme.maker.text.primary },
 }));
 
-async function lookup(courseId: string, signal: AbortSignal): Promise<CertificateView | null> {
+type Award = CertificateView | 'unconfirmed' | null;
+
+async function lookup(courseId: string, signal: AbortSignal): Promise<Award> {
   const course = CourseParams.safeParse({ courseId });
   if (!course.success) {
     return null;
@@ -36,10 +40,13 @@ async function lookup(courseId: string, signal: AbortSignal): Promise<Certificat
     redirect: 'error',
   });
   if (!reply.ok) {
-    return null;
+    return [401, 403, 404].includes(reply.status) ? null : 'unconfirmed';
   }
   const row = EarnedAward.nullable().safeParse(await reply.json());
-  if (!row.success || row.data === null || row.data.status === 'withdrawn') {
+  if (!row.success) {
+    return 'unconfirmed';
+  }
+  if (row.data === null || row.data.status === 'withdrawn') {
     return null;
   }
   const { certificateId, brand, ...award } = row.data;
@@ -65,44 +72,98 @@ function Expiry({ award }: Pick<CertificateView, 'award'>) {
 }
 
 /** What there is to do with it: open it, and near its end take the course again for a new one. */
-function Issued({ courseId, opens, view }: EarnedCertificateProps & { view: CertificateView }) {
+interface IssuedProps extends EarnedCertificateProps {
+  view: CertificateView;
+  onRenewing: (busy: boolean) => void;
+}
+
+function Issued({ courseId, opens, view, onRenewing }: IssuedProps) {
   const { status, expiresOn } = view.award;
   return (
     <>
       <CertificateButton {...view} />
       {opens && expiresOn !== null && isRenewable(expiresOn, new Date()) ? (
-        <RenewCertificate {...{ courseId, expiresOn }} isValid={status === 'valid'} />
+        <RenewCertificate {...{ courseId, expiresOn, onRenewing }} isValid={status === 'valid'} />
       ) : null}
       <Expiry award={view.award} />
     </>
   );
 }
 
-/**
- * Mount only on completion, or while it is renewed. An unavailable certificate never interrupts a
- * finished lesson.
- */
-export function EarnedCertificate(props: EarnedCertificateProps) {
-  const { courseId, renewing = false, opens = false } = props;
-  // Finishing a renewal gives another certificate from the same course.
-  const key = `${courseId} ${renewing}`;
-  const [issued, setIssued] = useState<{ key: string; view: CertificateView } | null>(null);
+function useAward(courseId: string) {
+  const [view, setView] = useState<Award>(null);
+  const [reading, setReading] = useState(false);
+  const current = useRef<AbortController | null>(null);
+  const starting = useRef(false);
+  const read = useCallback(async () => {
+    if (starting.current) {
+      return;
+    }
+    current.current?.abort();
+    const request = new AbortController();
+    current.current = request;
+    setReading(true);
+    const next = await lookup(courseId, request.signal).catch(() => 'unconfirmed' as const);
+    if (!request.signal.aborted) {
+      // Most courses issue nothing. Only show a retry for an award the learner has seen.
+      setView((old) => (next === 'unconfirmed' && !old ? null : next));
+      setReading(false);
+    }
+  }, [courseId]);
   useEffect(() => {
-    const controller = new AbortController();
-    void lookup(courseId, controller.signal)
-      .catch(() => null)
-      .then((view) => {
-        if (!controller.signal.aborted) {
-          setIssued(view ? { key, view } : null);
-        }
-      });
-    return () => controller.abort();
-  }, [courseId, key]);
-  const view = issued?.key === key ? issued.view : null;
+    void read();
+    return () => current.current?.abort();
+  }, [read]);
+  useSeenAgain(read);
+  const onRenewing = (busy: boolean) => {
+    starting.current = busy;
+    if (busy) {
+      current.current?.abort();
+      setReading(false);
+    }
+  };
+  return { view, read, reading, onRenewing };
+}
+
+function CurrentAward({ courseId, renewing, opens }: EarnedCertificateProps) {
+  const { view, read, reading, onRenewing } = useAward(courseId);
+  const row = useRef<HTMLDivElement>(null);
+  const focused = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    // The retry and the certificate replace each other, including an open dialog.
+    if (
+      focused.current &&
+      !focused.current.isConnected &&
+      document.activeElement === document.body
+    ) {
+      row.current?.querySelector('button')?.focus();
+    }
+  }, [view]);
   return view || renewing ? (
-    <Below data-certificate>
+    <Below
+      ref={row}
+      data-certificate
+      onFocusCapture={(event) => {
+        focused.current = event.target;
+      }}
+    >
       {renewing ? <b>Renewing your certificate</b> : null}
-      {view ? <Issued {...{ courseId, view }} opens={opens && !renewing} /> : null}
+      {view === 'unconfirmed' ? (
+        <>
+          <span role="status">Could not check your certificate.</span>
+          <Button onClick={() => void read()} loading={reading} busyLabel="Checking">
+            Retry certificate
+          </Button>
+        </>
+      ) : null}
+      {view && view !== 'unconfirmed' ? (
+        <Issued {...{ courseId, view, onRenewing }} opens={opens && !renewing} />
+      ) : null}
     </Below>
   ) : null;
+}
+
+/** Finishing a renewal gives another certificate from the same course. */
+export function EarnedCertificate(props: EarnedCertificateProps) {
+  return <CurrentAward key={`${props.courseId} ${Boolean(props.renewing)}`} {...props} />;
 }

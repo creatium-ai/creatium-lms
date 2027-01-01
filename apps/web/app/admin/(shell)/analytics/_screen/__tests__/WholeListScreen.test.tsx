@@ -65,6 +65,25 @@ describe('the whole list of teams or courses', () => {
     );
   });
 
+  it.each([
+    { from: 'overview', show: null, team: TEAM_ID },
+    { from: 'searched page', show: 'courses', team: TEAM_ID },
+    { from: 'unfiltered page', show: 'courses', team: null },
+  ] as const)('opens a course for the same team from the $from', (source) => {
+    const { team } = source;
+    const state = { ...COURSES, show: source.show, team, days: '7' } as const;
+    const unit = team ? { id: team, name: 'Sales' } : null;
+    const course = aReportCourse({ title: 'Sales & service' });
+    const page = source.show ? { ...state, q: 'sales', after: 'later' } : state;
+    show(page, {
+      figures: { kind: 'figures', summary: aSummary({ unit }) },
+      courses: listed(page, [course]),
+    });
+    const link = screen.getByRole('link', { name: course.title });
+    const path = `/admin/analytics/${course.id}?course=Sales+%26+service`;
+    expect(link.getAttribute('href')).toBe(team ? `${path}&team=${TEAM_ID}` : path);
+  });
+
   it('says a search found nothing, and clears only the search', () => {
     const state = { ...COURSES, days: '90', q: 'zzz' } as const;
     show(state, { courses: listed(state, []) });
