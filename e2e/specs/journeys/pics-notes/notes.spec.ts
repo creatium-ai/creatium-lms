@@ -10,14 +10,11 @@ import { MOCK_API_PORT } from '../../../mock-api/personas';
 import { LearnerModulesPage } from '../../../pages/learner-modules-page';
 import { takePicture } from './take-picture';
 
-const LOOKS = [
-  { look: 'atlas', theme: 'atlas' },
-  { look: 'paper', theme: 'paper' },
-  { look: 'room', theme: 'studio' },
-] as const;
 const COURSE = MODULE_COURSES.onboarding;
 const LESSON = `/courses/${COURSE}/items/${itemId('onboarding', 1)}`;
-const NEXT = 'Why price objections happen';
+const NEXT = { link: /^Next lesson/, heading: 'Why price objections happen' };
+/** The Room shows a lesson over its course, without a way to the next one. */
+const CLOSE = { link: 'Close and go back to Sales onboarding', heading: 'Sales onboarding' };
 const SHORT = 'Ask about the price before the call, and write down what they say.';
 const SAVES = /\/learner-api\/me\/notes(\?|$)/;
 const refusedWith = (status: number) => [
@@ -48,19 +45,26 @@ async function almostFull(request: APIRequestContext, token: string): Promise<vo
 const openNotes = (page: Page) =>
   page.getByRole('main').getByText('Notes', { exact: true }).click();
 
-/** Writes in the first lesson, and goes on to the next one. */
-async function writeAndGoOn(page: Page, text: string): Promise<void> {
-  const learner = new LearnerModulesPage(page);
-  await learner.open(LESSON);
+/** Writes in the first lesson, and leaves it. */
+async function writeAndLeave(page: Page, text: string, way: typeof NEXT | typeof CLOSE) {
+  await new LearnerModulesPage(page).open(LESSON);
   await openNotes(page);
   await page.getByRole('textbox', { name: 'Your note' }).fill(text);
-  await learner.next.click();
-  await expect(learner.heading(NEXT)).toBeVisible();
+  await page.getByRole('main').getByRole('link', { name: way.link }).click();
+  // The dialog can be there already, and hides the page from a screen reader.
+  const heading = { level: 1, name: way.heading, includeHidden: true };
+  await expect(page.getByRole('heading', heading)).toBeVisible();
 }
+
+const LOOKS = [
+  { look: 'atlas', theme: 'atlas', way: NEXT },
+  { look: 'paper', theme: 'paper', way: NEXT },
+  { look: 'room', theme: 'studio', way: CLOSE },
+] as const;
 
 test.skip(noMockApi, 'signs in through the mock API');
 
-for (const { look, theme } of LOOKS) {
+for (const { look, theme, way } of LOOKS) {
   test.describe(look, () => {
     test.beforeEach(async ({ request, signInAs }) => {
       await pickTheme(request, await signInAs('it-admin'), theme);
@@ -74,7 +78,7 @@ for (const { look, theme } of LOOKS) {
           ? route.fulfill({ status: 404, json: { error: { code: 'not_found', requestId: null } } })
           : route.continue(),
       );
-      await writeAndGoOn(page, SHORT);
+      await writeAndLeave(page, SHORT, way);
       const unsaved = page.getByRole('dialog', { name: 'Your note is not saved' });
       await expect(unsaved).toContainText('This lesson is closed now');
       await expect(unsaved).toContainText(SHORT);
@@ -90,7 +94,7 @@ for (const { look, theme } of LOOKS) {
       const page = await pageExpecting(refusedWith(409));
       await almostFull(request, await signInAs('modules-learner'));
       const text = wordsOf(3 * MAX_NOTE_LENGTH);
-      await writeAndGoOn(page, text);
+      await writeAndLeave(page, text, way);
       const unsaved = page.getByRole('dialog', { name: 'Your note is not saved' });
       await expect(unsaved).toContainText('You have 500 notes, which is the most.');
       // The first part took the last place.
@@ -113,7 +117,7 @@ test('a note of 4,500 characters comes back as three notes', async ({ page, sign
   });
   await signInAs('modules-learner');
   const text = wordsOf(4500);
-  await writeAndGoOn(page, text);
+  await writeAndLeave(page, text, NEXT);
   await expect.poll(() => saves).toEqual([200, 200, 200]);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
