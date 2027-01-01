@@ -3,6 +3,7 @@ import { LEARNING_TABLES } from './learning-tables.js';
 import { NOTIFICATION_TABLES } from './notification-tables.js';
 import { PERSON_TABLES } from './person-tables.js';
 import { SAVED_TABLES } from './saved-tables.js';
+import { SKILL_PLAN_TABLES } from './skill-plan-tables.js';
 import { PERSON_FILES, type GivenTable } from './types.js';
 
 /**
@@ -14,6 +15,7 @@ export const GIVEN_TABLES: readonly GivenTable[] = [
   ...PERSON_TABLES,
   ...NOTIFICATION_TABLES,
   ...LEARNING_TABLES,
+  ...SKILL_PLAN_TABLES,
   ...SAVED_TABLES,
 ].sort(
   // One file after the other, so only one is being written at a time.

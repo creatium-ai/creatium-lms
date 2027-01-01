@@ -29,6 +29,7 @@ export * from './schema/learner-activity.js';
 export * from './schema/skills.js';
 export * from './schema/assessment-skills.js';
 export * from './schema/course-skills.js';
+export * from './schema/skill-plans.js';
 export * from './schema/own-fields.js';
 export * from './schema/own-field-values.js';
 export * from './schema/learner-profiles.js';

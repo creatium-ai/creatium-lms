@@ -841,6 +841,13 @@
       "when": 1798790400000,
       "tag": "0121_course_skills",
       "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1798794000000,
+      "tag": "0122_skill_plans",
+      "breakpoints": true
     }
   ]
 }

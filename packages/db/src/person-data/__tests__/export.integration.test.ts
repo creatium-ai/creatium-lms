@@ -123,6 +123,9 @@ describe("one person's data", () => {
     );
     expect(added).toHaveLength(5);
     expect(data.consent_history.map(({ by }) => by).sort()).toEqual(['an admin', 'the person']);
+    expect(data.skill_plan_history).toMatchObject([
+      { by: 'a reviewer', skill: expect.stringMatching(/^Kneading/), step: 'target' },
+    ]);
   });
 
   it('says for which day a course was marked as completed, and not why or by whom', async () => {
