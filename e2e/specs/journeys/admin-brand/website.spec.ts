@@ -34,7 +34,7 @@ test('Get my brand cancels an old address and drafts a logo and color to undo or
     expect(request.failure()?.errorText).toBe('net::ERR_ABORTED');
   }
   await expect.poll(reads).toBe(0);
-  await expect(brand.publish).toBeDisabled();
+  await expect(brand.publish).toHaveCount(0);
 
   const draft = async () => {
     await search.click();
@@ -55,7 +55,7 @@ test('Get my brand cancels an old address and drafts a logo and color to undo or
   await expect(logo).toHaveAttribute('src', /learner-api\/me\/logo/);
   await logo.evaluate((image: HTMLImageElement) => image.decode());
   await page.reload();
-  await expect(brand.publish).toBeDisabled();
+  await expect(brand.publish).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Main color, #B84B21' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Second color, #145A67' })).toBeVisible();
   await expect(logo).toHaveAttribute('src', /learner-api\/me\/logo/);

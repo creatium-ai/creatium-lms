@@ -20,6 +20,7 @@ import {
   type Database,
 } from '@open-lms/db';
 import { registerNotificationAudience, unavailablePeople } from './notification-audience.js';
+import { registerNotificationReach } from './notification-reach.js';
 import { z } from 'zod';
 import { ApiError } from '../errors.js';
 import { decodeCursor, encodeCursor } from '../http/cursor.js';
@@ -135,6 +136,7 @@ function refused(reason: Reason) {
 export function registerNotificationRoutes(api: Api, db: UseDb, pushEnabled?: boolean) {
   registerDeviceRoutes(api, db, pushEnabled);
   registerNotificationAudience(api, db, refused);
+  registerNotificationReach(api, db);
   registerLists(api, db);
   registerOpened(api, db);
   registerSend(api, db);

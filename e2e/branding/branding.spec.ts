@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { readFile, writeFile } from 'node:fs/promises';
 import { test, expect } from '../fixtures/test';
-import { pickLogo, publishBrand, setColor } from '../helpers/brand';
+import { expectSaved, pickLogo, publishBrand, setColor } from '../helpers/brand';
 import { pickFile } from '../helpers/files';
 import { capture } from './capture';
 import { api, layouts, palettes } from './matrix';
@@ -22,8 +22,10 @@ for (const [index, [label, color]] of palettes.entries()) {
       if (custom) {
         await customize(page, color, index);
       }
-      if (custom || skin !== 'Paper') {
+      if (custom) {
         await publishBrand(page);
+      } else if (skin !== 'Paper') {
+        await expectSaved(page, 'theme');
       }
       const state = await (await request.get(api + '/saved')).json();
       expect(state).toEqual({

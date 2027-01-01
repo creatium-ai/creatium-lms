@@ -70,6 +70,9 @@ it.each([
   ['no course', '', ADMIN],
   ['their learning', 'to=/learner', LEARNER],
   ['an item alone', 'item=i/2', ADMIN],
+  ['a page no link may name', 'to=%2Fadmin%2Fpeople', ADMIN],
+  ['another site', 'to=%2F%2Fother.example', ADMIN],
+  ['another site by a backslash', 'to=%2F%5Cother.example', ADMIN],
 ])('goes on to what a link to a company names: %s', async (_what, query, to) => {
   api.fetchMe.mockResolvedValue(personIn(PINE, [READ]));
   const response = await opening(`address=pine&${query}`);

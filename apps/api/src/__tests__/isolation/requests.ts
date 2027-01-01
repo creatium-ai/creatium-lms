@@ -578,6 +578,15 @@ const requests: Record<string, With | With[]> = {
       (a) => ({ content: { kind: 'file', fileId: a.file } }),
     ),
   ],
+  'POST /library-items/packages/:kind': at(
+    () => `/library-items/packages/scorm?key=${LAUNCH}`,
+    () => FILE,
+    'application/zip',
+  ),
+  'POST /courses/:courseId/modules/:moduleId/library-package': at(
+    (a) => `/courses/${a.dividedCourse}/modules/${a.module}/library-package`,
+    (a) => ({ libraryItemId: a.libraryPackage, revision: 0, wasPublished: true }),
+  ),
   'POST /library-items/:libraryItemId/archive': at(
     (a) => `/library-items/${a.libraryItem}/archive`,
   ),
@@ -865,6 +874,28 @@ const requests: Record<string, With | With[]> = {
   ),
   'PUT /admin/notifications/groups/:id': at(savedNotice, () => ({ name: 'East' })),
   'DELETE /admin/notifications/groups/:id': at(savedNotice),
+  'POST /admin/notifications/reach': [
+    at(
+      () => notifications + '/reach',
+      (a) => ({ audience: { kind: 'everyone' }, courseId: a.course }),
+    ),
+    at(
+      () => notifications + '/reach',
+      (a) => ({ audience: { kind: 'team', id: a.unit }, courseId: a.course }),
+    ),
+    at(
+      () => notifications + '/reach',
+      (a) => ({ audience: { kind: 'course', id: a.course }, courseId: a.course }),
+    ),
+    at(
+      () => notifications + '/reach',
+      (a) => ({ audience: { kind: 'group', id: a.noticeGroup }, courseId: a.course }),
+    ),
+    at(
+      () => notifications + '/reach',
+      (a) => ({ audience: { kind: 'people', ids: [a.lead] }, courseId: a.course }),
+    ),
+  ],
   'GET /admin/notifications/:id/result': at(
     (a) => notifications + '/' + a.notification + '/result',
   ),

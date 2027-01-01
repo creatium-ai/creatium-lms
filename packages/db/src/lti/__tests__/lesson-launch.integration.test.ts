@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { hideItem } from '../../__tests__/course-item-seeds.js';
+import { hideItem, setHidden, setModuleHidden } from '../../__tests__/course-item-seeds.js';
 import {
   digest,
   seedLtiLearner,
@@ -86,6 +86,8 @@ describe('a launch of a lesson', () => {
 describe('a launch of a lesson that is open', () => {
   it.each([
     ['the lesson was taken out', (l: ToolLessons) => hideItem(t.db, l.items[0])],
+    ['the lesson was hidden', (l: ToolLessons) => setHidden(t.db, l.items[0])],
+    ['its module was hidden', (l: ToolLessons) => setModuleHidden(t.db, l.module.id)],
     [
       'the lesson opens another tool now',
       async (l: ToolLessons) => {
@@ -118,10 +120,13 @@ describe('a launch of a lesson that is open', () => {
     expect(await spend(started)).toBeUndefined();
   });
 
-  it('finds no address to start at once its lesson was taken out', async () => {
+  it.each([
+    ['taken out', hideItem],
+    ['hidden', setHidden],
+  ])('finds no address to start at once its lesson was %s', async (_, change) => {
     const learner = await seedToolLessons(t.db, org);
     const [first] = learner.items;
-    const started = await startedLesson(t.db, learner, first, () => hideItem(t.db, first));
+    const started = await startedLesson(t.db, learner, first, () => change(t.db, first));
     expect(started.targetLinkUri).toBeNull();
   });
 });

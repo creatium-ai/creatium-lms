@@ -820,6 +820,13 @@
       "when": 1798745766973,
       "tag": "0118_optional_lessons",
       "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1798751094256,
+      "tag": "0119_hidden_lessons",
+      "breakpoints": true
     }
   ]
 }

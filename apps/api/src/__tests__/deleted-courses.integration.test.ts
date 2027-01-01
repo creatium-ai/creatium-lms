@@ -59,7 +59,7 @@ it('removes old deleted courses first and their pages after them, and logs no mo
       expect(lines.map(({ msg }) => msg)).toContain('unused lesson pages removed'),
     );
   } finally {
-    stop();
+    await stop();
   }
   expect(lines).toMatchObject([
     {
@@ -120,7 +120,7 @@ it('does not stop the sweep of pages when the database fails it', async () => {
   await closed.close();
   const stop = startPageSweep(closed.db, (line) => void lines.push(line));
   await vi.waitFor(() => expect(lines).toHaveLength(4));
-  stop();
+  await stop();
   expect(lines.map(({ msg }) => msg)).toEqual([
     'background job tracking unavailable',
     'removed lesson sweep failed',

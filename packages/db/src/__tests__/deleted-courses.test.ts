@@ -94,6 +94,10 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-pages/pictures.ts findMyLessonPicture',
     'lesson-search/search.ts found',
   ],
+  'part of a condition on a lesson, in a statement that finds its course itself': [
+    'courses/items/shown.ts THE_ITEM',
+    'courses/items/shown.ts isShown',
+  ],
   'the join to the newest package, `currentPackage`, has the condition': [
     'lesson-search/searched.ts withRules',
   ],

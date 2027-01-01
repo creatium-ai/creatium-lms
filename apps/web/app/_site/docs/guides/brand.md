@@ -1,6 +1,6 @@
 # Name, logo and coach
 
-Put your organization's name and logo on every page. Admins change the logo, colors and pictures under **Brand** in the admin area. The settings below are what shows until they do.
+Put your organization's name and logo on every page. Admins change the logo, colors and pictures under **Brand** in the admin area. Colors and the learner theme save themselves, with **Undo** beside them. The logo and pictures go live with **Publish**. The settings below are what shows until they do.
 
 ## Your name and logo
 

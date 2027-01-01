@@ -430,6 +430,50 @@ it('does not expose the ordered attachment of a deleted course', async () => {
   expect(await db.$count(scormPackages, eq(scormPackages.courseId, destination.courseId))).toBe(2);
 });
 
+it('keeps SCORM prerequisites local when a shared course is restored', async () => {
+  const { db, org, author } = fixture;
+  const { libraryItemId } = await seedPackage(org, 'scorm', true);
+  const attach = await sender(org);
+  const learner = await fixture.actor();
+  const copy = async () => {
+    const course = await target(org);
+    const response = await attach(course, bodyFor(libraryItemId));
+    expect(response.status).toBe(200);
+    const [first, second] = CourseModules.parse(response.body).modules[0].items;
+    const { courseId } = course;
+    return {
+      publish: async () => {
+        expect((await author.call('post', `/courses/${courseId}/publish`)).status).toBe(200);
+        await db
+          .insert(schema.enrolments)
+          .values({ organisationId: org, userId: learner.id, courseId });
+      },
+      courseId,
+      finishFirst: () => completeFirst('scorm', learner, courseId, first.id),
+      launchSecond: () => learner.call('post', `/me/courses/${courseId}/items/${second.id}/launch`),
+      attempts: () => db.select().from(schema.attempts).where(eq(schema.attempts.itemId, first.id)),
+    };
+  };
+  const original = await copy();
+  expect((await author.call('delete', `/courses/${original.courseId}`)).status).toBe(200);
+  const other = await copy();
+  await other.publish();
+  await other.finishFirst();
+  const completed = await other.attempts();
+  expect(completed).toMatchObject([{ completedAt: expect.any(Date) }]);
+
+  const restored = await author.call('post', `/deleted-courses/${original.courseId}/restore`);
+  expect(restored.status).toBe(200);
+  await original.publish();
+  const blocked = await original.launchSecond();
+  expect(blocked.status).toBe(409);
+  expect(ErrorBody.parse(blocked.body).error.code).toBe('opens_after');
+  expect((await other.launchSecond()).status).toBe(200);
+  await original.finishFirst();
+  expect((await original.launchSecond()).status).toBe(200);
+  expect(await other.attempts()).toEqual(completed);
+});
+
 it.skipIf(!POSTGRES_URL)(
   'checks an ordered attachment again after its concurrent predecessor',
   async () => {

@@ -3,6 +3,9 @@ import { CourseKind } from './content.js';
 import { CourseItem } from './modules.js';
 import { pageOf, PageQuery } from './paging.js';
 
+/** How long one is kept. The database has the same number, and a test holds them equal. */
+export const REMOVED_ITEM_DAYS = 30;
+
 /** Which removal of an item it is, down to the millionth of a second. It goes back as it came. */
 const Removal = z.iso.datetime({ precision: 6 });
 
