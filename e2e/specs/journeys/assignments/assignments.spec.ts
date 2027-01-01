@@ -5,9 +5,12 @@ import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { pickTheme } from '../../../helpers/learner-theme';
 import { change } from '../../../helpers/learning';
 import { noMockApi } from '../../../helpers/mock-api';
+import { expectTouchTarget } from '../../../helpers/targets';
+import { CLOUD_FILES } from '../../../mock-api/cloud-files';
 import { COURSES } from '../../../mock-api/courses-data';
 import { DIVIDED as D } from '../../../mock-api/modules-data';
 import { itemId, MODULE_COURSES } from '../../../mock-api/module-courses';
+import { MOCK_API_PORT } from '../../../mock-api/personas';
 import { CoursesPage, REPORT_PATH } from '../../../pages/courses-page';
 import { LearnerPage } from '../../../pages/learner-page';
 import { ModulesPage } from '../../../pages/modules-page';
@@ -106,6 +109,48 @@ test('a learner hands in a file beside the answer', async ({ page, signInAs }) =
   expect(answer.headers()['content-type']).toBe(mimeType);
   await expect(learner.main.getByRole('button', { name: 'Add a file' })).toHaveCount(0);
 });
+
+for (const theme of ['atlas', 'studio'] as const) {
+  test(`a learner hands in files of Google Drive and OneDrive, in ${theme}`, async ({
+    page,
+    request,
+    signInAs,
+    isMobile,
+  }) => {
+    const learner = new LearnerPage(page);
+    await pickTheme(request, await signInAs('it-admin'), theme);
+    const token = await signInAs('assignment-learner');
+    await learner.open(LESSON);
+    await expect(learner.button('Add a file')).toBeVisible();
+    await expect(learner.button('From OneDrive')).toHaveCount(0);
+    const control = `http://localhost:${MOCK_API_PORT}/__cloud-files/control`;
+    await request.post(control, { params: { token } });
+    await page.reload();
+    await expect(learner.button('From OneDrive')).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    if (isMobile) {
+      await expectTouchTarget(learner.button('From Google Drive'), 'From Google Drive');
+    }
+
+    await learner.button('From Google Drive').click();
+    const { picked, listed } = CLOUD_FILES;
+    await expect(learner.main.getByRole('link', { name: picked.name })).toBeVisible();
+
+    await learner.button('From OneDrive').click();
+    await expect(learner.main.getByRole('button', { name: /Every call/ })).toBeDisabled();
+    await expectNoHorizontalOverflow(page);
+    await expectNoA11yViolations(page);
+    await learner.main.getByRole('button', { name: /^Calls/ }).click();
+    await learner.main.getByRole('button', { name: /Call plan/ }).click();
+    await expect(learner.main.getByRole('link', { name: listed.name })).toBeVisible();
+
+    await learner.main.getByRole('textbox', { name: 'Your answer' }).fill('Both are here.');
+    await learner.button('Hand in').click();
+    await expect(learner.main.getByRole('heading', { name: /^Waiting for review/ })).toBeFocused();
+    await expect(learner.main.getByRole('link', { name: picked.name })).toBeVisible();
+    await expect(learner.main.getByRole('link', { name: listed.name })).toBeVisible();
+  });
+}
 
 test('a learner hands in, reviews the work of somebody else, and is told what they wait for', async ({
   page,

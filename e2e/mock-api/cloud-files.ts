@@ -1,5 +1,6 @@
-// Files an author copies from elsewhere: the same paths and answers as the real API
-// (apps/api/src/routes/cloud-files.ts). Off until a test turns it on for its own sign-in.
+// Files an author or a learner copies from elsewhere: the same paths and answers as the real API
+// (apps/api/src/routes/cloud-files.ts and my-cloud-files.ts). A learner's copy goes to
+// hand-in-files.ts. Off until a test turns it on for its own sign-in.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { CloudFileList, CloudFileSources, CopyCloudFileBody } from '@open-lms/contracts';
@@ -9,9 +10,11 @@ import { anOfficeFile } from './office.ts';
 import { aPdf } from './pdf.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 import { MOCK_API_PORT } from './personas.ts';
+import { sessionFor, tokenOf } from './sessions.ts';
 
 const WEB_URL = `http://localhost:${process.env.E2E_WEB_PORT ?? 3000}`;
 const PATH = '/cloud-files';
+const LEARNER_PATH = `/me${PATH}`;
 const TEST = '/__cloud-files';
 const CONTROL = `${TEST}/control`;
 const SIGN_IN = `${TEST}/sign-in`;
@@ -45,14 +48,20 @@ function listOf(folderId?: string): CloudFileList {
   return { items, next: null };
 }
 
-function copy(token: string, { ticket, fileId }: CopyCloudFileBody): Answer {
+/** What a ticket gives its own person, once. */
+export function takePicked(token: string, { ticket, fileId }: CopyCloudFileBody) {
   const file = Object.values(CLOUD_FILES).find(({ id }) => id === fileId);
   if (!file || tickets.get(ticket) !== token) {
-    return failure('conflict');
+    return undefined;
   }
   tickets.delete(ticket);
   const body = fileId === 'plan' ? anOfficeFile('docx') : aPdf('Price list 2027');
-  return keepFile(token, file.name, body);
+  return { name: file.name, body };
+}
+
+function copy(token: string, body: CopyCloudFileBody): Answer {
+  const picked = takePicked(token, body);
+  return picked ? keepFile(token, picked.name, picked.body) : failure('conflict');
 }
 
 function signIn(provider: string): Answer {
@@ -89,7 +98,12 @@ function goBack(res: ServerResponse, { searchParams }: URL): void {
 }
 
 export const isCloudFilesPath = (pathname: string): boolean =>
-  [PATH, TEST].some((path) => pathname === path || pathname.startsWith(`${path}/`));
+  [PATH, LEARNER_PATH, TEST].some((path) => pathname === path || pathname.startsWith(`${path}/`));
+
+async function answerLearner(req: IncomingMessage, path: string): Promise<Answer> {
+  const token = tokenOf(req.headers.authorization);
+  return sessionFor(token) ? answer(req, path, token) : failure('unauthenticated');
+}
 
 export async function answerCloudFiles(
   req: IncomingMessage,
@@ -103,6 +117,10 @@ export async function answerCloudFiles(
   }
   if (url.pathname === SIGN_IN) {
     goBack(res, url);
+    return;
+  }
+  if (url.pathname.startsWith(LEARNER_PATH)) {
+    send(res, await answerLearner(req, url.pathname.slice(LEARNER_PATH.length)));
     return;
   }
   const caller = whoCalls(req);
