@@ -1,5 +1,5 @@
 {
-  "id": "d718b48f-7e7e-4267-a366-4d65eebfd647",
+  "id": "a86d103f-6670-4ebc-b47e-0f1055c88636",
   "prevId": "ae79022e-0763-430d-8ce9-b79daa437e9b",
   "version": "7",
   "dialect": "postgresql",
@@ -2840,13 +2840,6 @@
           "notNull": true,
           "default": false
         },
-        "grades_enabled": {
-          "name": "grades_enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "modules_revision": {
           "name": "modules_revision",
           "type": "integer",
@@ -5233,6 +5226,13 @@
           "notNull": true,
           "default": false
         },
+        "hidden": {
+          "name": "hidden",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "kind": {
           "name": "kind",
           "type": "text",
@@ -5342,13 +5342,6 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
-        },
-        "grade_weight": {
-          "name": "grade_weight",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
         },
         "removed_at": {
           "name": "removed_at",
@@ -5659,10 +5652,6 @@
           "name": "course_items_position_in_range",
           "value": "\"course_items\".\"position\" between 0 and 99"
         },
-        "course_items_grade_weight_in_range": {
-          "name": "course_items_grade_weight_in_range",
-          "value": "\"course_items\".\"grade_weight\" between 0 and 100"
-        },
         "course_items_content_url_http": {
           "name": "course_items_content_url_http",
           "value": "\"course_items\".\"content_url\" ~ '^https?://' and char_length(\"course_items\".\"content_url\") <= 2048"
@@ -5744,6 +5733,13 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "hidden": {
+          "name": "hidden",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "created_at": {
           "name": "created_at",

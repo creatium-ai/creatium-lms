@@ -9,12 +9,25 @@ const waysOf = ({ id, alternatives = [id], enough = [alternatives] }: Before) =>
 const isMet = (rule: Before, done: ReadonlySet<string>): boolean =>
   waysOf(rule).some((all) => all.length > 0 && all.every((lesson) => done.has(lesson)));
 
-/** What is still to be done for a rule. A way is left out when another one asks for part of it. */
+interface Way {
+  all: string[];
+  left: string[];
+}
+
+const isPartOf = (part: string[], whole: string[]) => part.every((one) => whole.includes(one));
+
+/** Whether what was done since made `other` the shorter way. One that always was does not count. */
+const isShorterNow = (other: Way, way: Way): boolean =>
+  other.left.length < way.left.length &&
+  isPartOf(other.left, way.left) &&
+  !isPartOf(other.all, way.all);
+
+/** What is still to be done for a rule, without the ways that a finished lesson made pointless. */
 function leftOf(rule: Before, done: ReadonlySet<string>): string[] {
-  const ways = waysOf(rule).map((all) => all.filter((lesson) => !done.has(lesson)));
-  const isLonger = (way: string[]) =>
-    ways.some((other) => other.length < way.length && other.every((one) => way.includes(one)));
-  return ways.filter((way) => !isLonger(way)).flat();
+  const ways = waysOf(rule).map((all) => ({ all, left: all.filter((one) => !done.has(one)) }));
+  return ways
+    .filter((way) => !ways.some((other) => isShorterNow(other, way)))
+    .flatMap(({ left }) => left);
 }
 
 /**

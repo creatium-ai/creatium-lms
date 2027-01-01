@@ -62,7 +62,7 @@ export function MissingCourse({
   );
 }
 
-export interface CourseScreenProps extends Pick<DetailsPanelProps, 'catalog'> {
+export interface CourseScreenProps extends Pick<DetailsPanelProps, 'catalog' | 'announcements'> {
   view: CourseView;
   /** What the course is made of. Left out where there is no course to show. */
   content?: ModulesView;
@@ -168,6 +168,7 @@ function Details(props: OneCourseProps & Pick<DetailsPanelProps, 'state' | 'cont
       {...{ course, state, content, tools: props.tools }}
       canEdit={abilities.manageCourses}
       feedback={<FeedbackSection courseId={course.id} view={props.feedback} />}
+      announcements={props.announcements}
       certificates={abilities.manageCourses ? props.certificates : null}
       grades={abilities.manageCourses ? props.grades : null}
       catalog={props.catalog}

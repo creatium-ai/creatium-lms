@@ -6,6 +6,7 @@ import { logPublished } from '../learning/log-events.js';
 import { actorOf } from '../people/answer.js';
 import { describeCourse } from './course-answers.js';
 import { refusedChange } from './course-refused.js';
+import { nothingShown } from './module-refusals.js';
 import { notOpenable, toolRemoved } from './course-shapes.js';
 
 const ACCESS = 'courses.manage';
@@ -21,6 +22,8 @@ function turned(result: PublishResult): CourseRow {
       throw toolRemoved(result.item);
     case 'modules_changed':
       throw new ApiError('modules_changed', 'The lessons changed since, so nothing was published');
+    case 'shown_lesson':
+      throw nothingShown();
     default:
       throw refusedChange(result.status);
   }

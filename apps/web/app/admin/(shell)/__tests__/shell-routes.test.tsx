@@ -24,6 +24,7 @@ import * as audit from '../settings/audit-log/page';
 import * as connectors from '../settings/connectors/page';
 import * as creatium from '../settings/creatium/page';
 import * as general from '../settings/general/page';
+import * as policies from '../settings/policies/page';
 import * as signIn from '../settings/sign-in/page';
 
 vi.mock(
@@ -56,6 +57,7 @@ const PAGES: Record<string, PageUnderTest> = {
   account: { module: account, title: 'Your account' },
   connect: { module: connect, title: 'Claude and ChatGPT' },
   general: { module: general, title: 'Company name' },
+  policies: { module: policies, title: 'Policies' },
   connectors: { module: connectors, title: 'Connectors' },
   'sign-in': { module: signIn, title: 'Sign-in' },
   ai: { module: ai, title: 'AI provider' },

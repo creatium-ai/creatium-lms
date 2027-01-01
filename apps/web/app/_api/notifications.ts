@@ -3,8 +3,10 @@ import {
   NotificationPeople,
   NotificationGroups,
   NotificationGroup,
+  NotificationReach,
   NotificationResult,
   type NotificationPeopleQuery,
+  type NotificationReachBody,
   AdminNotification,
   AdminNotifications,
   LearnerNotifications,
@@ -68,6 +70,8 @@ export const notificationPeople = ({ limit, ...query }: NotificationPeopleQuery)
     query: { ...query, limit: String(limit) },
     shape: NotificationPeople,
   });
+export const notificationReach = (body: NotificationReachBody) =>
+  callAdminApi({ method: post, path: admin + '/reach', body, shape: NotificationReach });
 export const notificationGroups = () => callAdminApi({ path: groups, shape: NotificationGroups });
 export const saveGroup = (body: { name: string; ids: string[] }) =>
   callAdminApi({ method: post, path: groups, body, shape: NotificationGroup });
