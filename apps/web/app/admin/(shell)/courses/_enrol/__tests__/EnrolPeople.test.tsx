@@ -246,10 +246,45 @@ describe('enrolling people', () => {
     await dialog.findByText(/could not be reached, so nobody is shown/);
     fireEvent.click(dialog.getByRole('button', { name: 'Choose everyone shown' }));
     expect(dialog.queryByRole('button', { name: 'Enroll 2 people' })).toBeNull();
-    fireEvent.click(dialog.getByRole('button', { name: 'Try again' }));
+    const retry = dialog.getByRole('button', { name: 'Try again' });
+    retry.focus();
+    fireEvent.click(retry, { detail: 1 });
     await dialog.findByRole('checkbox', { name: /Grace Mbeki/ });
+    expect(document.activeElement).not.toBe(dialog.getByRole('searchbox'));
     expect(searchPeopleAction).toHaveBeenLastCalledWith({ q: 'sales' });
   });
+
+  it.each(['people', 'empty', 'offline', 'moved on'])(
+    'keeps keyboard focus when retrying the first page: %s',
+    async (outcome) => {
+      const pending = Promise.withResolvers<Awaited<ReturnType<typeof searchPeopleAction>>>();
+      vi.mocked(searchPeopleAction)
+        .mockResolvedValueOnce({ kind: 'unreachable' })
+        .mockReturnValueOnce(pending.promise);
+      renderInTheme(
+        <EnrolPeople course={{ id: 'c1', title: 'Price talk' }} startOpen onSaid={said} />,
+      );
+      const retry = await screen.findByRole('button', { name: 'Try again' });
+      retry.focus();
+      fireEvent.click(retry, { detail: 0 });
+      const search = screen.getByRole('searchbox');
+      expect(document.activeElement).toBe(search);
+      const target =
+        outcome === 'moved on' ? screen.getByRole('button', { name: 'Cancel' }) : search;
+      if (outcome === 'moved on') {
+        target.focus();
+      }
+      await act(() =>
+        pending.resolve(
+          outcome === 'offline'
+            ? { kind: 'unreachable' }
+            : { kind: 'people', people: outcome === 'empty' ? [] : FIRST, next: null },
+        ),
+      );
+      expect(document.activeElement).toBe(target);
+      expect(searchPeopleAction).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it.each(['everyone', 'one person'])('does not add %s from a superseded search', async (who) => {
     const dialog = await open();
