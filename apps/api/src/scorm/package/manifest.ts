@@ -1,12 +1,12 @@
 import { type PackagePage } from '@open-lms/contracts';
-import { type LessonGroup } from '@open-lms/db';
+import { fileOfHref, type LessonGroup } from '@open-lms/db';
 import { scorm } from '@open-lms/standards';
 import { readContentPackage } from './content-package.js';
 import { type PackageManifest } from './import.js';
 import { allScos, lessonGroups, type Sco, type Tree } from './lessons.js';
 import { addRules } from './prerequisites.js';
 import { type PackageLimits } from './limits.js';
-import { fileOfHref, refuseManifest } from './manifest-text.js';
+import { refuseManifest } from './manifest-text.js';
 import { refuse } from './problems.js';
 import { shortTitle } from './title.js';
 

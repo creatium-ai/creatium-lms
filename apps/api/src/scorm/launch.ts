@@ -1,5 +1,5 @@
 import { type ScormLaunch } from '@open-lms/contracts';
-import { type Alongside, openScormLaunch } from '@open-lms/db';
+import { type Alongside, openScormLaunch, pagesInTab } from '@open-lms/db';
 import { type SecretBox } from '../modules/secrets/secret-box.js';
 import { type ObjectStore } from '../storage/object-store.js';
 import { contentOff } from './off.js';
@@ -46,7 +46,7 @@ export function scormLaunch(scorm: ScormContent | undefined): ScormOpening {
       carriesOn,
     });
     const at = `${originFor(scorm.settings, opened.package.id)}/s/${token}/`;
-    answer = openingOf({ ...opened, at });
+    answer = openingOf({ ...opened, at, isInTab: await pagesInTab(tx, opened.package) });
   };
   return { open, opened: () => answer };
 }

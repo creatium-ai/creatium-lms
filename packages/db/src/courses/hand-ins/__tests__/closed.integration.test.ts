@@ -51,6 +51,14 @@ describe('a lesson that is closed to a learner', () => {
     expect(await a.handIn()).toMatchObject({ status: 'handed_in_now' });
   });
 
+  it('still shows finished work, and takes no more of it', async () => {
+    const a = await seedAssignment(t.db, org);
+    await a.review(await a.handedIn(), { ...ACCEPT, score: 85 });
+    await setOpening(t.db, a.items[0], NEXT_YEAR);
+    expect(await a.read()).toMatchObject({ status: 'found', canHandIn: false });
+    expect(await a.handIn()).toEqual(CLOSED);
+  });
+
   it('gives nobody work to review, and takes no review', async () => {
     const { people, items } = await seedPeers(t.db, org, 2, 1);
     const [mine, theirs] = people;

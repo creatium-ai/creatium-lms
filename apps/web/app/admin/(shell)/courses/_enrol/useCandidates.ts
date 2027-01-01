@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { notYetIn } from '../../../../_ui/not-yet-in';
 import { searchPeopleAction } from '../_actions/actions';
 import type { Candidate, SearchResult } from '../_actions/enrol';
 import type { Failure } from '../_actions/outcome';
@@ -21,14 +20,16 @@ interface Found {
   next: string | null;
 }
 
-const idOf = ({ id }: Candidate): string => id;
-
 const NOBODY: Found = { people: [], next: null };
 
-const withPage = ({ people }: Found, page: Found): Found => ({
-  people: [...people, ...notYetIn(people, page.people, idOf)],
-  next: page.next,
-});
+// A person can move between pages. Keep their position but use their latest eligibility.
+function withPage({ people }: Found, page: Found): Found {
+  const byId = new Map(people.map((person) => [person.id, person]));
+  for (const person of page.people) {
+    byId.set(person.id, person);
+  }
+  return { people: [...byId.values()], next: page.next };
+}
 
 const questionOf = (q: string, after: string | null) => ({
   ...(q === '' ? {} : { q }),

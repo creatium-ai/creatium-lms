@@ -21,6 +21,9 @@ export interface Standing {
   published: boolean;
   open: boolean;
   there: boolean;
+  /** It is open to them by now. */
+  due: boolean;
+  done: boolean;
   /** A renewal set it aside: to read, and not to add to. */
   past: boolean;
   ways: string | null;
@@ -35,7 +38,8 @@ export async function standingOf(db: Database, owner: AttemptOwner): Promise<Sta
     sql`select e.id::text as "enrolmentId", e.course_id::text as "courseId", i.id::text as "itemId",
                e.removed_at is not null as "removed",
                c.published and c.deleted_at is null as "published", ${stillOpen()} as "open",
-               (${isShown()} and ${isOpen()}) as "there", i.hand_in_ways as "ways",
+               ${isShown()} as "there", ${isOpen()} as "due",
+               a.completed_at is not null as "done", i.hand_in_ways as "ways",
                i.peer_review as "peerReview",
                a.past_item_id is not null as "past"
         from attempts a
@@ -48,7 +52,10 @@ export async function standingOf(db: Database, owner: AttemptOwner): Promise<Sta
   return found;
 }
 
-export function refusalOf(found: Standing | undefined): StandingRefusal | undefined {
+export function refusalOf(
+  found: Standing | undefined,
+  writes = false,
+): StandingRefusal | undefined {
   if (!found) {
     return 'not_found';
   }
@@ -57,6 +64,8 @@ export function refusalOf(found: Standing | undefined): StandingRefusal | undefi
     [!found.published, 'not_published'],
     [!found.open, 'access_ended'],
     [!found.there, 'item_not_found'],
+    // What is finished or set aside stays to read when its author moves the date.
+    [!found.due && (writes || !(found.done || found.past)), 'item_not_found'],
     [found.ways === null, 'not_assignment'],
   ];
   return order.find(([refused]) => refused)?.[1];
@@ -82,6 +91,6 @@ export async function whileHeld<T>(
   await holdAttempt(tx, sql`${owner.attemptId}::uuid`);
   await holdAccess(tx, sql`${early.enrolmentId}::uuid`);
   const found = await standingOf(tx, owner);
-  const refused = refusalOf(found);
+  const refused = refusalOf(found, true);
   return found && !refused ? change(found) : { status: refused ?? 'not_found' };
 }

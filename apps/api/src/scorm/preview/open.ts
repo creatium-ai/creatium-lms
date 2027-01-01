@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { type ScormLaunch } from '@open-lms/contracts';
-import { previewScormPackage, type Transaction, type VideoToPreview } from '@open-lms/db';
+import {
+  pagesInTab,
+  previewScormPackage,
+  type Transaction,
+  type VideoToPreview,
+} from '@open-lms/db';
 import { originFor } from '../content/settings.js';
 import { type ScormContent } from '../launch.js';
 import { openingOf } from '../opening.js';
@@ -28,5 +33,6 @@ export async function openScormPreview(
     package: played,
     at: `${originFor(settings, played.id)}/p/${pass}/`,
     expiresAt: new Date(now + PREVIEW_SECONDS * 1000),
+    isInTab: await pagesInTab(tx, played),
   });
 }

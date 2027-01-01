@@ -164,12 +164,22 @@ function Played({ opening, ...frame }: PlayedProps): JSX.Element {
   );
 }
 
+/** Somebody who opens the lesson starts inside it, also with the keyboard. */
+function useStartInFrame(frame: RefObject<HTMLIFrameElement | null>): void {
+  useEffect(() => {
+    frame.current?.focus();
+    frame.current?.scrollIntoView({ block: 'nearest' });
+  }, [frame]);
+}
+
 /** Launched content in its frame, with the server's progress under it. */
 export function PackageStage({ opening, course, live }: OpenPackageProps): JSX.Element {
   const frame = useRef<HTMLIFrameElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const [isFramed, setFramed] = useState(opening.startsInTab !== true);
   const [fullscreenFailed, setFullscreenFailed] = useState(false);
   const framed = useLessonFrame() !== null;
-  const { closing, close } = useClosing(frame, course);
+  const { closing, close } = useClosing({ stage, frame }, course);
   const state = useFrameState(frame, opening, course);
   const hasNetwork = useOnline();
   // Nothing in a content package is ever saved, so without a network nothing is lost.
@@ -180,14 +190,11 @@ export function PackageStage({ opening, course, live }: OpenPackageProps): JSX.E
   useEffect(() => setUnsaved(() => atRisk !== null), [atRisk, setUnsaved]);
   useWatch({ opening, live, course, close });
   useFrameInViewOnTurn(frame);
-  useEffect(() => {
-    frame.current?.focus();
-    frame.current?.scrollIntoView({ block: 'nearest' });
-  }, []);
+  useStartInFrame(frame);
   return (
-    <Stage data-package={framed || undefined}>
+    <Stage ref={stage} data-package={framed || undefined}>
       <Bar>
-        <FullScreen frame={frame} setFailed={setFullscreenFailed} />
+        {isFramed && <FullScreen frame={frame} setFailed={setFullscreenFailed} />}
         <ClosePackage closing={closing} atRisk={atRisk} onClose={() => void close('closed')} />
       </Bar>
       <StageNote note={note} fullscreenFailed={fullscreenFailed} />
@@ -196,7 +203,10 @@ export function PackageStage({ opening, course, live }: OpenPackageProps): JSX.E
         frame={frame}
         title={live.course.course.title}
         loading={note === null && state.wait === 'loading'}
-        onLoad={state.onLoad}
+        onLoad={() => {
+          setFramed(true);
+          state.onLoad();
+        }}
       />
       <ProgressBar value={shareOf(live.course)} target={null} />
     </Stage>

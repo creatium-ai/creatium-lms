@@ -1,8 +1,9 @@
+import { fileOfHref } from '@open-lms/db';
 import { cmi5 } from '@open-lms/standards';
 import { jsonBytes } from '../http/json-bytes.js';
 import { type Launchable, type PackageManifest } from '../scorm/package/import.js';
 import { type PackageLimits } from '../scorm/package/limits.js';
-import { fileOfHref, refuseManifest } from '../scorm/package/manifest-text.js';
+import { refuseManifest } from '../scorm/package/manifest-text.js';
 import { refuse } from '../scorm/package/problems.js';
 import { shortTitle } from '../scorm/package/title.js';
 

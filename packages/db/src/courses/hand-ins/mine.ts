@@ -55,17 +55,19 @@ export type HandInResult =
 export async function mineOf(
   db: Database,
   owner: AttemptOwner,
-  { past, itemId, peerReview }: Pick<Standing, 'past' | 'itemId' | 'peerReview'>,
+  { past, due, itemId, peerReview }: Pick<Standing, 'past' | 'due' | 'itemId' | 'peerReview'>,
 ): Promise<Mine> {
   const versions = await versionsInAllRounds(db, owner);
   const newest = versions.find(({ earlierRound }) => !earlierRound);
   const received = await receivedOf(db, versions);
+  // Set aside, or closed again by its author: only to read.
+  const isNow = due && !past;
   const task = peerReview && { organisationId: owner.organisationId, itemId, peerReview };
   return {
     ...(await withFiles(db, owner, versions)),
-    canHandIn: !past && canHandIn(newest),
+    canHandIn: isNow && canHandIn(newest),
     ...(received.length > 0 && { received }),
-    ...(task && !past && { peer: await peerStandingOf(db, task, owner.attemptId, versions) }),
+    ...(task && isNow && { peer: await peerStandingOf(db, task, owner.attemptId, versions) }),
   };
 }
 

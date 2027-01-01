@@ -53,7 +53,7 @@ async function holdMine(
   }
   await holdAccess(tx, sql`${early.enrolmentId}::uuid`);
   const found = await standingOf(tx, owner);
-  const refused = refusalOf(found);
+  const refused = refusalOf(found, true);
   if (!found || refused) {
     return { status: refused ?? 'not_found' };
   }

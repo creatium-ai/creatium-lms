@@ -22,6 +22,9 @@ export const HOW_IT_COUNTS =
 export const DONE_ON_OPEN = 'It counts as completed once you open it.';
 /** The menu of one. */
 export const PAGES = 'Pages';
+/** Of a page no browser shows in a frame, such as a PDF. */
+export const IN_NEW_TAB = 'Opens in a new tab';
+export const STARTS_IN_TAB = 'This page opens in a new tab';
 
 /** The same of an outside tool, which says nothing until its result. */
 export const DONE_BY_TOOL = 'This course is done when the tool sends your result.';

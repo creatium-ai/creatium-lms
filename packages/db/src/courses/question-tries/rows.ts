@@ -2,6 +2,7 @@ import { and, desc, eq, type SQL, sql } from 'drizzle-orm';
 import { type attempts, questionTries, type QuestionSet } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { stillOpen } from '../access.js';
+import { isOpen } from '../items/opening.js';
 import { isShown } from '../items/shown.js';
 import { type AttemptOwner, type AttemptRefusal } from '../progress.js';
 import { rowsOf } from '../raw.js';
@@ -36,7 +37,9 @@ export const isOutOfTries = (attemptId: SQL | typeof attempts.id): SQL<boolean> 
 
 /** Why a try cannot be begun or read. `not_questions`: the lesson asks no questions. */
 export type QuestionsRefusal =
-  Exclude<AttemptRefusal, 'superseded' | 'changed' | 'wrong_rule'> | 'not_questions';
+  | Exclude<AttemptRefusal, 'superseded' | 'changed' | 'wrong_rule'>
+  | 'opens_after'
+  | 'not_questions';
 
 export interface Standing {
   enrolmentId: string;
@@ -51,6 +54,8 @@ interface Found extends Omit<Standing, 'set'> {
   published: boolean;
   open: boolean;
   there: boolean;
+  /** Its date has come. */
+  due: boolean;
   set: string | null;
 }
 
@@ -61,6 +66,8 @@ function refusalOf(found: Found): QuestionsRefusal | undefined {
     [!found.published, 'not_published'],
     [!found.open, 'access_ended'],
     [!found.there, 'item_not_found'],
+    // What is finished or set aside stays to read when its author moves the date.
+    [!found.due && !found.done && !found.past, 'opens_after'],
     [found.set === null, 'not_questions'],
   ];
   return order.find(([refused]) => refused)?.[1];
@@ -75,7 +82,7 @@ export async function standingOf(
     db,
     sql`select e.id::text as "enrolmentId", e.removed_at is not null as "removed",
                c.published and c.deleted_at is null as "published", ${stillOpen()} as "open",
-               ${isShown()} as "there", i.question_set::text as "set",
+               ${isShown()} as "there", ${isOpen()} as "due", i.question_set::text as "set",
                a.completed_at is not null as "done", a.past_item_id is not null as "past"
         from attempts a
         join enrolments e on e.id = a.enrolment_id
