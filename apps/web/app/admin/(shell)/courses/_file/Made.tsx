@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowRightIcon, Notice } from '@open-lms/maker-ui';
-import { useEffect, useRef, type JSX } from 'react';
+import { useEffect, useRef, type JSX, type ReactNode } from 'react';
 import type { ImportedCourse } from '../../../../_api/course-file-answer';
 import { ActionLink } from '../../../_ui/parts';
 import { holdsText } from '../_copy/courses';
@@ -51,8 +51,13 @@ export const RoomsLeftOut = ({
 }: Pick<ImportedCourse, 'roomsLeftOut'>): JSX.Element | null =>
   roomsLeftOut.length > 0 ? <LessonNotice text={C.roomsGone} lessons={roomsLeftOut} /> : null;
 
+interface MadeCourseProps extends Pick<ImportedCourse, 'course'> {
+  /** What of the file is not in the course. */
+  children: ReactNode;
+}
+
 /** The course is there: what is in it, what is not, and the way to it. */
-export function Made({ course, toolsLeftOut, roomsLeftOut }: ImportedCourse): JSX.Element {
+export function MadeCourse({ course, children }: MadeCourseProps): JSX.Element {
   const title = useRef<HTMLHeadingElement>(null);
   // The button that had focus is gone.
   useEffect(() => title.current?.focus(), []);
@@ -64,9 +69,7 @@ export function Made({ course, toolsLeftOut, roomsLeftOut }: ImportedCourse): JS
       <U.FileName>{course.title}</U.FileName>
       {course.moduleCounts ? <U.Soft>{holdsText(course.moduleCounts)}</U.Soft> : null}
       {course.published ? null : <U.Soft>{C.review}</U.Soft>}
-      <U.Soft>{C.forEveryone}</U.Soft>
-      <ToolsLeftOut toolsLeftOut={toolsLeftOut} />
-      <RoomsLeftOut roomsLeftOut={roomsLeftOut} />
+      {children}
       <div>
         <ActionLink href={coursePath(course.id)}>
           {PACKAGE_COPY.toCourse}
@@ -76,3 +79,12 @@ export function Made({ course, toolsLeftOut, roomsLeftOut }: ImportedCourse): JS
     </U.Body>
   );
 }
+
+/** What a course file became. Only such a file can have lessons that were for some people. */
+export const Made = ({ course, toolsLeftOut, roomsLeftOut }: ImportedCourse): JSX.Element => (
+  <MadeCourse course={course}>
+    <U.Soft>{C.forEveryone}</U.Soft>
+    <ToolsLeftOut toolsLeftOut={toolsLeftOut} />
+    <RoomsLeftOut roomsLeftOut={roomsLeftOut} />
+  </MadeCourse>
+);
