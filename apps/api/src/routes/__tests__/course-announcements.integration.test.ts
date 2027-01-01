@@ -118,6 +118,16 @@ describe('sending', () => {
     expect(items).toMatchObject([{ title: 'Changed', sent: { opened: 1 } }]);
   });
 
+  it.each([
+    ['with an emoji in a long text', `🎉 ${'a'.repeat(400)}`, `🎉 ${'a'.repeat(296)}…`],
+    ['of fewer than 300 characters, many of them emojis', '😀'.repeat(200), `${'😀'.repeat(149)}…`],
+  ])('leaves an inbox that opens, %s', async (_what, text, message) => {
+    const { learner, path } = await course();
+    expect((await admin.call('post', path, body({ text, notify: true }))).status).toBe(201);
+    const inbox = await learner.call('get', '/me/notifications');
+    expect([inbox.status, inbox.body.items?.[0]?.message]).toEqual([200, message]);
+  });
+
   it('is only for who may send notifications; an author still posts without', async () => {
     const { learner, path } = await course();
     const refused = await author.call('post', path, body({ notify: true }));

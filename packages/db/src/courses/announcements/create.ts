@@ -27,15 +27,16 @@ export type CreateAnnouncementResult =
 
 const NOTIFICATION_LENGTH = 300;
 
-/** A notification holds less than an announcement; its link leads to the rest. Whole characters only. */
+/**
+ * A notification holds less than an announcement; its link leads to the rest. Counted as the inbox
+ * counts, where an emoji is two, and never cut through the middle of one.
+ */
 export function shortened(text: string): string {
-  const characters = [...text];
-  return characters.length <= NOTIFICATION_LENGTH
-    ? text
-    : `${characters
-        .slice(0, NOTIFICATION_LENGTH - 1)
-        .join('')
-        .trimEnd()}…`;
+  if (text.length <= NOTIFICATION_LENGTH) {
+    return text;
+  }
+  const cut = text.slice(0, NOTIFICATION_LENGTH - 1).replace(/[\uD800-\uDBFF]$/, '');
+  return `${cut.trimEnd()}…`;
 }
 
 export async function holdCourse(tx: Transaction, organisationId: string, courseId: string) {

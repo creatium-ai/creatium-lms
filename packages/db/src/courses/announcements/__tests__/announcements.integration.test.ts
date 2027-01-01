@@ -124,11 +124,13 @@ describe('sending one as a notification', () => {
     expect((await sent()).notifications).toHaveLength(1);
   });
 
-  it('cuts what is too long for a notification at a whole character', () => {
+  it('cuts what is too long for a notification, where an emoji counts as two', () => {
     expect(shortened('a'.repeat(300))).toBe('a'.repeat(300));
-    const cut = shortened('😀'.repeat(301));
-    expect([...cut]).toHaveLength(300);
-    expect(cut.endsWith('😀…')).toBe(true);
+    expect(shortened('a'.repeat(301))).toBe(`${'a'.repeat(299)}…`);
+    expect(shortened('😀'.repeat(150))).toBe('😀'.repeat(150));
+    // Fewer than 300 characters, and still too long.
+    expect(shortened('😀'.repeat(151))).toBe(`${'😀'.repeat(149)}…`);
+    expect(shortened(`a${'😀'.repeat(200)}`)).toBe(`a${'😀'.repeat(149)}…`);
   });
 });
 
