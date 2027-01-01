@@ -32,6 +32,11 @@ export const AttemptProgress = z.object({
   startedAt: Timestamp,
   lastActivityAt: Timestamp,
   completedAt: Timestamp.nullable(),
+  /**
+   * Only in what the staff read: marks by hand alone say how far the person is, who never opened the
+   * course. `startedAt` and `lastActivityAt` are then no start and no visit.
+   */
+  unopened: z.literal(true).optional(),
 });
 export type AttemptProgress = z.infer<typeof AttemptProgress>;
 

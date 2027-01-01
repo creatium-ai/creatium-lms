@@ -13,6 +13,8 @@ export interface AttemptState {
   startedAt: Date;
   lastActivityAt: Date;
   completedAt: Date | null;
+  /** Only marks by hand made it: its two dates are then no start and no visit. For the staff. */
+  unopened?: true;
   /** What the change that returned this did for the first time. Left out when that is nothing. */
   events?: LearningEvent[];
 }

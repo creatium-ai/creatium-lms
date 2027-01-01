@@ -11,6 +11,7 @@ import {
   visibleTo,
   type Learner,
 } from './my-course.js';
+import { unopened } from './unopened.js';
 
 const { attempts, courses, enrolments } = schema;
 
@@ -54,6 +55,7 @@ const mine = (db: Database, learner: Learner) =>
       published: courses.published,
       completedAt: enrolments.completedAt,
       onlyMarked,
+      unopened,
       itemCounts,
       progress: attempts.progress,
       timeSpentSeconds: attempts.timeSpentSeconds,
@@ -106,14 +108,18 @@ function monthsOf(rows: readonly Row[], { asOf, months }: MySummaryRequest): MyS
   });
 }
 
+/** Null when they never opened it, and only marks by hand say how far they are. */
+const lastVisitOf = (row: Row): Date | null =>
+  row.unopened ? null : (row.lastActivityAt ?? (row.onlyMarked ? null : row.completedAt));
+
 /**
- * Nothing for a course not started, for one only marked as completed by hand, nor for one left
- * unfinished whose access ended: there is nothing to carry on with. One completed without being
- * opened was last seen then.
+ * Nothing for a course not started, for one where only marks by hand say how far they are, nor for
+ * one left unfinished whose access ended: there is nothing to carry on with. One completed before
+ * openings were recorded was last seen then.
  */
 function recentlyIn(row: Row): RecentlyIn[] {
   const { courseId, title, completedAt } = row;
-  const lastActivityAt = row.lastActivityAt ?? (row.onlyMarked ? null : completedAt);
+  const lastActivityAt = lastVisitOf(row);
   if (!lastActivityAt || (!completedAt && hasEnded(row))) {
     return [];
   }

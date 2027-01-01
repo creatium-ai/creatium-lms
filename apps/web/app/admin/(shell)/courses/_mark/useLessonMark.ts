@@ -20,13 +20,17 @@ export interface LessonMarking {
   userId: string;
   /** The course stands as completed, and an undo leaves it so. */
   isCourseCompleted: boolean;
-  /** Reads the lessons again and says what came of the change above them. */
+  /** Says what came of the change above the lessons. */
   onAnswer: (said: Said) => void;
+  /** Reads the lessons again. What is typed in one of them stays unless that lesson has a mark now. */
+  readAgain: () => void;
 }
+
+const LOST = { kind: 'unreachable' } as const;
 
 /** Marking one lesson as completed and taking that back, one change at a time. */
 export function useLessonMark(lesson: HistoryLesson, marking: LessonMarking) {
-  const { courseId, userId, onAnswer } = marking;
+  const { courseId, userId, onAnswer, readAgain } = marking;
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const who = { courseId, userId, itemId: lesson.id };
@@ -39,15 +43,19 @@ export function useLessonMark(lesson: HistoryLesson, marking: LessonMarking) {
       return;
     }
     setSaving(true);
-    const unreachable = { kind: 'unreachable' } as const;
-    const result = await change().catch(() => unreachable);
+    const result = await change().catch(() => LOST);
     setSaving(false);
-    onAnswer(
-      result.kind === 'done'
-        ? { ok: true, text: done(result.completed) }
-        : { ok: false, text: lessonFailed(result) },
-    );
-    refreshAfterChange(router);
+    if (result.kind === 'done') {
+      onAnswer({ ok: true, text: done(result.completed) });
+      readAgain();
+      refreshAfterChange(router);
+      return;
+    }
+    // Nothing is saved: a refresh would only take away the reason they typed.
+    onAnswer({ ok: false, text: lessonFailed(result) });
+    if (result.kind === 'conflict') {
+      readAgain();
+    }
   };
 
   return {

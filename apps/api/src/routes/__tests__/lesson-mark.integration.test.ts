@@ -1,5 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ErrorBody, LessonHistory, LessonStanding, MyOutline } from '@open-lms/contracts';
+import {
+  CourseProgress,
+  ErrorBody,
+  LessonHistory,
+  LessonStanding,
+  MyOutline,
+} from '@open-lms/contracts';
 import { launchItem } from '@open-lms/db';
 import { seedInModules, type InModules } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
@@ -42,6 +48,9 @@ describe('one lesson marked as completed by hand', () => {
     expect(JSON.stringify(outline.body)).not.toContain(REASON);
     const [first] = await historyOf(course, who.id);
     expect(first).toMatchObject({ attempt: null, mark: { reason: REASON } });
+    const list = await admin.call('get', `/progress/courses/${course.courseId}/learners`);
+    const row = CourseProgress.parse(list.body).items.find(({ userId }) => userId === who.id);
+    expect(row?.attempt).toMatchObject({ progress: 0.5, unopened: true });
   });
 
   it('is undone by the mark that was seen, and by no other', async () => {

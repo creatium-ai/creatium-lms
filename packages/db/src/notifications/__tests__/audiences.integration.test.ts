@@ -6,6 +6,7 @@ import { openTestDb, seedOrganisation, seedUnit, type TestDb } from '../../__tes
 import {
   attempts,
   auditEvents,
+  courses,
   enrolments,
   notificationGroups,
   notificationReceipts,
@@ -250,4 +251,8 @@ it('filters by progress and counts first starts after delivery without naming pe
     teams: [{ name: 'West', path: '', percent: 33 }],
     reminder: 'early',
   });
+  // In a course of modules, such a row alone is that of a lesson marked by hand, and no start.
+  const inModules = { kind: null, contentUrl: null, completionRule: null, hasModules: true };
+  await db.update(courses).set(inModules).where(eq(courses.id, courseId));
+  expect(await notificationResult(db, org, result.id)).toMatchObject({ started: 0 });
 });

@@ -15,6 +15,7 @@ import {
 } from '../../__tests__/test-db.js';
 import { type AuditActor } from '../../audit.js';
 import {
+  attempts,
   auditEvents,
   courseCertificates,
   courseCertificateSettings,
@@ -28,6 +29,9 @@ import { markLesson, unmarkLesson } from '../items/lesson-mark.js';
 import { findMyOutline } from '../items/outline.js';
 import { lessonHistory } from '../lesson-history.js';
 import { lessonReport } from '../lesson-report.js';
+import { listCourseLearners } from '../lists.js';
+import { readMySummary } from '../my-summary.js';
+import { listPersonCourses } from '../person-courses.js';
 import { confirmCompletion } from '../progress.js';
 
 const REASON = 'Attended the class on site';
@@ -265,6 +269,57 @@ describe('undoing a lesson marked by hand', () => {
     expect(await undo(who, who.items[0], first)).toEqual({ status: 'mark_changed' });
     const left = await t.db.select().from(lessonMarks).where(eq(lessonMarks.enrolmentId, who.id));
     expect(left.map(({ id }) => id)).toEqual([second]);
+  });
+});
+
+describe('someone who never opened the course', () => {
+  const scopeOf = () => wholeOrganisation(org);
+  const readBy = async (who: InModules) => {
+    const list = await listCourseLearners(t.db, {
+      ...{ scope: scopeOf(), courseId: who.courseId, limit: 5 },
+    });
+    const own = await listPersonCourses(t.db, { scope: scopeOf(), userId: who.userId, limit: 5 });
+    return [list, own].map((page) => page && 'items' in page && page.items[0].attempt);
+  };
+  const recentOf = async (who: InModules) => {
+    const window = { asOf: new Date(), months: 1, recent: 5, dueSoonDays: 1 };
+    return (await readMySummary(t.db, { ...who, organisationId: org, ...window })).recent;
+  };
+
+  it('is further by a mark, with neither a start nor a visit', async () => {
+    const who = await two();
+    await marked(who, who.items[0]);
+    for (const attempt of await readBy(who)) {
+      expect(attempt).toMatchObject({ progress: 0.5, unopened: true });
+    }
+    expect(await recentOf(who)).toEqual([]);
+  });
+
+  it('stays without them when marks complete the course, also after an undo', async () => {
+    const who = await two();
+    await marked(who, who.items[0]);
+    const id = await marked(who, who.items[1]);
+    expect(await finishedAt(t.db, who.id)).toBeInstanceOf(Date);
+    expect(await readBy(who)).toMatchObject([{ unopened: true }, { unopened: true }]);
+    await undo(who, who.items[1], id);
+    expect(await readBy(who)).toMatchObject([{ unopened: true }, { unopened: true }]);
+    expect(await recentOf(who)).toEqual([]);
+  });
+
+  it('starts when they open a lesson, and not when the mark was made', async () => {
+    const who = await two();
+    await marked(who, who.items[0]);
+    const early = new Date('2026-01-01T00:00:00.000Z');
+    await t.db.update(attempts).set({ startedAt: early }).where(eq(attempts.enrolmentId, who.id));
+    await launchItem(t.db, { ...who, itemId: who.items[1] });
+    const started = (await ownOf(who))?.startedAt;
+    expect(started?.getTime()).toBeGreaterThan(early.getTime());
+    for (const attempt of await readBy(who)) {
+      expect(attempt).not.toHaveProperty('unopened');
+    }
+    expect(await recentOf(who)).toHaveLength(1);
+    await launchItem(t.db, { ...who, itemId: who.items[1] });
+    expect((await ownOf(who))?.startedAt).toEqual(started);
   });
 });
 
