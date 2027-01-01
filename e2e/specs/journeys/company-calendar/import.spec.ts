@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from '../../../fixtures/test';
+import { expect, test } from '../../../fixtures/learner';
 import { expectInside } from '../../../helpers/inside';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
@@ -8,6 +8,8 @@ test.skip(noMockApi, 'signs in through the mock API');
 
 const PLACE = '/admin/calendar';
 const YEAR = new Date().getUTCFullYear() + 1;
+// The first file is no calendar, and the server says so.
+const REFUSED = [/^HTTP 400: \S+\/calendar\/import\/check\?/, /^console error: .* status of 400 /];
 const NOTHING = /Nothing in this file is new/;
 
 const eventOf = (uid: string, title: string, day: string): string[] => [
@@ -31,10 +33,11 @@ const openImport = (page: Page) =>
   page.getByRole('button', { name: 'Import a file', exact: true }).click();
 
 test('a calendar file is looked at, imported, and brings nothing twice', async ({
-  page,
+  pageExpecting,
   signInAs,
 }) => {
   test.slow();
+  const page = await pageExpecting(REFUSED);
   await signInAs('it-admin');
   await page.goto(PLACE);
 
