@@ -302,7 +302,7 @@ describe('what the check says', () => {
     const [line] = lines(TO_ASSIGN);
     expect(line).toContain('Due 30 Jun 2027');
     expect(line).toContain(
-      'makes this due on 1 Mar 2027, so that date counts now. The date in your file is saved too',
+      'Another assignment makes this due on 1 Mar 2027, so that date counts now. The date in your file is saved too',
     );
     expect(screen.getByText(C.daysWarning(1))).toBeTruthy();
   });

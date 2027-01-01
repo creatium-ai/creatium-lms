@@ -83,7 +83,10 @@ describe('a learner in the report', () => {
     expect(row).toMatchObject({
       due: '12 Jan 2027',
       overdue: true,
-      own: { due: { kind: 'fixed', at: own }, note: expect.stringContaining('12 Jan 2027') },
+      own: {
+        due: { kind: 'fixed', at: own },
+        note: 'Another assignment makes this due on 12 Jan 2027. The earliest date counts.',
+      },
     });
     expect(toRow(aLearner({ byHand: false, dueAt })).own).toBeUndefined();
     expect(toRow(aLearner({ removedAt: DONE })).own).toBeUndefined();
