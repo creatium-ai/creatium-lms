@@ -25,6 +25,9 @@ const DueInstant = instantOf('The due date');
 /** The instant a person's access to a course ends. */
 export const AccessEnd = instantOf('The day access ends');
 
+/** The instant a code to join a course stops working. */
+export const JoinCodeEnd = instantOf('The last day of the code');
+
 const NoDue = z.strictObject({ kind: z.literal('none') });
 const FixedDue = z.strictObject({ kind: z.literal('fixed'), at: DueInstant });
 

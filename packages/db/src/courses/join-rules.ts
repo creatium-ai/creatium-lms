@@ -52,7 +52,7 @@ export async function holdCourse(
 }
 
 export interface JoinRulesNow extends JoinRules {
-  /** Whether people see the course where they choose one. Without that the rules do nothing. */
+  /** Whether people can enroll themselves, with or without a code. Without that the rules do nothing. */
   offered: boolean;
   taken: number;
 }
@@ -60,7 +60,8 @@ export interface JoinRulesNow extends JoinRules {
 export async function readJoinRules(db: Database, key: CourseKey): Promise<JoinRulesNow | null> {
   const [row] = await rowsOf<JoinRulesNow>(
     db,
-    sql`select coalesce(s.enabled,false) as offered, coalesce(s.ask_first,false) as "askFirst",
+    sql`select coalesce(s.enabled or s.join_code is not null,false) as offered,
+       coalesce(s.ask_first,false) as "askFirst",
       s.places, ${placesTaken(sql`c.id`)} as taken
     from courses c
     left join course_catalog_settings s on s.course_id=c.id and s.organisation_id=c.organisation_id

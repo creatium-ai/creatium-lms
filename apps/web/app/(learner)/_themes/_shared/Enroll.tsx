@@ -1,9 +1,7 @@
 import { useState, type JSX } from 'react';
-import { isAsking, type ShownOffer, type WayNow } from '../../_courses/offers';
+import { ENROLL, isAsking, type ShownOffer, type WayNow } from '../../_courses/offers';
+import { JoinCourse } from './JoinCode';
 import styles from './enroll.module.css';
-
-/** On the button of each course to join, to find the first of them. */
-export const ENROLL = 'data-enroll';
 
 export interface EnrollProps {
   offer: ShownOffer;
@@ -24,7 +22,7 @@ interface Words {
 }
 
 const OPEN: Words = { word: 'Enroll', label: 'Enroll in', busy: 'Enrolling' };
-const WORDS: Record<WayNow, Words> = {
+const WORDS: Record<Exclude<WayNow, 'code'>, Words> = {
   open: OPEN,
   ask: { word: 'Ask to join', label: 'Ask to join', busy: 'Asking' },
   waitlist: { word: 'Join the waitlist', label: 'Join the waitlist for', busy: 'Joining' },
@@ -45,7 +43,8 @@ const WORDS: Record<WayNow, Words> = {
 };
 
 function wordsOf({ way, state }: ShownOffer, isSure: boolean): [word: string, label: string] {
-  const { word, label, busy, sure = word, sureLabel = label } = way ? WORDS[way] : OPEN;
+  const words = way && way !== 'code' ? WORDS[way] : OPEN;
+  const { word, label, busy, sure = word, sureLabel = label } = words;
   if (state === 'waiting') {
     return [`${busy}…`, way && way !== 'open' ? `${busy}:` : 'Enrolling in'];
   }
@@ -54,7 +53,7 @@ function wordsOf({ way, state }: ShownOffer, isSure: boolean): [word: string, la
 
 /** The way into the course, or what became of it. It keeps the focus while it waits. */
 export function EnrollButton({ offer, onEnroll, className }: EnrollProps): JSX.Element | null {
-  const { id, title, state, way } = offer;
+  const { id, title, state, needsCode, way = needsCode && 'code' } = offer;
   const [asked, setAsked] = useState<WayNow | null>(null);
   const isWaiting = state === 'waiting';
   const isSure = isAsking(way) && asked === way;
@@ -68,11 +67,15 @@ export function EnrollButton({ offer, onEnroll, className }: EnrollProps): JSX.E
     setAsked(null);
     onEnroll(id, button);
   };
+  const look = className ?? styles.enroll;
+  if (way === 'code') {
+    return <JoinCourse course={{ id, title }} className={look} />;
+  }
   return state === 'unavailable' ? null : (
     <button
       type="button"
       {...{ [ENROLL]: true }}
-      className={className ?? styles.enroll}
+      className={look}
       data-asking={isAsking(way) || undefined}
       aria-disabled={isWaiting || undefined}
       aria-label={`${label} ${title}`}

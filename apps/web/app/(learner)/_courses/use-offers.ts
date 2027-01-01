@@ -24,6 +24,7 @@ const WAYS: ReadonlySet<unknown> = new Set<WayNow>([
   'requested',
   'waitlisted',
   'open',
+  'code',
 ]);
 const isWay = (answer: EnrollAnswer): answer is WayNow => WAYS.has(answer);
 

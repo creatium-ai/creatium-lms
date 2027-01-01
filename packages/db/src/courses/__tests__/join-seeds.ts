@@ -4,7 +4,7 @@ import { seedActor } from '../../__tests__/people.js';
 import { seedPerson, type TestDb } from '../../__tests__/test-db.js';
 import { type PeopleActor } from '../../people/types.js';
 import * as schema from '../../schema.js';
-import { joinListedCourse } from '../catalog-settings.js';
+import { joinListedCourse } from '../catalog-join.js';
 import { type CatalogLearner } from '../catalog.js';
 import { type JoinRules } from '../join-rules.js';
 

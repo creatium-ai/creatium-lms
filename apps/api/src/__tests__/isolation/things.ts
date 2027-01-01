@@ -19,6 +19,9 @@ import { type ObjectStore } from '../../storage/object-store.js';
 import { libraryPackage } from './library-package.js';
 import { keepRealCmi5Records } from './played-package.js';
 
+/** The same in both organisations: it opens a course of the caller's own only. */
+export const JOIN_CODE = 'HJKM2345';
+
 type Row = Record<string, unknown> & { id: string };
 
 /** One of each thing an organisation has that a request can name. */
@@ -179,6 +182,9 @@ async function join(db: Db, organisationId: string, things: Found): Promise<void
     .update(schema.courseCatalogSettings)
     .set({ enabled: true })
     .where(eq(schema.courseCatalogSettings.courseId, things.course));
+  await db
+    .insert(schema.courseCatalogSettings)
+    .values({ organisationId, courseId: dividedCourse, joinCode: JOIN_CODE });
   await db
     .update(schema.ltiTools)
     .set({ deepLinkUrl: schema.ltiTools.targetLinkUri })

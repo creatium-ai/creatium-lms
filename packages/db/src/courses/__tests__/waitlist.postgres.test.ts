@@ -6,7 +6,8 @@ import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgr
 import { seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
 import { partOf, whileChanging } from '../../__tests__/while-changing.js';
 import * as schema from '../../schema.js';
-import { joinListedCourse, saveCatalogSetting } from '../catalog-settings.js';
+import { joinListedCourse } from '../catalog-join.js';
+import { saveCatalogSetting } from '../catalog-settings.js';
 import { answerRequests } from '../answer-requests.js';
 import { takeBackRequest } from '../join-requests.js';
 import { saveJoinRules } from '../join-rules-save.js';
