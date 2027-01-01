@@ -9,6 +9,7 @@ export const COURSE_FIELDS = [
   'thumbnailUrl',
   'content',
   'inOrder',
+  'outlineLayout',
 ] as const;
 export type CourseField = (typeof COURSE_FIELDS)[number];
 // These are on rows of their own, outside the editable course columns.

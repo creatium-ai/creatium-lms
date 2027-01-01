@@ -7,6 +7,7 @@ export const COURSE_FIELDS: Readonly<Record<string, string>> = {
   thumbnailUrl: 'picture',
   content: 'content',
   inOrder: 'lesson order',
+  outlineLayout: 'how learners see the lessons',
   certificates: 'certificate settings',
   grades: 'grade settings',
   glossary: 'whether people can suggest glossary terms',

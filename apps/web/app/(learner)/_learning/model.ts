@@ -1,5 +1,6 @@
 import type { SkillPlan } from '@open-lms/contracts';
 import type { Access } from '../_courses/access';
+import type { OutlineLayout } from '@open-lms/contracts';
 import { openFirst } from './open-first';
 
 /** What the learner's other screens show. Themes decide how it looks, never what it holds. */
@@ -73,6 +74,8 @@ export interface Course {
   certificateAt: number | null;
   /** The names of the person's own groups in the course. Left out for none. */
   groups?: readonly string[];
+  /** How its author wants the modules shown. Left out: a list of modules that open and close. */
+  outlineLayout?: OutlineLayout;
   modules: readonly CourseModule[];
 }
 

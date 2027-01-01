@@ -13,6 +13,7 @@ import { itemCounts, type ItemCounts } from './item-counts.js';
 import { type LaunchRequest } from './launch.js';
 import { type OwnMark, toOwnMark } from './mark-read.js';
 import { notDeleted } from './not-deleted.js';
+import { layoutOf } from './outline-layout.js';
 import { stateOf } from './renewing.js';
 import { videoBeforeOf, type VideoBefore } from './video-before.js';
 
@@ -101,6 +102,7 @@ export interface MyCourse extends OwnMark, CourseAccess {
     addon?: SeenAddon;
     completion: LearnerCompletion | null;
     video?: VideoBefore;
+    outlineLayout?: CourseRecord['outlineLayout'];
   };
   /** How far the person is with the course as a whole. */
   attempt: AttemptState | null;
@@ -163,6 +165,7 @@ export function toSeenCourse(
     linkHost: linkHostOf(course),
     completion: kind === null ? null : completionOf({ ...course, kind }),
     ...videoBeforeOf(course, attempt),
+    ...layoutOf(course),
   };
 }
 

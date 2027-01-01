@@ -2,9 +2,11 @@ import {
   CreateCourseBody,
   DEFAULT_WATCHED_PERCENT,
   type LinkCompletionRule,
+  type OutlineLayout,
   Title,
 } from '@open-lms/contracts';
 import type { Course } from '../../../../_api/course-shape';
+import { lessonSettingsOf } from './lesson-settings';
 import { FIELD_ERRORS, objectiveError, type Field } from './form-copy';
 import { lengthOf, secondsOf, typedLength, WHOLE } from './length';
 import { linesOf, textOf } from './objectives';
@@ -33,6 +35,8 @@ export interface FormValues {
   percent: string;
   /** Left out where the course has no lessons to put in order, or the server knows of none. */
   inOrder?: boolean;
+  /** Left out where the course has no modules to lay out. */
+  outlineLayout?: OutlineLayout;
 }
 
 export type FieldErrors = Partial<Record<Field, string>>;
@@ -182,6 +186,7 @@ function checkBody(values: FormValues, content: unknown): FormCheck {
     objectives: linesOf(values.objectives),
     category: values.category.trim() || null,
     inOrder: values.inOrder,
+    outlineLayout: values.outlineLayout,
     content,
   });
   if (parsed.success) {
@@ -220,11 +225,7 @@ export const errorsOfPaths = (paths: readonly string[]): FieldErrors =>
 
 /** Something with a name that opens something: a course, or an item of one. */
 type Named = Pick<Course, 'title' | 'description' | 'content'> &
-  Partial<Pick<Course, 'category' | 'objectives' | 'inOrder' | 'moduleCounts'>>;
-
-/** Only a course of modules has lessons to put in order, and an older server says nothing. */
-const orderOf = ({ inOrder, moduleCounts }: Named): Pick<FormValues, 'inOrder'> =>
-  moduleCounts && inOrder !== undefined ? { inOrder } : {};
+  Partial<Pick<Course, 'category' | 'objectives' | 'inOrder' | 'outlineLayout' | 'moduleCounts'>>;
 
 /** What is saved as the form shows it, to change it. One with no address starts as a link. */
 export function valuesOf(course: Named): FormValues {
@@ -235,7 +236,7 @@ export function valuesOf(course: Named): FormValues {
     description: description ?? '',
     objectives: textOf(objectives),
     category: category ?? '',
-    ...orderOf(course),
+    ...lessonSettingsOf(course),
   };
   if (content?.kind === 'link') {
     return { ...base, url: content.url, kind: 'link', completionRule: content.completionRule };

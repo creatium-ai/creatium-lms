@@ -1,5 +1,7 @@
 /* A course: its picture with the name on it, then its curriculum. Phone first. */
 .course {
+  --course-card: color-mix(in srgb, var(--white) 62%, var(--paper));
+
   gap: 28px;
 }
 
@@ -12,7 +14,7 @@
   min-height: 148px;
   overflow: hidden;
   container-type: inline-size;
-  background: var(--surface);
+  background: color-mix(in srgb, var(--cream) 62%, var(--paper));
   border-radius: var(--corner);
 }
 
@@ -182,7 +184,6 @@
 
 @media (width >= 700px) {
   .course {
-    --course-card: color-mix(in srgb, var(--white) 62%, var(--paper));
     --outcomes-ground: var(--course-card);
     --outcomes-edge: var(--glass-edge);
     --outcomes-corner: 20px;
@@ -193,7 +194,6 @@
   /* One warm card, with the picture fading into it. */
   .hero {
     min-height: 300px;
-    background: color-mix(in srgb, var(--cream) 62%, var(--paper));
     border-radius: 28px;
   }
 

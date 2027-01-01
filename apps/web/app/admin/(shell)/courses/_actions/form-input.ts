@@ -1,5 +1,5 @@
 import 'server-only';
-import { CoverPhoto, LinkCompletionRule } from '@open-lms/contracts';
+import { CoverPhoto, LinkCompletionRule, OutlineLayout } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { coursePath } from '../_course/model';
@@ -22,6 +22,7 @@ export const Values = z.strictObject({
   seconds: Text,
   percent: Text,
   inOrder: z.boolean().optional(),
+  outlineLayout: OutlineLayout.optional(),
 });
 export const BROKEN = { kind: 'failed', requestId: null } as const;
 

@@ -14,6 +14,7 @@ const FIELDS = [
   'thumbnailUrl',
   'coverPhoto',
   'inOrder',
+  'outlineLayout',
 ] as const;
 const isSame = (one: Course, other: Course): boolean =>
   FIELDS.every((field) => JSON.stringify(one[field]) === JSON.stringify(other[field]));

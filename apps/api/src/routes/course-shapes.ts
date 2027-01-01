@@ -15,6 +15,7 @@ import {
   type VideoRow,
 } from '@open-lms/db';
 import { toAccessDay, toByHand, toPathDay } from './course-days.js';
+import { toLessonSettings, withoutLayout } from './lesson-settings.js';
 import { ApiError } from '../errors.js';
 import { toContent } from './shown-content.js';
 
@@ -81,8 +82,7 @@ export function toCourse(
     category: course.category,
     published: course.published,
     content: toContent(course, file),
-    ...(moduleCounts ? { moduleCounts } : {}),
-    inOrder: course.inOrder,
+    ...toLessonSettings(course, moduleCounts),
     thumbnailUrl: course.thumbnailUrl,
     coverPhoto: course.coverPhoto,
     coverVersion: course.coverVersion,
@@ -115,7 +115,7 @@ export function toMyCourse(item: MyCourseRow): MyCourse {
     dueAt: isoOrNull(item.dueAt),
     ...toPathDay(item),
     ...toAccessDay(item),
-    ...{ state, countedAs, available, course },
+    ...{ state, countedAs, available, course: withoutLayout(course) },
     ...(item.renewing ? { renewing: true } : {}),
     attempt: toAttemptProgressOrNull(item.attempt),
     ...(item.itemCounts ? { itemCounts: item.itemCounts } : {}),

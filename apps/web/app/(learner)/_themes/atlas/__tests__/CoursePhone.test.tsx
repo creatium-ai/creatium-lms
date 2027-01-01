@@ -36,7 +36,7 @@ it('names the back icon, reports progress and continues with the first open less
   expect(back.getAttribute('href')).toBe('/courses');
   expect(screen.getByText('1 of 4 lessons, due January 18')).toBeTruthy();
   expect(link(GO).getAttribute('href')).toContain(ITEMS.objections);
-  expect(screen.getByRole('heading', { name: 'Lessons' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Curriculum' })).toBeTruthy();
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(course.title);
 });
 

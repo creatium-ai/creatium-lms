@@ -22,7 +22,8 @@ how much is there, but not how much is left.
 ## What is in it
 
 - The name, description, learning objectives, category and picture.
-- The modules and lessons in their order, and whether they open in that order, with their pages, pictures and links.
+- The modules and lessons in their order, whether they open in that order and how learners
+  see them, with their pages, pictures and links.
 - SCORM and cmi5 packages, in the version that is played now.
 - Uploaded videos, of the course as a whole or of its lessons, with their captions and the names of their
   files. One that several lessons play is in it once.
@@ -208,8 +209,9 @@ collection: its form and settings, never what people added to it. Version 14 has
 lesson or a module; it names them by their number in the course, from 1.
 Version 16 has a text between lessons. Version 17 has an assignment. Version 18 has a poll. Version 19 has
 an assignment to which learners can add files. Version 20 has an assignment that other learners review.
-What learners handed in is never in it. Other courses still use version 1. Every version up to 20 can be
-imported.
+Version 21 says how learners see the lessons (`outlineLayout`), for a course where an author chose
+something other than the list of modules. What learners handed in is never in it. Other courses still use
+version 1. Every version up to 21 can be imported.
 
 Questions that a lesson has chosen are in the file with their right answers, and go into the question
 bank of the LMS that imports it. For a lesson that takes questions of a category, the file has only the

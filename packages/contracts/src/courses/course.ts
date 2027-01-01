@@ -3,6 +3,7 @@ import { AskTotal, ListTotal } from '../list-total.js';
 import { ContentUrl, CourseContent, CourseContentInput, CourseKind } from './content.js';
 import { CourseWas } from './course-was.js';
 import { CourseCover, CoverPhoto } from './cover.js';
+import { OutlineLayout } from './outline-layout.js';
 import { pageOf, PageQuery } from './paging.js';
 import { manyLines, NO_CONTROL, oneLine } from './plain-text.js';
 import { canBeSeen, NOT_SEEN } from '../seen-name.js';
@@ -67,6 +68,8 @@ export const CreateCourseBody = z
     coverPhoto: CoverPhoto.nullable().optional(),
     /** Its lessons open one after another. Says nothing about a course that is one thing. */
     inOrder: z.boolean().optional(),
+    /** How learners see its modules and lessons. Left out: a list of modules. */
+    outlineLayout: OutlineLayout.optional(),
     /** Made by the page for one course. Sent again, no second course is made. */
     key: z.guid().toLowerCase().optional(),
     /** Nobody chose that photo, so a picture made for the course may take its place. */
@@ -105,6 +108,7 @@ export const UpdateCourseBody = z
     thumbnailUrl: ThumbnailUrl.optional(),
     coverPhoto: CoverPhoto.nullable().optional(),
     inOrder: z.boolean().optional(),
+    outlineLayout: OutlineLayout.optional(),
     /** Left out, the fields sent are replaced whatever they are now. */
     was: CourseWas.optional(),
     /**
@@ -144,6 +148,8 @@ export const Course = z.object({
   moduleCounts: ModuleCounts.optional(),
   /** Whether its lessons open in order. Missing from an API that does not know of it. */
   inOrder: z.boolean().optional(),
+  /** How learners see its modules and lessons. Left out: a list of modules. */
+  outlineLayout: OutlineLayout.optional().catch(undefined),
   createdAt: Timestamp,
   updatedAt: Timestamp,
 });

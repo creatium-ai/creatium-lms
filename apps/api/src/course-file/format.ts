@@ -9,6 +9,7 @@ import {
   MAX_COURSE_MODULES,
   MAX_MODULE_ITEMS,
   NewTitle,
+  OutlineLayout,
   OutlineText,
 } from '@open-lms/contracts';
 import { z } from 'zod';
@@ -75,6 +76,8 @@ export const CourseFile = z
     category: Category.nullable(),
     /** Whether its lessons open one after another. */
     inOrder: z.boolean(),
+    /** How learners see its modules and lessons. Left out: a list of modules. */
+    outlineLayout: OutlineLayout.optional(),
     cover: Cover.nullable(),
     /** What a course without modules opens. */
     content: CourseContent.nullable(),

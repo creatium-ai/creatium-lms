@@ -49,6 +49,7 @@ const toOutline = ({ course, inOrder, modules }: PreviewOutline): MyOutline => (
   },
   attempt: null,
   ...(inOrder && { inOrder }),
+  outlineLayout: course.outlineLayout,
   modules: modules.map((module) => ({
     ...module,
     items: module.items.map((item) => ({ ...item, attempt: null })),

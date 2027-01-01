@@ -22,8 +22,10 @@ const POLL_VERSION = 18;
 const ASSIGNMENT_FILES_VERSION = 19;
 /** Knows an assignment that other learners review. */
 const PEER_REVIEW_VERSION = 20;
+/** It knows how learners see the lessons. */
+export const LAYOUT_VERSION = 21;
 /** The newest that is read here. */
-export const NEWEST_VERSION = PEER_REVIEW_VERSION;
+export const NEWEST_VERSION = LAYOUT_VERSION;
 
 /** What a course says that every LMS with course files can read. */
 export const HEADER = { format: FORMAT, version: 1 } as const;

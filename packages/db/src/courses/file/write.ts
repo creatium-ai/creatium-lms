@@ -25,7 +25,7 @@ async function addCourse(
   made: CourseFromFile,
 ): Promise<CourseRow> {
   const { id, title, description, objectives, category, thumbnailUrl, coverPhoto } = made;
-  const { content, cover, modules, inOrder } = made;
+  const { content, cover, modules, inOrder, outlineLayout } = made;
   const [course] = await tx
     .insert(courses)
     .values({
@@ -33,6 +33,7 @@ async function addCourse(
       ...(content && { ...contentColumns(content), videoId: content.videoId ?? null }),
       hasModules: modules !== null,
       inOrder,
+      outlineLayout,
       coverVersion: cover?.id ?? null,
     })
     // Another try with this id that is still running is waited for here. The id is in two unique

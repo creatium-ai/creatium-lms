@@ -61,8 +61,29 @@
     margin: 0;
   }
 
+  /* A light card for each module, as on a wide screen. */
+  .modules {
+    display: grid;
+    gap: 12px;
+  }
+
+  .module {
+    background: color-mix(in srgb, var(--white) 62%, var(--paper));
+    border-color: var(--glass-edge);
+    border-radius: 20px;
+  }
+
+  .number {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.43;
+    color: var(--number);
+  }
+
   .card summary,
   .module button,
+  .module [data-head],
   .row {
     display: flex;
     gap: 14px;
@@ -79,7 +100,8 @@
     border-radius: 8px;
   }
 
-  .module button span {
+  .module button span,
+  .module [data-head] span {
     flex: 1;
   }
 
@@ -91,7 +113,8 @@
     color: var(--ink-soft);
   }
 
-  .module button small {
+  .module button small,
+  .module [data-head] small {
     max-width: 45%;
     text-align: end;
   }
@@ -109,14 +132,30 @@
     rotate: 180deg;
   }
 
-  .module + .module,
   .module li {
     border-top: 1px solid var(--line);
   }
 
   .row {
-    gap: 16px;
-    min-height: 72px;
+    gap: 12px;
+    min-height: 56px;
+    color: var(--ink);
+  }
+
+  .row > span:first-child {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .row[aria-current] {
+    font-weight: 600;
+    color: var(--teal);
+  }
+
+  .kind {
+    flex: none;
+    max-width: 36%;
+    text-align: end;
   }
 
   /* What the author wrote between two lessons. */
@@ -132,20 +171,12 @@
     display: grid;
     flex: none;
     place-items: center;
-    width: 30px;
-    height: 30px;
-    background: var(--line);
-    border-radius: 50%;
-  }
-
-  .row[aria-current] .mark {
-    background: var(--gold-soft);
-    color: var(--on-gold);
+    width: 20px;
+    color: var(--ink-soft);
   }
 
   .mark[data-done='true'] {
-    color: var(--on-teal);
-    background: var(--teal);
+    color: var(--teal-mid);
   }
 
   details.card {

@@ -109,6 +109,7 @@ export function toCourse(
       : { finishedOn: completedOn(outline) }),
     marked: outline.completedByHand,
     percent: percentOf(outline),
+    ...(outline.outlineLayout && { outlineLayout: outline.outlineLayout }),
     // Where there is an order it is the lessons that wait, never a whole module.
     modules: visibleModules(modules).map(({ id, title: name, items, textBelow }) => ({
       id,

@@ -90,12 +90,12 @@ const chosenOver = (
 
 /** Only the details that were changed on the form, each with what the course had before. */
 function changesSince(
-  { title, description, objectives, content, ...rest }: UpdateCourseBody,
+  { title, description, objectives, content, outlineLayout, ...rest }: UpdateCourseBody,
   values: FormValues,
   known: Known,
   shown: Shown,
 ): UpdateCourseBody {
-  const details = { title, description, objectives, content };
+  const details = { title, description, objectives, content, outlineLayout };
   const before = known.values;
   const was = { ...before, objectives: linesOf(before.objectives), content: contentIn(known) };
   const now = { ...known, values };

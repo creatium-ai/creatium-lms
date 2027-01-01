@@ -1,6 +1,7 @@
 import { isSame, type Detail } from './as-stored';
 import { CONTENT_FIELDS, type FormValues } from './course-form';
 import { isChanged, keepParts, type Kept, type Part } from './keep-parts';
+import { layoutName, OUTLINE_COPY } from './outline-copy';
 import { fileIn, type SeenFile, type SeenForm } from './seen-form';
 
 const SHOWN = 80;
@@ -26,7 +27,10 @@ const known = (values: WithFile) => ({ values, videoId: values.videoId || null }
 const sameOnceStored = (detail: Detail) => (one: WithFile, other: WithFile) =>
   isSame(known(one), known(other), detail);
 
-const words = (label: string, field: Exclude<Detail, 'content'>): Part<WithFile> => ({
+const words = (
+  label: string,
+  field: Exclude<Detail, 'content' | 'outlineLayout'>,
+): Part<WithFile> => ({
   label,
   fields: [field],
   isSame: sameOnceStored(field),
@@ -63,6 +67,12 @@ const PARTS: readonly Part<WithFile>[] = [
     fields: [...CONTENT_FIELDS, 'videoId'],
     isSame: sameOnceStored('content'),
     say: sayContent,
+  },
+  {
+    label: OUTLINE_COPY.label,
+    fields: ['outlineLayout'],
+    isSame: sameOnceStored('outlineLayout'),
+    say: ({ outlineLayout }) => quoted(layoutName(outlineLayout)),
   },
 ];
 

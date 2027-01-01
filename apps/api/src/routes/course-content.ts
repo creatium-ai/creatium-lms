@@ -101,6 +101,7 @@ export const changesOf = ({
   title,
   thumbnailUrl,
   inOrder,
+  outlineLayout,
 }: Omit<UpdateCourseBody, 'was'>) => ({
   ...(title === undefined ? {} : { title }),
   ...(description === undefined ? {} : { description: description || null }),
@@ -108,6 +109,7 @@ export const changesOf = ({
   ...(category === undefined ? {} : { category: category || null }),
   ...pictureChange({ thumbnailUrl, coverPhoto }),
   ...(inOrder === undefined ? {} : { inOrder }),
+  ...(outlineLayout === undefined ? {} : { outlineLayout }),
 });
 
 const contentSeen = (content: NonNullable<CourseWas['content']>) => ({

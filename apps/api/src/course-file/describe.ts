@@ -6,7 +6,7 @@ import { addressed, formOf, type InFile, type Row, sealedChoice } from './descri
 import { type ContentInFile, type CourseFile, type ItemContentInFile } from './format.js';
 import { marked } from './marked.js';
 import { pollInFile } from './poll-in-file.js';
-import { headerOf } from './version.js';
+import { headerOf, LAYOUT_VERSION } from './version.js';
 import {
   foldersOf,
   type NamedFile,
@@ -163,6 +163,10 @@ function namesOf(
   };
 }
 
+/** The usual layout is not said, so that an older LMS still takes the file. */
+const layoutIn = ({ hasModules, outlineLayout }: CourseContents['course']) =>
+  hasModules && outlineLayout !== 'modules' ? { version: LAYOUT_VERSION, outlineLayout } : {};
+
 /** What `course.json` says. */
 export function describe(
   contents: CourseContents,
@@ -191,6 +195,7 @@ export function describe(
   return {
     ...headerOf(inModules, content),
     ...{ title, description, objectives, category, inOrder },
+    ...layoutIn(course),
     cover: coverOf(course, cover),
     content,
     modules: inModules,

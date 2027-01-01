@@ -99,7 +99,7 @@ export async function changeCourse(id: unknown, input: unknown): Promise<SaveRes
   if (!checked.ok) {
     return { kind: 'invalid', errors: checked.errors };
   }
-  const { title, description, objectives, content, inOrder } = checked.body;
+  const { title, description, objectives, content, inOrder, outlineLayout } = checked.body;
   const { courseId } = params.data;
   const refused = content === undefined ? null : await contentRefused(courseId);
   if (refused) {
@@ -110,8 +110,9 @@ export async function changeCourse(id: unknown, input: unknown): Promise<SaveRes
     return category.failure;
   }
   const coverPhoto = await photoToSave(courseId, given.data);
-  const details = { title, description, objectives, category: category.category, inOrder };
-  return send(courseId, { ...details, content, coverPhoto }, given.data, category.readAt);
+  const details = { title, description, objectives, category: category.category };
+  const look = { inOrder, outlineLayout };
+  return send(courseId, { ...details, ...look, content, coverPhoto }, given.data, category.readAt);
 }
 
 const WasPublished = SaveInput.shape.wasPublished;
