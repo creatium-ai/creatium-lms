@@ -4,11 +4,41 @@ import { Breadcrumbs, Notice } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
 import type { Course } from '../../../../_api/course-shape';
 import { ActionLink, ShellLink } from '../../../_ui/parts';
-import { STATE_COPY } from '../_copy/courses';
+import { COPY_COURSE } from '../_copy/copy';
+import { notDownloaded } from '../_copy/course-file';
+import { MARK_COPY, STATE_COPY } from '../_copy/courses';
 import { HIDDEN_COPY, hiddenText } from '../_copy/hidden';
 import { COURSES_PATH } from '../_list/list-state';
+import { AI_KINDS } from '../_mayread/copy';
 import { canPublish, publishPath, type CourseState, type LearnerCounts } from './model';
 import * as S from './styles';
+
+/** Why the page was opened: after saving, or to enrol people straight away. */
+export type Mark = 'added' | 'changed' | 'copied' | 'enrol' | null;
+
+const isAi = ({ content }: Course): boolean => AI_KINDS.some((kind) => kind === content?.kind);
+
+/** What was just done. A copied coach starts without what the first one may read of a learner. */
+export function MarkNotice({ mark, course }: { mark: Mark; course: Course }): JSX.Element | null {
+  if (mark === 'added' && course.published) {
+    return <Notice tone="info">{MARK_COPY.addedLive}</Notice>;
+  }
+  return mark === null || mark === 'enrol' ? null : (
+    <Notice tone="info">
+      {mark === 'copied' && course.published ? MARK_COPY.copiedLive : MARK_COPY[mark]}
+      {mark === 'copied' && isAi(course) ? ` ${COPY_COURSE.readsNothing}` : null}
+    </Notice>
+  );
+}
+
+/** The browser asked for a file and got this page. */
+export function RefusedFile({ code }: { code: string | null }): JSX.Element | null {
+  return code === null ? null : (
+    <div role="alert">
+      <Notice tone="warning">{notDownloaded(code)}</Notice>
+    </div>
+  );
+}
 
 export const Trail = ({ current }: { current: string }): JSX.Element => (
   <Breadcrumbs

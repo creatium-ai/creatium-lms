@@ -447,10 +447,10 @@ describe('a lesson that has an uploaded video', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('is asked about before it is removed, as its file goes too', async () => {
+  it('asks before removal and explains how to restore the uploaded video', async () => {
     show();
     await fromMenu(E.remove);
-    expect(screen.getByRole('alertdialog').textContent).toContain(E.removeVideo);
+    expect(screen.getByRole('alertdialog').textContent).toContain(E.comesBack);
   });
 });
 
