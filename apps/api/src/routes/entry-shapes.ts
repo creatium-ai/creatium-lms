@@ -39,9 +39,15 @@ const toEntry = (found: FoundEntry) => ({
 const staysPrivate = ({ entry, form }: FoundEntry) =>
   entry.onlyAuthors && form.seenBy === 'everyone' ? { onlyAuthors: true as const } : {};
 
+/** Only where others read entries at all. What is for the authors alone says more than this. */
+const staysInGroup = ({ entry, form }: FoundEntry) =>
+  entry.ownGroup && !entry.onlyAuthors && form.seenBy === 'everyone'
+    ? { ownGroup: true as const }
+    : {};
+
 export const toMyEntry = (found: FoundEntry, userId: string): CollectionEntry => ({
   ...toEntry(found),
-  ...(found.writer.id === userId && { mine: true as const }),
+  ...(found.writer.id === userId && { mine: true as const, ...staysInGroup(found) }),
   ...staysPrivate(found),
 });
 

@@ -24,6 +24,8 @@ export const COLLECTION_COPY = {
   staysPrivate: 'Entries added while others could not see them stay private.',
   /** For a list that each group had for itself until now. */
   staysInGroup: 'Entries added while each group was by itself stay with that group.',
+  /** For another set of groups than the one they were added for. */
+  staysInOldGroup: 'Older entries stay with their old group.',
   groups: 'Groups',
   together: 'Everybody together',
   whichSet: 'Set of groups',

@@ -245,7 +245,7 @@ describe('a collection that groups fill', () => {
   it('keeps for the group what a page said no other group reads', async () => {
     const { courseId, join } = await collection();
     const [one, two] = [await join(await w.actor()), await join(await w.actor())];
-    const { at, set } = await setOf(courseId, [one.who.id]);
+    const { at, north, set } = await setOf(courseId, [one.who.id]);
     await save(at, { mode: 'apart', setId: set });
     await one.who.call('post', one.mine, written('Before'));
     await save(at, null);
@@ -259,6 +259,15 @@ describe('a collection that groups fill', () => {
     expect((await one.who.call('put', `${one.mine}/${id}`, change)).status).toBe(200);
     expect(await words(two)).toEqual([]);
     expect(await words(one)).toEqual(['Changed', 'Meanwhile', 'Before']);
+    await one.who.call('post', one.mine, written('For all'));
+    const marks = (await read(one.who, one.mine)).items.map(({ ownGroup }) => ownGroup);
+    expect(marks).toEqual([undefined, true, true, true]);
+    // Whoever reads it in the same group is not told.
+    const third = await join(await w.actor());
+    await admin.call('patch', `${at}/groups/${north}`, { add: [third.who.id] });
+    const theirs = (await read(third.who, third.mine)).items;
+    expect(theirs).toHaveLength(4);
+    expect(JSON.stringify(theirs)).not.toContain('ownGroup');
   });
 
   it('is only for a set of its own course', async () => {

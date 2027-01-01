@@ -1,5 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { setOpening } from '../../../__tests__/course-item-seeds.js';
 import { seedCourse, unnamed } from '../../../__tests__/course-seeds.js';
 import { seedGroup, seedMember } from '../../../__tests__/groups.js';
 import {
@@ -309,6 +310,16 @@ describe('what its author chose', () => {
     const north = { courseId: all.courseId, groupId: groups.north };
     await deleteCourseGroup(t.db, actor(), north);
     expect(await seen()).toEqual({ ada: 'ada', bo: 'bo', cy: 'cy', dee: 'dee' });
+  });
+
+  it('holds beside a later opening date, when what is finished stays to read', async () => {
+    await choose('apart');
+    const finished = await who.bo.added('second');
+    const itemId = all.items[0];
+    await setOpening(t.db, itemId, { opensAfterDays: 1 });
+    expect(await who.bo.words()).toEqual(['second', 'bo', 'ada']);
+    expect(await who.bo.change(finished, 'third')).toEqual({ status: 'opens_after' });
+    expect(await seen()).toMatchObject({ ada: 'opens_after', cy: 'opens_after' });
   });
 
   it('comes along in a copy of the course, with the set and nobody in it', async () => {

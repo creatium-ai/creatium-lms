@@ -339,6 +339,20 @@ describe('a collection for a learner', () => {
     );
   });
 
+  it.each([
+    ['together', undefined, 1],
+    ['visible', { mode: 'visible', setId: SET, items: [NORTH, SOUTH] }, 1],
+    // The page says it about everything then.
+    ['apart', { mode: 'apart', setId: SET, items: [NORTH] }, 0],
+  ] as const)('marks an entry that no other group reads: %s', async (_mode, groups, count) => {
+    const items = [entry('Mine', { mine: true, ownGroup: true }), entry('New', { mine: true })];
+    vi.mocked(readEntries).mockResolvedValue(
+      list(items, groups && { groups: { ...groups, items: [...groups.items] } }),
+    );
+    await show();
+    expect(screen.queryAllByText(C.ownGroup)).toHaveLength(count);
+  });
+
   it('shows the entries of one group, and of all again when that group is gone', async () => {
     const both = { mode: 'visible' as const, setId: SET, items: [NORTH, SOUTH] };
     vi.mocked(readEntries).mockResolvedValue(list([entry('One')], { groups: both }));

@@ -19,6 +19,8 @@ export const COLLECTION_COPY = {
   notFound: 'No entry matches your search',
   waiting: 'Waiting for approval',
   private: 'Only you and the people who run this course see it',
+  /** For an entry from before its lesson was opened to other groups. */
+  ownGroup: 'No other group sees it',
   you: 'You',
   noName: 'Name not given',
   optional: 'optional',
