@@ -44,7 +44,7 @@ it('reads nothing for somebody who is signed out', async () => {
 });
 
 it('says why when they cannot be read', async () => {
-  const failure = { code: 'internal', status: 500, requestId: null };
+  const failure = { code: 'internal', status: 500, requestId: null } as const;
   vi.mocked(readMyNotes).mockResolvedValue({ ok: false, failure });
   await open();
   expect(heading()).toBe('Something went wrong');
