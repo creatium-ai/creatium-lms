@@ -12,6 +12,7 @@ import { registerCourseFileRoutes } from './course-file.js';
 import { registerCourseForAssistants } from './course-for-assistants.js';
 import { registerCourseModuleRoutes } from './course-modules.js';
 import { registerCourseSkillRoutes } from './course-skills.js';
+import { registerSkillPlanRoutes } from './skill-plans.js';
 import { registerRemovedItems } from './removed-items.js';
 import { registerCoursePictureRoutes } from './course-pictures.js';
 import { registerCoursePreviewRoutes } from './course-preview.js';
@@ -123,6 +124,7 @@ export function registerContentRoutes(
   registerLearningRoutes(api, db, lti, scorm);
   registerProgressReportRoutes(api, db);
   registerCourseSkillRoutes(api, db);
+  registerSkillPlanRoutes(api, db);
   registerLessonReport(api, db);
   registerProgressSummaryRoutes(api, db);
   registerEnrolmentRuleRoutes(api, db);

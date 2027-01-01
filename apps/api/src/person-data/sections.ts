@@ -10,6 +10,8 @@ export interface Section {
 const SINCE: Column = ['created_at', 'Since'];
 const HOW: Column = ['source', 'How'];
 const COURSE: Column = ['course', 'Course'];
+const SKILL: Column = ['skill', 'Skill'];
+const LEVEL: Column = ['level', 'Level'];
 const DUE: Column = ['due_at', 'Due'];
 const PATH: Column = ['path', 'Learning path'];
 const CHANGED: Column = ['updated_at', 'Last changed'];
@@ -115,7 +117,15 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
   },
   skill_levels: {
     title: 'Skill levels',
-    columns: [['skill', 'Skill'], ['level', 'Level'], HOW, CHANGED],
+    columns: [SKILL, LEVEL, HOW, CHANGED],
+  },
+  skill_plans: {
+    title: 'Skill plans',
+    columns: [SKILL, ['target_level', 'Target level'], ['state', 'Status'], CHANGED],
+  },
+  skill_plan_history: {
+    title: 'Skill plan history',
+    columns: [SKILL, ['by', 'By'], LEVEL, ['note', 'Note'], ['created_at', 'When']],
   },
   scorm: { title: 'Saved by SCORM lessons', columns: [] },
   cmi5: { title: 'Saved by cmi5 lessons', columns: [] },

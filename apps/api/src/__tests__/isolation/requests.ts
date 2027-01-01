@@ -485,6 +485,11 @@ const requests: Record<string, With | With[]> = {
     (a) => ({ skillIds: [], was: [a.skill] }),
   ),
   'GET /me/skills/:skillId/courses': at((a) => `/me/skills/${a.skill}/courses`),
+  'GET /me/skills/:skillId/plan': at((a) => `/me/skills/${a.skill}/plan`),
+  'POST /me/skills/:skillId/plan': at(
+    (a) => `/me/skills/${a.skill}/plan`,
+    () => ({ step: 'note', revision: 1, note: 'Led a price talk' }),
+  ),
   'GET /me/catalog': at(() => '/me/catalog'),
   'PUT /me/catalog/:courseId': at((a) => `/me/catalog/${a.course}`),
   'GET /courses/:courseId/certificate-settings': at(
@@ -862,6 +867,14 @@ const requests: Record<string, With | With[]> = {
   'GET /progress/people/:id/courses': at((a) => `/progress/people/${a.person}/courses`),
   'GET /progress/people/:id/skill-evidence': at(
     (a) => `/progress/people/${a.person}/skill-evidence`,
+  ),
+  'GET /progress/people/:id/skill-plans': at((a) => `/progress/people/${a.person}/skill-plans`),
+  'GET /progress/people/:id/skill-plans/:skillId': at(
+    (a) => `/progress/people/${a.person}/skill-plans/${a.skill}`,
+  ),
+  'POST /progress/people/:id/skill-plans/:skillId': at(
+    (a) => `/progress/people/${a.person}/skill-plans/${a.skill}`,
+    () => ({ step: 'note', revision: 1, note: 'Well done' }),
   ),
   'GET /progress/summary': [
     at(() => '/progress/summary'),
