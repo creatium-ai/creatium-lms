@@ -10,7 +10,7 @@ import { type ArrivingFile, withCloudFile } from '../lesson-files/cloud-file.js'
 import { HAND_IN_SOURCES } from '../modules/connectors/cloud-sign-in.js';
 import { type Connectors } from '../modules/connectors/settings.js';
 import { asked, no } from './cloud-file-parts.js';
-import { takeTicket, registerPicking } from './cloud-file-picking.js';
+import { takeTicket, registerPicking, type CloudPicking } from './cloud-file-picking.js';
 import { personOf } from './my-connector-parts.js';
 import { answered, contentOf, fileTooLarge, NOT_TAKEN, ownerOf } from './my-hand-in-files.js';
 
@@ -31,10 +31,12 @@ export function registerMyCloudFileRoutes(
   db: () => Database,
   connectors: Connectors,
 ): void {
-  const context = {
+  const context: CloudPicking = {
     ...{ db, connectors, sources: HAND_IN_SOURCES, maxBytes: LIMITS.fileBytes },
-    ...{ path: '/me/cloud-files', access: 'signed-in', isOn: true },
-  } as const;
+    path: '/me/cloud-files',
+    access: 'signed-in',
+    isOn: true,
+  };
   registerPicking(api, context);
 
   /**
