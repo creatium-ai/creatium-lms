@@ -20,4 +20,5 @@ export {
   type WebhookRefusal,
   type WebhookRow,
 } from './settings.js';
+export { usesDirectorySync } from './directory.js';
 export { addTestDelivery, readWebhookDeliveries, type WebhookDeliveryRow } from './deliveries.js';

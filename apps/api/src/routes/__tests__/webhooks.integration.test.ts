@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -95,6 +95,18 @@ describe('an address that is told', () => {
       .send({ ...NEW, toolId })
       .expect(409);
     expect(refused.body.error.details[0].path).toBe('toolId');
+  });
+
+  it('can have the ids of the directory sync once there is one, and no tool with it', async () => {
+    const body = { ...NEW, directoryIds: true };
+    expect((await add(body).expect(409)).body.error.details[0].path).toBe('directoryIds');
+    await t.db.insert(schema.scimTokens).values({
+      ...{ organisationId: org, tokenHash: randomBytes(32).toString('hex') },
+      lastUsedAt: new Date(),
+    });
+    expect((await call('get')).body).toEqual({ items: [], directory: true });
+    await add({ ...body, toolId: randomUUID() }).expect(400);
+    expect((await add(body).expect(201)).body.directoryIds).toBe(true);
   });
 
   it('needs the key of the server to keep a secret', async () => {

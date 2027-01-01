@@ -19,6 +19,7 @@ import {
   listWebhooks,
   readWebhookDeliveries,
   removeWebhook,
+  usesDirectorySync,
   type Database,
   type WebhookRefusal,
 } from '@open-lms/db';
@@ -47,6 +48,7 @@ const REFUSALS: Record<WebhookRefusal, () => ApiError> = {
   not_allowed: () => refusalOf('not_allowed'),
   not_found: noSuchWebhook,
   no_tool: () => conflict('toolId', 'This outside tool is not there any more'),
+  no_directory: () => conflict('directoryIds', 'No directory sync is in use'),
   already_there: () => conflict('url', 'This address is already in the list'),
   too_many: () =>
     conflict('limit', `A company can have ${WEBHOOK_LIMITS.webhooks} webhooks at most`),
@@ -78,7 +80,7 @@ function registerAdd(api: Api, db: GetDb, webhooks: Webhooks): void {
       const { organisationId } = principal;
       const owner = webhookSecretOwner({ organisationId, webhookId: id, url });
       const row = await addWebhook(db(), actorOf(principal, requestId), policy, {
-        ...{ id, url, events: inOrder(body.events), toolId: body.toolId },
+        ...{ ...body, id, url, events: inOrder(body.events) },
         ...{ secret: box.seal(secret, owner), limit: WEBHOOK_LIMITS.webhooks },
       });
       return { ...toWebhook(done(row)), secret };
@@ -155,10 +157,12 @@ function registerReads(api: Api, db: GetDb, { box }: Webhooks): void {
     handler: async ({ principal: { organisationId } }) => {
       const rows = await listWebhooks(db(), organisationId);
       const tools = await listLtiTools(db(), organisationId);
+      const directory = await usesDirectorySync(db(), organisationId);
       return {
         items: rows.map((row) => toWebhook(row, box)),
         ...(!box && { needsKey: true as const }),
         ...(tools.length > 0 && { tools: tools.map(({ id, name }) => ({ id, name })) }),
+        ...(directory && { directory: true as const }),
       };
     },
   });

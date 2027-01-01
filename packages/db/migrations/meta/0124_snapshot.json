@@ -17098,6 +17098,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "directory_ids": {
+          "name": "directory_ids",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "url": {
           "name": "url",
           "type": "text",
@@ -17182,6 +17189,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "webhooks_one_kind_of_ids": {
+          "name": "webhooks_one_kind_of_ids",
+          "value": "not \"webhooks\".\"directory_ids\" or \"webhooks\".\"tool_id\" is null"
+        },
         "webhooks_https": {
           "name": "webhooks_https",
           "value": "\"webhooks\".\"url\" like 'https://%'"

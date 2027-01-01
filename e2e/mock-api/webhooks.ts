@@ -88,7 +88,7 @@ export const WEBHOOK_ROUTES: Route[] = [
     access,
     run: ({ state }) => ({
       status: 200,
-      body: { items: list(state).map(({ webhook }) => webhook), tools: TOOLS },
+      body: { items: list(state).map(({ webhook }) => webhook), tools: TOOLS, directory: true },
     }),
   },
   { method: 'POST', pattern: /^\/admin\/webhooks$/, access, run: add },

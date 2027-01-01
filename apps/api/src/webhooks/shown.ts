@@ -12,6 +12,7 @@ export function toWebhook(row: WebhookRow, box?: SecretBox): Webhook {
     url: row.url,
     events: inOrder(row.events),
     ...(row.toolId !== null && { toolId: row.toolId }),
+    ...(row.directoryIds && { directoryIds: true as const }),
     createdAt: row.createdAt.toISOString(),
     ...(box && !box.knows(row) && { secretLost: true as const }),
   };

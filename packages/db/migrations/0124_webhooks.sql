@@ -34,6 +34,7 @@ CREATE TABLE "webhooks" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"organisation_id" uuid NOT NULL,
 	"tool_id" uuid,
+	"directory_ids" boolean DEFAULT false NOT NULL,
 	"url" text NOT NULL,
 	"events" text[] NOT NULL,
 	"sealed_secret" text NOT NULL,
@@ -41,6 +42,7 @@ CREATE TABLE "webhooks" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "webhooks_id_organisation" UNIQUE("id","organisation_id"),
 	CONSTRAINT "webhooks_url" UNIQUE("organisation_id","url"),
+	CONSTRAINT "webhooks_one_kind_of_ids" CHECK (not "webhooks"."directory_ids" or "webhooks"."tool_id" is null),
 	CONSTRAINT "webhooks_https" CHECK ("webhooks"."url" like 'https://%')
 );
 --> statement-breakpoint

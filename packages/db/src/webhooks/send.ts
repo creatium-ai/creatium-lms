@@ -3,6 +3,7 @@ import { openOrganisation } from '../company-access.js';
 import { rowsOf } from '../courses/raw.js';
 import { webhookDeliveries as deliveries } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { syncsPeople } from './directory.js';
 import { webhookPersonIds } from './person-ids.js';
 
 /** Longer than a try takes, so only a server that stopped in the middle loses its turn. */
@@ -20,7 +21,7 @@ export interface TakenDelivery {
   organisationId: string;
   webhookId: string;
   event: string;
-  /** As the other system knows the person. Our own id never leaves. */
+  /** As the other system knows the person: see `webhookPersonIds`. */
   personId: string | null;
   courseId: string | null;
   courseTitle: string | null;
@@ -38,12 +39,19 @@ export interface DeliveryOutcome {
   httpStatus?: number;
 }
 
-/** The webhooks with something to send now. A company that is closed tells nobody anything. */
+/**
+ * Who may be told now: nobody while the company is closed, and not with the ids of a directory sync
+ * that is not in use any more. What is not sent waits, and is given up like any other message.
+ */
+const mayBeTold = sql`${openOrganisation(sql`w.organisation_id`)}
+  and (not w.directory_ids or ${syncsPeople(sql`w.organisation_id`)})`;
+
+/** The webhooks with something to send now. */
 export const webhooksToSend = async (db: Database): Promise<string[]> => {
   const found = await rowsOf<{ id: string }>(
     db,
     sql`select w.id::text as "id" from webhooks w
-      where ${openOrganisation(sql`w.organisation_id`)} and exists (
+      where ${mayBeTold} and exists (
         select 1 from webhook_deliveries d
         where d.webhook_id = w.id and d.ended_at is null and d.send_at <= now())
       order by random()`,
@@ -51,7 +59,11 @@ export const webhooksToSend = async (db: Database): Promise<string[]> => {
   return found.map(({ id }) => id);
 };
 
-type TakenRow = Omit<TakenDelivery, 'personId'> & { userId: string | null; toolId: string | null };
+type TakenRow = Omit<TakenDelivery, 'personId'> & {
+  userId: string | null;
+  toolId: string | null;
+  directoryIds: boolean;
+};
 
 /**
  * Takes the oldest that it is time for. The try is counted first, so a server that stops in the
@@ -68,13 +80,13 @@ const takeRows = (db: Database, webhookId: string, limit: number): Promise<Taken
       update webhook_deliveries d set tries = d.tries + 1,
         send_at = now() + make_interval(mins => ${LEASE_MINUTES})
       from due, webhooks w
-      where d.id = due.id and w.id = d.webhook_id and ${openOrganisation(sql`w.organisation_id`)}
+      where d.id = due.id and w.id = d.webhook_id and ${mayBeTold}
       returning d.id::text as "id", d.organisation_id::text as "organisationId",
         d.webhook_id::text as "webhookId", d.event, d.user_id::text as "userId",
         d.course_id::text as "courseId", d.course_title as "courseTitle",
         d.certificate_id::text as "certificateId",
         to_char(d.happened_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "happenedAt",
-        d.tries, w.tool_id::text as "toolId", w.url, w.sealed_secret as "sealedSecret", w.sealed_with as "sealedWith"`,
+        d.tries, w.tool_id::text as "toolId", w.directory_ids as "directoryIds", w.url, w.sealed_secret as "sealedSecret", w.sealed_with as "sealedWith"`,
   );
 
 /** Takes them, each with the id its person has there. One about somebody who is gone is not sent. */

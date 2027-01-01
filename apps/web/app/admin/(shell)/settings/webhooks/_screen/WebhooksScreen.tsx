@@ -12,7 +12,7 @@ import { useAsk } from '../../sign-in/_screen/useAsk';
 import { removeWebhookAction, testWebhookAction } from '../_actions';
 import * as C from '../_copy';
 import type { RemoveResult, TestResult } from '../_state/change';
-import type { WebhooksView, WebhookTools } from '../_state/load';
+import type { IdChoices, WebhooksView } from '../_state/load';
 import { AddWebhook } from './AddWebhook';
 import { ChangeEvents } from './ChangeEvents';
 import * as S from './styles';
@@ -23,7 +23,7 @@ type Asked = { kind: 'add' } | { kind: 'change' | 'remove'; webhook: Webhook };
 interface AskedProps {
   asked: Asked | null;
   open: boolean;
-  tools: WebhookTools;
+  choices: IdChoices;
   changes: WebhookChanges;
   onClose: () => void;
 }
@@ -33,7 +33,7 @@ function Remove({
   open,
   changes,
   onClose,
-}: Omit<AskedProps, 'asked' | 'tools'> & { webhook: Webhook }) {
+}: Omit<AskedProps, 'asked' | 'choices'> & { webhook: Webhook }) {
   const confirm = async (): Promise<void> => {
     const result = await changes.send<RemoveResult>(() => removeWebhookAction(webhook.id));
     onClose();
@@ -55,10 +55,10 @@ function Remove({
   );
 }
 
-function AskedDialog({ asked, tools, ...rest }: AskedProps): JSX.Element | null {
+function AskedDialog({ asked, choices, ...rest }: AskedProps): JSX.Element | null {
   switch (asked?.kind) {
     case 'add':
-      return <AddWebhook {...rest} tools={tools} />;
+      return <AddWebhook {...rest} choices={choices} />;
     case 'change':
       return <ChangeEvents {...rest} webhook={asked.webhook} />;
     case 'remove':
@@ -98,7 +98,7 @@ function useActs(changes: WebhookChanges) {
 function Webhooks({ entry, view }: { entry: ShellEntry; view: Listed }): JSX.Element {
   const changes = useWebhookChanges();
   const { asked, open, times, close, start, act } = useActs(changes);
-  const { items, needsKey, tools } = view;
+  const { items, needsKey, choices } = view;
   const isFull = items.length >= WEBHOOK_LIMITS.webhooks;
   const add = (
     <Button startIcon={<PlusIcon />} onClick={() => start({ kind: 'add' })}>
@@ -117,11 +117,16 @@ function Webhooks({ entry, view }: { entry: ShellEntry; view: Listed }): JSX.Ele
         </S.ListCard>
       )}
       {items.map((shown) => (
-        <WebhookCard key={shown.webhook.id} shown={shown} busy={changes.pending} onDo={act} />
+        <WebhookCard
+          key={shown.webhook.id}
+          {...{ shown, directory: choices.directory }}
+          busy={changes.pending}
+          onDo={act}
+        />
       ))}
       {isFull ? <S.Soft>{C.FULL}</S.Soft> : null}
       {/* A new form each time, so neither an address nor a secret is left in it. */}
-      <AskedDialog key={times} {...{ asked, open, tools, changes }} onClose={close} />
+      <AskedDialog key={times} {...{ asked, open, choices, changes }} onClose={close} />
     </SettingsStack>
   );
 }

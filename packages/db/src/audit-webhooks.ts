@@ -10,10 +10,13 @@ export interface WebhookPlace {
 }
 /** The rest of the address can be long, or a key. */
 export const hostOf = (url: string): string => new URL(url).host;
+const SHARED_IDS = ['tool', 'directory'] as const;
+/** Whose ids for people it has. Left out when they are its own. */
+export type WebhookAdded = WebhookWithEvents & { webhookIds?: (typeof SHARED_IDS)[number] };
 export type WebhookWithEvents = WebhookPlace & { webhookEvents: WebhookEventName[] };
 
 export interface WebhooksAudit {
-  'webhook.added': WebhookWithEvents;
+  'webhook.added': WebhookAdded;
   'webhook.changed': WebhookWithEvents;
   'webhook.removed': WebhookPlace;
   'webhook.tested': WebhookPlace;
@@ -31,10 +34,15 @@ const withEvents = ({ webhookHost, webhookEvents }: WebhookWithEvents): WebhookW
   webhookEvents: webhookEvents.map((event) => oneOf(EVENTS, event, 'an event')),
 });
 
+const added = ({ webhookIds, ...rest }: WebhookAdded): WebhookAdded => ({
+  ...withEvents(rest),
+  ...(webhookIds && { webhookIds: oneOf(SHARED_IDS, webhookIds, 'whose ids') }),
+});
+
 export const WEBHOOKS_DETAILS: {
   [A in keyof WebhooksAudit]: (given: WebhooksAudit[A]) => WebhooksAudit[A];
 } = {
-  'webhook.added': withEvents,
+  'webhook.added': added,
   'webhook.changed': withEvents,
   'webhook.removed': place,
   'webhook.tested': place,

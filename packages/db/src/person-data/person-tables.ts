@@ -196,7 +196,7 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     time: schema.webhookDeliveries.createdAt,
     file: 'services',
     as: 'webhooks',
-    why: 'what another system of the company was told, with a made-up id for the person',
+    why: 'what another system of the company was told, with an id for the person',
     gives: columns('event course_title state happened_at created_at ended_at'),
     leaves: columns(
       `id organisation_id webhook_id user_id course_id certificate_id tries send_at http_status

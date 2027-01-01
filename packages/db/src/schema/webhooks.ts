@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -31,6 +32,8 @@ export const webhooks = pgTable(
       .references(() => organisations.id, { onDelete: 'cascade' }),
     /** The outside tool it belongs to, whose ids for people it uses. Without one it has its own. */
     toolId: uuid('tool_id'),
+    /** The system that manages the people: it has the ids the directory sync gives, which are ours. */
+    directoryIds: boolean('directory_ids').notNull().default(false),
     url: text('url').notNull(),
     /** No check on their names: an API leaves one it does not know to a newer API. */
     events: text('events').array().notNull(),
@@ -47,6 +50,7 @@ export const webhooks = pgTable(
       columns: [t.toolId, t.organisationId],
       foreignColumns: [ltiTools.id, ltiTools.organisationId],
     }).onDelete('cascade'),
+    check('webhooks_one_kind_of_ids', sql`not ${t.directoryIds} or ${t.toolId} is null`),
     check('webhooks_https', sql`${t.url} like 'https://%'`),
   ],
 );

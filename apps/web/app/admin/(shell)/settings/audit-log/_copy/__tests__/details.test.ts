@@ -299,6 +299,7 @@ describe('the details of a record', () => {
       'Sent when: Person enrolled, Course completed',
     ]);
     expect(linesOf({ webhookEvents: ['something_new'] })).toEqual(['Sent when: something_new']);
+    expect(linesOf({ webhookIds: 'directory' })).toEqual(['Ids for people: of the directory sync']);
   });
 
   it('names the groups of tools an admin turned off and on for assistants', () => {

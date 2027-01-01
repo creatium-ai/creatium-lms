@@ -67,6 +67,7 @@ describe('a change to the webhooks', () => {
     ['full', ['conflict', 409, 'limit']],
     ['moved', ['conflict', 409, 'events']],
     ['no_tool', ['conflict', 409, 'toolId']],
+    ['no_directory', ['conflict', 409, 'directoryIds']],
     ['tests', ['conflict', 409, 'tests']],
     ['needs_key', ['conflict', 409, 'CONNECTOR_SECRETS_KEY']],
     ['failed', ['conflict', 409]],
@@ -86,7 +87,7 @@ describe('the page of the webhooks', () => {
     api.mockResolvedValueOnce({ ok: true, data: { items: [] } });
     expect(await loadWebhooks()).toMatchObject({
       items: [{ toolName: 'Typing practice' }],
-      tools,
+      choices: { tools, directory: false },
     });
   });
 
@@ -99,7 +100,7 @@ describe('the page of the webhooks', () => {
     expect(await loadWebhooks()).toEqual({
       items: [{ webhook: HOOK, deliveries: null }],
       needsKey: false,
-      tools: [],
+      choices: { tools: [], directory: false },
     });
   });
 });

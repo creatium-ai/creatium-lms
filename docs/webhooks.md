@@ -10,8 +10,10 @@ admin adds an address at **Settings > Connections > Webhooks**.
 3. Copy the secret into the other system. It is shown only this once.
 4. Choose **Send a test**, and look for it in the other system.
 
-If the address belongs to one of your [outside tools](architecture/lti.md), choose that tool too. Each
-person then has the same id in the messages and in the lessons of that tool.
+**Ids for people** is asked when you have [outside tools](architecture/lti.md) or a
+[directory sync](scim.md). If the address belongs to an outside tool, choose that tool: each person then
+has the same id in the messages and in its lessons. Choose **This is the system that manages our people**
+only for that system. It can then tell who each person is.
 
 You can have five. An address is not changed later: remove it and add the new one, which gets a secret of
 its own. What is sent can be changed.
@@ -43,14 +45,19 @@ The server needs [`CONNECTOR_SECRETS_KEY`](deploy.md#encryption-keys), which enc
 `timestamp` is when it happened. `certificate.given` has a `certificateId` too. There is never a name, an email,
 a score or an answer in a message.
 
-`personId` is random. It is not the id we have for the person, which never leaves:
+`personId` is random, and not the id we have for the person. There is one exception, which an admin has to
+choose:
 
 - A webhook of an outside tool has the id the tool knows the person by, the `sub` of its LTI launches.
 - Any other webhook has ids of its own. They stay the same while it is there. Two systems cannot tell from
   them that they know the same person. Remove the webhook and add it again, and everybody has a new id.
 
-So a system that is not an outside tool can count people, but not tell who they are. Choose a tool only for
-an address of that same tool: whoever reads it can match people with what the tool knows, also their names
+- The system that manages your people has our own id, the same as their `id` in the directory sync. This
+  works only while a directory sync is in use. When its last token is revoked, nothing is sent to that
+  address until there is one again. What waits is given up after three days.
+
+So any other system can count people, but not tell who they are. Choose a tool only for an address of that
+same tool: whoever reads it can match people with what the tool knows, also their names
 if the tool is allowed to have them. The webhooks of a tool are removed with it.
 
 ## Check that it came from your LMS
@@ -88,7 +95,8 @@ Only to addresses on the internet. One that leads to this server or to a private
 you add it, and again each time a message is sent, in case the name leads somewhere else by then.
 
 Adding, changing, removing and testing a webhook is in the [audit log](audit-log.md), with the host of the
-address. The rest of the address and the secret are not.
+address, and with whose ids it has when they are not its own. The rest of the address and the secret are
+not.
 
 `CONTEXT_INSTALL_MODE` is about learner data for coaches and tools. It does not change what webhooks send.
 

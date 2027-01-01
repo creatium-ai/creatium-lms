@@ -33,7 +33,11 @@ test('an admin adds an address, tests it, changes it and removes it', async ({
 
   await test.step('the secret is shown once', async () => {
     await page.getByRole('textbox', { name: 'Address' }).fill(`https://${HOST}/lms`);
-    await page.getByRole('combobox', { name: 'Outside tool' }).click();
+    const ids = page.getByRole('combobox', { name: 'Ids for people' });
+    await ids.click();
+    await page.getByRole('option', { name: 'This is the system that manages our people' }).click();
+    await expect(page.getByText(/can tell who each person is/)).toBeVisible();
+    await ids.click();
     await page.getByRole('option', { name: 'Typing practice' }).click();
     await press(page, 'Add');
     await expect(page.getByText(/^whsec_/)).toBeVisible();

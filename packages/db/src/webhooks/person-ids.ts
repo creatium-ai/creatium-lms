@@ -7,6 +7,8 @@ interface Receiver {
   webhookId: string;
   /** The outside tool the webhook belongs to. */
   toolId: string | null;
+  /** It is the system that manages the people. */
+  directoryIds: boolean;
 }
 
 /** Where the ids of a webhook are kept: with those of its tool, or by themselves. */
@@ -18,15 +20,16 @@ const placeOf = ({ webhookId, toolId }: Receiver) =>
 /**
  * The id the other system knows each person by: random, and made the first time. A webhook of a
  * tool has the `sub` of that tool's launches. Any other has ids of its own, so that two systems
- * cannot match people. Somebody who is not there any more gets none.
+ * cannot match people. Only the system that manages the people has the ids of the directory sync,
+ * which are our own. Somebody who is not there any more gets none.
  */
 export async function webhookPersonIds(
   db: Database,
   receiver: Receiver,
   userIds: readonly string[],
 ): Promise<Map<string, string>> {
-  if (userIds.length === 0) {
-    return new Map();
+  if (userIds.length === 0 || receiver.directoryIds) {
+    return new Map(userIds.map((id) => [id, id]));
   }
   const { table, owner, id } = placeOf(receiver);
   const { organisationId } = receiver;

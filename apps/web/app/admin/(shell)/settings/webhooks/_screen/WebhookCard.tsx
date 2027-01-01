@@ -46,6 +46,8 @@ export type WebhookDid = 'test' | 'change' | 'remove';
 
 export interface WebhookCardProps {
   shown: ShownWebhook;
+  /** A directory sync is in use. */
+  directory: boolean;
   /** A change is on its way. */
   busy: boolean;
   onDo: (what: WebhookDid, webhook: Webhook) => void;
@@ -58,17 +60,21 @@ const ACTIONS = [
 ] as const;
 
 /** One address: what is sent to it, what can be done with it, and how the last messages went. */
-export function WebhookCard({ shown, busy, onDo }: WebhookCardProps): JSX.Element {
-  const { webhook, toolName } = shown;
+export function WebhookCard({ shown, directory, busy, onDo }: WebhookCardProps): JSX.Element {
+  const { webhook } = shown;
+  const sharedWith = webhook.directoryIds ? C.DIRECTORY : shown.toolName;
   return (
     <S.ListCard aria-busy={busy || undefined}>
       <Parts.Stack>
         <Parts.TokenText>
           <S.Address>{webhook.url}</S.Address>
           <S.Soft>{webhook.events.map((event) => C.EVENT_LABELS[event]).join(', ')}</S.Soft>
-          {toolName === undefined ? null : <S.Soft>{C.sameIds(toolName)}</S.Soft>}
+          {sharedWith === undefined ? null : <S.Soft>{C.sameIds(sharedWith)}</S.Soft>}
         </Parts.TokenText>
         {webhook.secretLost ? <Notice tone="warning">{C.SECRET_LOST}</Notice> : null}
+        {webhook.directoryIds && !directory ? (
+          <Notice tone="warning">{C.DIRECTORY_OFF}</Notice>
+        ) : null}
         <Parts.RowActions sx={{ justifyContent: 'flex-start' }}>
           {ACTIONS.map(([what, label]) => (
             <Button

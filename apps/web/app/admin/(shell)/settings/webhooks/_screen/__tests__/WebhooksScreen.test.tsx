@@ -45,10 +45,14 @@ const LATER: WebhookDelivery = {
 };
 const SECRET = 'whsec_made_up_for_this_test';
 const ENTRY = { key: 'webhooks', label: 'Webhooks', path: C.WEBHOOKS_PATH } as ShellEntry;
+const NO_CHOICES = { tools: [], directory: false };
 const actor = userEvent.setup();
 const show = (view: Partial<Extract<WebhooksView, { items: unknown }>> = {}) =>
   renderInTheme(
-    <WebhooksScreen entry={ENTRY} view={{ items: [], needsKey: false, tools: [], ...view }} />,
+    <WebhooksScreen
+      entry={ENTRY}
+      view={{ items: [], needsKey: false, choices: NO_CHOICES, ...view }}
+    />,
   );
 const one = (more: Partial<ShownWebhook> = {}) => ({
   items: [{ webhook: HOOK, deliveries: [LATER, SENT], ...more }],
@@ -104,16 +108,30 @@ describe('adding a webhook', () => {
     vi.mocked(addWebhookAction).mockResolvedValue({ kind: 'added', secret: SECRET });
     show();
     await press(C.ADD.open);
-    expect(screen.queryByRole('combobox', { name: C.TOOL.label })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: C.IDS.label })).toBeNull();
     cleanup();
     const tool = { id: HOOK.id, name: 'Typing practice' };
-    show({ tools: [tool] });
+    show({ choices: { tools: [tool], directory: false } });
     await press(C.ADD.open);
     await actor.type(address(), HOOK.url);
-    await actor.click(screen.getByRole('combobox', { name: C.TOOL.label }));
+    await actor.click(screen.getByRole('combobox', { name: C.IDS.label }));
     await actor.click(screen.getByRole('option', { name: tool.name }));
     await press(C.ADD.submit);
     expect(addWebhookAction).toHaveBeenCalledWith(expect.objectContaining({ toolId: tool.id }));
+  });
+
+  it('says what it means to be the system that manages the people', async () => {
+    vi.mocked(addWebhookAction).mockResolvedValue({ kind: 'added', secret: SECRET });
+    show({ choices: { tools: [], directory: true } });
+    await press(C.ADD.open);
+    await actor.type(address(), HOOK.url);
+    const ids = screen.getByRole('combobox', { name: C.IDS.label });
+    expect(ids.textContent).toContain(C.IDS.own);
+    await actor.click(ids);
+    await actor.click(screen.getByRole('option', { name: C.IDS.directory }));
+    expect(screen.getByText(C.IDS.warning)).toBeTruthy();
+    await press(C.ADD.submit);
+    expect(addWebhookAction).toHaveBeenCalledWith(expect.objectContaining({ directoryIds: true }));
   });
 
   it('is not sent with nothing to tell', async () => {
@@ -154,6 +172,10 @@ describe('a webhook', () => {
   it('says whose ids for people it uses', () => {
     show(one({ toolName: 'Typing practice' }));
     expect(screen.getByText(C.sameIds('Typing practice'))).toBeTruthy();
+    cleanup();
+    show(one({ webhook: { ...HOOK, directoryIds: true } }));
+    expect(screen.getByText(C.sameIds(C.DIRECTORY))).toBeTruthy();
+    expect(screen.getByText(C.DIRECTORY_OFF)).toBeTruthy();
   });
 
   it('says when nothing was sent, and when that is not known', () => {

@@ -9,10 +9,17 @@ import { openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { webhooks } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { usesDirectorySync } from './directory.js';
 
 export type WebhookRow = typeof webhooks.$inferSelect;
 export type WebhookRefusal =
-  'not_allowed' | 'not_found' | 'no_tool' | 'too_many' | 'already_there' | 'changed_meanwhile';
+  | 'not_allowed'
+  | 'not_found'
+  | 'no_tool'
+  | 'no_directory'
+  | 'too_many'
+  | 'already_there'
+  | 'changed_meanwhile';
 
 export interface NewWebhook {
   id: string;
@@ -20,6 +27,8 @@ export interface NewWebhook {
   events: WebhookEventName[];
   /** Whose ids for people it uses. */
   toolId?: string;
+  /** The system that manages the people, which has the ids of the directory sync. */
+  directoryIds?: boolean;
   secret: SealedKey;
   /** How many a company may have. */
   limit: number;
@@ -57,11 +66,31 @@ export async function findWebhook(
   return row;
 }
 
+type Ids = Pick<NewWebhook, 'toolId' | 'directoryIds'>;
+
+/** Why it cannot have the ids it asks for. */
+async function idsRefused(tx: Transaction, organisationId: string, { toolId, directoryIds }: Ids) {
+  if (toolId && !(await holdLiveLtiTool(tx, organisationId, toolId))) {
+    return 'no_tool' as const;
+  }
+  return directoryIds && !(await usesDirectorySync(tx, organisationId))
+    ? ('no_directory' as const)
+    : undefined;
+}
+
+/** For the log: whose ids it has, when they are not its own. */
+const idsOf = ({ toolId, directoryIds }: Ids) => {
+  if (directoryIds) {
+    return { webhookIds: 'directory' as const };
+  }
+  return toolId ? { webhookIds: 'tool' as const } : {};
+};
+
 export const addWebhook = (
   db: Database,
   actor: PeopleActor,
   policy: PeoplePolicy,
-  { id, url, events, toolId, secret, limit }: NewWebhook,
+  { id, url, events, secret, limit, ...ids }: NewWebhook,
 ): Promise<WebhookRow | WebhookRefusal> =>
   changingWebhooks(db, actor, policy, async (tx) => {
     const { organisationId } = actor;
@@ -73,18 +102,19 @@ export const addWebhook = (
     if (there.length >= limit) {
       return 'too_many';
     }
-    if (toolId && !(await holdLiveLtiTool(tx, organisationId, toolId))) {
-      return 'no_tool';
+    const refused = await idsRefused(tx, organisationId, ids);
+    if (refused) {
+      return refused;
     }
     const { sealedKey: sealedSecret, sealedWith } = secret;
     const [row] = await tx
       .insert(webhooks)
-      .values({ id, organisationId, url, events, toolId, sealedSecret, sealedWith })
+      .values({ id, organisationId, url, events, ...ids, sealedSecret, sealedWith })
       .returning();
     await recordAudit(tx, actor, {
       action: 'webhook.added',
       targetId: organisationId,
-      details: { webhookHost: hostOf(url), webhookEvents: events },
+      details: { webhookHost: hostOf(url), webhookEvents: events, ...idsOf(ids) },
     });
     return row;
   });

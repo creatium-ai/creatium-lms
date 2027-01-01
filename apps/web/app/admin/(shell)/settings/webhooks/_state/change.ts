@@ -55,6 +55,7 @@ const CONFLICTS: Readonly<Record<string, WebhookReason>> = {
   limit: 'full',
   events: 'moved',
   toolId: 'no_tool',
+  directoryIds: 'no_directory',
   tests: 'tests',
   CONNECTOR_SECRETS_KEY: 'needs_key',
 };

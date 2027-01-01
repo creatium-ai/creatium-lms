@@ -6,7 +6,7 @@ import { removeLtiTool } from '../../lti/tools.js';
 import { type PeopleActor } from '../../people/index.js';
 import { auditEvents } from '../../schema.js';
 import { changeWebhookEvents, listWebhooks, removeWebhook, resealWebhookSecret } from '../index.js';
-import { add, ADMINS, EVERYTHING, webhookOfTool } from './world.js';
+import { add, ADMINS, EVERYTHING, seedDirectorySync, webhookOfTool } from './world.js';
 
 let t: OpenTestDb;
 let admin: PeopleActor;
@@ -69,14 +69,24 @@ it('is for somebody who may do it, in their own company', async () => {
 it('belongs only to a tool of the company, and goes with it', async () => {
   const other = await seedActor(t.db, await seedOrganisation(t.db), 'it_admin');
   const { toolId } = await webhookOfTool(t.db, admin);
-  expect(await add(t.db, other, EVERYTHING, undefined, toolId)).toBe('no_tool');
+  expect(await add(t.db, other, EVERYTHING, undefined, { toolId })).toBe('no_tool');
   await add(t.db, admin);
   expect(await list()).toHaveLength(2);
   expect(await removeLtiTool(t.db, admin, ADMINS, toolId)).toBe('removed');
   expect(await list()).toMatchObject([{ toolId: null }]);
-  expect(await add(t.db, admin, EVERYTHING, undefined, toolId)).toBe('no_tool');
+  expect(await add(t.db, admin, EVERYTHING, undefined, { toolId })).toBe('no_tool');
   const log = await auditAbout(t.db, admin.organisationId);
   expect(log.map(({ action }) => action)).toContain('webhook.removed');
+});
+
+it('has the ids of the directory sync only while there is one, which the log says', async () => {
+  const ids = { directoryIds: true };
+  expect(await add(t.db, admin, EVERYTHING, undefined, ids)).toBe('no_directory');
+  await seedDirectorySync(t.db, admin.organisationId);
+  expect(await add(t.db, admin, EVERYTHING, undefined, ids)).toMatchObject(ids);
+  expect(await auditAbout(t.db, admin.organisationId)).toMatchObject([
+    { action: 'webhook.added', details: { webhookIds: 'directory' } },
+  ]);
 });
 
 it('keeps a secret that was sealed again meanwhile', async () => {

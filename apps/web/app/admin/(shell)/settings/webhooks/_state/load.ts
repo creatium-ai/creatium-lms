@@ -10,12 +10,16 @@ export interface ShownWebhook {
   /** The outside tool it shares its ids for people with. */
   toolName?: string;
 }
-export type WebhookTools = NonNullable<WebhookList['tools']>;
+/** Whose ids for people a webhook can have, besides its own. */
+export interface IdChoices {
+  tools: NonNullable<WebhookList['tools']>;
+  directory: boolean;
+}
 export type WebhooksView =
-  | { items: readonly ShownWebhook[]; needsKey: boolean; tools: WebhookTools }
+  | { items: readonly ShownWebhook[]; needsKey: boolean; choices: IdChoices }
   | { problem: ListProblem };
 
-async function withDeliveries(webhook: Webhook, tools: WebhookTools): Promise<ShownWebhook> {
+async function withDeliveries(webhook: Webhook, { tools }: IdChoices): Promise<ShownWebhook> {
   const answer = await fetchWebhookDeliveries(webhook.id);
   const toolName = tools.find(({ id }) => id === webhook.toolId)?.name;
   return { webhook, deliveries: answer.ok ? answer.data.items : null, toolName };
@@ -26,7 +30,8 @@ export async function loadWebhooks(): Promise<WebhooksView> {
   if (!answer.ok) {
     return { problem: problemOf(answer) };
   }
-  const { items, needsKey = false, tools = [] } = answer.data;
-  const shown = await Promise.all(items.map((webhook) => withDeliveries(webhook, tools)));
-  return { items: shown, needsKey, tools };
+  const { items, needsKey = false, tools = [], directory = false } = answer.data;
+  const choices = { tools, directory };
+  const shown = await Promise.all(items.map((webhook) => withDeliveries(webhook, choices)));
+  return { items: shown, needsKey, choices };
 }

@@ -34,12 +34,18 @@ const Events = z
   .max(WEBHOOK_EVENTS.length)
   .refine((events) => new Set(events).size === events.length, 'Name each event once');
 
-/** `toolId`: the outside tool it belongs to, so that people have the same id in both. */
-export const NewWebhookBody = z.strictObject({
-  url: WebhookUrl,
-  events: Events,
-  toolId: z.guid().optional(),
-});
+/**
+ * `toolId`: the outside tool it belongs to, so that people have the same id in both.
+ * `directoryIds`: it is the system that manages the people, and has the ids of the directory sync.
+ */
+export const NewWebhookBody = z
+  .strictObject({
+    url: WebhookUrl,
+    events: Events,
+    toolId: z.guid().optional(),
+    directoryIds: z.literal(true).optional(),
+  })
+  .refine(({ toolId, directoryIds }) => !toolId || !directoryIds, 'Choose one kind of ids');
 export type NewWebhookBody = z.infer<typeof NewWebhookBody>;
 
 /** `was`: the events as the sender saw them, so that nobody undoes what another admin saved. */
@@ -53,6 +59,7 @@ export const Webhook = z.object({
   url: z.string(),
   events: z.array(WebhookEvent),
   toolId: z.guid().optional(),
+  directoryIds: z.literal(true).optional(),
   createdAt: z.iso.datetime(),
   /** The server's key was changed and its secret no longer opens: nothing is sent. */
   secretLost: z.literal(true).optional(),
@@ -65,6 +72,8 @@ export const WebhookList = z.object({
   needsKey: z.literal(true).optional(),
   /** The outside tools one can belong to. */
   tools: z.array(z.object({ id: z.guid(), name: z.string() })).optional(),
+  /** A directory sync is in use, so one can have its ids. */
+  directory: z.literal(true).optional(),
 });
 export type WebhookList = z.infer<typeof WebhookList>;
 
@@ -105,14 +114,17 @@ export type WebhookDeliveries = z.infer<typeof WebhookDeliveries>;
 
 /**
  * The body of a message. Ids, the name of the course and a time, and nothing else: never a name,
- * an email, a score, an answer or the id we have for somebody. Whoever adds a field sends it to every address there is.
+ * an email, a score or an answer. Whoever adds a field sends it to every address there is.
  */
 export const WebhookMessage = z.strictObject({
   id: z.guid(),
   type: z.enum([...WEBHOOK_EVENTS, 'test']),
   timestamp: z.iso.datetime(),
   data: z.strictObject({
-    /** Random, and of this one receiver: the `sub` of its tool, or an id of this webhook alone. */
+    /**
+     * Random, and of this one receiver: the `sub` of its tool, or an id of this webhook alone. Only
+     * the system that manages the people has the `id` of the directory sync.
+     */
     personId: z.guid().optional(),
     courseId: z.guid().optional(),
     courseTitle: z.string().optional(),

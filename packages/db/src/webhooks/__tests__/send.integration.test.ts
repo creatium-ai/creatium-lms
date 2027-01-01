@@ -4,7 +4,7 @@ import { seedCourse, seedEnrolment, unnamed } from '../../__tests__/course-seeds
 import { openTestDb, type OpenTestDb } from '../../__tests__/test-db.js';
 import { enrolByHand } from '../../courses/enrol-by-hand.js';
 import { subjectOf } from '../../lti/launches.js';
-import { organisations, webhookDeliveries } from '../../schema.js';
+import { organisations, scimTokens, webhookDeliveries } from '../../schema.js';
 import {
   addTestDelivery,
   endLateWebhookDeliveries,
@@ -13,7 +13,15 @@ import {
   takeWebhookDeliveries,
   webhooksToSend,
 } from '../index.js';
-import { add, ADMINS, companyWithWebhook, messagesOf, webhookOfTool } from './world.js';
+import {
+  add,
+  ADMINS,
+  companyWithWebhook,
+  EVERYTHING,
+  messagesOf,
+  seedDirectorySync,
+  webhookOfTool,
+} from './world.js';
 
 let t: OpenTestDb;
 let world: Awaited<ReturnType<typeof companyWithWebhook>>;
@@ -124,6 +132,20 @@ describe('the id of a person in a message', () => {
     const personIds = await told(webhookId);
     const sub = await t.db.transaction((tx) => subjectOf(tx, launch));
     expect(personIds).toEqual([sub]);
+  });
+
+  it('is ours for the system that manages the people, and only while the directory syncs', async () => {
+    await seedDirectorySync(t.db, world.org);
+    const made = await add(t.db, world.admin, EVERYTHING, undefined, { directoryIds: true });
+    const id = typeof made === 'string' ? made : made.id;
+    const { userId } = await seedEnrolment(t.db, world.org);
+    const revoke = (revokedAt: Date | null) =>
+      t.db.update(scimTokens).set({ revokedAt }).where(eq(scimTokens.organisationId, world.org));
+    await revoke(new Date());
+    expect(await webhooksToSend(t.db)).not.toContain(id);
+    expect(await told(id)).toEqual([]);
+    await revoke(null);
+    expect(await told(id)).toEqual([userId]);
   });
 });
 
