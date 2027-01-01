@@ -111,9 +111,9 @@ export function registerBulkDue(api: Api, db: () => Database): void {
       if (result.status !== 'saved') {
         throw REFUSALS[result.status]();
       }
-      const { changed, left } = result;
+      const { changed, keepEarlier, left } = result;
       log({ level: 'info', msg: 'due dates of a course changed together', courseId, changed });
-      return { changed, left };
+      return { changed, keepEarlier, left };
     },
   });
 }

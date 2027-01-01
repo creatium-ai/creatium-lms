@@ -6,7 +6,14 @@ import { useEffect, useRef, type JSX, type RefObject } from 'react';
 import { DueField } from '../_due/DueField';
 import { DUE_COPY } from '../_due/due-copy';
 import * as S from '../_enrol/styles';
-import { applyLabel, BULK_COPY as C, changesText, leftLines, selected } from './bulk-due-copy';
+import {
+  applyLabel,
+  BULK_COPY as C,
+  changesText,
+  earlierText,
+  leftLines,
+  selected,
+} from './bulk-due-copy';
 import { useBulkDue, type BulkDueProps } from './useBulkDue';
 
 interface CountsProps {
@@ -19,11 +26,14 @@ function Counts({ due, check }: CountsProps): JSX.Element {
   const summary = useRef<HTMLParagraphElement>(null);
   useEffect(() => summary.current?.focus(), [check]);
   const left = leftLines(check.left);
+  const { changes, keepEarlier } = check;
+  const earlier = earlierText(changes, keepEarlier, due);
   return (
     <>
       <S.Summary ref={summary} tabIndex={-1}>
-        {check.changes === 0 ? C.nobody : changesText(check.changes, due)}
+        {changes === 0 ? C.nobody : changesText(changes, keepEarlier, due)}
       </S.Summary>
+      {earlier ? <S.Text>{earlier}</S.Text> : null}
       {left.length > 0 ? (
         <>
           <S.Text>{C.leaves}</S.Text>

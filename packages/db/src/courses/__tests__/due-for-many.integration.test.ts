@@ -1,6 +1,8 @@
 import { eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
+import { joinGroup } from '../../__tests__/enrolment-rules.js';
+import { seedGroup } from '../../__tests__/groups.js';
 import { policy } from '../../__tests__/people.js';
 import {
   openTestDb,
@@ -10,9 +12,10 @@ import {
 } from '../../__tests__/test-db.js';
 import * as reminders from '../../due-reminders/__tests__/world.js';
 import { type PeopleActor } from '../../people/types.js';
-import { auditEvents, enrolments, roleAssignments } from '../../schema.js';
+import { auditEvents, enrolmentRules, enrolments, roleAssignments } from '../../schema.js';
 import { changeDueForMany, lookAtDueForMany, type ManyPeople } from '../due-for-many.js';
 import { enrolByHand } from '../enrol-by-hand.js';
+import { listCourseLearners } from '../lists.js';
 
 const DUE = new Date('2990-06-01T23:59:59.000Z');
 const LIMIT = 100;
@@ -90,7 +93,7 @@ describe('one due date for many people', () => {
     });
     expect(await datesOf([one])).toEqual([null]);
 
-    expect(await save(ALL, seen)).toEqual({ status: 'saved', changed: 2, left });
+    expect(await save(ALL, seen)).toEqual({ status: 'saved', changed: 2, keepEarlier: 0, left });
     expect(await datesOf([one, two])).toEqual([DUE, DUE]);
     expect(await datesOf(kept)).toEqual(before);
   });
@@ -132,6 +135,57 @@ describe('one due date for many people', () => {
     await save(ALL, seen);
     expect(await save(ALL, seen)).toMatchObject({ status: 'saved', changed: 0 });
     expect(await recordsOf('course.due_dates_changed')).toHaveLength(1);
+  });
+});
+
+describe('people who also have the course from a group', () => {
+  const EARLY = new Date('2985-03-01T23:59:59.000Z');
+  const scope = () => ({ organisationId: org, units: 'all' as const });
+
+  /** Enrolled by hand, and in a group whose course is due by then. */
+  async function both(dueAt: Date | null) {
+    const userId = await enrolled();
+    const groupId = await seedGroup(t.db, org);
+    await joinGroup(t.db, { organisationId: org, userId }, groupId);
+    const rule = { organisationId: org, courseId, kind: 'group' as const, groupId, dueAt };
+    const [{ id }] = await t.db.insert(enrolmentRules).values(rule).returning();
+    return { userId, ruleId: id };
+  }
+  const dueOf = async (userId: string) => {
+    const page = await listCourseLearners(t.db, { scope: scope(), courseId, limit: 50 });
+    return page?.items.find((row) => row.userId === userId)?.dueAt;
+  };
+
+  it('are counted apart where the earlier date of the group stays', async () => {
+    const [only, early] = [await enrolled(), await both(EARLY)];
+    const later = await both(new Date('2995-01-01T23:59:59.000Z'));
+    const none = await both(null);
+    const { changes, keepEarlier, seen } = await look(ALL);
+    expect([changes, keepEarlier]).toEqual([4, 1]);
+    expect(await save(ALL, seen)).toMatchObject({ status: 'saved', changed: 4, keepEarlier: 1 });
+    expect(await dueOf(early.userId)).toEqual(EARLY);
+    for (const userId of [only, later.userId, none.userId]) {
+      expect(await dueOf(userId)).toEqual(DUE);
+    }
+    expect(await datesOf([early.userId])).toEqual([DUE]);
+  });
+
+  it('are counted for any date of the group when their own is taken away', async () => {
+    const [early, none] = [await both(EARLY), await both(null)];
+    await save(ALL, (await look(ALL)).seen);
+    const { changes, keepEarlier, seen } = await look(ALL, null);
+    expect([changes, keepEarlier]).toEqual([2, 1]);
+    await save(ALL, seen, { dueAt: null });
+    expect(await dueOf(early.userId)).toEqual(EARLY);
+    expect(await dueOf(none.userId)).toBeNull();
+  });
+
+  it('are counted again when the date of the group changed since the check', async () => {
+    const { userId, ruleId } = await both(EARLY);
+    const { seen } = await look(ALL);
+    await t.db.update(enrolmentRules).set({ dueAt: null }).where(eq(enrolmentRules.id, ruleId));
+    expect(await save(ALL, seen)).toEqual({ status: 'changed_since' });
+    expect(await datesOf([userId])).toEqual([null]);
   });
 });
 

@@ -31,6 +31,12 @@ function whyLeft(row: Enrolled, dueAt: string | null): keyof BulkDueLeft | null 
   return endsBefore ? 'accessEndsBefore' : null;
 }
 
+/** The date of a group or team, as the lists show it, stays when it is earlier than the new one. */
+function keepsEarlier({ dueAt: now, ownDueAt }: Enrolled, dueAt: string | null): boolean {
+  const byRule = isSame(now, ownDueAt ?? null) ? null : now;
+  return byRule !== null && (dueAt === null || Date.parse(byRule) < Date.parse(dueAt));
+}
+
 function weigh(listed: readonly Enrolled[], { due, who }: BulkDueCheckBody) {
   const dueAt = ownDueOf(due);
   const rows = listed.filter(({ removedAt }) => removedAt === null);
@@ -46,15 +52,15 @@ function weigh(listed: readonly Enrolled[], { due, who }: BulkDueCheckBody) {
     return why === null;
   });
   const seen = JSON.stringify([dueAt, changed.length, changed.at(0)?.ownDueAt ?? null]);
-  return { changed, left, seen, dueAt };
+  const keepEarlier = changed.filter((row) => keepsEarlier(row, dueAt)).length;
+  return { changed, keepEarlier, left, seen, dueAt };
 }
 
 /** `rows` is who the body names or its filter leaves, as the lists show them. */
 export function checkBulkDue(rows: readonly Enrolled[], body: BulkDueCheckBody): Answer {
-  const { changed, left, seen } = weigh(rows, body);
-  return (
-    dueProblem(body.due, false) ?? { status: 200, body: { changes: changed.length, left, seen } }
-  );
+  const { changed, keepEarlier, left, seen } = weigh(rows, body);
+  const counts = { changes: changed.length, keepEarlier, left, seen };
+  return dueProblem(body.due, false) ?? { status: 200, body: counts };
 }
 
 /** `save` writes the date to the enrollment itself. */
@@ -63,7 +69,7 @@ export function changeBulkDue(
   body: BulkDueBody,
   save: (enrolmentId: string, dueAt: string | null) => void,
 ): Answer {
-  const { changed, left, seen, dueAt } = weigh(rows, body);
+  const { changed, keepEarlier, left, seen, dueAt } = weigh(rows, body);
   const problem = dueProblem(body.due, false);
   if (problem) {
     return problem;
@@ -72,5 +78,5 @@ export function changeBulkDue(
     return failure('conflict', [{ path: BULK_DUE_CHANGED, message: 'mock: changed meanwhile' }]);
   }
   changed.forEach(({ enrolmentId }) => save(enrolmentId, dueAt));
-  return { status: 200, body: { changed: changed.length, left } };
+  return { status: 200, body: { changed: changed.length, keepEarlier, left } };
 }

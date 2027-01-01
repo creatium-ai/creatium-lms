@@ -22,11 +22,27 @@ const people = (count: number): string => `${number(count)} ${count === 1 ? 'per
 
 export const selected = (count: number): string => `${number(count)} selected`;
 
-/** What pressing the button would do. */
-export const changesText = (count: number, due: OwnDueDate): string =>
-  due.kind === 'fixed'
-    ? `${people(count)} will have ${readableDate(due.at)} as their due date.`
-    : `${people(count)} will have no due date of their own.`;
+/** What pressing the button would do. With `keepEarlier`, the new date is not the one that counts. */
+export function changesText(count: number, keepEarlier: number, due: OwnDueDate): string {
+  if (due.kind !== 'fixed') {
+    return `${people(count)} will have no due date of their own.`;
+  }
+  const own = keepEarlier > 0 ? 'their own due date' : 'their due date';
+  return `${people(count)} will have ${readableDate(due.at)} as ${own}.`;
+}
+
+/** Of `count` people, those whose due date still comes from elsewhere. Null when that is nobody. */
+export function earlierText(count: number, keepEarlier: number, due: OwnDueDate): string | null {
+  if (keepEarlier === 0) {
+    return null;
+  }
+  const who = keepEarlier === count ? 'They' : `${number(keepEarlier)} of them`;
+  const keep = keepEarlier === 1 && count > 1 ? 'keeps' : 'keep';
+  const from = 'from a group, team or finished course';
+  return due.kind === 'fixed'
+    ? `${who} ${keep} an earlier date ${from}. The earliest date counts.`
+    : `${who} ${keep} a date ${from}.`;
+}
 
 export const applyLabel = (count: number, due: OwnDueDate): string =>
   `${due.kind === 'fixed' ? 'Change' : 'Remove'} ${number(count)} due ${count === 1 ? 'date' : 'dates'}`;
@@ -56,9 +72,14 @@ export const leftLines = (left: BulkDueLeft): LeftLine[] =>
     .map((why) => ({ why, text: `${number(left[why])} ${REASONS[why][left[why] === 1 ? 0 : 1]}` }));
 
 /** `changed` is 0 when the same change had been saved before, as after an answer that was lost. */
-export function savedText(changed: number, due: OwnDueDate): string {
+export function savedText(changed: number, keepEarlier: number, due: OwnDueDate): string {
   if (changed === 0) {
     return 'There was nothing left to change. Everyone who can have this date has it.';
+  }
+  const earlier = earlierText(changed, keepEarlier, due);
+  if (earlier !== null) {
+    const done = due.kind === 'fixed' ? `is saved as ${readableDate(due.at)}` : 'is removed';
+    return `The own due date of ${people(changed)} ${done}. ${earlier}`;
   }
   return due.kind === 'fixed'
     ? `The due date of ${people(changed)} is ${readableDate(due.at)} now.`

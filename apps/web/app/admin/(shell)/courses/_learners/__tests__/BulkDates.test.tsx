@@ -8,6 +8,7 @@ import { forgetOldPage, markOld } from '../../../../../_update/old-page';
 import { UNSURE_MESSAGE } from '../../../../_ui/state-copy';
 import { applyBulkDueAction, checkBulkDueAction } from '../../_actions/actions';
 import { abilitiesOf } from '../../_course/abilities';
+import { earlierText } from '../bulk-due-copy';
 import { LearnersSection } from '../LearnersSection';
 import { toRow } from '../model';
 
@@ -75,9 +76,13 @@ const next = () =>
 const typed = () => screen.getByLabelText<HTMLInputElement>('Due date');
 const look = vi.mocked(checkBulkDueAction);
 const apply = vi.mocked(applyBulkDueAction);
-const counts = (changes: number, left = {}, key = 'key') => ({
+const counts = (changes: number, left = {}, key = 'key', keepEarlier = 0) => ({
   kind: 'checked' as const,
-  check: { changes, left: { ...LEFT, ...left }, seen: key },
+  check: { changes, keepEarlier, left: { ...LEFT, ...left }, seen: key },
+});
+const done = (changed: number, keepEarlier = 0) => ({
+  kind: 'done' as const,
+  ...{ changed, keepEarlier, left: LEFT },
 });
 
 /** Alex chosen, and a date looked at by the server. */
@@ -94,7 +99,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   forgetOldPage();
   look.mockResolvedValue(counts(1));
-  apply.mockResolvedValue({ kind: 'done', changed: 1, left: LEFT });
+  apply.mockResolvedValue(done(1));
 });
 afterEach(cleanup);
 
@@ -102,7 +107,7 @@ describe('changing the due date of the learners who are chosen', () => {
   it('says how many it changes and who keeps theirs, and only then saves', async () => {
     const user = userEvent.setup();
     look.mockResolvedValue(counts(2, { finished: 1, accessEnded: 3 }));
-    apply.mockResolvedValue({ kind: 'done', changed: 2, left: LEFT });
+    apply.mockResolvedValue(done(2));
     renderInTheme(page());
     expect(check('Select Drew').disabled).toBe(true);
     expect(check('Select Ellis').disabled).toBe(true);
@@ -146,6 +151,21 @@ describe('changing the due date of the learners who are chosen', () => {
     expect(apply.mock.calls[0]?.[1]).toMatchObject({ due: none, who: { people: [id(1)] } });
   });
 
+  it('says before and after saving who keeps an earlier date from a group or team', async () => {
+    look.mockResolvedValue(counts(40, {}, 'key', 3));
+    apply.mockResolvedValue(done(40, 3));
+    await toCounts();
+    expect(
+      await screen.findByText(/^40 people will have .* as their own due date\.$/),
+    ).toBeTruthy();
+    const kept = '3 of them keep an earlier date from a group, team or finished course.';
+    const note = `${kept} The earliest date counts.`;
+    expect(screen.getByText(note)).toBeTruthy();
+    press('Change 40 due dates');
+    const said = await screen.findByText(/^The own due date of 40 people is saved as .*2990\./);
+    expect(said.textContent).toContain(note);
+  });
+
   it('can only be closed when nobody’s date would change', async () => {
     look.mockResolvedValue(counts(0, { alreadySo: 1 }));
     await toCounts();
@@ -155,6 +175,27 @@ describe('changing the due date of the learners who are chosen', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Close' }).at(-1) as HTMLElement);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(check('Select Alex').checked).toBe(true);
+  });
+});
+
+describe('the words for who keeps an earlier date', () => {
+  const fixed = { kind: 'fixed', at: due.at } as const;
+  it.each([
+    [1, 1, fixed, /^They keep an earlier date from a group/],
+    [5, 1, fixed, /^1 of them keeps an earlier date/],
+    [5, 5, fixed, /^They keep an earlier date/],
+    [
+      5,
+      2,
+      { kind: 'none' } as const,
+      /^2 of them keep a date from a group, team or finished course\.$/,
+    ],
+  ])('of %i people, %i', (count, keep, date, words) => {
+    expect(earlierText(count, keep, date)).toMatch(words);
+  });
+
+  it('are left out when it is nobody', () => {
+    expect(earlierText(5, 0, fixed)).toBeNull();
   });
 });
 
@@ -211,7 +252,7 @@ describe('a change of due dates that is not saved', () => {
     apply.mockRejectedValueOnce(new Error('no answer'));
     fireEvent.click(await screen.findByRole('button', { name: 'Change 1 due date' }));
     expect(await screen.findByText(UNSURE_MESSAGE)).toBeTruthy();
-    apply.mockResolvedValueOnce({ kind: 'done', changed: 0, left: LEFT });
+    apply.mockResolvedValueOnce(done(0));
     press('Change 1 due date');
     expect(await screen.findByText(/^There was nothing left to change/)).toBeTruthy();
   });

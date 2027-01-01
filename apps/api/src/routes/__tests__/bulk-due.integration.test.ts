@@ -50,6 +50,25 @@ describe('changing the due date of many people', () => {
     expect(BulkDueSaved.parse(again.body)).toMatchObject({ changed: 0, left: { alreadySo: 2 } });
   });
 
+  it('counts apart who keeps an earlier date that a rule gives them', async () => {
+    const { at, people } = await courseOf(1);
+    const rule = { kind: 'fixed', at: '2985-03-01T23:59:59.000Z' };
+    const rules = at.replace('due-dates', 'enrolment-rules');
+    const made = await admin.call('post', rules, { target: { kind: 'organisation' }, due: rule });
+    expect(made.status).toBeLessThan(300);
+    const who = { people };
+    const look = async (date: object) =>
+      BulkDueCheck.parse((await admin.call('post', `${at}/check`, { due: date, who })).body);
+    expect(await look({ kind: 'fixed', at: '2984-01-01T23:59:59.000Z' })).toMatchObject({
+      changes: 1,
+      keepEarlier: 0,
+    });
+    const { changes, keepEarlier, seen } = await look(due);
+    expect([changes, keepEarlier]).toEqual([1, 1]);
+    const saved = await admin.call('post', at, { due, who, seen });
+    expect(BulkDueSaved.parse(saved.body)).toMatchObject({ changed: 1, keepEarlier: 1 });
+  });
+
   it('is refused as a whole when the people are not those of the check', async () => {
     const { at, people } = await courseOf(2);
     const who = { status: 'all' };

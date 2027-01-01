@@ -11,6 +11,7 @@ import { wholeOrganisation } from '../unit-scope.js';
 import { hasPassed, sameInstant } from './access-end.js';
 import { stillOpen } from './access.js';
 import { type Among, enrolledAmong } from './course-scope.js';
+import { dueEarlierByRules } from './due.js';
 import { dueRecord } from './enrolment-records.js';
 import { standsAs, type LearnerStatus } from './learner-status.js';
 
@@ -35,8 +36,10 @@ export const LEFT_ALONE = [
 export type LeftAlone = Record<(typeof LEFT_ALONE)[number], number>;
 
 export interface DueLook {
-  /** How many people get the date. */
+  /** How many people get the date as their own. */
   changes: number;
+  /** How many of those have an earlier one from a group, team or finished course, which counts. */
+  keepEarlier: number;
   left: LeftAlone;
   /** What was seen of the people it changes. Any other key means that something changed since. */
   seen: string;
@@ -59,9 +62,9 @@ const peopleOf = (organisationId: string, who: ManyPeople) =>
     : and(enrolledAmong(wholeOrganisation(organisationId), who), standsAs(who.status));
 
 /** Everyone it is about who is enrolled, in one order for every writer. */
-const enrolled = (db: Database, organisationId: string, { courseId, who }: DueForMany) =>
+const enrolled = (db: Database, organisationId: string, { courseId, dueAt, who }: DueForMany) =>
   db
-    .select(COLUMNS)
+    .select({ ...COLUMNS, keepsEarlier: dueEarlierByRules(dueAt) })
     .from(enrolments)
     .where(
       and(
@@ -92,9 +95,9 @@ function whyLeft(row: Row, dueAt: Date | null): keyof LeftAlone | null {
   return dueAt && row.endsAt && dueAt > row.endsAt ? 'accessEndsBefore' : null;
 }
 
-/** The people it changes and the date each has now, with the date they get. */
+/** The people it changes, the date each has now and whether an earlier one counts, and the new date. */
 function keyOf(changed: readonly Row[], dueAt: Date | null): string {
-  const seen = changed.map((row) => [row.id, row.dueAt?.getTime() ?? null]);
+  const seen = changed.map((row) => [row.id, row.dueAt?.getTime() ?? null, row.keepsEarlier]);
   return createHash('sha256')
     .update(JSON.stringify([dueAt?.getTime() ?? null, seen]))
     .digest('hex');
@@ -114,7 +117,8 @@ function weigh(rows: readonly Row[], { who, dueAt }: DueForMany) {
   if ('people' in who) {
     left.notEnrolled = new Set(who.people.map((id) => id.toLowerCase())).size - rows.length;
   }
-  return { changed, left, seen: keyOf(changed, dueAt) };
+  const keepEarlier = changed.filter((row) => row.keepsEarlier).length;
+  return { changed, keepEarlier, left, seen: keyOf(changed, dueAt) };
 }
 
 export type DueLookResult = { status: 'looked'; look: DueLook } | { status: 'due_passed' };
@@ -141,7 +145,7 @@ export const lookAtDueForMany = (
  * else held them for too long. After anything but `saved` nothing was written.
  */
 export type DueForManyResult =
-  | { status: 'saved'; changed: number; left: LeftAlone }
+  | { status: 'saved'; changed: number; keepEarlier: number; left: LeftAlone }
   | { status: 'not_allowed' | 'due_passed' | 'too_many' | 'changed_since' | 'busy' };
 
 interface Asked extends DueForMany {
@@ -186,10 +190,10 @@ async function changeAll(
   await tx.execute(sql`select enrolment_rules_lock(${organisationId})`);
   await requireOpenCompany(tx, organisationId);
   const rows = await enrolled(tx, organisationId, asked).for('no key update');
-  const { changed, left, seen } = weigh(rows, asked);
+  const { changed, keepEarlier, left, seen } = weigh(rows, asked);
   if (changed.length === 0) {
     // Nothing is left to do, which is also how the same change looks when it is sent once more.
-    return { status: 'saved', changed: 0, left };
+    return { status: 'saved', changed: 0, keepEarlier, left };
   }
   if (seen !== asked.seen) {
     return { status: 'changed_since' };
@@ -198,7 +202,7 @@ async function changeAll(
     return { status: 'too_many' };
   }
   await write(tx, actor, asked, changed);
-  return { status: 'saved', changed: changed.length, left };
+  return { status: 'saved', changed: changed.length, keepEarlier, left };
 }
 
 /**

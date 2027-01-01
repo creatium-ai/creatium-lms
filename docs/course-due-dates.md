@@ -31,7 +31,9 @@ Learners can get [an email before and after the date](due-reminders.md).
 - **Many people at once:** choose learners on the People tab, or everyone the filter leaves, then
   "Change due date". The page first says how many people it changes and how many keep their date: those
   who completed the course, whose access has ended or would end before the date, who have the date
-  already, or who have the course only by a group, team or learning path. Then all of them are changed,
+  already, or who have the course only by a group, team or learning path. People who also have an
+  earlier date from a group, a team or a finished course are counted apart: the new date is saved, and
+  the earliest still counts. Then all of them are changed,
   or none if anything changed since the count. One change moves up to 20,000 people. The audit log has
   one entry with the count and one for each person. No mail is sent by the change itself: the reminders
   read the new date at their next look, at most one mail a day for each person.

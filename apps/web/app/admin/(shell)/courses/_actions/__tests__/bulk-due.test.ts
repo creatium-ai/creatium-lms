@@ -20,7 +20,7 @@ beforeEach(() => vi.resetAllMocks());
 
 describe('one due date for many people', () => {
   it('gives the counts of a check', async () => {
-    const check = { changes: 1, left, seen: 'key' };
+    const check = { changes: 1, keepEarlier: 1, left, seen: 'key' };
     vi.mocked(checkDueDates).mockResolvedValue({ ok: true, data: check });
     expect(await checkBulkDue(COURSE_ID, change)).toEqual({ kind: 'checked', check });
     expect(checkDueDates).toHaveBeenCalledWith(COURSE_ID, change);
@@ -33,6 +33,13 @@ describe('one due date for many people', () => {
     });
     expect(changeDueDates).not.toHaveBeenCalled();
     expect(checkDueDates).not.toHaveBeenCalled();
+  });
+
+  it('gives what was saved, with who keeps an earlier date', async () => {
+    const data = { changed: 2, keepEarlier: 1, left };
+    vi.mocked(changeDueDates).mockResolvedValue({ ok: true, data });
+    const result = await applyBulkDue(COURSE_ID, { ...change, seen: 'key' });
+    expect(result).toEqual({ kind: 'done', ...data });
   });
 
   it('tells people who changed meanwhile from another change that is being made', async () => {

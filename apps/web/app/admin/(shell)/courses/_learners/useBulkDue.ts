@@ -57,7 +57,7 @@ function useCounts({ courseId, who, onSaved }: BulkDueProps) {
     const asked = { due, who, seen: check.seen };
     const result = await unlessOld(applyBulkDueAction(courseId, asked), LOST);
     if (result?.kind === 'done') {
-      onSaved(savedText(result.changed, due));
+      onSaved(savedText(result.changed, result.keepEarlier, due));
     } else if (result?.kind === 'moved') {
       setProblem(BULK_COPY.moved);
       await look(due);
