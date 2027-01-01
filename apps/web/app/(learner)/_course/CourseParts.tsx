@@ -23,7 +23,7 @@ export function MidwayMessage({ midway, paths, course, endsAt }: MidwayMessagePr
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => root.current?.focus(), []);
   return (
-    <MidwayRoot ref={root} tabIndex={-1}>
+    <MidwayRoot ref={root} tabIndex={-1} data-midway>
       <LearnerMessage
         kind={midway.kind}
         requestId={midway.requestId}

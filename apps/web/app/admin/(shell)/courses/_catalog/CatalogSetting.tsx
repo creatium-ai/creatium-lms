@@ -114,10 +114,21 @@ function NotLoaded() {
   );
 }
 
-type Props = Omit<CatalogProps, 'initial'> & {
-  /** Null when the page could not read it. */
-  initial: CatalogProps['initial'] | null;
+const WHO_CAN_JOIN = {
+  now: 'Only people who have never been enrolled in it can join.',
+  later: 'Once you publish this course, only people who have never been enrolled in it can join.',
 };
+
+interface Published {
+  /** People can join a published course now. */
+  published: boolean;
+}
+
+type Props = Omit<CatalogProps, 'initial'> &
+  Published & {
+    /** Null when the page could not read it. */
+    initial: CatalogProps['initial'] | null;
+  };
 
 /** When a later read fails, the card stays as it was, with any edit that is not saved yet. */
 export function CatalogSetting({ initial, ...props }: Props) {
@@ -129,14 +140,13 @@ export function CatalogSetting({ initial, ...props }: Props) {
   return shown ? <Setting {...props} initial={shown} /> : <NotLoaded />;
 }
 
-const WHO_CAN_JOIN =
-  'Once you publish this course, only people who have never been enrolled in it can join.';
 const ENDS_REQUESTS = 'Anyone who asked to join or waits for a place is taken off the list.';
 
-function Setting(props: CatalogProps) {
+function Setting({ published, ...props }: CatalogProps & Published) {
   const setting = useCatalog(props);
   const { draft, saved, edited, status, edit, cancel, submit } = setting;
   const isOn = saved.enabled || saved.code !== undefined;
+  const whoCanJoin = published ? WHO_CAN_JOIN.now : WHO_CAN_JOIN.later;
   const { card, actions } = useSwitchFocus(edited);
   const saving = status === 'saving';
   const unknown = status === 'unknown';
@@ -150,7 +160,7 @@ function Setting(props: CatalogProps) {
         checked={draft.on}
         disabled={isLocked(status)}
         onChange={(on) => edit({ on })}
-        description={isOn && !draft.on ? ENDS_REQUESTS : WHO_CAN_JOIN}
+        description={isOn && !draft.on ? ENDS_REQUESTS : whoCanJoin}
       />
       {draft.on ? <WhoJoins {...setting} /> : null}
       {edited ? (

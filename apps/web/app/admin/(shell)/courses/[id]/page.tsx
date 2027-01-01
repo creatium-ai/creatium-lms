@@ -50,11 +50,11 @@ const asksLearners = (query: AddressParams): boolean =>
   typeof query.after === 'string' || statusOf(query.status) !== 'all' || amongOf(query) !== null;
 
 /** Who gets the course and who is on it, each only for someone who may see it. */
-function loadPeople(id: string, abilities: Abilities, query: AddressParams) {
+function loadPeople({ id, published }: Course, abilities: Abilities, query: AddressParams) {
   const { after, status } = query;
   return Promise.all([
     abilities.remove ? loadAssigned(id) : null,
-    abilities.remove ? loadCatalogCard(id) : null,
+    abilities.remove ? loadCatalogCard(id, published) : null,
     abilities.remove ? loadJoining(id) : null,
     abilities.readProgress ? loadLearners(id, after, status, amongOf(query)) : null,
   ]);
@@ -87,7 +87,7 @@ async function loadParts(course: Course, abilities: Abilities, query: AddressPar
     announcements,
     skills,
   ] = await Promise.all([
-    loadPeople(course.id, abilities, query),
+    loadPeople(course, abilities, query),
     openAddress(),
     loadOtherTools(course),
     loadAssistants(course),

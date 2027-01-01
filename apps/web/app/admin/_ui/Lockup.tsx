@@ -54,6 +54,7 @@ export function Lockup({ logo = null, icon = null }: LockupProps): JSX.Element {
               key={`${loaded.times} ${own}`}
               src={own}
               alt=""
+              ref={own === icon ? loaded.place : undefined}
               style={OWN_LOGO}
               onError={own === icon ? loaded.miss : undefined}
             />
