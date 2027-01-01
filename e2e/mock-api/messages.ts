@@ -63,7 +63,7 @@ const personOf = (id: string) => {
 const otherOf = (me: string) => personOf(TWO.find(({ id }) => id !== me)?.id ?? me);
 const canWrite = ({ off, blocked }: State): boolean => off.size + blocked.size === 0;
 const unreadBy = ({ lines, read }: State, me: string): boolean => {
-  const last = lines.findLast(({ from, text }) => from !== me && text !== null);
+  const last = lines.filter(({ from, text }: Line) => from !== me && text !== null).at(-1);
   return last !== undefined && read.get(me) !== last.id;
 };
 
