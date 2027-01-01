@@ -107,6 +107,34 @@ describe.each(THEMES)('more courses to join, in $name', ({ id: theme, Courses })
     await waitFor(() => expect(document.activeElement).toBe(added.closest('[data-course]')));
   });
 
+  it('keeps a focused retry in view on each failed page without scrolling after moving on', async () => {
+    const pending = Promise.withResolvers<Awaited<ReturnType<typeof fetchCourses>>>();
+    vi.mocked(fetchCourses)
+      .mockResolvedValueOnce(failed('unreachable'))
+      .mockResolvedValueOnce(failed('unreachable'))
+      .mockReturnValueOnce(pending.promise);
+    const item = myCourse({ course: { ...myCourse().course, coverVersion: 'v1' } });
+    renderInTheme(<Courses first={{ items: [item], nextCursor: 'own' }} offers={offers()} />);
+    const load = screen.getByRole(button, { name: SHOW_MORE });
+    const scroll = vi.fn();
+    load.scrollIntoView = scroll;
+    load.focus();
+    for (const attempt of [1, 2]) {
+      fireEvent.click(load);
+      await screen.findByRole(button, { name: 'Try again' });
+      await waitFor(() => expect(scroll).toHaveBeenCalledTimes(attempt));
+      expect(scroll).toHaveBeenLastCalledWith({ block: 'nearest' });
+      expect(document.activeElement).toBe(load);
+    }
+    fireEvent.click(load);
+    const filter = screen.getByRole(button, { name: NOT_ENROLLED });
+    filter.focus();
+    pending.resolve(failed('unreachable'));
+    await screen.findByRole(button, { name: 'Try again' });
+    expect(document.activeElement).toBe(filter);
+    expect(scroll).toHaveBeenCalledTimes(2);
+  });
+
   it('can try again, and lets the server say what is wrong with an account', async () => {
     vi.mocked(fetchOffers)
       .mockResolvedValueOnce(failed('unreachable'))
