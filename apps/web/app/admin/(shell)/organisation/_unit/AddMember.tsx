@@ -79,6 +79,7 @@ function AddDialog(props: AddDialogProps): JSX.Element {
     >
       <Stack>
         <PersonPicker
+          checkEligibility
           label={MEMBER_COPY.person}
           picked={picked}
           onPick={pick}
