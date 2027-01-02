@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, isNull, sql } from 'drizzle-orm';
+import type { BrandLookRow, LearnerThemeRow } from './brand-look.js';
 import { holdCompanyStorage } from './company-storage.js';
 import { recordAudit, type AuditActor } from './audit.js';
 import { holdOpenCompany } from './company-access.js';
@@ -42,9 +43,12 @@ export type BrandPictureRow = Pick<
   'version' | 'contentType' | 'bytes'
 >;
 export type NewBrandPicture = Pick<BrandPictureRow, 'contentType' | 'bytes'>;
-export type BrandLookRow = Pick<typeof brandLooks.$inferSelect, 'mainColor' | 'accentColor'>;
-
-export type LearnerThemeRow = (typeof organisations.$inferSelect)['learnerTheme'];
+export {
+  saveBrandLook,
+  saveLearnerTheme,
+  type BrandLookRow,
+  type LearnerThemeRow,
+} from './brand-look.js';
 
 /** Null: the organisation has none of its own. */
 export type BrandRow = {
@@ -174,47 +178,4 @@ export function removeBrandPicture(
   expectedVersion?: string,
 ): Promise<boolean> {
   return saveBrandPicture(db, actor, kind, null, expectedVersion);
-}
-
-export async function saveBrandLook(
-  db: Database,
-  actor: AuditActor,
-  look: Partial<BrandLookRow>,
-): Promise<void> {
-  const { organisationId } = actor;
-  await db.transaction(async (tx) => {
-    await tx
-      .insert(brandLooks)
-      // Defaults apply only on insert. On conflict Postgres updates just the submitted columns.
-      .values({ organisationId, mainColor: '#10515A', accentColor: '#D9A73E', ...look })
-      .onConflictDoUpdate({
-        target: brandLooks.organisationId,
-        set: { ...look, updatedAt: sql`now()` },
-      });
-    await recordAudit(tx, actor, {
-      action: 'brand.look_changed',
-      targetId: organisationId,
-      details: {},
-    });
-  });
-}
-
-/** Sets the one theme every learner of the organization sees; null for the default. */
-export async function saveLearnerTheme(
-  db: Database,
-  actor: AuditActor,
-  theme: LearnerThemeRow,
-): Promise<void> {
-  const { organisationId } = actor;
-  await db.transaction(async (tx) => {
-    await tx
-      .update(organisations)
-      .set({ learnerTheme: theme })
-      .where(eq(organisations.id, organisationId));
-    await recordAudit(tx, actor, {
-      action: 'brand.theme_changed',
-      targetId: organisationId,
-      details: {},
-    });
-  });
 }

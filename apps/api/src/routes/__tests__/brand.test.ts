@@ -309,9 +309,37 @@ it('keeps a working icon when a square replacement has no decodable pixels', asy
   expect((await as(owner).get('/me/brand/icon')).body).toEqual({ ...picture, ...icon });
 });
 
+const brandChanges = async (id: string) =>
+  (await auditAbout(t, id)).map(({ action, actorId, details }) => ({ action, actorId, details }));
+
 describe('the colors', () => {
   const putLook = (principal: Principal, body: object) =>
     as(principal).put('/admin/brand/look').send(body);
+
+  it('records the first look even at defaults, then only colors that change', async () => {
+    const id = await seedOrganisation(t.db);
+    const editor = await seedPrincipal(t, id, 'admin');
+    const defaults = { mainColor: '#10515A', accentColor: '#D9A73E' };
+    const changed = { action: 'brand.look_changed', actorId: editor.id, details: {} };
+    await putLook(editor, defaults).expect(200);
+    expect(await brandChanges(id)).toEqual([changed]);
+
+    const { brandLooks } = schema;
+    const here = eq(brandLooks.organisationId, id);
+    const updatedAt = new Date('2020-01-01T00:00:00Z');
+    await t.db.update(brandLooks).set({ updatedAt }).where(here);
+    await putLook(editor, { mainColor: defaults.mainColor }).expect(200);
+    expect(await t.db.select().from(brandLooks).where(here)).toMatchObject([{ updatedAt }]);
+
+    await Promise.all([
+      putLook(editor, { mainColor: LOOK.mainColor }).expect(200),
+      putLook(editor, { accentColor: LOOK.accentColor }).expect(200),
+    ]);
+    await putLook(editor, LOOK).expect(200);
+    await putLook(editor, { accentColor: LOOK.accentColor }).expect(200);
+    expect((await brandOf(editor)).look).toEqual(LOOK);
+    expect(await brandChanges(id)).toEqual([changed, changed, changed]);
+  });
 
   it('are read back by everyone in the organisation, and by nobody else', async () => {
     expect((await putLook(admin, LOOK)).body).toEqual({ ...NO_PICTURE, look: LOOK });
@@ -360,6 +388,24 @@ describe('desktop downloads', () => {
 describe('the learner theme', () => {
   const putTheme = (principal: Principal, theme: unknown) =>
     as(principal).put('/admin/brand/theme').send({ theme });
+
+  it('records only theme transitions, including concurrent saves and returning to default', async () => {
+    const id = await seedOrganisation(t.db);
+    const editor = await seedPrincipal(t, id, 'admin');
+    const changed = { action: 'brand.theme_changed', actorId: editor.id, details: {} };
+    await putTheme(editor, null).expect(200);
+    expect(await brandChanges(id)).toEqual([]);
+    await Promise.all([
+      putTheme(editor, 'studio').expect(200),
+      putTheme(editor, 'studio').expect(200),
+    ]);
+    expect((await brandOf(editor)).theme).toBe('studio');
+    expect(await brandChanges(id)).toEqual([changed]);
+    await putTheme(editor, null).expect(200);
+    await putTheme(editor, null).expect(200);
+    expect((await brandOf(editor)).theme).toBeNull();
+    expect(await brandChanges(id)).toEqual([changed, changed]);
+  });
 
   it('is read back by every learner of the organization, and by nobody else', async () => {
     expect((await putTheme(admin, 'studio')).body).toMatchObject({ theme: 'studio' });
