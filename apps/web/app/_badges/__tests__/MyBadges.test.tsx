@@ -2,10 +2,15 @@ import type { MyBadge } from '@open-lms/contracts';
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { renderInTheme } from '../../../test/render';
+import { withLook } from '../../(learner)/_themes/_shared/look';
+import { MyBadges as Shared } from '../../(learner)/_themes/_shared/MyBadges';
 import { MyBadges as InPaper } from '../../(learner)/_themes/paper/parts';
-import { MyBadges as InStudio } from '../../(learner)/_themes/studio/parts';
+import { LOOK } from '../../(learner)/_themes/studio/look';
 import { STANDARD_LOOK } from '../../_brand/palette';
 import { badgeColors } from '../colors';
+
+/** The Room look shows it as a part of what comes from the company. */
+const InStudio = withLook(LOOK, Shared);
 
 const ITEMS: MyBadge[] = [
   {

@@ -4,9 +4,14 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { navigation, resetNavigation } from '../../../test/next-navigation';
 import { renderInTheme } from '../../../test/render';
+import { withLook } from '../../(learner)/_themes/_shared/look';
+import { PriorLearning as Shared } from '../../(learner)/_themes/_shared/PriorLearning';
 import { PriorLearning as InPaper } from '../../(learner)/_themes/paper/parts';
-import { PriorLearning as InStudio } from '../../(learner)/_themes/studio/parts';
+import { LOOK } from '../../(learner)/_themes/studio/look';
 import { addPriorLearningAction, removePriorLearningAction } from '../actions';
+
+/** The Room look shows it as a part of what comes from the company. */
+const InStudio = withLook(LOOK, Shared);
 
 vi.mock('../actions', () => ({
   addPriorLearningAction: vi.fn(),

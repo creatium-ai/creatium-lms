@@ -3,10 +3,15 @@ import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../test/render';
+import { withLook } from '../../(learner)/_themes/_shared/look';
+import { MyPolicies as Shared } from '../../(learner)/_themes/_shared/MyPolicies';
 import { MyPolicies as InPaper } from '../../(learner)/_themes/paper/parts';
-import { MyPolicies as InStudio } from '../../(learner)/_themes/studio/parts';
+import { LOOK } from '../../(learner)/_themes/studio/look';
 import { readPolicyAction } from '../accept-action';
 import { AccountPolicies } from '../AccountPolicies';
+
+/** The Room look shows it as a part of what comes from the company. */
+const InStudio = withLook(LOOK, Shared);
 
 vi.mock('../accept-action', () => ({ readPolicyAction: vi.fn() }));
 vi.mock(
