@@ -8,10 +8,14 @@ import {
 } from '@open-lms/contracts';
 import { recordLtiScore, schema } from '@open-lms/db';
 import {
+  awardsOf,
+  expiresIn,
+  giveCertificates,
   seedCourse,
   seedInModules,
   seedLtiLearner,
   startedLaunch,
+  stored,
   VIDEO_CONTENT,
 } from '@open-lms/db/testing';
 import { type Actor } from '../../__tests__/world.js';
@@ -72,6 +76,48 @@ describe('the score of a SCORM course', () => {
     await say(2, { 'cmi.core.score.raw': '80', 'cmi.core.lesson_status': 'passed' }, 'finish');
     expect(await now()).toEqual([
       { ...NONE, scaled: 0.8, raw: 80, verdict: 'passed', final: true },
+    ]);
+  });
+
+  it('reports the last pass even when that round gave no new certificate', async () => {
+    const at = await playable(w);
+    const { courseId, learner } = at;
+    const [enrolment] = await stored.enrolmentsOf(w.db, learner.id);
+    await giveCertificates(w.db, enrolment);
+    const pass = async (score: string) => {
+      const say = await open(at);
+      await say(0, { 'cmi.core.lesson_status': 'passed', 'cmi.core.score.raw': score }, 'finish');
+    };
+    const renew = () => learner.call('post', `/me/courses/${courseId}/certificate/renewal`);
+    const policy = (enabled: boolean) => (enabled ? { enabled, validForMonths: 12 } : { enabled });
+    const setCertificates = async (enabled: boolean) => {
+      const changed = await w.author.call('put', `/courses/${courseId}/certificate-settings`, {
+        settings: policy(enabled),
+        was: policy(!enabled),
+      });
+      expect(changed.status).toBe(200);
+    };
+    await pass('90');
+    await expiresIn(w.db, enrolment, 10);
+    const [original] = await awardsOf(w.db, enrolment);
+    const { completedAt } = (await reportsOf(courseId, learner.id)).row;
+    expect((await renew()).status).toBe(200);
+    await setCertificates(false);
+    await pass('95');
+    const refused = await renew();
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.details).toMatchObject([{ path: 'renewal.certificates_off' }]);
+    await setCertificates(true);
+    expect(await awardsOf(w.db, enrolment)).toEqual([original]);
+
+    expect((await renew()).status).toBe(200);
+    const { row } = await reportsOf(courseId, learner.id);
+    expect(row).toMatchObject({ completedAt, renewing: true, scores: [{ raw: 95, final: true }] });
+    await pass('99');
+    expect(await scoresOf(courseId, learner.id)).toMatchObject([{ raw: 99, final: true }]);
+    expect(await awardsOf(w.db, enrolment)).toEqual([
+      original,
+      expect.objectContaining({ withdrawnAt: null }),
     ]);
   });
 
