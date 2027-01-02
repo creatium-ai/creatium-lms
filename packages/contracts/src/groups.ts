@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AskTotal, ListTotal } from './list-total.js';
 import { oneSpelling } from './one-spelling.js';
 import { searchText } from './search-text.js';
+import { canBeSeen, NOT_SEEN } from './seen-name.js';
 
 export const GROUP_LIMITS = {
   name: 200,
@@ -35,7 +36,7 @@ const GroupName = z
       .max(GROUP_LIMITS.name)
       .regex(NO_CONTROL_CHARACTERS, CONTROL_MESSAGE)
       .regex(NO_INVISIBLE_CHARACTERS, 'Invisible characters are not allowed')
-      .regex(/\P{Default_Ignorable_Code_Point}/u, 'Use at least one character that can be seen'),
+      .refine(canBeSeen, NOT_SEEN),
   );
 
 // Line breaks are kept. Nothing, or only white space, means no description.

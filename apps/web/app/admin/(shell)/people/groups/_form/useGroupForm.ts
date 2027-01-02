@@ -1,6 +1,6 @@
 'use client';
 
-import { NewGroupBody } from '@open-lms/contracts';
+import { canBeSeen, Group, NewGroupBody } from '@open-lms/contracts';
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import type { GroupField, Invalid, Refused } from '../_actions/outcome';
 import { FIELD_COPY, GROUP_REASONS, reasonText } from '../_copy/groups';
@@ -22,6 +22,14 @@ interface FormState {
   problem: string | null;
 }
 const CLEAN: FormState = { errors: {}, problem: null };
+
+// Older groups can have an invisible name. Editing only their description sends no name.
+const keptName = NewGroupBody.extend({ name: Group.shape.name });
+
+function checkValues(values: GroupValues, original: string) {
+  const kept = original !== '' && values.name === original && !canBeSeen(original);
+  return (kept ? keptName : NewGroupBody).safeParse(values);
+}
 
 const errorsFor = (fields: readonly string[]): Errors => ({
   ...(fields.includes('name') ? { name: FIELD_COPY.name.invalid } : {}),
@@ -57,6 +65,7 @@ export function useGroupForm(
 ): GroupForm {
   const [values, setValues] = useState(initial);
   const [state, setState] = useState<FormState>(CLEAN);
+  const original = useRef(initial.name);
   const name = useRef<HTMLInputElement>(null);
   const description = useRef<HTMLTextAreaElement>(null);
   useEffect(() => name.current?.focus(), []);
@@ -69,7 +78,7 @@ export function useGroupForm(
   }, [state]);
   const submit = (event: FormEvent): void => {
     event.preventDefault();
-    const checked = NewGroupBody.safeParse(values);
+    const checked = checkValues(values, original.current);
     if (!checked.success) {
       const fields = checked.error.issues.map((issue) => String(issue.path[0]));
       setState({ errors: errorsFor(fields), problem: null });

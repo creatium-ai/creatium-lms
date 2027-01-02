@@ -111,6 +111,25 @@ describe('the group routes, signed in with a real token', () => {
     expect((await groupRow(t, id))?.name).toBe('After');
   });
 
+  it('saves no name that cannot be seen, neither new nor as a change', async () => {
+    const blank = '\u2800';
+    const made = await admin('post', '/groups', { name: blank });
+    expect(made.status).toBe(400);
+    expect(ErrorBody.parse(made.body).error.code).toBe('validation_failed');
+    const { id } = await newGroup('Seen');
+    expect((await admin('patch', `/groups/${id}`, { name: blank })).status).toBe(400);
+    expect((await groupRow(t, id))?.name).toBe('Seen');
+    const names = await t.db.select({ name: schema.groups.name }).from(schema.groups);
+    expect(names.map(({ name }) => name)).not.toContain(blank);
+  });
+
+  it('keeps an older name that cannot be seen while only the description changes', async () => {
+    const id = await seedGroup(t, org, { name: '\u2800' });
+    const res = await admin('patch', `/groups/${id}`, { description: 'Night shift' });
+    expect(res.status).toBe(200);
+    expect(await groupRow(t, id)).toMatchObject({ name: '\u2800', description: 'Night shift' });
+  });
+
   it('POST /groups/:id/members/add adds people', async () => {
     const { id } = await newGroup('Add to me');
     const res = await admin('post', `/groups/${id}/members/add`, { personIds: [ada, bob] });

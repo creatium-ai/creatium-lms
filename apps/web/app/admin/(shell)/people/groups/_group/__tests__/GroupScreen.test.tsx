@@ -109,6 +109,38 @@ describe('a group made by hand', () => {
     expect(button('Edit group')).toBeTruthy();
   });
 
+  it('lets a group with a blank braille name keep it when only the description changes', async () => {
+    const group = aGroup({ name: '\u2800' });
+    actions.changeGroupAction.mockResolvedValue({ kind: 'saved', group });
+    show({ view: view(group) });
+    await click('Edit group');
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Description' }));
+    await click('Save');
+    expect(actions.changeGroupAction).toHaveBeenCalledWith(GROUP_ID, {
+      description: null,
+      was: { description: group.description },
+    });
+  });
+
+  it('refuses another blank braille name but lets the editor repair the original', async () => {
+    const original = '\u2800';
+    actions.changeGroupAction.mockResolvedValue({ kind: 'saved', group: aGroup() });
+    show({ view: view({ name: original }) });
+    await click('Edit group');
+    const name = screen.getByRole('textbox', { name: 'Name' });
+    await userEvent.type(name, '\u2800');
+    await click('Save');
+    expect(actions.changeGroupAction).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(name);
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Sales');
+    await click('Save');
+    expect(actions.changeGroupAction).toHaveBeenCalledWith(GROUP_ID, {
+      name: 'Sales',
+      was: { name: original },
+    });
+  });
+
   it('checks the name before sending, and goes to it', async () => {
     show();
     await click('Edit group');

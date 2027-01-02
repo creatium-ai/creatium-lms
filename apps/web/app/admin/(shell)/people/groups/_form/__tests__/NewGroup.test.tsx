@@ -44,6 +44,14 @@ describe('making a group', () => {
     expect(actions.makeGroupAction).not.toHaveBeenCalled();
   });
 
+  it('does not send a blank braille name', async () => {
+    actions.makeGroupAction.mockResolvedValue({ kind: 'created', id: GROUP_ID });
+    await userEvent.type(name(), '\u2800');
+    await make();
+    expect(actions.makeGroupAction).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(name());
+  });
+
   it.each([
     ['name_taken', /Another group already has this name/],
     ['not_allowed', /You are not allowed to change groups/],

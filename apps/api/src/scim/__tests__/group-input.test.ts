@@ -26,6 +26,7 @@ describe('SCIM Group request bodies', () => {
   it.each([
     { displayName: '' },
     { displayName: 'Ab\u200bcd' },
+    { displayName: '\u2800' },
     { displayName: 'x'.repeat(201) },
     { displayName: 'Staff', schemas: ['urn:wrong'] },
     { displayName: 'Staff', schemas: [entraGroup] },
