@@ -20,6 +20,7 @@ import {
 import { toAccessDay, toByHand, toPathDay } from './course-days.js';
 import { toLessonFile } from '../lesson-files/shape.js';
 import { toVideoFile } from '../videos/shape.js';
+import { toLessonSettings, withoutLayout } from './lesson-settings.js';
 import { toLinkShown, toolContent } from './link-shown.js';
 import { ApiError } from '../errors.js';
 
@@ -161,8 +162,7 @@ export function toCourse(
     category: course.category,
     published: course.published,
     content: toContent(course, file),
-    ...(moduleCounts ? { moduleCounts } : {}),
-    inOrder: course.inOrder,
+    ...toLessonSettings(course, moduleCounts),
     thumbnailUrl: course.thumbnailUrl,
     coverPhoto: course.coverPhoto,
     coverVersion: course.coverVersion,
@@ -197,7 +197,7 @@ export function toMyCourse(item: MyCourseRow): MyCourse {
     ...{ state: item.state, countedAs: item.countedAs },
     ...(item.renewing ? { renewing: true } : {}),
     available: item.available,
-    course: item.course,
+    course: withoutLayout(item.course),
     attempt: toAttemptProgressOrNull(item.attempt),
     ...(item.itemCounts ? { itemCounts: item.itemCounts } : {}),
   };

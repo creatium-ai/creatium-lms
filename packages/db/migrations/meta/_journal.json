@@ -897,6 +897,13 @@
       "when": 1798797859579,
       "tag": "0129_pending_import_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 148,
+      "version": "7",
+      "when": 1798798999579,
+      "tag": "0148_course_outline_layout",
+      "breakpoints": true
     }
   ]
 }

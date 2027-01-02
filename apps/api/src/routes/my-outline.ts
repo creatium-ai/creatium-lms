@@ -37,6 +37,7 @@ export function registerMyOutline(api: Api, db: () => Database): void {
         ...toAccessDay(course),
         available: course.available,
         itemCounts,
+        outlineLayout: course.course.outlineLayout,
         attempt: toAttemptProgressOrNull(course.attempt),
         modules: modules.map((module) => ({ ...module, items: module.items.map(toItem) })),
       };

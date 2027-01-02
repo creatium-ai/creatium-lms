@@ -49,7 +49,7 @@ test('opens a module, a lesson and the curriculum on a phone', async ({ page, si
   await expect(basics).toHaveAttribute('aria-expanded', 'false');
   await basics.click();
   const video = learner.link(/Why price objections happen/);
-  await expect(video).toHaveCSS('min-height', '72px');
+  await expect(video).toHaveCSS('min-height', '56px');
   await expect(video.getByRole('button')).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
   await video.click();

@@ -1,0 +1,79 @@
+/* The ways to the modules beside this one, with where it is between them. */
+.steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  margin-top: 14px;
+}
+
+.steps p {
+  grid-column: 2;
+  grid-row: 1;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-soft);
+}
+
+.steps button {
+  display: inline-flex;
+  grid-column: 1;
+  grid-row: 1;
+  gap: 6px;
+  align-items: center;
+  justify-self: start;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px 14px 8px 10px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  text-align: start;
+  color: var(--teal);
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--button-large);
+}
+
+.steps button[data-after] {
+  grid-column: 3;
+  justify-self: end;
+  padding: 8px 10px 8px 14px;
+  text-align: end;
+}
+
+.steps button:hover {
+  background: var(--hover);
+}
+
+.steps button > span:not([aria-hidden]) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.steps svg {
+  flex: none;
+}
+
+/* On a phone each way has the room of half the page, under where it is. */
+@media (width < 700px) {
+  .steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .steps p {
+    grid-column: 1 / -1;
+    text-align: center;
+  }
+
+  .steps button,
+  .steps button[data-after] {
+    grid-row: 2;
+    place-self: stretch;
+  }
+
+  .steps button[data-after] {
+    grid-column: 2;
+    justify-content: flex-end;
+  }
+}

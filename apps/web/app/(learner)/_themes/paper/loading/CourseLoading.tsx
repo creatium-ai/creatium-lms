@@ -34,13 +34,13 @@ function HeroShape(): JSX.Element {
 function ModuleShape(): JSX.Element {
   return (
     <div data-head>
-      <span className={list.number}>
-        <b>
+      <span className={list.head}>
+        <span className={list.number}>
           <Line width="62px" />
-        </b>
-      </span>
-      <span className={list.title}>
-        <Line width="40%" />
+        </span>
+        <span className={list.title}>
+          <Line width="40%" />
+        </span>
       </span>
     </div>
   );

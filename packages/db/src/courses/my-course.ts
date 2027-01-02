@@ -97,6 +97,8 @@ export interface MyCourse extends OwnMark, CourseAccess {
     linkHost: string | null;
     completion: LearnerCompletion | null;
     video?: VideoBefore;
+    /** How its author wants its modules shown. Left out: a list of modules. */
+    outlineLayout?: CourseRecord['outlineLayout'];
   };
   /** How far the person is with the course as a whole. */
   attempt: AttemptState | null;
@@ -142,6 +144,13 @@ export function linkHostOf(course: Played<CourseKindName | null>): string | null
     : null;
 }
 
+/** Left out where learners see what they always did. */
+const layoutOf = ({
+  hasModules,
+  outlineLayout,
+}: CourseRecord): Pick<MyCourse['course'], 'outlineLayout'> =>
+  hasModules && outlineLayout !== 'modules' ? { outlineLayout } : {};
+
 /** What a course says of itself before it is opened. */
 export function toSeenCourse(
   course: CourseRecord,
@@ -154,6 +163,7 @@ export function toSeenCourse(
     linkHost: linkHostOf(course),
     completion: kind === null ? null : completionOf({ ...course, kind }),
     ...videoBeforeOf(course, attempt),
+    ...layoutOf(course),
   };
 }
 

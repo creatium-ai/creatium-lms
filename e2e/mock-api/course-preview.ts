@@ -81,6 +81,7 @@ function outlineOf(course: Course, held: CourseModules): MyOutline {
     itemCounts: { total: lessons.filter((lesson) => !lesson.optional).length, completed: 0 },
     attempt: null,
     ...(course.inOrder && { inOrder: true }),
+    outlineLayout: course.outlineLayout,
     modules: shownModules(held.modules).map((module) => ({
       id: module.id,
       title: module.title,

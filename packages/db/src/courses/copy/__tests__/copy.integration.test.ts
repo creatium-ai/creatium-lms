@@ -64,6 +64,7 @@ describe('the copy of a course', () => {
       category: 'Safety',
       coverPhoto: 'desk-forest',
       inOrder: true,
+      outlineLayout: 'lessons' as const,
     };
     const id = await seedCourse(t.db, org, { ...about, modulesRevision: 7 });
     const copy = await copied(id);

@@ -37,6 +37,7 @@ export * from './made-picture.js';
 export * from './modules.js';
 export * from './moodle-file.js';
 export * from './my-outline.js';
+export * from './outline-layout.js';
 export * from './my-summary.js';
 export * from './page.js';
 export * from './paging.js';

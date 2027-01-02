@@ -9,6 +9,7 @@ import { CategoryField } from './CategoryField';
 import { isKeepingFile, type FieldErrors, type FormRules, type FormValues } from './course-form';
 import { FORM_COPY as C } from './form-copy';
 import { pasteEmbed } from './link-shown';
+import { OutlineField } from './OutlineField';
 import { ObjectivesField } from './ObjectivesField';
 import { PageNote } from './PageNote';
 import * as S from './styles';
@@ -187,6 +188,7 @@ export function CourseFields(props: FieldsProps & { rules: FormRules }): JSX.Ele
     <>
       <DetailFields {...fields} />
       <OrderField {...fields} />
+      <OutlineField {...fields} />
       {rules.contentFixed ? null : <ContentFields {...fields} rules={rules} />}
     </>
   );

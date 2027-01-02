@@ -20,6 +20,7 @@ const newCourse = (body: CreateCourseBody, content: CourseContentValues | null):
   thumbnailUrl: body.thumbnailUrl,
   coverPhoto: body.coverPhoto,
   inOrder: body.inOrder,
+  outlineLayout: body.outlineLayout,
 });
 
 /** The course of this request, new or, for a try sent again, the one that is there. */

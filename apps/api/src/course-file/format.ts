@@ -15,6 +15,7 @@ import {
   MAX_COURSE_MODULES,
   MAX_MODULE_ITEMS,
   NewTitle,
+  OutlineLayout,
   UploadLessonFileQuery,
 } from '@open-lms/contracts';
 import { z } from 'zod';
@@ -34,8 +35,11 @@ const FILE_LESSON_VERSION = 4;
 export const ORDER_VERSION = 5;
 const OPTIONAL_VERSION = 6;
 const HIDDEN_VERSION = 7;
-/** The newest that is read here. It knows when lessons open. */
-export const NEWEST_VERSION = 8;
+const OPENING_VERSION = 8;
+/** It knows how learners see the lessons. The numbers before it belong to other kinds of files. */
+export const LAYOUT_VERSION = 21;
+/** The newest that is read here. */
+export const NEWEST_VERSION = LAYOUT_VERSION;
 
 const inFolder = (pattern: RegExp) => z.string().regex(pattern, 'Not a file of a course file');
 
@@ -159,6 +163,8 @@ export const CourseFile = z
     category: Category.nullable(),
     /** Whether its lessons open one after another. */
     inOrder: z.boolean(),
+    /** How learners see its modules and lessons. Left out: a list of modules. */
+    outlineLayout: OutlineLayout.optional(),
     cover: Cover.nullable(),
     /** What a course without modules opens. */
     content: CourseContent.nullable(),
@@ -196,7 +202,7 @@ type Marks = Partial<Pick<z.infer<typeof Lesson>, 'optional' | 'hidden' | 'opens
 /** The first version that knows what the author set on these lessons and modules. */
 function markedVersion(all: readonly Marks[]): number | undefined {
   if (all.some(({ opens }) => opens)) {
-    return NEWEST_VERSION;
+    return OPENING_VERSION;
   }
   if (all.some(({ hidden }) => hidden)) {
     return HIDDEN_VERSION;

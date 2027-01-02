@@ -3,7 +3,13 @@ import { type CourseContents, type Opening, type PlayedPackage } from '@open-lms
 import { seal } from '../lti/sealing.js';
 import { shownOpening } from '../routes/lesson-opening.js';
 import { toLinkShown } from '../routes/link-shown.js';
-import { type ContentInFile, type CourseFile, headerOf, type ItemContentInFile } from './format.js';
+import {
+  type ContentInFile,
+  type CourseFile,
+  headerOf,
+  LAYOUT_VERSION,
+  type ItemContentInFile,
+} from './format.js';
 import {
   foldersOf,
   type NamedFile,
@@ -170,6 +176,10 @@ const marked = ({ title, optional, hidden, ...opening }: Marked & Partial<Openin
   ...shownOpening(opening),
 });
 
+/** The usual layout is not said, so that an older LMS still takes the file. */
+const layoutIn = ({ hasModules, outlineLayout }: CourseContents['course']) =>
+  hasModules && outlineLayout !== 'modules' ? { version: LAYOUT_VERSION, outlineLayout } : {};
+
 /** What `course.json` says. */
 export function describe(
   contents: CourseContents,
@@ -203,6 +213,7 @@ export function describe(
   return {
     ...headerOf(inModules, content),
     ...{ title, description, objectives, category, inOrder },
+    ...layoutIn(course),
     cover: coverOf(course, cover),
     content,
     modules: inModules,

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { OutlineLayout } from './outline-layout.js';
 import { LinkCompletionRule, storedAddress } from './content.js';
 
 // Only compared with what is stored, so the limits of a text that is saved do not hold here.
@@ -33,6 +34,7 @@ export const CourseWas = z
     // Older stored names may differ only in their spaces.
     category: z.string().nullable(),
     content: ContentWas,
+    outlineLayout: OutlineLayout,
     /**
      * Which uploaded picture it had, or null for none. Compared when another picture is chosen: it
      * would delete an uploaded one for good.

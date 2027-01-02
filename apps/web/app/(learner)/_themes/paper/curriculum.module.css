@@ -1,15 +1,25 @@
-/* The modules of a course: a card each, as in the admin area. A phone has them on the page itself. */
+/* The modules of a course: a light card each, as in the admin area. */
 .sheet {
+  display: grid;
+  gap: 12px;
   min-width: 0;
 }
 
 .sheet h2 {
-  margin-bottom: 6px;
+  margin-bottom: 4px;
   font-size: 20px;
   font-weight: 500;
   line-height: 26px;
   letter-spacing: -0.02em;
   color: var(--teal);
+}
+
+.module {
+  min-width: 0;
+  padding: 4px 18px;
+  background: var(--course-card);
+  border: 1px solid var(--glass-edge);
+  border-radius: 20px;
 }
 
 .module h3 {
@@ -23,25 +33,25 @@
   gap: 14px;
   align-items: center;
   width: 100%;
-  min-height: 60px;
+  min-height: 64px;
   padding: 8px 0;
   text-align: start;
 }
 
+/* On a phone the number stands over the name, so that a long name keeps its room. */
+.head {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
 .number {
   flex: none;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
+  line-height: 20px;
   color: var(--number);
-}
-
-.number b {
-  font-weight: inherit;
-}
-
-.number i {
-  display: none;
-  font-style: normal;
 }
 
 .title {
@@ -87,16 +97,9 @@
   rotate: 180deg;
 }
 
-.module .number svg {
-  rotate: none;
-  stroke: currentcolor;
-}
-
 .module ul {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 2px;
-  padding-bottom: 12px;
 }
 
 .module ul[hidden] {
@@ -106,34 +109,16 @@
 .lesson {
   position: relative;
   display: flex;
-  gap: 14px;
+  gap: 12px;
   align-items: center;
-  min-height: 62px;
+  min-height: 56px;
   padding: 10px 0;
+  border-top: 1px solid var(--line);
 }
 
 .lesson:has(a):hover b {
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-
-.kind {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  color: var(--number);
-  background: color-mix(in srgb, var(--gold-tint) 50%, transparent);
-  border-radius: 12px;
-}
-
-.kind svg {
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .name {
@@ -183,28 +168,30 @@
   display: block;
 }
 
-.done {
+.mark {
+  display: grid;
   flex: none;
+  place-items: center;
+  width: 20px;
+  color: var(--ink-soft);
+}
+
+.mark[data-done='true'] {
   color: var(--teal-mid);
 }
 
 @media (width >= 700px) {
   .sheet {
-    display: grid;
     gap: 14px;
   }
 
   .sheet h2 {
-    margin-bottom: 4px;
     font-size: 22px;
     line-height: 28px;
   }
 
   .module {
     padding: 4px 24px;
-    background: var(--course-card);
-    border: 1px solid var(--glass-edge);
-    border-radius: 20px;
   }
 
   .module button,
@@ -212,97 +199,23 @@
     min-height: 58px;
   }
 
+  .head {
+    display: flex;
+    gap: 14px;
+    align-items: baseline;
+  }
+
+  .number {
+    font-size: 15px;
+  }
+
   .title {
     font-size: 18px;
     line-height: 24px;
   }
 
-  .module ul {
-    gap: 0;
-    padding-bottom: 0;
-  }
-
   .lesson {
-    border-top: 1px solid var(--line);
-  }
-}
-
-/* A phone shows names and what is done. The kind of a lesson is its small picture. */
-@media (width < 700px) {
-  .module button,
-  .module [data-head] {
-    gap: 10px;
-    min-height: 52px;
-  }
-
-  /* The count goes under the title, so that a long title keeps its room. */
-  .module button:has(small[data-count]),
-  .module [data-head]:has(small[data-count]) {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    row-gap: 0;
-  }
-
-  .module h3 small[data-count] {
-    grid-row: 2;
-    grid-column: 2;
-    text-align: start;
-  }
-
-  .number {
-    display: grid;
-    place-items: center;
-    min-width: 18px;
-    height: 24px;
-    font-size: 14px;
-  }
-
-  .number b {
-    display: none;
-  }
-
-  .number i {
-    display: grid;
-  }
-
-  .number[data-done='true'] {
-    color: var(--teal-mid);
-  }
-
-  .title,
-  .name b {
-    font-size: 16px;
-  }
-
-  .module small {
-    font-size: 14px;
-  }
-
-  .lesson {
-    gap: 12px;
-    min-height: 48px;
-    padding: 6px 12px 6px 28px;
-  }
-
-  .kind {
-    width: 20px;
-    height: 20px;
-    color: var(--ink-soft);
-    background: none;
-    border-radius: 0;
-  }
-
-  .lesson[data-next='true'] b,
-  .lesson[data-next='true'] .kind {
-    font-weight: 600;
-    color: var(--number);
-  }
-
-  .type {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+    gap: 14px;
+    min-height: 62px;
   }
 }

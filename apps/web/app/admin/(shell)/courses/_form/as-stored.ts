@@ -4,7 +4,7 @@ import { secondsOf } from './length';
 import { linesOf } from './objectives';
 
 // The category has a way of its own, `categoryToSave`: its new name is shown in place of the old.
-export const DETAILS = ['title', 'description', 'objectives', 'content'] as const;
+export const DETAILS = ['title', 'description', 'objectives', 'content', 'outlineLayout'] as const;
 export type Detail = (typeof DETAILS)[number];
 
 export const fieldsOf = (detail: Detail): readonly (keyof FormValues)[] =>
@@ -35,7 +35,7 @@ function plain(known: Known, detail: Detail): string {
   }
   return detail === 'objectives'
     ? linesOf(values.objectives).filter(Boolean).join('\n')
-    : values[detail].replace(/\r\n?/g, '\n').trim();
+    : (values[detail] ?? '').replace(/\r\n?/g, '\n').trim();
 }
 
 const typedLines = ({ objectives }: FormValues): string =>

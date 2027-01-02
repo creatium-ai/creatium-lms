@@ -7,6 +7,7 @@ import {
   LearnerCompletion,
 } from './attempt.js';
 import { Renewing } from './certificate-renewal.js';
+import { OutlineLayout } from './outline-layout.js';
 import { CompletedDay } from './completion-mark.js';
 import { CourseKind, LinkActivity, LinkOpening } from './content.js';
 import { CourseCover } from './cover.js';
@@ -104,6 +105,8 @@ export const MyOutline = z.object({
    * packages alone: the page works out the order from what was done in it.
    */
   inOrder: z.boolean().optional(),
+  /** How its author wants the modules and lessons shown. Left out: a list of modules. */
+  outlineLayout: OutlineLayout.optional().catch(undefined),
   /** The course as a whole: the average of its required items. Nothing is reported to its id. */
   attempt: AttemptProgress.nullable(),
   modules: z.array(MyModule),

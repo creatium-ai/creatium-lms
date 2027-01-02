@@ -41,6 +41,7 @@ export const COURSE_FIELDS = [
   'thumbnailUrl',
   'content',
   'inOrder',
+  'outlineLayout',
 ] as const;
 export type CourseField = (typeof COURSE_FIELDS)[number];
 // A certificate policy is on its own row, outside the editable course columns.

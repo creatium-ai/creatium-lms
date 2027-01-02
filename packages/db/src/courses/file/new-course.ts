@@ -73,6 +73,8 @@ export interface CourseFromFile {
   objectives: string[];
   category: string | null;
   inOrder: boolean;
+  /** Left out: a list of modules. */
+  outlineLayout?: CourseRow['outlineLayout'];
   thumbnailUrl: string | null;
   coverPhoto: string | null;
   cover?: Later<NewCoursePicture>;
