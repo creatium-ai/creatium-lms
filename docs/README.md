@@ -99,8 +99,11 @@ The long versions, with every setting and command.
 **Features**
 
 - [The library](library.md) and [due dates](course-due-dates.md)
+- [The question bank](question-bank.md)
+- [Online meetings](online-meetings.md) for classroom sessions
 - [Renewing a certificate](certificate-renewal.md)
 - [Assign courses from a spreadsheet](assign-from-a-spreadsheet.md)
+- [Update courses from another system](courses-from-another-system.md)
 - [Write a book with chapters](books.md)
 - [A course as a file](course-file.md)
 - [Analytics](analytics.md) and the [audit log](audit-log.md)

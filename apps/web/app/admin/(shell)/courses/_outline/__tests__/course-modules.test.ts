@@ -37,6 +37,16 @@ describe('what a course is made of', () => {
     expect(curriculumOf(aCourse({ content: null }))).toEqual([]);
   });
 
+  it('calls a package without tracking a content package, which is done on opening', () => {
+    expect(itemOf(aCourse({ content: { kind: 'scorm', untracked: true } }))).toEqual({
+      key: 'content',
+      kind: 'scorm',
+      untracked: true,
+      name: 'Content package',
+      about: 'Done as soon as the learner opens it',
+    });
+  });
+
   it('says how long a video is, or that nobody said yet', () => {
     expect(itemOf(aVideo())?.about).toBe('12 min 34 s. Done when 90% of it has been watched');
     const content = {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ChapterChoices, type ChapterChoice } from './book-routes.js';
 import type { PageBlock } from './page-blocks.js';
 import type { PageDoc } from './page.js';
 
@@ -12,7 +13,14 @@ const ChapterId = z.string().regex(/^[a-z0-9]{1,32}$/);
 export const Book = z.strictObject({
   version: z.literal(1),
   chapters: z
-    .array(z.strictObject({ id: ChapterId, level: z.literal([1, 2]), at: z.int().nonnegative() }))
+    .array(
+      z.strictObject({
+        id: ChapterId,
+        level: z.literal([1, 2]),
+        at: z.int().nonnegative(),
+        choices: ChapterChoices.optional(),
+      }),
+    )
     .min(1)
     .max(MAX_CHAPTERS),
 });
@@ -22,6 +30,8 @@ export interface Chapter {
   level: 1 | 2;
   title: string;
   content: PageBlock[];
+  /** Where the reader can go from here. Without any in the book, it is read in its order. */
+  choices?: ChapterChoice[] | undefined;
 }
 function titleAt(block?: PageBlock): string {
   if (block?.type !== 'heading' || block.content?.length !== 1) {
@@ -55,9 +65,10 @@ export function validBook({ book, content }: PageDoc): boolean {
 }
 export function chaptersOf({ book, content }: PageDoc): Chapter[] {
   return (
-    book?.chapters.map(({ at, id, level }, i) => ({
+    book?.chapters.map(({ at, id, level, choices }, i) => ({
       id,
       level,
+      ...(choices && { choices }),
       title: titleAt(content[at]),
       content: content.slice(at + 1, book.chapters[i + 1]?.at),
     })) ?? []
@@ -65,7 +76,7 @@ export function chaptersOf({ book, content }: PageDoc): Chapter[] {
 }
 export function bookDoc(entries: readonly Chapter[]): PageDoc {
   const content: PageBlock[] = [];
-  const chapters = entries.map(({ id, title, level, content: body }) => {
+  const chapters = entries.map(({ id, title, level, content: body, choices }) => {
     const at = content.length;
     content.push(
       {
@@ -75,7 +86,7 @@ export function bookDoc(entries: readonly Chapter[]): PageDoc {
       },
       ...body,
     );
-    return { id, level, at };
+    return { id, level, at, ...(choices && { choices }) };
   });
   return { type: 'doc', content, book: { version: 1, chapters } };
 }

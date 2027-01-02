@@ -15,7 +15,7 @@ export function registerLessonReport(api: Api, db: () => Database): void {
     response: LessonReport,
     errors: ['not_found'],
     handler: async ({ principal, scope, params: { courseId }, query }) => {
-      await mustSeeAmong(db(), { principal, scope }, query);
+      await mustSeeAmong(db(), { principal, scope }, courseId, query);
       const items = await lessonReport(db(), { scope, courseId, ...query });
       if (!items) {
         throw noSuchCourse();

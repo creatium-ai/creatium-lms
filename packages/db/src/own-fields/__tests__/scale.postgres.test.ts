@@ -123,7 +123,7 @@ describe.skipIf(!url)(`${PEOPLE} people with 20 fields each`, { timeout: 240_000
     expect(saved).toMatchObject({ ok: true });
     const given: string[] = [];
     await timed('the file of one person read', LIMIT_MS.one * 4, () =>
-      readPersonData(db, person, ({ as }, rows) => {
+      readPersonData(db, { ...person, isOneself: true }, ({ as }, rows) => {
         given.push(...rows.map(() => as));
       }),
     );

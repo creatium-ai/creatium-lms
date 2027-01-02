@@ -62,4 +62,4 @@ export function replay(
 
 /** Whether a launch goes on with data an earlier one left, by its version's rules. */
 export const carriesOn = (version: ScormVersionName, state: unknown): boolean =>
-  runtimeOf(version).carriesOn(state);
+  version !== 'ims' && runtimeOf(version).carriesOn(state);

@@ -196,7 +196,7 @@ export function packageCourse(kind: 'scorm' | 'cmi5', over: Partial<MyCourse> = 
 
 export const CONTENT_ORIGIN = 'https://pkg.content.example.org';
 // Twelve hours after the launch, by the server's clock.
-const EXPIRES = '2026-12-01T21:00:00.000Z';
+export const EXPIRES = '2026-12-01T21:00:00.000Z';
 
 export function scormAnswer(mayRecord = false): LaunchResponse {
   const playerUrl = `${CONTENT_ORIGIN}/s/launch/`;

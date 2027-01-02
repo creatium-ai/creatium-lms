@@ -10,7 +10,7 @@ import type { PackageProblem } from './look';
 
 const AGAIN = 'Export it again from the tool that made it.';
 const NO_MANIFEST =
-  'It has no imsmanifest.xml or cmi5.xml at its top level, so it is not a package this LMS can play. Export the course for SCORM 1.2, SCORM 2004 or cmi5.';
+  'It has no imsmanifest.xml or cmi5.xml at its top level, so it is not a package this LMS can play. Export the course for SCORM 1.2, SCORM 2004, cmi5 or IMS content.';
 const TOO_BIG = 'It is over 512 MB. Make its videos and images smaller, then export it again.';
 const NOT_ZIP = 'It is not a zip, or it is damaged. Export the package again, then choose that.';
 const ONE_AU =

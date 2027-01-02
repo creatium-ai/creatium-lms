@@ -11,7 +11,9 @@ import { CourseScreen, type Mark } from '../_course/CourseScreen';
 import { loadCountsOf } from '../_course/draft-counts';
 import { loadCourseView } from '../_course/load';
 import { courseName } from '../_course/title';
+import { loadEntries } from '../_entries/load';
 import { loadFeedback } from '../_feedback/load';
+import { loadGlossaryCard } from '../_glossary/load';
 import { loadGradesCard } from '../_grades/load';
 import { ComingPicture } from '../_cover/ComingPicture';
 import { isPictureComing } from '../_cover/load-making';
@@ -22,7 +24,10 @@ import { loadLearners } from '../_learners/load';
 import type { AddressParams } from '../_list/list-state';
 import { loadMayRead } from '../_mayread/load';
 import { loadModules } from '../_modules/load';
+import { hasSession, loadSessions } from '../_sessions/load';
+import { SessionsSection } from '../_sessions/SessionsSection';
 import { loadRemoved } from '../_removed/load';
+import { loadSkillsCard } from '../_skills/load';
 import { loadOtherTools } from '../_tool/load';
 
 interface PageProps {
@@ -32,7 +37,7 @@ interface PageProps {
 
 export const generateMetadata = adminTitle('courses', { name: courseName });
 
-const MARKS = ['added', 'changed', 'copied', 'enrol'] as const;
+const MARKS = ['added', 'changed', 'copied', 'again', 'offered', 'enrol'] as const;
 
 function markOf(query: AddressParams | undefined): Mark {
   return MARKS.find((mark) => query?.[mark] === '1') ?? null;
@@ -73,9 +78,22 @@ async function loadNumbers(course: Course, abilities: Abilities) {
     : { counts: await counting };
 }
 
+/** What an author writes around the lessons, and the skills they say it gives. */
+async function loadWritten(course: Course, { manageCourses, sendAnnouncements }: Abilities) {
+  if (!manageCourses) {
+    return { announcements: null, glossary: null, skills: null };
+  }
+  const [announcements, glossary, skills] = await Promise.all([
+    loadAnnouncementsCard(course, sendAnnouncements),
+    loadGlossaryCard(course.id),
+    loadSkillsCard(course.id),
+  ]);
+  return { announcements, glossary, skills };
+}
+
 /** What the page shows besides the course itself and its lessons. */
 async function loadParts(course: Course, abilities: Abilities, query: AddressParams, lms: string) {
-  const [people, address, tools, assistants, feedback, certificates, grades, announcements] =
+  const [people, address, tools, assistants, feedback, certificates, grades, written] =
     await Promise.all([
       loadPeople(course, abilities, query),
       openAddress(),
@@ -84,7 +102,7 @@ async function loadParts(course: Course, abilities: Abilities, query: AddressPar
       loadFeedback(course.id),
       abilities.manageCourses ? loadCertificateCard(course, lms) : null,
       abilities.manageCourses ? loadGradesCard(course.id) : null,
-      abilities.manageCourses ? loadAnnouncementsCard(course, abilities.sendAnnouncements) : null,
+      loadWritten(course, abilities),
     ]);
   const [assigned, catalog, joining, learners] = people;
   const cards = (
@@ -93,7 +111,7 @@ async function loadParts(course: Course, abilities: Abilities, query: AddressPar
       {joining?.card}
     </>
   );
-  const own = { assigned, catalog: cards, joining, learners, certificates, grades, announcements };
+  const own = { assigned, catalog: cards, joining, learners, certificates, grades, ...written };
   return { ...own, address, tools, assistants, feedback };
 }
 
@@ -101,6 +119,12 @@ async function loadParts(course: Course, abilities: Abilities, query: AddressPar
 async function askedFor(props: PageProps | undefined) {
   const [params, query] = await Promise.all([props?.params, props?.searchParams]);
   return { id: params?.id, query: query ?? {} };
+}
+
+/** The dates of its classroom sessions, or null where it has none. */
+async function sessionsOf({ id }: Course, content: Awaited<ReturnType<typeof loadModules>>) {
+  const sessions = hasSession(content) ? await loadSessions(id) : undefined;
+  return sessions === undefined ? null : <SessionsSection courseId={id} view={sessions} />;
 }
 
 export default adminPage('courses', async ({ me }, props: PageProps | undefined) => {
@@ -121,6 +145,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
       loadMayRead(course, me.permissions),
       isPictureComing(course),
     ]);
+  const entries = await loadEntries(course.id, content, abilities);
   return (
     <FullCourse full={joining?.full ?? false}>
       <CourseScreen
@@ -132,7 +157,9 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
         requests={joining?.requests}
         content={content}
         removed={removed}
+        sessions={await sessionsOf(course, content)}
         {...numbers}
+        entries={entries}
         atLearners={asksLearners(query)}
         mayRead={mayRead}
       />

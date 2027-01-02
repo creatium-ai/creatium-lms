@@ -11,6 +11,7 @@ import type { CurriculumItem, CurriculumModule } from './course-modules';
 import { KindIcon } from './KindIcon';
 import { LessonPreview } from './LessonPreview';
 import { OpeningLine } from '../_modules/OpeningLine';
+import { partsOf, PartsContext } from '../_modules/parts';
 import { moduleLine } from './module-line';
 import { EmptyModule } from './module-styles';
 import { NewTabName } from './NewTabName';
@@ -190,22 +191,24 @@ export function Curriculum(props: CurriculumProps): JSX.Element {
   const { modules, labelledBy, problem, look = 'cards' } = props;
   const [Modules, Empty] = look === 'rows' ? [R.Modules, R.Empty] : [S.Modules, S.Empty];
   return (
-    <Modules aria-labelledby={labelledBy}>
-      {problem}
-      {modules.length === 0 && !problem ? (
-        <Empty>
-          <S.Soft>{COPY.empty}</S.Soft>
-        </Empty>
-      ) : null}
-      {(problem ? [] : modules).map((module, index) => (
-        <Module
-          key={module.key}
-          module={module}
-          place={index + 1}
-          alone={modules.length === 1}
-          look={look}
-        />
-      ))}
-    </Modules>
+    <PartsContext.Provider value={{ parts: partsOf(modules), choices: [] }}>
+      <Modules aria-labelledby={labelledBy}>
+        {problem}
+        {modules.length === 0 && !problem ? (
+          <Empty>
+            <S.Soft>{COPY.empty}</S.Soft>
+          </Empty>
+        ) : null}
+        {(problem ? [] : modules).map((module, index) => (
+          <Module
+            key={module.key}
+            module={module}
+            place={index + 1}
+            alone={modules.length === 1}
+            look={look}
+          />
+        ))}
+      </Modules>
+    </PartsContext.Provider>
   );
 }

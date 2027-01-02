@@ -26,7 +26,7 @@ export const NOTES: Readonly<Record<AssignFileNote, string>> = {
   access_ended: 'Their access has ended. Change that on the People tab of the course.',
 };
 
-const REASONS: Readonly<Record<AssignFileReason, string>> = {
+export const REASONS: Readonly<Record<AssignFileReason, string>> = {
   extra_cells:
     'This line is split in the wrong place. Put quotes around a cell that has a comma in it.',
   no_person: 'It has no email.',
@@ -82,7 +82,7 @@ export function typedDatesText({ reason, typed, endsNow }: AssignFileRow): strin
 }
 
 /** In a few words, for a count of each. */
-const REASONS_IN_SHORT: Readonly<Record<AssignFileReason, string>> = {
+export const REASONS_IN_SHORT: Readonly<Record<AssignFileReason, string>> = {
   extra_cells: 'Split in the wrong place',
   no_person: 'No email',
   unknown_person: 'Email not in People',
@@ -99,11 +99,18 @@ const REASONS_IN_SHORT: Readonly<Record<AssignFileReason, string>> = {
   due_after_end: 'Due date after the end of access',
 };
 /** How many lines have each reason, the most first: one wrong title can stop hundreds of them. */
-export function reasonsText(rows: readonly AssignFileRow[]): string {
-  const counts = new Map<AssignFileReason, number>();
+export const reasonsText = (rows: readonly AssignFileRow[]): string =>
+  countedReasons(rows, REASONS_IN_SHORT);
+
+/** The same for the reasons of another kind of file. */
+export function countedReasons<Reason extends string>(
+  rows: readonly { reason?: Reason }[],
+  inShort: Readonly<Record<Reason, string>>,
+): string {
+  const counts = new Map<Reason, number>();
   rows.forEach(({ reason }) => reason && counts.set(reason, (counts.get(reason) ?? 0) + 1));
   return [...counts]
     .sort(([, one], [, other]) => other - one)
-    .map(([reason, count]) => `${REASONS_IN_SHORT[reason]}: ${number(count)}`)
+    .map(([reason, count]) => `${inShort[reason]}: ${number(count)}`)
     .join(' · ');
 }

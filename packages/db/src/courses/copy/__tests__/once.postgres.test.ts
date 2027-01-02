@@ -51,7 +51,7 @@ describe.runIf(url)('a copy asked for again while the first try still runs', () 
   it('waits for the first, and answers with its copy', async () => {
     const org = await seedOrganisation(db);
     const courseId = await divided(org);
-    const copy = () => copyCourse(db, unnamed(org), courseId, KEY);
+    const copy = () => copyCourse(db, unnamed(org), courseId, { key: KEY });
     const holder = await real.pool.connect();
     // No record can be written: the first copy stops with its course inserted and not committed.
     await holder.query('begin');
@@ -77,7 +77,9 @@ describe.runIf(url)('a copy asked for again while the first try still runs', () 
     const org = await seedOrganisation(db);
     const courseId = await divided(org);
     const actor = unnamed(org);
-    const made = (await copyCourse(db, actor, courseId, KEY)) as { course: { id: string } };
+    const made = (await copyCourse(db, actor, courseId, { key: KEY })) as {
+      course: { id: string };
+    };
     const { id } = made.course;
     if (was) {
       await deleteCourse(db, actor, id);
@@ -96,7 +98,7 @@ describe.runIf(url)('a copy asked for again while the first try still runs', () 
     const org = await seedOrganisation(db);
     const courseId = await divided(org);
     sent.length = 0;
-    await copyCourse(db, unnamed(org), courseId, KEY);
+    await copyCourse(db, unnamed(org), courseId, { key: KEY });
     await addSampleCourse(db, unnamed(org), 'https://learn.example.org/start');
 
     const inserts = sent.filter((query) => query.startsWith('insert into "courses"'));

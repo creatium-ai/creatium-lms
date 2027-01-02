@@ -1,6 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { asc, eq, sql } from 'drizzle-orm';
+import { type CollectionForm } from '../courses/collections/index.js';
 import { timeText } from '../courses/raw.js';
 import * as schema from '../schema.js';
+import { type QuestionSet } from '../schema.js';
 import { type Database } from '../sign-in.js';
 
 const { courseItems, courseModules, courses } = schema;
@@ -47,6 +50,83 @@ export const SCORM_ITEM = {
   completionRule: 'content_reports',
 } satisfies ItemValues;
 
+export const SESSION_ITEM = {
+  kind: 'session',
+  title: 'Meet the trainer',
+  description: 'A day of practice in small groups.',
+  contentUrl: null,
+  completionRule: 'on_result',
+} satisfies ItemValues;
+
+/** Questions of the bank, chosen or from a category, as a lesson. */
+export const questionsItem = (set: Partial<QuestionSet>) =>
+  ({
+    kind: 'questions',
+    title: 'Check what you know',
+    contentUrl: null,
+    completionRule: 'on_result',
+    questionSet: {
+      questionIds: [],
+      category: null,
+      count: null,
+      passPercent: 80,
+      tries: null,
+      showAnswers: true,
+      ...set,
+    },
+  }) satisfies ItemValues;
+
+/** The fields of `COLLECTION_ITEM`. The last one was taken out by its author. */
+export const ENTRY_FIELDS = {
+  name: '5b0c6f0e-1111-4d0e-9d55-0d0f5f8f6a01',
+  link: '5b0c6f0e-2222-4d0e-9d55-0d0f5f8f6a02',
+  gone: '5b0c6f0e-3333-4d0e-9d55-0d0f5f8f6a03',
+} as const;
+
+export const COLLECTION_FORM = {
+  fields: [
+    { id: ENTRY_FIELDS.name, label: 'Word', type: 'short_text', required: true },
+    { id: ENTRY_FIELDS.link, label: 'Read more', type: 'link', required: false },
+    { id: ENTRY_FIELDS.gone, label: 'Old', type: 'short_text', required: false, hidden: true },
+  ],
+  seenBy: 'everyone',
+  approval: false,
+  entriesNeeded: 2,
+} satisfies CollectionForm;
+
+/** A collection with `COLLECTION_FORM`, or with other settings. */
+export const collectionItem = (settings: Partial<CollectionForm> = {}) =>
+  ({
+    kind: 'collection',
+    title: 'Words we use',
+    contentUrl: null,
+    completionRule: 'on_result',
+    collection: JSON.stringify({ ...COLLECTION_FORM, ...settings }),
+  }) satisfies ItemValues;
+
+/** Someone's attempt at a collection, with one entry in it. */
+export async function seedEntry(
+  db: Database,
+  place: Record<'organisationId' | 'enrolmentId' | 'itemId', string>,
+  {
+    approvedAt = new Date(),
+    word = 'Onboarding',
+  }: { approvedAt?: Date | null; word?: string } = {},
+): Promise<{ attemptId: string; entryId: string }> {
+  const { organisationId } = place;
+  const [attempt] = await db
+    .insert(schema.attempts)
+    // The first number is for the course itself.
+    .values({ ...place, number: 2 })
+    .returning();
+  const answers = [{ fieldId: ENTRY_FIELDS.name, label: 'Word', value: word }];
+  const [entry] = await db
+    .insert(schema.collectionEntries)
+    .values({ id: randomUUID(), organisationId, attemptId: attempt.id, answers, approvedAt })
+    .returning();
+  return { attemptId: attempt.id, entryId: entry.id };
+}
+
 /** A lesson that opens an outside tool of the organisation. */
 export const toolItem = (ltiToolId: string) =>
   ({
@@ -66,14 +146,15 @@ export interface SeededModule {
 /** A module at the given place of a course. The course is marked as made of modules. */
 export async function seedModule(
   db: Database,
-  course: { organisationId: string; courseId: string },
+  { organisationId, courseId }: { organisationId: string; courseId: string },
   position = 0,
   title = `Module ${position + 1}`,
 ): Promise<SeededModule> {
-  await db.update(courses).set({ hasModules: true }).where(eq(courses.id, course.courseId));
+  await db.update(courses).set({ hasModules: true }).where(eq(courses.id, courseId));
   const [row] = await db
     .insert(courseModules)
-    .values({ ...course, position, title })
+    // Only these two: a module of the same course may be given, and has an id of its own.
+    .values({ organisationId, courseId, position, title })
     .returning();
   return { id: row.id, organisationId: row.organisationId, courseId: row.courseId };
 }

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest identifier="handbook" version="1.0"
+  xmlns="http://www.imsglobal.org/xsd/imscp_v1p1"
+  xmlns:imsmd="http://www.imsglobal.org/xsd/imsmd_v1p2">
+  <metadata>
+    <schema>IMS Content</schema>
+    <schemaversion>1.1.3</schemaversion>
+  </metadata>
+  <organizations default="menu">
+    <organization identifier="menu" structure="hierarchical">
+      <title>Safety handbook</title>
+      <item identifier="start" identifierref="page-start">
+        <title>Start here</title>
+      </item>
+      <item identifier="fire">
+        <title>Fire</title>
+        <item identifier="alarms" identifierref="page-alarms" parameters="?part=2">
+          <title>Alarms</title>
+        </item>
+        <item identifier="exits" identifierref="page-exits" isvisible="false">
+          <title>Exits</title>
+        </item>
+      </item>
+    </organization>
+  </organizations>
+  <resources>
+    <resource identifier="page-start" type="webcontent" href="index.html">
+      <file href="index.html" />
+      <file href="style.css" />
+    </resource>
+    <resource identifier="page-alarms" type="webcontent" href="fire/alarms.html">
+      <file href="fire/alarms.html" />
+    </resource>
+    <resource identifier="page-exits" type="webcontent" href="fire/exits.html">
+      <file href="fire/exits.html" />
+    </resource>
+  </resources>
+</manifest>

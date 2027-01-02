@@ -6,7 +6,7 @@ import { type RuleOfCourse, type RuleTarget } from './types.js';
 
 const { groups, orgUnits } = schema;
 
-async function targetExists(
+export async function targetExists(
   db: Database,
   organisationId: string,
   target: RuleTarget,

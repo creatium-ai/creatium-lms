@@ -20,7 +20,14 @@ import { CourseTable } from './CourseTable';
 import { CoursesProblem } from './CoursesProblem';
 import { CourseToolbar } from './CourseToolbar';
 import { HeadActions } from './HeadActions';
-import { clearedHref, hasFilters, listHref, OWN_PATH, type ListState } from './list-state';
+import {
+  assignCategoryPath,
+  clearedHref,
+  hasFilters,
+  listHref,
+  OWN_PATH,
+  type ListState,
+} from './list-state';
 import { ListNotices } from './ListNotices';
 import type { ListView } from './load';
 import { useListNavigation } from './navigation';
@@ -106,6 +113,7 @@ interface CourseListProps {
   area: Area;
   refusedSearch: boolean;
   deleted: boolean;
+  mayAssign: boolean;
   lead: ReactNode;
 }
 
@@ -121,7 +129,8 @@ function useUsedAddress({ recovered, state }: CoursesView, wrong: boolean, base:
   }, [recovered, wrong, state, base]);
 }
 
-function CourseList({ view, area, refusedSearch, deleted, lead }: CourseListProps): JSX.Element {
+function CourseList(props: CourseListProps): JSX.Element {
+  const { view, area, refusedSearch, deleted, mayAssign, lead } = props;
   const { base } = area;
   const router = useRouter();
   const { pending, go } = useListNavigation(view.state, base);
@@ -152,6 +161,7 @@ function CourseList({ view, area, refusedSearch, deleted, lead }: CourseListProp
           state={view.state}
           base={base}
           onRename={renaming.ask}
+          onAssign={mayAssign ? (name) => router.push(assignCategoryPath(name)) : undefined}
         />
       ) : (
         <CoursePage {...{ view, area, paging, show }} />
@@ -201,7 +211,7 @@ export function CoursesScreen({
       {view.kind === 'problem' ? (
         <CoursesProblem problem={view.problem} base={area.base} />
       ) : (
-        <CourseList {...{ view, area, refusedSearch, deleted, lead }} />
+        <CourseList {...{ view, area, refusedSearch, deleted, mayAssign, lead }} />
       )}
     </PageStack>
   );

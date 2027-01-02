@@ -4,7 +4,7 @@ import * as schema from '../schema.js';
 import { own, PLACE } from './person-tables.js';
 import { type GivenTable } from './types.js';
 
-/** What a person was sent, why they were chosen, and the phones their alerts go to. */
+/** What a person was sent, why they were chosen, what they turned off, and their phones. */
 export const NOTIFICATION_TABLES: readonly GivenTable[] = [
   {
     table: schema.notificationGroupMembers,
@@ -25,6 +25,16 @@ export const NOTIFICATION_TABLES: readonly GivenTable[] = [
     why: 'when they were chosen for notifications',
     gives: columns('created_at'),
     leaves: [...PLACE, 'notification_id'],
+    whose: own,
+  },
+  {
+    table: schema.mutedNotices,
+    time: schema.mutedNotices.createdAt,
+    file: 'person',
+    as: 'notices_off',
+    why: 'the emails and alerts they turned off',
+    gives: columns('notice channel created_at'),
+    leaves: PLACE,
     whose: own,
   },
   {

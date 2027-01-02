@@ -47,3 +47,17 @@ export function toolContent(
     ...(activity === 'assessment' && { activity, ...(skillIds?.length && { skillIds }) }),
   };
 }
+
+/** What has nothing of its own to open but the page that may be with it. */
+export const isPageBeside = (kind: string | null): kind is 'scorm' | 'cmi5' | 'session' =>
+  kind === 'scorm' || kind === 'cmi5' || kind === 'session';
+
+/** A package that is done when it is opened is a content package: nothing in it reports. */
+export const packageContent = <Kind extends 'scorm' | 'cmi5' | 'session'>(
+  kind: Kind,
+  { pageId, completionRule }: { pageId?: string | null; completionRule: string | null },
+) => ({
+  kind,
+  ...(pageId && { pageId }),
+  ...(kind === 'scorm' && completionRule === 'on_open' && { untracked: true as const }),
+});

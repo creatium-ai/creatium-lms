@@ -2,6 +2,10 @@ import { and, eq, sql } from 'drizzle-orm';
 import { attempts, courseItems, scormAttempts, scormPackages } from '../../schema.js';
 import { notDeletedIn } from '../not-deleted.js';
 import type { LessonBefore, LessonInOrder } from '../items/in-order.js';
+import { isForThem } from '../items/for-people.js';
+import { type Waits, waitsFor } from '../items/opens-when.js';
+import { type RulesIn } from '../items/rules-in.js';
+import { THE_ITEM } from '../items/shown.js';
 import { enoughOf, type Sets } from './enough.js';
 
 // A small data-only tree. Identifiers stay local to the upload even when copied to a new course.
@@ -25,18 +29,27 @@ export const ownRun = and(
   eq(scormAttempts.organisationId, courseItems.organisationId),
 );
 
-export const orderColumns = {
+const E = sql`enrolments`;
+
+/** What the order is found from. What the course has no rule for is not asked about. */
+export const orderColumns = ({ waits, people }: RulesIn = { waits: true, people: true }) => ({
   order: scormPackages.lessonOrder,
   upload: scormPackages.storagePrefix,
+  waits: waits ? waitsFor(THE_ITEM, E) : sql<Waits[] | null>`null::jsonb`,
+  others: people ? sql<boolean>`not ${isForThem(THE_ITEM, E)}` : sql<boolean>`false`,
   status: sql<string | null>`coalesce(nullif(${scormAttempts.success},'unknown'),
  case when ${attempts.completedAt} is not null then 'completed' end,
  ${scormAttempts.live}->>'lessonStatus',${scormAttempts.base}->>'lessonStatus')`,
-};
+});
 
 export interface OrderedLesson extends LessonInOrder {
   order: ScormOrder | null;
   upload: string | null;
   status: string | null;
+  /** What its author wants done first and is not. Null or left out: nothing. */
+  waits?: Waits[] | null;
+  /** It is for other people, so this learner never does it. */
+  others?: boolean;
 }
 interface Answer {
   met: boolean;
@@ -182,7 +195,10 @@ export function applyOrders(
     }
     const group: UploadLessons = uploads.get(upload) ?? { members: new Map(), lessons: [] };
     // Identifier lookup keeps the last member. Every lesson still has its own rule to check.
-    group.members.set(order.identifier, lesson);
+    // One for other people is waived, as a removed one is: nobody waits for what they cannot do.
+    if (!lesson.others) {
+      group.members.set(order.identifier, lesson);
+    }
     group.lessons.push(lesson);
     uploads.set(upload, group);
   }

@@ -252,6 +252,18 @@ describe('the courses list', () => {
     expect(others.queryByRole('link', { name: /See all/ })).toBeNull();
   });
 
+  it('leads to assigning a whole category, for a person who may', async () => {
+    const sections = [{ category: 'Sales & more', count: 1, courses: [PRICE] }];
+    const shown = view({ categories: ['Sales & more'], sections });
+    const { rerender } = show(shown);
+    expect(screen.queryByRole('button', { name: 'Assign Sales & more' })).toBeNull();
+    rerender(<CoursesScreen view={shown} mayAssign />);
+    await userEvent.click(screen.getByRole('button', { name: 'Assign Sales & more' }));
+    expect(router.push).toHaveBeenLastCalledWith(
+      '/admin/courses/categories?category=Sales+%26+more',
+    );
+  });
+
   it('narrows to one category, and back to all', async () => {
     const { rerender } = show(view({ categories: ['Sales', 'all'] }));
     await userEvent.click(screen.getByRole('button', { name: 'all' }));

@@ -14,7 +14,39 @@ A lesson or a module can open on a fixed day and time (`opens_at`), or some days
 - A date that is moved later closes the lesson again, also for somebody who opened it. What they saved is kept. A lesson that is open in a browser at that moment cannot save any more until it opens again.
 - Course previews open everything and show the date for somebody who starts now.
 - A copy of a course and a course file keep both kinds. The copied course says so when it has fixed dates.
+- Modules and lessons taken from another course keep theirs. A lesson taken without its module, and without a date of its own, takes the date of the module.
 - The API has one field, `opens`: `{ "at": "2027-01-05T14:00:00Z" }` or `{ "afterDays": 7 }`. Left out of a save, it stays as it is. `null` takes it away.
+
+### What comes first
+
+A lesson or a module can also wait for other things of the same course (`opens_when`): a finished lesson, a finished module, or a score of at least N percent in a lesson that gives one. With more than one, all of them or any of them. It works beside a date, and what a lesson and its module ask for must both be met. `items/opens-when` is the one rule, and `items/opening` joins it to the date.
+
+- A learner reads what opens the lesson, in its place: `opensAfter` names the lesson, or says the rest in `condition`. The lesson still counts as required.
+- Who started a lesson keeps it open, whatever is asked for later.
+- A score counts once the attempt is over: a SCORM package that is completed, passed or failed, a cmi5 `passed` or `failed`, a fully graded LTI score. A lesson of questions counts with its best try.
+- cmi5 content that is passed, or done where it does not have to be passed, is never scored again, and who passed questions gets no more tries. So that is always enough, whatever score is asked for (`items/score`). Nobody is kept out by a score they cannot improve.
+- A condition asks for nothing when what it names was removed, is hidden, gives no score, or is a module without a required lesson. The author sees that in the list.
+- A save in which something would wait for itself is refused (409, `opens`), also over several lessons. Hidden lessons count in that check, because they can be shown again. A removed lesson that comes back and would close such a circle loses its conditions.
+- A condition in the other direction to the course order lifts that order until the learner can go on, as a SCORM prerequisite does.
+- A copy of a course keeps the conditions, on its own lessons. Lessons copied into another course keep those on what was copied with them. In a course file they name lessons and modules by their number.
+- In the API they are in `opens.when`, for example `{ "when": { "match": "all", "conditions": [{ "lesson": "<id>", "percent": 80 }] } }`, alone or beside `at` or `afterDays`. What is sent in `opens` replaces all of it: a client that sends only a date removes the conditions. Left out, `opens` stays as it is.
+
+### For some people
+
+A lesson or a module can open for some people only (`opens_for`): who is in a group, or who has something in one of the company's own fields. That is a choice of a list, or the same text. With more than one, all of them or any of them. `items/for-people` is the one rule, and `items/opening` joins it to the date and to what comes first. What a lesson and its module ask for must both be met.
+
+- Everyone else sees the lesson in its place, closed, with "Opens for some people". Nobody is told which group or field that is.
+- For them it is as an optional lesson: it does not count for the course, and no other lesson waits for it.
+- Who started a lesson keeps it, also after they leave the group.
+- A group, a field or a choice that was removed asks for nothing. The author sees that in the list. When nothing is left, the lesson is for everyone again.
+- In the API it is `opensFor`, beside `opens`: `{ "match": "any", "conditions": [{ "group": "<id>" }, { "field": "<id>", "is": "<id of a choice, or text>" }] }`. Left out, it stays as it is. Null removes it.
+- An author reads the groups with `people.read`, and the fields that `GET /own-fields` gives them. Of a rule with anything else in it they only read `"hidden": true`, and cannot change it (409, `opensFor`).
+- A copy of a course keeps it. A lesson copied into another course without its module keeps both rules. When they do not fit in one, as with "any of these" in one of them, the copy is refused (409, `opensFor`) and the whole module can be copied.
+- A lesson that is taken out keeps the rule of its module too, for when it is restored. When the two do not fit in one, it comes back hidden, with its own rule, until an author shows it.
+- A course file does not have it: groups and fields are of one company. The page says so when a course is made from a file or a backup.
+- The list to choose from has the first 2,000 groups by name, and says when there are more.
+- When somebody joins or leaves a group, or a field of theirs changes, their progress is counted again with the next thing they do in the course. Without that, the `course-places` job does it: every minute it goes through the next 2,000 learners who still have such a course and are taking it. Who lost it, or whose access has ended, is counted again when they have it back. Who finished the course stays finished.
+- The settings warn an author when no other required lesson is for everyone: some people then have nothing that they have to do, and cannot finish the course.
 
 ## Database
 

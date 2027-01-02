@@ -20,6 +20,7 @@ import { type Log } from '../http/request-context.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { assertPlace, type Place } from './package-place.js';
+import { seesPeople } from './people-rules.js';
 import { type MediaStore } from '../storage/media-store.js';
 import { completeUpload } from '../videos/complete.js';
 import {
@@ -59,6 +60,7 @@ const contextOf = (
   store: store(),
   db: db(),
   actor: actorOf(principal, requestId),
+  sees: seesPeople(principal),
   log,
 });
 

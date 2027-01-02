@@ -25,7 +25,8 @@ import { organisations } from './organisations.js';
 import { packageOwner } from './package-owner.js';
 import { users } from './people.js';
 
-export const SCORM_VERSIONS = ['1.2', '2004'] as const;
+/** `ims`: an IMS content package. It is kept as SCORM is, and nothing in it reports. */
+export const SCORM_VERSIONS = ['1.2', '2004', 'ims'] as const;
 export const SCORM_SUCCESS = ['passed', 'failed', 'unknown'] as const;
 
 /** One uploaded package. A course plays its highest version; older ones stay for open attempts. */
@@ -83,7 +84,7 @@ export const scormPackages = pgTable(
       foreignColumns: [courses.id, courses.organisationId],
     }).onDelete('cascade'),
     check('scorm_packages_version_positive', sql`${t.version} >= 1`),
-    check('scorm_packages_scorm_version_known', sql`${t.scormVersion} in ('1.2', '2004')`),
+    check('scorm_packages_scorm_version_known', sql`${t.scormVersion} in ('1.2', '2004', 'ims')`),
   ],
 );
 

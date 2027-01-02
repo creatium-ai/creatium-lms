@@ -25,7 +25,7 @@ export function registerCourseCopyRoute(api: Api, db: () => Database): void {
     errors: ['company_storage_limit'],
     handler: async ({ principal, requestId, params, body, log }) => {
       const actor = actorOf(principal, requestId);
-      const copy = await copyCourse(db(), actor, params.courseId, body.key);
+      const copy = await copyCourse(db(), actor, params.courseId, body);
       if (!copy) {
         throw noSuchCourse();
       }

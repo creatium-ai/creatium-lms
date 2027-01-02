@@ -3,35 +3,48 @@
 import { Button } from '@open-lms/maker-ui';
 import { useEffect, useRef, useState, type JSX, type Ref } from 'react';
 import { VisuallyHidden } from '../../../_ui/parts';
-import { AddChosenToGroup } from './AddChosenToGroup';
+import { GIVE_COPY } from '../../courses/_give/copy';
+import { GiveDialog } from '../../courses/_give/GiveDialog';
+import { Problem } from '../../courses/_give/Problem';
+import { useEveryone } from '../../courses/_give/useEveryone';
+import { AddChosenToGroup, type ChosenDialogProps } from './AddChosenToGroup';
 import { countText } from './choice';
 import { CHOOSE_COPY as C } from './copy';
-import { EnrollChosen } from './EnrollChosen';
+import type { From } from '../../courses/_give/everyone';
 import * as S from './styles';
 import type { Choice } from './useChoice';
 
-type Open = 'enrol' | 'group' | null;
+type Open = 'give' | 'group' | null;
 
 interface BarProps {
   choice: Choice;
   count: string;
   onOpen: (open: Open) => void;
   onClear: () => void;
+  /** Null while the page shows everyone there is. */
+  onAll: (() => void) | null;
+  finding: boolean;
   height: Ref<HTMLElement>;
 }
 
-function Bar({ choice, count, onOpen, onClear, height }: BarProps): JSX.Element {
+function Bar(props: BarProps): JSX.Element {
+  const { choice, count, onOpen, onClear, onAll, finding, height } = props;
   return (
     <S.Bar ref={height} aria-label={C.region} data-choice-bar="">
       <S.Count>{count}</S.Count>
       <S.Actions>
-        {choice.may.enrol ? <Button onClick={() => onOpen('enrol')}>{C.enrol}</Button> : null}
+        {choice.may.enrol ? <Button onClick={() => onOpen('give')}>{GIVE_COPY.give}</Button> : null}
         {choice.may.group ? (
           <Button variant="secondary" onClick={() => onOpen('group')}>
             {C.group}
           </Button>
         ) : null}
       </S.Actions>
+      {onAll === null ? null : (
+        <Button variant="tertiary" loading={finding} onClick={onAll}>
+          {C.all}
+        </Button>
+      )}
       <Button variant="tertiary" onClick={onClear}>
         {C.clear}
       </Button>
@@ -62,15 +75,30 @@ function useLeave(choice: Choice | null, open: Open, onLeft: () => void): () => 
 }
 
 export interface ChoiceBarProps extends OnPage {
+  /** The whole list, as it is filtered. Null while the page shows all of it. */
+  all: From | null;
   /** Where the focus goes when the bar is gone. */
   onLeft: () => void;
   /** Watches how tall the bar is, for the room a phone keeps under the list. */
   height: Ref<HTMLElement>;
 }
 
+/** What is open for the chosen: their courses, or their group. */
+function Opened({ open, chosen, onClose }: { open: Open } & ChosenDialogProps) {
+  if (open === null) {
+    return null;
+  }
+  return open === 'give' ? (
+    <GiveDialog people={chosen} onClose={onClose} />
+  ) : (
+    <AddChosenToGroup chosen={chosen} onClose={onClose} />
+  );
+}
+
 /** The bar for the chosen, and the two things it can do with them. */
-export function ChoiceBar({ choice, pageIds, onLeft, height }: ChoiceBarProps) {
+export function ChoiceBar({ choice, pageIds, all, onLeft, height }: ChoiceBarProps) {
   const [open, setOpen] = useState<Open>(null);
+  const everyone = useEveryone((found) => choice?.add(found));
   const leave = useLeave(choice, open, onLeft);
   if (choice === null) {
     return null;
@@ -82,7 +110,6 @@ export function ChoiceBar({ choice, pageIds, onLeft, height }: ChoiceBarProps) {
     }
   };
   const { chosen } = choice;
-  const Chosen = open === 'enrol' ? EnrollChosen : AddChosenToGroup;
   return (
     <>
       {chosen.size === 0 ? null : (
@@ -91,10 +118,15 @@ export function ChoiceBar({ choice, pageIds, onLeft, height }: ChoiceBarProps) {
           count={countText(chosen, pageIds)}
           onOpen={setOpen}
           onClear={leave}
+          onAll={all && (() => everyone.ask(all))}
+          finding={everyone.busy}
           height={height}
         />
       )}
-      {open === null ? null : <Chosen chosen={chosen} onClose={close} />}
+      <Opened open={open} chosen={chosen} onClose={close} />
+      {everyone.problem === null ? null : (
+        <Problem title={C.all} text={everyone.problem} onClose={everyone.forget} />
+      )}
     </>
   );
 }

@@ -2,16 +2,16 @@ import { sql } from 'drizzle-orm';
 import { dueAtOfEnrolment } from '../courses/due.js';
 import { columns } from '../move/types.js';
 import * as schema from '../schema.js';
-import { cleanAnswers, cleanState } from './clean.js';
-import { courseTitle, groupName, itemTitle, pathTitle, teamName } from './names.js';
-import { ofAttempt, own, PLACE } from './person-tables.js';
+import { ATTEMPT_TABLES } from './attempt-tables.js';
+import { cleanAnswers, cleanNote } from './clean.js';
+import { LEARNING_PATH_TABLES } from './learning-path-tables.js';
+import { courseTitle, groupName, itemTitle, teamName } from './names.js';
+import { ofEnrolment, own, PLACE } from './person-tables.js';
 import { RESULT_TABLES } from './result-tables.js';
-import { type GivenTable, type PersonKey } from './types.js';
+import { type GivenTable } from './types.js';
 
 const IN_COURSE = [...PLACE, 'course_id'];
 const COURSE = { course: courseTitle(sql`course_id`) };
-const ofEnrolment = ({ userId }: PersonKey) =>
-  sql`enrolment_id in (select e.id from enrolments e where e.user_id = ${userId})`;
 
 /** What a person learns, how far they got and how well. */
 export const LEARNING_TABLES: readonly GivenTable[] = [
@@ -26,6 +26,20 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     leaves: [...IN_COURSE, ...columns('completed_by completed_reason')],
     // The day that counts wherever the LMS shows one, and the day of this person alone.
     reads: { ...COURSE, due_at: dueAtOfEnrolment, own_due_at: sql`due_at` },
+    whose: own,
+  },
+  {
+    table: schema.courseGroupMembers,
+    time: schema.courseGroupMembers.createdAt,
+    file: 'learning',
+    as: 'course_groups',
+    why: 'the groups they are in inside their courses',
+    gives: columns('created_at'),
+    leaves: [...IN_COURSE, 'group_id'],
+    reads: {
+      ...COURSE,
+      group: sql`(select g.name from course_groups g where g.id = group_id)`,
+    },
     whose: own,
   },
   {
@@ -86,6 +100,19 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     large: 10,
   },
   {
+    table: schema.learnerNotes,
+    time: schema.learnerNotes.createdAt,
+    file: 'learning',
+    as: 'lesson_notes',
+    why: 'the notes they wrote for themselves',
+    gives: columns('text at_seconds created_at updated_at'),
+    leaves: [...IN_COURSE, ...columns('id item_id version')],
+    reads: { ...COURSE, lesson: itemTitle(sql`item_id`) },
+    whose: own,
+    onlyForOneself: true,
+    clean: cleanNote,
+  },
+  {
     table: schema.enrolmentRuleCoverage,
     time: schema.enrolmentRuleCoverage.since,
     file: 'learning',
@@ -111,74 +138,8 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     reads: COURSE,
     whose: own,
   },
-  {
-    table: schema.learningPathAssignments,
-    time: schema.learningPathAssignments.createdAt,
-    file: 'learning',
-    as: 'learning_path_assignments',
-    why: 'the learning paths given to them alone',
-    gives: columns('due_at due_days created_at'),
-    // Empty for a path given to one person.
-    leaves: [...PLACE, ...columns('id path_id kind group_id org_unit_id include_descendants')],
-    reads: { path: pathTitle(sql`path_id`) },
-    whose: own,
-  },
-  {
-    table: schema.learningPathCoverage,
-    time: schema.learningPathCoverage.since,
-    file: 'learning',
-    as: 'learning_path_coverage',
-    why: 'since when each learning path is for them',
-    gives: columns('since ended_at'),
-    leaves: [...PLACE, 'assignment_id'],
-    reads: {
-      path: sql`(select ${pathTitle(sql`a.path_id`)} from learning_path_assignments a
-        where a.id = assignment_id)`,
-    },
-    whose: own,
-  },
-  {
-    table: schema.learningPathLearners,
-    time: schema.learningPathLearners.assignedAt,
-    file: 'learning',
-    as: 'learning_paths',
-    why: 'the learning paths they have or had',
-    gives: columns('assigned_at due_at removed_at'),
-    leaves: [...PLACE, 'id', 'path_id'],
-    reads: { path: pathTitle(sql`path_id`) },
-    whose: own,
-  },
-  {
-    table: schema.attempts,
-    time: schema.attempts.startedAt,
-    file: 'learning',
-    as: 'attempts',
-    why: 'how far they got, and where they stopped',
-    gives: columns(
-      `id number started_at last_activity_at progress time_spent_seconds state
-       completed_at`,
-    ),
-    leaves: columns('organisation_id enrolment_id item_id past_item_id'),
-    reads: {
-      // As it was before a renewal set it aside.
-      number: sql`case when number < 0 then -number % 1000000 else number end`,
-      enrollment_id: sql`enrolment_id`,
-      course: sql`(select ${courseTitle(sql`e.course_id`)} from enrolments e where e.id = enrolment_id)`,
-      lesson: itemTitle(sql`coalesce(item_id, past_item_id)`),
-    },
-    whose: ofEnrolment,
-    clean: cleanState,
-  },
-  {
-    table: schema.launchResults,
-    time: schema.launchResults.recordedAt,
-    file: 'learning',
-    as: 'practice_scores',
-    why: 'their scores with coaches and roleplays',
-    gives: columns('attempt_id score recorded_at'),
-    leaves: columns('launch_id organisation_id'),
-    whose: ofAttempt,
-  },
+  ...LEARNING_PATH_TABLES,
+  ...ATTEMPT_TABLES,
   ...RESULT_TABLES,
   {
     table: schema.learnerSkillLevels,

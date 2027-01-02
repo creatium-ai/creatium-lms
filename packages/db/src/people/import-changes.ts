@@ -6,6 +6,7 @@ import { orgUnitMembers, personInvites, users } from '../schema.js';
 import { roleNames, type Scene } from './change.js';
 import { hasIdOf, isOneOf, peopleById, type PersonHere } from './import-here.js';
 import { type OwnValueChange } from './import-own-values.js';
+import { type ImportedWork, type WorkWritten } from './import-work.js';
 import { type PeopleActor, type PeoplePolicy } from './types.js';
 
 /** What a file changes about someone who is here. What is left out stays as it is. */
@@ -20,6 +21,8 @@ export interface ImportedChange {
   unitId?: string;
   /** Takes the place of what they have in these of the company's own fields. */
   ownFields?: readonly OwnValueChange[];
+  /** Takes the place of the direct manager and the start date they have. */
+  work?: ImportedWork;
 }
 
 /** Which of the company's own fields are something else by now, by person. */
@@ -62,6 +65,13 @@ const hasSameName = (before: PersonHere, now: PersonHere): boolean =>
 const mayMove = (before: PersonHere, now: PersonHere): boolean =>
   now.unitIds.length <= 1 && now.syncedUnitIds.length === 0 && same(now.unitIds, before.unitIds);
 
+const managerOf = ({ work }: PersonHere): string | undefined => work?.manager?.id;
+const startOf = ({ work }: PersonHere): string | null => work?.startDate ?? null;
+
+const hasSameWork = (given: ImportedWork | undefined, before: PersonHere, now: PersonHere) =>
+  (given?.manager === undefined || managerOf(before) === managerOf(now)) &&
+  (given?.startDate === undefined || startOf(before) === startOf(now));
+
 /** Whether what the change was worked out from still holds. */
 function isAsBefore({ before, ...change }: ImportedChange, now: PersonHere | undefined): boolean {
   return (
@@ -70,7 +80,8 @@ function isAsBefore({ before, ...change }: ImportedChange, now: PersonHere | und
     now.status !== 'deactivated' &&
     (change.displayName === undefined || hasSameName(before, now)) &&
     (change.role === undefined || same(now.roles, before.roles)) &&
-    (change.unitId === undefined || mayMove(before, now))
+    (change.unitId === undefined || mayMove(before, now)) &&
+    hasSameWork(change.work, before, now)
   );
 }
 
@@ -160,12 +171,16 @@ export async function endInvites(
 
 /** The records changing each of these by hand leaves. */
 export const changeRecords =
-  (ended: ReadonlySet<string>, own: OwnFieldsWritten) =>
+  (ended: ReadonlySet<string>, own: OwnFieldsWritten, work: WorkWritten) =>
   (change: ImportedChange): AuditEvent[] => {
     const { before, displayName, role, unitId } = change;
     const { id } = before;
     return [
-      ...updated(id, displayName === undefined ? [] : ['displayName'], own.get(id)),
+      ...updated(
+        id,
+        [...(displayName === undefined ? [] : ['displayName' as const]), ...(work.get(id) ?? [])],
+        own.get(id),
+      ),
       ...updated(id, ended.has(id) ? ['invite'] : []),
       ...(role ? [{ action: 'role.given', targetId: id, details: { role } } as const] : []),
       ...(unitId
