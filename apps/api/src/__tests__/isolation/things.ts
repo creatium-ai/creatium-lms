@@ -367,7 +367,13 @@ export async function setApart(db: Db, organisationId: string): Promise<void> {
   await db.update(adminHomePictures).set({ bytes }).where(own(adminHomePictures));
   await db.update(brandLooks).set({ mainColor: '#000001' }).where(own(brandLooks));
   const theirs = eq(schema.organisations.id, organisationId);
-  await db.update(schema.organisations).set({ learnerTheme: 'studio' }).where(theirs);
+  await db
+    .update(schema.organisations)
+    .set({
+      learnerTheme: 'studio',
+      learnerLayout: { ground: 'plain', text: 'large', spacing: 'roomy' },
+    })
+    .where(theirs);
   await db.update(connectorApps).set({ clientId: 'theirs' }).where(own(connectorApps));
   await db.update(mcpSettings).set({ chatgpt: true }).where(own(mcpSettings));
 }

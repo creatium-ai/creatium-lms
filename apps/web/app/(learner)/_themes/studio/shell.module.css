@@ -64,6 +64,12 @@
     var(--picture) center / cover;
 }
 
+/* A company can leave the picture out. As dark as its glass, so white words read on it. */
+:global([data-ground='plain']) .shell.shell.shell::before,
+:global([data-ground='plain']) .shell.shell.shell .main::after {
+  background: rgb(var(--tint, 26 24 23));
+}
+
 .shell *,
 .shell *::before,
 .shell *::after {

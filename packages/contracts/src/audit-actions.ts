@@ -134,6 +134,7 @@ export const AUDIT_ACTIONS = [
   'brand.admin_home_picture_removed',
   'brand.desktop_changed',
   'brand.theme_changed',
+  'brand.layout_changed',
   'mcp.settings_updated',
   'context_policy.updated',
   'organisation.created',

@@ -62,6 +62,9 @@ const phoneEdges: CSSObject = {
   },
 };
 
+/** A size in pixels, larger where the company chose large text for its lessons. */
+export const sized = (pixels: number): string => `calc(${pixels}px * var(--lesson-scale, 1))`;
+
 /** On a phone a wide table moves in itself, and the page stays where it is. */
 export const table = (theme: Theme): CSSObject => ({
   margin: '0 0 1em',
@@ -70,7 +73,7 @@ export const table = (theme: Theme): CSSObject => ({
   border: line(theme),
   borderRadius: CORNER,
   '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 2 },
-  '& table': { width: '100%', borderCollapse: 'collapse', fontSize: 16, lineHeight: 1.45 },
+  '& table': { width: '100%', borderCollapse: 'collapse', fontSize: sized(16), lineHeight: 1.45 },
   // With a width for each column the table can be narrower than the page, and so is its frame.
   '&:has(> table[style^="width"])': { width: 'fit-content', maxWidth: '100%' },
   // A column with a width keeps it, whatever is in it.
@@ -83,7 +86,7 @@ export const table = (theme: Theme): CSSObject => ({
     verticalAlign: 'top',
     textAlign: 'start',
     overflowWrap: 'break-word',
-    [theme.breakpoints.down('sm')]: { padding: '10px 12px', fontSize: 15 },
+    [theme.breakpoints.down('sm')]: { padding: '10px 12px', fontSize: sized(15) },
   },
   '& :is(td, th) + :is(td, th)': { borderInlineStart: line(theme) },
   '& tr:last-child > *': { borderBottom: 0 },

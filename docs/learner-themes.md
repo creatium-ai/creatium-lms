@@ -79,6 +79,19 @@ Until an admin has picked one, the install decides: set `LEARNER_THEME` to `atla
 or an unknown id, is `atlas`. A saved theme that no longer exists counts as none picked, so
 the install decides again. When the brand cannot be read, a learner keeps the theme they last saw.
 
+## Adjust the learner pages
+
+Under **Admin > Brand > Learner pages** an admin can adjust every theme a little. Each choice shows in
+the sample beside it at once, and saves itself:
+
+- **Behind the pages**: the picture, or only the color of the theme.
+- **Text in lessons**: standard or large, for written lessons.
+- **Line spacing in lessons**: standard or roomy, for written lessons.
+
+Until something is chosen, nothing changes. `LearnerLayoutScope` puts the choices around the frame: a new
+theme draws its plain background for `[data-ground='plain']`, and uses `--lesson-scale`, `--lesson-room` and
+`--lesson-gap` where it sets the size or the spacing of written lessons itself.
+
 ## Name the install
 
 Without any setting, learners see the name an admin gave the company, during setup or later in Settings,

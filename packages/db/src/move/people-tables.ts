@@ -11,7 +11,7 @@ const DEPTH = sql`(select max(depth) from org_unit_ancestors where descendant_id
 export const PEOPLE_TABLES: readonly MovedTable[] = [
   {
     table: schema.organisations,
-    moves: columns('id name slug ready_courses learner_theme created_at'),
+    moves: columns('id name slug ready_courses learner_theme learner_layout created_at'),
     // The old LMS is closed during a move. The new one must not start closed because of it.
     // Who made it is the id of an account on the old sign-in server.
     // A new host may offer a different desktop app. Its admin must opt in again.

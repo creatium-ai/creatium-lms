@@ -11,6 +11,7 @@ export const BRAND_DID: Readonly<Record<string, string>> = {
   'brand.background_removed': 'went back to the standard background picture of',
   'brand.desktop_changed': 'changed desktop app visibility for',
   'brand.theme_changed': 'changed the learner theme of',
+  'brand.layout_changed': 'changed the learner pages of',
   'brand.sign_in_picture_changed': 'changed the sign-in picture of',
   'brand.sign_in_picture_removed': 'went back to the standard sign-in picture of',
   'brand.admin_home_picture_changed': 'changed the admin home picture of',
