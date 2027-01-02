@@ -2,7 +2,7 @@
 
 import { Button, TextField } from '@open-lms/maker-ui';
 import { usePathname } from 'next/navigation';
-import { Suspense, use, useRef, useState, type JSX, type SubmitEvent } from 'react';
+import { Suspense, use, useRef, useState, type JSX, type ReactNode, type SubmitEvent } from 'react';
 import type { SignInProvider, SignInWays } from '../../_auth/sign-in-ways';
 import { JOIN_LINK } from '../../_join/copy';
 import { useTexts } from '../../_language/LanguageProvider';
@@ -138,14 +138,16 @@ function SetupInstead({ companies }: Pick<SignInProps, 'companies'>): JSX.Elemen
   );
 }
 
-const NoAccount = ({ joinAt }: Pick<SignInProps, 'joinAt'>): ReactNode =>
-  joinAt ? (
+function NoAccount({ joinAt }: Pick<SignInProps, 'joinAt'>): ReactNode {
+  const C = useTexts(ENTRY_WORDS);
+  return joinAt ? (
     <>
       {JOIN_LINK.before} <S.FootLink href={joinAt}>{JOIN_LINK.link}</S.FootLink>
     </>
   ) : (
     C.learnerNoAccount
   );
+}
 
 /** Only what is no email at all is stopped. An empty one is asked for on the next page. */
 function useEmailCheck() {

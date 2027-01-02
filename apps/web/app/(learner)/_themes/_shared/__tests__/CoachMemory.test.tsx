@@ -2,8 +2,10 @@ import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../test/render';
 import { deleteCoachMemory, switchCoachMemory } from '../../../_client/coach-memory';
-import * as paper from '../../paper/parts';
-import * as studio from '../../studio/parts';
+import { LOOK as PAPER } from '../../paper/look';
+import { LOOK as ROOM } from '../../studio/look';
+import { CoachMemory as Shared } from '../CoachMemory';
+import { withLook } from '../look';
 
 vi.mock('../../../_client/coach-memory', () => ({
   deleteCoachMemory: vi.fn(),
@@ -23,9 +25,10 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe.each([
-  ['paper', paper],
-  ['studio', studio],
-])('what coaches remember, in %s', (_, { CoachMemory }) => {
+  ['paper', PAPER],
+  ['studio', ROOM],
+])('what coaches remember, in %s', (_, look) => {
+  const CoachMemory = withLook(look, Shared);
   const show = (isOn = true) => renderInTheme(<CoachMemory current={{ available: true, isOn }} />);
 
   it('is turned off after a question, and on again without one', async () => {

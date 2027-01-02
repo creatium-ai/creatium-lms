@@ -82,6 +82,10 @@ export const LEARNER_ES: Readonly<Record<MessageKind, StateText>> = {
     title: 'El inicio de sesión no terminó',
     body: 'Puede que tardara demasiado o que se abriera en otra pestaña. Inicia sesión otra vez. Si sigue ocurriendo, díselo a tu administrador.',
   },
+  other_lms_failed: {
+    title: 'El curso no se abrió',
+    body: 'Vuelve a tu otro LMS y abre el curso otra vez, en una ventana nueva. Si sigue ocurriendo, díselo a tu administrador allí.',
+  },
   sign_in_unavailable: {
     title: NO_ANSWER,
     body: 'Espera un minuto y vuelve a iniciar sesión.',

@@ -1,3 +1,4 @@
+import type { Me } from '../../../../_api/me';
 import type { MyCourse } from '../../../../_api/my-course';
 import { TermsFrom } from '../../../../_page/GlossaryMarks';
 import { NewsProvider } from '../../../_announcements/CourseNews';
