@@ -65,6 +65,29 @@ it('leaves no heading or empty card when nothing is due', () => {
   expect(page.queryByRole('region')).toBeNull();
 });
 
+it.each(['timer', 'return', 'click'])('retires an expired reminder on %s', (reason) => {
+  vi.useFakeTimers();
+  vi.setSystemTime(now);
+  const course = { ...first, endsAt: new Date(now + 1000).toISOString() };
+  const page = renderInTheme(<HomeReminders courses={[course]} now={now} />);
+  const button = page.getByRole('button', { name: 'Continue Code of conduct' });
+  if (reason === 'timer') {
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+  } else {
+    // The tab slept past the end without running its timer.
+    vi.setSystemTime(now + 1000);
+    if (reason === 'return') {
+      fireEvent(document, new Event('visibilitychange'));
+    } else {
+      fireEvent.click(button);
+    }
+  }
+  expect(push).not.toHaveBeenCalled();
+  expect(page.queryByRole('region')).toBeNull();
+});
+
 it('updates a timed deadline while the learner keeps Home open', () => {
   vi.useFakeTimers();
   vi.setSystemTime(now);
