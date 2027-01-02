@@ -1,5 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { stillOpen } from '../courses/access.js';
+import { isOpen } from '../courses/items/opening.js';
+import { isShown } from '../courses/items/shown.js';
 import { type LtiField } from '../schema/lti-tools.js';
 import { type Database } from '../sign-in.js';
 import { rowsIn } from './launches.js';
@@ -7,6 +9,7 @@ import { LIVE_LINE_ITEMS } from './line-items.js';
 
 /** What the tool's sign-in request is checked against, before anything is spent. */
 export interface PendingLaunch {
+  choice?: boolean;
   launchId: string;
   clientId: string;
   redirectUris: string[];
@@ -87,11 +90,17 @@ export async function spendLtiAuth(
           and e.course_id = c.id and e.user_id = u.id and e.removed_at is null and ${stillOpen()}
           and li.tool_id = l.tool_id and li.course_id = c.id
           and li.item_id is not distinct from l.item_id
+          and (l.item_id is null or exists (
+            select 1 from course_items i where i.id = l.item_id and ${isShown()} and ${isOpen()}))
         returning l.id::text as "launchId", l.organisation_id::text as "organisationId",
           l.tool_id::text as "toolId", l.user_id::text as "userId",
           l.attempt_id::text as "attemptId",
           t.client_id::text as "clientId", t.deployment_id::text as "deploymentId",
-          s.subject::text as "subject", l.target_link_uri as "targetLinkUri", t.custom as "custom",
+          s.subject::text as "subject", l.target_link_uri as "targetLinkUri",
+          t.custom || coalesce(case
+            when li.lti_params::jsonb->>'toolId' = t.id::text
+              and li.lti_params::jsonb->>'url' = l.target_link_uri
+            then li.lti_params::jsonb->'custom' end, '{}'::jsonb) as "custom",
           t.allowed_fields as "allowedFields", c.id::text as "courseId",
           c.title as "courseTitle", li.item_id::text as "itemId", li.label as "resourceTitle",
           li.id::text as "lineItemId",

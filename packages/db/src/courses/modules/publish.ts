@@ -7,7 +7,7 @@ import { settleCourse } from '../items/total.js';
 import { notDeleted } from '../not-deleted.js';
 import { readModules } from './read.js';
 import { lessonsWithoutTool } from './tools.js';
-import { canBePublished, closedItem, type NamedItem } from './values.js';
+import { canBePublished, closedItem, isAllHidden, type NamedItem } from './values.js';
 
 const { courses } = schema;
 
@@ -21,11 +21,23 @@ export type PublishResult =
   | { status: 'updated'; course: CourseRow; finished?: number }
   | Exclude<CourseChangeResult, { status: 'updated' }>
   | { status: 'modules_changed' }
+  /** Learners would see none of its lessons. */
+  | { status: 'shown_lesson' }
   | { status: 'not_openable' | 'tool_removed'; item: NamedItem };
 
 /** Whether the course is made of something else than what was seen. Not known: no. */
-const isUnseen = ({ modulesRevision }: CourseRow, seen: number | undefined): boolean =>
+export const isUnseen = ({ modulesRevision }: CourseRow, seen: number | undefined): boolean =>
   seen !== undefined && seen !== modulesRevision;
+
+/** Publishing can leave the module revision unchanged. Check both under the course lock. */
+export function appendRefusal(course: CourseRow, revision?: number, wasPublished?: boolean) {
+  if (isUnseen(course, revision)) {
+    return { status: 'modules_changed' } as const;
+  }
+  return course.published && wasPublished === false
+    ? ({ status: 'published_meanwhile' } as const)
+    : undefined;
+}
 
 /** What a course of one part answers without a change: it is another than was seen, or so already. */
 export function asItIs(
@@ -41,19 +53,22 @@ export function asItIs(
 
 /**
  * Holds a course whose items may change, to the end. The enrolment rules lock comes first, as
- * `settleCourse` asks: a rule being applied takes the two in this order.
+ * `settleCourse` asks: a rule being applied takes the two in this order. A new rule names the
+ * course before it takes that lock, and this lets it: no key of the course changes here.
+ * Deleting it asks for `update`: only that makes a new enrolment wait, which names the course too.
  */
 export async function holdForItems(
   tx: Transaction,
   organisationId: string,
   courseId: string,
+  strength: 'no key update' | 'update' = 'no key update',
 ): Promise<CourseRow | undefined> {
   await tx.execute(sql`select enrolment_rules_lock(${organisationId})`);
   const [course] = await tx
     .select()
     .from(courses)
     .where(and(eq(courses.id, courseId), eq(courses.organisationId, organisationId), notDeleted))
-    .for('update');
+    .for(strength);
   return course;
 }
 
@@ -69,6 +84,9 @@ async function refusalOf(
   const closed = course.hasModules && closedItem(modules);
   if (closed) {
     return { status: 'not_openable', item: closed };
+  }
+  if (isAllHidden(modules)) {
+    return { status: 'shown_lesson' };
   }
   if (!course.hasModules || !canBePublished(modules)) {
     return { status: 'not_launchable' };

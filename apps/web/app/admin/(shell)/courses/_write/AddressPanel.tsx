@@ -3,7 +3,7 @@
 import type { Editor } from '@tiptap/core';
 import { MAX_BUTTON_LENGTH } from '@open-lms/contracts';
 import { Button } from '@open-lms/maker-ui';
-import { useId, useState, type FormEvent, type JSX } from 'react';
+import { useId, useState, type JSX, type KeyboardEvent } from 'react';
 import { pasteEmbed } from '../_form/link-shown';
 import { embedOf, framedPart, linkOf, videoOf } from './addresses';
 import { putPart } from './put';
@@ -70,10 +70,7 @@ function useAddress({ editor, panel, onClose }: AddressPanelProps) {
   const [typed, setTyped] = useState(isLinked ? String(editor.getAttributes('link').href) : '');
   const [label, setLabel] = useState('');
   const [bad, setBad] = useState<string | null>(null);
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    // The screen can be over a form of its own, which this is not part of.
-    event.stopPropagation();
+  const submit = () => {
     const address = kind.read(typed);
     const isNameless = panel === 'button' && label.trim() === '';
     const badAddress = address === null ? kind.bad : null;
@@ -134,14 +131,25 @@ export function AddressPanel(props: AddressPanelProps): JSX.Element {
   const { panel, onClose } = props;
   const errorId = useId();
   const { isLinked, submit, unlink, ...asked } = useAddress(props);
+  const onKey = (event: KeyboardEvent) => {
+    // The keys of somebody who still composes a word are for that word.
+    if (event.nativeEvent.isComposing) {
+      return;
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      onClose();
+      props.editor.view.focus();
+    } else if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
+      // The editor can be in a form of its own, which this is not part of.
+      event.preventDefault();
+      submit();
+    }
+  };
   return (
-    <S.Panel
-      noValidate
-      onSubmit={submit}
-      onKeyDown={(e) => (e.key === 'Escape' ? onClose() : null)}
-    >
+    <S.Panel as="div" role="group" aria-label={asked.kind.label} onKeyDown={onKey}>
       <Fields panel={panel} errorId={errorId} {...asked} />
-      <Button type="submit" size="sm">
+      <Button type="button" size="sm" onClick={submit}>
         {C.add}
       </Button>
       {isLinked ? (

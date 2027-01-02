@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
+import { expectSaved } from '../../../helpers/brand';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { pickTheme } from '../../../helpers/learner-theme';
 import { stored } from '../../../helpers/learning';
@@ -21,15 +22,12 @@ const words = (page: Page) =>
 
 const SCREENS = ['/learner', '/courses', '/analytics', '/settings'];
 
-test('the theme an admin publishes is the one every learner screen has', async ({
-  page,
-  signInAs,
-}) => {
+test('the theme an admin picks is the one every learner screen has', async ({ page, signInAs }) => {
   await signInAs('modules-learner');
   await page.goto('/learner');
   const onPaper = await words(page);
 
-  await test.step('is picked with the keyboard, and saved with the page', async () => {
+  await test.step('is picked with the keyboard, and saves itself', async () => {
     await signInAs('it-admin');
     await page.goto('/admin/brand');
     const theme = page.getByRole('radiogroup', { name: 'Learner theme' });
@@ -39,8 +37,7 @@ test('the theme an admin publishes is the one every learner screen has', async (
     await expect(theme.getByRole('radio', { name: 'Room' })).toBeChecked();
     await expectNoHorizontalOverflow(page);
     await expectNoA11yViolations(page);
-    await page.getByRole('button', { name: 'Publish', exact: true }).click();
-    await expect(page.getByText('Published. People see it')).toBeVisible();
+    await expectSaved(page, 'theme');
     await page.reload();
     await expect(theme.getByRole('radio', { name: 'Room' })).toBeChecked();
   });
@@ -182,6 +179,39 @@ test.describe('a lesson in the Room', () => {
       await expect(learner.frame).toBeVisible();
     });
   }
+
+  test('the Back arrow has a two-tone keyboard focus ring over a roleplay', async ({
+    page,
+    signInAs,
+  }) => {
+    const learner = new LearnerModulesPage(page);
+    await signInAs('linked-learner');
+    await page.route(`${LESSON_SITE}/**`, (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<main><h1>Practice session</h1><p>Take a moment to plan your next call.</p></main>',
+      }),
+    );
+    await learner.open(`/courses/${MODULE_COURSES.linked}/items/${itemId('linked', 3)}`);
+    await learner.button('Start the roleplay').click();
+    await expect(learner.lesson.getByRole('heading', { name: 'Practice session' })).toBeVisible();
+    const back = learner.link('Back to Selling with questions');
+    await expect(back).toHaveCSS('box-shadow', 'none');
+    for (
+      let step = 0;
+      step < 8 && !(await back.evaluate((link) => link.matches(':focus')));
+      step++
+    ) {
+      await page.keyboard.press('Shift+Tab');
+    }
+    await expect(back).toBeFocused();
+    await expect(back).toHaveCSS('outline-color', 'rgb(255, 255, 255)');
+    await expect(back).toHaveCSS('outline-style', 'solid');
+    await expect(back).toHaveCSS('outline-width', '2px');
+    await expect(back).toHaveCSS('box-shadow', 'rgb(26, 24, 23) 0px 0px 0px 7px');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`/courses/${MODULE_COURSES.linked}$`));
+  });
 
   test('a video starts for a press on its lesson, not for Back, Forward or a reload', async ({
     page,

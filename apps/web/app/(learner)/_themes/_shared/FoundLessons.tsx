@@ -77,26 +77,16 @@ interface MoreProps {
 
 function More({ found, button, more }: MoreProps): JSX.Element | null {
   const { courses, ui } = useLook();
-  if (found.status === 'failed') {
-    return (
-      <div className={courses.more} role="alert">
-        <p>Lessons could not be searched.</p>
-        <button type="button" className={ui.button} ref={button} onClick={more}>
-          Try again
-        </button>
-      </div>
-    );
+  const failed = found.status === 'failed';
+  const loading = found.status === 'loading';
+  if (!failed && !loading && found.cursor === null) {
+    return null;
   }
-  return found.cursor === null ? null : (
+  return (
     <div className={courses.more}>
-      <button
-        type="button"
-        className={ui.button}
-        aria-busy={found.status === 'loading'}
-        ref={button}
-        onClick={more}
-      >
-        Show more lessons
+      {failed ? <p role="alert">Lessons could not be searched.</p> : null}
+      <button type="button" className={ui.button} aria-busy={loading} ref={button} onClick={more}>
+        {failed || found.cursor === null ? 'Try again' : 'Show more lessons'}
       </button>
     </div>
   );
@@ -105,16 +95,19 @@ function More({ found, button, more }: MoreProps): JSX.Element | null {
 const countOf = ({ items }: LessonsFound): string =>
   `${items.length} ${items.length === 1 ? 'lesson' : 'lessons'} found.`;
 
-/** Under the courses with that name: the lessons with those words in them. Nothing while none. */
+/** Under the courses with that name, show lessons with those words in them. */
 export function FoundLessons({ found, search }: ResultsProps): JSX.Element {
-  const { courses } = useLook();
+  const { courses, ui } = useLook();
   const { list, button, more } = useResultFocus({ found, search });
   const hasLessons = found.items.length > 0;
+  const searching = found.isSearching && !hasLessons;
   return (
     <>
-      {/* Here before the lessons are: a screen reader only reads out what changes in it. */}
-      {found.isSearching || hasLessons ? (
-        <VisuallyHidden role="status">{hasLessons ? countOf(found) : ''}</VisuallyHidden>
+      {/* Update the same live region with the count when the lessons arrive. */}
+      {searching || hasLessons ? (
+        <p role="status" className={searching ? ui.empty : styles.announcement}>
+          {searching ? 'Searching lessons…' : <VisuallyHidden>{countOf(found)}</VisuallyHidden>}
+        </p>
       ) : null}
       {hasLessons ? (
         <section className={courses.group} aria-labelledby={HEADING} aria-busy={found.isSearching}>

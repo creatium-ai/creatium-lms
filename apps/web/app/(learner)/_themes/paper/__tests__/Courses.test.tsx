@@ -1,5 +1,5 @@
 import type { MyCourse } from '@open-lms/contracts';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MyCourseList } from '../../../../_api/my-course';
 import { attemptProgress, COURSE_ID, legacyCourse, myCourse } from '../../../../../test/learning';
@@ -60,7 +60,7 @@ describe('My courses', () => {
   it('says so when there are no courses yet', () => {
     show(list([]));
     expect(screen.getByRole('heading', { level: 1, name: 'My courses' })).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 2, name: 'Welcome' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'No courses yet' })).toBeTruthy();
     expect(screen.queryByRole('list')).toBeNull();
   });
 
@@ -94,7 +94,7 @@ describe('My courses', () => {
     showDone();
     const when = row('Fire safety at work').querySelector('time');
     expect(when?.getAttribute('datetime')).toBe('2026-12-05T10:00:00.000Z');
-    expect(when?.textContent).toBe('5 Dec 2026');
+    expect(when?.textContent).toBe('Dec 5, 2026');
     expect(row('Fire safety at work').textContent).toContain('Completed');
   });
 
@@ -235,6 +235,32 @@ describe('Show more courses', () => {
     expect(fetchCourses).toHaveBeenCalledWith('cursor-2');
   });
 
+  it.each([false, true])(
+    'handles focus after a final page with no new courses (moved: %s)',
+    async (moved) => {
+      const first = course(1, 'First');
+      const response = Promise.withResolvers<ClientResult<MyCourseList>>();
+      vi.mocked(fetchCourses).mockReturnValueOnce(response.promise);
+      show(list([first], 'cursor-2'));
+      more().focus();
+      fireEvent.click(more());
+      const search = screen.getByRole('searchbox');
+      if (moved) {
+        search.focus();
+      }
+      response.resolve({ ok: true, data: list([first]) });
+
+      await waitFor(() => expect(screen.queryByRole('button', { name: SHOW_MORE })).toBeNull());
+      expect(titles()).toEqual(['First']);
+      await waitFor(() => {
+        const target = moved ? search : row('First').closest('[tabindex="-1"]');
+        expect(target).not.toBeNull();
+        expect(document.activeElement).toBe(target);
+        expect(document.activeElement).not.toBe(document.body);
+      });
+    },
+  );
+
   it('goes away after the last page', async () => {
     answer({ ok: true, data: list([course(2, SECOND)]) });
     show(list([course(1, 'First')], 'cursor-2'));
@@ -256,7 +282,7 @@ describe('Show more courses', () => {
     show(list([course(1, 'First')], 'cursor-2'));
     fireEvent.click(more());
     await waitFor(() => expect(document.activeElement).toBe(within(row(SECOND)).getByRole('link')));
-    expect(screen.getByRole('status').textContent).toBe('Showing 2 courses.');
+    expect(screen.getByRole('status').textContent).toBe('Loaded 2 enrolled courses.');
   });
 
   it('takes focus to the page when what it added is under the other filter', async () => {
@@ -265,7 +291,7 @@ describe('Show more courses', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Not started' }));
     fireEvent.click(more());
     await waitFor(() => expect(document.activeElement).not.toBe(document.body));
-    expect(screen.getByRole('status').textContent).toBe('Showing 2 courses.');
+    expect(screen.getByRole('status').textContent).toBe('Loaded 2 enrolled courses.');
   });
 
   it('keeps focus in the list when the first course added cannot be opened', async () => {
@@ -301,8 +327,37 @@ describe('Show more courses', () => {
     expect(screen.queryByText('More courses could not load.')).toBeNull();
   });
 
+  it.each([false, true])(
+    'keeps keyboard focus when the last page adds no rows after retry (moved: %s)',
+    async (moved) => {
+      const first = course(1, 'First');
+      refuse('internal', 500);
+      const response = Promise.withResolvers<ClientResult<MyCourseList>>();
+      vi.mocked(fetchCourses).mockReturnValueOnce(response.promise);
+      show(list([first], 'cursor-2'));
+      fireEvent.click(more());
+      const retry = await screen.findByRole('button', { name: 'Try again' });
+      retry.focus();
+      fireEvent.click(retry);
+      const search = screen.getByRole('searchbox');
+      if (moved) {
+        search.focus();
+      }
+      response.resolve({ ok: true, data: list([first]) });
+
+      await waitFor(() => expect(screen.queryByRole('button', { name: SHOW_MORE })).toBeNull());
+      await waitFor(() => {
+        const target = moved ? search : row('First').closest('[tabindex="-1"]');
+        expect(target).not.toBeNull();
+        expect(document.activeElement).toBe(target);
+        expect(document.activeElement).not.toBe(document.body);
+      });
+    },
+  );
+
   it.each([
     ['the sign-in has ended', 'unauthenticated', 401],
+    ['an administrator turned off the account', 'deactivated', 403],
     ['the cursor is no longer good', 'validation_failed', 400],
   ])('asks the server for the page again when %s', async (_name, code, status) => {
     refuse(code, status);
@@ -321,6 +376,53 @@ describe('Show more courses', () => {
     expect(titles()).toEqual(['Newest', 'First']);
     expect(more()).toBeTruthy();
   });
+
+  it.each([null, 'validation_failed', 'deactivated'] as const)(
+    'paginates a fresh first page while an obsolete request settles (refusal: %s)',
+    async (code) => {
+      const old = Promise.withResolvers<ClientResult<MyCourseList>>();
+      const current = Promise.withResolvers<ClientResult<MyCourseList>>();
+      vi.mocked(fetchCourses).mockReturnValueOnce(old.promise).mockReturnValueOnce(current.promise);
+      const view = show(list([course(1, 'First')], 'old-cursor'));
+      fireEvent.click(more());
+      view.rerender(<Courses first={list([course(2, 'Newest')], 'new-cursor')} />);
+      fireEvent.click(more());
+      expect(vi.mocked(fetchCourses).mock.calls).toEqual([['old-cursor'], ['new-cursor']]);
+
+      await act(async () =>
+        old.resolve(
+          code
+            ? {
+                ok: false,
+                failure: { code, status: code === 'deactivated' ? 403 : 400, requestId: null },
+              }
+            : { ok: true, data: list([course(3, 'Obsolete')]) },
+        ),
+      );
+      expect(titles()).toEqual(['Newest']);
+      expect(navigation.refresh).not.toHaveBeenCalled();
+      fireEvent.click(more());
+      expect(fetchCourses).toHaveBeenCalledTimes(2);
+
+      await act(async () => current.resolve({ ok: true, data: list([course(4, SECOND)]) }));
+      expect(titles()).toEqual(['Newest', SECOND]);
+    },
+  );
+
+  it('ignores an expired cursor after leaving the courses screen', async () => {
+    const pending = Promise.withResolvers<ClientResult<MyCourseList>>();
+    vi.mocked(fetchCourses).mockReturnValueOnce(pending.promise);
+    const view = show(list([course(1, 'First')], 'old-cursor'));
+    fireEvent.click(more());
+    view.unmount();
+    await act(async () =>
+      pending.resolve({
+        ok: false,
+        failure: { code: 'validation_failed', status: 400, requestId: null },
+      }),
+    );
+    expect(navigation.refresh).not.toHaveBeenCalled();
+  });
 });
 
 it('shows a lesson added to a finished course as something to do, with how far it is now', () => {
@@ -331,7 +433,7 @@ it('shows a lesson added to a finished course as something to do, with how far i
   };
   show(list([course(2, SECOND, grown)]));
   fireEvent.click(screen.getByRole('button', { name: 'In progress' }));
-  expect(within(row(SECOND)).getByText('1 new lesson')).toBeTruthy();
+  expect(within(row(SECOND)).getByText('1 required lesson left')).toBeTruthy();
   expect(within(row(SECOND)).getByText('66%')).toBeTruthy();
   showDone();
   expect(screen.getByText('Courses you finish show here.')).toBeTruthy();

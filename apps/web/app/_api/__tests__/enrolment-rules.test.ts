@@ -52,7 +52,9 @@ describe('the enrolment rules API', () => {
 
   it('deletes a rule, which is answered with no body', async () => {
     const { session, sent } = answering(204, null);
-    expect(await deleteRule(COURSE_ID, RULE_ID, session)).toEqual({ ok: true, data: null });
-    expect(sent()).toEqual(['DELETE', `${RULES}/${RULE_ID}`, null]);
+    const dueWas = { kind: 'none' } as const;
+    expect(await deleteRule(COURSE_ID, RULE_ID, dueWas, session)).toEqual({ ok: true, data: null });
+    const query = new URLSearchParams({ dueWas: JSON.stringify(dueWas) });
+    expect(sent()).toEqual(['DELETE', `${RULES}/${RULE_ID}?${query}`, null]);
   });
 });

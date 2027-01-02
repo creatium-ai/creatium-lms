@@ -10,12 +10,22 @@ import {
 } from '@open-lms/maker-ui';
 import type { StaticImageData } from 'next/image';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState, type JSX, type MouseEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type JSX,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { ADMIN_HOME } from '../_menu/menu';
 import { ACCOUNT_PATH, CONNECT_PATH } from '../_menu/settings-entries';
 import { CoverLight } from '../../_brand/CoverLight';
 import { hasCompanyLook } from '../../_brand/palette';
+import { useShownLook } from '../../_brand/ShownLook';
 import { useIsOnLight } from '../../_brand/logo-ground';
+import { useLoadedIcon, useSquareMark } from '../../_brand/tab-logo';
 import { AccountMenu } from './AccountMenu';
 import { AdminIcon } from './AdminIcon';
 import { ADMIN_BAR_NAME } from './brand';
@@ -97,8 +107,10 @@ function closeDrawerAround(event: MouseEvent<HTMLElement>): void {
     ?.click();
 }
 
-function Lockup({ logo }: { logo: string | null }): JSX.Element {
-  const isOnLight = useIsOnLight(logo);
+function Lockup({ logo = null, icon = null }: Pick<AdminShellProps, 'logo' | 'icon'>): JSX.Element {
+  const loaded = useLoadedIcon(icon);
+  const own = useSquareMark(logo, loaded.icon);
+  const isOnLight = useIsOnLight(own);
   return (
     <ShellLockup
       href={ADMIN_HOME}
@@ -106,10 +118,18 @@ function Lockup({ logo }: { logo: string | null }): JSX.Element {
       word=""
       isOnLight={isOnLight}
       mark={
-        logo === null ? (
+        own === null ? (
           <img src={(logoMark as StaticImageData).src} alt="" />
         ) : (
-          <img src={logo} alt="" style={OWN_LOGO} />
+          // An element of its own: the browser keeps the last picture where the next does not load.
+          <img
+            key={`${loaded.times} ${own}`}
+            src={own}
+            alt=""
+            ref={own === icon ? loaded.place : undefined}
+            style={OWN_LOGO}
+            onError={own === icon ? loaded.miss : undefined}
+          />
         )
       }
       linkComponent={ShellLink}
@@ -122,9 +142,11 @@ export interface AdminShellProps {
   data: ShellData;
   /** The organisation's own logo; null shows the standard mark. */
   logo?: string | null;
-  look?: BrandLook | null;
-  /** The same versioned picture as on learner pages. */
+  /** Its tab icon. It stands in the small square of the menu, before the logo. */
+  icon?: string | null;
+  /** Its own picture behind the page, the one its learners see; null keeps the faint sketch. */
   background?: string | null;
+  look?: BrandLook | null;
   /** The install's name or logo, for a page that has no menu. */
   brand?: EntryBrand | null;
   /** The way to connect an assistant, once it is known. */
@@ -132,20 +154,24 @@ export interface AdminShellProps {
   children: ReactNode;
 }
 
-function shellGround({ look, background }: AdminShellProps) {
-  if (!hasCompanyLook(look ?? null)) {
-    return { ground: makerGround.src };
-  }
-  return {
-    ground: background ?? makerGround.src,
-    'data-company-look': true,
-    'data-company-photo': background ? true : undefined,
-  };
-}
+/** Marks the page for a company with colors of its own. */
+const companyLook = (look: AdminShellProps['look']): true | undefined =>
+  hasCompanyLook(look ?? null) || undefined;
+
+/** A photo fills the window once; the sketch is drawn to its own size. */
+const groundProps = (own: string | null) =>
+  own === null
+    ? { ground: makerGround.src }
+    : {
+        ground: own,
+        style: { '--maker-ground-size': 'cover' } as CSSProperties,
+        'data-picture': 'own',
+      };
 
 /** The admin frame: the rail, the signed-in person at its foot, and the page. */
 export function AdminShell(props: AdminShellProps): JSX.Element {
   const { data, logo = null, brand = null, connect, children } = props;
+  const look = useShownLook(props.look ?? null);
   const pathname = usePathname();
   const navMode = useNavMode(data.initialLayout);
   const isFullScreen = FULL_SCREEN.test(pathname);
@@ -158,7 +184,7 @@ export function AdminShell(props: AdminShellProps): JSX.Element {
       nav={data.groups.map(toNavGroup)}
       activeKey={activeKey}
       linkComponent={ShellLink}
-      brand={<Lockup logo={logo} />}
+      brand={<Lockup logo={logo} icon={props.icon} />}
       phoneTitle={section ?? ADMIN_BAR_NAME}
       account={<AccountMenu person={person} signOutPath={signOutPath} connect={connect} />}
       accountPlacement="rail"
@@ -169,10 +195,11 @@ export function AdminShell(props: AdminShellProps): JSX.Element {
       phoneTabs={PHONE_TABS}
       chrome={isFullScreen ? 'none' : 'all'}
       mainId={MAIN_ID}
-      {...shellGround(props)}
+      {...groundProps(props.background ?? null)}
+      data-company-look={companyLook(look)}
       labels={{ nav: 'Admin', ...MENU_LABELS }}
     >
-      <CoverLight look={props.look ?? null} />
+      <CoverLight look={look} />
       <ShellEffects pathname={pathname} />
       {isFullScreen && brand ? <CornerBrand logo={logo} brand={brand} /> : null}
       <ShellMenuProvider groups={data.groups}>{children}</ShellMenuProvider>

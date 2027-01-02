@@ -5,11 +5,11 @@ import { useId, useState, type JSX } from 'react';
 import type { MyModule, MyOutline } from '../../_api/my-outline';
 import { VisuallyHidden } from '../../admin/_ui/parts';
 import { percentOf } from '../_courses/course-row';
-import { itemPath } from '../_ui/routes';
+import { useCalls } from './calls';
 import { Aside, ModuleTitle, Name, Number, Rows } from './Curriculum.styles';
 import { CurriculumRow, type Lesson } from './CurriculumRow';
 import { CurriculumSheet } from './CurriculumSheet';
-import { doneIn, itemsOf, visibleModules } from './outline-model';
+import { doneIn, requiredItems, visibleModules } from './outline-model';
 import { shareOf } from './use-course';
 
 const CHECK = 16;
@@ -25,9 +25,10 @@ interface ModuleProps {
 
 /** Its number, its name, and how many of its lessons are done. */
 function ModuleName({ module, number }: Pick<ModuleProps, 'module' | 'number'>): JSX.Element {
-  const done = doneIn(module.items);
-  const total = module.items.length;
-  const all = done === total;
+  const required = module.items.filter((item) => !item.optional);
+  const done = doneIn(required);
+  const total = required.length;
+  const all = total > 0 && done === total;
   return (
     <>
       <Number data-done={all} aria-hidden="true">
@@ -35,9 +36,9 @@ function ModuleName({ module, number }: Pick<ModuleProps, 'module' | 'number'>):
       </Number>
       <Name>{module.title}</Name>{' '}
       <Aside>
-        {all ? (
-          'Done'
-        ) : (
+        {total === 0 && 'Optional'}
+        {all && 'Done'}
+        {done < total && (
           <>
             {done} of {total}
             <VisuallyHidden> done</VisuallyHidden>
@@ -49,6 +50,7 @@ function ModuleName({ module, number }: Pick<ModuleProps, 'module' | 'number'>):
 }
 
 function Module({ module, number, courseId, currentId, alone }: ModuleProps): JSX.Element {
+  const { itemPath } = useCalls();
   const list = useId();
   const [open, setOpen] = useState(module.items.some(({ id }) => id === currentId));
   const name = <ModuleName module={module} number={number} />;
@@ -90,11 +92,14 @@ interface CurriculumProps {
 
 /** Every module of the course and how far it is, with the lessons of the open one. A locked one says what it opens after. */
 export function Curriculum({ outline, currentId }: CurriculumProps): JSX.Element {
-  const items = itemsOf(outline);
+  const items = requiredItems(outline);
   const done = doneIn(items);
   const modules = visibleModules(outline.modules);
   return (
-    <CurriculumSheet value={done / items.length} progress={`${done} of ${items.length} done`}>
+    <CurriculumSheet
+      value={done / (items.length || 1)}
+      progress={`${done} of ${items.length} done`}
+    >
       {modules.map((module, index) => (
         <Module
           key={module.id}

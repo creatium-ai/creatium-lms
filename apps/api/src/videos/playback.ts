@@ -13,6 +13,8 @@ export const MEDIA_PATH = '/media/videos';
 
 const REFUSED: Record<PlaybackRefusal, () => ApiError> = {
   not_found: () => new ApiError('not_found', 'There is nothing of yours at this address'),
+  item_not_found: () => new ApiError('not_found', 'This item is no longer part of the course'),
+  opens_after: () => new ApiError('opens_after', 'This lesson is not open yet'),
   not_enrolled: () => new ApiError('not_enrolled', 'You are not enrolled in this course'),
   not_published: () =>
     new ApiError('course_not_published', 'This course is not available right now'),
@@ -22,6 +24,14 @@ const REFUSED: Record<PlaybackRefusal, () => ApiError> = {
     new ApiError('launch_superseded', 'This course was opened again, so this player stops here'),
   no_file: () => new ApiError('conflict', 'This course does not play an uploaded file'),
 };
+
+/** Keep the original language list for older players, including its order and omission when empty. */
+export function playbackCaptions(
+  captionSavedAt: Record<string, string>,
+): Pick<Playback, 'captions' | 'captionSavedAt'> {
+  const languages = Object.keys(captionSavedAt).sort();
+  return languages.length ? { captions: languages as Playback['captions'], captionSavedAt } : {};
+}
 
 /** A fresh address for the learner's player. */
 export async function playbackFor(
@@ -40,6 +50,6 @@ export async function playbackFor(
     expiresInSeconds: granted.expiresInSeconds,
     videoId: granted.videoId,
     contentType: granted.contentType as Playback['contentType'],
-    ...(granted.captions.length > 0 && { captions: granted.captions as Playback['captions'] }),
+    ...playbackCaptions(granted.captionSavedAt),
   };
 }

@@ -10,9 +10,20 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
   {
     table: schema.attempts,
     moves: columns(
-      `id organisation_id enrolment_id item_id number started_at last_activity_at progress
+      `id organisation_id enrolment_id item_id past_item_id number started_at last_activity_at progress
        time_spent_seconds state completed_at`,
     ),
+  },
+  {
+    table: schema.courseCertificates,
+    moves: columns(
+      `id organisation_id enrolment_id completed_at completed_on expires_on company course recipient
+       issued_at withdrawn_at shared`,
+    ),
+  },
+  {
+    table: schema.courseRenewals,
+    moves: columns('id organisation_id enrolment_id certificate_id started_at finished_at'),
   },
   { table: schema.surveyAsked, moves: columns('enrolment_id organisation_id outcome') },
   {
@@ -66,10 +77,40 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
     ),
   },
   {
+    table: schema.ltiEarlierResults,
+    moves: columns(
+      `attempt_id line_item_id organisation_id score_given score_maximum comment
+       activity_progress grading_progress scored_at updated_at`,
+    ),
+  },
+  {
+    table: schema.notifications,
+    moves: columns(
+      `id organisation_id title message audience audience_name team_id audience_course_id
+       course_id send_at sent_at reminder reminded automatic`,
+    ),
+  },
+  {
+    table: schema.notificationGroups,
+    moves: columns('id organisation_id name'),
+  },
+  {
+    table: schema.notificationGroupMembers,
+    moves: columns('organisation_id user_id created_at group_id'),
+  },
+  {
+    table: schema.notificationPeople,
+    moves: columns('organisation_id user_id created_at notification_id'),
+  },
+  {
+    table: schema.notificationReceipts,
+    moves: columns('organisation_id notification_id user_id sent_at opened_at pushed_at'),
+  },
+  {
     table: schema.auditEvents,
     moves: columns(
       `id organisation_id actor_id actor_type action target_type target_id details request_id
-       created_at`,
+       via created_at`,
     ),
   },
 ];

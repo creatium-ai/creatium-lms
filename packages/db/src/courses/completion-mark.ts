@@ -3,6 +3,7 @@ import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { giveAfterMarking } from '../enrolment-rules/after-course.js';
 import { lockRules } from '../enrolment-rules/due.js';
 import { attempts, enrolments } from '../schema.js';
+import { requireSeen } from '../seen-name.js';
 import { type Database } from '../sign-in.js';
 import { type ByHand } from './enrol-by-hand.js';
 import { type EnrolmentRow } from './enrolments.js';
@@ -36,11 +37,15 @@ const isToCome = (day: string) =>
 // to come. Shortly after midnight far east that is the date before in UTC, so the day is kept too.
 const atDay = (day: string) => sql`least((${day}::date + time '10:00') at time zone 'UTC', now())`;
 
-const toColumns = ({ day, reason }: Mark) => ({
-  completedAt: atDay(day),
+const toColumns = (before: EnrolmentRow, { day, reason }: Mark) => ({
+  completedAt: momentOf(before, day),
   completedReason: reason,
   completedDay: day,
 });
+
+/** The same day keeps its moment, so a new reason is not a new completion. */
+const momentOf = (before: EnrolmentRow, day: string) =>
+  before.completedDay === day ? sql`${enrolments.completedAt}` : atDay(day);
 
 const markOn = ({ completedDay: day, completedReason: reason }: EnrolmentRow): Mark | null =>
   day === null || reason === null ? null : { day, reason };
@@ -101,12 +106,13 @@ export const markComplete = (
     if (why) {
       return { status: why };
     }
+    requireSeen('reason', reason, before.completedReason);
     if (sameMark(asked, markOn(before))) {
       return { status: 'marked', enrolment: before, changed: false, given: 0 };
     }
     const [enrolment] = await tx
       .update(enrolments)
-      .set({ ...toColumns({ day, reason }), completedBy: actor.id })
+      .set({ ...toColumns(before, { day, reason }), completedBy: actor.id })
       .where(eq(enrolments.id, before.id))
       .returning();
     const details = { courseId, day, reason };
@@ -161,7 +167,7 @@ export const takeBackMark = (
       return { status: 'mark_changed' };
     }
     const byThemselves = sql`(select min(a.completed_at) from attempts a
-      where a.enrolment_id = ${held.id} and a.item_id is null)`;
+      where a.enrolment_id = ${held.id} and a.item_id is null and a.past_item_id is null)`;
     const [enrolment] = await tx
       .update(enrolments)
       .set({

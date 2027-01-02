@@ -152,18 +152,18 @@ describe('the line under a lesson', () => {
   const dueAt = '2099-01-10T23:59:59.000Z';
 
   it.each([
-    ['only the day access ends', ITEMS.pricing, OPEN, 'Open until 14 Jan 2099'],
+    ['only the day access ends', ITEMS.pricing, OPEN, 'Open until Jan 14, 2099'],
     [
       'after how it is completed',
       ITEMS.objections,
       OPEN,
-      'Watch 90% to complete · Open until 14 Jan 2099',
+      'Watch 90% to complete · Open until Jan 14, 2099',
     ],
     [
       'after the day it is due',
       ITEMS.pricing,
       { ...OPEN, dueAt },
-      'Due January 10 · Open until 14 Jan 2099',
+      'Due January 10 · Open until Jan 14, 2099',
     ],
   ])('has a dot between two things only: %s', async (_name, itemId, over, said) => {
     // Alone in its course: only then does a lesson say when the course is due.
@@ -173,7 +173,7 @@ describe('the line under a lesson', () => {
 
   it('leaves it to the panel to say that access ended', async () => {
     await show(ITEMS.pricing, outline(CLOSED));
-    expect(screen.getAllByText(/Your access ended on 14 Jan 2020/)).toHaveLength(1);
+    expect(screen.getAllByText(/Your access ended on Jan 14, 2020/)).toHaveLength(1);
     expect(line()).toBe('');
   });
 });

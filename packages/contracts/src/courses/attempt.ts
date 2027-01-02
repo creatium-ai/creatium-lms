@@ -1,10 +1,12 @@
 import { z } from 'zod';
 import { AUDIT_LIMITS } from '../audit.js';
 import { PersonStatus } from '../people.js';
+import { Renewing } from './certificate-renewal.js';
 import { Cmi5Launch } from './cmi5.js';
 import { CompletedDay, CompletionMark } from './completion-mark.js';
 import { CourseContent, CourseKind, MAX_VIDEO_SECONDS } from './content.js';
 import { CourseCover } from './cover.js';
+import { EnrolmentRemovalReview } from './enrolment.js';
 import { LearnerFileFields } from './learner-file-fields.js';
 import { PageDoc } from './page.js';
 import { pageOf, PageQuery } from './paging.js';
@@ -41,6 +43,8 @@ export const LaunchResponse = z.object({
   content: CourseContent,
   resumePositionSeconds: z.number().min(0),
   reportEverySeconds: z.int().positive(),
+  /** Older APIs reject extra report fields. Only send a sequence when advertised. */
+  supportsReportSequence: z.literal(true).optional(),
   /** New on every launch. Reports carry it; those of an earlier launch are refused. */
   launchId: z.guid(),
   /**
@@ -70,6 +74,8 @@ const MAX_SENT_STRETCHES = 1000;
 export const ProgressReportBody = z.strictObject({
   /** The `launchId` of the launch that started this player. */
   launchId: z.guid(),
+  /** Orders resume positions within this launch. Never used to award watch time. */
+  reportSequence: z.int().positive().optional(),
   positionSeconds: z.number().min(0).max(MAX_VIDEO_SECONDS),
   watchedSeconds: z.number().min(0).max(MAX_VIDEO_SECONDS),
   /**
@@ -77,6 +83,12 @@ export const ProgressReportBody = z.strictObject({
    * progress. A page from before this leaves it out, and then all its play time counts.
    */
   seen: z.array(Stretch).max(MAX_SENT_STRETCHES).optional(),
+  /**
+   * The `playback.videoId` this player shows. A report of a file the attempt no longer plays counts
+   * for nothing, and is answered with the attempt as it is. So is one that leaves this out, once
+   * the file was replaced since the launch: it could be of either.
+   */
+  videoId: z.guid().optional(),
 });
 export type ProgressReportBody = z.infer<typeof ProgressReportBody>;
 
@@ -88,8 +100,13 @@ export const LearnerCompletion = z.discriminatedUnion('rule', [
 ]);
 export type LearnerCompletion = z.infer<typeof LearnerCompletion>;
 
-/** How many items a course made of modules has now, and how many of them the person completed. */
-export const ItemCounts = z.object({ total: z.int().min(0), completed: z.int().min(0) });
+/** Required lessons in the course now and how many the learner has completed. */
+export const ItemCounts = z.object({
+  total: z.int().min(0),
+  completed: z.int().min(0),
+  /** In a list of courses: how many more are optional. Left out when none are. */
+  optional: z.int().min(1).optional(),
+});
 export type ItemCounts = z.infer<typeof ItemCounts>;
 
 /**
@@ -116,7 +133,9 @@ export const MyCourse = z.object({
   endsAt: Timestamp.optional(),
   /** True once `endsAt` has passed, by the server's clock. */
   ended: z.boolean().optional(),
+  /** `in_progress` while the certificate is renewed, though `completedAt` is set. */
   state: z.enum(['not_started', 'in_progress', 'completed']),
+  renewing: Renewing,
   /**
    * Which figure of `MyLearningSummary` and `MyProgress` counts it, and so which filter of a list
    * shows it: `ended` for a course whose access ended before it was completed. An API from before
@@ -290,6 +309,7 @@ export const LearnerProgress = z.object({
   completedAt: Timestamp.nullable(),
   /** Left out unless somebody marked them as completed by hand. */
   completionMark: CompletionMark.optional(),
+  renewing: Renewing,
   /** The earliest due date of what gives them the course. Null for a removed enrolment. */
   dueAt: Timestamp.nullable(),
   /** Past `dueAt` and not completed, in a published course. */
@@ -298,6 +318,8 @@ export const LearnerProgress = z.object({
   byHand: z.boolean(),
   /** The due date given to this person alone, which can be changed while `byHand` is true. */
   ownDueAt: Timestamp.nullable(),
+  /** Opaque version of the individual enrollment reviewed in this roster. */
+  removalReview: EnrolmentRemovalReview.optional(),
   /** When their access ends, null for no end or for a removed person. */
   endsAt: Timestamp.nullable().optional(),
   attempt: AttemptProgress.nullable(),
@@ -308,19 +330,3 @@ export type LearnerProgress = z.infer<typeof LearnerProgress>;
 
 export const CourseProgress = pageOf(LearnerProgress);
 export type CourseProgress = z.infer<typeof CourseProgress>;
-
-/** One course a person is or was enrolled in, and how far they are. */
-export const PersonCourse = LearnerProgress.omit({
-  userId: true,
-  displayName: true,
-  email: true,
-  status: true,
-  byHand: true,
-  ownDueAt: true,
-}).extend({
-  course: ReportCourse.omit({ learners: true, completed: true }),
-});
-export type PersonCourse = z.infer<typeof PersonCourse>;
-
-export const PersonCourseList = pageOf(PersonCourse);
-export type PersonCourseList = z.infer<typeof PersonCourseList>;

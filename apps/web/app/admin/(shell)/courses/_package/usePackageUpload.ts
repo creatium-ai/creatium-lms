@@ -1,60 +1,37 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { PACKAGE_COPY as C } from './package-copy';
-import { runPackage, type PackageState, type PackageUse } from './run';
-import { sendPackage } from './send';
+import { useRef } from 'react';
+import { runPackage, type PackageDone, type PackageUse } from './run';
+import { sendPackage, type PackageTarget } from './send';
+import { useUpload, type Upload } from './useUpload';
 
-const START: PackageState = { stage: { kind: 'choosing' }, refused: null };
+export type PackageUpload = Upload<PackageDone>;
 
-export interface PackageUpload extends PackageState {
-  /** For a screen reader: what just happened, when nothing else on the page says it. */
-  said: string;
-  choose: (file: File) => void;
-  /** Sends the same file again, from its start. */
-  retry: () => void;
-  cancel: () => void;
-  /** From what was added back to choosing. */
-  again: () => void;
-}
-
-/** One upload at a time. A package goes in one piece, so stopping means starting again. */
+/** The upload of a package to one place. */
 export function usePackageUpload(use: PackageUse): PackageUpload {
-  const [state, setState] = useState(START);
-  const [said, setSaid] = useState('');
-  const current = useRef<AbortController | null>(null);
-  const chosen = useRef<File | null>(null);
-  // Leaving the page ends the sending.
-  useEffect(() => () => current.current?.abort(), []);
-
-  const choose = (file: File) => {
-    current.current?.abort();
-    const mine = new AbortController();
-    current.current = mine;
-    chosen.current = file;
-    setSaid('');
-    void runPackage({
-      ...use,
-      file,
-      send: sendPackage,
-      now: () => Date.now(),
-      signal: mine.signal,
-      onChange: setState,
-    });
+  const selection = useRef<{ target?: PackageTarget }>({});
+  const upload = useUpload<PackageDone>((run) => {
+    const chosen = selection.current;
+    const target = async () => {
+      if (use.into !== 'module') {
+        return use.target();
+      }
+      if (chosen.target) {
+        return chosen.target;
+      }
+      const ready = await use.target();
+      if (ready && !run.signal.aborted) {
+        chosen.target = ready;
+      }
+      return ready;
+    };
+    return runPackage({ ...use, ...run, target, send: sendPackage });
+  });
+  return {
+    ...upload,
+    choose: (file) => {
+      selection.current = {};
+      upload.choose(file);
+    },
   };
-  const retry = () => {
-    if (chosen.current) {
-      choose(chosen.current);
-    }
-  };
-  const cancel = () => {
-    current.current?.abort();
-    setState(START);
-    setSaid(C.cancelled);
-  };
-  const again = () => {
-    setState(START);
-    setSaid(C.next);
-  };
-  return { ...state, said, choose, retry, cancel, again };
 }

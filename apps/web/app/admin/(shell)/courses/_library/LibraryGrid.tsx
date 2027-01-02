@@ -6,6 +6,7 @@ import { ShellLink } from '../../../_ui/parts';
 import { coursePath } from '../_course/model';
 import { useCoursePicture } from '../_cover/useCoursePicture';
 import { Grid } from '../_list/styles';
+import { KindIcon } from '../_outline/KindIcon';
 import { ItemMenu, type AskItem } from './change/ItemMenu';
 import { kindAndUse, LIBRARY_COPY as C } from './copy';
 import type { LibraryCard } from './load';
@@ -17,14 +18,28 @@ const uploaded = (courseId: string) => ({
   linkComponent: ShellLink,
 });
 
+/** What it is, and how many courses have it. Files and packages have a type icon. */
+function Note({ item }: { item: LibraryCard }): JSX.Element {
+  const text = item.courseId ? C.uploaded : kindAndUse(item, item.usedInCourses);
+  const { kind } = item;
+  return kind === 'file' || kind === 'scorm' || kind === 'cmi5' ? (
+    <S.WithIcon>
+      <KindIcon kind={kind} />
+      {text}
+    </S.WithIcon>
+  ) : (
+    <>{text}</>
+  );
+}
+
 function Tile({ item, onAsk }: { item: LibraryCard; onAsk: AskItem }): JSX.Element {
   const isPage = item.pageId !== undefined;
   return (
     <MediaCard
       image={useCoursePicture(item)}
       title={item.title}
-      meta={item.description ?? undefined}
-      note={item.courseId ? C.uploaded : kindAndUse(item, item.usedInCourses)}
+      meta={[item.packageInfo, item.description].filter(Boolean).join(' · ') || undefined}
+      note={<Note item={item} />}
       {...(item.courseId ? uploaded(item.courseId) : {})}
       {...(isPage ? { onClick: () => onAsk('edit', item) } : {})}
     />

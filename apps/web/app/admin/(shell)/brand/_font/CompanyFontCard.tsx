@@ -1,8 +1,9 @@
 'use client';
 
-import { Button, Checkbox, SectionCard } from '@open-lms/maker-ui';
+import { Button, Checkbox } from '@open-lms/maker-ui';
 import { versionOf } from '../../../../_brand/font-files';
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { FieldRow, PlainRow } from '../_screen/FieldRow';
 import { NotLiveYet } from '../_screen/LiveState';
 import { FontPreview, Picker, Sample } from './FontPreview';
 import type { FontDraft } from './use-font-draft';
@@ -93,46 +94,35 @@ interface Props {
 export function CompanyFontCard({ draft, busy, preview }: Props) {
   const scope = draft?.scope;
   if (!draft || !scope) {
-    return preview ? (
-      <FontPreview />
-    ) : (
-      <SectionCard title="Font">
-        <S.Family>Inter</S.Family>
-      </SectionCard>
-    );
+    return preview ? <FontPreview /> : <PlainRow title="Font">Inter</PlainRow>;
   }
   return <CompanyEditor draft={draft} scope={scope} pending={!!busy || scope.busy} />;
 }
 type EditorProps = { draft: FontDraft; scope: Scope; pending: boolean };
 function CompanyEditor({ draft, scope, pending }: EditorProps) {
+  const state = useId();
   const [open, setOpen] = useState(false);
   const own =
     draft.preview.fonts.Regular || (scope.fonts.Regular && draft.removal?.style !== 'Regular');
   return (
-    <SectionCard
-      title={
-        <>
-          Font
-          <NotLiveYet unless={!draft.part} />
-        </>
-      }
-    >
-      <S.Stack>
-        <S.Row>
-          <S.Family>{own ? 'Company font' : 'Inter'}</S.Family>
-          <Button
-            variant="secondary"
-            aria-label={open ? 'Done editing font' : 'Change font'}
-            aria-expanded={open}
-            onClick={() => setOpen(!open)}
-          >
-            {open ? 'Done' : 'Change'}
-          </Button>
-        </S.Row>
-        {(open || scope.failed) && <Current scope={scope} />}
-        {open && <Editing draft={draft} pending={pending} scope={scope} />}
-      </S.Stack>
-    </SectionCard>
+    <>
+      <FieldRow
+        title="Font"
+        aria-label={open ? 'Done editing font' : 'Change font'}
+        aria-describedby={draft.part ? state : undefined}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {own ? 'Company font' : 'Inter'}
+        <NotLiveYet id={state} unless={!draft.part} />
+      </FieldRow>
+      {(open || scope.failed) && (
+        <S.Stack>
+          <Current scope={scope} />
+          {open && <Editing draft={draft} pending={pending} scope={scope} />}
+        </S.Stack>
+      )}
+    </>
   );
 }
 

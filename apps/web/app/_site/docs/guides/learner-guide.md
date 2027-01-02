@@ -11,13 +11,23 @@ A short tour you can send to your people.
 | Analytics | What you finished and the time you spent |
 | Settings  | Your AI assistants and connections       |
 
+## Join a course
+
+Open **Courses** and choose **Not enrolled** to find courses you can join for the first time. Choose **Enroll** to join one. If you were removed from a course or your access ended, you cannot rejoin it on your own.
+
 ## Take a course
 
 1. Open **Courses** and choose one.
 2. Start at the first item. **Previous** and **Next** take you through the rest.
 3. Leave whenever you like. Your place is kept.
 
-It works the same on a phone.
+It works the same on a phone. You can use it with only a keyboard too: see [Accessibility](accessibility.md).
+
+## If you get an email about a sign-in change
+
+You may get an email when you add or change a password, turn two-step sign-in on or off, or disconnect Google. The subject names your company. The email shows when the change happened in UTC. It has no links, passwords or codes.
+
+If you made the change, you can ignore the email. If you don’t recognize it, tell your admin right away and change your password.
 
 ## Get a copy of your data
 

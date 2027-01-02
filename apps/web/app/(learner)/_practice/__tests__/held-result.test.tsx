@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { LaunchResultResponse } from '@open-lms/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { attemptProgress, COURSE_ID, LAUNCH_ID, launchedCourse } from '../../../../test/learning';
@@ -88,6 +89,33 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe('keyboard focus after Save again', () => {
+  const offline = refused('offline', 0);
+  const unsure = refused('not_found', 404);
+  it.each([
+    { from: 'signed out', first: SIGNED_OUT, reply: SAVED, target: 'Close' },
+    { from: 'offline again', first: offline, reply: offline, target: SAVE_AGAIN },
+    { from: 'still signed out', first: SIGNED_OUT, reply: SIGNED_OUT, target: SAVE_AGAIN },
+    { from: 'changed account', first: SIGNED_OUT, reply: unsure, target: SAVE_AGAIN },
+    {
+      from: 'closed course',
+      first: SIGNED_OUT,
+      reply: refused('access_ended', 403),
+      target: 'Close',
+    },
+  ])('returns to $target after $from', async ({ first, reply, target }) => {
+    await reportedWith([first]);
+    let settle: (answer: Result) => void = () => undefined;
+    vi.mocked(sendLaunchResult).mockReturnValueOnce(new Promise((resolve) => (settle = resolve)));
+    screen.getByRole('button', { name: SAVE_AGAIN }).focus();
+    await userEvent.keyboard('{Enter}');
+    expect(saveAgain()).toBeNull();
+    await act(async () => settle(reply));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: target }));
+    expect(sendLaunchResult).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('a result whose sign-in ended', () => {
   it('stays on the page, and a new sign-in in a new tab leads to the list', async () => {
     await reportedWith([SIGNED_OUT]);
@@ -129,7 +157,7 @@ describe('a result whose sign-in ended', () => {
   it('can be sent again after an answer that got lost', async () => {
     await reportedWith([SIGNED_OUT, refused('offline', 0), SAVED]);
     await press(SAVE_AGAIN);
-    expect(screen.getByText(/did not save/)).toBeTruthy();
+    expect(screen.getByText(/We could not confirm your result was saved/)).toBeTruthy();
     await press(SAVE_AGAIN);
     expect(screen.getByText(COMPLETED)).toBeTruthy();
   });
@@ -163,8 +191,10 @@ describe('a result sent after a new sign-in, but refused', () => {
     const link = screen.getByRole('link', { name: 'Open My courses in a new tab' });
     expect(link.getAttribute('href')).toBe('/courses');
 
-    await press(SAVE_AGAIN);
+    screen.getByRole('button', { name: SAVE_AGAIN }).focus();
+    await userEvent.keyboard('{Enter}');
     expect(screen.getByText(COMPLETED)).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close' }));
   });
 });
 

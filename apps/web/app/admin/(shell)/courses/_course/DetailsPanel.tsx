@@ -20,6 +20,13 @@ export interface DetailsPanelProps {
   canEdit: boolean;
   /** What the course may read about a learner. */
   mayRead?: ReactNode;
+  /** What the people in it are told. */
+  announcements?: ReactNode;
+  certificates?: ReactNode;
+  /** Whether the course gives a grade, for someone who may change it. */
+  grades?: ReactNode;
+  /** What the course asks once it is finished. */
+  feedback?: ReactNode;
   /** Only present for authors with catalog settings access. */
   catalog?: ReactNode;
   /** What a course that opens an outside tool can open instead. */
@@ -53,7 +60,7 @@ function Facts({
 
 /** The facts about a course with the ways to change them, and who gets it. */
 export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
-  const { course, state, content, mayRead, assigned } = props;
+  const { course, state, content, mayRead, feedback, assigned } = props;
   const tool = toolNameOf(course, props.tools);
   return (
     <S.Columns data-both={Boolean(assigned) || undefined}>
@@ -70,6 +77,10 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
           <S.About>{course.description?.trim() || DETAILS_COPY.none}</S.About>
           <Facts {...{ course, state, content, tool }} />
         </S.PanelCard>
+        {props.announcements}
+        {props.certificates}
+        {props.grades}
+        {feedback}
         {mayRead}
         {props.catalog}
       </S.Stack>

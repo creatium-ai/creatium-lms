@@ -2,6 +2,7 @@
 // the same order, and the same rule for how much play time one report can add.
 import { randomUUID } from 'node:crypto';
 import {
+  bookDoc,
   type CourseCover,
   type AttemptProgress,
   type CourseContent,
@@ -23,9 +24,10 @@ import { pathDayOf } from './my-paths.ts';
 import { isPackage, openPackage } from './packages.ts';
 import { playbackOf } from './playback.ts';
 import type { MockFailure } from './personas.ts';
+import { endRenewal } from './renewals.ts';
 import type { Session } from './sessions.ts';
 import { openTool } from './tool-launch.ts';
-import { countedOf } from './video-credit.ts';
+import { countedOf, isOfFile } from './video-credit.ts';
 
 export type Answer = { ok: true; body: unknown } | { ok: false; failure: MockFailure };
 
@@ -49,6 +51,20 @@ const CONFLICT = refuse(409, 'conflict');
 const SUPERSEDED = refuse(409, 'launch_superseded');
 export const NOT_VALID = refuse(400, 'validation_failed');
 const BROKEN = refuse(500, 'internal');
+const guide = bookDoc(
+  ['Leaves', 'Needles', 'Bark'].map((title, index) => ({
+    id: title.toLowerCase(),
+    title,
+    level: index === 1 ? 2 : 1,
+    content: [
+      {
+        type: 'paragraph',
+        content: [{ type: 'text', text: 'Look closely at ' + title.toLowerCase() + '.' }],
+      },
+    ],
+  })),
+);
+
 const NOT_SET_UP = refuse(503, 'content_unavailable');
 
 export const ok = <T>(body: T): Answer => ({ ok: true, body });
@@ -68,6 +84,9 @@ export function completionOf(content: CourseContent | null): MyCourse['course'][
   if (content === null) {
     return null;
   }
+  if (content.kind === 'page') {
+    return { rule: 'on_confirm' };
+  }
   if (content.kind === 'lti') {
     return { rule: 'tool_reports' };
   }
@@ -76,6 +95,9 @@ export function completionOf(content: CourseContent | null): MyCourse['course'][
   }
   if (content.kind === 'link') {
     return { rule: content.completionRule };
+  }
+  if (content.kind === 'file') {
+    return { rule: 'on_confirm' };
   }
   // A package says so itself; a coach or roleplay completes on the result its server sends back.
   return { rule: isPackage(content) ? 'content_reports' : 'on_result' };
@@ -104,8 +126,8 @@ export function videoBefore({ course, attempt }: MockEnrolment): Pick<MyCourse['
 
 /** The attempt of a course or an item; a course made of modules follows from its items. */
 export function attemptOf(enrolment: MockEnrolment): AttemptProgress | null {
-  const items = itemsOf(enrolment);
-  const attempts = items.flatMap(({ attempt }) => (attempt === null ? [] : [attempt]));
+  const items = itemsOf(enrolment).filter((item) => !item.course.optional);
+  const attempts = itemsOf(enrolment).flatMap(({ attempt }) => (attempt === null ? [] : [attempt]));
   const [first] = attempts;
   if (first === undefined) {
     return enrolment.attempt ? shown(enrolment.attempt) : null;
@@ -115,22 +137,27 @@ export function attemptOf(enrolment: MockEnrolment): AttemptProgress | null {
   return {
     ...shown(first),
     attemptId: enrolment.enrolmentId,
-    progress: Math.min(1, sum(({ progress }) => progress) / items.length),
+    progress:
+      items.reduce((value, item) => value + (item.attempt?.progress ?? 0), 0) / (items.length || 1),
     timeSpentSeconds: sum(({ timeSpentSeconds }) => timeSpentSeconds),
-    completedAt: enrolment.completedAt,
+    completedAt: enrolment.renewing ? null : enrolment.completedAt,
   };
 }
 
 // The course is done once every item is, and stays done when one is added later.
 function settle(enrolment: MockEnrolment): void {
-  const items = itemsOf(enrolment);
+  const items = itemsOf(enrolment).filter((item) => !item.course.optional);
   if (items.length > 0 && items.every(({ completedAt }) => completedAt !== null)) {
     enrolment.completedAt ??= new Date().toISOString();
+    endRenewal(enrolment);
   }
 }
 
 export function stateOf(enrolment: MockEnrolment): MyCourse['state'] {
   settle(enrolment);
+  if (enrolment.renewing) {
+    return 'in_progress';
+  }
   if (enrolment.completedAt !== null) {
     return 'completed';
   }
@@ -152,15 +179,18 @@ export const countedAs = (enrolment: MockEnrolment): NonNullable<MyCourse['count
 function toMyCourse(enrolment: MockEnrolment): MyCourse {
   const { course } = enrolment;
   const { content } = course;
-  const items = itemsOf(enrolment);
+  const items = itemsOf(enrolment).filter((item) => !item.course.optional);
   const state = stateOf(enrolment);
   const completed = items.filter(({ completedAt }) => completedAt !== null).length;
   return {
     enrolmentId: enrolment.enrolmentId,
     enrolledAt: enrolment.enrolledAt,
     completedAt: enrolment.completedAt,
+    completedByHand: enrolment.completedByHand,
+    completedDay: enrolment.completedDay,
     dueAt: enrolment.dueAt,
     state,
+    renewing: enrolment.renewing,
     countedAs: countedAs(enrolment),
     ...accessOf(enrolment),
     course: {
@@ -283,6 +313,7 @@ export function complete(enrolment: MockEnrolment, attempt: MockAttempt, now: st
   }
   attempt.completedAt ??= now;
   enrolment.completedAt ??= now;
+  endRenewal(enrolment);
 }
 
 function newAttempt(now: string): MockAttempt {
@@ -316,7 +347,7 @@ export function startLaunch(found: MockEnrolment, launchId: string): MockAttempt
 
 // This launch plays these kinds. The real API refuses any other kind, and writes nothing.
 const isPlayedHere = (content: CourseContent): boolean =>
-  ['link', 'video', 'lti'].includes(content.kind) || isPackage(content);
+  ['link', 'video', 'file', 'lti', 'page'].includes(content.kind) || isPackage(content);
 
 type Opened = { refused: Answer } | { found: MockEnrolment; content: CourseContent };
 
@@ -370,6 +401,7 @@ export function launchFound(session: Session, found: MockEnrolment): Answer {
     resumePositionSeconds: attempt.positionSeconds,
     reportEverySeconds: session.reportEverySeconds,
     playback,
+    ...(content.kind === 'page' && { page: guide }),
     ...openPackage(found.course, launchId, session.launchLastsSeconds),
     ...openTool(content, launchId),
   };
@@ -383,9 +415,12 @@ export function launchCourse(session: Session, courseId: string): Answer {
   return refused || !found ? (refused ?? NOT_FOUND) : launchFound(session, found);
 }
 
-const REPORT_KEYS = new Set(['launchId', 'positionSeconds', 'watchedSeconds', 'seen']);
+const REPORT_KEYS = new Set(['launchId', 'positionSeconds', 'watchedSeconds', 'seen', 'videoId']);
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const isGuid = (value: unknown): boolean => typeof value === 'string' && GUID.test(value);
+const isOptional = (value: unknown, isIt: (value: unknown) => boolean): boolean =>
+  value === undefined || isIt(value);
 const isSeconds = (value: unknown): value is number =>
   typeof value === 'number' && value >= 0 && value <= MAX_SECONDS;
 
@@ -395,13 +430,14 @@ function isReport(body: unknown): body is ProgressReportBody {
   }
   const report = body as Record<string, unknown>;
   const onlyThese = Object.keys(report).every((key) => REPORT_KEYS.has(key));
-  const named = typeof report.launchId === 'string' && GUID.test(report.launchId);
+  const named = isGuid(report.launchId);
   return (
     onlyThese &&
     named &&
     isSeconds(report.positionSeconds) &&
     isSeconds(report.watchedSeconds) &&
-    (report.seen === undefined || Array.isArray(report.seen))
+    isOptional(report.seen, Array.isArray) &&
+    isOptional(report.videoId, isGuid)
   );
 }
 
@@ -445,7 +481,11 @@ function heldBack(
   if (body.launchId !== attempt.launchId) {
     return SUPERSEDED;
   }
-  return found.course.content?.kind === 'video' ? null : CONFLICT;
+  if (found.course.content?.kind !== 'video') {
+    return CONFLICT;
+  }
+  // A player that still shows a file the attempt no longer plays: the attempt stays as it is.
+  return isOfFile(attempt, body) ? null : ok(shown(attempt));
 }
 
 /** The video player's heartbeat. */
@@ -485,7 +525,7 @@ export function confirmCompletion(session: Session, attemptId: string): Answer {
   if (found.attempt.completedAt !== null) {
     return ok(shown(found.attempt));
   }
-  if (content?.kind !== 'link' || content.completionRule !== 'on_confirm') {
+  if (completionOf(content)?.rule !== 'on_confirm') {
     return CONFLICT;
   }
   const now = new Date().toISOString();

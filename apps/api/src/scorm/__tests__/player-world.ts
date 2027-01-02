@@ -5,6 +5,7 @@ import { schema } from '@open-lms/db';
 import { type AppOptions } from '../../app.js';
 import { type Actor, openWorld, type World } from '../../__tests__/world.js';
 import { type LogEntry } from '../../http/request-context.js';
+import { type SecretBox } from '../../modules/secrets/secret-box.js';
 import { memoryStore, type MemoryStore } from '../../storage/memory-store.js';
 import { createContentApp } from '../content/app.js';
 import { loadPlayerScript } from '../content/player-script.js';
@@ -28,10 +29,16 @@ export interface PlayerWorld extends World {
 export async function openPlayerWorld(
   settings = SETTINGS,
   lti?: AppOptions['lti'],
-  options: Pick<AppOptions, 'launchKey' | 'contextInstallMode'> = {},
+  {
+    box,
+    ...options
+  }: Pick<
+    NonNullable<Parameters<typeof openWorld>[0]>,
+    'launchKey' | 'contextInstallMode' | 'libraryPackages' | 'on'
+  > & { box?: SecretBox } = {},
 ): Promise<PlayerWorld> {
   const store = memoryStore();
-  const world = await openWorld({ scorm: { store, settings }, lti, ...options });
+  const world = await openWorld({ scorm: { store, settings, box }, lti, ...options });
   const contentLog: LogEntry[] = [];
   const content = createContentApp({
     db: world.db,
@@ -39,6 +46,7 @@ export async function openPlayerWorld(
     settings,
     player: await loadPlayerScript(),
     log: (entry) => void contentLog.push(entry),
+    box,
   });
   return { ...world, content, store, contentLog, author: await world.actor(['author']) };
 }
@@ -88,7 +96,7 @@ export async function play(at: { courseId: string; learner: Actor }): Promise<Pl
 type Values = Record<string, string>;
 
 export const commit = (
-  w: PlayerWorld,
+  w: Pick<PlayerWorld, 'content'>,
   { path, host, page }: Played,
   from: number,
   values: Values,
@@ -105,7 +113,7 @@ export const commit = (
     });
 
 /** Opens the launch's page, as a browser does when it loads or loads again. */
-export async function sessionOf(w: PlayerWorld, played: Played) {
+export async function sessionOf(w: Pick<PlayerWorld, 'content'>, played: Played) {
   const res = await request(w.content).post(`${played.path}session`).set('host', played.host);
   played.page = (res.body as { page?: number }).page ?? played.page;
   return res;

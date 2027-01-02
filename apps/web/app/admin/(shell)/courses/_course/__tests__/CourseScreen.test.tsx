@@ -15,6 +15,7 @@ import {
 } from '../../../../../../test/courses';
 import { anItem, aPage, moduleId, theModules } from '../../../../../../test/modules';
 import { renderInTheme } from '../../../../../../test/render';
+import { answered } from '../../../../../../test/survey';
 import { publishCourseAction, removeLearnerAction } from '../../_actions/actions';
 import { PUBLISH_COPY } from '../../_copy/courses';
 import { toRow } from '../../_learners/model';
@@ -68,6 +69,28 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('one course', () => {
+  it('only shows the optional certificate control in Details', () => {
+    show({ certificates: <button type="button">Issue certificates</button> });
+    expect(button('Issue certificates')).toBeNull();
+    openTab(/^Details/);
+    expect(button('Issue certificates')).toBeTruthy();
+  });
+
+  it('hides certificate settings from an audit reader without course management access', () => {
+    show({
+      abilities: abilitiesOf(['audit.read']),
+      certificates: <button type="button">Issue certificates</button>,
+    });
+    openTab(/^Details/);
+    expect(button('Issue certificates')).toBeNull();
+  });
+
+  it('confirms a live save when the new course is already published', () => {
+    show({ mark: 'added', view: { kind: 'course', course: aCourse({ published: true }) } });
+    expect(screen.getByText('Changes saved. Learners can see them now.')).toBeTruthy();
+    expect(screen.queryByText(/saved as a draft/)).toBeNull();
+  });
+
   it.each([/^Course/, /^People/, /^Details/])('offers the same course menu on %s', (tabName) => {
     show({ abilities: abilitiesOf(['courses.manage', 'audit.read']) });
     openTab(tabName);
@@ -77,6 +100,7 @@ describe('one course', () => {
     const menu = openMore();
     expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       'Copy course',
+      'Download course',
       'Unpublish',
       'Audit log',
       'Delete course',
@@ -88,13 +112,27 @@ describe('one course', () => {
     expect(router.push).toHaveBeenCalledWith(`/admin/settings/audit-log?course=${COURSE_ID}`);
   });
 
-  it('offers only copy and delete for a draft without a tool or audit access', () => {
+  it.each([true, false])('lets its author see it as a learner (published: %s)', (published) => {
+    const look = () => banner().queryByRole('link', { name: 'See it as a learner' });
+    const course = aCourse({ published });
+    show({ view: { kind: 'course', course }, abilities: AUTHOR });
+    expect(look()?.getAttribute('href')).toBe(`/courses/${COURSE_ID}/preview`);
+    cleanup();
+    show({ view: { kind: 'course', course }, abilities: abilitiesOf(['progress.read']) });
+    expect(look()).toBeNull();
+    cleanup();
+    const empty = aCourse({ published: false, content: null });
+    show({ view: { kind: 'course', course: empty }, abilities: AUTHOR });
+    expect(look()).toBeNull();
+  });
+
+  it('offers copy, download and delete for a draft without a tool or audit access', () => {
     show({ view: { kind: 'course', course: aCourse({ published: false }) }, abilities: AUTHOR });
     expect(
       openMore()
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual(['Copy course', 'Delete course']);
+    ).toEqual(['Copy course', 'Download course', 'Delete course']);
   });
 
   it('omits More without rights, including when tools have been loaded', () => {
@@ -102,6 +140,16 @@ describe('one course', () => {
     openTab(/^Details/);
     expect(button(/^More: /)).toBeNull();
     expect(screen.queryByRole('link', { name: 'Edit details' })).toBeNull();
+  });
+
+  it('keeps feedback and course editing together on Details for an author', () => {
+    show({ abilities: AUTHOR, feedback: { kind: 'survey', survey: answered() } });
+    openTab(/^Details/);
+    const link = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
+    const course = `/admin/courses/${COURSE_ID}`;
+    expect(link('Edit details')).toBe(`${course}/edit`);
+    expect(link('Change feedback')).toBe(`${course}/feedback`);
+    expect(link('12 answers')).toBe(`${course}/feedback#answers`);
   });
 
   it('offers only the audit log with audit access alone', () => {

@@ -1,4 +1,9 @@
-import { type LearningSummary, type Overview, type PathReport } from '@open-lms/contracts';
+import {
+  LearnerStatus,
+  type LearningSummary,
+  type Overview,
+  type PathReport,
+} from '@open-lms/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type Company, openCompany } from './same-counts/company.js';
 import { sure } from './same-counts/doings.js';
@@ -156,6 +161,10 @@ describe.each(placesOf(SUMMARIES))('the figures of a period: %s', (_, summary) =
     const { completed } = learningOf(TRUTH);
     expect(figures.completed).toBe(completed + earlierOf(TRUTH).completed);
   });
+});
+
+it('checks the roster for every status in the contract', () => {
+  expect(new Set(STATUSES)).toEqual(new Set(LearnerStatus.options));
 });
 
 describe.each(placesOf(LEARNER_LISTS))('who is in a course: %s', (place, list) => {

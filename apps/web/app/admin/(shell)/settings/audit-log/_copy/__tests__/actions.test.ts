@@ -10,12 +10,16 @@ describe('what the log calls each change', () => {
 
   it('lets the log be filtered by what was done to courses', () => {
     expect([...ACTION_GROUPS.courses].sort()).toEqual([
+      'course.announcement_added',
+      'course.announcement_changed',
+      'course.announcement_deleted',
       'course.category_renamed',
       'course.cmi5_package_added',
       'course.created',
       'course.deleted',
       'course.deleted_for_good',
       'course.exported',
+      'course.item_restored',
       'course.learners_exported',
       'course.modules_changed',
       'course.picture_ordered',
@@ -52,16 +56,27 @@ describe('what the log calls each change', () => {
     ]);
   });
 
+  it('keeps the files of lessons in their own filter', () => {
+    expect(GROUP_LABELS.files).toBe('Files for lessons');
+    expect([...ACTION_GROUPS.files].sort()).toEqual([
+      'lesson_file.refused',
+      'lesson_file.uploaded',
+    ]);
+  });
+
   it('puts people enrolled by hand and enrollment rules in one filter', () => {
     const enrolling = ACTION_GROUPS.enrolment.filter((action) => action.startsWith('enrolment'));
     expect(enrolling.sort()).toEqual([
       'enrolment.added',
+      'enrolment.declined',
       'enrolment.due_changed',
       'enrolment.end_changed',
       'enrolment.exported',
       'enrolment.mark_removed',
       'enrolment.marked_complete',
       'enrolment.removed',
+      'enrolment.renewed',
+      'enrolment.waitlisted',
       'enrolment_rule.created',
       'enrolment_rule.deleted',
       'enrolment_rule.due_changed',
@@ -87,6 +102,9 @@ describe('what the log calls each change', () => {
       'ai_provider.removed',
       'ai_provider.chosen',
       'ai_provider.new_course_pictures_set',
+      'creatium.key_saved',
+      'creatium.key_removed',
+      'creatium.course_asked',
     ]);
     expect(GROUP_LABELS.ai).toBe('AI and data');
   });

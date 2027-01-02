@@ -1,10 +1,20 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
+import {
+  applyOrders,
+  currentPackage,
+  ownRun,
+  orderColumns,
+  type OrderedLesson,
+} from '../scorm/order.js';
+import { stillOpen } from '../access.js';
 import { type LaunchRequest } from '../launch.js';
 import { type MyCourse } from '../my-course.js';
+import { closedUntil } from './opening.js';
+import { isShown, THE_ITEM } from './shown.js';
 
-const { attempts, courseItems, courseModules, enrolments } = schema;
+const { attempts, courseItems, courseModules, enrolments, scormPackages, scormAttempts } = schema;
 
 export type LearnerState = MyCourse['state'];
 
@@ -19,60 +29,175 @@ export const stateOf = (
 
 /** A lesson of a course as the order sees it. */
 export interface LessonInOrder {
+  /** Nothing waits for it because of the course order. */
+  optional: boolean;
   id: string;
   title: string;
   state: LearnerState;
+  /** When its date comes. Null or left out once it has, or without one. */
+  opensAt?: string | null;
 }
 
-export type LessonBefore = Pick<LessonInOrder, 'id' | 'title'>;
+export type LessonBefore = Pick<LessonInOrder, 'id' | 'title'> & {
+  condition?: string;
+  alternatives?: string[];
+  /** Only in a preview: sets of lessons, one of which is enough. */
+  enough?: string[][];
+  /** It waits for a day, its own or that of a lesson before it, and not only for the learner. */
+  opensAt?: string;
+};
+
+/** The later of two dates to come. They are text of one form, so they compare as they are. */
+function dateOf(
+  opensAt: string | null | undefined,
+  before: LessonBefore | undefined,
+): Pick<LessonBefore, 'opensAt'> {
+  const latest = [opensAt ?? '', before?.opensAt ?? ''].sort().at(-1);
+  return latest ? { opensAt: latest } : {};
+}
 
 /**
  * What each lesson that cannot be opened yet opens after: the last one before it that is still to
- * be completed. What was started or completed stays open, so the first one left to do always is.
+ * be completed. What was started or completed stays open, so the first one left to do always is, or
+ * has a date to come: then the ones after it say that date.
  */
 export function opensAfterIn(lessons: readonly LessonInOrder[]): Map<string, LessonBefore> {
   const waiting = new Map<string, LessonBefore>();
   let toDo: LessonBefore | undefined;
-  for (const { id, title, state } of lessons) {
+  for (const { id, title, state, optional, opensAt } of lessons) {
     if (toDo && state === 'not_started') {
       waiting.set(id, toDo);
     }
-    if (state !== 'completed') {
-      toDo = { id, title };
+    if (!optional && state !== 'completed') {
+      toDo = { id, title, ...dateOf(opensAt, toDo) };
     }
   }
   return waiting;
 }
 
-/** How far one person is in each lesson of a course, in order. */
+/** How far one person is in each lesson of a course they see, in order. A hidden one holds up none. */
 async function lessonsOf(
   tx: Transaction,
-  { courseId, userId }: LaunchRequest,
-): Promise<LessonInOrder[]> {
+  { courseId, userId, organisationId }: LaunchRequest,
+): Promise<OrderedLesson[]> {
   const rows = await tx
-    .select({ id: courseItems.id, title: courseItems.title, attempt: attempts })
+    .select({
+      id: courseItems.id,
+      title: courseItems.title,
+      optional: courseItems.optional,
+      attempt: attempts,
+      opensAt: closedUntil(THE_ITEM, sql`enrolments`),
+      ...orderColumns,
+    })
     .from(courseItems)
     .innerJoin(courseModules, eq(courseModules.id, courseItems.moduleId))
     .leftJoin(
       enrolments,
-      and(eq(enrolments.courseId, courseItems.courseId), eq(enrolments.userId, userId)),
+      and(
+        eq(enrolments.courseId, courseItems.courseId),
+        eq(enrolments.userId, userId),
+        isNull(enrolments.removedAt),
+        stillOpen(sql`enrolments`),
+      ),
     )
     .leftJoin(
       attempts,
       and(eq(attempts.enrolmentId, enrolments.id), eq(attempts.itemId, courseItems.id)),
     )
-    .where(and(eq(courseItems.courseId, courseId), isNull(courseItems.removedAt)))
+    .leftJoin(scormPackages, currentPackage)
+    .leftJoin(scormAttempts, ownRun)
+    .where(
+      and(
+        eq(courseItems.organisationId, organisationId),
+        eq(courseItems.courseId, courseId),
+        isShown(THE_ITEM),
+      ),
+    )
     .orderBy(asc(courseModules.position), asc(courseItems.position));
   return rows.map(({ attempt, ...lesson }) => ({ ...lesson, state: stateOf(attempt) }));
 }
 
-/**
- * Whether the person has to complete another lesson first. The caller holds the course, so the
- * order stays as it is, and what was completed once stays so: a lesson found open is open.
- */
+/** Launch holds the course attempt so the status cannot change under this check. */
 export async function opensLater(
   tx: Transaction,
   request: LaunchRequest & { itemId: string },
+  inOrder: boolean,
 ): Promise<boolean> {
-  return opensAfterIn(await lessonsOf(tx, request)).has(request.itemId);
+  const lessons = await lessonsOf(tx, request);
+  return waitingIn(lessons, inOrder).has(request.itemId);
+}
+
+const isClosed = (before: LessonBefore | undefined) => before?.alternatives?.length === 0;
+
+/** What a lesson with a package rule waits for when the lesson before it is still to be finished. */
+function bothOf(before: LessonBefore, rule: LessonBefore): LessonBefore {
+  const title = '"' + before.title + '"';
+  const asksToFinish = ['you pass ' + title, 'you pass or complete ' + title];
+  // The rule already asks for this lesson, so it is not named twice.
+  if (rule.id === before.id && asksToFinish.includes(rule.condition ?? '')) {
+    return rule;
+  }
+  return {
+    ...before,
+    condition: 'you finish ' + title + ' and ' + rule.condition,
+    alternatives: [...new Set([before.id, ...(rule.alternatives ?? [])])],
+  };
+}
+
+/**
+ * Only unfinished required lessons and their unmet package prerequisites can move the course on. A
+ * failed test counts as done, but one of those lessons can still wait for it to be passed.
+ */
+function canContinue(
+  lessons: OrderedLesson[],
+  course: Map<string, LessonBefore>,
+  waiting: Map<string, LessonBefore>,
+): boolean {
+  const required = lessons.filter(({ state, optional }) => state !== 'completed' && !optional);
+  const needed = new Set(required.map(({ id }) => id));
+  // Follow chains of prerequisites once, even when two lessons wait for each other.
+  for (const id of needed) {
+    for (const before of waiting.get(id)?.alternatives ?? []) {
+      needed.add(before);
+    }
+  }
+  return lessons.some(
+    ({ id, state, status }) =>
+      needed.has(id) &&
+      (state !== 'completed' || status === 'failed') &&
+      !course.has(id) &&
+      !waiting.has(id),
+  );
+}
+
+function waitingForLessons(lessons: OrderedLesson[], inOrder: boolean) {
+  const waiting = applyOrders(lessons, new Map());
+  if (!inOrder) {
+    return waiting;
+  }
+  // A lesson that is closed for good can never be done, so the ones after it do not wait for it.
+  const course = opensAfterIn(lessons.filter(({ id }) => !isClosed(waiting.get(id))));
+  // A reverse prerequisite must not leave the learner with no way to start.
+  if (!canContinue(lessons, course, waiting)) {
+    return waiting;
+  }
+  for (const [id, before] of course) {
+    const rule = waiting.get(id);
+    waiting.set(id, rule ? bothOf(before, rule) : before);
+  }
+  return waiting;
+}
+
+/**
+ * What each lesson of a course waits for. One with a date to come waits for that day whatever its
+ * learner does, so it names itself, and no lesson that would open it.
+ */
+export function waitingIn(lessons: OrderedLesson[], inOrder: boolean) {
+  const waiting = waitingForLessons(lessons, inOrder);
+  for (const { id, title, opensAt } of lessons) {
+    if (opensAt) {
+      waiting.set(id, { id, title, alternatives: [], ...dateOf(opensAt, waiting.get(id)) });
+    }
+  }
+  return waiting;
 }

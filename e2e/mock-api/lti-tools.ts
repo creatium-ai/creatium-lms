@@ -1,9 +1,12 @@
+import { browser, browserPath, picker, pickerPath } from './tool-picker.ts';
 // The outside tools routes of the mock API, with the same paths, permission and statuses as the
 // real ones. Each access token has its own tools. It calls no address.
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { LtiTool, LtiToolChange, LtiToolInput } from '@open-lms/contracts';
+import type { AddLtiToolBody, LtiTool, LtiToolChange, LtiToolInput } from '@open-lms/contracts';
 import { failure, withId, type Answer } from './answers.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
+import { movedFields } from './lti-tool-seen.ts';
+import { madeOnce } from './made-once.ts';
 
 const PLATFORM = {
   issuer: 'https://learn.example.org',
@@ -49,6 +52,7 @@ const seed = (): LtiTool[] => [
   made(
     {
       name: 'Practice coach',
+      deepLinkUrl: 'https://coach.example.org/list',
       loginUrl: 'https://coach.example.org/lti/login',
       redirectUris: ['https://coach.example.org/lti/launch'],
       targetLinkUri: TOOL_LINK,
@@ -80,7 +84,7 @@ const plainRefused = (): Answer =>
 function onList(
   tools: LtiTool[],
   method: string,
-  body: LtiToolInput,
+  { addKey, ...body }: AddLtiToolBody,
   sharesPersonData: boolean,
 ): Answer {
   if (method === 'GET') {
@@ -89,20 +93,12 @@ function onList(
   if (isPlain(body)) {
     return plainRefused();
   }
-  const tool = made(body);
-  tools.push(tool);
+  const tool = madeOnce(tools, addKey, () => {
+    const added = made(body);
+    tools.push(added);
+    return added;
+  });
   return { status: 201, body: tool };
-}
-
-/** The rule of the real API: neither what was seen, nor already what is asked for. */
-function isChangedMeanwhile(
-  tool: LtiTool,
-  { allowedFields }: LtiToolChange,
-  was: LtiToolChange['was'],
-): boolean {
-  const plain = (fields: readonly string[]) => [...fields].sort().join();
-  const known = allowedFields && was && [allowedFields, was.allowedFields].map(plain);
-  return known !== undefined && !known.includes(plain(tool.allowedFields));
 }
 
 function onOne(tools: LtiTool[], tool: LtiTool, method: string, body: LtiToolChange): Answer {
@@ -117,8 +113,9 @@ function onOne(tools: LtiTool[], tool: LtiTool, method: string, body: LtiToolCha
     return plainRefused();
   }
   const { key: _key, was, ...rest } = body;
-  if (isChangedMeanwhile(tool, rest, was)) {
-    return failure('conflict', [{ path: 'allowedFields', message: 'changed meanwhile' }]);
+  const moved = movedFields(tool, rest, was);
+  if (moved.length > 0) {
+    return failure('conflict', moved);
   }
   Object.assign(tool, rest);
   return { status: 200, body: tool };
@@ -130,7 +127,8 @@ function choices(token: string): Answer {
     return failure('forbidden');
   }
   // Only the tool that is there from the start has sent results.
-  const items = toolsOf(token).map(({ id, name }) => ({
+  const items = toolsOf(token).map(({ id, name, deepLinkUrl }) => ({
+    canChoose: Boolean(deepLinkUrl),
     id,
     name,
     hasResults: id === USED_TOOL_ID,
@@ -150,7 +148,7 @@ async function answerAdmin(
   const body = hasBody ? await readJson(req) : {};
   const tools = toolsOf(token);
   if (id === undefined) {
-    return onList(tools, method, body as LtiToolInput, install !== 'names_nobody');
+    return onList(tools, method, body as AddLtiToolBody, install !== 'names_nobody');
   }
   return withId([id], (toolId) => {
     const tool = tools.find((one) => one.id === toolId);
@@ -168,6 +166,9 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
   if ('status' in caller) {
     return personaFailure(caller);
   }
+  if (pickerPath(url.pathname)) {
+    return picker(req, url, caller.token, toolsOf(caller.token));
+  }
   if (url.pathname === CHOICES_PATH) {
     return choices(caller.token);
   }
@@ -181,13 +182,19 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
 }
 
 export const isLtiToolsPath = (pathname: string): boolean =>
-  pathname === CHOICES_PATH || pathname === CONTROL_PATH || TOOL_PATH.test(pathname);
+  pickerPath(pathname) ||
+  pathname === CHOICES_PATH ||
+  pathname === CONTROL_PATH ||
+  TOOL_PATH.test(pathname);
 
 export async function answerLtiTools(
   req: IncomingMessage,
   res: ServerResponse,
   url: URL,
 ): Promise<void> {
+  if (browserPath(url.pathname)) {
+    return browser(req, res, url);
+  }
   if (url.pathname === CONTROL_PATH) {
     const { install } = (await readJson(req)) as { install: LtiToolsControl };
     const token = url.searchParams.get('token') ?? '';

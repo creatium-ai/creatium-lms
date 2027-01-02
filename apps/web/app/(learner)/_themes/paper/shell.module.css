@@ -180,6 +180,15 @@
 
     scroll-padding-bottom: var(--covered-bottom);
   }
+
+  .shell[data-contained][data-menu='on'] [data-practice-stage] {
+    gap: 8px;
+  }
+
+  /* On Paper leave room for the header, back link, two lines of feedback and Close. */
+  .shell[data-contained][data-menu='on'] [data-practice-stage] > iframe {
+    height: max(240px, 100svh - 15.5rem - var(--covered-bottom) - env(safe-area-inset-top));
+  }
 }
 
 /* A lesson has its own way on at the bottom of a phone: the menu leaves it the place. */
@@ -564,5 +573,12 @@
 @keyframes lift {
   from {
     opacity: 0.4;
+  }
+}
+
+/* Home, Courses and Progress stand in the middle of a wide screen, with room on every side. */
+@media (width >= 1080px) {
+  .shell[data-contained]:has(.nav [aria-current='page']) {
+    padding: 20px max(48px, calc((100% - 1080px) / 2)) 40px;
   }
 }

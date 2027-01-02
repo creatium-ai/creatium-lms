@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import { loadBrand } from '../../_api/brand';
 import { loadMe, type Me } from '../../_api/me';
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../../_auth/session';
+import { openPolicy } from '../../_policies/open-policy';
+import { StalePolicy } from '../../_policies/PolicyScreen';
 import { ADMIN_SECTIONS, entryByKey, type AdminSectionKey } from '../_menu/menu';
 import { adminTabTitle } from '../_ui/brand';
 import { PageNotFound, PageRefused } from '../_ui/pages';
@@ -25,6 +27,12 @@ function refused(state: AdminState): ReactNode {
   return <StaleShellState state={state} signInPath={SIGN_IN_PATH} signOutPath={SIGN_OUT_PATH} />;
 }
 
+/** What the person has to accept first, in place of the page. Null: nothing. */
+async function policyFirst(me: Me): Promise<ReactNode> {
+  const policy = await openPolicy(me);
+  return policy && <StalePolicy policy={policy} />;
+}
+
 function contextFor(me: Me, key: string): AdminPageContext {
   const { label, path, icon, summary } = entryByKey(key);
   return { me, name: nameOf(me), entry: { key, label, path, icon, summary } };
@@ -38,6 +46,7 @@ function contextFor(me: Me, key: string): AdminPageContext {
 export function adminPage<Props = unknown>(
   key: string,
   render: (context: AdminPageContext, props: Props | undefined) => ReactNode,
+  refusedLabel?: string,
 ) {
   const entry = entryByKey(key);
   // Next.js passes a page its `params` and `searchParams`; they go on to the page untouched.
@@ -46,8 +55,12 @@ export function adminPage<Props = unknown>(
     if (decision.kind === 'state') {
       return refused(decision.state);
     }
+    const policy = await policyFirst(decision.me);
+    if (policy !== null) {
+      return policy;
+    }
     if (decision.kind === 'page_refused') {
-      return <PageRefused label={entry.label} />;
+      return <PageRefused label={refusedLabel ?? entry.label} />;
     }
     return render(contextFor(decision.me, key), props);
   };
@@ -61,7 +74,10 @@ export function adminPage<Props = unknown>(
 export function adminNotFoundPage() {
   return async function AdminNotFoundPage(): Promise<ReactNode> {
     const decision = decidePage(await loadMe(), null);
-    return decision.kind === 'state' ? refused(decision.state) : <PageNotFound />;
+    if (decision.kind === 'state') {
+      return refused(decision.state);
+    }
+    return (await policyFirst(decision.me)) ?? <PageNotFound />;
   };
 }
 
@@ -78,7 +94,10 @@ export function adminSectionPage<Props = unknown>(
     if (decision.kind === 'state') {
       return refused(decision.state);
     }
-    return decision.kind === 'open' ? render(decision.me, props) : redirect(decision.path);
+    if (decision.kind !== 'open') {
+      return redirect(decision.path);
+    }
+    return (await policyFirst(decision.me)) ?? render(decision.me, props);
   };
 }
 

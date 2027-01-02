@@ -7,6 +7,7 @@ import {
   CaptionsList,
   LaunchResponse,
   MAX_CAPTION_LANGUAGES,
+  Playback,
 } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import {
@@ -44,7 +45,7 @@ async function publishedVideo(organisationId = w.org) {
 }
 
 async function learnerOfIt(): Promise<Actor> {
-  const learner = await w.actor(['learner']);
+  const learner = await w.actor();
   await admin.call('put', `/courses/${courseId}/enrolments/${learner.id}`);
   return learner;
 }
@@ -69,7 +70,11 @@ describe('the captions an author adds', () => {
     expect((await put(SRT, at('de'))).status).toBe(200);
     expect((await admin.call('delete', at('de'))).body).toMatchObject({ languages: ['en'] });
     expect(answered(await admin.call('delete', at('de')))).toEqual([404, 'not_found']);
-    const kept = await w.db.select().from(auditEvents).where(eq(auditEvents.targetId, videoId));
+    const kept = await w.db
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.targetId, videoId))
+      .orderBy(auditEvents.createdAt);
     expect(kept.map(({ action, details }) => [action, details])).toEqual([
       ['video_captions.added', { language: 'de' }],
       ['video_captions.added', { language: 'en' }],
@@ -88,6 +93,35 @@ describe('the captions an author adds', () => {
     const learner = await learnerOfIt();
     expect((await learner.call('get', `/me${at()}`)).body).toEqual({ language: 'en', vtt: VTT });
   });
+
+  it('saves late captions and warns about the first affected line', async () => {
+    const vtt =
+      'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHello\n\n' +
+      '99:00:00.000 --> 99:00:01.000\nToo late\n\n' +
+      '99:00:05.000 --> 99:00:06.000\nAlso late\n';
+    const reply = await put(Buffer.from(vtt));
+    expect(reply.status).toBe(200);
+    expect(reply.body).toMatchObject({ languages: ['en'], warningLine: 6 });
+    expect((await admin.call('get', `/videos/${videoId}/captions`)).body).not.toHaveProperty(
+      'warningLine',
+    );
+    const learner = await learnerOfIt();
+    expect((await learner.call('get', `/me${at()}`)).body).toEqual({ language: 'en', vtt });
+  });
+
+  it.each([
+    ['00:10:00.499', undefined],
+    ['00:10:00.500', 6],
+  ])(
+    'checks the rounded start boundary at %s without rejecting overlaps or final ends',
+    async (start, warningLine) => {
+      const vtt = `WEBVTT\n\n00:09:59.000 --> 00:10:02.000\nFinal\n\n${start} --> 00:10:03.000\nOverlap\n`;
+      const reply = await put(Buffer.from(vtt));
+      expect(reply.status).toBe(200);
+      expect(reply.body.warningLine).toBe(warningLine);
+      expect(reply.body.languages).toEqual(['en']);
+    },
+  );
 
   it.each([
     ['ends before it starts', '00:00:05,000 --> 00:00:02,000'],
@@ -195,7 +229,11 @@ describe('captions that a colleague added or changed since the sender looked', (
     const seen = await savedAt();
     const remove = () => admin.call('delete', as(seen));
     expect([(await remove()).status, (await remove()).status]).toEqual([200, 200]);
-    const kept = await w.db.select().from(auditEvents).where(eq(auditEvents.targetId, videoId));
+    const kept = await w.db
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.targetId, videoId))
+      .orderBy(auditEvents.createdAt);
     expect(kept.map(({ action }) => action)).toEqual([
       'video_captions.added',
       'video_captions.removed',
@@ -216,10 +254,39 @@ describe('the captions a learner gets', () => {
       const res = await learner.call('post', `/me/courses/${courseId}/launch`);
       return LaunchResponse.parse(res.body).playback;
     };
-    expect(await launch()).not.toHaveProperty('captions');
+    const empty = await launch();
+    expect(empty).not.toHaveProperty('captions');
+    expect(empty).not.toHaveProperty('captionSavedAt');
     await put(SRT);
     await put(SRT, at('de'));
     expect((await launch())?.captions).toEqual(['de', 'en']);
+  });
+
+  it('renews only the changed caption revision on the same launch', async () => {
+    const learner = await learnerOfIt();
+    await put(SRT);
+    const before = CaptionsList.parse((await put(SRT, at('de'))).body);
+    const opened = LaunchResponse.parse(
+      (await learner.call('post', `/me/courses/${courseId}/launch`)).body,
+    );
+    expect(opened.playback?.captionSavedAt).toEqual(before.savedAt);
+    const after = CaptionsList.parse(
+      (await put(Buffer.from(VTT.replace('Hello', 'New line')))).body,
+    );
+    const renewed = await learner.call(
+      'post',
+      `/me/attempts/${opened.attempt.attemptId}/playback`,
+      {
+        launchId: opened.launchId,
+      },
+    );
+    expect(Playback.parse(renewed.body)).toMatchObject({
+      videoId,
+      captions: ['de', 'en'],
+      captionSavedAt: after.savedAt,
+    });
+    expect(after.savedAt.en).not.toBe(before.savedAt.en);
+    expect(after.savedAt.de).toBe(before.savedAt.de);
   });
 
   it.each<[string, (learner: Actor) => Promise<unknown>]>([
@@ -239,7 +306,7 @@ describe('the captions a learner gets', () => {
 
   it('are not for someone who is not enrolled, or was deactivated', async () => {
     await put(SRT);
-    const other = await w.actor(['learner']);
+    const other = await w.actor();
     expect(answered(await other.call('get', `/me${at()}`))).toEqual([404, 'not_found']);
     const learner = await learnerOfIt();
     await deactivate(w.db, learner.id);

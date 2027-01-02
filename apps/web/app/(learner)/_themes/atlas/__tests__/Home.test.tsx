@@ -106,7 +106,7 @@ describe('the active course', () => {
 
   it('says that lessons were added since they finished it', () => {
     show({ active: { ...ACTIVE, percent: 66, added: 1 } });
-    expect(course().getByText('1 new lesson')).toBeTruthy();
+    expect(course().getByText('1 required lesson left')).toBeTruthy();
     expect(course().queryByText('3 of 8 lessons')).toBeNull();
   });
 
@@ -163,7 +163,7 @@ describe('the courses', () => {
 
   it('say what was added to a finished one, in place of how far it is', () => {
     show({ courses: [{ ...FIRE, percent: 66, added: 2 }] });
-    expect(cards()).toEqual(['Fire safety2 new lessons']);
+    expect(cards()).toEqual(['Fire safety2 required lessons left']);
   });
 
   it('show the day to be on time for on every screen', () => {
@@ -221,7 +221,7 @@ describe('the courses', () => {
     show({
       courses: [{ ...PRIVACY, closed: { endsAt: '2026-01-14T23:59:59.000Z', ended: true } }],
     });
-    expect(cards()[0]).toContain('Your access ended on 14 Jan 2026');
+    expect(cards()[0]).toContain('Your access ended on Jan 14, 2026');
     expect(hrefOf('Data privacy')).toBe('/courses/d');
   });
 

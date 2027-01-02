@@ -30,6 +30,9 @@ with the enrollments they keep, so its rows can add up to more than the completi
 - **Marked by hand:** a course that somebody marked as completed for a person counts like any other,
   on the day it was marked for. Undoing the completion takes it out of the numbers again, unless the
   person has completed the course themselves.
+- **Renewing a certificate:** someone who takes a course again still counts as completed, on the first
+  date. Their scores are the ones from before until a lesson has a new one. See
+  [the rules](certificate-renewal.md).
 - **Days:** a day is the 24 hours before the moment the page was read, not a calendar day, so time
   zones do not move the numbers. The page and the file say at what time a day ends, in UTC. Two files
   made at different times cut the days at different times, so their days can differ.
@@ -69,13 +72,25 @@ same people. Someone who manages some teams finds those teams only, and no group
 anyone from another team. An address that does not name exactly one team or group, such as one with
 an empty `team`, shows nobody, and no file is made for it.
 
-**Export CSV** saves everyone the two choices leave, not only the page on screen: name, team,
-status, enrolled, due, late, finished and score. Someone who manages some teams gets the people of
-those teams, and no other team's name. Days are in UTC. An email stands only in place of a name that
-is missing. Somebody whose account is deactivated has the status "Deactivated", also when they
-finished; the numbers of a course leave them out. The name of the file says both choices. One file
-holds up to 10,000 people; with more, no file is made and the page says so. Each export is in the
-audit log, with the course, the status, the team or group and how many people the file holds.
+**Export CSV** saves everyone who matches both filters across all pages. The default columns are
+name, team, status, enrolled, due, late, finished, score and completed by hand.
+
+For one course, open **CSV columns** to add **Time spent (seconds)** or **Last activity (UTC)**,
+or to leave out columns. Choose **Apply**, then **Export CSV**. API clients can choose columns in
+file order with `?fields=team,status,timeSpentSeconds`. List each column only once.
+
+Someone who manages some teams gets the people of those teams, and no other team's name.
+Days are in UTC. An email stands only in place of a name that is missing.
+Somebody whose account is deactivated has the status
+"Deactivated", also when they finished; the numbers of a course leave them out. The name of the file
+says both choices. One file holds up to 10,000 people; with more, no file is made and the page says
+so. Each export is in the audit log, with the course, the status, the team or group and how many
+people the file holds.
+
+**Completed by hand** is "Yes" where somebody marked the course as completed for the person, as the
+page says it, and "No" for everyone else. **Finished** is then the day that was chosen for the mark.
+Both stay so when the person later does every lesson themselves, until the mark is undone. Who marked
+it and why is on the page and in the audit log, not in the file.
 
 ## Export
 
@@ -91,10 +106,10 @@ Names that a spreadsheet could run as a formula are saved as text, with a `'` in
 courses, no file is made and the page says so.
 
 **The people in every course** answers "who is late, in anything?" in one file: All learners, Done,
-Overdue or Not done, with one line for each person and course. It has the columns of the file of one
-course, and the course after the team. It holds the people of the chosen team and the teams below
-it, or else everyone the reader may see. Someone who manages some teams gets only the people of
-those teams, and no other team's name.
+Overdue or Not done, with one line for each person and course. It always uses the default columns
+with Course after Team, regardless of the columns chosen for a single course.
+It holds the people of the chosen team and the teams below it, or else everyone the reader may
+see. Someone who manages some teams gets only the people of those teams, and no other team's name.
 
 The period does not count here: the file says how people stand at the moment it is made. One file
 holds up to 10,000 lines. With more, no file is made, and the page asks to choose one team or only
@@ -109,7 +124,13 @@ Overdue. Each export is in the audit log, with the filter, the team and how many
 | `GET /progress/courses?unit=<id>`                        | Courses, with learners and how many have completed                            |
 | `GET /progress/courses/<id>/learners?status=late`        | Filter learners by `all`, `finished`, `late`, `not_finished` or `not_started` |
 | `GET /progress/courses/<id>/learners/export?status=late` | The same people as a CSV file                                                 |
+| `GET /progress/courses/<id>/gradebook?search=ada`        | Everyone who has the course now, with their scores and course grade           |
+| `GET /progress/courses/<id>/gradebook/export`            | The whole gradebook as a CSV file                                             |
 | `GET /progress/learners/export?status=late&unit=<id>`    | The people of every course as a CSV file                                      |
+
+The gradebook has the latest score of each lesson. A course grade is final once every lesson that
+counts has reported a percentage, so a new lesson, or one that only says passed or failed, puts it back
+to "so far". Give such a lesson a weight of 0. Optional and hidden lessons never count.
 
 The two addresses for the learners of one course also take `unitId=<id>`, for one team with the
 teams under it, or `groupId=<id>`, for one group. Both at once are refused with a 400. A team the

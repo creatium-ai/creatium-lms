@@ -7,6 +7,7 @@ export interface OutsideTool extends Pick<
   | 'name'
   | 'loginUrl'
   | 'targetLinkUri'
+  | 'deepLinkUrl'
   | 'redirectUris'
   | 'custom'
   | 'allowedFields'
@@ -24,6 +25,7 @@ export function toOutsideTool(tool: LtiTool): OutsideTool {
     name,
     loginUrl,
     targetLinkUri,
+    ...(tool.deepLinkUrl && { deepLinkUrl: tool.deepLinkUrl }),
     redirectUris,
     custom,
     allowedFields,

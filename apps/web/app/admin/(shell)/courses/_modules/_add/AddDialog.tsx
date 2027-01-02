@@ -6,24 +6,30 @@ import { FromLibrary } from '../../_library/pick/FromLibrary';
 import type { PackageUpload } from '../../_package/usePackageUpload';
 import { calledIn, placeOf, type Draft, type DraftItem, type DraftModule } from '../draft';
 import { EDITOR_COPY as C } from '../editor-copy';
+import { ADD_COPY } from './add-copy';
 import { DirectLessons } from './DirectLessons';
 import type { DirectState } from './useDirectLessons';
 import { useAdding } from './useAdding';
 import { nameOfNew } from './adding';
 import { ModuleField } from '../ModuleField';
 import type { PackageHost } from '../usePackageItem';
+import type { VideoItem } from '../useVideoItem';
 import { Actions } from './Actions';
 import { Back, Title } from './AddHead';
 import * as S from './add-styles';
 import { ChooseStep } from './ChooseStep';
 import { isLinked, type Choice } from './choices';
+import { FileStep } from './FileStep';
 import { LessonFields } from './LessonFields';
 import { LessonPreview } from './LessonPreview';
 import { PackageStep } from './PackageStep';
 import { ToolLessonFields } from '../ToolLessonFields';
 import { AddPanel } from './panel';
+import { UploadStep } from './UploadStep';
 import type { AddForm } from './useAddForm';
 import type { AddTool } from './useAddTool';
+import type { LibraryPackage } from './useLibraryPackage';
+import type { NewFile } from './useNewFile';
 import type { Picking } from './usePicking';
 import type { Steps } from './useSteps';
 
@@ -34,11 +40,13 @@ export interface AddDialogProps {
   /** The step it opens at, where the page asked already what is added. */
   start?: Choice;
   onSave: (item: DraftItem, module: DraftModule) => void;
+  /** What was uploaded here got a name. */
+  onRename: (item: DraftItem, module: DraftModule) => void;
   packages: PackageHost;
   /** Another module was chosen, or this one got its id. */
   onInto: (moduleKey: string) => void;
   /**
-   * A package was uploaded, and is stored as this item, or as so many of which this is the first.
+   * A file was uploaded, and is stored as this item, or as so many of which this is the first.
    * `into`: what its module is called.
    */
   onUploaded: (item: DraftItem, into: string, count: number) => void;
@@ -52,9 +60,12 @@ interface BodyProps extends AddDialogProps {
   steps: Steps;
   form: AddForm;
   upload: PackageUpload;
+  video: VideoItem;
+  file: NewFile;
   tool: AddTool;
   picking: Picking;
   direct: DirectState;
+  library: LibraryPackage;
   limit: string | null;
   onChoose: (choice: Choice) => void;
 }
@@ -64,7 +75,7 @@ const intoOf = ({ draft, module, onInto }: BodyProps): JSX.Element | null =>
 
 /** What belongs to the step that is open. */
 function Step(props: BodyProps): JSX.Element | null {
-  const { packages, steps, form, upload, limit } = props;
+  const { packages, steps, form, upload, video, limit } = props;
   const { choice } = steps;
   const into = intoOf(props);
   if (choice === null) {
@@ -75,16 +86,25 @@ function Step(props: BodyProps): JSX.Element | null {
       </>
     );
   }
+  const isFull = limit !== null;
+  const uploading = { into, note: packages.note, isFull };
   if (choice === 'package') {
-    return <PackageStep {...{ upload, into }} note={packages.note} isFull={limit !== null} />;
+    return <PackageStep {...uploading} upload={upload} library={props.library} />;
+  }
+  if (choice === 'file') {
+    return <FileStep adding={props.file} into={into} isFull={isFull} />;
   }
   if (choice === 'tool') {
     return <ToolLessonFields lesson={props.tool} into={into} />;
   }
   return isLinked(choice) ? (
     <S.WithPreview>
-      <LessonFields form={form} into={into} />
-      <LessonPreview kind={form.kind} title={nameOfNew(form.values)} />
+      <LessonFields
+        {...{ form, into }}
+        upload={<UploadStep {...props} {...uploading} />}
+        isSending={video.state.stage.kind !== 'choosing'}
+      />
+      {form.isUpload ? null : <LessonPreview kind={form.kind} title={nameOfNew(form.values)} />}
     </S.WithPreview>
   ) : null;
 }
@@ -115,36 +135,52 @@ function Body(props: BodyProps): JSX.Element {
 const labelOf = ({ draft, module }: AddDialogProps): string =>
   C.moduleLabel(placeOf(draft, module), module.title);
 
+function footer(adding: ReturnType<typeof useAdding>, into: string): JSX.Element | undefined {
+  const { closing, steps, upload } = adding;
+  if (!closing.isIdle) {
+    return undefined;
+  }
+  const closeLabel = upload.refused?.requiresReview ? ADD_COPY.reviewCourse : undefined;
+  return (
+    <Actions
+      {...adding}
+      choice={steps.choice}
+      into={into}
+      onClose={closing.close}
+      closeLabel={closeLabel}
+    />
+  );
+}
+
 /** Asks what is added, then only what that kind of lesson needs. It stays open for the next one. */
 export function AddDialog(props: AddDialogProps): JSX.Element {
   const adding = useAdding(props);
-  const { formId, upload, closing, direct, steps } = adding;
+  const { formId, closing, direct, steps, isBusy } = adding;
   const { choice } = steps;
-  const canGoBack = choice !== null && upload.stage.kind === 'choosing';
-  const hasFoot = closing.isIdle;
+  const requiresReview = adding.upload.refused?.requiresReview === true;
+  const canGoBack = choice !== null && adding.isChoosing && !requiresReview;
   const into = choice === null ? labelOf(props) : calledIn(props.draft, props.module);
-  const goBack = direct.review ? direct.back : adding.toStart;
   return (
     <>
       <AddPanel
         open
         dividers
-        size="lg"
-        busy={closing.isSaving || direct.library.busy}
+        size={requiresReview ? 'md' : 'lg'}
+        busy={closing.isSaving || isBusy}
         title={<Title steps={steps} />}
-        headerActions={canGoBack || direct.review ? <Back onClick={goBack} /> : undefined}
+        headerActions={
+          canGoBack || direct.review ? (
+            <Back onClick={adding.goBack} disabled={isBusy} />
+          ) : undefined
+        }
         onClose={() => {
-          if (!direct.library.busy) {
+          if (!isBusy) {
             closing.close();
           }
         }}
         initialFocus={steps.first}
         returnFocus={props.returnFocus}
-        actions={
-          hasFoot ? (
-            <Actions {...adding} choice={choice} into={into} onClose={closing.close} />
-          ) : undefined
-        }
+        actions={footer(adding, into)}
       >
         <Form id={formId} noValidate data-in-dialog onSubmit={adding.onSubmit}>
           <Body {...props} {...adding} />

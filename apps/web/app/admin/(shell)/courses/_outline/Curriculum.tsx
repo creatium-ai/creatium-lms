@@ -3,11 +3,14 @@
 import { ChevronDownIcon } from '@open-lms/maker-ui';
 import { useId, useState, type JSX, type ReactNode } from 'react';
 import { moduleName, placeName } from '../../../../_api/module-name';
+import { usePageLms } from '../../../../_lms/use-page-lms';
+import { forLms } from '../../../../_lms/page-param';
 import { VisuallyHidden } from '../../../_ui/parts';
 import { itemLabel } from '../_copy/courses';
 import type { CurriculumItem, CurriculumModule } from './course-modules';
 import { KindIcon } from './KindIcon';
 import { LessonPreview } from './LessonPreview';
+import { OpeningLine } from '../_modules/OpeningLine';
 import { moduleLine } from './module-line';
 import { EmptyModule } from './module-styles';
 import { NewTabName } from './NewTabName';
@@ -17,18 +20,46 @@ import * as R from './rows-styles';
 const COPY = {
   empty: 'Nothing in this course yet.',
   emptyModule: 'Nothing in this module yet.',
+  hidden: 'Hidden',
   newTab: ' (opens in a new tab)',
 } as const;
 
-const lessonsText = (count: number): string => (count === 1 ? '1 lesson' : `${count} lessons`);
+const DOT = ' \u00b7 ';
+
+/** All its lessons, and how many of them are optional. */
+function LessonCount({ items, hidden, opens }: Omit<CurriculumModule, 'key' | 'title'>) {
+  const lessons = items.length === 1 ? 'lesson' : 'lessons';
+  const optional = items.filter((item) => item.optional).length;
+  const before = hidden ? COPY.hidden + DOT : '';
+  if (optional > 0 && optional === items.length) {
+    return (
+      <S.ModuleCount>
+        {before}
+        <OpeningLine opens={opens} after={DOT} />
+        {`${optional} optional ${lessons}`}
+      </S.ModuleCount>
+    );
+  }
+  return (
+    <S.ModuleCount>
+      {before}
+      <OpeningLine opens={opens} after={DOT} />
+      {`${items.length} ${lessons}`}
+      {optional > 0 ? <S.OptionalCount>{`, ${optional} optional`}</S.OptionalCount> : null}
+    </S.ModuleCount>
+  );
+}
 
 /** A card for each module, or numbered lines on the page itself. */
 type Look = 'cards' | 'rows';
 
-function ItemName({ item }: { item: CurriculumItem }): JSX.Element {
+function ItemName({ item, quiet }: { item: CurriculumItem; quiet?: boolean }): JSX.Element {
+  const lms = usePageLms();
   return item.href ? (
     <S.ItemLink
-      href={item.href}
+      data-quiet={quiet || undefined}
+      // An uploaded file is on this site, so its address names the LMS.
+      href={item.href.startsWith('/') ? forLms(item.href, lms) : item.href}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`${item.name}${COPY.newTab}`}
@@ -36,11 +67,18 @@ function ItemName({ item }: { item: CurriculumItem }): JSX.Element {
       <NewTabName name={item.name} />
     </S.ItemLink>
   ) : (
-    <S.ItemName>{item.name}</S.ItemName>
+    <S.ItemName data-quiet={quiet || undefined}>{item.name}</S.ItemName>
   );
 }
 
-function Item({ item, look }: { item: CurriculumItem; look: Look }): JSX.Element {
+interface ItemProps {
+  item: CurriculumItem;
+  look: Look;
+  /** Its module is hidden, so it is as well. */
+  inHidden?: boolean;
+}
+
+function Item({ item, look, inHidden }: ItemProps): JSX.Element {
   const type = itemLabel(item);
   const Sign = look === 'rows' ? R.Kind : S.KindTile;
   return (
@@ -49,10 +87,13 @@ function Item({ item, look }: { item: CurriculumItem; look: Look }): JSX.Element
         <KindIcon kind={item.activity ?? item.kind} />
       </Sign>
       <S.ItemText>
-        <ItemName item={item} />
-        {item.description ? <S.Soft>{item.description}</S.Soft> : null}
+        <ItemName item={item} quiet={item.hidden ?? inHidden} />
+        {item.description ? <S.Description>{item.description}</S.Description> : null}
         <S.Soft>
           <S.TypeInLine data-type>{type} · </S.TypeInLine>
+          {item.hidden && <span>{COPY.hidden + DOT}</span>}
+          {item.optional && <span>Optional{DOT}</span>}
+          <OpeningLine opens={item.opens} after={DOT} />
           {item.about}
         </S.Soft>
         {item.preview && item.href ? (
@@ -86,7 +127,13 @@ function ModuleHead({ module, place, look, isOpen, controls, onToggle }: ToggleP
   const isPlace = name === placeName(place);
   return (
     <S.ModuleName>
-      <Toggle type="button" aria-expanded={isOpen} aria-controls={controls} onClick={onToggle}>
+      <Toggle
+        data-quiet={module.hidden}
+        type="button"
+        aria-expanded={isOpen}
+        aria-controls={controls}
+        onClick={onToggle}
+      >
         {rows ? (
           <>
             <R.Number aria-hidden>{place}</R.Number>
@@ -99,7 +146,7 @@ function ModuleHead({ module, place, look, isOpen, controls, onToggle }: ToggleP
           {isPlace && !rows ? null : name}
           {line === null ? null : <R.Line>{line}</R.Line>}
         </span>
-        <S.ModuleCount>{lessonsText(module.items.length)}</S.ModuleCount>
+        <LessonCount {...module} />
         <ChevronDownIcon />
       </Toggle>
     </S.ModuleName>
@@ -120,7 +167,7 @@ function Module({ module, place, alone, look }: ModuleProps): JSX.Element {
       <S.ModuleBody id={list} hidden={!isOpen} data-named={title !== null && look === 'cards'}>
         <Items>
           {items.map((item) => (
-            <Item key={item.key} item={item} look={look} />
+            <Item key={item.key} item={item} look={look} inHidden={module.hidden} />
           ))}
         </Items>
         {items.length === 0 ? <EmptyModule>{COPY.emptyModule}</EmptyModule> : null}

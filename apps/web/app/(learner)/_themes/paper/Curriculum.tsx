@@ -1,7 +1,15 @@
 import { CheckIcon, LockIcon } from '@open-lms/maker-ui';
 import { useId, useState, type JSX } from 'react';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
-import { nextItemOf, type Course, type CourseItem, type CourseModule } from '../../_learning/model';
+import { lessonsText } from '../../_learning/lessons-text';
+import { LockReason } from '../../_learning/LockReason';
+import {
+  isLocked,
+  nextItemOf,
+  type Course,
+  type CourseItem,
+  type CourseModule,
+} from '../../_learning/model';
 import styles from './curriculum.module.css';
 import { LessonIcon } from './LessonIcon';
 
@@ -24,7 +32,7 @@ function actionOf({ item, isNext }: Pick<LessonProps, 'item' | 'isNext'>): strin
 
 /** The link lies over the whole line. What waits for another one, or has closed, has none. */
 function LessonName({ item, isNext, opensAfter, isClosed }: LessonProps): JSX.Element {
-  const waits = (opensAfter !== null || item.opensAfter !== undefined) && !item.done;
+  const waits = (opensAfter !== null && !item.done) || isLocked(item);
   if (isClosed || waits) {
     return <b>{item.title}</b>;
   }
@@ -49,9 +57,15 @@ function Lesson(props: LessonProps): JSX.Element {
       <span className={styles.name}>
         <LessonName {...props} />
         <small>{item.kind}</small>
-        {item.opensAfter ? (
+        {item.optional && (
+          <small data-optional>
+            <span> · </span>Optional
+          </small>
+        )}
+        {item.opensAfter || item.opensAt ? (
           <small className={styles.waits}>
-            <VisuallyHidden>Locked. </VisuallyHidden>Opens after {item.opensAfter}
+            {item.opensAfter ? <VisuallyHidden>Locked. </VisuallyHidden> : null}
+            <LockReason item={item} />
           </small>
         ) : null}
       </span>
@@ -66,7 +80,12 @@ function Lesson(props: LessonProps): JSX.Element {
 }
 
 /** How far a module is, or what comes before it. */
-function standingOf({ items, opensAfter }: CourseModule): string {
+function standingOf(module: CourseModule): string {
+  const { items: all, opensAfter } = module;
+  const items = all.filter((item) => !item.optional);
+  if (!items.length) {
+    return 'Optional';
+  }
   const done = items.filter((item) => item.done).length;
   if (done === items.length) {
     return 'Done';
@@ -74,7 +93,7 @@ function standingOf({ items, opensAfter }: CourseModule): string {
   if (opensAfter !== null) {
     return `Opens after ${opensAfter}`;
   }
-  const lessons = items.length === 1 ? '1 lesson' : `${items.length} lessons`;
+  const lessons = lessonsText(items.length, [module]);
   return done === 0 ? lessons : `${done} of ${lessons}`;
 }
 
@@ -90,7 +109,9 @@ interface ModuleProps {
 function Module({ module, number, nextId, alone, isClosed }: ModuleProps): JSX.Element {
   const list = useId();
   const [open, setOpen] = useState(alone);
-  const isDone = module.items.every((item) => item.done);
+  const standing = standingOf(module);
+  const isDone = standing === 'Done';
+  const isCount = /lessons?$/.test(standing) && !standing.startsWith('Opens');
   return (
     <section className={styles.module}>
       <h3>
@@ -103,7 +124,8 @@ function Module({ module, number, nextId, alone, isClosed }: ModuleProps): JSX.E
           <span className={styles.number} data-done={isDone} aria-hidden="true">
             {isDone ? <CheckIcon size={CHECK} /> : number}
           </span>
-          <span className={styles.title}>{module.title}</span> <small>{standingOf(module)}</small>
+          <span className={styles.title}>{module.title}</span>{' '}
+          <small data-count={isCount || undefined}>{standing}</small>
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
             <path d="m6 9 6 6 6-6" />
           </svg>

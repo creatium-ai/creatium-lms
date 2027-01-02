@@ -1,4 +1,4 @@
-import type { BrandLook, CalendarLink, LearnerThemeId } from '@open-lms/contracts';
+import type { BrandLook, CalendarLink, LearnerThemeId, MyCompanyPolicy } from '@open-lms/contracts';
 import type { LmsRow } from '../../_lms/row';
 import type { ComponentType, ReactNode } from 'react';
 import type { MyCourse, MyCourseList } from '../../_api/my-course';
@@ -6,6 +6,7 @@ import type { Brand, Ground } from '../_home/brand';
 import type { Coach, LearnerHome } from '../_home/model';
 import type { Connector, Course, Learning, Upskill } from '../_learning/model';
 import type { LearnerPath } from '../_learning/paths';
+import type { Enroll, OfferList } from '../_courses/offers';
 
 export type Section = 'home' | 'courses' | 'progress' | 'settings';
 
@@ -39,6 +40,8 @@ export interface ShellProps {
   signOutPath: string | null;
   /** The coach to reach from every page, or null when none is set. */
   coach?: Coach | null;
+  /** The code that opens this LMS on a phone, for the bar of the home. */
+  phone?: ReactNode;
   children: ReactNode;
 }
 
@@ -60,6 +63,9 @@ export interface CoursesProps {
   asked?: string | null;
   /** That course, when `first` does not hold it. */
   askedCourse?: MyCourse | null;
+  /** The first page of the courses the person can enroll in on their own. */
+  offers?: OfferList;
+  enroll?: Enroll;
 }
 
 /** The shapes a page can have while it loads. Pages with the same layout share one. */
@@ -71,6 +77,7 @@ export const LOADING_SCREENS = [
   'upskill',
   'analytics',
   'settings',
+  'notifications',
   'notice',
 ] as const;
 export type LoadingScreen = (typeof LOADING_SCREENS)[number];
@@ -82,15 +89,18 @@ export interface LoadingProps {
 }
 
 export interface SettingsProps {
+  desktopApp?: boolean;
   connectors: readonly Connector[];
   /** The name of the account the person just came back from connecting. */
   justConnected?: string;
-  /** Google opens their account. */
-  google?: boolean;
+  /** When Google last became a way into their account. */
+  google?: string;
   /** Their account's LMSs, once there are two or more. */
   lms?: readonly LmsRow[];
   /** Left out with an API that has no calendar links yet, and `failed` when it could not be read. */
   calendar?: CalendarLink | 'failed';
+  /** The company's published policies, once it has one. */
+  policies?: readonly MyCompanyPolicy[];
 }
 
 /**

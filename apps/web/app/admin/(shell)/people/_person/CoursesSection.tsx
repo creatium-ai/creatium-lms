@@ -3,6 +3,7 @@
 import { SegmentedTabs } from '@open-lms/maker-ui';
 import { useId, useState, type JSX } from 'react';
 import { percentSoFar, shareSoFar } from '../../../_ui/percent';
+import { RetryButton } from '../../../_ui/StateActions';
 import { CoursePicture } from '../../courses/_cover/CoursePicture';
 import { scoresIn } from '../../courses/_scores/score-words';
 import { Scores } from '../../courses/_scores/Scores';
@@ -15,7 +16,8 @@ import type { PersonCourseRow, PersonCoursesView } from './person-courses';
 import { Small } from './styles';
 
 const TITLE = 'Courses';
-const PROBLEM = 'The courses could not be loaded. Reload to try again.';
+const PROBLEM = 'The courses could not be loaded.';
+const PARTIAL = 'Some courses could not be loaded.';
 const MORE = 'Only the newest courses are shown, so neither list is complete.';
 const TABS: Readonly<Record<CourseTab, string>> = { todo: 'To do', done: 'Done' };
 const NONE_IN: Readonly<Record<CourseTab, string>> = {
@@ -25,6 +27,7 @@ const NONE_IN: Readonly<Record<CourseTab, string>> = {
 /** Where older courses were not read, all that is known of a list that is empty. */
 const NONE_OF_NEWEST = 'None of their newest courses.';
 const DRAFT = ', draft';
+const RENEWING = ' · Renewing';
 /** Older ones were not looked at, so it is not said that there are none. */
 const NONE_FOUND = 'None of their newest enrollments are current. Older ones are not shown here.';
 const STATE: Readonly<Record<PersonCourseRow['state'], string>> = {
@@ -33,7 +36,7 @@ const STATE: Readonly<Record<PersonCourseRow['state'], string>> = {
   completed: 'Completed',
 };
 function CourseRow({ course }: { course: PersonCourseRow }): JSX.Element {
-  const { title, state, share, scores, draft } = course;
+  const { title, state, renewing, share, scores, draft } = course;
   return (
     <CourseLine>
       <CoursePicture course={{ ...course, thumbnailUrl: null }} />
@@ -41,6 +44,7 @@ function CourseRow({ course }: { course: PersonCourseRow }): JSX.Element {
         {title}
         <Small>
           {STATE[state]}
+          {renewing ? RENEWING : null}
           {draft ? DRAFT : null}
           {scores.length > 0 ? (
             <>
@@ -60,9 +64,9 @@ function CourseRow({ course }: { course: PersonCourseRow }): JSX.Element {
   );
 }
 
-const Said = ({ children, role }: { children: string; role?: 'status' }): JSX.Element => (
+const Said = ({ children }: { children: string }): JSX.Element => (
   <Note>
-    <Small role={role}>{children}</Small>
+    <Small>{children}</Small>
   </Note>
 );
 
@@ -125,15 +129,27 @@ function SplitList({ view, title }: { view: Given; title: string }): JSX.Element
           <Said>{view.more ? NONE_OF_NEWEST : NONE_IN[tab]}</Said>
         )}
       </ListCard>
-      {view.more ? <Small>{MORE}</Small> : null}
+      {view.interrupted ? <RetryNotice message={PARTIAL} /> : null}
+      {view.more && !view.interrupted ? <Small>{MORE}</Small> : null}
     </>
+  );
+}
+
+function RetryNotice({ message }: { message: string }): JSX.Element {
+  return (
+    <L.BlockHead>
+      <Small role="status">{message}</Small>
+      <RetryButton statusAlign="start" />
+    </L.BlockHead>
   );
 }
 
 /** Why there is no list: they could not be read, or there are none. */
 const noList = (view: PersonCoursesView): JSX.Element =>
   view.kind === 'problem' ? (
-    <Said role="status">{PROBLEM}</Said>
+    <Note>
+      <RetryNotice message={PROBLEM} />
+    </Note>
   ) : (
     <Said>{view.more ? NONE_FOUND : `${NO_COURSES} yet.`}</Said>
   );

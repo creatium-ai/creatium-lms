@@ -1,13 +1,15 @@
 'use client';
 
 import { ConfirmDialog } from '@open-lms/maker-ui';
-import { useState, type JSX, type ReactNode } from 'react';
+import type { JSX, ReactNode } from 'react';
+import { useOpenRow } from '../../../_list/use-open-row';
 import type { Abilities } from '../_course/abilities';
 import { ChangeMessage, SectionProblem, useLast } from '../_course/section-parts';
 import { changeDatesAction, changeOwnDueAction } from '../_actions/actions';
 import { ChangeDue } from '../_due/ChangeDue';
 import { dueChanged } from '../_due/due-copy';
 import { EnrolPeople } from '../_enrol/EnrolPeople';
+import { MarkDialogs } from '../_mark/MarkDialogs';
 import { Card } from '../../../_ui/parts';
 import { Pager } from '../_list/Pager';
 import { LEARNERS_COPY as C, learnersCount, learnersProblem, removeTitle } from './learners-copy';
@@ -35,10 +37,8 @@ interface LearnersProps {
 function Learners({ courseId, view, list, actions }: LearnersProps): JSX.Element {
   const { pending, list: rows, go } = list.pages;
   const none = view.rows.length === 0;
-  const [seen, setSeen] = useState<string | null>(null);
+  const [open, setSeen] = useOpenRow(view.rows);
   const onClose = () => setSeen(null);
-  // By its key, so the dialog shows what a change made of it.
-  const open = view.rows.find(({ key }) => key === seen);
   return (
     <S.Stack ref={rows} tabIndex={-1} role="group" aria-label={C.table}>
       {none ? (
@@ -84,15 +84,14 @@ function freshOf(view: LearnersSectionProps['view'], row: LearnerRow) {
 }
 
 function PersonDates({ courseId, view, actions }: PersonDatesProps): JSX.Element | null {
-  const { dating: row, changeDue, say } = actions;
-  const close = () => changeDue(null);
+  const { dating: row, closeDates: close, say } = actions;
   if (!row) {
     return null;
   }
   const { own, end } = freshOf(view, row);
   const saved = (words: string) => () => {
     say(words);
-    actions.datesSaved();
+    close();
   };
   if (end) {
     return (
@@ -159,7 +158,8 @@ function Top({ list, view, abilities, everyone, children }: TopProps): JSX.Eleme
 export function LearnersSection(props: LearnersSectionProps): JSX.Element {
   const { course, view, base, abilities, enrolNow = false, everyone } = props;
   const list = useLearnerList(course, view, base);
-  const actions = useLearnerActions(course.id, { view, list: list.pages.list });
+  const rows = view.kind === 'learners' ? view.rows : [];
+  const actions = useLearnerActions(course.id, { view, rows, list: list.pages.list });
   const name = useLast(actions.asking?.name);
   return (
     <S.Section aria-label={C.title}>
@@ -180,6 +180,7 @@ export function LearnersSection(props: LearnersSectionProps): JSX.Element {
         />
       )}
       <PersonDates courseId={course.id} view={view} actions={actions} />
+      <MarkDialogs marks={actions.marks} rows={rows} />
       <ConfirmDialog
         open={actions.asking !== null}
         onClose={actions.cancel}

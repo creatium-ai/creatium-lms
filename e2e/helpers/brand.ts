@@ -19,7 +19,8 @@ const drawn = ({ width, height, color, words = color }: LogoShape): Buffer =>
   );
 
 // A previous copy of the page can still be hidden during navigation.
-const logoSection = (page: Page) => page.getByRole('region', { name: 'Logo', exact: true });
+const logoSection = (page: Page) =>
+  page.getByRole('region', { name: 'Brand settings', exact: true });
 
 export const logoPreview = (page: Page) => logoSection(page).locator('[data-kind="logo"] img');
 
@@ -33,15 +34,29 @@ export async function pickLogo(page: Page, shape: LogoShape): Promise<void> {
   const logo = logoPreview(page);
   const before = (await logo.count()) > 0 ? await logo.getAttribute('src') : null;
   await pickFile(
-    section.locator('input[type=file][aria-label="Change Your logo"]'),
+    section.locator('input[type=file][aria-label="Change Logo"]'),
     { name: 'logo.svg', mimeType: 'image/svg+xml', buffer: drawn(shape) },
     section.locator(`[data-kind="logo"] img:not([src="${before}"])`),
   );
 }
 
-export async function setColor(page: Page, value: string): Promise<void> {
-  await page.getByRole('button', { name: /^Your own color/ }).click();
-  const picker = page.getByRole('dialog', { name: 'Your own color' });
+/** On the Brand page: picks a tab icon, which waits to be published. */
+export async function pickIcon(page: Page): Promise<void> {
+  const icon = drawn({ width: 64, height: 64, color: '#1447C8' });
+  await pickFile(
+    page.locator('input[type=file][aria-label="Change Tab icon"]'),
+    { name: 'icon.svg', mimeType: 'image/svg+xml', buffer: icon },
+    page.locator('[data-kind="icon"] img[src^="data:"]'),
+  );
+}
+
+export async function setColor(
+  page: Page,
+  value: string,
+  field: 'Main' | 'Second' = 'Main',
+): Promise<void> {
+  await page.getByRole('button', { name: new RegExp('^' + field + ' color,') }).click();
+  const picker = page.getByRole('dialog', { name: 'Colors' });
   // On phones the sheet grows into place. Done can move between pointer down and up.
   await expect(picker).toHaveCSS('transform', 'none');
   await picker.getByRole('textbox', { name: 'Color code' }).fill(value);
@@ -49,6 +64,12 @@ export async function setColor(page: Page, value: string): Promise<void> {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
+/** Colors and the theme save themselves. The last one changed says when it is saved. */
+export async function expectSaved(page: Page, what: 'colors' | 'theme'): Promise<void> {
+  await expect(page.getByRole('button', { name: `Undo ${what}`, exact: true })).toBeVisible();
+}
+
+/** For the logo, the pictures and what a website suggested. */
 export async function publishBrand(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await expect(page.getByText('Published. People see it')).toBeVisible();

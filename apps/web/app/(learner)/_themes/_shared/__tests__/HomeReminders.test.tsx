@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../test/render';
 import type { Reminder } from '../../../_home/due-reminders';
+import { FrameTheme } from '../../same-theme';
 import { HomeReminders } from '../HomeReminders';
 
 const push = vi.hoisted(() => vi.fn());
@@ -44,8 +45,46 @@ it('shows each course only once and takes the learner to the selected course', (
   expect(push).toHaveBeenLastCalledWith(second.href);
 });
 
+it.each([
+  ['atlas', '1200px'],
+  ['paper', '1200px'],
+  ['studio', '560px'],
+] as const)('has the width that suits the page in %s', (look, width) => {
+  vi.spyOn(Date, 'now').mockReturnValue(now);
+  const page = renderInTheme(
+    <FrameTheme.Provider value={look}>
+      <HomeReminders courses={[first]} now={now} />
+    </FrameTheme.Provider>,
+  );
+  const block = page.getByRole('region', { name: 'Due soon or late' });
+  expect(getComputedStyle(block).maxWidth).toBe(width);
+});
+
 it('leaves no heading or empty card when nothing is due', () => {
   const page = renderInTheme(<HomeReminders courses={[]} now={now} />);
+  expect(page.queryByRole('region')).toBeNull();
+});
+
+it.each(['timer', 'return', 'click'])('retires an expired reminder on %s', (reason) => {
+  vi.useFakeTimers();
+  vi.setSystemTime(now);
+  const course = { ...first, endsAt: new Date(now + 1000).toISOString() };
+  const page = renderInTheme(<HomeReminders courses={[course]} now={now} />);
+  const button = page.getByRole('button', { name: 'Continue Code of conduct' });
+  if (reason === 'timer') {
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+  } else {
+    // The tab slept past the end without running its timer.
+    vi.setSystemTime(now + 1000);
+    if (reason === 'return') {
+      fireEvent(document, new Event('visibilitychange'));
+    } else {
+      fireEvent.click(button);
+    }
+  }
+  expect(push).not.toHaveBeenCalled();
   expect(page.queryByRole('region')).toBeNull();
 });
 

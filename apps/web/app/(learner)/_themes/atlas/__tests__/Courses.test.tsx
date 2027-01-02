@@ -65,7 +65,7 @@ describe('the page with all courses', () => {
 
   it('says what was added to a course they had finished', () => {
     show([course(8, 'Fire safety', { ...DONE, itemCounts: { total: 3, completed: 2 } })]);
-    expect(cards()).toEqual(['Fire safety: 1 new lesson']);
+    expect(cards()).toEqual(['Fire safety: 1 required lesson left']);
   });
 
   it.each([

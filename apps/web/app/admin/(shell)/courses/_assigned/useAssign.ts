@@ -3,12 +3,15 @@
 import type { DueDate } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
+import { refreshAfterChange, unlessOld } from '../../../../_update/old-page';
 import { assignCourseAction, countAssignmentAction } from '../_actions/actions';
 import type { AssignResult, Audience, CountResult, Finishers } from '../_actions/assign';
 import { useDue } from '../_due/useDue';
 import { targetOf } from './model';
 
 const UNREACHABLE = { kind: 'unreachable' } as const;
+const UNCONFIRMED = { kind: 'unconfirmed' } as const;
 
 /**
  * One course for a group, a team or whoever finishes another course. One side is where the dialog
@@ -65,8 +68,15 @@ type Refused = Exclude<AssignResult, { kind: 'assigned' }>;
 
 export type OnAssigned = (choice: Choice, created: boolean) => void;
 
-const send = ({ courseId, audience, includeBelow }: Choice, due: DueDate) =>
-  assignCourseAction(courseId, targetOf(audience, includeBelow), due).catch(() => UNREACHABLE);
+async function send({ courseId, audience, includeBelow }: Choice, due: DueDate) {
+  const result = await unlessOld(
+    assignCourseAction(courseId, targetOf(audience, includeBelow), due),
+    UNCONFIRMED,
+  );
+  return result?.kind === 'unreachable' ? UNCONFIRMED : result;
+}
+
+const isUnconfirmed = (result: AssignResult | null): boolean => result?.kind === 'unconfirmed';
 
 /** Choosing who gets which course: every choice is counted first, and can be saved only then. */
 export function useAssign(onAssigned: OnAssigned) {
@@ -75,40 +85,41 @@ export function useAssign(onAssigned: OnAssigned) {
   const [failure, setFailure] = useState<Refused | null>(null);
   const { choice, count, choose, clear } = useChoice(() => setFailure(null));
   const [saving, setSaving] = useState(false);
-  const sending = useRef(false);
-  const unsure = useRef(false);
+  const sending = useRef<'ready' | 'sending' | 'unconfirmed'>('ready');
+  const leaveStale = useFreshAfterLeaving();
 
   const save = async (): Promise<void> => {
     const by = due.read();
-    if (sending.current || choice === null || count?.kind !== 'counted' || by === null) {
+    if (
+      sending.current !== 'ready' ||
+      choice === null ||
+      count?.kind !== 'counted' ||
+      by === null
+    ) {
       return;
     }
-    sending.current = true;
+    sending.current = 'sending';
     setSaving(true);
     setFailure(null);
     const result = await send(choice, by);
-    sending.current = false;
+    const unconfirmed = isUnconfirmed(result);
+    sending.current = unconfirmed ? 'unconfirmed' : 'ready';
     setSaving(false);
+    if (result === null) {
+      return;
+    }
     if (result.kind === 'assigned') {
-      router.refresh();
+      refreshAfterChange(router);
       onAssigned(choice, result.created);
-    } else {
-      unsure.current ||= result.kind === 'unreachable';
-      setFailure(result);
+      return;
     }
+    if (unconfirmed) {
+      leaveStale();
+    }
+    setFailure(result);
   };
 
-  /**
-   * On leaving without a yes. A save that got no answer may be in the list by now. The page is not
-   * read again before this: while the LMS is down, that would take the popup and its message away.
-   */
-  const leave = (): void => {
-    if (unsure.current) {
-      router.refresh();
-    }
-  };
-
-  return { choice, count, due, failure, saving, choose, clear, save, leave };
+  return { choice, count, due, failure, saving, choose, clear, save };
 }
 
 export type Assign = ReturnType<typeof useAssign>;

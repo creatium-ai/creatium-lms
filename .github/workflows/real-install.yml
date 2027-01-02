@@ -163,5 +163,9 @@ jobs:
         if: always()
         with:
           name: real-install-pictures
-          path: e2e/real-install/out
+          # When a test fails, Playwright writes the page as text, which can hold what was typed in it.
+          # It does so with traces and screenshots off too, and has no setting against it.
+          path: |
+            e2e/real-install/out
+            !e2e/real-install/out/**/error-context.md
           retention-days: 7

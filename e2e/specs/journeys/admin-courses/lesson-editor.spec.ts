@@ -176,5 +176,7 @@ test('the writing toolbar fits one row and More formats the selection', async ({
   await page.keyboard.press('Escape');
   await writer.getByRole('button', { name: isMobile ? 'Menu' : 'Insert', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Table', exact: true }).click();
+  await writer.getByRole('button', { name: '4 columns, 2 rows' }).click();
+  await expect(body.getByRole('columnheader')).toHaveCount(4);
   await expect(body.getByRole('table')).toBeVisible();
 });

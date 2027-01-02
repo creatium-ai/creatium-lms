@@ -1,5 +1,7 @@
+import { desktopVisible } from '../../_desktop/access';
 import { readMySignIn } from '../../_api/my-sign-in';
 import { offersGoogle } from '../../_auth/google';
+import { loadMyPolicies } from '../../_policies/my-policies';
 import { loadLmsRows } from '../../_lms/rows';
 import { learnerFailure, learnerPage, learnerTitle } from '../_guard/learner-page';
 import { loadCalendarLink, loadConnectors } from '../_learning/load';
@@ -13,20 +15,21 @@ interface Props {
 export const generateMetadata = learnerTitle<Props>(SETTINGS_TITLE);
 
 /** Asked only where Google is set up. The page stands without the answer. */
-async function opensWithGoogle(): Promise<boolean> {
+async function googleLinkedSince(): Promise<string | undefined> {
   if (!(await offersGoogle())) {
-    return false;
+    return undefined;
   }
   const signIn = await readMySignIn();
-  return signIn.ok && signIn.data.google !== undefined;
+  return signIn.ok ? signIn.data.google?.since : undefined;
 }
 
 export default learnerPage<Props>(async ({ me }, { searchParams }) => {
-  const [own, calendar, lms, google] = await Promise.all([
+  const [own, calendar, lms, google, policies] = await Promise.all([
     loadConnectors(),
     loadCalendarLink(),
     loadLmsRows(me.manyLms),
-    opensWithGoogle(),
+    googleLinkedSince(),
+    loadMyPolicies(),
   ]);
   if (!own.ok) {
     return learnerFailure(own.failure);
@@ -37,10 +40,12 @@ export default learnerPage<Props>(async ({ me }, { searchParams }) => {
   const fresh = own.data.find(({ id, connected }) => connected && id === provider);
   return (
     <Settings
+      desktopApp={await desktopVisible()}
       connectors={own.data}
       justConnected={fresh?.name}
       google={google}
       lms={lms}
+      policies={policies}
       calendar={calendar.ok ? calendar.data : 'failed'}
     />
   );

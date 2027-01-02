@@ -32,12 +32,9 @@ class Session implements VideoSession {
     const { attempt, reportEverySeconds } = launch;
     this.reporter = createReporter({ attempt, everySeconds: reportEverySeconds }, this.world());
     this.loader = new VideoLoader(video, launch, {
-      flag: (flags) => this.hooks.flag(flags),
+      ...hooks,
       leaving: () => this.meter.rest(this.sample()),
-      replaced: (by) => {
-        this.meter.anotherVideo();
-        this.hooks.flag({ replacedBy: by });
-      },
+      replaced: () => this.meter.anotherVideo(),
       saved: () => this.lastSend,
     });
     this.listen();
@@ -65,16 +62,16 @@ class Session implements VideoSession {
     await this.lastSend;
   }
 
-  async dispose(): Promise<void> {
+  async dispose(save = true): Promise<void> {
     this.undo.forEach((stop) => stop());
     this.loader.stop();
-    this.leave();
+    this.leave(save);
     this.reporter.stop();
     await this.lastSend;
   }
 
   private world(): ReporterWorld {
-    const send = reportSender(this.launch);
+    const send = reportSender(this.launch, this.hooks.calls);
     return {
       send: (report) => {
         const sending = send(report);
@@ -93,10 +90,9 @@ class Session implements VideoSession {
     // Counted up to this instant, so the report and the position belong together.
     this.count();
     return {
-      positionSeconds: this.loader.positionSeconds(),
+      ...this.loader.reading(),
       watchedSeconds: this.meter.total(),
       seen: this.meter.seen(),
-      playing: this.loader.playing(),
       visible: document.visibilityState === 'visible',
     };
   }
@@ -208,9 +204,9 @@ class Session implements VideoSession {
   }
 
   /** The tab is hidden or the page is going: this may be the last chance to save. */
-  private leave(): void {
+  private leave(save = true): void {
     this.count();
-    if (this.played) {
+    if (save && this.played) {
       this.reporter.leaving();
     }
   }

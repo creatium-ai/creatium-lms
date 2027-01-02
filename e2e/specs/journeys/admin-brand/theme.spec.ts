@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
-import { setColor } from '../../../helpers/brand';
+import { expectSaved, publishBrand, setColor } from '../../../helpers/brand';
 import { pickFile } from '../../../helpers/files';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { noMockApi } from '../../../helpers/mock-api';
@@ -10,8 +10,8 @@ import { AdminShellPage } from '../../../pages/admin-shell-page';
 test.skip(noMockApi, 'signs in through the mock API');
 
 const LOGO = Buffer.from(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 50" width="200" height="50">' +
-    '<rect width="200" height="50" rx="8" fill="#ffffff"/></svg>',
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 70 50" width="70" height="50">' +
+    '<rect width="70" height="50" rx="8" fill="#ffffff"/></svg>',
 );
 
 /** What an admin's own link is drawn in, which follows the main color. */
@@ -27,9 +27,9 @@ test('a color is picked with the keyboard, and Escape keeps the old one', async 
 }) => {
   await signInAs('it-admin');
   await new AdminShellPage(page).openShell('/admin/brand');
-  const own = page.getByRole('button', { name: /^Your own color/ });
+  const own = page.getByRole('button', { name: /^Main/ });
   await own.click();
-  const card = page.getByRole('dialog', { name: 'Your own color' });
+  const card = page.getByRole('dialog', { name: 'Colors' });
   await expectNoA11yViolations(page);
   await expectNoHorizontalOverflow(page);
   await card.getByRole('slider', { name: 'Hue' }).focus();
@@ -42,9 +42,9 @@ test('a color is picked with the keyboard, and Escape keeps the old one', async 
 
   await own.click();
   await card.getByLabel('Color code').fill('# ffe 600');
-  await expect(card.getByText('Made a little darker so text is easy to read.')).toBeVisible();
+  await expect(card.getByText('Shown a little darker so words stay readable.')).toBeVisible();
   await card.getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByRole('button', { name: 'Your own color, #FFE600' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Main color, #FFE600' })).toBeVisible();
 });
 
 const BRANDS = [
@@ -60,8 +60,7 @@ for (const { name, main } of BRANDS) {
     const before = await linkColor(page);
     await new AdminShellPage(page).openShell('/admin/brand');
     await setColor(page, main);
-    await page.getByRole('button', { name: 'Publish', exact: true }).click();
-    await expect(page.getByText('Published. People see it')).toBeVisible();
+    await expectSaved(page, 'colors');
     await expectNoHorizontalOverflow(page);
     await expectNoA11yViolations(page);
     expect(await linkColor(page)).not.toBe(before);
@@ -84,15 +83,14 @@ test('a logo and a color reach the learner screens', async ({ page, signInAs }) 
 
   await test.step('are chosen', async () => {
     const file = { name: 'logo.svg', mimeType: 'image/svg+xml', buffer: LOGO };
-    const input = page.locator('input[type=file][aria-label="Change Your logo"]');
-    await pickFile(input, file, page.getByRole('button', { name: 'Reset: use the original logo' }));
+    const input = page.locator('input[type=file][aria-label="Change Logo"]');
+    await pickFile(input, file, page.locator('[data-kind="logo"] img[src^="data:"]'));
     await setColor(page, '#7A1F2B');
     await expectNoA11yViolations(page);
   });
 
   await test.step('are published and seen by learners', async () => {
-    await page.getByRole('button', { name: 'Publish', exact: true }).click();
-    await expect(page.getByText('Published. People see it')).toBeVisible();
+    await publishBrand(page);
     await expect(icon).toHaveAttribute('href', /^data:image\/png;base64,/);
     await page.goto('/courses');
     await expect(icon).toHaveAttribute('href', /^data:image\/png;base64,/);
@@ -108,11 +106,84 @@ test('a logo and a color reach the learner screens', async ({ page, signInAs }) 
 
   await test.step('removing the logo restores the default for both views', async () => {
     await new AdminShellPage(page).openShell('/admin/brand');
+    await page.getByRole('button', { name: 'Change Logo' }).click();
     await page.getByRole('button', { name: 'Reset: use the original logo' }).click();
-    await page.getByRole('button', { name: 'Publish', exact: true }).click();
-    await expect(page.getByText('Published. People see it')).toBeVisible();
+    await publishBrand(page);
     await expect(icon).toHaveAttribute('href', defaultIcon);
     await page.goto('/courses');
     await expect(icon).toHaveAttribute('href', defaultIcon);
   });
+});
+
+test('the custom picker traps focus, speaks both sliders and keeps the pair on outside press', async ({
+  page,
+  signInAs,
+}) => {
+  await signInAs('it-admin');
+  await new AdminShellPage(page).openShell('/admin/brand');
+  const own = page.getByRole('button', { name: 'Your own colors' });
+  await own.click();
+  const dialog = page.getByRole('dialog', { name: 'Colors' });
+  await expect(dialog.getByText('From your website')).toHaveCount(0);
+  const shade = dialog.getByRole('slider', { name: 'Shade and brightness' });
+  await shade.focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(shade).not.toHaveAttribute('aria-valuetext', '#10515A');
+  await dialog.getByRole('button', { name: 'Second' }).click();
+  const hue = dialog.getByRole('slider', { name: 'Hue' });
+  await hue.focus();
+  const before = await hue.getAttribute('aria-valuetext');
+  expect(before).toMatch(/degrees/);
+  await page.keyboard.press('ArrowLeft');
+  await expect(hue).not.toHaveAttribute('aria-valuetext', before!);
+  for (let i = 0; i < 9; i++) {
+    await page.keyboard.press('Tab');
+    expect(await dialog.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+  }
+  await page.mouse.click(5, 5);
+  await expect(own).toBeFocused();
+  const teal = page.getByRole('radio', { name: 'Teal and gold' });
+  await expect(teal).not.toBeChecked();
+  // One visit to the picker is one change to take back, both colors of it.
+  await page.getByRole('button', { name: 'Undo colors' }).click();
+  await expect(teal).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Undo colors' })).toHaveCount(0);
+});
+
+test('the sheet fits a 320px phone with a short visible viewport and validates codes', async ({
+  page,
+  signInAs,
+}) => {
+  await page.setViewportSize({ width: 320, height: 600 });
+  await signInAs('it-admin');
+  await new AdminShellPage(page).openShell('/admin/brand');
+  const own = page.getByRole('button', { name: 'Your own colors' });
+  await own.click();
+  const dialog = page.getByRole('dialog');
+  const box = await dialog.boundingBox();
+  expect(box!.y + box!.height).toBeCloseTo(600);
+  const code = dialog.getByLabel('Color code');
+  await code.fill('bad-code');
+  await page.evaluate(() => {
+    const viewport = window.visualViewport!;
+    Object.defineProperty(viewport, 'height', { value: 270, configurable: true });
+    viewport.dispatchEvent(new Event('resize'));
+  });
+  await expect
+    .poll(async () => {
+      const rect = await code.boundingBox();
+      return rect!.y + rect!.height;
+    })
+    .toBeLessThanOrEqual(270);
+  await code.press('Enter');
+  await expect(dialog.getByText('Use a code like #1A2B3C.')).toBeVisible();
+  await code.fill('369');
+  await dialog.getByRole('button', { name: 'Second' }).click();
+  await code.fill('#f49053');
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(own).toBeFocused();
+  await expect(own).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Main color, #336699' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Second color, #F49053' })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
 });

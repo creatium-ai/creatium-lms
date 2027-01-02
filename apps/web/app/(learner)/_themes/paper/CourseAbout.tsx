@@ -3,20 +3,22 @@ import { ShellLink } from '../../../admin/_ui/parts';
 import { AccessLine } from '../../_courses/AccessLine';
 import { DueDay } from '../../_courses/DueDay';
 import { LocalDate } from '../../_courses/LocalDate';
-import { nextItemOf, progressOf, type Course } from '../../_learning/model';
+import { NextOpening } from '../../_learning/LockReason';
+import { lessonsText } from '../../_learning/lessons-text';
+import { isBegun, nextItemOf, progressOf, type Course } from '../../_learning/model';
+import { CourseAward } from '../../_certificates/CourseAward';
 import { Cover } from './Cover';
 import styles from './course.module.css';
 import ui from './ui.module.css';
 
-const lessonsText = (count: number): string => (count === 1 ? '1 lesson' : `${count} lessons`);
-
 function Lessons({ course }: { course: Course }): JSX.Element {
   const { done, total } = progressOf(course);
+  const lessons = lessonsText(total, course.modules);
   return done === 0 ? (
-    <li>{lessonsText(total)}</li>
+    <li>{lessons}</li>
   ) : (
     <li>
-      {done} of {lessonsText(total)} done
+      {done} of {lessons} done
     </li>
   );
 }
@@ -55,24 +57,29 @@ function Progress({ course }: { course: Course }): JSX.Element | null {
   );
 }
 
-/** Completed is completed: what was added since then is there to open, not to catch up on. */
+export function RequiredLessonsLeft({ count }: { count: number }): JSX.Element | null {
+  return count > 0 ? (
+    <p>
+      {count === 1 ? '1 required lesson' : `${count} required lessons`} left. The course stays
+      completed.
+    </p>
+  ) : null;
+}
+
 function Finished({ course }: { course: Course }): JSX.Element | null {
-  if (course.finishedOn === null) {
-    return null;
+  const { finishedOn, renewing } = course;
+  const certificate = <CourseAward course={course} />;
+  if (finishedOn === null) {
+    return renewing ? <div className={styles.finished}>{certificate}</div> : null;
   }
   const { done, total } = progressOf(course);
-  const added = total - done;
   return (
     <div className={styles.finished}>
       <p>
-        Completed <LocalDate iso={course.finishedOn} />
+        Completed <LocalDate iso={finishedOn} />
       </p>
-      {added === 0 ? null : (
-        <p>
-          {added === 1 ? '1 lesson was' : `${added} lessons were`} added since then. The course
-          stays completed.
-        </p>
-      )}
+      {!course.marked && <RequiredLessonsLeft count={total - done} />}
+      {certificate}
     </div>
   );
 }
@@ -80,13 +87,16 @@ function Finished({ course }: { course: Course }): JSX.Element | null {
 function Go({ course }: { course: Course }): JSX.Element | null {
   const next = nextItemOf(course);
   if (next === undefined) {
-    return null;
+    return (
+      <div className={styles.opens}>
+        <NextOpening course={course} />
+      </div>
+    );
   }
-  const isNew = progressOf(course).done === 0 && !next.started;
   return (
     <div className={styles.go}>
       <ShellLink className={ui.button} data-solid href={next.href}>
-        {isNew ? 'Start' : 'Continue'}
+        {isBegun(course) ? 'Continue' : 'Start'}
       </ShellLink>
       <span className={styles.wide}>Next: {next.title}</span>
     </div>

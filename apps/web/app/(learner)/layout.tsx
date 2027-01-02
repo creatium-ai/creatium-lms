@@ -1,11 +1,16 @@
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { preload } from 'react-dom';
 import { loadBrand, type BrandView } from '../_api/brand';
 import type { Me } from '../_api/me';
 import { OrganizationIcon } from '../_brand/TabIcon';
-import { companyFrame } from '../_brand/company-frame';
+import { companyFrame, companyPictures } from '../_brand/company-frame';
+import { PhoneCode } from '../_phone/Code';
+import { phoneHome } from '../_phone/home';
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../_auth/session';
 import { LmsTab } from '../_lms/LmsTab';
+import { openPolicy } from '../_policies/open-policy';
+import { LearnerPolicy } from '../_policies/PolicyScreen';
+import { forLms } from '../_lms/page-param';
 import { signInPage } from '../admin/_entry/state-screen';
 import { StateScreen } from '../admin/_ui/StateCard';
 import { nameOf } from '../admin/_guard/shell-data';
@@ -15,6 +20,7 @@ import { decideLearner, type LearnerState } from './_guard/decide';
 import { loadLearner } from './_guard/who';
 import { brandOf } from './_home/brand';
 import { loadCoach } from './_home/coach';
+import { BarPhone } from './_themes/_shared/BarPhone';
 import { currentTheme } from './_themes/current';
 import { KeepTheme } from './_themes/kept-theme';
 import { FrameTheme } from './_themes/same-theme';
@@ -24,16 +30,40 @@ import { NoConnection } from './_ui/NoConnection';
 
 /** Asks for the picture behind the page before the style sheet does. */
 function loadEarly(picture: string | null): void {
-  if (picture !== null) {
+  if (picture) {
     preload(picture, { as: 'image', fetchPriority: 'high' });
   }
 }
 
-/** The brand and its theme. The picture is asked for as soon as it is known, and doesn't wait for who is here. */
+/** Public theme pictures can load before the company is known. */
 async function brandWithPicture() {
   const [brand, theme] = await Promise.all([loadBrand(), currentTheme()]);
-  loadEarly(brand.background ?? theme.picture);
-  return { ...brand, theme };
+  if (!brand.background) {
+    loadEarly(theme.picture);
+  }
+  return { brand, theme };
+}
+
+/** Asked beside what the frame needs, so a page waits for nothing longer. */
+async function policyFirst() {
+  const who = decideLearner(await loadLearner());
+  return who.kind === 'learner' ? openPolicy(who.me) : null;
+}
+
+async function loadFrame() {
+  const [who, account, { brand, theme }, coach, policy] = await Promise.all([
+    loadLearner(),
+    loadAccount(),
+    brandWithPicture(),
+    loadCoach(),
+    policyFirst(),
+  ]);
+  const decision = decideLearner(who);
+  if (decision.kind === 'learner' && coach?.image?.startsWith('/learner-api/')) {
+    const image = forLms(coach.image, decision.me.organisationId);
+    return { decision, account, brand, theme, coach: { ...coach, image }, policy };
+  }
+  return { decision, account, brand, theme, coach, policy };
 }
 
 const personOf = (me: Me): LearnerPerson => ({
@@ -71,16 +101,28 @@ const Unseen = ({
   </>
 );
 
+async function Phone() {
+  const address = await phoneHome();
+  return (
+    address && (
+      <BarPhone>
+        <PhoneCode address={address} />
+      </BarPhone>
+    )
+  );
+}
+
+/** It comes when its address is known, and holds up nothing else. */
+const PHONE = (
+  <Suspense fallback={null}>
+    <Phone />
+  </Suspense>
+);
+
 /** The theme's frame, and the page or why it cannot be shown. Each page checks again for itself. */
 export default async function LearnerLayout({ children }: { children: ReactNode }) {
-  const [who, account, { name, look, logo, icon, background, theme }, coach] = await Promise.all([
-    loadLearner(),
-    loadAccount(),
-    brandWithPicture(),
-    loadCoach(),
-  ]);
+  const { decision, account, brand: view, theme, coach, policy } = await loadFrame();
   const { Shell, ground, id } = theme;
-  const decision = decideLearner(who);
   const frame = { account, brand: brandOf(ground), signOutPath: SIGN_OUT_PATH };
   if (decision.kind === 'state') {
     const { state } = decision;
@@ -93,7 +135,9 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
     );
   }
   const { me } = decision;
-  const brand = brandOf(ground, name);
+  const { logo, icon, background } = companyPictures(view, me.organisationId);
+  loadEarly(background);
+  const brand = brandOf(ground, view.name);
   // Before the frame, so that it is there before anything in the page asks the server.
   return companyFrame(
     me.organisationId,
@@ -101,14 +145,15 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
       <LmsTab id={me.organisationId} />
       <Shell
         {...frame}
-        person={personOf(me)}
+        person={policy ? null : personOf(me)}
         brand={{ ...brand, picture: logo ?? brand.picture }}
-        look={look}
+        look={view.look}
         background={background}
-        coach={coach}
+        coach={policy ? null : coach}
+        phone={policy ? undefined : PHONE}
       >
         <Unseen key={me.organisationId} icon={icon} logo={logo} id={id} />
-        <FrameTheme value={id}>{children}</FrameTheme>
+        <FrameTheme value={id}>{policy ? <LearnerPolicy policy={policy} /> : children}</FrameTheme>
       </Shell>
     </>,
   );

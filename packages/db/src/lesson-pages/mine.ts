@@ -1,5 +1,6 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { opensLater } from '../courses/items/in-order.js';
+import { isShown, THE_ITEM } from '../courses/items/shown.js';
 import { findMyCourse } from '../courses/my-course.js';
 import { courseItems, courses, lessonPages } from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -32,13 +33,13 @@ export async function findMyItemPage(
         eq(courseItems.id, request.itemId),
         eq(courseItems.courseId, request.courseId),
         eq(courseItems.organisationId, request.organisationId),
-        isNull(courseItems.removedAt),
+        isShown(THE_ITEM),
       ),
     );
   if (!row) {
     return undefined;
   }
   const { isInOrder, ...page } = row;
-  const waits = isInOrder && (await db.transaction((tx) => opensLater(tx, request)));
+  const waits = await db.transaction((tx) => opensLater(tx, request, isInOrder));
   return waits ? undefined : page;
 }

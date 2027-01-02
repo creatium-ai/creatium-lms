@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type AttemptState } from '../attempt-state.js';
@@ -16,12 +16,23 @@ import {
   type MyCourseResult,
 } from '../my-course.js';
 import { videoBeforeOf, type VideoBefore } from '../video-before.js';
-import { type LearnerState, type LessonBefore, opensAfterIn, stateOf } from './in-order.js';
+import {
+  applyOrders,
+  currentPackage,
+  ownRun,
+  orderColumns,
+  type OrderedLesson,
+} from '../scorm/order.js';
+import { type LearnerState, type LessonBefore, waitingIn, stateOf } from './in-order.js';
+import { closedUntil } from './opening.js';
+import { isShown, THE_ITEM } from './shown.js';
 
-const { attempts, courseItems, courseModules, courses } = schema;
+const { attempts, courseItems, courseModules, courses, enrolments } = schema;
+const { scormPackages, scormAttempts } = schema;
 
 /** An item as its learner sees it before opening it. The address comes only with a launch. */
 export interface MyItem {
+  optional?: boolean;
   id: string;
   title: string;
   description: string | null;
@@ -36,8 +47,10 @@ export interface MyItem {
   hasPage?: boolean;
   video?: VideoBefore;
   state: LearnerState;
-  /** Left out when it can be opened. Else the lesson before it that is to be completed first. */
+  hasPrerequisites?: boolean;
   opensAfter?: LessonBefore;
+  /** Only without an enrolment: when it would open for a learner who starts now. */
+  opensAt?: string;
   attempt: AttemptState | null;
 }
 
@@ -61,6 +74,7 @@ type AttemptRecord = typeof attempts.$inferSelect;
 
 const toMyItem = (item: ItemRow, attempt: AttemptRecord | null): MyItem => ({
   id: item.id,
+  ...(item.optional && { optional: true }),
   title: item.title,
   description: item.description,
   kind: item.kind,
@@ -76,8 +90,7 @@ const toMyItem = (item: ItemRow, attempt: AttemptRecord | null): MyItem => ({
 });
 
 /** The modules with, on each lesson that has to wait, what it opens after. */
-function inOrder(modules: readonly MyModule[]): MyModule[] {
-  const waiting = opensAfterIn(modules.flatMap(({ items }) => items));
+function inOrder(modules: readonly MyModule[], waiting: Map<string, LessonBefore>): MyModule[] {
   const withBefore = (item: MyItem): MyItem => {
     const opensAfter = waiting.get(item.id);
     return opensAfter ? { ...item, opensAfter } : item;
@@ -85,12 +98,20 @@ function inOrder(modules: readonly MyModule[]): MyModule[] {
   return modules.map((module) => ({ ...module, items: module.items.map(withBefore) }));
 }
 
-async function modulesOf(db: Database, course: MyCourse): Promise<MyModule[]> {
-  const rows = await db
+/** Each lesson of a course that learners see, with how far an enrolment is in it. Without one nothing is started. */
+function rowsOf(
+  db: Database,
+  { courseId, enrolmentId }: { courseId: string; enrolmentId: string | null },
+) {
+  const isTheirs = enrolmentId === null ? sql`false` : eq(attempts.enrolmentId, enrolmentId);
+  const isTheirEnrolment = enrolmentId === null ? sql`false` : eq(enrolments.id, enrolmentId);
+  return db
     .select({
+      ...orderColumns,
       moduleId: courseModules.id,
       moduleTitle: courseModules.title,
       isInOrder: courses.inOrder,
+      opensAt: closedUntil(THE_ITEM, sql`enrolments`),
       item: courseItems,
       attempt: attempts,
     })
@@ -101,28 +122,53 @@ async function modulesOf(db: Database, course: MyCourse): Promise<MyModule[]> {
       and(
         eq(courseItems.moduleId, courseModules.id),
         eq(courseItems.courseId, courseModules.courseId),
-        isNull(courseItems.removedAt),
+        isShown(THE_ITEM),
       ),
     )
-    .leftJoin(
-      attempts,
-      and(eq(attempts.enrolmentId, course.enrolmentId), eq(attempts.itemId, courseItems.id)),
-    )
-    .where(eq(courseModules.courseId, course.course.id))
+    .leftJoin(enrolments, isTheirEnrolment)
+    .leftJoin(attempts, and(isTheirs, eq(attempts.itemId, courseItems.id)))
+    .leftJoin(scormPackages, currentPackage)
+    .leftJoin(scormAttempts, ownRun)
+    .where(and(eq(courseModules.courseId, courseId), eq(courseModules.hidden, false)))
     .orderBy(asc(courseModules.position), asc(courseItems.position));
+}
+
+/**
+ * A course's modules, with how far an enrolment is in each item. Without one nothing is started.
+ * `rulesOnly` leaves out the order of the course: a lesson then waits for its package's rule alone.
+ */
+export async function modulesOf(
+  db: Database,
+  of: { courseId: string; enrolmentId: string | null; rulesOnly?: boolean },
+): Promise<MyModule[]> {
+  const rows = await rowsOf(db, of);
   const modules = new Map<string, MyModule>();
-  for (const { moduleId, moduleTitle, item, attempt } of rows) {
+  const lessons: OrderedLesson[] = [];
+  for (const { moduleId, moduleTitle, item, attempt, opensAt, ...rule } of rows) {
     const module = modules.get(moduleId) ?? { id: moduleId, title: moduleTitle, items: [] };
     modules.set(moduleId, module);
     if (item) {
-      module.items.push(toMyItem(item, attempt));
+      const lesson = toMyItem(item, attempt);
+      module.items.push({
+        ...lesson,
+        ...(rule.order?.rule && { hasPrerequisites: true }),
+        ...(of.enrolmentId === null && opensAt && { opensAt }),
+      });
+      lessons.push({ ...lesson, ...rule, optional: item.optional, opensAt });
     }
   }
-  return rows[0]?.isInOrder ? inOrder([...modules.values()]) : [...modules.values()];
+  const waiting = of.rulesOnly
+    ? applyOrders(lessons, new Map(), true)
+    : waitingIn(lessons, !!rows[0]?.isInOrder);
+  return inOrder([...modules.values()], waiting);
 }
 
 // A course that was never divided is one module with one item, and both have the course's id.
-function asOneItem({ course, state, attempt }: MyCourse): MyModule[] {
+export function asOneItem({
+  course,
+  state,
+  attempt,
+}: Pick<MyCourse, 'course' | 'state' | 'attempt'>): MyModule[] {
   const { id, title, description, kind, durationSeconds, linkHost, completion, video } = course;
   if (kind === null || completion === null) {
     return [];
@@ -141,9 +187,12 @@ export async function findMyOutline(
     return result;
   }
   const { course } = result;
-  const modules = course.itemCounts ? await modulesOf(db, course) : asOneItem(course);
+  const { enrolmentId } = course;
+  const modules = course.itemCounts
+    ? await modulesOf(db, { courseId: course.course.id, enrolmentId })
+    : asOneItem(course);
   // Counted from the items shown, so the two agree when the course changes between the reads.
-  const items = modules.flatMap((module) => module.items);
+  const items = modules.flatMap((module) => module.items).filter((item) => !item.optional);
   const completed = items.filter(({ state }) => state === 'completed').length;
   const itemCounts = { total: items.length, completed };
   return { status: 'found', outline: { course, itemCounts, modules } };

@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { expectAssignmentReview } from '../../../../../../test/assignment-review';
 import { aCourse, COURSE_ID } from '../../../../../../test/courses';
 import { aRule, RULE_ID } from '../../../../../../test/enrolment-rules';
 import { aGroup } from '../../../../../../test/groups';
@@ -11,7 +12,10 @@ import { fetchUnits } from '../../../../../_api/org-units';
 import { AssignedSection } from '../AssignedSection';
 
 const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
-vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<object>()),
+  useRouter: () => router,
+}));
 vi.mock('../../../../../_api/courses', () => ({ fetchCourses: vi.fn() }));
 vi.mock('../../../../../_api/enrolment-rules', () => ({
   createRule: vi.fn(),
@@ -81,6 +85,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('giving a course to whoever finishes another one', () => {
+  it('waits for one assignment and focuses Done after a lost reply from the course page', async () => {
+    await pickFirst();
+    await dialog().findByText(/3 people have finished/);
+    await expectAssignmentReview(vi.mocked(createRule), router.refresh);
+  });
+
   it('counts who finished it first, then saves the rule and says so', async () => {
     await pickFirst();
     await dialog().findByText(/3 people have finished Sales basics. 2 of them get this course now/);
@@ -220,7 +230,7 @@ describe('the row of such a rule', () => {
     ).toBeTruthy();
     fireEvent.click(question.getByRole('button', { name: 'Remove' }));
     await screen.findByText('Finishing Sales basics no longer gives this course.');
-    await waitFor(() => expect(deleteRule).toHaveBeenCalledWith(COURSE_ID, RULE_ID));
+    await waitFor(() => expect(deleteRule).toHaveBeenCalledWith(COURSE_ID, RULE_ID, ROW.due));
   });
 
   it('names the people, not the other course, when the due date is changed', () => {

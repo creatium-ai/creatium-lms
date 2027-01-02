@@ -39,7 +39,7 @@ table,td{mso-table-lspace:0pt;mso-table-rspace:0pt}
 <p class="ink" style="${body}margin:0 0 16px">${msg("passwordResetGreeting")}</p>
 <p class="ink" style="${body}margin:0 0 24px">${msg("passwordResetMessage")}</p>
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 32px"><tr>
-<td bgcolor="${primary}" style="background:${primary};border-radius:6px"><a href="${link}" class="button" style="${font}display:inline-block;padding:14px 22px;font-size:16px;font-weight:600;line-height:1;color:#FFFFFF;text-decoration:none;border-radius:6px">${msg("passwordResetButton")}</a></td>
+<td bgcolor="${primary}" style="background:${primary};border-radius:12px"><a href="${link}" class="button" style="${font}display:inline-block;padding:0 24px;font-size:16px;font-weight:600;line-height:48px;color:#FFFFFF;text-decoration:none;border-radius:12px">${msg("passwordResetButton")}</a></td>
 </tr></table>
 <p class="muted" style="${helper}color:${muted};${wrap}margin:0">${msg("passwordResetFor", user.email)}</p>
 <p class="muted" style="${helper}color:${muted};${wrap}margin:0">${msg("passwordResetExpires", linkExpirationFormatter(linkExpiration))}</p>

@@ -81,6 +81,74 @@ A lesson's score column names no course. During an update an API from before run
 one, and it reads and writes score columns by tool and course: so it never takes a lesson's for
 the course's own.
 
+## Choosing content (Deep Linking 2.0)
+
+An administrator can set the optional **Content picker address** (`deepLinkUrl`) on a tool.
+Use its Deep Linking target, which can be the ordinary launch address. Clear it to turn picking
+off. The same address rules and registration audit apply. Existing registrations stay off.
+Only a tool with `canChoose` in the author list offers **Choose content**. A pasted address
+still works. Picking fills in the form. Nothing in the course or library changes until Save.
+
+```
+ Author's browser                 LMS API                            Tool
+ POST /lti-tools/:toolId/choices → check courses.manage, registration
+                     ← startUrl, launchId, startKey (no-store)
+ popup POST /lti/start          → spend key and bind browser
+                     ← 303 to registered login ──────────────────→ login
+ GET|POST /lti/auth             ← same OIDC request as a learner launch
+                                  spend cookie and check author
+                     ← form_post LtiDeepLinkingRequest ───────────→ picker
+ POST /lti/return/:id           ← signed JWT with data and one choice
+                                  verify, recheck, spend once
+                     ← static close page
+ GET /lti-choices/:choiceId     → check author and organisation
+                     ← status and, on success, title and address
+ normal save with choiceId      → copy the verified parameters
+```
+
+| Table                                      | Purpose                                                                                                   |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `lti_tools`                                | Optional `deep_link_url`                                                                                  |
+| `lti_choices`                              | Session with start and browser hashes, random data, author, organisation, tool, response nonce and result |
+| `courses`, `course_items`, `library_items` | `lti_params` holds the tool, exact address and selected custom parameters                                 |
+
+The picker sends the same pairwise subject and follows the same sharing policy as a lesson,
+including `CONTEXT_INSTALL_MODE`. The role, when shared, is Instructor. There is no enrolment,
+attempt, resource link or grade service in the request. The settings accept one
+`ltiResourceLink` opening in a window. An omitted URL uses the registered target link.
+A title, falling back to text, becomes one line of at most 200 characters. Tool HTML and error
+messages are never displayed. An empty return and a signed tool error have separate statuses.
+
+The start key and browser sign-in expire five minutes after the author starts. Authentication
+gives the author 60 minutes to choose. A successful selection gives the author 24 hours from
+its return to read and save it. These windows do not extend the signed response's lifetime.
+
+The popup has no opener. The author polls through the signed-in API. A provider's opener
+policy can make an open window look closed. Polling continues until a result, cancellation,
+expiry or four consecutive failed reads. A cross-site form POST
+cannot rely on the LMS sign-in cookie and the browser cookie was spent at authentication.
+The return URL names the session. Its tool supplies the verification keys. The signed response
+must name that client as issuer and this platform alone as audience, with a matching authorized
+party if present. The assertion algorithm list, five-minute lifetime and minute of clock skew
+apply. The message, version, deployment, and random data must match. A unique nonce per tool
+and a conditional update prevent replay. The transaction checks the active author, permission
+and unchanged registration again. Starting another choice prunes this company's sessions
+more than a day past expiry. Neither moves nor personal downloads carry these temporary rows.
+
+Only the initiating author may read and use the choice while it is live. Save checks the tool
+and address too. After expiry or cleanup a retry must match the choice ID, tool and address
+stored on the same course, library item or lesson. Two resources can share an address, so
+a different expired choice requires a fresh selection. The browser cannot supply parameters.
+Up to 50 string values of 1,024
+characters with names up to 64 characters override registration defaults for this resource.
+A new pick replaces them, even at the same address. Title edits keep them. Changing the tool
+or address drops them. Launch also checks the stored binding in case an older API edited the row.
+Copies from courses and the library and a company move preserve them. The learner, assistant
+and MCP course descriptions have no parameters. A course file carries a choice sealed with the
+install's LTI encryption key and bound to its organisation. Import restores it only where the
+current or previous key opens it, the registration is live and the address is allowed. Otherwise
+it appears among the omitted tools as a manually entered tool does.
+
 ## Launch
 
 ```
@@ -136,7 +204,7 @@ match their learners, and the LMS's own ids never leave. Name, email and the Lea
 sent only when the admin allowed each for that tool **and** `CONTEXT_INSTALL_MODE` is
 `connected`. That is the context policy's switch (`docs/architecture/context-packet.md`): an
 `internal-only` install sends nothing about people out, whatever a tool's settings say.
-Custom parameters are the admin's. The course is the context. The resource link is what was opened:
+Resource parameters override the admin's defaults. The course is the context. The resource link is what was opened:
 the lesson, or the course again when that is the tool as a whole.
 
 ## Keys
@@ -182,6 +250,8 @@ time has no end (a unique index), and rotations take turns under an advisory loc
   the enrolment with the first completion, as for SCORM outcomes; a score is stored as given and
   maximum. Progress only goes up: a later score cannot undo a completion, and a score for an
   already complete attempt updates the result only.
+- **After a [certificate renewal](../certificate-renewal.md)** began, a score from before the person
+  opened the course or lesson again is `stale`: it is of the earlier round.
 - **A lesson's score** moves the attempt at that lesson, and the course is added up from its lessons
   in the same transaction, as for a video or a package. The course's own attempt is locked first,
   then the lesson's; then the lesson is looked up again, so a score that waited for a save which
@@ -195,15 +265,19 @@ time has no end (a unique index), and rotations take turns under an advisory loc
 One line per event, with ids only: never a name, an address, a score or a comment. Each also
 carries the request's `reqId`.
 
-| Message                     | Fields                                                                                                             |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `lti tool launched`         | `organisationId`, `userId`, `courseId`, `attemptId`, `toolId`, `launchId`, and `itemId` for a lesson               |
-| `lti launch failed`         | `launchId`, `error`, `stack` (error level): the install's own fault                                                |
-| `lti launch refused`        | `organisationId`, `itemId`, `toolId`, `launchId` and `reason`: `http_address`, a lesson from when http was allowed |
-| `lti score taken`           | `toolId`, `organisationId`, `lineItemId`, `subject`                                                                |
-| `lti score ignored`         | the same and `reason`: `stale`, a score as new or newer is kept                                                    |
-| `lti score refused`         | the same and `reason`; `subject` only when the person is one the LMS knows                                         |
-| `lti tool keys unavailable` | `toolId` and `reason` (error level): why its key set could not be read, as a code such as `ENOTFOUND`              |
+| Message                     | Fields                                                                                                                     |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `lti launch refused`        | `organisationId`, `toolId`, `launchId` and reason `http_login` when a learner or picker would sign in over disallowed HTTP |
+| `lti picker opened`         | `organisationId`, `userId`, `toolId`, `launchId`                                                                           |
+| `lti picker returned`       | `launchId`                                                                                                                 |
+| `lti picker refused`        | `launchId` when present and valid                                                                                          |
+| `lti tool launched`         | `organisationId`, `userId`, `courseId`, `attemptId`, `toolId`, `launchId`, and `itemId` for a lesson                       |
+| `lti launch failed`         | `launchId`, `error`, `stack` (error level): the install's own fault                                                        |
+| `lti launch refused`        | `organisationId`, `itemId`, `toolId`, `launchId` and `reason`: `http_address`, a lesson from when http was allowed         |
+| `lti score taken`           | `toolId`, `organisationId`, `lineItemId`, `subject`                                                                        |
+| `lti score ignored`         | the same and `reason`: `stale`, a score as new or newer is kept                                                            |
+| `lti score refused`         | the same and `reason`; `subject` only when the person is one the LMS knows                                                 |
+| `lti tool keys unavailable` | `toolId` and `reason` (error level): why its key set could not be read, as a code such as `ENOTFOUND`                      |
 
 `subject` is the id the tool knows the person by (`lti_subjects`). A refusal's reason is one of
 `invalid_token`, `insufficient_scope`, `wrong_media_type`, `not_a_score`, `in_the_future`,
@@ -213,7 +287,7 @@ that is not JSON or is too large is refused before it is read, and has the reque
 
 ## Out of scope
 
-Names and Role Provisioning Services, Deep Linking, line item create, change and delete
+Names and Role Provisioning Services, multiple selections, non-resource Deep Linking items, line item create, change and delete
 (`lineitem` scope), and the results service. Tools are registered by hand; dynamic registration
 is not offered.
 
@@ -222,5 +296,5 @@ is not offered.
 No test makes a network call. A tool written in the suite (`apps/api/src/__tests__/lti-tool.ts`)
 plays the tool's side of the IMS flow: it starts the login, sends the authentication request,
 checks the id_token against `/lti/jwks`, signs its client assertion, gets a token and posts
-scores. Key sets are served to the API through an injected `fetch`. The 1EdTech certification
+scores. It also checks a picker request and signs a Deep Linking response. Key sets are served to the API through an injected `fetch`. The 1EdTech certification
 suite needs network access and was not run.

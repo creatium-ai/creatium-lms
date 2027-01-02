@@ -1,35 +1,9 @@
-import { PageDocInput } from '@open-lms/contracts';
-import { Editor } from '@tiptap/core';
 import { describe, expect, it } from 'vitest';
-import { cleanDoc } from '../clean-doc';
-import { EXTENSIONS } from '../extensions';
-import { cleanPaste, losesPictures, preparePaste } from '../paste';
-
-/** What is kept of something that was pasted, by the real editor. */
-function pasted(html: string) {
-  const editor = new Editor({
-    element: document.createElement('div'),
-    extensions: EXTENSIONS,
-    editorProps: { transformPastedHTML: cleanPaste },
-  });
-  // A paste, not "content": the editor treats white space in the two in different ways.
-  editor.view.pasteHTML(html, new Event('paste') as ClipboardEvent);
-  const doc = cleanDoc(editor.getJSON());
-  editor.destroy();
-  // Whatever comes out is something the API takes.
-  expect(PageDocInput.parse(doc)).toEqual(doc);
-  return doc.content;
-}
-const words = (text: string, ...marks: object[]) => ({
-  type: 'text',
-  text,
-  ...(marks.length > 0 ? { marks } : {}),
-});
-const line = (...content: object[]) => ({ type: 'paragraph', content });
-const item = (...content: object[]) => ({ type: 'listItem', content });
+import { losesPictures, preparePaste } from '../paste';
+import { color, heading, highlight, item, line, pasted, words } from './pasted';
 
 describe('a paste from Google Docs', () => {
-  it('keeps headings, bold, links and lists, and drops the look', () => {
+  it('keeps headings, their color, bold, links and lists', () => {
     const html = [
       '<b style="font-weight:normal;" id="docs-internal-guid-1">',
       '<h1 dir="ltr"><span style="font-size:20pt;color:#ff0000">Before you call</span></h1>',
@@ -38,7 +12,7 @@ describe('a paste from Google Docs', () => {
       '<ul><li><p><span>One</span></p></li><ul><li><p><span>Inside</span></p></li></ul></ul></b>',
     ].join('');
     expect(pasted(html)).toEqual([
-      { type: 'heading', attrs: { level: 2 }, content: [words('Before you call')] },
+      heading(2, words('Before you call', color('#FF0000'))),
       line(words('Read the '), words('file', { type: 'bold' })),
       line(words('The guide', { type: 'link', attrs: { href: 'https://example.org/guide' } })),
       {
@@ -219,6 +193,81 @@ describe('a pasted table', () => {
       ['Three', '4'],
     ]);
     expect(JSON.stringify(pasted(html))).toContain('"marks":[{"type":"bold"}]');
+  });
+});
+
+describe('what another program has colored', () => {
+  const highlighted = (text: string, own = 'accent') => words(text, highlight(own));
+
+  it.each([
+    ['Google Docs', '<span style="background-color:#ffff00">', '#FFFF00'],
+    ['Google Docs, a soft one', '<span style="background-color:#fce5cd">', '#FCE5CD'],
+    ['Google Docs, the softest one', '<span style="background-color:#d0e0e3">', '#D0E0E3'],
+    ['Word', "<span style='background:yellow;mso-highlight:yellow'>", '#FFFF00'],
+    ['a web page', '<mark>', 'accent'],
+  ])('keeps a highlight of %s', (_from, open, own) => {
+    const close = open.startsWith('<mark') ? '</mark>' : '</span>';
+    expect(pasted(`<p>Wear ${open}gloves${close} here</p>`)).toEqual([
+      line(words('Wear '), highlighted('gloves', own), words(' here')),
+    ]);
+  });
+
+  it.each(['rgb(255, 241, 229)', '#fbf0d9', '#334155'])(
+    'ignores the page tint %s on a Chrome clipboard wrapper',
+    (color) => {
+      const style = `background-color: ${color}; display: inline !important; float: none`;
+      expect(pasted(`<span style="${style}">Gloves</span>`)).toEqual([line(words('Gloves'))]);
+    },
+  );
+
+  it('keeps a real highlight inside the clipboard wrapper', () => {
+    const style = 'float: none; display: inline !important; background-color: #fff1e5';
+    expect(pasted(`<span style="${style}">Wear <mark>gloves</mark></span>`)).toEqual([
+      line(words('Wear '), highlighted('gloves')),
+    ]);
+  });
+
+  it('keeps a colored span with ordinary inline display', () => {
+    const style = 'background-color: #fce5cd; display: inline; float: none';
+    expect(pasted(`<span style="${style}">Gloves</span>`)).toEqual([
+      line(highlighted('Gloves', '#FCE5CD')),
+    ]);
+  });
+
+  it.each(['transparent', 'rgba(0, 0, 0, 0)', '#ffffff', 'rgb(13, 17, 23)', '#f6f8fa'])(
+    'takes %s behind words for the sheet they were on',
+    (color) => {
+      expect(pasted(`<p><span style="background-color:${color}">Gloves</span></p>`)).toEqual([
+        line(words('Gloves')),
+      ]);
+    },
+  );
+
+  it.each([
+    ['#cfe2f3', '#CFE2F3'],
+    ['#d9ead3', '#D9EAD3'],
+    ['#ead1dc', '#EAD1DC'],
+    ['#e5e7eb', 'gray'],
+    ['#f3f3f3', 'gray'],
+  ])('tells a soft color from a gray: a cell in %s is %s', (color, name) => {
+    const [table] = pasted(
+      `<table><tr><td style="background-color:${color}">A</td><td>B</td></tr>
+       <tr><td>C</td><td>D</td></tr></table>`,
+    );
+    const row = table?.type === 'table' ? table.content[0] : undefined;
+    expect(row?.content[0]?.attrs?.color).toBe(name);
+  });
+
+  it('keeps which cells were filled', () => {
+    const [table] = pasted(
+      `<table><tr><td style="background-color:#cfe2f3">A</td><td bgcolor="#d9d9d9">B</td></tr>
+       <tr><td style="background-color:#ffffff">C</td><td>D</td></tr></table>`,
+    );
+    const colors = table?.type === 'table' ? table.content.map(({ content }) => content) : [];
+    expect(colors.map((row) => row.map(({ attrs }) => attrs?.color))).toEqual([
+      ['#CFE2F3', 'gray'],
+      [undefined, undefined],
+    ]);
   });
 });
 

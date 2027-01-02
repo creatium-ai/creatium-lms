@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { deleteCourse, deleteCourseForGood, schema } from '@open-lms/db';
 import {
@@ -8,6 +8,7 @@ import {
   seedCmi5Package,
   seedCourse,
   seedItem,
+  seedLessonFile,
   seedModule,
   seedOrganisation,
   seedScormPackage,
@@ -121,6 +122,37 @@ it('tries again when storage did not remove one, and goes on with the others', a
   expect([store.keys(), await left()]).toEqual([[], []]);
 });
 
+it('keeps earlier removals and continues when a failed package cannot be postponed', async () => {
+  const prefixes = [1, 2, 3].map(() => packagePrefix('scorm', org, randomUUID(), randomUUID()));
+  for (const [index, storagePrefix] of prefixes.entries()) {
+    const removedAt = new Date(Date.UTC(2000, 0, index + 1));
+    await t.db.insert(packageLeftovers).values({ organisationId: org, storagePrefix, removedAt });
+    await store.put(`${storagePrefix}index.html`, Readable.from(['x']), {
+      length: 1,
+      contentType: 'text/html',
+    });
+  }
+  const stuck = prefixes[1];
+  const { deletePrefix } = store;
+  store.deletePrefix = (prefix) =>
+    prefix === stuck ? Promise.reject(new Error('timed out')) : deletePrefix(prefix);
+  // Only postponement writes today's timestamp. Deleting the other rows still works.
+  await t.db.execute(sql`alter table package_leftovers add constraint refuse_postponement
+    check (removed_at < '2020-01-01')`);
+  try {
+    expect(await sweep()).toEqual({ succeeded: 2, failed: 1 });
+    expect(await left()).toEqual([stuck]);
+    expect(store.keys()).toEqual([`${stuck}index.html`]);
+    expect(lines).toContainEqual({ level: 'error', msg: 'package cleanup not postponed' });
+  } finally {
+    store.deletePrefix = deletePrefix;
+    await t.db.execute(sql`alter table package_leftovers drop constraint refuse_postponement`);
+  }
+
+  expect(await sweep()).toEqual({ succeeded: 1, failed: 0 });
+  expect([store.keys(), await left()]).toEqual([[], []]);
+});
+
 it('touches nothing of a closed company until it is open again', async () => {
   const course = await newCourse();
   const file = await upload('scorm', course);
@@ -170,6 +202,23 @@ it('removes the video of a course that never came to be from its file', async ()
   expect(await left()).toEqual([]);
 });
 
+it('removes the lesson file of a course that never came to be, and keeps one a lesson has', async () => {
+  const id = randomUUID();
+  const kept = `lesson-files/${org}/${id}`;
+  await seedLessonFile(t.db, org, { id, storageKey: kept });
+  const gone = `lesson-files/${org}/${randomUUID()}`;
+  for (const storagePrefix of [gone, kept]) {
+    await store.put(storagePrefix, Readable.from(['x']), {
+      length: 1,
+      contentType: 'application/pdf',
+    });
+    await t.db.insert(packageLeftovers).values({ organisationId: org, storagePrefix });
+  }
+  await sweep();
+  expect(store.keys()).toEqual([kept]);
+  expect(await left()).toEqual([kept]);
+});
+
 it('never removes more than one package of the company that had it', async () => {
   const other = await seedOrganisation(t.db);
   const { key } = await upload('scorm', await newCourse(other), { organisationId: other });
@@ -177,6 +226,7 @@ it('never removes more than one package of the company that had it', async () =>
     key.replace('Index.html', '').replace(/[^/]+\/$/, ''),
     `scorm/${org}/`,
     `videos/${org}/`,
+    `lesson-files/${org}/`,
     'scorm/',
     '',
   ];

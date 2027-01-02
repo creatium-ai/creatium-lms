@@ -12,6 +12,7 @@ import {
 } from '@open-lms/db';
 import { reasonOf } from '../errors.js';
 import { type Log } from '../http/request-context.js';
+import { jobSchedule } from '../jobs/track.js';
 import { type MediaStore } from '../storage/media-store.js';
 
 const EVERY_MS = 15 * 60 * 1000;
@@ -31,7 +32,12 @@ async function removeFile(db: Database, store: MediaStore, garbage: VideoGarbage
 }
 
 // A file storage would not remove keeps its row, so a later sweep tries again.
-async function removeGarbage(db: Database, store: MediaStore, log: Log): Promise<number> {
+async function removeGarbage(
+  db: Database,
+  store: MediaStore,
+  log: Log,
+  failed: () => void,
+): Promise<number> {
   const removed: string[] = [];
   for (const garbage of await claimVideoGarbage(db)) {
     try {
@@ -41,9 +47,13 @@ async function removeGarbage(db: Database, store: MediaStore, log: Log): Promise
       if (err instanceof CompanyClosedError) {
         continue;
       }
+      failed();
       const fields = { videoId: garbage.id, error: reasonOf(err) };
       log({ level: 'error', msg: 'video file not removed', ...fields });
-      await postponeVideoGarbage(db, garbage.id);
+      // The failed row stays marked for deletion even if moving it to the back fails.
+      await postponeVideoGarbage(db, garbage.id).catch(() => {
+        log({ level: 'error', msg: 'video cleanup not postponed' });
+      });
     }
   }
   await forgetVideos(db, removed);
@@ -51,7 +61,13 @@ async function removeGarbage(db: Database, store: MediaStore, log: Log): Promise
 }
 
 /** Uploads storage began for a row that never learned of them: the API stopped in between. */
-async function dropStrays(db: Database, store: MediaStore, log: Log, now: number): Promise<number> {
+async function dropStrays(
+  db: Database,
+  store: MediaStore,
+  log: Log,
+  now: number,
+  failed: () => void,
+): Promise<number> {
   const old = (await store.openUploads(PREFIX)).filter(
     (upload) => now - upload.startedAt.getTime() > STRAY_AFTER_MS,
   );
@@ -68,6 +84,7 @@ async function dropStrays(db: Database, store: MediaStore, log: Log, now: number
       await store.abort(stray.key, stray.uploadId);
       removed += 1;
     } catch (err) {
+      failed();
       const fields = { uploadId: stray.uploadId, error: reasonOf(err) };
       log({ level: 'error', msg: 'video upload not aborted', ...fields });
     }
@@ -76,42 +93,37 @@ async function dropStrays(db: Database, store: MediaStore, log: Log, now: number
 }
 
 /** Removes files and uploads nobody wants any more, from storage first and then our records. */
-export async function sweepVideos(
-  db: Database,
-  store: MediaStore,
-  log: Log,
-  now = Date.now(),
-): Promise<void> {
+export async function sweepVideos(db: Database, store: MediaStore, log: Log, now = Date.now()) {
+  let failures = 0;
+  const failed = () => {
+    failures += 1;
+  };
   // One step failing must not keep the others from running, this time and every time.
   const step = async (what: string, run: () => Promise<number>) => {
     try {
       return await run();
     } catch (err) {
+      failed();
       log({ level: 'error', msg: 'video sweep failed', step: what, error: reasonOf(err) });
       return 0;
     }
   };
-  const files = await step('files', () => removeGarbage(db, store, log));
-  const strays = await step('uploads', () => dropStrays(db, store, log, now));
+  const files = await step('files', () => removeGarbage(db, store, log, failed));
+  const strays = await step('uploads', () => dropStrays(db, store, log, now, failed));
   const grants = await step('addresses', () => forgetExpiredGrants(db));
   if (files + strays > 0) {
     log({ level: 'info', msg: 'unused video files removed', files, strays, grants });
   }
+  return { succeeded: files + strays + grants, failed: failures };
 }
 
 /** Sweeps now and then every quarter of an hour. Safe on several API servers at once. */
 export function startVideoSweep(db: Database, store: MediaStore, log: Log): () => void {
-  let running = false;
-  const sweep = async () => {
-    if (running) {
-      return;
-    }
-    running = true;
-    await sweepVideos(db, store, log);
-    running = false;
-  };
-  void sweep();
-  const timer = setInterval(() => void sweep(), EVERY_MS);
-  timer.unref();
-  return () => clearInterval(timer);
+  return jobSchedule({
+    db,
+    name: 'video-files',
+    log,
+    everyMs: EVERY_MS,
+    work: () => sweepVideos(db, store, log),
+  });
 }

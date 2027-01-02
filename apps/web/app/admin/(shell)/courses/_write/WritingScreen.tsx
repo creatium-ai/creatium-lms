@@ -2,22 +2,30 @@
 
 import type { Editor } from '@tiptap/core';
 import { Button } from '@open-lms/maker-ui';
-import { useState, type JSX, type ReactNode } from 'react';
+import { useEffect, useState, type JSX, type ReactNode } from 'react';
 import { useDesk } from './Desk';
+import { useHistory } from './_frame/useHistory';
 import { EditorFrame } from './_frame/EditorFrame';
 import type { PackageAsk, Packing } from './packing';
 import { putPart } from './put';
+import { PastedNote } from './PastedNote';
 import { SaveNote } from './SaveNote';
 import { usePageEditor, type Pictures } from './usePageEditor';
+import { usePasted } from './usePasted';
 import { usePictures } from './usePictures';
-import type { Writing } from './useWriting';
+import type { Renamed, Writing } from './useWriting';
 import { WRITE_COPY as C } from './write-copy';
 import * as S from './write-styles';
 
 export interface WritingScreenProps {
   writing: Writing;
+  renamed?: Renamed;
   /** An existing lesson was loaded and the title still matches it. */
   hasSavedPage?: boolean;
+  /** False while the course does not have it yet: the words are kept, and the course is not. */
+  isInCourse?: boolean;
+  /** "Done" saves the course too, with everything that was changed in it. */
+  savesCourse?: boolean;
   packing?: Packing;
   /** Reads the page again, for what someone else saved. */
   onReread: () => void;
@@ -25,16 +33,38 @@ export interface WritingScreenProps {
   onClose: () => void | Promise<boolean>;
   /** Goes away with what is kept so far. */
   onLeave: () => void;
+  /** What holds the page was changed by somebody else. */
+  meanwhile?: string | null;
 }
+
+interface OutProps {
+  isBusy: boolean;
+  isClosing: boolean;
+  onDone: () => void;
+}
+
+const Out = ({ isBusy, isClosing, onDone }: OutProps): JSX.Element => (
+  <S.Out>
+    <Button disabled={isBusy} loading={isClosing} onClick={onDone}>
+      {C.done}
+    </Button>
+  </S.Out>
+);
 
 /** A calm sheet to write a lesson on. It is kept while it is written. */
 export function WritingScreen(props: WritingScreenProps): JSX.Element {
   const { writing, onClose } = props;
   const pictures = usePictures();
-  const editor = usePageEditor(writing, pictures);
+  const pasted = usePasted(pictures);
+  const editor = usePageEditor(writing, pictures, pasted);
   const [isStuck, setStuck] = useState(false);
   const pack = usePack(props, editor);
-  const [isClosing, setClosing] = useState(false);
+  const history = useHistory(props, editor);
+  const { isClosing, setClosing } = writing;
+  // The lesson may be called after a heading in the words, and it is saved under that name now.
+  useEffect(() => {
+    editor?.setEditable(!isClosing, false);
+  }, [editor, isClosing]);
   const done = async () => {
     setClosing(true);
     const isKept = (await writing.keep(false)) && (await onClose()) !== false;
@@ -42,16 +72,18 @@ export function WritingScreen(props: WritingScreenProps): JSX.Element {
     setClosing(false);
     setStuck(!isKept);
   };
-  const note = <SaveNote {...props} pictures={pictures} isStuck={isStuck} told={pack.told} />;
-  const out = (
-    <S.Out>
-      <Button loading={isClosing} onClick={() => void done()}>
-        {C.done}
-      </Button>
-    </S.Out>
+  const told = history.note ?? pack.told;
+  const note = (
+    <SaveNote {...props} {...{ pictures, isStuck, told }}>
+      <PastedNote editor={editor} pasted={pasted} />
+    </SaveNote>
   );
+  const out = <Out isBusy={pictures.isAdding} isClosing={isClosing} onDone={() => void done()} />;
   return editor ? (
-    <Page {...{ editor, pictures, writing, note, out }} onPackage={pack.start}>
+    <Page
+      {...{ editor, pictures, writing, note, out, history }}
+      onPackage={writing.book.current ? null : pack.start}
+    >
       {pack.dialog}
     </Page>
   ) : (
@@ -72,7 +104,11 @@ function usePack({ writing, packing }: WritingScreenProps, editor: Editor | null
     setAsking(await writing.keep(true));
   };
   const asked: PackageAsk = {
-    onAdded: () => (editor ? putPart(editor, { type: 'package' }) : undefined),
+    onAdded: () => {
+      if (editor) {
+        putPart(editor, { type: 'package' }, { focus: false });
+      }
+    },
     onRefused: () => setTold(C.packageRefused),
     onClose: () => setAsking(false),
   };
@@ -85,6 +121,7 @@ function usePack({ writing, packing }: WritingScreenProps, editor: Editor | null
 
 interface PageProps {
   children: ReactNode;
+  history: ReturnType<typeof useHistory>;
   onPackage: (() => void) | null;
   editor: Editor;
   pictures: Pictures;
@@ -98,7 +135,7 @@ function Page(props: PageProps): JSX.Element {
   const desk = useDesk({ editor, pictures, onPackage });
   return (
     <>
-      <EditorFrame desk={desk} writing={writing} note={note} out={out} />
+      <EditorFrame history={props.history} desk={desk} writing={writing} note={note} out={out} />
       {children}
     </>
   );

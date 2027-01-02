@@ -2,7 +2,9 @@ import 'server-only';
 import { AI_PROVIDER_NAMES } from '@open-lms/contracts';
 import { readAiCoachToEdit } from '../../../../_api/ai-coach';
 import { fetchAiProviders } from '../../../../_api/ai-provider';
+import { fetchPolicies } from '../../../../_api/company-policies';
 import { fetchConnectorApps } from '../../../../_api/connector-apps';
+import { fetchCreatium } from '../../../../_api/creatium';
 import { fetchLtiTools } from '../../../../_api/lti-tools';
 import { loadMailSettings } from '../../../../_api/mail';
 import { fetchMcpSettings } from '../../../../_api/mcp-settings';
@@ -51,6 +53,15 @@ async function aiCoach(): Promise<string | null> {
   return coach.ok ? onOff(coach.data.isOn) : null;
 }
 
+async function creatium(): Promise<string | null> {
+  const answer = await fetchCreatium();
+  if (!answer.ok) {
+    return null;
+  }
+  const { status, key } = answer.data;
+  return status === 'ready' && key && !key.unreadable ? 'Key saved' : NOT_SET_UP;
+}
+
 async function connectors(): Promise<string | null> {
   const apps = await fetchConnectorApps();
   if (!apps.ok) {
@@ -75,12 +86,25 @@ async function outsideTools(): Promise<string | null> {
   return count === 0 ? NONE : `${count} ${count === 1 ? 'tool' : 'tools'}`;
 }
 
+async function policies(): Promise<string | null> {
+  const answer = await fetchPolicies();
+  if (!answer.ok) {
+    return null;
+  }
+  const count = answer.data.items.filter(
+    ({ version, stoppedAt }) => version > 0 && !stoppedAt,
+  ).length;
+  return count === 0 ? NONE : `${count} published`;
+}
+
 /** By the page's key in the menu. A page without a line here is a row without a value. */
 const READS: Readonly<Partial<Record<string, Read>>> = {
   general: company,
+  policies,
   email,
   ai: aiProvider,
   'ai-coach': aiCoach,
+  creatium,
   connectors,
   mcp,
   'outside-tools': outsideTools,

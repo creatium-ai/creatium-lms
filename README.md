@@ -74,7 +74,7 @@ steps. A draft stays hidden until you publish.
 
 - **Reuse:** keep an item in the [library](https://lms.creatium.com/docs/library) and add it to many courses.
 - **Big packages:** a SCORM package with several lessons becomes several lessons, each with its own
-  progress.
+  progress. [SCORM 1.2 lesson rules](docs/scorm-packages.md) can require finishing one lesson before another opens.
 - **Safe changes:** edit a published course whenever you like. What learners have done is kept.
 - **New versions:** people in the middle of a package finish the one they started.
 
@@ -88,6 +88,7 @@ Read more: [Create a course](https://lms.creatium.com/docs/courses) ·
 - **Teams** show who reports where. A team can contain other teams. **Groups** are flat lists, for a
   cohort or a project.
 - **Assign** a course to a person, a team, a group or everyone. Whoever joins later gets it too.
+- **For many people at once,** [assign courses from a spreadsheet](docs/assign-from-a-spreadsheet.md).
 - **Due dates** can be a fixed day, or a number of days after each person gets the course.
 - **When someone leaves,** turn the account off. Their history is kept.
 
@@ -316,7 +317,7 @@ Creatium LMS is new, and gets better every week.
 | **New to it**            | [Your first hour](docs/getting-started.md) · [How it works](https://lms.creatium.com/docs/how-it-works)                                                                                                                                                   |
 | **Making courses**       | [Create a course](https://lms.creatium.com/docs/courses) · [Videos and packages](https://lms.creatium.com/docs/videos-packages) · [The library](https://lms.creatium.com/docs/library) · [Coaches and tools](https://lms.creatium.com/docs/outside-tools) |
 | **Looking after people** | [People, teams and groups](https://lms.creatium.com/docs/people) · [Roles](https://lms.creatium.com/docs/roles) · [Analytics](https://lms.creatium.com/docs/analytics)                                                                                    |
-| **A learner**            | [A short tour](https://lms.creatium.com/docs/learner-guide)                                                                                                                                                                                               |
+| **A learner**            | [A short tour](https://lms.creatium.com/docs/learner-guide) · [Accessibility](https://lms.creatium.com/docs/accessibility)                                                                                                                                |
 | **Running the server**   | [Settings](https://lms.creatium.com/docs/settings) · [Backups](https://lms.creatium.com/docs/backups) · [Upgrades](https://lms.creatium.com/docs/upgrades) · [Troubleshooting](https://lms.creatium.com/docs/troubleshooting)                             |
 | **A developer**          | [Run it from the source code](docs/development.md) · [Architecture](docs/architecture.md) · [API](https://lms.creatium.com/docs/api)                                                                                                                      |
 

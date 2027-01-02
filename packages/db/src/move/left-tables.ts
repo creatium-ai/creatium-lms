@@ -6,9 +6,16 @@ const OPENS = 'opens something here for a while, and nothing on the new server';
 const MADE_AGAIN = 'made again';
 
 export const LEFT_TABLES: readonly LeftTable[] = [
+  { table: schema.backgroundJobs, is: 'stays', why: 'records work on this server' },
   { table: schema.aiProviderKeys, is: 'stays', why: SEALED },
   { table: schema.coursePictureSettings, is: 'stays', why: 'needs the AI key, which stays too' },
   { table: schema.madePictures, is: 'stays', why: 'counts what was made in the last days' },
+  { table: schema.creatiumKeys, is: 'stays', why: SEALED },
+  {
+    table: schema.creatiumCourses,
+    is: 'stays',
+    why: 'follows courses being made; a finished one moves as a course',
+  },
   // One for the whole server, and read only while a single company is on it.
   { table: schema.mailSettings, is: 'stays', why: SEALED },
   { table: schema.mailTestAttempts, is: 'stays', why: 'counts test emails of the last minutes' },
@@ -16,6 +23,7 @@ export const LEFT_TABLES: readonly LeftTable[] = [
   { table: schema.courseEmailSettings, is: 'stays', why: 'the new server may have no email' },
   { table: schema.dueReminderSettings, is: 'stays', why: 'the new server may have no email' },
   { table: schema.mailQueue, is: 'stays', why: 'is sent, or was, by this server' },
+  { table: schema.pendingImportCodes, is: 'stays', why: 'sign-in setup for this server' },
   { table: schema.mailQueueTurn, is: 'stays', why: 'whose turn it is on this server' },
   { table: schema.mailQueueLook, is: 'stays', why: 'when this server last sent emails' },
   { table: schema.connectorConnections, is: 'stays', why: SEALED },
@@ -23,6 +31,7 @@ export const LEFT_TABLES: readonly LeftTable[] = [
   { table: schema.connectorSignIns, is: 'stays', why: SEALED },
   { table: schema.connectorRecords, is: 'stays', why: 'comes back once the tool is connected' },
   { table: schema.ltiPlatformKeys, is: 'stays', why: SEALED },
+  { table: schema.ltiChoices, is: 'stays', why: OPENS },
   { table: schema.ltiLaunches, is: 'stays', why: OPENS },
   { table: schema.ltiAccessTokens, is: 'stays', why: OPENS },
   { table: schema.ltiAssertions, is: 'stays', why: OPENS },
@@ -35,6 +44,7 @@ export const LEFT_TABLES: readonly LeftTable[] = [
     why: 'names files to remove from the old storage',
   },
   { table: schema.personInvites, is: 'stays', why: OPENS },
+  { table: schema.pushDevices, is: 'stays', why: 'devices register with each server separately' },
   { table: schema.calendarLinks, is: 'stays', why: OPENS },
   { table: schema.companyMoves, is: 'stays', why: OPENS },
   { table: schema.companyArrivals, is: 'stays', why: SEALED },

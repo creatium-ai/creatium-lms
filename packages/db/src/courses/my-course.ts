@@ -7,10 +7,14 @@ import { type CourseKindName } from './authoring.js';
 import { countedAs, type CountedAs } from './counted-as.js';
 import { type CoverRow } from './cover.js';
 import { dueOfEnrolment, pathDayOfEnrolment, toDue, type DueJson } from './due.js';
+import { itemCounts, type ItemCounts } from './item-counts.js';
 import { type LaunchRequest } from './launch.js';
 import { type OwnMark, toOwnMark } from './mark-read.js';
 import { notDeleted } from './not-deleted.js';
+import { stateOf } from './renewing.js';
 import { videoBeforeOf, type VideoBefore } from './video-before.js';
+
+export { itemCounts, type ItemCounts };
 
 const { attempts, courses, enrolments } = schema;
 
@@ -44,19 +48,6 @@ export const currentAttempt = and(
     where n.enrolment_id = ${enrolments.id} and n.item_id is null)`,
 );
 
-/** How many items a course made of modules has now, and how many of them the person completed. */
-export interface ItemCounts {
-  total: number;
-  completed: number;
-}
-
-/** Null for a course that is not made of modules. For a read of `courses` with `enrolments`. */
-export const itemCounts = sql<ItemCounts | null>`case when ${courses.hasModules} then (
-  select jsonb_build_object('total', count(*), 'completed', count(a.completed_at))
-  from course_items i
-  left join attempts a on a.item_id = i.id and a.enrolment_id = ${enrolments.id}
-  where i.course_id = ${courses.id} and i.removed_at is null) end`;
-
 export function attemptStateOf(attempt: AttemptRecord | null): AttemptState | null {
   if (!attempt) {
     return null;
@@ -88,6 +79,8 @@ export interface MyCourse extends OwnMark, CourseAccess {
   /** Left out where it was not looked up, and when no learning path asks for a day. */
   pathDueAt?: Date;
   state: 'not_started' | 'in_progress' | 'completed';
+  /** They completed it, and are taking it again to renew their certificate. Left out otherwise. */
+  renewing?: true;
   /** Which figure of the person's summary counts it. */
   countedAs: CountedAs;
   /** False once the course is unpublished or the person's access ended. It stays in their lists. */
@@ -149,41 +142,38 @@ export function linkHostOf(course: Played<CourseKindName | null>): string | null
     : null;
 }
 
-function stateOf({ enrolment, attempt }: MyCourseRow): MyCourse['state'] {
-  if (enrolment.completedAt) {
-    return 'completed';
-  }
-  return attempt ? 'in_progress' : 'not_started';
+/** What a course says of itself before it is opened. */
+export function toSeenCourse(
+  course: CourseRecord,
+  attempt: AttemptRecord | null,
+): MyCourse['course'] {
+  const { title, description, objectives, coverPhoto, coverVersion, kind } = course;
+  return {
+    ...{ id: course.id, title, description, objectives, coverPhoto, coverVersion, kind },
+    durationSeconds: course.durationSeconds,
+    linkHost: linkHostOf(course),
+    completion: kind === null ? null : completionOf({ ...course, kind }),
+    ...videoBeforeOf(course, attempt),
+  };
 }
 
 export function toMyCourse(row: MyCourseRow): MyCourse {
-  const { enrolment, course, attempt, itemCounts: counts } = row;
-  const { kind } = course;
+  const { enrolment, course, itemCounts: counts } = row;
+  // One set aside is of an earlier round: nothing is started in this one yet.
+  const attempt = row.attempt && row.attempt.number > 0 ? row.attempt : null;
   const access = toAccess(row.access);
   return {
     enrolmentId: enrolment.id,
     enrolledAt: enrolment.createdAt,
     completedAt: enrolment.completedAt,
-    ...toOwnMark(enrolment, attempt),
+    ...toOwnMark(enrolment, row.attempt),
     dueAt: toDue(row.due).dueAt,
     ...(row.pathDay ? { pathDueAt: new Date(row.pathDay) } : {}),
     ...access,
-    state: stateOf(row),
+    ...stateOf(enrolment.completedAt, row.countedAs, attempt !== null),
     countedAs: row.countedAs,
     available: course.published && !access.ended,
-    course: {
-      id: course.id,
-      title: course.title,
-      description: course.description,
-      objectives: course.objectives,
-      coverPhoto: course.coverPhoto,
-      coverVersion: course.coverVersion,
-      kind,
-      durationSeconds: course.durationSeconds,
-      linkHost: linkHostOf(course),
-      completion: kind === null ? null : completionOf({ ...course, kind }),
-      ...videoBeforeOf(course, attempt),
-    },
+    course: toSeenCourse(course, attempt),
     attempt: attemptStateOf(attempt),
     ...(counts ? { itemCounts: counts } : {}),
   };

@@ -136,6 +136,57 @@ For the API alone, end with `up -d --no-deps --wait api`.
 Compose file alone would build the code in this folder instead and start that. The same lines start
 the installed version again after a manual restore.
 
+## More than one API
+
+Compose and `scripts/upgrade.sh` run one API, so no older one is left once the new one is up. On
+Kubernetes the old and the new API run side by side for a moment. **Don't edit the modules of a course
+until no older API is running.**
+
+An older API does not know uploaded videos as lessons. Its course editor leaves them out. When it saves
+the modules, it can leave such a lesson where it was, even if its author took it out, and put another
+lesson at the same place. If that happened, open the course once only new APIs run, take out what should
+not be there, and save its modules. Saving puts every lesson at a place of its own again. Before you save,
+people may be let past one of the two lessons in a course that is taken in order.
+
+An older API does not know PDFs, Word files and slides as lessons either. It cannot show the modules of a
+course that has one, and saving them can end in an error. A file lesson that it takes out can keep its file
+in storage until the course is deleted for good.
+
+For the release that adds lesson file upload retries, apply the database migration, roll out the new
+API, and drain the old API instances before deploying the new web app. A lost upload response can be
+retried without creating another file only if both requests reach an API that understands the upload
+key. If either request reaches an older API, the retry can keep a second file and use quota again.
+
+An older API does not know that somebody renews a certificate. A late score from an outside tool, or
+taking back a completion that was marked by hand, can then finish the renewal without the work, and the
+person gets a certificate. So renew no certificate, and take back no mark for people who renew, until no
+older API is running.
+
+For uploads that add a SCORM or cmi5 ZIP to a module, drain older API instances before relying on the
+revision check. An older API accepts the request without checking `revision`. After the rollout, a
+request that supplies a stale revision receives `409 modules_changed`. If an upload response was
+lost, review the refreshed course before adding the package again. This change requires no migration.
+
+**Don't delete a company's own fields for people, or a choice of one, until no older API is running.** An
+older API does not know that people have values in them. It deletes a field together with what everybody has
+in it, and does not say so. A choice that somebody has stays, but the answer is an error.
+
+**Don't mark a lesson as optional until no older API is running.** An older API still counts it, so a
+course can stay unfinished for somebody who has done every required lesson.
+
+**Don't hide a lesson or a module until no older API is running.** An older API still shows it to
+learners and counts it.
+
+**Don't set when a lesson or a module opens until no older API is running.** An older API opens it at once.
+
+**Don't send or schedule a notification for chosen people or a saved group, and don't send a
+reminder, until no older API is running.** An older API marks a scheduled one as sent, but nobody
+gets it. It also cannot show the notification list while such a notification or a reminder is in it.
+
+**Don't publish a policy, or change the words of one, until no older API is running.** An older API
+knows only plain text and links. It shows a policy that was written in the editor as an empty one, and
+people could accept it without having read it.
+
 ## Manual realm changes by release
 
 Keycloak skips existing realms on import. Edits to `lms-realm.json` only reach new realms.
@@ -173,6 +224,13 @@ Check each release you skipped and apply its listed changes by hand.
 - **Button back to the LMS** — After a password change, Keycloak shows a **Go to the LMS** button. It
   comes by itself where Keycloak starts with our script and `LMS_WEB_URL`. Otherwise set **Clients →
   lms-web → Home URL** to the web app's address.
+
+## Files as lessons
+
+The API shows lessons that are a PDF, Word file or slide deck from this release on. If you run several
+API servers and update them one after the other, a course with such a lesson fails to open on the ones
+you have not updated yet. Finish the update before authors add files, and don't go back to an older
+release once they have.
 
 ## If an upgrade fails
 

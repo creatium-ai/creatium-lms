@@ -11,6 +11,7 @@
 /* One line that scrolls to the edge of the screen, and fades there. */
 .head > div {
   position: relative;
+  align-items: center;
   padding: 6px 16px;
   margin: -6px -16px -2px;
   overflow-x: auto;
@@ -22,6 +23,12 @@
     transparent
   );
   scrollbar-width: none;
+}
+
+.head > div > button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .stats {
@@ -411,8 +418,14 @@
     inset: 0;
   }
 
+  /* Keep the zero in the reading order without drawing it above an empty bar. */
   .chart[data-kind='bars'] li[data-none] b {
-    display: none;
+    right: auto;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   .sessions li {

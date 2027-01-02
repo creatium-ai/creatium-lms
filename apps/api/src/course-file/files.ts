@@ -1,6 +1,6 @@
 import { type Readable } from 'node:stream';
 import { buffer } from 'node:stream/consumers';
-import { hasTooManyValues } from '../http/json-values.js';
+import { halfCharacterAt, hasTooManyValues } from '../http/json-values.js';
 import { PackageRefused } from '../scorm/package/problems.js';
 import { type ZipListing } from '../scorm/package/zip.js';
 import { refusedFile } from './refused.js';
@@ -22,12 +22,12 @@ export class Files {
   }
 
   sizeOf(name: string): number {
-    return this.of(name).size;
+    return this.entry(name).size;
   }
 
   /** All of one small file, checked against its size and checksum. */
   async read(name: string, maxBytes: number): Promise<Buffer> {
-    const file = this.of(name);
+    const file = this.entry(name);
     if (file.size > maxBytes) {
       throw refusedFile('This file in the course file is too large', name);
     }
@@ -43,14 +43,18 @@ export class Files {
     if (hasTooManyValues(value)) {
       throw refusedFile('This file in the course file has too many values', name);
     }
+    if (halfCharacterAt(value)) {
+      throw refusedFile('This file in the course file has a character that is cut in half', name);
+    }
     return value;
   }
 
-  open = (name: string): Readable => this.listing.open(this.of(name));
+  open = (name: string): Readable => this.listing.open(this.entry(name));
 
   has = (name: string): boolean => this.byName.has(name);
 
-  private of(name: string) {
+  /** How one file lies in the zip. */
+  entry(name: string): ZipListing['files'][number] {
     const file = this.byName.get(name);
     if (!file) {
       throw refusedFile('This file is missing in the course file', name);

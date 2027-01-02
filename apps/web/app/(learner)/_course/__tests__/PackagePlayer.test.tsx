@@ -157,7 +157,51 @@ describe('a SCORM course in its frame', () => {
     expect(frame()?.getAttribute('sandbox')).not.toContain('allow-top-navigation');
     // Courses that save only as they unload lose that work without it.
     expect(frame()?.getAttribute('allow')).toContain('unload *');
+    expect(frame()?.getAttribute('allow')).not.toContain('microphone');
     expect(document.activeElement).toBe(frame());
+  });
+
+  it('may use the microphone when Creatium made it, and still not the camera', async () => {
+    launches(scormAnswer(true));
+    show();
+    await start();
+    expect(frame()?.getAttribute('allow')).toContain('microphone');
+    expect(frame()?.getAttribute('allow')).not.toContain('camera');
+  });
+
+  it('keeps progress when full screen fails and then works', async ({ onTestFinished }) => {
+    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
+    onTestFinished(() => {
+      Reflect.deleteProperty(document, 'fullscreenEnabled');
+    });
+    show();
+    await start();
+    await says({ event: 'ready' });
+    const content = frame() as HTMLIFrameElement;
+    const request = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(new Error())
+      .mockResolvedValueOnce(undefined);
+    content.requestFullscreen = request;
+
+    await start('Full screen');
+    expect(screen.getByText(STAGE_NOTE.fullscreen).closest('[role="status"]')).toBeTruthy();
+    expect(frame()).toBe(content);
+    await says({ event: 'stopped', reason: 'offline' });
+    expect(screen.getByText(STAGE_NOTE.offline, { exact: false }).textContent).toContain(
+      STAGE_NOTE.fullscreen,
+    );
+    await says({ event: 'saved' });
+    await pass(10_000);
+    expect(percent()).toBe('40');
+    expect(screen.getByText(STAGE_NOTE.fullscreen)).toBeTruthy();
+
+    await start('Full screen');
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(STAGE_NOTE.fullscreen)).toBeNull();
+    expect(frame()).toBe(content);
+    expect(percent()).toBe('40');
+    expect(launch).toHaveBeenCalledTimes(1);
   });
 
   it('shows the server’s progress once the content saved, and the completion when it finished', async () => {
@@ -182,6 +226,28 @@ describe('a SCORM course in its frame', () => {
     expect(screen.getByText('Course completed')).toBeTruthy();
     expect(screen.getByText(STAGE_NOTE.finished)).toBeTruthy();
     expect(frame()).not.toBeNull();
+  });
+
+  it('shows the completion at once, while content that never finishes goes on', async () => {
+    show();
+    await start();
+    await says({ event: 'saved' });
+    vi.mocked(readCourse).mockResolvedValue({
+      ok: true,
+      data: packageCourse('scorm', {
+        completedAt: DONE,
+        attempt: attemptProgress({ progress: 1, completedAt: DONE }),
+      }),
+    });
+    await says({ event: 'saved', completed: true });
+    await pass();
+    expect(readCourse).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Course completed')).toBeTruthy();
+    expect(screen.queryByText(STAGE_NOTE.finished)).toBeNull();
+    expect(frame()).not.toBeNull();
+    await says({ event: 'saved' });
+    await pass();
+    expect(readCourse).toHaveBeenCalledTimes(1);
   });
 
   it.each([

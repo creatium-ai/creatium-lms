@@ -2,25 +2,31 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useRef, useState, type RefObject } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
 import { useFocusKept } from '../../../_ui/useFocusKept';
 import { enrolRoundAction, removeLearnerAction } from '../_actions/actions';
 import { failureText } from '../_copy/reasons';
 import { outcomeText } from '../_enrol/enrol-copy';
+import { isUnconfirmed } from '../_enrol/rounds';
+import { useMarks, type Markable } from '../_mark/useMarks';
 import { LEARNERS_COPY } from './learners-copy';
 import type { LearnerRow } from './model';
-
-export interface LearnerMessage {
-  text: string;
-  /** False when the change did not happen. */
-  ok: boolean;
-}
+import { useLearnerMessage, type LearnerMessage } from './useLearnerMessage';
 
 const UNREACHABLE: LearnerMessage = { ok: false, text: failureText({ kind: 'unreachable' }, '') };
 
 async function removed(courseId: string, row: LearnerRow): Promise<LearnerMessage> {
-  const result = await removeLearnerAction(courseId, row.userId);
+  const reviewAgain = { ok: false, text: LEARNERS_COPY.removeReview };
+  if (row.removalReview === undefined) {
+    return reviewAgain;
+  }
+  const result = await removeLearnerAction(courseId, row.userId, row.removalReview);
+  if (result.kind === 'review_changed') {
+    return reviewAgain;
+  }
   if (result.kind === 'done') {
-    return { ok: true, text: `${row.name} was removed. What they did is kept.` };
+    const text = `${row.name} was removed. What they did is kept.`;
+    return { ok: true, text, removed: row.userId };
   }
   if (result.kind === 'kept') {
     return { ok: false, text: `${row.name} is still enrolled. ${LEARNERS_COPY.keptByRule}` };
@@ -35,6 +41,9 @@ async function removed(courseId: string, row: LearnerRow): Promise<LearnerMessag
 async function enrolledAgain(courseId: string, row: LearnerRow): Promise<LearnerMessage> {
   const [answer] = await enrolRoundAction(courseId, [row.userId]);
   const outcome = answer?.outcome ?? 'failed';
+  if (isUnconfirmed(outcome)) {
+    return { ok: false, text: `Enrollment not confirmed for ${row.name}: ${outcomeText(outcome)}` };
+  }
   return outcome === 'enrolled'
     ? { ok: true, text: `${row.name} is enrolled again, with the progress they had.` }
     : { ok: false, text: `${row.name} was not enrolled: ${outcomeText(outcome)}` };
@@ -43,37 +52,49 @@ async function enrolledAgain(courseId: string, row: LearnerRow): Promise<Learner
 export interface LearnersShown {
   /** The learners the page has now. */
   view: unknown;
+  rows?: readonly LearnerRow[];
   /** Where they are listed. */
   list: RefObject<HTMLElement | null>;
 }
 
-/** Who is asked about, and whose dates are open. Once either is done the row may leave the list. */
+/** Who each dialog about a learner is open for. */
 function useOpened({ view, list }: LearnersShown) {
-  const [asking, setAsking] = useState<LearnerRow | null>(null);
-  const [dating, setDating] = useState<LearnerRow | null>(null);
+  const [asking, ask] = useState<LearnerRow | null>(null);
+  const [dating, changeDue] = useState<LearnerRow | null>(null);
+  const [marking, mark] = useState<Markable | null>(null);
+  const [undoing, undo] = useState<Markable | null>(null);
   const rowMayLeave = useFocusKept({
     shown: view,
-    asking: asking !== null || dating !== null,
+    asking: [asking, dating, marking, undoing].some((who) => who !== null),
     list: useCallback(() => list.current, [list]),
   });
-  const answered = () => {
-    rowMayLeave();
-    setAsking(null);
+  /** Also when nothing is known to be saved: a change whose answer was lost can take the row out. */
+  const closing =
+    (...dialogs: ((nobody: null) => void)[]) =>
+    () => {
+      rowMayLeave();
+      dialogs.forEach((open) => open(null));
+    };
+  const marks = { marking, undoing, mark, undo, close: closing(mark, undo) };
+  return {
+    asking,
+    ask,
+    answered: closing(ask),
+    dating,
+    changeDue,
+    closeDates: closing(changeDue),
+    marks,
   };
-  const datesSaved = () => {
-    rowMayLeave();
-    setDating(null);
-  };
-  return { asking, setAsking, answered, dating, setDating, datesSaved };
 }
 
 /** Removing a learner (asked first) and enrolling them again, one change at a time. */
 export function useLearnerActions(courseId: string, shown: LearnersShown) {
   const router = useRouter();
-  const { asking, setAsking, answered, dating, setDating, datesSaved } = useOpened(shown);
+  const { asking, ask, answered, dating, changeDue, closeDates, ...opened } = useOpened(shown);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<LearnerMessage | null>(null);
+  const [message, setMessage] = useLearnerMessage(shown.rows);
   const sending = useRef(false);
+  const marks = useMarks(courseId, setMessage, opened.marks);
 
   const run = async (change: typeof removed, row: LearnerRow) => {
     if (sending.current) {
@@ -86,26 +107,27 @@ export function useLearnerActions(courseId: string, shown: LearnersShown) {
     sending.current = false;
     setBusy(false);
     answered();
-    router.refresh();
+    refreshAfterChange(router);
   };
 
   return {
     asking,
     /** Whose due date is being changed. */
     dating,
-    changeDue: setDating,
-    datesSaved,
+    changeDue,
+    closeDates,
+    marks,
+    cancel: answered,
     say: (text: string) => setMessage({ ok: true, text }),
     busy,
     message,
-    cancel: () => setAsking(null),
     remove: () => (asking ? run(removed, asking) : Promise.resolve()),
     /** The row's one button: asks before removing, enrols a removed person straight away. */
     start: (row: LearnerRow) => {
       if (row.removed) {
         void run(enrolledAgain, row);
       } else if (!sending.current) {
-        setAsking(row);
+        ask(row);
       }
     },
   };

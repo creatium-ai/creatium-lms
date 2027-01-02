@@ -5,6 +5,9 @@ import { courseTitle, groupName, teamName, toolName } from './names.js';
 import { type GivenTable, type PersonKey } from './types.js';
 
 export const own = ({ userId }: PersonKey) => sql`user_id = ${userId}`;
+export const ofAttempt = ({ userId }: PersonKey) =>
+  sql`attempt_id in (select a.id from attempts a join enrolments e on e.id = a.enrolment_id
+    where e.user_id = ${userId})`;
 export const PLACE = columns('organisation_id user_id');
 
 /** Who a person is in the company, and what they connected and agreed to. */
@@ -45,6 +48,25 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     gives: columns('created_at updated_at'),
     leaves: [...PLACE, 'job_role_id'],
     reads: { name: sql`(select j.name from job_roles j where j.id = job_role_id)` },
+    whose: own,
+  },
+  {
+    table: schema.personFieldValues,
+    time: schema.personFieldValues.updatedAt,
+    file: 'person',
+    as: 'own_fields',
+    why: 'what the company keeps about them in fields of its own',
+    gives: columns('updated_at'),
+    leaves: [
+      ...PLACE,
+      ...columns('field_id about kind is_unique text_value number_value date_value option_id'),
+    ],
+    // Every field, also one that managers do not see: it is about the person.
+    reads: {
+      field: sql`(select f.name from own_fields f where f.id = field_id)`,
+      value: sql`coalesce(text_value, trim_scale(number_value)::text, date_value::text,
+        (select o.name from own_field_options o where o.id = option_id))`,
+    },
     whose: own,
   },
   {
@@ -133,6 +155,22 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     whose: own,
   },
   {
+    table: schema.companyPolicyAcceptances,
+    time: schema.companyPolicyAcceptances.acceptedAt,
+    file: 'person',
+    as: 'accepted_policies',
+    why: 'the policies of the company they accepted',
+    gives: columns('version accepted_at'),
+    leaves: [...PLACE, 'policy_id'],
+    // By the name it had when they read it.
+    reads: {
+      policy: sql`(select v.title from company_policy_versions v
+        where v.policy_id = company_policy_acceptances.policy_id
+          and v.version = company_policy_acceptances.version)`,
+    },
+    whose: own,
+  },
+  {
     table: schema.mailQueue,
     time: schema.mailQueue.createdAt,
     file: 'person',
@@ -141,7 +179,7 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     gives: columns('kind state created_at ended_at'),
     leaves: columns(
       `id organisation_id user_id course_id key held send_at tries refusals give_up_at claim
-       failure`,
+       last_delivery failure`,
     ),
     reads: { course: courseTitle(sql`course_id`) },
     whose: own,

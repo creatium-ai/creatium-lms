@@ -3,9 +3,8 @@ import { columns } from '../move/types.js';
 import * as schema from '../schema.js';
 import { cleanLive, cleanLogRecord, cleanRecord, cleanStatement } from './clean.js';
 import { cleanDocument } from './clean-document.js';
-import { ofAttempt } from './learning-tables.js';
 import { courseTitle, groupName, namedInLog, teamName } from './names.js';
-import { own } from './person-tables.js';
+import { ofAttempt, own } from './person-tables.js';
 import { type GivenTable, type PersonKey } from './types.js';
 
 const FILE = 'lesson-data';
@@ -75,7 +74,8 @@ export const SAVED_TABLES: readonly GivenTable[] = [
     as: 'log',
     why: 'changes to their account and connected services, and when',
     gives: columns('action details created_at'),
-    leaves: columns('id organisation_id actor_id actor_type target_type target_id request_id'),
+    // `via` is an assistant, and none can change an account or a connected service.
+    leaves: columns('id organisation_id actor_id actor_type target_type target_id request_id via'),
     reads: {
       by: sql`case when actor_type = 'scim_token' then 'the company directory'
         when actor_id is null then 'the LMS'

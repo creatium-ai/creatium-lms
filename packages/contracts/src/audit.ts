@@ -13,6 +13,7 @@ export const AUDIT_SUBJECT_TYPES = [
   'group_role_mapping',
   'scim_token',
   'course',
+  'lesson_file',
   'library_item',
   'lti_tool',
   'lti_platform_key',
@@ -20,6 +21,10 @@ export const AUDIT_SUBJECT_TYPES = [
   'skill',
   'unit',
   'job_role',
+  'notification',
+  'notification_group',
+  'own_field',
+  'company_policy',
   'connector',
   'connector_app',
   'ai_provider',
@@ -39,7 +44,7 @@ export const AUDIT_PARTY_STATUSES = [
 export const AUDIT_LIMITS = {
   pageSize: 100,
   defaultPageSize: 50,
-  actions: 20,
+  actions: 30,
   cursor: 512,
   /** The most records one CSV file holds; a longer search is refused, never cut short. */
   exportRows: 10_000,
@@ -110,7 +115,8 @@ export type AuditExportQuery = z.infer<typeof AuditExportQuery>;
 
 /**
  * Who did it, or what it was done to, named as it is today. `deleted`: no such row any more, so a
- * course, a learning path, a unit or a group has the name it was deleted with, and the rest none.
+ * course, a learning path, a unit, a group or a field of the company's own has the name it was
+ * deleted with, and the rest none.
  * `unknown`: a kind of party this version cannot look up.
  */
 export const AuditParty = z.object({
@@ -125,6 +131,8 @@ export const AuditEvent = z.object({
   id: z.guid(),
   /** UTC, to the microsecond. */
   at: z.string(),
+  /** The AI assistant the person made the change through. Left out when they made it themselves. */
+  via: z.string().optional(),
   /** A string, not the list above: a row a newer version wrote still lists. */
   action: z.string(),
   actor: AuditParty.nullable(),
@@ -133,8 +141,8 @@ export const AuditEvent = z.object({
   within: AuditParty.optional(),
   /**
    * Names of changed fields, a role, a status, a kind or a file type, ids of things, and counts as
-   * text. A mapping over the whole organisation has `organisation` as its unit. Only the deletion of
-   * a course, a learning path, a unit or a group keeps a name.
+   * text. A mapping over the whole organisation has `organisation` as its unit. Some deletions keep a name.
+   * Notification changes keep the title.
    */
   details: z.record(z.string(), z.union([z.string(), z.array(z.string())])),
   requestId: z.string().nullable(),

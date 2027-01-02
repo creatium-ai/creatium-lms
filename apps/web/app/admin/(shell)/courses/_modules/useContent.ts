@@ -2,16 +2,16 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
 import type { CourseModules } from '../../../../_api/course-shape';
 import { readModulesAction, saveModulesAction } from '../_actions/actions';
 import type { Failure } from '../_actions/outcome';
 import { coursePath } from '../_course/model';
-import { PACKAGE_COPY } from '../_package/package-copy';
 import type { Change } from './changes';
-import { EDITOR_COPY as E } from './editor-copy';
 import { editOf, isChanged, isStored, reconcile, withChange, type Edit } from './edit';
 import { forgetEdit, keepEdit, readKeptEdit } from './kept-edit';
 import type { Clashes } from './merge';
+import { packageNote } from './package-note';
 import { readStored } from './read-stored';
 import { saveEdit, type SaveEnd } from './save-edit';
 import { useIsLeft } from './useIsLeft';
@@ -121,7 +121,7 @@ type Saved = { ok: true; modules: CourseModules } | { ok: false; tell: () => voi
 /** Saves the modules, one save at a time. */
 function useSaving({ courseId, isLive: wasLive }: ContentOptions, kept: Kept) {
   const { edit, mark, forget, setProblem } = kept;
-  const { isLive, learn } = useLive(wasLive);
+  const { isLive, learn, onPublished } = useLive(wasLive);
   const [isSaving, setSaving] = useState(false);
   const sending = useRef(false);
   const isLeft = useIsLeft();
@@ -160,15 +160,7 @@ function useSaving({ courseId, isLive: wasLive }: ContentOptions, kept: Kept) {
     const end = await saveEdit({ courseId, edit, isLive, onSend: mark, ...CALLS });
     return end.kind === 'saved' ? { ok: true, modules: end.modules } : refusedBy(end);
   };
-  return { isLive, isSaving, isLeft, save, over, leave };
-}
-
-/** What a package does besides going in. It never waits for "Save changes". */
-export function packageNote(isReady: boolean, isLive: boolean): string | null {
-  if (!isReady) {
-    return E[isLive ? 'packageSavesLive' : 'packageSaves'];
-  }
-  return isLive ? PACKAGE_COPY.published : null;
+  return { isLive, isSaving, isLeft, save, over, leave, onPublished };
 }
 
 /** Lets a package go in: the place for it is saved first. */
@@ -178,12 +170,16 @@ function usePackages(options: ContentOptions, kept: Kept, saving: ReturnType<typ
   // A course that was never divided has no module to upload to before it is saved with one.
   const [isDivided, setDivided] = useState(modules.modules.every(({ title }) => title !== null));
   const isReady = isDivided && isStored(kept.edit);
-  const packages: PackageHost = {
-    // With nothing to save first nothing asks, so the last thing known is said.
-    note: packageNote(isReady, saving.isLive || (isReady && options.isLive)),
+  // With nothing to save first nothing asks, so the last thing known is said.
+  const isLive = saving.isLive || (isReady && options.isLive);
+  return {
+    note: packageNote(isReady, isLive),
+    onPublished: saving.onPublished,
+    isDraft: !saving.isLive,
+    isLive,
     ready: async () => {
       if (isReady) {
-        return { ok: true, courseId, saved: null };
+        return { ok: true, courseId, saved: null, revision: kept.edit.revision };
       }
       const end = await saving.save();
       return end.ok ? { ok: true, courseId, saved: end.modules } : end;
@@ -193,11 +189,11 @@ function usePackages(options: ContentOptions, kept: Kept, saving: ReturnType<typ
       setDivided(true);
       kept.take(stored);
       // Pages kept for Back were made before this.
-      router.refresh();
+      refreshAfterChange(router);
     },
     read: readStored,
-  };
-  return packages;
+    refresh: () => refreshAfterChange(router),
+  } satisfies PackageHost;
 }
 
 export type ContentState = ReturnType<typeof useContent>;
@@ -208,7 +204,6 @@ export function useContent(options: ContentOptions) {
   const kept = useKeptEdit(options);
   const saving = useSaving(options, kept);
   const packages = usePackages(options, kept, saving);
-  const { edit } = kept;
   const saveThen = async (path: string) => {
     const end = await saving.save();
     if (!end.ok) {
@@ -226,11 +221,11 @@ export function useContent(options: ContentOptions) {
     isLive: saving.isLive,
     isSaving: saving.isSaving,
     leave: saving.leave,
-    isDirty: isDirty(edit),
+    isDirty: isDirty(kept.edit),
     /** Whether a save got no answer, so it may have been done. */
-    isUncertain: edit.sent.length > 0,
+    isUncertain: kept.edit.sent.length > 0,
     /** Goes to a page of this course, with what is not saved yet saved first. */
-    go: (path: string) => (isStored(edit) ? router.push(path) : saveThen(path)),
+    go: (path: string) => (isStored(kept.edit) ? router.push(path) : saveThen(path)),
     save: () => saveThen(`${coursePath(options.courseId)}?changed=1`),
     packages,
   };

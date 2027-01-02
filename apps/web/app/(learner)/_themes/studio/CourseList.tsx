@@ -1,8 +1,10 @@
 import type { JSX } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
 import type { CourseRow } from '../../_courses/course-row';
+import type { ShownOffer } from '../../_courses/offers';
 import type { PathDue } from '../../_courses/path-groups';
 import { MY_COURSES_TITLE } from '../../_ui/routes';
+import { EnrollButton, EnrollNote, type EnrollProps } from '../_shared/Enroll';
 import { CourseStatus } from './course-status';
 import styles from './courses.module.css';
 import ui from './ui.module.css';
@@ -56,18 +58,45 @@ function Row(props: RowProps): JSX.Element {
   );
 }
 
+/** A course the person is not enrolled in, with the way in where others have "Make active". */
+function Offer(props: EnrollProps): JSX.Element {
+  const { id, title, state, way } = props.offer;
+  return (
+    <li className={`${ui.row} ${styles.row}`} data-course={id}>
+      <span className={styles.open}>
+        <span className={ui.text}>
+          <b>{title}</b>
+          {state === null || state === 'waiting' ? null : <EnrollNote state={state} way={way} />}
+        </span>
+      </span>
+      <EnrollButton {...props} className={`${ui.button} ${styles.pick}`} />
+    </li>
+  );
+}
+
 interface CourseListProps {
   rows: readonly CourseRow[];
+  offers: readonly ShownOffer[];
+  onEnroll: EnrollProps['onEnroll'];
   dueOf: (row: CourseRow) => PathDue | undefined;
   onMakeActive: (row: CourseRow) => void;
 }
 
-export function CourseList({ rows, dueOf, onMakeActive }: CourseListProps): JSX.Element {
+export function CourseList(props: CourseListProps): JSX.Element {
+  const { rows, offers, onEnroll, dueOf, onMakeActive } = props;
+  const rowOf = (row: CourseRow) => (
+    <Row key={row.key} row={row} due={dueOf(row)} onMakeActive={() => onMakeActive(row)} />
+  );
   return (
     <ul className={`${ui.rows} ${styles.rows}`} aria-label={MY_COURSES_TITLE}>
-      {rows.map((row) => (
-        <Row key={row.key} row={row} due={dueOf(row)} onMakeActive={() => onMakeActive(row)} />
-      ))}
+      {rows.map(rowOf)}
+      {offers.map((offer) =>
+        offer.row === null ? (
+          <Offer key={offer.id} offer={offer} onEnroll={onEnroll} />
+        ) : (
+          rowOf(offer.row)
+        ),
+      )}
     </ul>
   );
 }

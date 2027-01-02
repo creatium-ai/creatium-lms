@@ -2,8 +2,10 @@ export { peopleCapacity } from './capacity.js';
 export { createPerson, updatePerson, type NewPerson, type PersonChanges } from './edit.js';
 export { changeOwnName, findOwnName, type OwnName } from './own-name.js';
 export { changeOwnSignIn, noteTwoStepOn, recordFirstPassword } from './own-sign-in.js';
+export { readOwnSignInLetter, type OwnSignInLetter } from './sign-in-letter.js';
 export { findPerson, listPeople, signInIdOf } from './read.js';
 export { giveRole, removeRole } from './roles.js';
+export { removeReviewedRoles } from './reviewed-roles.js';
 export { recordRoleExport, roleAssignmentsForExport } from './role-export.js';
 export { rolesOverUnits, type RoleOverUnits } from './roles-over-units.js';
 export { listUnitRolesOf, type UnitRoleOfPerson, type UnitRolesOfPerson } from './unit-roles.js';
@@ -30,4 +32,6 @@ export {
 } from './import.js';
 export { type ImportRules } from './import-allowed.js';
 export { type ImportedChange } from './import-changes.js';
+export { type OwnValueChange } from './import-own-values.js';
 export { peopleAt, type PersonHere } from './import-here.js';
+export { clearPendingImportCodes, listPendingImportCodeIds } from './pending-import-codes.js';

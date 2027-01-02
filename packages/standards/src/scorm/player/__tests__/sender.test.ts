@@ -13,7 +13,7 @@ interface Sent {
 /** A server that keeps count as the real one does; `answers` come first, one per request. */
 function player(
   answers: (Answer | Promise<Answer> | 'unreachable')[] = [],
-  delay = Promise.resolve(),
+  delay: () => Promise<void> = () => Promise.resolve(),
 ) {
   const sent: Sent[] = [];
   const events: PlayerEvent[] = [];
@@ -25,7 +25,7 @@ function player(
     notify: (event) => void events.push(event),
     wait: (milliseconds) => {
       waits.push(milliseconds);
-      return delay;
+      return delay();
     },
     post: async (body, { leaving }) => {
       // As a browser does: 64 KiB of such requests on their way at a time, or the call fails.
@@ -53,13 +53,157 @@ function player(
   return { sender, sent, events, waits, add };
 }
 
+/** Lets so many waits pass at once, and holds the ones after them until `goOn`. */
+function holdAfter(count: number) {
+  const held = Promise.withResolvers<void>();
+  let waited = 0;
+  const delay = () => {
+    waited += 1;
+    return waited > count ? held.promise : Promise.resolve();
+  };
+  return { delay, goOn: held.resolve };
+}
+
 const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
 const valuesOf = ({ calls }: Sent) => calls.map((call) => call.value);
+
+describe('once the server counts the course as done', () => {
+  const saved = (applied: number, completed: boolean, finished = false): Answer => ({
+    status: 200,
+    ...{ applied, completed, finished },
+  });
+
+  it('says so with that save, and not again', async () => {
+    const p = player([saved(1, false), saved(2, true), saved(3, true), saved(3, true, true)]);
+    for (const value of ['a', 'b', 'c']) {
+      p.add(value);
+      p.sender.commit(false);
+      await settled();
+    }
+    p.sender.commit(true);
+    await settled();
+    expect(p.events).toEqual([
+      { event: 'saved' },
+      { event: 'saved', completed: true },
+      { event: 'saved' },
+      { event: 'finished' },
+    ]);
+  });
+});
+
+describe('when the connection comes back', () => {
+  it('wakes a failed send once, and starts with the short waits again', async () => {
+    const timer = Promise.withResolvers<void>();
+    const p = player(['unreachable', 'unreachable'], () => timer.promise);
+    p.add('bookmark');
+    p.sender.commit(false);
+    await settled();
+    expect(p.waits).toEqual([1_000]);
+
+    p.sender.online();
+    p.sender.online();
+    await settled();
+    expect(p.sent.map(valuesOf)).toEqual([['bookmark'], ['bookmark']]);
+    expect(p.waits).toEqual([1_000, 1_000]);
+    timer.resolve();
+    await settled();
+    expect(p.sent).toHaveLength(3);
+    expect(p.events.at(-1)).toEqual({ event: 'saved' });
+    p.sender.online();
+    await settled();
+    expect(p.sent).toHaveLength(3);
+  });
+
+  it('tries again soon after a long time offline, when the network works a moment later', async () => {
+    const { delay, goOn } = holdAfter(5);
+    const p = player(Array<'unreachable'>(9).fill('unreachable'), delay);
+    p.add('bookmark');
+    p.sender.commit(false);
+    await settled();
+    expect(p.waits).toEqual([1_000, 2_000, 5_000, 15_000, 30_000, 30_000]);
+
+    p.sender.online();
+    await settled();
+    expect(p.waits.slice(6)).toEqual([1_000]);
+    goOn();
+    await settled();
+    expect(p.waits.slice(6)).toEqual([1_000, 2_000, 5_000]);
+    expect(p.sent).toHaveLength(10);
+    expect(p.events).toEqual([
+      { event: 'waiting' },
+      { event: 'stopped', reason: 'offline' },
+      { event: 'saved' },
+    ]);
+  });
+
+  it('counts a request that was on its way when the connection came back', async () => {
+    const lost = Promise.withResolvers<Answer>();
+    const { delay, goOn } = holdAfter(2);
+    const p = player(['unreachable', 'unreachable', 'unreachable', lost.promise], delay);
+    p.add('bookmark');
+    p.sender.commit(false);
+    await settled();
+    goOn();
+    await settled();
+    expect(p.waits).toEqual([1_000, 2_000, 5_000]);
+
+    p.sender.online();
+    lost.reject(new TypeError('failed to fetch'));
+    await settled();
+    expect(p.waits).toEqual([1_000, 2_000, 5_000, 1_000]);
+    expect(p.events.at(-1)).toEqual({ event: 'saved' });
+  });
+
+  it('keeps the longer wait of a busy server that answers after the connection came back', async () => {
+    const { delay, goOn } = holdAfter(1);
+    const p = player(['unreachable', 'unreachable', { status: 503 }, 'unreachable'], delay);
+    p.add('bookmark');
+    p.sender.commit(false);
+    await settled();
+    expect(p.waits).toEqual([1_000, 2_000]);
+
+    p.sender.online();
+    await settled();
+    expect(p.waits.slice(2)).toEqual([5_000]);
+    goOn();
+    await settled();
+    expect(p.waits.slice(2)).toEqual([5_000, 15_000]);
+  });
+
+  it.each([429, 503])('keeps the delay requested by HTTP %s', async (status) => {
+    const timer = Promise.withResolvers<void>();
+    const p = player([{ status }], () => timer.promise);
+    p.add('bookmark');
+    p.sender.commit(false);
+    await settled();
+    expect(p.waits).toEqual([1_000]);
+    p.sender.online();
+    await settled();
+    expect(p.sent).toHaveLength(1);
+    timer.resolve();
+    await settled();
+    expect(p.sent).toHaveLength(2);
+  });
+
+  it('does not overlap a send or send again after terminal refusal', async () => {
+    const answer = Promise.withResolvers<Answer>();
+    const p = player([answer.promise]);
+    p.add('bookmark');
+    p.sender.commit(false);
+    p.sender.online();
+    expect(p.sent).toHaveLength(1);
+    answer.resolve({ status: 403, code: 'not_enrolled' });
+    await settled();
+    p.sender.online();
+    expect(p.sent).toHaveLength(1);
+    expect(p.events.at(-1)).toMatchObject({ event: 'stopped', reason: 'not_allowed' });
+  });
+});
 
 describe('sending what the content set', () => {
   it('resumes after a hidden save without waiting for the old retry timer', async () => {
     const timer = Promise.withResolvers<void>();
-    const p = player(['unreachable'], timer.promise);
+    const p = player(['unreachable'], () => timer.promise);
     p.add('first');
     p.sender.commit(false);
     await settled();
@@ -80,7 +224,7 @@ describe('sending what the content set', () => {
   it('resumes when the hidden save answers after the next commit', async () => {
     const timer = Promise.withResolvers<void>();
     const hidden = Promise.withResolvers<Answer>();
-    const p = player(['unreachable', hidden.promise], timer.promise);
+    const p = player(['unreachable', hidden.promise], () => timer.promise);
     p.add('first');
     p.sender.commit(false);
     await settled();
@@ -160,7 +304,10 @@ const WAITING = { event: 'waiting' };
 describe('a server that does not answer', () => {
   it('keeps backing off when the hidden save confirms no new calls', async () => {
     const timer = Promise.withResolvers<void>();
-    const p = player(['unreachable', { status: 200, applied: 0 }, 'unreachable'], timer.promise);
+    const p = player(
+      ['unreachable', { status: 200, applied: 0 }, 'unreachable'],
+      () => timer.promise,
+    );
     p.add('first');
     p.sender.commit(false);
     await settled();

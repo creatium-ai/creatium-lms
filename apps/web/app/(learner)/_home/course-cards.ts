@@ -1,12 +1,8 @@
-import { soonestDueAt } from '@open-lms/contracts';
 import type { MyCourse } from '../../_api/my-course';
 import { toCourseRow, type CourseRow } from '../_courses/course-row';
 import { dueOfRow, type PathGroup } from '../_courses/path-groups';
 import { homeCoursePath } from '../_ui/routes';
 import type { CourseCard } from './model';
-
-// Home asks for the earliest path date with each page, including courses beyond the picker.
-const homeRow = (item: MyCourse): CourseRow => toCourseRow({ ...item, dueAt: soonestDueAt(item) });
 
 const FIRST: Readonly<Record<CourseRow['state'], number>> = {
   in_progress: 0,
@@ -15,13 +11,14 @@ const FIRST: Readonly<Record<CourseRow['state'], number>> = {
 };
 /** After what was never finished, before what has nothing to do in it. */
 const REOPENED = 2;
+const COMPLETED = 'completed';
 const ALL_DONE = 100;
 
 export function shownPercent({ state, percent }: CourseRow): number | null {
   if (state === 'not_started') {
     return null;
   }
-  return state === 'completed' ? ALL_DONE : (percent ?? 0);
+  return state === COMPLETED ? ALL_DONE : (percent ?? 0);
 }
 
 const placeOf = ({ state, added }: CourseRow): number => (added > 0 ? REOPENED : FIRST[state]);
@@ -40,7 +37,7 @@ export function firstOf(
 ): MyCourse | undefined {
   return courses
     .filter(({ available }) => available)
-    .map((course) => ({ course, row: homeRow(course) }))
+    .map((course) => ({ course, row: toCourseRow(course) }))
     .sort(
       ({ row: a }, { row: b }) =>
         placeOf(a) - placeOf(b) || (bySoonest ? waitsUntil(a, groups) - waitsUntil(b, groups) : 0),
@@ -49,7 +46,7 @@ export function firstOf(
 
 /** Also true when they have no cards, because each was taken offline once it was finished. */
 export const isAllFinished = (courses: readonly MyCourse[]): boolean =>
-  courses.length > 0 && courses.every((course) => toCourseRow(course).state === 'completed');
+  courses.length > 0 && courses.every((course) => toCourseRow(course).state === COMPLETED);
 
 function closedAccess(row: CourseRow): CourseCard['closed'] {
   if (row.href === null) {
@@ -64,8 +61,8 @@ export function courseCards(
   groups: readonly PathGroup[] = [],
 ): CourseCard[] {
   return courses
-    .filter((course) => course.available || course.countedAs === 'completed')
-    .map((course) => ({ row: homeRow(course), id: course.course.id }))
+    .filter((course) => course.available || course.countedAs === COMPLETED)
+    .map((course) => ({ row: toCourseRow(course), id: course.course.id }))
     .sort((a, b) => placeOf(a.row) - placeOf(b.row))
     .map(({ row, id }) => ({
       id,
@@ -76,7 +73,8 @@ export function courseCards(
       added: row.added,
       href: homeCoursePath(id),
       due: dueOfRow(groups, row),
-      completedAt: row.state === 'completed' ? (row.completedAt ?? undefined) : undefined,
+      endsAt: row.access?.endsAt,
+      completedAt: row.state === COMPLETED ? (row.completedAt ?? undefined) : undefined,
       closed: closedAccess(row),
     }));
 }

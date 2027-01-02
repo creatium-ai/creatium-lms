@@ -20,7 +20,8 @@ export type ApiFailure =
   | { kind: 'signed_out' }
   | { kind: 'account'; state: AccountState }
   | { kind: 'forbidden' }
-  | { kind: 'not_found' }
+  /** `paths` names what is gone, when that is not what the call is about. */
+  | { kind: 'not_found'; paths?: string[] }
   /**
    * Refused as things stand; `paths` names what, as `body.name` or `children`, when the API says.
    * `circle`: the titles of courses that would give each other.
@@ -34,6 +35,12 @@ export type ApiFailure =
   /** The API said yes in a shape this build cannot read: a change may have been made. */
   | { kind: 'unreadable'; requestId: string | null }
   | { kind: 'error'; requestId: string | null };
+
+/** A write may have succeeded despite an unusable reply. */
+export const couldHaveSaved = (failure: ApiFailure): boolean =>
+  failure.kind === 'unreadable' ||
+  failure.kind === 'error' ||
+  (failure.kind === 'unavailable' && failure.reason === 'network');
 
 export type AccountState =
   'not_registered' | 'email_not_verified' | 'deactivated' | 'company_closed' | 'company_changed';
@@ -98,7 +105,11 @@ const REFUSALS: Partial<Record<ErrorCode, Refusal>> = {
   company_categories_limit: companyLimit('categories'),
   move_finishing: duringMove(MOVE_FINISHING_MESSAGE),
   move_waiting: duringMove(MOVE_WAITING_MESSAGE),
-  not_found: { status: 404, failure: () => ({ kind: 'not_found' }) },
+  not_found: {
+    status: 404,
+    failure: ({ paths = [] }) =>
+      paths.length > 0 ? { kind: 'not_found', paths } : { kind: 'not_found' },
+  },
   conflict,
   // `paths` names the lesson.
   item_not_openable: conflict,

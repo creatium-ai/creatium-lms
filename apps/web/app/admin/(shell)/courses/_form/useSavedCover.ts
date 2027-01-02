@@ -46,16 +46,42 @@ function afterUpload(result: Extract<SaveResult, { kind: 'saved' }>, sent: SaveR
 function usePictureChoice(course: SavedCourse) {
   const [upload, setUpload] = useState<PictureBody | null>(null);
   const [isPictureLost, setIsPictureLost] = useState(false);
+  const [made, setMade] = useState<string | null>(null);
+  const seen = made === null ? course : { ...course, coverVersion: made };
   const saved = loadedPictureOf(course);
-  const own = addressOf(upload) ?? saved;
+  const showMade = (version: string) => {
+    setUpload(null);
+    setMade(version);
+  };
+  const own = addressOf(upload) ?? loadedPictureOf(seen);
   const keepSaved = () => {
+    setMade(null);
     setUpload(null);
     setIsPictureLost(false);
+  };
+  const hear = (result: SaveResult) => {
+    // The refreshed course takes over unless a newer picture arrived during this save.
+    if (result.kind === 'changed_meanwhile' && result.now) {
+      setMade((current) => (current === made ? null : current));
+    }
+    return result;
   };
   /** What is chosen now: here, or before. */
   const photoOf = ({ coverPhoto }: FormValues): string =>
     coverPhoto || (own === null ? (course.coverPhoto ?? '') : '');
-  return { upload, isPictureLost, setIsPictureLost, own, saved, keepSaved, photoOf, setUpload };
+  return {
+    seen,
+    hear,
+    showMade,
+    upload,
+    isPictureLost,
+    setIsPictureLost,
+    own,
+    saved,
+    keepSaved,
+    photoOf,
+    setUpload,
+  };
 }
 
 /** The picture of a saved course while it is changed, and saving it with the rest. */
@@ -65,14 +91,15 @@ export function useSavedCover(
 ) {
   const [knownAt, setKnownAt] = useState(course.updatedAt);
   const category = useShownCategory(initial.category, knownAt);
-  const { upload, isPictureLost, setIsPictureLost, ...choice } = usePictureChoice(course);
-  const asked = { ...opened, ...pictureSeen(course, isPictureLost) };
+  const { seen, hear, upload, isPictureLost, setIsPictureLost, ...choice } =
+    usePictureChoice(course);
+  const asked = { ...opened, ...pictureSeen(seen, isPictureLost) };
 
   const save = async (values: FormValues): Promise<SaveResult> => {
     const result = await changeCourseAction(course.id, {
       values,
       rules: rulesToSave(rules, [initial, ...opened.unanswered], values),
-      shownPhoto: shownPhoto(course, values),
+      shownPhoto: shownPhoto(seen, values),
       ...category.asked,
       opened: asked,
     }).catch(() => UNANSWERED);
@@ -85,13 +112,19 @@ export function useSavedCover(
       setKnownAt((before) => result.now?.course.updatedAt ?? before);
     }
     if (result.kind !== 'saved' || upload === null || values.coverPhoto !== '') {
-      return result;
+      return hear(result);
     }
     const picture = { ...upload, coverVersion: asked.coverVersion };
     const sent = await sendPictureAction(course.id, picture).catch(() => UNANSWERED);
     // Refused the next time, the one before may be stored all the same.
     setIsPictureLost((before) => before || isUncertain(sent));
-    return afterUpload(result, sent);
+    return hear(afterUpload(result, sent));
   };
-  return { ...choice, hasUpload: upload !== null, save };
+  return {
+    ...choice,
+    coverVersion: asked.coverVersion,
+    hasUpload: upload !== null,
+    isPictureLost,
+    save,
+  };
 }

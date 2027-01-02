@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import {
   PublishCourseBody,
   SaveModulesBody,
+  shownModules,
   type Course,
   type CourseContent,
   type CourseItem,
@@ -12,17 +13,20 @@ import {
   type SavedModule,
 } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
+import { withFile } from './lesson-files.ts';
 import { libraryContent } from './library.ts';
+import { publishedMeanwhile } from './published-meanwhile.ts';
 import { hasTool, toolsAreOff, withAddress } from './lti-tools.ts';
 import { seedModules } from './modules-data.ts';
 import { withPackages } from './packages-played.ts';
+import { findRemoved, rememberRemoved, takeRemoved } from './removed-items.ts';
 
 interface Divided {
   revision: number;
   modules: CourseModule[];
 }
-type Uploaded = Extract<CourseContent, { kind: 'scorm' | 'cmi5' }>;
-/** Where a package goes: a new item of a module, or a new version for an item. */
+type Uploaded = Extract<CourseContent, { kind: 'scorm' | 'cmi5' | 'video' }>;
+/** Where a file goes: a new item of a module, or a new version for an item. */
 export interface Place {
   kind: 'modules' | 'items';
   id: string;
@@ -47,7 +51,18 @@ const itemsOf = (modules: readonly CourseModule[]): CourseItem[] =>
 const opens = (content: CourseContent | null): boolean =>
   content !== null && (content.kind !== 'video' || content.durationSeconds !== null);
 
+type Video = Extract<CourseContent, { kind: 'video' }>;
+
 /** The API always says whether a video is a file. One sent without an address keeps its file. */
+function storedVideo(content: Video, before: Course['content']): CourseContent {
+  if (content.url === undefined && before?.kind === 'video') {
+    return { ...before, completionPercent: content.completionPercent };
+  }
+  // A copy of an uploaded video from the library has its file already.
+  const file = content.url === null && 'file' in content ? content.file : null;
+  return { ...content, file };
+}
+
 export function stored(
   content: Course['content'] | undefined,
   before: Course['content'] = null,
@@ -55,12 +70,7 @@ export function stored(
   if (content?.kind === 'lti') {
     return withAddress(content);
   }
-  if (content?.kind !== 'video') {
-    return content ?? null;
-  }
-  return content.url === undefined && before?.kind === 'video'
-    ? { ...before, completionPercent: content.completionPercent }
-    : { ...content, file: null };
+  return content?.kind === 'video' ? storedVideo(content, before) : (content ?? null);
 }
 
 /** An uploaded video belongs to a whole course, so that one is never divided. */
@@ -68,6 +78,17 @@ const canDivide = ({ content }: Course): boolean =>
   content?.kind !== 'video' || content.file === null;
 
 export const isDivided = (token: string, id: string): boolean => dividedFor(token).has(id);
+
+const fileOf = (content: CourseContent | null | undefined): string | undefined =>
+  content?.kind === 'video' ? content.file?.videoId : undefined;
+
+/** The ids of the courses that have the file of this video in one of their modules. */
+export const coursesPlaying = (token: string, content: Course['content']): string[] =>
+  [...dividedFor(token)]
+    .filter(([, { modules }]) =>
+      itemsOf(modules).some((item) => fileOf(item.content) === fileOf(content)),
+    )
+    .map(([id]) => id);
 
 /** Something to open, and each video with its length. */
 export function canOpen(token: string, { id, content }: Course): boolean {
@@ -83,7 +104,10 @@ export function counted(token: string, course: Course): Course {
     return course;
   }
   const { modules } = divided;
-  const moduleCounts = { modules: modules.length, items: itemsOf(modules).length };
+  const moduleCounts = {
+    modules: modules.length,
+    items: itemsOf(modules).filter((item) => !item.optional).length,
+  };
   return { ...course, content: null, moduleCounts, inOrder: course.inOrder ?? false };
 }
 
@@ -108,7 +132,7 @@ const wordsOf = ({ title = '', description = null }: SavedItem) => ({ title, des
 /** What an item is sent with: its own content, or that of the library item it names. */
 function sentContent(token: string, saved: SavedItem): CourseContent | undefined {
   const { content, libraryItemId } = saved;
-  return libraryItemId ? libraryContent(token, libraryItemId) : (content as CourseContent);
+  return libraryItemId ? libraryContent(token, libraryItemId) : withFile(token, content);
 }
 
 /** Where the first item is that the library does not have. */
@@ -117,6 +141,33 @@ function notInLibrary(token: string, sent: readonly SavedModule[]): string | und
     items.flatMap(({ libraryItemId: id }, place) =>
       id && !libraryContent(token, id) ? [`modules.${at}.items.${place}.libraryItemId`] : [],
     ),
+  );
+  return paths[0];
+}
+
+/** Where the first file is that this company does not have. */
+function goneFile(token: string, sent: readonly SavedModule[]): string | undefined {
+  const paths = sent.flatMap(({ items }, at) =>
+    items.flatMap(({ content }, place) =>
+      content?.kind === 'file' && !withFile(token, content)
+        ? [`modules.${at}.items.${place}.content.fileId`]
+        : [],
+    ),
+  );
+  return paths[0];
+}
+
+/** Where the first video is that came without an address and has no file to keep. */
+function withoutAddress(now: CourseModules, sent: readonly SavedModule[]): string | undefined {
+  const before = itemsOf(now.modules);
+  const paths = sent.flatMap(({ items }, at) =>
+    items.flatMap(({ id, content }, place) => {
+      const needsOne = content?.kind === 'video' && content.url === undefined;
+      const known = before.find((item) => item.id === id);
+      return needsOne && !fileOf(known?.content)
+        ? [`body.modules.${at}.items.${place}.content.url`]
+        : [];
+    }),
   );
   return paths[0];
 }
@@ -146,6 +197,36 @@ function toolRefusal(token: string, sent: readonly SavedModule[]): Answer | null
     : null;
 }
 
+/** Why what the lessons open cannot be saved, or null. */
+function contentRefusal(
+  token: string,
+  now: CourseModules,
+  sent: readonly SavedModule[],
+): Answer | null {
+  const path = notInLibrary(token, sent);
+  if (path) {
+    return failure('library_item_unavailable', [{ path, message: 'mock: not offered' }]);
+  }
+  const gone = goneFile(token, sent);
+  if (gone) {
+    return failure('not_found', [{ path: gone, message: 'mock: no such file' }]);
+  }
+  const noAddress = withoutAddress(now, sent);
+  return noAddress
+    ? failure('validation_failed', [{ path: noAddress, message: 'mock: no address' }])
+    : toolRefusal(token, sent);
+}
+
+/** What was sent, or what is there when nothing was. Null takes it away. */
+const openingOf = (saved: Pick<SavedItem, 'opens'>, known?: Pick<CourseItem, 'opens'>) =>
+  (saved.opens === undefined ? known?.opens : saved.opens) ?? undefined;
+
+const markOf = (saved: SavedItem, known?: CourseItem) => ({
+  optional: saved.optional ?? known?.optional,
+  hidden: saved.hidden ?? known?.hidden,
+  opens: openingOf(saved, known),
+});
+
 /** The item as it is stored after a save. Null for an id the course does not have. */
 function storedItem(
   token: string,
@@ -154,9 +235,15 @@ function storedItem(
 ): CourseItem | null {
   const { id } = saved;
   const known = before.find((item) => item.id === id);
-  const content = stored(sentContent(token, saved)) ?? known?.content;
+  const content = stored(sentContent(token, saved), known?.content) ?? known?.content;
   return content && (id === undefined || known)
-    ? { id: id ?? randomUUID(), ...wordsOf(saved), content, started: known?.started ?? false }
+    ? {
+        id: id ?? randomUUID(),
+        ...wordsOf(saved),
+        ...markOf(saved, known),
+        content,
+        started: known?.started ?? false,
+      }
     : null;
 }
 
@@ -171,7 +258,10 @@ function storedModules(
     id === undefined || now.modules.some((known) => known.id === id);
   const modules = sent.map((module) => {
     const items = module.items.map((item) => storedItem(token, before, item));
-    return { id: module.id ?? randomUUID(), title: module.title, items };
+    const known = now.modules.find(({ id }) => id === module.id);
+    const hidden = module.hidden ?? known?.hidden;
+    const opens = openingOf(module, known);
+    return { id: module.id ?? randomUUID(), title: module.title, hidden, opens, items };
   });
   const isWhole = modules.every(({ items }) => !items.includes(null));
   return isWhole && sent.every(isKnown)
@@ -188,6 +278,17 @@ function isRefused(course: Course, now: CourseModules, next: readonly CourseModu
   });
   const isOpen = after.length > 0 && after.every(({ content }) => opens(content));
   return !now.canChange || kindChanged || (course.published && !isOpen);
+}
+
+/** Learners of a published course see a lesson, and one that they see is required. */
+function shownRefusal(course: Course, next: readonly CourseModule[]): Answer | null {
+  const lessons = itemsOf(shownModules(next));
+  if (course.published && lessons.length === 0 && itemsOf(next).length > 0) {
+    return failure('conflict', [{ path: 'hidden', message: 'Show a lesson.' }]);
+  }
+  return lessons.length > 0 && lessons.every((lesson) => lesson.optional)
+    ? failure('conflict', [{ path: 'modules', message: 'Keep one required lesson.' }])
+    : null;
 }
 
 export function saveModules(
@@ -207,19 +308,19 @@ export function saveModules(
     return failure('modules_changed');
   }
   if (read.data.wasPublished === false && course.published) {
-    return failure('conflict', [{ path: 'wasPublished', message: 'mock: published meanwhile' }]);
+    return publishedMeanwhile();
   }
-  const path = notInLibrary(token, read.data.modules);
-  if (path) {
-    return failure('library_item_unavailable', [{ path, message: 'mock: not offered' }]);
-  }
-  const refused = toolRefusal(token, read.data.modules);
+  const refused = contentRefusal(token, now, read.data.modules);
   if (refused) {
     return refused;
   }
   const next = storedModules(token, now, read.data.modules);
   if (next === null) {
     return bad;
+  }
+  const unseen = shownRefusal(course, next);
+  if (unseen) {
+    return unseen;
   }
   return isRefused(course, now, next)
     ? failure('conflict')
@@ -235,9 +336,41 @@ export function publishedUnseen(token: string, course: Course, given: unknown): 
 }
 
 function keep(token: string, course: Course, divided: Divided): Answer {
+  const kept = new Set(itemsOf(divided.modules).map(({ id }) => id));
+  const before = itemsOf(dividedFor(token).get(course.id)?.modules ?? []);
+  const gone = before.filter(({ id }) => !kept.has(id));
+  rememberRemoved(token, course.id, gone);
   dividedFor(token).set(course.id, divided);
   course.updatedAt = new Date().toISOString();
   return { status: 200, body: readModules(token, course, false) };
+}
+
+/** Puts a removed item at the end of the last module, made when there is none. */
+export function restoreItem(
+  token: string,
+  course: Course,
+  asked: { id?: string; seen: string | null; wasPublished: boolean },
+): Answer {
+  const { revision, modules } = readModules(token, course, false);
+  const removed = findRemoved(token, course.id, asked);
+  if (!removed) {
+    return failure('not_found');
+  }
+  if (!removed.isSeen) {
+    return failure('conflict', [{ path: 'query.removal', message: 'not its latest removal' }]);
+  }
+  if (course.published && !asked.wasPublished) {
+    return failure('conflict', [{ path: 'query.wasPublished', message: 'confirm publication' }]);
+  }
+  const { item } = removed;
+  const { id, title, content } = item;
+  if (course.published && content.kind === 'lti' && !hasTool(token, content.toolId)) {
+    return failure('item_not_openable', [{ path: id, message: title }]);
+  }
+  takeRemoved(token, course.id, id);
+  const last = modules.pop() ?? { id: randomUUID(), title: course.title, items: [] };
+  const next = [...modules, { ...last, items: [...last.items, item] }];
+  return keep(token, course, { revision: revision + 1, modules: next });
 }
 
 /** Another admin adds a module behind the page's back. */
@@ -247,7 +380,11 @@ export function addModuleBehind(token: string, course: Course, title: string): v
   keep(token, course, { revision: revision + 1, modules: [...modules, added] });
 }
 
-/** Whether a package can go to a place: the refusal when not, else null. */
+/** What an item plays now. Nothing for a place in a module, which gets a new one. */
+export const contentAt = (token: string, { id }: Course, place: Place): CourseContent | undefined =>
+  itemsOf(dividedFor(token).get(id)?.modules ?? []).find((item) => item.id === place.id)?.content;
+
+/** Whether a file can go to a place: the refusal when not, else null. */
 export function placeRefusal(
   token: string,
   course: Course,
@@ -265,7 +402,7 @@ export function placeRefusal(
   return item.started && item.content.kind !== kind ? 'conflict' : null;
 }
 
-/** Puts an uploaded package in its place, and says which item plays it. */
+/** Puts an uploaded package or video in its place, and says which item plays it. */
 export function putPackage(
   token: string,
   course: Course,

@@ -20,7 +20,8 @@ interface ModuleProps {
 
 /** All of the card opens the module's next lesson. Upskill shows only where the person is now. */
 function Module({ module, number, course }: ModuleProps): JSX.Element {
-  const { title, state, percent, href } = module;
+  const { title, state, percent, href, optional } = module;
+  const word = state !== 'done' && optional ? 'Optional' : WORDS[state];
   const isCurrent = state === 'current';
   return (
     <li className={cards.card} data-current={isCurrent || undefined}>
@@ -31,12 +32,7 @@ function Module({ module, number, course }: ModuleProps): JSX.Element {
         </ShellLink>
       </h3>
       <div className={cards.low}>
-        <p
-          data-figure={state in WORDS ? undefined : true}
-          data-quiet={state === 'not_started' || undefined}
-        >
-          {WORDS[state] ?? `${percent}%`}
-        </p>
+        <p data-figure={word ? undefined : true}>{word ?? `${percent}%`}</p>
         {isCurrent ? (
           <ShellLink
             className={cards.upskill}

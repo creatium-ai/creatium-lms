@@ -14,7 +14,8 @@ export const MenuPaper = styled('div')(({ theme }) => {
     boxSizing: 'border-box',
     minWidth: additive.overlay.menuMinWidth,
     maxWidth: `calc(100vw - ${additive.overlay.viewportGap * 2}px)`,
-    maxHeight: `min(480px, calc(100dvh - ${additive.overlay.viewportGap * 2}px))`,
+    // Sixteen rows. The placement keeps it inside the window where there is less room.
+    maxHeight: `min(680px, calc(100dvh - ${additive.overlay.viewportGap * 2}px))`,
     overflowY: 'auto',
     padding: space.xxs,
     background: surface.overlay,
@@ -65,6 +66,7 @@ export const MenuRow = styled('button')(({ theme }) => {
     padding: `0 ${space.sm}px`,
     borderRadius: corner.default,
     textAlign: 'left',
+    textDecoration: 'none',
     whiteSpace: 'nowrap',
     transition: quick(theme, ['background']),
     '& svg': { flex: 'none', color: text.secondary },

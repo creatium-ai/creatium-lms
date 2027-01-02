@@ -7,6 +7,8 @@ type Covered = Pick<SavedCourse, 'coverVersion'>;
 
 /** A picture that was chosen here. */
 export interface OwnUpload {
+  /** The version sent with the save, including a picture made after the form opened. */
+  coverVersion: string | null;
   /** It is sent with the next save, or was not taken by the last one. */
   hasUpload: boolean;
 }
@@ -15,11 +17,10 @@ export interface OwnUpload {
  * A new picture may have been generated, uploaded elsewhere or saved here without an answer.
  */
 export const pictureClash = (
-  seen: Covered,
   { coverPhoto }: FormValues,
   now: Covered,
-  { hasUpload }: OwnUpload,
+  { hasUpload, coverVersion }: OwnUpload,
 ): readonly Clash[] =>
-  (coverPhoto !== '' || hasUpload) && (now.coverVersion ?? null) !== (seen.coverVersion ?? null)
+  (coverPhoto !== '' || hasUpload) && (now.coverVersion ?? null) !== coverVersion
     ? [{ label: C.picture, theirs: C.different }]
     : [];

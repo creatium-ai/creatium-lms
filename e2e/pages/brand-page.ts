@@ -34,6 +34,11 @@ export class BrandPage {
     return this.theme.getByRole('radio', { name, exact: true });
   }
 
+  /** Beside what saved itself, once it is saved. */
+  undoSaved(what: 'colors' | 'theme'): Locator {
+    return this.page.getByRole('button', { name: `Undo ${what}`, exact: true });
+  }
+
   /** The sample picture of a look, and all that belongs to it. */
   tile(name: string): Locator {
     return this.theme.locator('label', {
@@ -49,17 +54,6 @@ export class BrandPage {
       .evaluateAll((cards) =>
         cards.map((card) => card.getBoundingClientRect().top + window.scrollY),
       );
-  }
-
-  /** The space from the header to the first card, and from that to the next. */
-  async gaps(): Promise<[number, number]> {
-    const cards = this.page.getByRole('main').locator('section');
-    const [bar, one, two] = await Promise.all(
-      [this.bar, cards.nth(0), cards.nth(1)].map((part) => part.boundingBox()),
-    );
-    const between = (upper: typeof bar, lower: typeof bar) =>
-      Math.round((lower?.y ?? 0) - (upper?.y ?? 0) - (upper?.height ?? 0));
-    return [between(bar, one), between(one, two)];
   }
 
   async scrollTo(edge: 'top' | 'foot'): Promise<void> {

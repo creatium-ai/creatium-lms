@@ -61,10 +61,11 @@ runs the server.
 
 ## For learners
 
-| Guide                                                             | What it covers                           |
-| ----------------------------------------------------------------- | ---------------------------------------- |
-| [For learners](https://lms.creatium.com/docs/learner-guide)       | A short tour you can send to your people |
-| [Claude and ChatGPT](https://lms.creatium.com/docs/ai-assistants) | Asking about your courses from there     |
+| Guide                                                             | What it covers                                   |
+| ----------------------------------------------------------------- | ------------------------------------------------ |
+| [For learners](https://lms.creatium.com/docs/learner-guide)       | A short tour you can send to your people         |
+| [Accessibility](https://lms.creatium.com/docs/accessibility)      | What works with a keyboard, and what doesn't yet |
+| [Claude and ChatGPT](https://lms.creatium.com/docs/ai-assistants) | Asking about your courses from there             |
 
 ## Keep it running
 
@@ -98,6 +99,9 @@ The long versions, with every setting and command.
 **Features**
 
 - [The library](library.md) and [due dates](course-due-dates.md)
+- [Renewing a certificate](certificate-renewal.md)
+- [Assign courses from a spreadsheet](assign-from-a-spreadsheet.md)
+- [Write a book with chapters](books.md)
 - [A course as a file](course-file.md)
 - [Analytics](analytics.md) and the [audit log](audit-log.md)
 - [Looks for the learner's pages](learner-themes.md)

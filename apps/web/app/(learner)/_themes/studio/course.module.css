@@ -4,7 +4,7 @@
 
   gap: 12px;
   align-items: center;
-  width: min(100%, 720px);
+  width: min(100%, var(--course-width));
   min-height: 435px;
   padding: 24px 12px;
 }
@@ -204,8 +204,8 @@
   }
 }
 
-/* On the smallest phones the name keeps its room: what is said about it goes under it. */
-@media (width < 380px) {
+/* On a phone the name keeps its room: what is said about it goes under it. */
+@media (width < 480px) {
   .row {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;

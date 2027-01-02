@@ -2,14 +2,15 @@
 
 import { Dialog } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
-import { useId, type JSX, type RefObject } from 'react';
+import { AddTool } from './AddTool';
+import { useState, useId, type JSX, type RefObject } from 'react';
 import { KindIcon } from '../_outline/KindIcon';
 import { newFilePath } from '../_own/paths';
-import { useTakesPackages } from '../_package/PackagesStatus';
+import { useLibraryTakesPackages, useTakesPackages } from '../_package/PackagesStatus';
 import { TOOL_COURSE_PATH } from '../_tool/paths';
-import { WriteTile } from '../_write/WriteTile';
+import { WideTile, WriteTile } from '../_write/WriteTile';
 import * as S from './add-styles';
-import { ADD_COPY as C, KIND_CHOICES, type LinkedKind } from './copy';
+import { ADD_COPY as C, KIND_CHOICES, type FormKind } from './copy';
 
 type Icon = Parameters<typeof KindIcon>[0]['kind'];
 
@@ -37,28 +38,75 @@ const Tile = ({ icon, label, onClick }: TileProps): JSX.Element => (
   </li>
 );
 
-export interface AddChooserProps {
-  onKind: (kind: LinkedKind) => void;
+const UploadTile = ({ icon, label, note, onClick }: TileProps & { note: string }): JSX.Element => (
+  <WideTile type="button" onClick={onClick}>
+    <S.Round>
+      <KindIcon kind={icon} />
+    </S.Round>
+    <span>
+      {label}
+      <S.Note as="span">{note}</S.Note>
+    </span>
+  </WideTile>
+);
+
+interface HereProps {
   onWrite: () => void;
+  onFile: () => void;
+  /** Left out while the library keeps no packages. */
+  onPackage?: () => void;
+}
+
+/** What is made or uploaded in this window. */
+const Here = ({ onWrite, onFile, onPackage }: HereProps): JSX.Element => (
+  <S.Group>
+    <S.Pair>
+      <WriteTile onClick={onWrite} />
+      <UploadTile icon="file" label={C.file} note={C.fileNote} onClick={onFile} />
+      {onPackage ? (
+        <UploadTile
+          icon="scorm"
+          label={C.libraryPackage}
+          note={C.libraryPackageNote}
+          onClick={onPackage}
+        />
+      ) : null}
+    </S.Pair>
+  </S.Group>
+);
+
+export interface AddChooserProps {
+  onKind: (kind: FormKind) => void;
+  onWrite: () => void;
+  onPackage: () => void;
   onClose: () => void;
   returnFocus: RefObject<HTMLElement | null>;
 }
 
 /** Asks what to add: an item by its link, or something that is assigned on its own for now. */
 export function AddChooser(props: AddChooserProps): JSX.Element {
-  const { onKind, onWrite, onClose, returnFocus } = props;
+  const { onKind, onWrite, onPackage, onClose, returnFocus } = props;
   const router = useRouter();
-  const takesPackages = useTakesPackages();
-  const pages = OWN_PAGES.filter(({ id }) => id !== 'package' || takesPackages);
+  const inLibrary = useLibraryTakesPackages();
+  // One way to upload a package is enough: in the library it serves many courses.
+  const onItsOwn = useTakesPackages() && !inLibrary;
+  const pages = OWN_PAGES.filter(({ id }) => id !== 'package' || onItsOwn);
   const [byLink, alone, note] = [useId(), useId(), useId()];
+  const [tool, setTool] = useState(false);
+  if (tool) {
+    return <AddTool onClose={onClose} returnFocus={returnFocus} />;
+  }
   return (
     <Dialog open size="lg" title={C.title} onClose={onClose} returnFocus={returnFocus}>
-      <S.Group>
-        <WriteTile onClick={onWrite} />
-      </S.Group>
+      <Here
+        onWrite={onWrite}
+        onFile={() => onKind('file')}
+        onPackage={inLibrary ? onPackage : undefined}
+      />
       <S.Group>
         <S.GroupTitle id={byLink}>{C.byLink}</S.GroupTitle>
-        <S.Tiles aria-labelledby={byLink} data-across={4}>
+        <S.Tiles aria-labelledby={byLink}>
+          <Tile icon="lti" label="Outside tool" onClick={() => setTool(true)} />
           {KIND_CHOICES.map(({ value, label }) => (
             <Tile key={value} icon={value} label={label} onClick={() => onKind(value)} />
           ))}

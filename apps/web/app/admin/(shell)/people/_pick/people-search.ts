@@ -17,17 +17,14 @@ const optionOf = (person: Person): SelectOption => ({
 });
 
 /** Asks the server for people to pick from, keeping each so the one picked can be checked. */
-export function usePeopleSearch(): {
+export function usePeopleSearch(onCurrentPage?: (people: readonly Person[]) => void): {
   loadPage: (request: RemotePageRequest) => Promise<RemotePage>;
   found: (id: string) => Person | undefined;
 } {
   const seen = useRef(new Map<string, Person>());
-  const loadPage = useCursorPages(async (query, after) => {
-    const result = await findPeopleAction(query, after);
-    if (result.kind === 'found') {
-      result.items.forEach((person) => seen.current.set(person.id, person));
-    }
-    return result;
-  }, optionOf);
+  const loadPage = useCursorPages(findPeopleAction, optionOf, (people) => {
+    people.forEach((person) => seen.current.set(person.id, person));
+    onCurrentPage?.(people);
+  });
   return { loadPage, found: (id) => seen.current.get(id) };
 }

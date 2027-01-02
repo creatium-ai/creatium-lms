@@ -1,4 +1,5 @@
 import type { Playback } from '@open-lms/contracts';
+import type { LessonCalls } from '../_course/calls';
 import type { ReporterView, Stopped } from './reporter';
 
 export interface SessionFlags {
@@ -12,11 +13,15 @@ export interface SessionFlags {
   broken: 'cannot_play' | 'interrupted' | null;
   /** An uploaded video may not be loaded any more, and why. */
   refused: Stopped | null;
-  /** The file that took the place of the one the player was opened with. */
+  /** The latest playback grant after renewal, even when the file is unchanged. */
   replacedBy: Playback | null;
 }
 
+/** What the player of a video asks the server for. */
+export type VideoCalls = Pick<LessonCalls, 'sendProgress' | 'renewPlayback' | 'mediaAddress'>;
+
 export interface SessionHooks {
+  calls: VideoCalls;
   show(view: ReporterView): void;
   flag(flags: Partial<SessionFlags>): void;
   /** The play time the server holds for this attempt now; null when it cannot be read. */
@@ -31,5 +36,5 @@ export interface VideoSession {
   /** Another tab is taking the course over: pause and save. */
   release(): Promise<void>;
   /** The page is going: save, then stop listening. Settles once the last report is answered. */
-  dispose(): Promise<void>;
+  dispose(save?: boolean): Promise<void>;
 }

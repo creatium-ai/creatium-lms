@@ -118,7 +118,7 @@ says('a link that no longer works says what to do next', {
 // The reset flow names these two keys; Keycloak has no words for them and would show the key.
 says('a person whose password cannot be reset here learns why', {
   resetOtherSignInMessage:
-    "You sign in through your school or company, so your password can't be reset here. If you were invited and haven't created a password yet, use the link in your invite.",
+    "There is no password to reset here. Sign in the way you did before, for example with an emailed code or through your school or company. If you haven't joined yet, use the link in your invite.",
   resetAdminWithoutCodeMessage:
     'Your account needs a one-time code before its password can be reset here. Ask whoever looks after sign-in for help.',
 });

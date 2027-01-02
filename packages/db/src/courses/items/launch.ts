@@ -1,10 +1,11 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { holdAccessOrRefuse, unlessRefused } from '../access.js';
 import { changeAttempt, RETURNING_ATTEMPT, type AttemptState } from '../attempt-state.js';
 import { type CourseRow } from '../authoring.js';
+import { creditLaunchTime } from '../content-result.js';
 import {
   fitsKinds,
   holdCourse,
@@ -22,6 +23,7 @@ import { type CourseItemRow } from '../modules/values.js';
 import { notDeleted } from '../not-deleted.js';
 import { rowsOf } from '../raw.js';
 import { opensLater } from './in-order.js';
+import { isShown, THE_ITEM } from './shown.js';
 
 const { courseItems, courses } = schema;
 
@@ -31,21 +33,16 @@ export interface ItemLaunchRequest extends LaunchRequest {
   openIn?: CourseItemRow['openIn'];
 }
 
-// The course is held for sharing, so an item found here is not taken out before the launch ends.
-async function findItem(
+// The course is held for sharing, so an item found here is not taken out or hidden before the
+// launch ends.
+export async function findItem(
   tx: Transaction,
-  { courseId, itemId }: ItemLaunchRequest,
+  { courseId, itemId }: Pick<ItemLaunchRequest, 'courseId' | 'itemId'>,
 ): Promise<CourseItemRow | undefined> {
   const [item] = await tx
     .select()
     .from(courseItems)
-    .where(
-      and(
-        eq(courseItems.id, itemId),
-        eq(courseItems.courseId, courseId),
-        isNull(courseItems.removedAt),
-      ),
-    );
+    .where(and(eq(courseItems.id, itemId), eq(courseItems.courseId, courseId), isShown(THE_ITEM)));
   return item;
 }
 
@@ -73,7 +70,7 @@ function writeAttempt(
   item: CourseItemRow,
   launchId: string,
 ): Promise<AttemptState | undefined> {
-  const launch = sql`jsonb_build_object('launchId', ${launchId}::text)`;
+  const launch = sql`jsonb_strip_nulls(jsonb_build_object('launchId', ${launchId}::text, 'videoId', i.video_id::text))`;
   return changeAttempt(
     tx,
     sql`insert into attempts
@@ -103,7 +100,7 @@ async function whyNotOpened(
   if (isElsewhere || !fitsKinds(item, request.kinds)) {
     return 'wrong_kind';
   }
-  return course.inOrder && (await opensLater(tx, request)) ? 'opens_after' : undefined;
+  return (await opensLater(tx, request, course.inOrder)) ? 'opens_after' : undefined;
 }
 
 // The item is said last: someone with no standing learns only what any other launch tells them.
@@ -150,12 +147,13 @@ export async function launchItem(
       refused = 'item_not_found';
       return undefined;
     }
-    // Before anything is written: a lesson refused here leaves the course as not begun.
+    const enrolmentId = await holdEnrolment(tx, request);
+    // The course attempt serialises commits with launches. A negative rule can close as
+    // another lesson finishes, so check it under that lock and undo the write on refusal.
     refused = await whyNotOpened(tx, request, { course, item });
     if (refused) {
-      return undefined;
+      tx.rollback();
     }
-    const enrolmentId = await holdEnrolment(tx, request);
     // Asked again and held, as the item's row is written by a second statement. A change that
     // came first takes back the course's own row too. The enrolment is held after the attempts'
     // rows, as every writer does, so the check cannot come before the first write.
@@ -166,8 +164,8 @@ export async function launchItem(
     if (!attempt) {
       return undefined;
     }
-    await alongside?.(tx, { attempt, course, item, launchId });
-    return { attempt, course, item };
+    const time = await alongside?.(tx, { attempt, course, item, launchId });
+    return { attempt: await creditLaunchTime(tx, attempt, time), course, item };
   });
   if (!launched) {
     return { status: await whyRefused(db, request, refused) };

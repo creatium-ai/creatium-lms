@@ -65,6 +65,7 @@ export const PACKAGE_COPY = {
   doneTitle: 'The package is in the course',
   toCourse: 'Go to the course',
   refused: (fileName: string): string => `${fileName} was not added`,
+  unconfirmed: 'We couldn’t confirm the upload',
   replaced: {
     changed:
       'Someone else changed the package here while you had this open, so theirs is still there.',

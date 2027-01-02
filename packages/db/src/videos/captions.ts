@@ -3,13 +3,14 @@ import { type PgColumn } from 'drizzle-orm/pg-core';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
 import { holdCompanyStorage } from '../company-storage.js';
 import { isDeleted, notDeleted } from '../courses/not-deleted.js';
+import { opensLater } from '../courses/items/in-order.js';
 import { rowsOf } from '../courses/raw.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { sinceSeen, type CaptionsAsked } from './captions-seen.js';
 import { WATCHABLE } from './watchable.js';
 
-const { courses, videoCaptions, videos } = schema;
+const { courseItems, courses, videoCaptions, videos } = schema;
 export const { MAX_STORED_CAPTIONS } = schema;
 
 /** One video of one organisation. */
@@ -25,8 +26,11 @@ export interface NewCaptions extends CaptionsAsked {
 /** `too_many`: it has captions in as many languages as it can. */
 export type SaveCaptionsResult = 'saved' | 'not_found' | 'too_many';
 
+/** Whether one of these courses plays it, as the whole of it or in a lesson. */
 const isPlayedBy = (video: PgColumn, which: SQL) =>
-  sql`exists (select 1 from ${courses} where ${courses.videoId} = ${video} and ${which})`;
+  sql`exists (select 1 from ${courses} where ${which} and (${courses.videoId} = ${video}
+    or exists (select 1 from ${courseItems}
+      where ${courseItems.courseId} = ${courses.id} and ${courseItems.videoId} = ${video})))`;
 
 /** A copy plays the same file, so the captions are out of reach only when each of them is deleted. */
 const canBeFound = (video: PgColumn) =>
@@ -40,6 +44,18 @@ const readyVideo = ({ organisationId, videoId }: VideoOf) =>
     canBeFound(videos.id),
   );
 
+/** The uploaded file's probed length, only where its captions may be managed. */
+export async function captionVideoDuration(
+  db: Database,
+  video: VideoOf,
+): Promise<number | undefined> {
+  const [found] = await db
+    .select({ seconds: videos.durationSeconds })
+    .from(videos)
+    .where(readyVideo(video));
+  return found?.seconds ?? undefined;
+}
+
 async function languagesOf(db: Database | Transaction, videoId: string): Promise<string[]> {
   const { language } = videoCaptions;
   const rows = await db
@@ -50,10 +66,24 @@ async function languagesOf(db: Database | Transaction, videoId: string): Promise
   return rows.map((row) => row.language);
 }
 
+/** Read only the per-language save times in the same snapshot as the grant or preview. */
+export const captionTimes = (videoId: SQL) => sql<Record<string, string>>`(
+  select coalesce(jsonb_object_agg(t.language,
+    to_char(t.updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')), '{}'::jsonb)
+  from video_captions t where t.video_id = ${videoId})`;
+
+export async function listCaptionTimes(db: Database, video: VideoOf) {
+  const [found] = await db
+    .select({ times: captionTimes(sql`${videos.id}`) })
+    .from(videos)
+    .where(readyVideo(video));
+  return found?.times;
+}
+
 /** The languages a video has captions in. Undefined when the organisation has no such video. */
 export async function listCaptions(db: Database, video: VideoOf): Promise<string[] | undefined> {
-  const [found] = await db.select({ id: videos.id }).from(videos).where(readyVideo(video));
-  return found && (await languagesOf(db, video.videoId));
+  const times = await listCaptionTimes(db, video);
+  return times && Object.keys(times).sort();
 }
 
 /** Held to the end, so that two changes of one video count its languages one after the other. */
@@ -157,14 +187,28 @@ export async function captionsFor(
   db: Database,
   { organisationId, userId, videoId, language }: CaptionsRequest,
 ): Promise<string | undefined> {
-  const [found] = await rowsOf<{ vtt: string }>(
-    db,
-    sql`select t.vtt
-        from video_captions t, enrolments e, courses c, users u, videos v
-        where t.video_id = ${videoId} and t.organisation_id = ${organisationId}
-          and t.language = ${language} and v.id = t.video_id
-          and e.user_id = ${userId} and e.organisation_id = ${organisationId} and ${WATCHABLE}
-        limit 1`,
+  type Place = { courseId: string; itemId: string | null };
+  return db.transaction(
+    async (tx) => {
+      const [found] = await rowsOf<{ vtt: string; places: Place[] }>(
+        tx,
+        sql`select t.vtt, json_agg(w order by w."itemId" nulls first) as places
+          from video_captions t, enrolments e, users u, videos v, lateral (${WATCHABLE}) w
+          where t.video_id = ${videoId} and t.organisation_id = ${organisationId}
+            and t.language = ${language} and v.id = t.video_id
+            and e.user_id = ${userId} and e.organisation_id = ${organisationId}
+          group by t.video_id, t.language`,
+      );
+      for (const { courseId, itemId } of found?.places ?? []) {
+        if (
+          !itemId ||
+          !(await opensLater(tx, { organisationId, userId, courseId, itemId }, true))
+        ) {
+          return found.vtt;
+        }
+      }
+      return undefined;
+    },
+    { isolationLevel: 'repeatable read', accessMode: 'read only' },
   );
-  return found?.vtt;
 }

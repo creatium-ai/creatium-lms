@@ -6,15 +6,17 @@ import { publishCourseAction } from '../_actions/actions';
 import type { PublishResult } from '../_actions/publish';
 import { coursePath, publishedPath, publishPath } from '../_course/model';
 import type { FieldErrors } from '../_form/course-form';
+import type { SeenForm } from '../_form/seen-form';
 import type { Problem } from '../_form/useCourseForm';
 import { editOf, isChanged, isStored, type Edit } from '../_modules/edit';
 import { readStored } from '../_modules/read-stored';
-import { packageNote } from '../_modules/useContent';
+import { packageNote } from '../_modules/package-note';
 import { useIsLeft } from '../_modules/useIsLeft';
 import { useLive } from '../_modules/useLive';
 import type { PackageHost } from '../_modules/usePackageItem';
 import { NEW_COPY } from './new-copy';
-import { saveCourse, type CourseEnd } from './save-course';
+import type { CourseEnd, SavePart } from './course-end';
+import { saveCourse } from './save-course';
 import type { NewCourseState } from './useNewCourse';
 
 /** The two ways a new course is finished. */
@@ -23,12 +25,13 @@ export type Saving = Finishing | 'package';
 
 /** Why the last save did not get to its end. */
 export type SaveProblem =
-  | Extract<CourseEnd, { kind: 'merged' }>
+  | Extract<CourseEnd, { kind: 'merged' | 'met' }>
   | {
       kind: 'refused';
       problem: Problem;
-      /** The course is there as a draft, and only what is in it is not saved. */
-      made: boolean;
+      part: SavePart;
+      /** Lessons that have to be uploaded again, by name. */
+      lost?: readonly string[];
     };
 
 const LOST = { kind: 'unreachable' } as const;
@@ -53,70 +56,105 @@ const isAboutDetails = ({ title, description, objectives, category }: FieldError
   Boolean(title ?? description ?? objectives ?? category);
 
 const problemOf = (end: Exclude<CourseEnd, Saved>): SaveProblem => {
-  if (end.kind === 'merged') {
+  if (end.kind === 'merged' || end.kind === 'met') {
     return end;
   }
   return end.kind === 'invalid'
-    ? { kind: 'refused', problem: CONFLICT, made: false }
-    : { kind: 'refused', problem: end.failure, made: end.made };
+    ? { kind: 'refused', problem: CONFLICT, part: 'creation' }
+    : { kind: 'refused', problem: end.failure, part: end.part, lost: end.lost };
 };
 
 const NOTHING = () => undefined;
 type Ended = { ok: true; end: Saved } | { ok: false; tell: () => void };
 
+/** A package needs a draft, but sends the reserved picture only with the last save. */
+const pictureFor = ({ picture }: NewCourseState, how: Saving) => ({
+  picture: how === 'package' ? null : picture,
+  picturePending: picture !== null,
+});
+
+function learnPublication(
+  end: CourseEnd,
+  learn: ReturnType<typeof useLive>['learn'],
+  reset: () => void,
+): void {
+  if (end.kind === 'refused' && end.failure.kind === 'gone') {
+    reset();
+  } else {
+    learn(end);
+  }
+}
+
+function useSaveFailure(changes: number) {
+  const [failed, setFailed] = useState<{ why: SaveProblem; at: number } | null>(null);
+  // Merged changes remain relevant until the next save, even if the form changes.
+  const holds = ['merged', 'met'].includes(failed?.why.kind ?? '') || failed?.at === changes;
+  return { failed: holds ? (failed?.why ?? null) : null, setFailed };
+}
+
 /** Saves the new course with what is in it, one save at a time. */
 function useSaving(course: NewCourseState) {
   const [saving, setSaving] = useState<Saving | null>(null);
-  const [failed, setFailed] = useState<{ why: SaveProblem; at: number } | null>(null);
+  const { failed, setFailed } = useSaveFailure(course.changes);
   const sending = useRef(false);
-  const { isLive, learn, reset } = useLive(false);
+  const met = useRef<SeenForm | null>(null);
+  const { isLive: wasLive, learn, reset, onPublished } = useLive(false);
+  const isLive = wasLive || met.current?.published === true;
   const over = () => {
     sending.current = false;
     setSaving(null);
   };
   /** Busy until `over`, as what comes next belongs to it. */
   const run = async (how: Saving): Promise<Ended> => {
-    if (sending.current) {
-      return { ok: false, tell: NOTHING };
+    if (sending.current || course.needsRequired) {
+      return { ok: false, tell: sending.current ? NOTHING : course.askRequired };
     }
     sending.current = true;
     setSaving(how);
     setFailed(null);
     const hasContent = how === 'package' || isChanged(course.edit) || course.edit.sent.length > 0;
-    // Before a package only the draft is needed: the picture goes with the last save.
-    const picture = how === 'package' ? null : course.picture;
-    const end = await saveCourse({ ...course, picture, isLive }, hasContent);
+    const picture = pictureFor(course, how);
+    const end = await saveCourse({ ...course, ...picture, met, isLive }, hasContent);
     if (end.kind === 'saved') {
       return { ok: true, end };
     }
     over();
-    learn(end);
+    learnPublication(end, learn, reset);
     if (end.kind === 'invalid' && isAboutDetails(end.errors)) {
       return { ok: false, tell: () => course.refuseDetails(end.errors) };
     }
     return { ok: false, tell: () => setFailed({ why: problemOf(end), at: course.changes }) };
   };
-  // What went wrong is about what was sent: once that changes, it no longer holds.
-  const holds = failed?.why.kind === 'merged' || failed?.at === course.changes;
   const startAgain = () => {
+    met.current = null;
     reset();
     setFailed(null);
     course.startAgain();
   };
-  return { run, over, saving, isLive, startAgain, failed: holds ? (failed?.why ?? null) : null };
+  return { run, over, saving, isLive, onPublished, startAgain, failed };
 }
 
-const noteOf = ({ courseId, edit }: NewCourseState, isLive: boolean): string | null =>
-  courseId === null ? NEW_COPY.draftFirst : packageNote(isStored(edit), isLive);
+function noteOf({ courseId, edit, needsRequired }: NewCourseState, isLive: boolean): string | null {
+  if (needsRequired) {
+    return NEW_COPY.requiredFirst;
+  }
+  return courseId === null ? NEW_COPY.draftFirst : packageNote(isStored(edit), isLive);
+}
 
 /** Lets a package go in: the course is saved as a draft first, with the module it goes to. */
-function packagesOf(course: NewCourseState, { run, over, isLive }: ReturnType<typeof useSaving>) {
+function packagesOf(
+  course: NewCourseState,
+  { run, over, isLive, onPublished }: ReturnType<typeof useSaving>,
+) {
   const { courseId, edit } = course;
   const packages: PackageHost = {
     note: noteOf(course, isLive),
+    onPublished,
+    isDraft: !isLive,
+    isLive,
     ready: async () => {
       if (courseId !== null && isStored(edit)) {
-        return { ok: true, courseId, saved: null };
+        return { ok: true, courseId, saved: null, revision: edit.revision };
       }
       const ended = await run('package');
       if (!ended.ok) {
@@ -127,6 +165,8 @@ function packagesOf(course: NewCourseState, { run, over, isLive }: ReturnType<ty
     },
     take: (stored) => course.markEdit(editOf(stored)),
     read: readStored,
+    // What is left half sent is on the course's own content page, and not on this one.
+    refresh: NOTHING,
   };
   return packages;
 }

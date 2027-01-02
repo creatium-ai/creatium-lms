@@ -33,6 +33,7 @@ describe('a course that is downloaded and brought in again', () => {
     const again = await w.download(author, course.id);
     // Said first, as it names what differs.
     expect(jsonIn(await filesIn(again))).toEqual(jsonIn(await filesIn(zip)));
+    expect((await filesIn(again)).get('pages/2.json')?.toString()).toContain('"chapters"');
     expect(again.equals(zip)).toBe(true);
   });
 

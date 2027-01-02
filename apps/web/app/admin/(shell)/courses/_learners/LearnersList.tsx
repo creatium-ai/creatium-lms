@@ -35,11 +35,12 @@ function Progress({ row }: { row: LearnerRow }): JSX.Element {
   const { word, tone, signal } = standingOf(row);
   const Icon = signal && SIGNAL[signal];
   return (
-    <S.Progress>
+    <S.Progress data-also={row.renewing || undefined}>
       <S.Word data-tone={tone} data-signal={signal}>
         {Icon ? <Icon size={14} aria-hidden="true" /> : null}
         {word}
       </S.Word>
+      {row.renewing ? <S.Also>{C.renewing}</S.Also> : null}
       {isPartWay(row) ? <Meter value={row.share} /> : null}
     </S.Progress>
   );
@@ -47,7 +48,7 @@ function Progress({ row }: { row: LearnerRow }): JSX.Element {
 
 const LastActive = ({ row }: { row: LearnerRow }): JSX.Element => (
   <LastFact>
-    {row.lastActiveAt === null ? C.nothingYet : <LocalDate iso={row.lastActiveAt} brief />}
+    {row.lastActiveAt === null ? C.nothingYet : <LocalDate iso={row.lastActiveAt} short dayFirst />}
     <ChevronRightIcon size={16} />
   </LastFact>
 );

@@ -23,7 +23,7 @@ function About({ since, url }: Pick<CalendarLinkState, 'since' | 'url'>): JSX.El
       {since === null ? <p>{COPY.offer}</p> : null}
       {since === null || url !== null ? null : (
         <p>
-          {COPY.since} <LocalDate iso={since} brief />
+          {COPY.since} <LocalDate iso={since} short />
         </p>
       )}
       <p>{COPY.anyone}</p>
@@ -64,15 +64,21 @@ function Said({ said, problem }: Pick<CalendarLinkState, 'said' | 'problem'>): J
   );
 }
 
-function Question({ link }: { link: CalendarLinkState }): JSX.Element {
-  const { asked, busy, confirm, cancel } = link;
+function Question({
+  link,
+  onConfirm,
+}: {
+  link: CalendarLinkState;
+  onConfirm: () => void;
+}): JSX.Element {
+  const { asked, busy, cancel } = link;
   return (
     <ConfirmDialog
       {...QUESTIONS[asked ?? 'renew']}
       open={asked !== null}
       tone="danger"
       loading={busy}
-      onConfirm={() => void confirm()}
+      onConfirm={onConfirm}
       onClose={cancel}
     />
   );
@@ -83,23 +89,35 @@ interface CalendarLinkProps extends Link {
   takesFocus?: boolean;
 }
 
-/** The person's due dates as an address for their own calendar app. */
-export function CalendarLink({ since, takesFocus = false }: CalendarLinkProps): JSX.Element {
-  const { myLms: card } = useLook();
-  const link = useCalendarLink(since);
+function useCalendarFocus({ changes, confirm }: CalendarLinkState, takesFocus: boolean) {
   const next = useRef<HTMLButtonElement>(null);
-  const { changes, url } = link;
-  // The button that was pressed is often gone by now, and the keyboard would start over.
+  const question = useRef<Element | null>(null);
   useEffect(() => {
-    if (changes > 0) {
+    // A closing confirmation can still hold focus while the replacement appears.
+    const active = document.activeElement;
+    if (changes > 0 && (active === document.body || question.current?.contains(active))) {
       next.current?.focus();
     }
+    question.current = null;
   }, [changes]);
   useEffect(() => {
     if (takesFocus && document.activeElement === document.body) {
       next.current?.focus();
     }
   }, [takesFocus]);
+  const onConfirm = (): void => {
+    question.current = document.activeElement?.closest('[role="alertdialog"]') ?? null;
+    void confirm();
+  };
+  return { next, onConfirm };
+}
+
+/** The person's due dates as an address for their own calendar app. */
+export function CalendarLink({ since, takesFocus = false }: CalendarLinkProps): JSX.Element {
+  const { myLms: card } = useLook();
+  const link = useCalendarLink(since);
+  const { next, onConfirm } = useCalendarFocus(link, takesFocus);
+  const { url } = link;
   return (
     <section className={card.panel} aria-label={COPY.title}>
       <div className={card.head}>
@@ -109,7 +127,7 @@ export function CalendarLink({ since, takesFocus = false }: CalendarLinkProps): 
       <About since={link.since} url={url} />
       <Actions link={link} next={next} />
       <Said said={link.said} problem={link.problem} />
-      <Question link={link} />
+      <Question link={link} onConfirm={onConfirm} />
     </section>
   );
 }

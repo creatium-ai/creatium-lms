@@ -11,6 +11,8 @@ const { packageLeftovers, scormPackages, videoCaptions, videos } = schema;
 const TABLES = [
   ...[auditEvents, coursePictures, courses, cmi5Packages, lessonPages, lessonPictures],
   ...[packageLeftovers, scormPackages, videoCaptions, videos],
+  schema.courseModules,
+  schema.courseItems,
 ];
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -19,13 +21,15 @@ type Change = (files: Files) => void;
 
 let w: CourseWorld;
 let author: Actor;
+let archive: Buffer;
 let whole: Files;
 let film: Files;
 
 beforeAll(async () => {
   w = await openCourseWorld();
   author = await w.actor(['author']);
-  whole = await filesIn(await w.download(author, await w.wholeCourse(author)));
+  archive = await w.download(author, await w.wholeCourse(author));
+  whole = await filesIn(archive);
   film = await filesIn(await w.download(author, await w.videoCourse()));
 });
 afterEach(() => {
@@ -61,7 +65,7 @@ const lesson = (module: number, at: number, change: (content: Json) => void): Ch
 
 const stored = async () => ({
   rows: await Promise.all(TABLES.map((table) => w.db.$count(table))),
-  objects: w.media.keys().length,
+  objects: [...w.media.keys()].sort(),
 });
 
 async function refusedWith(zip: Buffer) {
@@ -70,6 +74,18 @@ async function refusedWith(zip: Buffer) {
   expect(await stored()).toEqual(before);
   return { status, ...body.error } as { status: number; code: string; details?: Json[] };
 }
+
+it('refuses an interrupted course download and accepts the complete file on retry', async () => {
+  // A download can end cleanly at the transport layer even if the ZIP end record is incomplete.
+  for (const missing of [22, 1]) {
+    expect(await refusedWith(archive.subarray(0, -missing))).toMatchObject({
+      status: 422,
+      code: 'package_refused',
+      details: [{ path: 'file' }],
+    });
+  }
+  expect((await w.send(author, archive)).status).toBe(201);
+});
 
 it('is taken when nothing is wrong with it, also when another program packed it', async () => {
   expect((await w.send(author, buildZip(specs(whole)))).status).toBe(201);
@@ -130,7 +146,7 @@ describe('the file of a course is refused, and nothing of it stays', () => {
     ['has no course in it', without(COURSE), 'file'],
     ['has a course that is not JSON', put(COURSE, '{'), COURSE],
     ['is something else', said((c) => (c.format = 'other')), COURSE],
-    ['is from a newer LMS', said((c) => (c.version = 3)), `${COURSE}.version`],
+    ['is from a newer LMS', said((c) => (c.version = 9)), `${COURSE}.version`],
     ['says something unknown', said((c) => (c.price = 1)), COURSE],
     ['has no name', said((c) => (c.title = '')), `${COURSE}.title`],
     [

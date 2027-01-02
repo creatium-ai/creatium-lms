@@ -15,8 +15,30 @@ Open **Admin > Courses** and choose the **Library** tab.
 | -------- | ------------------------------------------------------ | --------------------------- |
 | Web page | The address of the page or PDF, or an embed code       | Yes                         |
 | Video    | The address of the video file, and how long it is      | Yes                         |
+| File     | A PDF, Word file or slide deck from your computer      | Yes                         |
 | Coach    | The address of the coach's server, and its ID there    | Not yet                     |
 | Roleplay | The address of the roleplay's server, and its ID there | Not yet                     |
+
+### PDFs, Word files and slides
+
+You can upload a **PDF**, a **Word file** (`.docx`) or a **PowerPoint file** (`.pptx`) as a lesson, in the
+library or straight in a course. The largest is 100 MB, unless your IT team set another limit.
+
+- A PDF opens in the course page. Learners save a Word file or slides, and open them on their own
+  computer.
+- The lesson is done when the learner chooses **I have finished**.
+- What a file is, is read from the file and not from its name. Word files and slides
+  with macros or a password, and old `.doc` and `.ppt` files, are refused. Save an old file as `.docx`,
+  `.pptx` or PDF first.
+- A PDF that asks for a password to open is not refused, and learners can't read it without that
+  password. Save it without one before you upload it.
+- To put in a newer version, upload it in the lesson. People who were done stay done.
+- A file can take the place of a written page. If someone changes the page after you uploaded the file,
+  nothing is saved: look at the page, and upload the file again if you still want it there.
+
+A file is stored once, however many lessons have it: a course that takes it from the library, and a
+copy of a course, share it. It is removed a day after the last lesson and the last library item let it
+go. An item you archive keeps its file.
 
 ### Lessons on another site
 
@@ -44,13 +66,19 @@ The address of a YouTube or Vimeo page is not a video file. The form says so, an
 changes it to a link and keeps what you typed.
 
 A video you **upload** is in the list too, with the videos. It is a course of its own, so choosing it
-opens that course, where you publish it, assign it, add captions and replace the file. It can't be part of another
-course yet.
+opens that course, where you publish it, assign it, add captions and replace the file. You can also
+add it to another course, as a lesson in a module. Both then play the same stored file, which takes
+up room once and stays until nothing plays it. Replacing the file in one of them does not change the
+other.
 
-SCORM and cmi5 packages are not in the library. You upload them to the course that uses them. A SCORM
-package with several lessons goes into a module: each lesson is added on its own, and each folder at
-the top of the package becomes a module. Lessons the package marks as hidden are left out, and you are
-told so. Uploading the course again adds new lessons and leaves the old ones as they are.
+You upload SCORM and cmi5 packages to the course that uses them. The library can keep them too, once
+the person who runs the server turns that on (`LIBRARY_PACKAGES`). **Add to library** then offers
+**SCORM or cmi5 package**, and in a course you choose **SCORM or cmi5**, then **Choose from the
+library**. The library keeps the package once. Each course has lessons of its own that play it.
+
+A SCORM package with several lessons goes into a module: each lesson is added on its own, and each
+folder at the top of the package becomes a module. Lessons the package marks as hidden are left out,
+and you are told so. Uploading the course again adds new lessons and leaves the old ones as they are.
 
 A link in a lesson can open another site in place of the lesson, if that site allows it. Many do not,
 so a link that opens a new tab is the safer choice.
@@ -64,8 +92,10 @@ so a link that opens a new tab is the safer choice.
 If an item was archived after you picked it, the save is refused and names it. Take the item out of
 the course and save again.
 
-The popup shows only what can be part of a course, so coaches, roleplays and uploaded videos are not
-in it yet.
+The popup shows only what can be part of a course, so coaches and roleplays are not in it yet.
+
+A video for one course only does not have to go through the library: upload it to a module of the
+course, and it becomes a new lesson at the end.
 
 ## What happens when an item changes
 
@@ -99,4 +129,9 @@ After such a refusal the page reads the item with `GET /library-items/{id}` and 
 what the person changed stays, the rest is as the other one saved it, and a field both changed is
 named with the other value. Nothing is saved until the person presses Save again.
 
-The audit log records each item that is added, changed, archived or restored.
+The audit log records each item that is added, changed, archived or restored, and each file that is
+uploaded or refused.
+
+With the API, send the file itself to `POST /lesson-files?fileName=...` as `application/octet-stream`,
+with its size in `Content-Length`. Name the `fileId` of the answer in the `content` of an item within a
+day: `{ "kind": "file", "fileId": "..." }`. `GET /lesson-files/{fileId}/file` gives the file back.

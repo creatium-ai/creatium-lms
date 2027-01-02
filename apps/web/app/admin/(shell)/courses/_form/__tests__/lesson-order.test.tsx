@@ -31,11 +31,15 @@ function show(course: ReturnType<typeof aCourse>) {
 afterEach(cleanup);
 
 describe('the switch for lessons that open in order', () => {
-  it('is there for a course of modules, with one sentence about it', async () => {
+  it('explains which lessons learners can skip', async () => {
     const set = show(sectioned(false));
     const order = screen.getByRole('switch', name);
     expect(order.getAttribute('aria-checked')).toBe('false');
-    expect(screen.getByText('Each lesson opens once the ones before it are done.')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Learners finish required lessons in order. A package can require an optional lesson first.',
+      ),
+    ).toBeTruthy();
     await userEvent.click(order);
     expect(set).toHaveBeenCalledWith({ inOrder: true });
   });

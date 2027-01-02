@@ -9,8 +9,9 @@ import type { LessonTools } from '../../../_tool/load';
 import { noResultFrom, TOOL_COPY as T } from '../../../_tool/tool-copy';
 import { applyChange } from '../../changes';
 import { draftOf, FIRST_DRAFT, savedOf, type Draft } from '../../draft';
-import { EDITOR_COPY } from '../../editor-copy';
+import { EDITOR_COPY, ITEM_ERRORS } from '../../editor-copy';
 import { LessonsInOrder } from '../../lessons-in-order';
+import { forgetOldPage, markOld } from '../../../../../../_update/old-page';
 import { ModulesEditor } from '../../ModulesEditor';
 import { ADD_COPY as C, ADD_TOOL, ROW, TITLE } from '../add-copy';
 
@@ -26,7 +27,7 @@ const QUIZ = { id: '44444444-4444-4444-8444-444444444402', name: 'Quiz tool' };
 const LINK = 'https://coach.example.org/call';
 const OTHER_LINK = 'https://quiz.example.org/prices';
 const SETTINGS = '/admin/settings/outside-tools';
-const packages = { note: null, ready: vi.fn(), take: vi.fn(), read: vi.fn() };
+const packages = { note: null, ready: vi.fn(), take: vi.fn(), read: vi.fn(), refresh: vi.fn() };
 let latest: Draft = [];
 
 function Held({ start, inOrder }: { start: Draft; inOrder?: boolean }) {
@@ -97,7 +98,11 @@ describe('adding a lesson in an outside tool', () => {
   it('stays open for the next one, with the same tool', async () => {
     await openTool();
     await choose(QUIZ.name);
+    const optional = () => screen.getByRole('switch', { name: 'Optional' });
+    await userEvent.click(optional());
     await press(ADD_TOOL);
+    expect(lessons()[0]?.optional).toBe(true);
+    expect(optional().getAttribute('aria-checked')).toBe('false');
     expect(told()).toContain(`${QUIZ.name} added to Module 1.`);
     await press(EDITOR_COPY.added);
     expect(lessons()).toHaveLength(1);
@@ -144,6 +149,16 @@ describe('adding a lesson in an outside tool', () => {
     expect(sent()).toEqual([{ kind: 'lti', toolId: QUIZ.id }]);
   });
 
+  it('shows the name error and focuses the field for an invisible title', async () => {
+    await openTool();
+    await choose(COACH.name);
+    type(C.name, '\u200b');
+    await press(ADD_TOOL);
+    expect(lessons()).toEqual([]);
+    expect(told()).toContain(ITEM_ERRORS.title);
+    expect(document.activeElement).toBe(box(C.name));
+  });
+
   it('says what is wrong with a link', async () => {
     await openTool();
     await choose(COACH.name);
@@ -155,6 +170,19 @@ describe('adding a lesson in an outside tool', () => {
 });
 
 describe('where there is no tool to choose', () => {
+  it('skips the automatic focus check on an old page', async () => {
+    answers({ kind: 'none', settings: SETTINGS });
+    await openTool();
+    await screen.findByText(T.noneYet);
+    markOld();
+    try {
+      fireEvent.focus(window);
+      expect(api.lessonToolsAction).toHaveBeenCalledTimes(1);
+    } finally {
+      forgetOldPage();
+    }
+  });
+
   it('leads to Settings, in a tab of its own, for who may add one', async () => {
     answers({ kind: 'none', settings: SETTINGS });
     await openTool();
@@ -284,6 +312,8 @@ describe('a tool that never sent a result', () => {
     expect(tellsOf()).toBe(false);
     await choose(SILENT.name);
     expect(tellsOf()).toBe(true);
+    await userEvent.click(screen.getByRole('switch', { name: 'Optional' }));
+    expect(tellsOf()).toBe(false);
     await choose(HEARD.name);
     expect(tellsOf()).toBe(false);
   });

@@ -1,16 +1,19 @@
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { seedInModules } from '../../__tests__/course-item-seeds.js';
-import { ORDER_CASES } from '../../__tests__/lesson-order-cases.js';
+import { isGone, ORDER_CASES } from '../../__tests__/lesson-order-cases.js';
 import { seedOrderCase } from '../../__tests__/lesson-order-seeds.js';
+import { SCORM_ITEM } from '../../__tests__/module-seeds.js';
 import { PAGE_ITEM, seedPage } from '../../__tests__/page-seeds.js';
+import { seedScormPackage } from '../../__tests__/scorm-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
+import * as order from '../../courses/items/in-order.js';
 import { launchItem } from '../../courses/items/launch.js';
 import { confirmCompletion } from '../../courses/progress.js';
 import * as schema from '../../schema.js';
 import { searchMyLessons } from '../search.js';
 
-const { courses, enrolments } = schema;
+const { attempts, courses, enrolments } = schema;
 
 let t: OpenTestDb;
 let org: string;
@@ -24,7 +27,7 @@ afterAll(() => t.close());
 type Who = { organisationId: string; userId: string };
 
 const search = async ({ organisationId, userId }: Who, typed: string) =>
-  (await searchMyLessons(t.db, { organisationId, userId, typed, skip: 0, limit: 50 })).items;
+  (await searchMyLessons(t.db, { organisationId, userId, typed, limit: 50 }))?.items ?? [];
 
 /** A lesson that is a page, found by its title, its description or a word in the page only. */
 const lessonOf = async (index: number) => ({
@@ -43,7 +46,7 @@ async function readable(who: Who, lessons: string[]): Promise<number[]> {
 describe('the search in a course whose lessons open in order', () => {
   it.each(ORDER_CASES)('leaves out the page of a locked lesson: $name', async (of) => {
     const who = await seedOrderCase(t.db, org, of, lessonOf);
-    const kept = of.modules.flat().flatMap((state, index) => (state === 'removed' ? [] : [index]));
+    const kept = of.modules.flat().flatMap((state, index) => (isGone(state) ? [] : [index]));
     const open = kept.filter((index) => !of.locked.includes(index));
     expect(await readable(who, who.lessons)).toEqual(open);
     // The launch keeps the same lessons shut.
@@ -55,6 +58,42 @@ describe('the search in a course whose lessons open in order', () => {
 
   const start = () =>
     seedOrderCase(t.db, org, { name: 'two', modules: [['new', 'new']], locked: [1] }, lessonOf);
+
+  it('skips order checks entirely for an unrestricted course', async () => {
+    const who = await seedInModules(t.db, org, [await lessonOf(0)]);
+    const waiting = vi.spyOn(order, 'waitingIn');
+    try {
+      expect(await search(who, 'hidden0')).toHaveLength(1);
+      expect(waiting).not.toHaveBeenCalled();
+    } finally {
+      waiting.mockRestore();
+    }
+  });
+
+  it('looks at no package rule of a deleted course', async () => {
+    const who = await seedInModules(t.db, org, [SCORM_ITEM, SCORM_ITEM, await lessonOf(7)]);
+    const first = await seedScormPackage(t.db, org, who.courseId, {
+      target: { itemId: who.items[0] },
+      lessonOrder: { identifier: 'A' },
+    });
+    await seedScormPackage(t.db, org, who.courseId, {
+      target: { itemId: who.items[1] },
+      storagePrefix: first.storagePrefix,
+      lessonOrder: { identifier: 'B', rule: { id: 'A' } },
+    });
+    const waiting = vi.spyOn(order, 'waitingIn');
+    try {
+      expect(await search(who, 'hidden7')).toHaveLength(1);
+      expect(waiting).toHaveBeenCalledOnce();
+      // Nobody can delete a course that had learners, so this one is marked by hand.
+      const gone = { published: false, deletedAt: new Date() };
+      await t.db.update(courses).set(gone).where(eq(courses.id, who.courseId));
+      expect(await search(who, 'hidden7')).toEqual([]);
+      expect(waiting).toHaveBeenCalledOnce();
+    } finally {
+      waiting.mockRestore();
+    }
+  });
 
   it('finds a locked lesson by title and description, with nothing from its page', async () => {
     const who = await start();
@@ -116,6 +155,32 @@ describe('the search in a course whose lessons open in order', () => {
     }
     await confirmCompletion(t.db, { ...who, attemptId: launched.attempt.id });
     expect(await search(who, 'hidden1')).toHaveLength(1);
+  });
+
+  it('follows the course order when an optional lesson asks for a later one', async () => {
+    const optional = { ...SCORM_ITEM, optional: true };
+    const who = await seedInModules(t.db, org, [optional, SCORM_ITEM, await lessonOf(8)]);
+    const first = await seedScormPackage(t.db, org, who.courseId, {
+      target: { itemId: who.items[0] },
+      lessonOrder: { identifier: 'A', rule: { id: 'B' } },
+    });
+    await seedScormPackage(t.db, org, who.courseId, {
+      target: { itemId: who.items[1] },
+      storagePrefix: first.storagePrefix,
+      lessonOrder: { identifier: 'B' },
+    });
+    await t.db.update(courses).set({ inOrder: true }).where(eq(courses.id, who.courseId));
+    expect(await search(who, 'hidden8')).toEqual([]);
+    const launched = await launchItem(t.db, { ...who, itemId: who.items[1] });
+    if (launched.status !== 'launched') {
+      throw new Error(launched.status);
+    }
+    expect(await search(who, 'hidden8')).toEqual([]);
+    await t.db
+      .update(attempts)
+      .set({ completedAt: new Date() })
+      .where(eq(attempts.id, launched.attempt.id));
+    expect(await search(who, 'hidden8')).toHaveLength(1);
   });
 
   it('is not opened by what someone else has done', async () => {

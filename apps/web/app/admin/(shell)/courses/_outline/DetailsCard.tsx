@@ -1,6 +1,7 @@
 'use client';
 
 import type { JSX, ReactNode } from 'react';
+import type { Course } from '../../../../_api/course-shape';
 import { itemLabel } from '../_copy/courses';
 import type { Pictured } from '../_cover/picture';
 import { useCoursePicture } from '../_cover/useCoursePicture';
@@ -18,11 +19,11 @@ export interface DetailsCardProps {
   category: string | null;
   /** The picture chosen for it. Nothing in it: one of the default pictures, by its name. */
   cover: Omit<Pictured, 'title'>;
-  /** Where the course stands: "Draft", "Published". */
-  status: string;
+  /** Where the course stands: "Draft", "Published", or null when already shown above the card. */
+  status: string | null;
   modules: readonly CurriculumModule[];
   /** How many it has, where that is all that is known of them. */
-  counts?: { modules: number; items: number };
+  counts?: Course['moduleCounts'];
   /** The way to change these details, for someone who can. */
   edit?: ReactNode;
 }
@@ -45,12 +46,15 @@ export function factsOf({
   status,
 }: Pick<DetailsCardProps, 'modules' | 'counts' | 'status'>): (readonly [string, string])[] {
   const divided = counts !== undefined || modules.some(({ title }) => title !== null);
-  const items = modules.reduce((sum, module) => sum + module.items.length, 0);
+  const items = modules.flatMap((module) => module.items);
+  const optional = counts ? (counts.optional ?? 0) : items.filter((item) => item.optional).length;
+  const total = counts ? counts.items + optional : items.length;
+  const lessons = optional > 0 ? `${total}, ${optional} optional` : String(total);
   const all = [
     ['Modules', divided ? String(counts?.modules ?? modules.length) : ''],
-    ['Lessons', String(counts?.items ?? items)],
+    ['Lessons', lessons],
     ['Includes', includes(labelsIn(modules))],
-    ['Status', status],
+    ['Status', status ?? ''],
   ] as const;
   return all.filter(([, value]) => value !== '');
 }

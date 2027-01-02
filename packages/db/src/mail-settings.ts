@@ -1,9 +1,10 @@
-import { eq, lte, sql } from 'drizzle-orm';
+import { and, eq, isNull, lte, sql } from 'drizzle-orm';
 import { recordAudit, type Transaction } from './audit.js';
+import { requireOpenCompany } from './company-access.js';
 import { type SealedKey } from './connectors/connections.js';
 import { openScene } from './people/change.js';
 import { type PeopleActor, type PeoplePolicy } from './people/types.js';
-import { mailSettings, mailTestAttempts, organisations, users } from './schema.js';
+import { mailSettings, mailTestAttempts, organisations, roleAssignments, users } from './schema.js';
 import { type Database } from './sign-in.js';
 
 export type MailSettingsRow = typeof mailSettings.$inferSelect;
@@ -21,10 +22,32 @@ export async function findMailSettings(db: Database): Promise<MailSettingsRow | 
   return row;
 }
 
-async function mayChange(tx: Transaction, actor: PeopleActor, policy: PeoplePolicy) {
+/** The roles the admin holds, kept until the change is saved: a group may be giving one away now. */
+async function holdRoles(tx: Transaction, { id, organisationId }: PeopleActor) {
+  const { role, userId, orgUnitId } = roleAssignments;
+  const mine = and(
+    eq(roleAssignments.organisationId, organisationId),
+    eq(userId, id),
+    isNull(orgUnitId),
+  );
+  const rows = await tx.select({ role }).from(roleAssignments).where(mine).for('key share');
+  return rows.map((row) => row.role);
+}
+
+export async function mayChangeInstall(tx: Transaction, actor: PeopleActor, policy: PeoplePolicy) {
+  // The admin first, as in a company move: it holds its admin and then adds the company.
+  if (!(await openScene(tx, actor, policy)) || !policy.mayAct(await holdRoles(tx, actor))) {
+    return false;
+  }
+  // The company before the move into it, in the order of a move that is canceled at the same time.
+  // No stronger lock: whoever changes the company holds the table, and would wait for this row.
+  const own = eq(organisations.id, actor.organisationId);
+  await tx.select({ id: organisations.id }).from(organisations).where(own).for('key share');
   // Prevent a second organisation arriving between the count and the change.
   await tx.execute(sql`lock table organisations in share mode`);
-  return (await singleOrganisation(tx)) && (await openScene(tx, actor, policy));
+  // From here nobody closes the company either.
+  await requireOpenCompany(tx, actor.organisationId);
+  return singleOrganisation(tx);
 }
 
 /** When the settings the admin saw were saved; null for none. Left out, nothing is compared. */
@@ -66,7 +89,7 @@ export function saveMailSettings(
   { seen, previous, isSaved }: MailEdit = {},
 ): Promise<MailSettingsRow | 'not_allowed' | 'changed_meanwhile'> {
   return db.transaction(async (tx) => {
-    if (!(await mayChange(tx, actor, policy))) {
+    if (!(await mayChangeInstall(tx, actor, policy))) {
       return 'not_allowed';
     }
     const current = await lockedSettings(tx);
@@ -101,7 +124,7 @@ export function removeMailSettings(
   seen?: SeenMail,
 ): Promise<'done' | 'not_allowed' | 'changed_meanwhile'> {
   return db.transaction(async (tx) => {
-    if (!(await mayChange(tx, actor, policy))) {
+    if (!(await mayChangeInstall(tx, actor, policy))) {
       return 'not_allowed';
     }
     const current = await lockedSettings(tx);

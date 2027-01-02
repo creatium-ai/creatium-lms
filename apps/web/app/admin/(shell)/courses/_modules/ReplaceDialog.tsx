@@ -6,7 +6,7 @@ import { shownId } from '../_package/found';
 import { PACKAGE_COPY as P } from '../_package/package-copy';
 import { pageOf, type DraftItem } from './draft';
 import { EDITOR_COPY as C } from './editor-copy';
-import { useClosing } from './PackagePart';
+import { usePackageClosing } from './PackagePart';
 import { ReplacingPart } from './ReplacingPart';
 import { atItem, usePackageItem, type PackageHost } from './usePackageItem';
 
@@ -31,7 +31,7 @@ export function ReplaceDialog(props: ReplaceDialogProps): JSX.Element {
     onAdded: onReplaced,
     onClose,
   });
-  const { close, question, isIdle, isSaving } = useClosing(upload, onClose);
+  const { close, question, isIdle, isSaving } = usePackageClosing(upload, onClose);
   const isDone = upload.stage.kind === 'done';
   const button = (
     <Button variant={isDone ? 'primary' : 'tertiary'} onClick={close}>

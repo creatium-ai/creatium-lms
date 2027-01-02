@@ -1,7 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { enrolments } from '../schema.js';
 import { type AttemptState } from './attempt-state.js';
-import { isLate, toDue, type CourseDue, type DueJson } from './due.js';
+import { toDue, type CourseDue, type DueJson } from './due.js';
 import { type EnrolmentRow } from './enrolments.js';
 import { toMark, type CompletionMark } from './mark-read.js';
 import { attemptStateOf } from './my-course.js';
@@ -23,11 +23,13 @@ export const beyond = (after: EnrolmentKey | undefined, direction: '<' | '>'): S
 /** The last course of a page of the person's own: the late ones come before the others. */
 export interface MyCoursesKey extends EnrolmentKey {
   late: boolean;
+  /** The first page's database clock, for ordering only. Older cursors carry no clock. */
+  asOf?: string;
 }
 
-export const beyondMine = (after: MyCoursesKey | undefined): SQL | undefined =>
+export const beyondMine = (after: MyCoursesKey | undefined, late: SQL): SQL | undefined =>
   after
-    ? sql`(${isLate}, ${enrolments.createdAt}, ${enrolments.id}) < (${after.late}::boolean, ${after.at}::timestamptz, ${after.id}::uuid)`
+    ? sql`(${late}, ${enrolments.createdAt}, ${enrolments.id}) < (${after.late}::boolean, ${after.at}::timestamptz, ${after.id}::uuid)`
     : undefined;
 
 /** How far one enrolment is. A removed one keeps what it had recorded. */
@@ -40,6 +42,8 @@ export interface EnrolmentProgress extends CourseDue {
   endsAt: Date | null;
   /** Left out unless somebody marked it as completed by hand. */
   completionMark?: CompletionMark;
+  /** Taking the course again to renew the certificate. `completedAt` is still the first time. */
+  renewing?: true;
   attempt: AttemptState | null;
 }
 
@@ -48,13 +52,21 @@ interface EnrolmentWithAttempt {
   attempt: Parameters<typeof attemptStateOf>[0];
   due: DueJson;
   markedByName: string | null;
+  renewing: boolean;
+  /** Of every round, where `attempt` is the newest. */
+  timeSpentSeconds: number;
 }
+
+const withTime = (attempt: AttemptState | null, timeSpentSeconds: number): AttemptState | null =>
+  attempt && { ...attempt, timeSpentSeconds };
 
 export const progressOf = ({
   enrolment,
   attempt,
   due,
   markedByName,
+  renewing,
+  timeSpentSeconds,
 }: EnrolmentWithAttempt): EnrolmentProgress => ({
   enrolmentId: enrolment.id,
   enrolledAt: enrolment.createdAt,
@@ -62,6 +74,7 @@ export const progressOf = ({
   completedAt: enrolment.completedAt,
   endsAt: enrolment.removedAt ? null : enrolment.endsAt,
   ...toMark(enrolment, markedByName),
-  attempt: attemptStateOf(attempt),
+  ...(renewing && !enrolment.removedAt ? { renewing } : {}),
+  attempt: withTime(attemptStateOf(attempt), timeSpentSeconds),
   ...toDue(due),
 });

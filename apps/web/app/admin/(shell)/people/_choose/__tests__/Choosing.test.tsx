@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NO_FACTS } from '../../../../../../test/people';
@@ -10,6 +10,7 @@ import { PeopleList } from '../../_list/PeopleList';
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
   usePathname: () => '/admin/people',
+  unstable_isUnrecognizedActionError: () => false,
 }));
 const actions = vi.hoisted(() => ({
   enrol: vi.fn(),
@@ -50,14 +51,31 @@ const tick = (name: string) => table().getByRole('checkbox', { name: `Select ${n
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const bar = () => screen.getByRole('region', { name: 'Chosen people' });
 
-async function enrolThe(names: string[]): Promise<void> {
+async function enrolThe(names: string[], dated = false): Promise<void> {
   for (const name of names) {
     await userEvent.click(tick(name));
   }
   await userEvent.click(button('Enroll in a course'));
   await userEvent.click(screen.getByRole('button', { name: /^Course/ }));
   await userEvent.click(await screen.findByRole('option', { name: /Fire safety/ }));
+  if (dated) {
+    await userEvent.click(screen.getByLabelText('Set a due date'));
+    fireEvent.change(screen.getByLabelText('Due date'), { target: { value: '2099-08-01' } });
+  }
   await userEvent.click(button('Enroll'));
+}
+
+async function chooseSales(): Promise<void> {
+  actions.groups.mockResolvedValue({
+    kind: 'found',
+    items: [{ id: 'sales', name: 'Sales', memberCount: 2 }],
+    next: null,
+  });
+  renderInTheme(listOf([MAYA]));
+  await userEvent.click(tick('Maya Ruiz'));
+  await userEvent.click(button('Add to a group'));
+  await userEvent.click(button(/^Group/));
+  await userEvent.click(await screen.findByRole('option', { name: /Sales/ }));
 }
 
 beforeEach(() => {
@@ -76,6 +94,42 @@ afterEach(() => {
 });
 
 describe('choosing several people', () => {
+  it('retries only the known retryable enrollment and keeps the uncertain result', async () => {
+    actions.enrol
+      .mockResolvedValueOnce([
+        { userId: MAYA.id, outcome: 'enrolment_unconfirmed' },
+        { userId: ARI.id, outcome: 'unreachable' },
+      ])
+      .mockResolvedValueOnce([{ userId: ARI.id, outcome: 'enrolled' }]);
+    renderInTheme(listOf([MAYA, ARI]));
+    await enrolThe(['Maya Ruiz', 'Ari Chen']);
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.click(await dialog.findByRole('button', { name: 'Try again' }));
+    await dialog.findByText('1 enrolled in Fire safety, 1 enrollment not confirmed.');
+    expect(dialog.getByRole('list', { name: 'Enrollment results' })).toBeTruthy();
+    expect(dialog.getByText(/Maya Ruiz: the enrollment may have been saved/)).toBeTruthy();
+    expect(dialog.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(actions.enrol.mock.calls.map(([, ids]) => ids)).toEqual([[MAYA.id, ARI.id], [ARI.id]]);
+  });
+
+  it.each([false, true])(
+    'reports lost enrollment replies as unconfirmed (dated: %s)',
+    async (dated) => {
+      actions.enrol.mockRejectedValueOnce(new Error('lost reply'));
+      renderInTheme(listOf([MAYA, ARI]));
+      await enrolThe(['Maya Ruiz', 'Ari Chen'], dated);
+      const dialog = within(screen.getByRole('dialog'));
+      await dialog.findByText('2 enrollments in Fire safety not confirmed.');
+      const what = dated ? 'the enrollment and due date' : 'the enrollment';
+      expect(dialog.getAllByText(new RegExp(what + ' may have been saved'))).toHaveLength(2);
+      expect(dialog.queryByRole('button', { name: 'Try again' })).toBeNull();
+      expect(actions.enrol).toHaveBeenCalledTimes(1);
+      await userEvent.click(dialog.getByRole('button', { name: 'Done' }));
+      expect(tick('Maya Ruiz')).toHaveProperty('checked', true);
+      expect(tick('Ari Chen')).toHaveProperty('checked', true);
+    },
+  );
+
   it('has no bar until somebody is chosen, and clears', async () => {
     renderInTheme(listOf([MAYA, ARI]));
     expect(screen.queryByRole('region', { name: 'Chosen people' })).toBeNull();
@@ -168,19 +222,31 @@ describe('choosing several people', () => {
     expect(bar().textContent).toContain('2 chosen');
   });
 
+  it('asks to check group membership after a lost reply, without offering to resend', async () => {
+    actions.add.mockRejectedValueOnce(new Error('lost reply'));
+    await chooseSales();
+    await userEvent.click(button('Add to group'));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect((await dialog.findByRole('listitem')).textContent).toMatch(
+      /Maya Ruiz:.*may have been saved/,
+    );
+    expect(dialog.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(dialog.getByText('1 membership in Sales not confirmed.')).toBeTruthy();
+    expect(actions.add).toHaveBeenCalledExactlyOnceWith('sales', [MAYA.id]);
+  });
+
+  it('labels uncertain group results as memberships for assistive technology', async () => {
+    actions.add.mockResolvedValue({ kind: 'refused', reason: 'unconfirmed', requestId: null });
+    await chooseSales();
+    await userEvent.click(button('Add to group'));
+    const list = await screen.findByRole('list');
+    expect(list.getAttribute('aria-label')).toBe('Membership results');
+  });
+
   it('sends once however often it is pressed', async () => {
     let answer: (value: unknown) => void = () => undefined;
     actions.add.mockReturnValue(new Promise((resolve) => (answer = resolve)));
-    actions.groups.mockResolvedValue({
-      kind: 'found',
-      items: [{ id: 'sales', name: 'Sales', memberCount: 2 }],
-      next: null,
-    });
-    renderInTheme(listOf([MAYA]));
-    await userEvent.click(tick('Maya Ruiz'));
-    await userEvent.click(button('Add to a group'));
-    await userEvent.click(screen.getByRole('button', { name: /^Group/ }));
-    await userEvent.click(await screen.findByRole('option', { name: /Sales/ }));
+    await chooseSales();
     const send = button('Add to group');
     await userEvent.dblClick(send);
     expect(actions.add).toHaveBeenCalledTimes(1);

@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { pickTheme } from '../../../helpers/learner-theme';
@@ -8,9 +9,23 @@ import { LearnerPage } from '../../../pages/learner-page';
 
 const AHEAD = '2099-01-14T23:59:59.000Z';
 const PASSED = '2026-01-14T23:59:59.000Z';
-const OPEN_UNTIL = 'Open until 14 Jan 2099';
-const ENDED = 'Your access ended on 14 Jan 2026';
+const OPEN_UNTIL = 'Open until Jan 14, 2099';
+const ENDED = 'Your access ended on Jan 14, 2026';
 const THEMES = ['paper', 'atlas', 'studio'] as const;
+
+/** On a phone the line stops before the course's picture, or in Atlas starts below it. */
+async function expectClearOfPicture(main: Locator, theme: string, width: number): Promise<void> {
+  // The page takes its phone shape a moment after the window is narrow.
+  await expect(async () => {
+    const line = await main.locator('[data-access]').first().boundingBox();
+    const picture = await main.locator('[data-cover]').first().boundingBox();
+    const [end, start] =
+      theme === 'atlas'
+        ? [picture!.y + picture!.height, line!.y]
+        : [line!.x + line!.width, picture!.x];
+    expect(end, `the line at ${width}`).toBeLessThanOrEqual(start);
+  }).toPass({ timeout: 5000 });
+}
 
 for (const theme of THEMES) {
   test(`${theme}: a course says until when it is open, and afterwards opens nothing`, async ({
@@ -37,12 +52,9 @@ for (const theme of THEMES) {
     await expect(lessons).toHaveCount(0);
     await expectNoA11yViolations(page);
     if (theme !== 'studio') {
-      // On a phone the line stops before the course's picture.
       for (const width of [320, 360, 390]) {
         await page.setViewportSize({ width, height: 780 });
-        const line = await learner.main.locator('[data-access]').first().boundingBox();
-        const picture = await learner.main.locator('[data-cover]').first().boundingBox();
-        expect(line!.x + line!.width, `the line at ${width}`).toBeLessThanOrEqual(picture!.x);
+        await expectClearOfPicture(learner.main, theme, width);
       }
     }
     if (theme === 'studio') {

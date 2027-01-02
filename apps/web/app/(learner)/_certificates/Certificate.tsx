@@ -3,11 +3,12 @@
 import { styled, ThemeProvider } from '@mui/material/styles';
 import type { CertificateDetails } from '@open-lms/contracts';
 import { Button, createMakerTheme, Dialog, Lozenge, parseHex } from '@open-lms/maker-ui';
-import { useState, type JSX } from 'react';
+import { useLayoutEffect, useRef, useState, type JSX } from 'react';
 import { createPortal } from 'react-dom';
 import { readable } from '../../_brand/color';
 import { CertificateFace, type CertificateBrand } from '../../_certificates/CertificateFace';
 import styles from './certificate.module.css';
+import { DownloadCertificate } from './DownloadCertificate';
 
 const Page = styled('div')(({ theme }) => ({
   minWidth: 0,
@@ -27,6 +28,8 @@ const Footer = styled('div')(({ theme }) => ({
 const labels = { valid: 'Valid', expired: 'Expired', withdrawn: 'Withdrawn' };
 
 export interface CertificateView {
+  /** With it the learner can save the file the server made. */
+  certificateId?: string;
   award: CertificateDetails;
   brand?: CertificateBrand;
 }
@@ -34,7 +37,8 @@ export interface CertificateView {
 // The dialog and its print copy use the same opaque paper, including in Room.
 const paper = createMakerTheme();
 
-function Award({ award, brand }: CertificateView) {
+export function AwardPaper({ award, brand }: CertificateView) {
+  // A light brand color is darkened until the name reads on the white paper.
   const color = parseHex(brand?.primary ?? '');
   const primary = color ? readable(color, paper.maker.surface.actionSecondary) : undefined;
   return (
@@ -44,25 +48,38 @@ function Award({ award, brand }: CertificateView) {
   );
 }
 
+function Save({ certificateId }: Pick<CertificateView, 'certificateId'>) {
+  return certificateId ? (
+    <DownloadCertificate certificateId={certificateId} />
+  ) : (
+    <Button type="button" onClick={() => window.print()}>
+      Print or save as PDF
+    </Button>
+  );
+}
+
 /** The caller must provide only the signed-in learner’s own issued award. */
 export function Certificate(props: CertificateView): JSX.Element {
   const { status } = props.award;
   const valid = status === 'valid';
+  const actions = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // Expiry can remove a focused Print or Download button while the dialog stays open.
+    if (!valid && document.activeElement === document.body) {
+      actions.current?.closest<HTMLElement>('[role="dialog"]')?.focus();
+    }
+  }, [valid]);
   return (
     <Page>
-      <Award {...props} />
-      <div className={styles.actions}>
+      <AwardPaper {...props} />
+      <div ref={actions} className={styles.actions}>
         <Footer>
           <div data-expired={!valid || undefined}>
             <Lozenge tone={valid ? 'success' : 'error'} dot>
               {labels[status]}
             </Lozenge>
           </div>
-          {valid ? (
-            <Button type="button" onClick={() => window.print()}>
-              Print or save as PDF
-            </Button>
-          ) : null}
+          {valid ? <Save certificateId={props.certificateId} /> : null}
         </Footer>
       </div>
     </Page>
@@ -83,7 +100,7 @@ export function CertificateButton(props: CertificateView) {
       {open && props.award.status === 'valid'
         ? createPortal(
             <div className={styles.printOnly} aria-hidden="true">
-              <Award {...props} />
+              <AwardPaper {...props} />
             </div>,
             document.body,
           )

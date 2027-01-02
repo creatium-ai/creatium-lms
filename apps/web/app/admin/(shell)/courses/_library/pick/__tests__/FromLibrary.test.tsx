@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PAGE_CALLS } from '../../../_write/pages-client';
+import { aLessonFile } from '../../../../../../../test/lesson-files';
 import { renderInTheme } from '../../../../../../../test/render';
 import type { FindResult, LibraryPick } from '../find-items';
 import { FromLibrary, type FromLibraryProps } from '../FromLibrary';
@@ -42,6 +43,7 @@ const type = (text: string) =>
 beforeEach(() => void actions.findItemsAction.mockReset());
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -80,6 +82,12 @@ describe('the library in the Add lesson popup', () => {
       '/admin-api/lesson-pictures/' + pictureId + '/thumbnail',
     );
     expect(read).toHaveBeenCalledExactlyOnceWith(pageId);
+  });
+
+  it('says which type of file a lesson is', async () => {
+    answers(found([{ ...SALES, content: { kind: 'file', file: aLessonFile() } }]));
+    show();
+    expect((await tile('Sales guide PDF')).disabled).toBe(false);
   });
 
   it('uses the current LMS for a local picture stored with another LMS in its address', async () => {
@@ -184,6 +192,45 @@ describe('the library in the Add lesson popup', () => {
     expect(actions.findItemsAction).toHaveBeenLastCalledWith({ search: 'sales' });
   });
 
+  it('rejects a late page during the search delay and preserves deliberate choices', async () => {
+    const oldPage = Promise.withResolvers<FindResult>();
+    answers(found([MANAGER], 'n1'));
+    actions.findItemsAction.mockReturnValueOnce(oldPage.promise);
+    answers(found([MANAGER]));
+    const onToggle = show({ chosen: [MANAGER] });
+    await press('Show more');
+    vi.useFakeTimers();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'manager' } });
+    await act(async () => oldPage.resolve(found([SALES])));
+    const stale = screen.queryByRole('button', { name: /Sales guide/ });
+    if (stale) {
+      fireEvent.click(stale);
+    }
+    expect(onToggle).not.toHaveBeenCalled();
+    expect(screen.queryByRole('list', { name: 'Library items' })).toBeNull();
+    expect(actions.findItemsAction).toHaveBeenCalledTimes(2);
+    await act(async () => vi.advanceTimersByTimeAsync(350));
+    expect(actions.findItemsAction).toHaveBeenLastCalledWith({ search: 'manager' });
+    expect(screen.getByRole('button', { name: /Manager guide/ }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
+  it('drops the previous cursor immediately and cancels the queued read on clear', async () => {
+    answers(found([SALES], 'n1'), found([MANAGER]));
+    show();
+    await list();
+    vi.useFakeTimers();
+    const input = screen.getByRole('searchbox');
+    fireEvent.change(input, { target: { value: 'manager' } });
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+    fireEvent.change(input, { target: { value: '' } });
+    expect(actions.findItemsAction).toHaveBeenLastCalledWith({});
+    await act(async () => vi.advanceTimersByTimeAsync(350));
+    expect(actions.findItemsAction).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('button', { name: /Manager guide/ })).toBeTruthy();
+  });
+
   it('shows more, and moves focus to the list when there is no more', async () => {
     answers(found([SALES], 'n1'), found([MANAGER]));
     show();
@@ -224,4 +271,46 @@ describe('the library in the Add lesson popup', () => {
     await Promise.resolve();
     expect(await rows()).toHaveLength(1);
   });
+
+  it('keeps deliberate selections while replacing results for a new search', async () => {
+    const oldPage = Promise.withResolvers<FindResult>();
+    const newSearch = Promise.withResolvers<FindResult>();
+    answers(found([SALES, MANAGER], 'n1'));
+    actions.findItemsAction
+      .mockReturnValueOnce(oldPage.promise)
+      .mockReturnValueOnce(newSearch.promise);
+    const onToggle = show({ chosen: [MANAGER] });
+    await press('Show more');
+    await type('manager');
+    await waitFor(() =>
+      expect(actions.findItemsAction).toHaveBeenLastCalledWith({ search: 'manager' }),
+    );
+    expect(screen.getByRole('status').textContent).toBe('Loading the library.');
+    await act(async () => oldPage.resolve(found([pick('3', 'Obsolete page result')])));
+    expect(screen.queryByRole('list', { name: 'Library items' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+    expect(onToggle).not.toHaveBeenCalled();
+
+    await act(async () => newSearch.resolve(found([MANAGER])));
+    expect(await rows()).toEqual(['Manager guide Web page']);
+    expect((await tile('Manager guide Web page')).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it.each(['forbidden', 'signed_out'] as const)(
+    'starts at page one after a later page reports %s',
+    async (kind) => {
+      answers(found([SALES]), found([SALES], 'n1'), { kind }, found([MANAGER]));
+      show();
+      await tile('Sales guide Web page');
+      await type('guide');
+      await press('Show more');
+      expect(actions.findItemsAction).toHaveBeenLastCalledWith({ search: 'guide', cursor: 'n1' });
+      await screen.findByRole('alert');
+      expect(screen.queryByRole('list', { name: 'Library items' })).toBeNull();
+
+      await press('Try again');
+      expect(actions.findItemsAction).toHaveBeenLastCalledWith({ search: 'guide' });
+      expect(await rows()).toEqual(['Manager guide Web page']);
+    },
+  );
 });

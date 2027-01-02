@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
-import { SURVEY_FIELDS, type SurveyField } from '../../audit-courses.js';
+import { SURVEY_FIELDS, type SurveyField } from '../../audit-course-survey.js';
 import { courses, courseSurveys, surveyAnswers, type SurveyQuestionJson } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { notDeleted } from '../not-deleted.js';
@@ -18,7 +18,10 @@ export interface SavedQuestion {
   text: string;
   options: { id?: string; text: string }[];
 }
-export type SurveyWanted = Omit<SurveySettings, 'questions'> & { questions: SavedQuestion[] };
+export type SurveyWanted = Omit<SurveySettings, 'questions'> & {
+  questions: SavedQuestion[];
+  was?: SurveySettings;
+};
 export type SaveSurveyResult = 'saved' | 'not_found' | 'changed';
 
 const NONE: SurveySettings = { enabled: false, withNames: false, questions: [] };
@@ -105,7 +108,7 @@ export const saveSurvey = (
   db: Database,
   actor: AuditActor,
   courseId: string,
-  wanted: SurveyWanted,
+  { was, ...wanted }: SurveyWanted,
 ): Promise<SaveSurveyResult> =>
   db.transaction(async (tx) => {
     const before = await heldSurvey(tx, actor, courseId);
@@ -118,8 +121,12 @@ export const saveSurvey = (
     }
     const survey = { ...wanted, questions: questions.filter((question) => question !== null) };
     const changed = SURVEY_FIELDS.filter((field) => said(survey, field) !== said(before, field));
+    // An exact replay needs no write, even if it still carries the earlier snapshot.
     if (changed.length === 0) {
       return 'saved';
+    }
+    if (was && SURVEY_FIELDS.some((field) => said(was, field) !== said(before, field))) {
+      return 'changed';
     }
     await tx
       .insert(courseSurveys)

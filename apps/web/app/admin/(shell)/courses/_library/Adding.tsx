@@ -4,7 +4,9 @@ import { Button } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { Writer } from '../_write/Writer';
 import { AddChooser } from './AddChooser';
+import { AddFileDialog } from './AddFileDialog';
 import { AddItemDialog } from './AddItemDialog';
+import { AddPackageDialog } from './AddPackageDialog';
 import { LIBRARY_COPY as C } from './copy';
 import type { AddingState } from './useAdding';
 
@@ -19,14 +21,23 @@ export function AddButton({ adding }: { adding: AddingState }): JSX.Element {
 
 /** First what to add, then the form for it. */
 function Popup({ adding }: { adding: AddingState }): JSX.Element | null {
-  const { asked, button, choose, write, added, close } = adding;
+  const { asked, button, choose, write, added, addedPackage, close } = adding;
   if (asked === null) {
     return null;
   }
-  return asked === 'choose' ? (
-    <AddChooser onKind={choose} onWrite={write} onClose={close} returnFocus={button} />
+  const dialog = { onClose: close, returnFocus: button };
+  if (asked === 'choose') {
+    return (
+      <AddChooser onKind={choose} onWrite={write} onPackage={() => choose('package')} {...dialog} />
+    );
+  }
+  if (asked === 'package') {
+    return <AddPackageDialog session={adding.packages} onAdded={addedPackage} {...dialog} />;
+  }
+  return asked === 'file' ? (
+    <AddFileDialog onAdded={added} {...dialog} />
   ) : (
-    <AddItemDialog kind={asked} onAdded={added} onClose={close} returnFocus={button} />
+    <AddItemDialog kind={asked} onAdded={added} {...dialog} />
   );
 }
 
@@ -39,9 +50,11 @@ export function Adding({ adding }: { adding: AddingState }): JSX.Element {
         <Writer
           title={page.open.title}
           pageId={page.open.pageId}
+          renamed={page.renamed}
           onWritten={page.written}
           onClose={page.close}
           onLeave={page.leave}
+          meanwhile={page.meanwhile}
         />
       ) : null}
       <Popup adding={adding} />

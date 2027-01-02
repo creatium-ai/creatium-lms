@@ -39,13 +39,31 @@ describe('the list of learners', () => {
     ]);
   });
 
+  it('says beside Done that somebody renews their certificate', () => {
+    const completedAt = '2026-01-05T10:00:00.000Z';
+    show(aLearner({ completedAt, renewing: true }), aLearner({ ...NOT_STARTED, completedAt }));
+    expect(phoneRows().map((row) => row.textContent)).toEqual([
+      'Grace MbekiDoneRenewing',
+      'Asha RaoDone',
+    ]);
+    expect(screen.getByRole('cell', { name: 'Done Renewing' })).toBeTruthy();
+  });
+
   it('has due dates only when someone shown has one', () => {
     show(aLearner());
     expect(headers()).toEqual(['Name', 'Progress', 'Last active']);
     cleanup();
     show(aLearner({ dueAt: '2027-01-12T23:59:59.000Z' }), NOT_STARTED);
     expect(headers()).toEqual(['Name', 'Progress', 'Due', 'Last active']);
-    expect(screen.getByRole('cell', { name: '12 Jan 2027' })).toBeTruthy();
+  });
+
+  it.each([
+    ['2026-12-31T23:59:59.000Z', '12 Jan 2027'],
+    ['2027-01-01T00:00:00.000Z', '12 Jan'],
+  ])('at %s says that somebody is due on %s', (now, name) => {
+    vi.useFakeTimers({ now: new Date(now), toFake: ['Date'] });
+    show(aLearner({ dueAt: '2027-01-12T23:59:59.000Z' }));
+    expect(screen.getByRole('cell', { name })).toBeTruthy();
   });
 
   it('leaves the year out of the dates of this year', () => {

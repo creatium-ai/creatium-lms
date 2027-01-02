@@ -4,13 +4,17 @@ import {
   type ErrorCode,
   ImportCourseQuery,
   ImportedCourse,
+  ImportedMoodleCourse,
+  MOODLE_FILE_TYPE,
 } from '@open-lms/contracts';
 import { type Database } from '@open-lms/db';
 import { z } from 'zod';
-import { type TakenHere } from '../course-file/check-file.js';
+import { type TakenHere } from '../course-file/check-videos.js';
 import { type Stores } from '../course-file/entries.js';
 import { type Asked, sendCourse } from '../course-file/export.js';
 import { importCourse } from '../course-file/import.js';
+import { importMoodle } from '../course-file/moodle/import-moodle.js';
+import { type LtiSettings } from '../lti/settings.js';
 import { type Api } from '../http/route.js';
 import { type Log } from '../http/request-context.js';
 import { actorOf } from '../people/answer.js';
@@ -24,13 +28,25 @@ const ERRORS: ErrorCode[] = [
   'storage_unavailable',
 ];
 
+const IMPORT_ERRORS: ErrorCode[] = [
+  'package_refused',
+  'company_storage_limit',
+  'company_categories_limit',
+  'conflict',
+  ...ERRORS,
+];
+
 interface AskedBy extends Asked {
   userId: string;
   log: Log;
 }
 
 /** All that an author put in a course, as one file to keep or to take to another LMS. */
-function registerCourseExport(api: Api, db: () => Database, stores: Stores): void {
+function registerCourseExport(
+  api: Api,
+  db: () => Database,
+  { settings, ...stores }: CourseFileOptions,
+): void {
   api.route({
     method: 'get',
     path: '/courses/:courseId/export',
@@ -48,7 +64,11 @@ function registerCourseExport(api: Api, db: () => Database, stores: Stores): voi
       log,
     }),
     send: ({ userId, log, ...asked }, _req, res) =>
-      sendCourse({ db: db(), stores }, asked, { res, userId, log }),
+      sendCourse({ db: db(), stores, toolKey: settings?.keyEncryptionKeys.current }, asked, {
+        res,
+        userId,
+        log,
+      }),
   });
 }
 
@@ -56,9 +76,9 @@ function registerCourseExport(api: Api, db: () => Database, stores: Stores): voi
 function registerCourseImport(
   api: Api,
   db: () => Database,
-  { maxVideoBytes, ...stores }: CourseFileOptions,
+  { maxVideoBytes, maxLessonFileBytes, settings, ...stores }: CourseFileOptions,
 ): void {
-  const here = { maxVideoBytes };
+  const here = { maxVideoBytes, maxLessonFileBytes };
   api.route({
     method: 'post',
     path: '/courses/import',
@@ -67,16 +87,10 @@ function registerCourseImport(
     rawBody: COURSE_FILE_TYPE,
     response: ImportedCourse,
     status: 201,
-    errors: [
-      'package_refused',
-      'company_storage_limit',
-      'company_categories_limit',
-      'conflict',
-      ...ERRORS,
-    ],
+    errors: IMPORT_ERRORS,
     handler: async ({ principal, requestId, query, raw, log }) => {
       const actor = actorOf(principal, requestId);
-      const context = { db: db(), stores, actor, log, here };
+      const context = { db: db(), stores, actor, log, here, settings };
       const { course, toolsLeftOut, isNew } = await importCourse(context, raw, query.key);
       if (isNew) {
         log({ level: 'info', msg: 'course made from a file', courseId: course.id });
@@ -86,7 +100,36 @@ function registerCourseImport(
   });
 }
 
-type CourseFileOptions = Stores & TakenHere;
+/** Makes a new draft from the backup of a course in Moodle. */
+function registerMoodleImport(
+  api: Api,
+  db: () => Database,
+  { maxVideoBytes, maxLessonFileBytes, settings, ...stores }: CourseFileOptions,
+): void {
+  const here = { maxVideoBytes, maxLessonFileBytes };
+  api.route({
+    method: 'post',
+    path: '/courses/import/moodle',
+    access: ACCESS,
+    query: ImportCourseQuery,
+    rawBody: MOODLE_FILE_TYPE,
+    response: ImportedMoodleCourse,
+    status: 201,
+    errors: IMPORT_ERRORS,
+    handler: async ({ principal, requestId, query, raw, log }) => {
+      const actor = actorOf(principal, requestId);
+      const context = { db: db(), stores, actor, log, here, settings };
+      const { course, leftOut, isNew } = await importMoodle(context, raw, query.key);
+      if (isNew) {
+        const { count } = leftOut;
+        log({ level: 'info', msg: 'course made from Moodle', courseId: course.id, leftOut: count });
+      }
+      return { course: await describeCourse(db(), course), leftOut };
+    },
+  });
+}
+
+type CourseFileOptions = Stores & TakenHere & { settings?: LtiSettings };
 
 export function registerCourseFileRoutes(
   api: Api,
@@ -95,4 +138,5 @@ export function registerCourseFileRoutes(
 ): void {
   registerCourseExport(api, db, options);
   registerCourseImport(api, db, options);
+  registerMoodleImport(api, db, options);
 }

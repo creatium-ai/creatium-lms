@@ -54,6 +54,9 @@ describe('a row of My courses', () => {
     const kind = (total: number) =>
       toCourseRow(myCourse({ course, itemCounts: { total, completed: 0 } })).kind;
     expect([kind(6), kind(1)]).toEqual(['6 lessons', '1 lesson']);
+    const mixed = (total: number) =>
+      toCourseRow(myCourse({ course, itemCounts: { total, completed: 0, optional: 2 } })).kind;
+    expect([mixed(6), mixed(1)]).toEqual(['6 required lessons', '1 required lesson']);
     const begun = myCourse({
       course,
       state: 'in_progress',
@@ -135,6 +138,23 @@ describe('a row of My courses', () => {
     expect(withLessons(2)).toMatchObject({ state: 'completed', percent: null, added: 0 });
     // Nothing can be done in one that was taken offline.
     expect(withLessons(3, false)).toMatchObject({ state: 'completed', added: 0 });
+  });
+
+  it('has nothing new when somebody marked it as completed, whatever was not opened', () => {
+    const marked = { state: 'completed', completedByHand: true, completedAt: DONE } as const;
+    const itemCounts = { total: 3, completed: 1 };
+    expect(toCourseRow(myCourse({ ...marked, attempt: null, itemCounts }))).toMatchObject({
+      state: 'completed',
+      percent: null,
+      added: 0,
+      completedAt: DONE,
+      kind: '3 lessons',
+    });
+  });
+
+  it('has the day somebody marked, not the date of the time that was kept for it', () => {
+    const marked = { state: 'completed', completedAt: DONE, completedDay: '2026-12-26' } as const;
+    expect(toCourseRow(myCourse(marked)).completedAt).toBe('2026-12-26');
   });
 
   it('falls back to when the attempt was completed', () => {

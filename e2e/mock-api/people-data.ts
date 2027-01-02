@@ -179,6 +179,9 @@ function withInvites(people: Person[], now: number): Person[] {
   return people;
 }
 
+/** The first admin of a new LMS, who is not in the list of the other one. */
+export const newAdmin = (): Person => signedIn('new-admin', [held('it_admin')]);
+
 /** A fresh copy of the organisation: the named people and enough others for three pages. */
 export function seedPeople(now = Date.now()): Person[] {
   const others = Array.from({ length: GENERATED_COUNT }, (_unused, index) => generated(index + 1));

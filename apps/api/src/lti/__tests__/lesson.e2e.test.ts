@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CourseModules, CourseProgress, MyOutline } from '@open-lms/contracts';
+import { CourseModules, CourseProgress, MyOutline, RemovedItemList } from '@open-lms/contracts';
 import { eq } from 'drizzle-orm';
 import { schema } from '@open-lms/db';
 import { seedCourse } from '@open-lms/db/testing';
@@ -90,7 +90,7 @@ async function open(learner: Actor, courseId: string, itemId: string, { clientId
 
 type Opened = Awaited<ReturnType<typeof open>>;
 
-async function send({ clientId, subject, ags }: Opened, scoreGiven: number) {
+async function send({ clientId, subject, ags }: Opened, scoreGiven: number, at = Date.now()) {
   const { body } = await w.tool.askToken(await w.tool.assertion(clientId));
   const token = (body as { access_token: string }).access_token;
   const res = await w.tool.postScore(token, ags.lineitem, {
@@ -99,7 +99,7 @@ async function send({ clientId, subject, ags }: Opened, scoreGiven: number) {
     scoreMaximum: 10,
     activityProgress: 'Completed',
     gradingProgress: 'FullyGraded',
-    timestamp: new Date().toISOString(),
+    timestamp: new Date(at).toISOString(),
   });
   return res;
 }
@@ -209,6 +209,51 @@ describe('a lesson that opens an outside tool', () => {
     expect((await launch(learner, courseId, call.id)).status).toBe(404);
   });
 
+  it('keeps the grade of a restored lesson and corrects it on the same attempt', async () => {
+    const tool = await register();
+    const { courseId, reading, call } = await courseOf(tool);
+    const learner = await enrol(courseId);
+    const first = await open(learner, courseId, call.id, tool);
+    const { attemptId } = first.started.attempt;
+    const at = Date.now() - 10_000;
+    expect((await send(first, 6, at)).status).toBe(204);
+
+    const modules = [{ title: 'One', items: [{ id: reading.id, ...READING }] }];
+    const course = `/courses/${courseId}`;
+    expect((await w.admin.call('put', `${course}/modules`, { revision: 1, modules })).status).toBe(
+      200,
+    );
+    expect((await send(first, 2, at + 1000)).status).toBe(404);
+    const removed = `${course}/removed-items`;
+    const { items } = RemovedItemList.parse((await w.admin.call('get', removed)).body);
+    const { removal } = items.find((item) => item.id === call.id)!;
+    const query = new URLSearchParams({ removal, wasPublished: 'true' });
+    expect((await w.admin.call('post', `${removed}/${call.id}/restore?${query}`)).status).toBe(200);
+
+    const weights = [{ itemId: call.id, weight: 1 }];
+    const enabled = await w.admin.call('put', `${course}/grade-settings`, {
+      was: { enabled: false },
+      settings: { enabled: true, weights },
+    });
+    expect(enabled.status).toBe(200);
+    const check = async (raw: number) => {
+      const mine = await learner.call('get', `/me${course}/grades`);
+      expect(mine.body).toMatchObject({ scores: [{ lessonId: call.id, raw }] });
+      expect((await progressOf(courseId)).scores).toMatchObject([
+        { item: { id: call.id }, scaled: raw / 10 },
+      ]);
+    };
+    await check(6);
+    const again = await open(learner, courseId, call.id, tool);
+    expect(again.started.attempt.attemptId).toBe(attemptId);
+    expect(again.ags.lineitem).toBe(first.ags.lineitem);
+    expect((await send(again, 9, at + 2000)).status).toBe(204);
+    await check(9);
+    const { ltiResults } = schema;
+    const rows = await w.db.select().from(ltiResults).where(eq(ltiResults.userId, learner.id));
+    expect(rows).toMatchObject([{ attemptId, scoreGiven: 9 }]);
+  });
+
   it('refuses a score of a person who never opened it, in words that are true for them', async () => {
     const tool = await register();
     const { courseId, call, pitch } = await courseOf(tool);
@@ -275,3 +320,25 @@ describe('a lesson that opens an outside tool', () => {
     expect(JSON.stringify(lines)).not.toMatch(/A call|activity=|example/);
   });
 });
+
+it.each(['picker', 'learner'])(
+  'logs a refused HTTP login for a %s without the address',
+  async (kind) => {
+    const registration = w.tool.registration({ deepLinkUrl: TOOL + '/list' });
+    const saved = await w.admin.call('post', '/admin/lti/tools', registration);
+    const { id: toolId } = saved.body as { id: string };
+    const { courseId, call } = await courseOf({ toolId, clientId: '' });
+    const learner = await enrol(courseId);
+    const response =
+      kind === 'picker'
+        ? { body: { lti: (await w.admin.call('post', '/lti-tools/' + toolId + '/choices')).body } }
+        : await launch(learner, courseId, call.id);
+    const loginUrl = 'http://tool.example.test/login';
+    await w.db.update(schema.ltiTools).set({ loginUrl }).where(eq(schema.ltiTools.id, toolId));
+    const { launchId, res } = await startOf(response);
+    expect(res.status).toBe(409);
+    const lines = w.logLines().filter((line) => line.launchId === launchId);
+    expect(lines).toMatchObject([{ msg: 'lti launch refused', reason: 'http_login', toolId }]);
+    expect(JSON.stringify(lines)).not.toContain(loginUrl);
+  },
+);

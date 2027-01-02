@@ -49,7 +49,9 @@ const button = (page: Page, name: string): Locator =>
 
 async function openBrand(page: Page): Promise<void> {
   await new AdminShellPage(page).openShell(PATH);
-  await expect(button(page, 'Publish')).toBeDisabled();
+  await expect(page.getByRole('heading', { level: 1, name: 'Brand' })).toBeVisible();
+  // Only there while something waits for it.
+  await expect(button(page, 'Publish')).toHaveCount(0);
 }
 
 async function publish(page: Page): Promise<void> {
@@ -67,33 +69,35 @@ const reset = (page: Page, picture: string): Locator =>
 export async function changeEverything(page: Page): Promise<void> {
   await openBrand(page);
   await setColor(page, MAIN_COLOR);
-  await expect(page.getByRole('button', { name: `Your own color, ${MAIN_COLOR}` })).toBeVisible();
+  await expect(page.getByRole('button', { name: `Main color, ${MAIN_COLOR}` })).toBeVisible();
   const logo = { name: 'logo.svg', mimeType: 'image/svg+xml', buffer: LOGO };
-  await fileOf(page, 'Your logo').setInputFiles(logo);
-  await expect(reset(page, 'logo')).toBeVisible();
+  await fileOf(page, 'Logo').setInputFiles(logo);
+  await expect(page.locator('[data-kind="logo"] img[src^="data:"]')).toBeVisible();
   const picture = { name: 'room.png', mimeType: 'image/png', buffer: await room(page) };
-  await fileOf(page, 'Learner home').setInputFiles(picture);
-  await expect(reset(page, 'Learner home')).toBeVisible();
+  await fileOf(page, 'Background').setInputFiles(picture);
+  await expect(page.locator('img[data-kind="background"][src^="data:"]')).toBeVisible();
   await publish(page);
 }
 
 /** After a reload, so from the database and not from what the page still held. */
 export async function expectChangeKept(page: Page): Promise<void> {
   await openBrand(page);
-  await expect(page.getByRole('button', { name: `Your own color, ${MAIN_COLOR}` })).toBeVisible();
+  await expect(page.getByRole('button', { name: `Main color, ${MAIN_COLOR}` })).toBeVisible();
   await bothSizes(page, 'brand-published');
 }
 
 export async function goBackToStandard(page: Page): Promise<void> {
   await openBrand(page);
   await page.getByRole('radio', { name: 'Teal' }).check();
+  await button(page, 'Change Logo').click();
   await reset(page, 'logo').click();
-  await reset(page, 'Learner home').click();
+  await button(page, 'Change background picture').click();
+  await reset(page, 'Background').click();
   await publish(page);
   await openBrand(page);
   await expect(page.getByRole('radio', { name: 'Teal' })).toBeChecked();
   await expect(reset(page, 'logo')).toHaveCount(0);
-  await expect(reset(page, 'Learner home')).toHaveCount(0);
+  await expect(reset(page, 'Background')).toHaveCount(0);
   await bothSizes(page, 'brand-standard-again');
 }
 

@@ -8,6 +8,7 @@ import {
 import { isVideo, isVideoFile } from '../../_form/video-page';
 import { emptyModule, nextKey, type Draft, type DraftItem } from '../draft';
 import { checkItem } from '../item-form';
+import { withScheme } from '../../_form/whole-address';
 import { addressError, shownOf, startOf, typedIn } from './adding';
 import { TO_PRACTICE, type LinkedKind } from './choices';
 
@@ -16,7 +17,6 @@ export interface Entry {
   title: string;
   kind: LinkedKind;
   issue?: string;
-  line?: number;
 }
 
 function infer(url: URL): LinkedKind {
@@ -31,6 +31,10 @@ function infer(url: URL): LinkedKind {
 
 /** Give the author a starting name without requesting the web page or copying its query string. */
 function nameOf(url: URL): string {
+  // Such an address holds only the number of the video, or the word "watch".
+  if (isVideo(url.href) && !isVideoFile(url.href)) {
+    return /(?:^|\.)vimeo\.com$/.test(url.hostname) ? 'Vimeo video' : 'YouTube video';
+  }
   const part = url.pathname.split('/').filter(Boolean).at(-1);
   if (!part || /^[0-9]+$/.test(part)) {
     return url.hostname;
@@ -46,7 +50,7 @@ function nameOf(url: URL): string {
 }
 
 function describe(raw: string): Entry {
-  const address = ContentUrl.safeParse(isEmbedCode(raw) ? embedAddress(raw) : raw).data;
+  const address = ContentUrl.safeParse(isEmbedCode(raw) ? embedAddress(raw) : withScheme(raw)).data;
   if (!address) {
     return { raw, title: '', kind: 'link' };
   }
@@ -68,7 +72,7 @@ export function readEntries(text: string, before: readonly Entry[]): Entry[] {
   }
   return rows.map((raw, i) => {
     const previous = before[i];
-    return previous?.raw === raw ? previous : { ...describe(raw), line: i + 1 };
+    return previous?.raw === raw ? previous : describe(raw);
   });
 }
 
@@ -81,7 +85,7 @@ export function checkedEntries(rows: readonly Entry[], draft: Draft, room: numbe
       remaining.push({ ...row, issue: 'No more lessons fit here.' });
       continue;
     }
-    const adding = typedIn(startOf(row.kind), { url: row.raw, title: row.title });
+    const adding = typedIn(startOf(row.kind), { url: withScheme(row.raw), title: row.title });
     const key = nextKey([...draft, { ...emptyModule('links'), items: accepted }]);
     const result = checkItem(shownOf(adding), null, key);
     if (result.ok) {

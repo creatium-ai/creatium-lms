@@ -1,4 +1,4 @@
-import { MyPasswordBody, MySignIn } from '@open-lms/contracts';
+import { DisconnectGoogleQuery, MyPasswordBody, MySignIn } from '@open-lms/contracts';
 import { type Database } from '@open-lms/db';
 import { type Api } from '../http/route.js';
 import { attemptCap } from '../invites/attempts.js';
@@ -6,6 +6,7 @@ import { type InviteSetup } from '../invites/setup.js';
 import {
   countMyCode,
   disconnectGoogle,
+  type MySignInDeps,
   readMine,
   savePassword,
   turnOffTwoStep,
@@ -17,8 +18,7 @@ const refusals = ['sign_in_again', 'conflict', 'too_many_requests', 'auth_unavai
 
 // Every route acts on the caller only. Whose account it is comes from the token, never the input.
 export function registerMySignInRoutes(api: Api, db: () => Database, invites: InviteSetup): void {
-  const { accounts, mailer } = invites;
-  const deps = { db, own: accounts.own, mailer, changes: attemptCap(CHANGES) };
+  const deps = { db, own: invites.accounts.own, changes: attemptCap(CHANGES) };
 
   /** How the caller signs in, and what they may change about it here. */
   api.route({
@@ -57,12 +57,17 @@ export function registerMySignInRoutes(api: Api, db: () => Database, invites: In
     handler: (me) => turnOffTwoStep(deps, me),
   });
 
-  /** A Google account no longer opens the caller's account. */
+  registerGoogleDisconnect(api, deps);
+}
+
+/** A Google account no longer opens the caller's account. */
+function registerGoogleDisconnect(api: Api, deps: MySignInDeps): void {
   api.route({
     ...mine,
     method: 'delete',
     path: '/me/google',
+    query: DisconnectGoogleQuery,
     errors: ['conflict', 'auth_unavailable'],
-    handler: (me) => disconnectGoogle(deps, me),
+    handler: (me) => disconnectGoogle(deps, me, me.query.since),
   });
 }

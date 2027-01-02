@@ -1,4 +1,9 @@
+import { pageColors } from './paste-colors';
+import { codeLines, lineLooks } from './paste-lines';
+import { wordLooks } from './paste-looks';
+import { wearStyles } from './paste-styles';
 import { plainTables } from './paste-tables';
+import { dropUnseen } from './paste-unseen';
 
 /**
  * What is pasted, before the editor reads it. The editor takes only what a page can hold, so this
@@ -101,8 +106,8 @@ function tableGaps(body: HTMLElement): void {
 }
 
 /** Read as a document of its own, where nothing in it runs or loads. */
-const bodyOf = (html: string): HTMLElement =>
-  new DOMParser().parseFromString(html, 'text/html').body;
+const readPage = (html: string): Document => new DOMParser().parseFromString(html, 'text/html');
+const bodyOf = (html: string): HTMLElement => readPage(html).body;
 
 /** Pages and mails also hold pictures that nobody sees, to count who reads them. */
 const isSeen = (picture: Element): boolean =>
@@ -111,6 +116,13 @@ const isSeen = (picture: Element): boolean =>
 /** Whether pictures are left out: they are on another site, or in a file only the writer has. */
 export const losesPictures = (html: string): boolean =>
   [...bodyOf(html).querySelectorAll('img')].some(isSeen);
+
+/** Whether a page has nothing for a reader, as the code that puts a video on a page. */
+export function showsNothing(html: string): boolean {
+  const body = bodyOf(html);
+  dropUnseen(body);
+  return body.textContent.trim() === '' && !body.querySelector('img, hr');
+}
 
 /** Takes the line along that held only pictures. */
 function dropPictures(body: HTMLElement): void {
@@ -123,19 +135,57 @@ function dropPictures(body: HTMLElement): void {
   }
 }
 
-export function preparePaste(html: string) {
+/** What an editor for code, or a box of code on a page, puts around the letters. */
+const AROUND_CODE = /^(?:META|STYLE|DIV|SPAN|PRE|CODE|BR|FONT|P|B)$/;
+
+/** The words of something pasted, when they may be code that only has the colors of its editor. */
+export function codeIn(html: string): string | null {
   const body = bodyOf(html);
+  const isOurs = body.querySelector('[data-pm-slice]') !== null;
+  const parts = [...body.querySelectorAll('*')];
+  return !isOurs && parts.every(({ tagName }) => AROUND_CODE.test(tagName))
+    ? body.textContent
+    : null;
+}
+
+/** A heading is heavy by itself. Said again, each of its words would be bold as well. */
+function plainHeadings(body: HTMLElement): void {
+  for (const heading of body.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6')) {
+    heading.style.removeProperty('font-weight');
+  }
+}
+
+/** What a page of another program looks like, said the way the editor reads it. */
+function readLooks(page: Document): void {
+  const { body } = page;
+  wearStyles(page);
+  dropUnseen(body);
+  plainHeadings(body);
+  codeLines(body);
+}
+
+export function preparePaste(html: string) {
+  const page = readPage(html);
+  const { body } = page;
+  // What comes from a page of ours says its looks itself.
+  const isOurs = body.querySelector('[data-pm-slice]') !== null;
+  if (!isOurs) {
+    readLooks(page);
+  }
   dropPictures(body);
   unwrapDocs(body);
   plainLinks(body);
   wordLists(body);
   tableGaps(body);
+  if (!isOurs) {
+    pageColors(body);
+    wordLooks(body);
+  }
   const converted = plainTables(body);
+  if (!isOurs) {
+    lineLooks(body);
+  }
   return { html: body.innerHTML, converted };
-}
-
-export function cleanPaste(html: string): string {
-  return preparePaste(html).html;
 }
 
 /** The picture files in what was pasted or dropped. */

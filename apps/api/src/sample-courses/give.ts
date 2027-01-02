@@ -6,6 +6,7 @@ import {
 } from '@open-lms/db';
 import { reasonOf } from '../errors.js';
 import { type Log } from '../http/request-context.js';
+import { jobSchedule } from '../jobs/track.js';
 import { type SampleCourses } from './settings.js';
 
 const EVERY_MS = 15 * 60 * 1000;
@@ -39,24 +40,22 @@ export async function giveToNewCompany(
 }
 
 /** Gives each company the courses it never had, in a transaction of its own. */
-export async function giveToEveryCompany(
-  db: Database,
-  courses: SampleCourses,
-  log: Log,
-): Promise<void> {
-  let given = 0;
+export async function giveToEveryCompany(db: Database, courses: SampleCourses, log: Log) {
+  const counts = { succeeded: 0, failed: 0 };
   for (const organisationId of await companiesMissingReadyCourses(db, courses)) {
     try {
       const now = await giveReadyCourses(db, install(organisationId), courses, { skipBusy: true });
-      given += now ? 1 : 0;
+      counts.succeeded += now ? 1 : 0;
     } catch (error) {
       // One company's trouble must not keep the courses from the others.
+      counts.failed += 1;
       failed(log, organisationId, error);
     }
   }
-  if (given > 0) {
-    log({ level: 'info', msg: 'ready-made content added', companies: given });
+  if (counts.succeeded > 0) {
+    log({ level: 'info', msg: 'ready-made content added', companies: counts.succeeded });
   }
+  return counts;
 }
 
 /** Says which ids in `onlyFor` are no company's, and nothing of the courses that name them. */
@@ -81,31 +80,24 @@ export function startReadyCourses(
   log: Log,
   everyMs = EVERY_MS,
 ): () => void {
-  let running = false;
   let reported = false;
-  const look = async () => {
-    if (running) {
-      return;
-    }
-    running = true;
+  const work = async () => {
+    let counts = { succeeded: 0, failed: 0 };
     try {
-      await giveToEveryCompany(db, courses, log);
+      counts = await giveToEveryCompany(db, courses, log);
       if (!reported) {
         await reportUnknownCompanies(db, courses, log);
         reported = true;
       }
+      return counts;
     } catch (error) {
       log({
         level: 'error',
         msg: 'companies without ready-made content could not be checked',
         error: reasonOf(error),
       });
-    } finally {
-      running = false;
+      return { ...counts, failed: counts.failed + 1 };
     }
   };
-  void look();
-  const timer = setInterval(() => void look(), everyMs);
-  timer.unref();
-  return () => clearInterval(timer);
+  return jobSchedule({ db, name: 'ready-made-courses', log, everyMs, work });
 }

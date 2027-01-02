@@ -1,8 +1,10 @@
 'use client';
 
 import { alpha, styled } from '@mui/material/styles';
-import { SHORT_SCREEN, ToggleGroup } from '@open-lms/maker-ui';
+import { SHORT_SCREEN } from '@open-lms/maker-ui';
 import { Round as PlainRound } from '../../_library/add-styles';
+
+const ONE_COLUMN = 'minmax(0, 1fr)';
 
 export const Steps = styled('div')(({ theme }) => ({
   display: 'grid',
@@ -32,6 +34,16 @@ export const Note = styled('p')(({ theme }) => ({
   color: theme.maker.text.secondary,
 }));
 
+/** Another way to do the same, with its button beside it, or below it on a phone. */
+export const Aside = styled('div')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: theme.maker.space.sm,
+  '& > button': { minHeight: 44 },
+}));
+
 /** Why nothing more goes in, on a low screen: the bar at the bottom that says it has no room there. */
 export const Limit = styled(Note)({
   display: 'none',
@@ -40,44 +52,6 @@ export const Limit = styled(Note)({
 });
 
 export const Rows = styled('div')({ display: 'grid', gap: 12, minWidth: 0 });
-
-/** Link or embed code: the chosen one is a white key on a teal track. */
-export const Formats = styled(ToggleGroup)(({ theme }) => {
-  const { scale, surface } = theme.maker;
-  const edge = `0 0 0 1px ${alpha(scale.teal['700'], 0.15)}`;
-  return {
-    justifySelf: 'start',
-    flexWrap: 'nowrap',
-    gap: 2,
-    padding: 3,
-    border: 0,
-    borderRadius: 12,
-    background: alpha(scale.teal['700'], 0.08),
-    '& > button': {
-      display: 'inline-flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 8,
-      minHeight: 36,
-      padding: '0 18px',
-      border: 0,
-      borderRadius: 9,
-      background: 'none',
-      fontSize: theme.typography.fieldValue.fontSize,
-    },
-    '& > button[aria-pressed="true"], & > button[aria-pressed="true"]:hover': {
-      background: surface.card,
-      color: scale.teal['700'],
-      fontWeight: 600,
-      boxShadow: edge,
-    },
-    [theme.breakpoints.down('sm')]: {
-      display: 'flex',
-      justifySelf: 'stretch',
-      '& > button': { flex: 1, minHeight: 44, padding: '0 6px' },
-    },
-  };
-});
 
 export const Recognized = styled('p')(({ theme }) => ({
   ...theme.typography.bodySm,
@@ -100,7 +74,7 @@ export const Said = styled('div')({ '&:empty': { position: 'absolute' } });
 export const Two = styled('div')(({ theme }) => ({
   display: 'grid',
   gridAutoFlow: 'column',
-  gridAutoColumns: 'minmax(0, 1fr)',
+  gridAutoColumns: ONE_COLUMN,
   alignItems: 'start',
   gap: 16,
   [theme.breakpoints.down('sm')]: { gridAutoFlow: 'row', gap: 20 },
@@ -201,5 +175,7 @@ export const WithPreview = styled('div')(({ theme }) => ({
   alignItems: 'start',
   gap: 32,
   minWidth: 0,
-  [theme.breakpoints.down('md')]: { gridTemplateColumns: 'minmax(0, 1fr)', gap: 18 },
+  // A file that is not chosen yet has no name to show.
+  '&:has(> :only-child)': { gridTemplateColumns: ONE_COLUMN },
+  [theme.breakpoints.down('md')]: { gridTemplateColumns: ONE_COLUMN, gap: 18 },
 }));

@@ -50,6 +50,7 @@ describe('a course from before modules', () => {
       courseId: id,
       revision: 0,
       canChange: true,
+      files: { videos: new Map(), lessonFiles: new Map() },
       modules: [
         {
           id,
@@ -60,12 +61,18 @@ describe('a course from before modules', () => {
               id,
               title: 'Film',
               description: null,
+              optional: false,
+              hidden: false,
+              opensAt: null,
+              opensAfterDays: null,
               launchTargetId: null,
               ltiToolId: null,
               activity: null,
               openIn: 'tab',
               mayRecord: false,
               pageId: null,
+              fileId: null,
+              videoId: null,
               started: false,
             },
           ],
@@ -97,6 +104,13 @@ describe('a course from before modules', () => {
       contentUrl: null,
       durationSeconds: null,
     });
+  });
+
+  it('counts only what was added when its own lesson stays as it was', async () => {
+    const id = await seedCourse(t.db, org, { ...VIDEO_CONTENT, title: 'Film', published: false });
+    const film = { ...kept(id), title: 'Film' };
+    const result = await save(id, [{ id, title: 'First', items: [film, added] }]);
+    expect(result).toMatchObject({ counts: { itemsAdded: 1, itemsChanged: 0, itemsRemoved: 0 } });
   });
 
   it('can be divided without what it held', async () => {
@@ -184,8 +198,8 @@ describe('dividing a course of each kind', () => {
     return { kind: 'lti', contentUrl, completionRule: 'tool_reports', ltiToolId } as const;
   };
   const PACKAGE = { contentUrl: null, completionRule: 'content_reports' } as const;
-  // A page is only ever a lesson of a course, never all of one.
-  type WholeKind = Exclude<(typeof schema.COURSE_KINDS)[number], 'page'>;
+  // A page and an uploaded file are only ever a lesson of a course, never all of one.
+  type WholeKind = Exclude<(typeof schema.COURSE_KINDS)[number], 'page' | 'file'>;
   // Every other kind there is: one added later fails here until someone says what dividing it does.
   const CONTENT = {
     link: () => LINK_CONTENT,
@@ -203,8 +217,8 @@ describe('dividing a course of each kind', () => {
     return { id, canChange, result };
   };
 
-  // A page is never a whole course, and one that is a tool stays that.
-  const whole = OPENED_ITEM_KINDS.filter((kind) => kind !== 'page' && kind !== 'lti');
+  // A page or a document is never a whole course, and one that is a tool stays that.
+  const whole = OPENED_ITEM_KINDS.filter((kind) => !['page', 'file', 'lti'].includes(kind));
   it.each(whole)('makes %s its first item', async (kind) => {
     const { id, canChange, result } = await divided(kind);
     expect(canChange).toBe(true);

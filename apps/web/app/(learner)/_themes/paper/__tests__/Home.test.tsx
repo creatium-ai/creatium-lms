@@ -57,6 +57,16 @@ const homeOf = (over: Partial<LearnerHome> = {}): LearnerHome => ({
   ...over,
 });
 const show = (over?: Partial<LearnerHome>) => renderInTheme(<Home home={homeOf(over)} />);
+it('shows one course, and the others only behind its arrow', () => {
+  show({ hasMore: true });
+  expect(screen.getByRole('region', { name: 'Active course' })).toBeTruthy();
+  expect(screen.queryByText('Your other courses')).toBeNull();
+  expect(screen.queryByText('First aid')).toBeNull();
+  expect(screen.queryByRole('link', { name: 'See all' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Change course' }));
+  expect(screen.getByRole('link', { name: /First aid/ })).toBeTruthy();
+});
+
 const course = () => within(screen.getByRole('region', { name: 'Active course' }));
 const opener = () => screen.getByRole('button', { name: 'Change course' });
 const hrefOf = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
@@ -79,7 +89,7 @@ describe('the active course', () => {
 
   it('changes to another course from the arrow, which Escape closes again', () => {
     show();
-    expect(screen.queryByRole('link', { name: /First aid/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^First aid Not started/ })).toBeNull();
     fireEvent.click(opener());
     expect(hrefOf('First aid Not started')).toBe('/learner?course=b');
     const now = screen.getByRole('link', { name: 'Fire safety 40% done' });
@@ -127,6 +137,20 @@ describe('its modules', () => {
     ]);
     expect(hrefOf('Upskill in Fire safety')).toBe('/courses/a/upskill');
     expect(hrefOf('After')).toBe('/courses/a/items/After');
+  });
+
+  it('says Optional where nothing is required, until it is done', () => {
+    const optional = (['current', 'started', 'done'] as const).map((state) => ({
+      ...part(state, state, 0),
+      optional: true,
+    }));
+    show({ active: { ...ACTIVE, modules: optional } });
+    const list = within(screen.getByRole('list', { name: 'Modules' }));
+    expect(list.getAllByRole('listitem').map((each) => each.textContent)).toEqual([
+      '1currentOptionalUpskill',
+      '2startedOptional',
+      '3doneDone',
+    ]);
   });
 
   it('opens on the page with the current one', () => {

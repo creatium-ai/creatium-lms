@@ -9,6 +9,7 @@ import { type Authenticate } from '../../http/route.js';
 import { type Principal } from '../../auth/principal.js';
 import { testAccess } from '../../mcp/__tests__/access-fixture.js';
 import { secretBox as connectorBox } from '../../modules/connectors/secret-box.js';
+import { NO_CREATIUM } from '../../modules/creatium/settings.js';
 import { secretBox } from '../../modules/secrets/secret-box.js';
 import { memoryMediaStore } from '../../storage/memory-multipart.js';
 import { memoryStore } from '../../storage/memory-store.js';
@@ -20,6 +21,7 @@ import {
   openUpload,
   seedThings,
   setApart,
+  storeFile,
   storeVideo,
   type Db,
   type Server,
@@ -55,6 +57,8 @@ export const isRead = ({ route }: Ask): boolean => route.startsWith('GET');
 /** Reads that the audit log keeps a record of. */
 const RECORDED = new Set([
   'GET /progress/courses/:courseId/learners/export',
+  'GET /progress/courses/:courseId/gradebook/export',
+  'GET /company-policies/:id/people/export',
   'GET /people/:id/data-export',
   'GET /me/data-export',
   'GET /progress/learners/export',
@@ -68,7 +72,13 @@ const INSTALL_KEY = Buffer.alloc(32, 7);
 const CHANGES =
   /"(requestId|asOf|from|to|updatedAt|lastModified|created)":"[^"]*"|, as of [^.]*\./g;
 /** They refuse an update. None of them holds a setting that is read as one row. */
-const FIXED = new Set(['audit_events', 'consent_events', 'org_unit_ancestors']);
+const FIXED = new Set([
+  'audit_events',
+  'company_policy_acceptances',
+  'company_policy_versions',
+  'consent_events',
+  'org_unit_ancestors',
+]);
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 
 const callerOf = (organisationId: string, { lead }: Things): Principal => ({
@@ -97,6 +107,8 @@ export async function serverWith(
   media: Media,
 ): Promise<Server> {
   return createApp({
+    pushEnabled: true,
+    libraryPackages: true,
     db,
     authenticate,
     launchKey: (await testLaunchKey()).key,
@@ -110,6 +122,7 @@ export async function serverWith(
         readyMade: new Map([['google_drive', { clientId: 'shared', clientSecret: 'made-up' }]]),
       },
     },
+    creatium: { ...NO_CREATIUM, status: 'ready', box: secretBox(INSTALL_KEY) },
     aiProviders: {
       status: 'ready',
       box: secretBox(INSTALL_KEY),
@@ -225,6 +238,7 @@ export async function openTwoOrganisations(
   const before = await start();
   await openUpload(t.db, media, mine);
   await storeVideo(t.db, media, mine);
+  await storeFile(t.db, media, mine);
 
   /** Sends one request, reads what is asked of the rows after it, and undoes it. */
   async function undone<T>(server: Server, one: Ask, things: Things, after: (r: Reply) => T) {
@@ -253,6 +267,7 @@ export async function openTwoOrganisations(
   const theirs = await seedThings(t.db, theirOrg);
   await openUpload(t.db, media, theirs);
   await storeVideo(t.db, media, theirs);
+  await storeFile(t.db, media, theirs);
   await setApart(t.db, theirOrg);
   const tables = await organisationTables(t.db);
   await moveLast(t.db, tables, mineOrg);

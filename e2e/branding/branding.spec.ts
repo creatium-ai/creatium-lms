@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { readFile, writeFile } from 'node:fs/promises';
 import { test, expect } from '../fixtures/test';
-import { pickLogo, publishBrand, setColor } from '../helpers/brand';
+import { expectSaved, pickLogo, publishBrand, setColor } from '../helpers/brand';
 import { pickFile } from '../helpers/files';
 import { capture } from './capture';
 import { api, layouts, palettes } from './matrix';
@@ -22,8 +22,10 @@ for (const [index, [label, color]] of palettes.entries()) {
       if (custom) {
         await customize(page, color, index);
       }
-      if (custom || skin !== 'Paper') {
+      if (custom) {
         await publishBrand(page);
+      } else if (skin !== 'Paper') {
+        await expectSaved(page, 'theme');
       }
       const state = await (await request.get(api + '/saved')).json();
       expect(state).toEqual({
@@ -35,7 +37,7 @@ for (const [index, [label, color]] of palettes.entries()) {
       await expect(radio(skin)).toBeChecked();
       if (custom) {
         await expect(
-          page.getByRole('button', { name: new RegExp('Your own color, ' + color, 'i') }),
+          page.getByRole('button', { name: new RegExp('Main color, ' + color, 'i') }),
         ).toBeVisible();
       }
       const snap = (name: string) => capture(page, info, name, custom);
@@ -85,7 +87,7 @@ async function customize(page: Page, color: string, index: number) {
   await setColor(page, color);
   await pickLogo(page, { width: [60, 128, 188, 96, 230][index % 5], height: 60, color });
   const photos = ['dusk', 'lib', 'terrace', 'gaze', 'paper'];
-  for (const [offset, slot] of ['Learner home', 'Admin home'].entries()) {
+  for (const [offset, slot] of ['Background', 'Admin home'].entries()) {
     const photo = photos[(index + offset) % photos.length];
     const path = fileURLToPath(
       new URL('../../apps/web/public/assets/site/img/' + photo + '.webp', import.meta.url),
@@ -93,7 +95,7 @@ async function customize(page: Page, color: string, index: number) {
     await pickFile(
       page.locator('input[type=file][aria-label="Change ' + slot + '"]'),
       { name: photo + '.webp', mimeType: 'image/webp', buffer: await readFile(path) },
-      page.getByRole('button', { name: new RegExp('^Reset.*' + slot + '$') }),
+      page.getByRole('button', { name: 'Change ' + slot }).locator('img[src^="data:"]'),
     );
   }
 }

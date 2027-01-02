@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { hasUsualYear, USUAL_YEARS } from '../due-date.js';
 import { Cmi5Package } from './cmi5.js';
 import { CourseContent, ItemContentInput } from './content.js';
-import { CourseParams, NO_CONTROL, oneLine, Title } from './course.js';
+import { Course, CourseParams, NO_CONTROL, oneLine, Title, YesOrNo } from './course.js';
 import { ItemPackage } from './item-package.js';
 import { ScormPackage } from './scorm.js';
 
@@ -21,19 +22,53 @@ export const ItemDescription = z
 
 const Revision = z.int().min(0);
 
+/** What the author reviewed before appending a ZIP. Older clients may omit either field. */
+export const AppendModulePackageQuery = z.object({
+  revision: z.string().regex(/^\d+$/).transform(Number).pipe(Revision).optional(),
+  wasPublished: YesOrNo.optional(),
+});
+export type AppendModulePackageQuery = z.infer<typeof AppendModulePackageQuery>;
+
 export const ModuleParams = CourseParams.extend({ moduleId: z.guid() });
 export type ModuleParams = z.infer<typeof ModuleParams>;
+
+/** Attach to the exact course revision the author reviewed, including its publication state. */
+export const AttachLibraryPackageBody = z.strictObject({
+  libraryItemId: z.guid().toLowerCase(),
+  revision: Revision,
+  wasPublished: z.boolean(),
+});
+export type AttachLibraryPackageBody = z.infer<typeof AttachLibraryPackageBody>;
 
 export const ItemParams = CourseParams.extend({ itemId: z.guid() });
 export type ItemParams = z.infer<typeof ItemParams>;
 
+/** The longest a lesson can stay closed after someone starts the course: two years. */
+export const MAX_OPENS_AFTER_DAYS = 730;
+
+/** When learners can open a lesson, or those of a module. When both say it, the later one counts. */
+export const LessonOpening = z.union([
+  /** At this moment, for everyone. */
+  z.strictObject({
+    at: z.iso.datetime().refine(hasUsualYear, `The day has to be ${USUAL_YEARS}`),
+  }),
+  /** So many days of 24 hours after the learner was enrolled. */
+  z.strictObject({ afterDays: z.int().min(0).max(MAX_OPENS_AFTER_DAYS) }),
+]);
+export type LessonOpening = z.infer<typeof LessonOpening>;
+
 /** One thing to do in a module. Its id stays the same for as long as it is kept, wherever it moves. */
 export const CourseItem = z.object({
+  optional: z.boolean().optional(),
+  /** Learners do not see it. Left out when they do. */
+  hidden: z.boolean().optional(),
+  /** Left out when it is open from the start. */
+  opens: LessonOpening.optional(),
   id: z.guid(),
   title: z.string(),
   description: z.string().nullable(),
   content: CourseContent,
-  /** Someone has opened it: its kind is then fixed, and removing it only hides it. */
+  /** Someone has opened it: its kind is then fixed. */
   started: z.boolean(),
   /** Null when it plays none. An API from before this leaves it out. */
   package: ItemPackage.nullable().optional(),
@@ -44,9 +79,24 @@ export const CourseModule = z.object({
   id: z.guid(),
   /** Null for the one part of a course that was never divided. */
   title: z.string().nullable(),
+  /** Learners see neither it nor the items in it. Left out when they do. */
+  hidden: z.boolean().optional(),
+  opens: LessonOpening.optional(),
   items: z.array(CourseItem),
 });
 export type CourseModule = z.infer<typeof CourseModule>;
+
+interface Hideable {
+  hidden?: boolean;
+}
+
+/** The modules as learners get them: without the hidden ones and the hidden items in the others. */
+export const shownModules = <M extends Hideable & { items: readonly Hideable[] }>(
+  modules: readonly M[],
+): M[] =>
+  modules
+    .filter((module) => !module.hidden)
+    .map((module) => ({ ...module, items: module.items.filter((item) => !item.hidden) }));
 
 /**
  * What any course is made of, in order. A course that was never divided answers as one module with
@@ -68,10 +118,16 @@ export type CourseModules = z.infer<typeof CourseModules>;
 
 /**
  * With `id`, an item the course has; without, a new one. `content` is needed for a new item, and
- * left out it stays as it is. An uploaded package changes by an upload: only its page is sent.
+ * left out it stays as it is. An uploaded package changes by an upload: only its page is sent. An
+ * uploaded video is sent without `url`, to change only the share to watch.
  */
 export const SavedItem = z
   .strictObject({
+    optional: z.boolean().optional(),
+    /** Left out, it stays as it is. The same for a module. */
+    hidden: z.boolean().optional(),
+    /** The same. Null, it is open from the start. */
+    opens: LessonOpening.nullable().optional(),
     id: z.guid().optional(),
     /** Only a copy from the library can leave it out: it is then called what it is called there. */
     title: Title.optional(),
@@ -80,6 +136,7 @@ export const SavedItem = z
     content: ItemContentInput.optional(),
     /**
      * For a new item, in place of `content`: this item of the library is copied into the course.
+     * An uploaded video in the library is copied too. Both then play the same stored file.
      * A later change in the library does not reach it.
      */
     libraryItemId: z.guid().optional(),
@@ -96,12 +153,18 @@ export const SavedItem = z
     ({ id, content, libraryItemId }) =>
       id !== undefined || content !== undefined || libraryItemId !== undefined,
     { path: ['content'], message: 'A new item needs content' },
+  )
+  .refine(
+    ({ id, content }) => id !== undefined || content?.kind !== 'video' || content.url !== undefined,
+    { path: ['content', 'url'], message: 'Give an address, or upload the video' },
   );
 export type SavedItem = z.infer<typeof SavedItem>;
 
 export const SavedModule = z.strictObject({
   id: z.guid().optional(),
   title: Title,
+  hidden: z.boolean().optional(),
+  opens: LessonOpening.nullable().optional(),
   items: z.array(SavedItem).max(MAX_MODULE_ITEMS),
 });
 export type SavedModule = z.infer<typeof SavedModule>;
@@ -171,3 +234,16 @@ export type UploadedScormItem = z.infer<typeof UploadedScormItem>;
 
 export const UploadedCmi5Item = uploadedTo(Cmi5Package);
 export type UploadedCmi5Item = z.infer<typeof UploadedCmi5Item>;
+
+/** What a completed video upload became, when it was sent to a module or an item. */
+export const UploadedVideoItem = z.object({
+  /** The item that plays it: the one it was sent to, or a new one at the end of the module. */
+  itemId: z.guid(),
+  /** The course after the upload, with its new revision. It can hold others' changes too. */
+  course: CourseModules,
+});
+export type UploadedVideoItem = z.infer<typeof UploadedVideoItem>;
+
+/** The course, and the item when the upload was for one. A new item is called what the file is. */
+export const CompletedVideoUpload = Course.extend({ uploaded: UploadedVideoItem.optional() });
+export type CompletedVideoUpload = z.infer<typeof CompletedVideoUpload>;

@@ -15,6 +15,7 @@ export interface SeenForm {
   rules: FormRules;
   initial: FormValues;
   file: SeenFile | null;
+  published?: true;
 }
 
 /** The file in a form with these values: an address or a link takes its place. */
@@ -38,4 +39,5 @@ export const seenFormOf = (course: Course): SeenForm => ({
   rules: rulesOf(course),
   initial: valuesOf(course),
   file: fileOf(course),
+  ...(course.published ? { published: true } : {}),
 });

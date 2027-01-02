@@ -2,6 +2,7 @@ import type { MyCourse } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
 import { myCourse } from '../../../../test/learning';
 import { aLearnerPath } from '../../../../test/learner-paths';
+import { filterGroups } from '../filter-rows';
 import { dueOfRow, groupCourses, reopenedIn } from '../path-groups';
 
 const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
@@ -33,6 +34,14 @@ describe('courses by learning path', () => {
     expect(groups[0]).toMatchObject({ isDone: true, done: 2, total: 2 });
     expect(groups[0]?.steps).toHaveLength(2);
     expect(singles).toEqual([]);
+  });
+
+  it('has the day of a course somebody marked', () => {
+    const marked = { completedAt: '2026-12-25T20:00:00.000Z', completedDay: '2026-12-26' };
+    const whole = aLearnerPath('First month', [named(1)], { done: 1 });
+    const courses = whole.courses.map((course) => ({ ...course, ...marked }));
+    const [group] = groupCourses([], [{ ...whole, courses }]).groups;
+    expect(group?.steps[0]?.completedAt).toBe('2026-12-26');
   });
 
   it('links a course that is further down the list than was read', () => {
@@ -76,6 +85,19 @@ it('finds a course with a new lesson once, also when two finished paths hold it'
     ['First month', 'Safety'].map((title) => aLearnerPath(title, [named(1)], { done: 1 })),
   );
   expect(reopenedIn(groups).map(({ key }) => key)).toEqual(['row 1']);
+});
+
+it('finds the course of a finished path that is taken again to renew a certificate', () => {
+  const { groups } = groupCourses(
+    [item(1, { state: 'in_progress' }), item(2, { state: 'completed' })],
+    [aLearnerPath('First month', [named(1), named(2)], { done: 2 })],
+  );
+  expect(reopenedIn(groups).map(({ key }) => key)).toEqual(['row 1']);
+  const shownAs = (shown: 'in_progress' | 'completed') =>
+    filterGroups(groups, { shown, query: '' }).flatMap(({ steps }) => steps.map(({ id }) => id));
+  const [renewed, done] = groups[0]!.steps.map(({ id }) => id);
+  expect(shownAs('in_progress')).toEqual([renewed]);
+  expect(shownAs('completed')).toEqual([done]);
 });
 
 it('finds the course of a finished path that has a lesson added since, and never calls it late', () => {

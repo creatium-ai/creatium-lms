@@ -110,8 +110,10 @@ export const Outcome = styled('div')(({ theme }) => ({
   flexWrap: 'wrap',
   alignItems: 'center',
   gap: `0 ${theme.maker.space.lg}px`,
+  // In this row it stands beside the others, and not below a line: as much room above as under it.
+  '& > [data-certificate]': { marginBlock: theme.maker.space.xxs },
   // Empty it takes no place, but it stays for screen readers: they read out what comes into it.
-  '&:not(:has(b, a))': { position: 'absolute' },
+  '&:not(:has(b, a, [data-certificate]))': { position: 'absolute' },
 }));
 
 /** Words of any length inside a row, such as a title in a link. */
@@ -128,4 +130,10 @@ export const OneLine = styled(AnyLength)({
   whiteSpace: 'nowrap',
 });
 
-export const MidwayRoot = styled('div')({ '&:focus': { outline: 'none' } });
+/** What stopped is all the page has left to say, so the message stands in the middle of it. */
+export const MidwayRoot = styled('div')({
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0, 1fr)',
+  justifyItems: 'center',
+  '&:focus': { outline: 'none' },
+});

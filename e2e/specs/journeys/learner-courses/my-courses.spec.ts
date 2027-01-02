@@ -30,7 +30,7 @@ test.describe('My courses', () => {
     });
     await test.step('finished courses are one press away', async () => {
       await learner.showFinished();
-      await expect(learner.row('Welcome and induction')).toContainText(/Completed \d+ \w+ 2026/);
+      await expect(learner.row('Welcome and induction')).toContainText(/Completed \w+ \d+, 2026/);
       await expect(learner.row('Lifting safely')).toHaveCount(0);
     });
     await test.step('a completed course that was taken down is listed, but not a link', async () => {
@@ -39,7 +39,7 @@ test.describe('My courses', () => {
     });
     await test.step('a course completed before it had content: done, with no kind', async () => {
       const row = learner.row('Manual handling');
-      await expect(row).toContainText(/Completed \d+ \w+ 2026/);
+      await expect(row).toContainText(/Completed \w+ \d+, 2026/);
       await expect(row).toContainText('no longer available');
       await expect(row).not.toContainText(/Video|Web page/);
       await expect(row.getByRole('link')).toHaveCount(0);
@@ -63,7 +63,7 @@ test.describe('My courses', () => {
     const learner = new LearnerPage(page);
     await signInAs('new-learner');
     await learner.open();
-    await expect(learner.main.getByText(/You don['’]t have any courses yet\./)).toBeVisible();
+    await expect(learner.main.getByRole('heading', { name: 'No courses yet' })).toBeVisible();
     await expect(learner.courseList).toHaveCount(0);
     await expectNoA11yViolations(page);
   });
@@ -81,7 +81,7 @@ test.describe('My courses', () => {
     await expect(learner.rows).toHaveCount(BUSY_COURSES);
     await expect(learner.courseLink(`Toolbox talk ${FIRST_PAGE + 1}`)).toBeFocused();
     await expect(
-      page.getByRole('status').filter({ hasText: `Showing ${BUSY_COURSES} courses.` }),
+      page.getByRole('status').filter({ hasText: `Loaded ${BUSY_COURSES} enrolled courses.` }),
     ).toHaveCount(1);
     await expect(learner.button('Show more courses')).toHaveCount(0);
   });

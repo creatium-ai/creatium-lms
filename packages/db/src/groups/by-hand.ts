@@ -1,6 +1,6 @@
 import { type AuditActor, type AuditEvent, recordAudit, type Transaction } from '../audit.js';
 import { type GroupField } from '../audit-groups.js';
-import { inSmallLetters, sameId } from '../courses/sample.js';
+import { inSmallLetters, sameId } from '../same-id.js';
 import { groups } from '../schema.js';
 import { movedFields } from '../moved-since.js';
 import { type Database } from '../sign-in.js';
@@ -11,6 +11,7 @@ import { lockMembers } from './people-seen.js';
 import { findGroup, inOrganisation } from './read.js';
 import {
   type AddedMembers,
+  type GroupChanges,
   type GroupDeletion,
   type GroupEdit,
   type GroupEditOutcome,
@@ -57,6 +58,10 @@ async function locked(tx: Transaction, organisationId: string, id: string) {
   return row;
 }
 
+const unchanged = (before: Required<GroupChanges>, changes: GroupChanges): boolean =>
+  (changes.name === undefined || changes.name === before.name) &&
+  (changes.description === undefined || changes.description === before.description);
+
 /** Changes a group's name or description. The record says which, if either really changed. */
 export const updateGroupByHand = (
   db: Database,
@@ -69,6 +74,11 @@ export const updateGroupByHand = (
     const fields = before?.source === MANUAL ? movedFields(before, changes, was) : [];
     if (fields.length > 0) {
       return { ok: false, refused: 'changed_meanwhile', fields };
+    }
+    if (before?.source === MANUAL && unchanged(before, changes)) {
+      // Return the current member count without dating a retry as a new edit.
+      const group = await findGroup(tx, actor.organisationId, id);
+      return group ? { ok: true, group } : { ok: false, refused: 'not_found' };
     }
     const outcome = await updateGroup(tx, actor.organisationId, id, changes);
     if (outcome.ok) {

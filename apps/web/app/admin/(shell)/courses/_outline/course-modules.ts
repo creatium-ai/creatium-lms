@@ -1,14 +1,21 @@
 import type { Course, ShownContent, ShownKind } from '../../../../_api/course-shape';
+import { authorFilePath, fileShownOf, type FileShown } from '../../../../_api/lesson-file';
 import type { LinkShown } from '../../../../_api/link-activity';
 import { isPackageKind } from '../../../../_api/package-kind';
+import type { DraftOpening } from '../_modules/opening';
 import { kindLabel } from '../_copy/courses';
 import { completionOf, readableTime } from '../_course/facts';
 
 export interface CurriculumItem {
+  optional?: boolean;
+  hidden?: boolean;
+  opens?: DraftOpening;
   key: string;
   kind: ShownKind;
   /** What a link is, when it is more than a page. */
   activity?: LinkShown['activity'];
+  /** What a file is. */
+  fileType?: FileShown['fileType'];
   /** What it is called: its title, or where it has none its file or its address without the scheme. */
   name: string;
   description?: string;
@@ -24,6 +31,8 @@ export interface CurriculumModule {
   key: string;
   /** Null for the one part of a course that is not divided, empty for a module without a name. */
   title: string | null;
+  hidden?: boolean;
+  opens?: DraftOpening;
   items: readonly CurriculumItem[];
 }
 
@@ -46,7 +55,7 @@ const canFollow = (kind: ShownKind, url: string): boolean => kind !== 'lti' && W
 
 /** What a course's own name already says is left to its file, its address or its type. */
 function nameOf(content: ShownContent): string {
-  if (content.kind === 'video' && content.file) {
+  if ((content.kind === 'video' || content.kind === 'file') && content.file) {
     return content.file.fileName;
   }
   return 'url' in content && content.url !== null
@@ -54,12 +63,25 @@ function nameOf(content: ShownContent): string {
     : kindLabel(content.kind);
 }
 
-type Facts = Pick<CurriculumItem, 'kind' | 'activity' | 'about' | 'href' | 'preview'>;
+type Facts = Pick<CurriculumItem, 'kind' | 'activity' | 'fileType' | 'about' | 'href' | 'preview'>;
+
+/** What only a link has: what it is, when it is more than a page, and whether it shows here. */
+const linkFacts = (content: ShownContent): Pick<Facts, 'activity' | 'preview'> =>
+  content.kind === 'link'
+    ? {
+        ...(content.activity ? { activity: content.activity } : {}),
+        ...(content.openIn === 'frame' ? { preview: true } : {}),
+      }
+    : {};
 
 function factsOf(content: ShownContent): Facts {
   const { kind } = content;
   if (content.kind === 'page') {
     return { kind, about: completionOf(content) };
+  }
+  if (content.kind === 'file') {
+    const href = authorFilePath(content.file.fileId);
+    return { kind, ...fileShownOf(content), about: completionOf(content), href };
   }
   if (!('url' in content)) {
     return { kind, about: isPackageKind(kind) ? ON_REPORT : UNKNOWN };
@@ -68,8 +90,7 @@ function factsOf(content: ShownContent): Facts {
   // An uploaded video has a file instead of an address, and is not opened from here.
   return {
     kind,
-    ...(content.kind === 'link' && content.activity ? { activity: content.activity } : {}),
-    ...(content.kind === 'link' && content.openIn === 'frame' ? { preview: true } : {}),
+    ...linkFacts(content),
     about,
     ...(content.url !== null && canFollow(kind, content.url) ? { href: content.url } : {}),
   };
@@ -88,21 +109,31 @@ interface Module {
   /** Its id, or what stands for it until it is saved. */
   key: string;
   title: string;
+  hidden?: boolean;
+  opens?: DraftOpening;
   items: readonly {
     key: string;
     title: string;
     description: string | null;
+    optional?: boolean;
+    hidden?: boolean;
+    opens?: DraftOpening;
     content: ShownContent;
   }[];
 }
 
 /** What a course of modules is made of, saved or still being made. */
 export const curriculumOfModules = (modules: readonly Module[]): CurriculumModule[] =>
-  modules.map(({ key, title, items }) => ({
+  modules.map(({ key, title, hidden: isHidden, opens: first, items }) => ({
     key,
     title,
-    items: items.map(({ key: itemKey, title: name, description, content }) => ({
+    ...(isHidden && { hidden: true }),
+    ...(first && { opens: first }),
+    items: items.map(({ key: itemKey, title: name, description, content, ...marks }) => ({
       key: itemKey,
+      ...(marks.optional && { optional: true }),
+      ...(marks.hidden && { hidden: true }),
+      ...(marks.opens && { opens: marks.opens }),
       name,
       ...(description ? { description } : {}),
       ...factsOf(content),

@@ -222,6 +222,14 @@ describe('an audit record as a sentence', () => {
     expect(sentence(event({ action, subject }))).toBe(expected);
   });
 
+  it.each([
+    ['lesson_file.uploaded', 'Asha Rao uploaded the file handbook.pdf'],
+    ['lesson_file.refused', 'Asha Rao could not upload the file handbook.pdf'],
+  ])('names the file for a lesson (%s)', (action, expected) => {
+    const subject = { ...PERSON, type: 'lesson_file', name: 'handbook.pdf' };
+    expect(sentence(event({ action, subject }))).toBe(expected);
+  });
+
   it('has words for an upload that is gone', () => {
     const subject = { ...PERSON, type: 'video', name: null };
     expect(sentence(event({ action: 'video_upload.cancelled', subject }))).toBe(
@@ -239,7 +247,11 @@ describe('an audit record as a sentence', () => {
     ['course.scorm_package_added', 'Asha Rao added a SCORM package to Safety basics'],
     ['course.cmi5_package_added', 'Asha Rao added a cmi5 package to Safety basics'],
     ['course.modules_changed', 'Asha Rao changed the modules of Safety basics'],
+    ['course.item_restored', 'Asha Rao brought a lesson back into Safety basics'],
     ['course.survey_changed', 'Asha Rao changed the feedback asked for in Safety basics'],
+    ['course.announcement_added', 'Asha Rao added an announcement to Safety basics'],
+    ['course.announcement_changed', 'Asha Rao changed an announcement in Safety basics'],
+    ['course.announcement_deleted', 'Asha Rao deleted an announcement from Safety basics'],
     ['course.exported', 'Asha Rao exported Safety basics'],
     ['course.learners_exported', 'Asha Rao exported the learners of Safety basics'],
     ['course.picture_ordered', 'Asha Rao had a picture made for Safety basics'],
@@ -314,6 +326,8 @@ describe('an audit record as a sentence', () => {
     ['course', 'course.published', 'published a course (deleted since)'],
     ['video', 'video_upload.started', 'started to upload a video (deleted since)'],
     ['video', 'video_upload.refused', 'could not upload a video'],
+    ['lesson_file', 'lesson_file.uploaded', 'uploaded a file (deleted since)'],
+    ['lesson_file', 'lesson_file.refused', 'could not upload a file'],
     ['lti_tool', 'lti_tool.registered', 'added an outside tool (deleted since)'],
     ['scim_token', 'scim_token.created', 'created a directory connection (deleted since)'],
     ['library_item', 'library_item.created', 'added an item (deleted since) to the library'],
@@ -372,6 +386,7 @@ describe('an audit record as a sentence', () => {
     ['unit', 'unit.created', 'created the team or division Sales (deleted since)'],
     ['unit', 'unit.deleted', 'deleted the team or division Sales'],
     ['course', 'course.published', 'published Sales (deleted since)'],
+    ['job_role', 'job_role.deleted', 'deleted the job title Sales'],
     ['learning_path', 'learning_path.deleted', 'deleted the learning path Sales'],
     ['group', 'group.members_added', 'added people to the group Sales (deleted since)'],
   ])('names a deleted %s that kept its name (%s)', (type, action, expected) => {

@@ -29,7 +29,8 @@ export const objectiveError = (line: number): string =>
 
 export const FORM_COPY = {
   inOrder: 'Lessons open in order',
-  inOrderHint: 'Each lesson opens once the ones before it are done.',
+  inOrderHint:
+    'Learners finish required lessons in order. A package can require an optional lesson first.',
   title: 'Course name',
   titleExample: 'Handling price objections',
   description: 'Description',
@@ -76,4 +77,12 @@ export const MEANWHILE_COPY = {
   decideSince: 'What you chose is still in the form. Save again to replace what is there now.',
   others: 'Their other changes are in the form too.',
   notRead: 'Save again in a moment. What you typed stays here.',
+} as const;
+
+/** Said of a new course that is not as the form sent it. Who changed it is not known. */
+export const SINCE_ADDED_COPY = {
+  ...MEANWHILE_COPY,
+  said: 'This course was changed since it was added, so nothing was saved.',
+  decide: 'What you typed is still in the form. Send it again to replace what is there.',
+  others: 'The other changes are in the form too.',
 } as const;

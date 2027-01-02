@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { type AddressInfo } from 'node:net';
 import { Readable } from 'node:stream';
-import { eq } from 'drizzle-orm';
+import { eq, isNull } from 'drizzle-orm';
 import { bootstrapFirstAdmin, readMovedFiles, schema, type MovedFile } from '@open-lms/db';
 import { openTestDb, seedEveryTable, type OpenTestDb } from '@open-lms/db/testing';
 import { loggedApp } from '../../__tests__/logged-app.js';
@@ -17,14 +17,24 @@ export const PART = 64;
 export const bytesOf = ({ key, size }: MovedFile): Buffer =>
   Buffer.from(key.repeat(Math.ceil(size / key.length) + 1)).subarray(0, size);
 
-/** Puts every file of the company where the LMS keeps them. A video is longer than three parts. */
-async function fillStore({ db }: OpenTestDb, id: string, store: MemoryMediaStore) {
+/** Gives the shared rows a place in storage. A video is longer than three parts. */
+async function placeSeededFiles({ db }: OpenTestDb, id: string) {
   for (const video of await db.select().from(videos).where(eq(videos.organisationId, id))) {
     const place = { storageKey: `videos/${id}/${video.id}`, byteSize: PART * 3 + 5 };
     await db.update(videos).set(place).where(eq(videos.id, video.id));
   }
-  await db.update(scormPackages).set({ storagePrefix: `scorm/${id}/course/package/` });
-  await db.update(cmi5Packages).set({ storagePrefix: `cmi5/${id}/course/package/` });
+  await db
+    .update(scormPackages)
+    .set({ storagePrefix: `scorm/${id}/course/package/` })
+    .where(isNull(scormPackages.libraryItemId));
+  await db
+    .update(cmi5Packages)
+    .set({ storagePrefix: `cmi5/${id}/course/package/` })
+    .where(isNull(cmi5Packages.libraryItemId));
+}
+
+/** Puts every file of the company where the LMS keeps them. */
+async function fillStore({ db }: OpenTestDb, id: string, store: MemoryMediaStore) {
   const { files } = await readMovedFiles(db, id);
   for (const file of files) {
     const { size: length, contentType } = file;
@@ -59,10 +69,18 @@ async function newLms({ db }: OpenTestDb) {
  * Two whole LMSs, each with a database of its own, and a real connection to the old one. The
  * company has something in every table. A new LMS has used its code, unless `codeUsed` is false.
  */
-export async function twoLmses({ codeUsed = true } = {}) {
+export async function twoLmses({
+  codeUsed = true,
+  prepareSource,
+}: {
+  codeUsed?: boolean;
+  prepareSource?: (source: OpenTestDb, organisationId: string) => Promise<void>;
+} = {}) {
   const [from, to] = [await openTestDb(), await openTestDb()];
   const oldStore = memoryMediaStore();
   const id = await seedEveryTable(from.db);
+  await placeSeededFiles(from, id);
+  await prepareSource?.(from, id);
   const personId = await seedAdmin(from, id);
   const files = await fillStore(from, id, oldStore);
   const { value: key, hash: keyHash } = newLinkSecret();

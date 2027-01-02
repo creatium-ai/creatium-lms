@@ -15,7 +15,7 @@ import { Welcome } from './Welcome';
 function NothingOpens({ home }: { home: LearnerHome }): JSX.Element {
   const { coach, courses, hasFinishedAll, hasHistory, hasMore, totals = null } = home;
   if (!hasHistory && !hasFinishedAll && !courses?.length) {
-    return <Welcome coach={coach} />;
+    return <Welcome coach={coach} hasOffers={home.hasOffers} />;
   }
   return (
     <>
@@ -63,7 +63,9 @@ export function Home({ home }: { home: LearnerHome }): JSX.Element {
   return (
     <>
       <h1 className={styles.hidden}>Home</h1>
-      <Main home={home} />
+      <div className={board.home}>
+        <Main home={home} />
+      </div>
       {home.skills.length === 0 ? null : <HomeSkills skills={home.skills} />}
     </>
   );

@@ -11,15 +11,15 @@ export const Cards = styled('div')({
   '& > div:not(:has(> div > *))': { position: 'absolute' },
 });
 
-/** One thing about the account: its icon, its name, how it stands, and one button. */
+/** One thing about the account: its name, how it stands, and one button. */
 export const Setting = styled('li')(({ theme }) => ({
   ...rowLine(theme),
   '@media (max-width: 380px)': {
     '&:has([role="status"])': {
       display: 'grid',
-      gridTemplateColumns: 'auto minmax(0, 1fr)',
+      gridTemplateColumns: 'minmax(0, 1fr)',
       gap: 10,
-      '& > button': { gridColumn: '2', justifySelf: 'start' },
+      '& > button': { justifySelf: 'start' },
     },
   },
 }));

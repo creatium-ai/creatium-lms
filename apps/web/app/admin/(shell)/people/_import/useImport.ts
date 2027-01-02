@@ -22,7 +22,12 @@ export type ImportStage =
   | { kind: 'importing'; file: string; check: ImportCheckResponse }
   /** No answer came, so it is asked whether the import was saved. */
   | { kind: 'finding' }
-  | { kind: 'done'; check: ImportCheckResponse; result: ImportResponse; found?: boolean };
+  | {
+      kind: 'done';
+      check: ImportCheckResponse;
+      result: ImportResponse;
+      rechecked?: ImportCheckResponse;
+    };
 
 export interface ImportProblem {
   title: string;
@@ -136,10 +141,12 @@ function showFound(shown: Shown, check: ImportCheckResponse, found: Found): void
       kind: 'done',
       check,
       result: { added, changed, existing, skipped, peopleLimit, overLimit },
-      found: true,
+      rechecked: found.rechecked,
     });
   } else if (found.kind === 'not_saved') {
     shown.stopWith({ title: C.NOT_SAVED_TITLE, text: C.NOT_SAVED, again: true });
+  } else if (found.kind === 'different_rows') {
+    shown.stopWith({ title: C.UNSURE_TITLE, text: C.DIFFERENT_ROWS, again: true });
   } else {
     const text = NO_ANSWER.has(found.why.code) ? C.UNSURE : refusalText(found.why);
     shown.stopWith({ title: C.UNSURE_TITLE, text, again: true });
@@ -154,7 +161,7 @@ async function importFile(
 ): Promise<void> {
   shown.show({ kind: 'importing', file: name, check });
   // Never stopped by leaving: the API saves everyone in one go, whether or not the page hears it.
-  const end = await sendImport(bytes, new AbortController().signal, check.changesKey);
+  const end = await sendImport(bytes, new AbortController().signal, check);
   if (end.ok) {
     shown.show({ kind: 'done', check, result: end.answer });
     return;
@@ -167,8 +174,7 @@ async function importFile(
     return;
   }
   shown.show({ kind: 'finding' });
-  const { new: added, changed, existing } = check.counts;
-  const found = await findOut({ bytes, update }, signal, added + changed + existing);
+  const found = await findOut({ bytes, update }, signal, check);
   if (!signal.aborted) {
     showFound(shown, check, found);
   }

@@ -1,15 +1,17 @@
 'use client';
 
 import { MAX_ITEM_DESCRIPTION_LENGTH, MAX_TITLE_LENGTH } from '@open-lms/contracts';
-import { RadioGroup, TextArea, TextField } from '@open-lms/maker-ui';
+import { RadioGroup, Switch, TextArea, TextField } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { DoneFields, UrlField } from '../_form/CourseFields';
 import { LINK_COPY } from '../_form/link-shown';
 import { LinkFields } from '../_form/LinkFields';
+import { PercentField } from '../_form/VideoFields';
 import { fieldId } from '../_form/useCourseForm';
 import type { DraftItem } from './draft';
 import { EDITOR_COPY as C } from './editor-copy';
-import { hasAddress } from './item-form';
+import { hasAddress, hasFile } from './item-form';
+import { OpeningField } from './OpeningField';
 import type { ItemForm } from './useItemForm';
 
 const KINDS = [
@@ -42,6 +44,16 @@ function NameFields({ form }: ItemFieldsProps): JSX.Element {
         error={errors.title}
         onChange={(event) => set({ title: event.target.value })}
       />
+      <Switch
+        label="Optional"
+        checked={values.optional ?? false}
+        onChange={(optional) => set({ optional })}
+      />
+      <OpeningField
+        values={values.opens}
+        error={errors.opens}
+        onChange={(opens) => set({ opens })}
+      />
       <TextArea
         id={fieldId('description')}
         label={C.description}
@@ -68,7 +80,12 @@ export function ItemFields(props: ItemFieldsProps): JSX.Element {
   const { values, errors, set } = form;
   const fields = { values, errors, set, disabled: false };
   if (!hasAddress(item)) {
-    return <NameFields {...props} />;
+    return (
+      <>
+        <NameFields {...props} />
+        {hasFile(item) ? <PercentField {...fields} /> : null}
+      </>
+    );
   }
   return (
     <>

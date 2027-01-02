@@ -1,22 +1,25 @@
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
 import { addedText } from '../../_courses/course-row';
 import type { HomeCourse } from '../../_home/model';
-import styles from './board.module.css';
+import { NextDay } from '../../_learning/LockReason';
+import styles from './active.module.css';
+import lessonStyles from './next.module.css';
 import { LessonIcon } from '../paper/LessonIcon';
 import ui from '../paper/ui.module.css';
 
 /** A longer name is set smaller, so all of it fits. */
 const LONG_NAME = 36;
+const CIRCLE = { cx: 60, cy: 60, r: 56 };
 
 /** How far the course is, as a circle that fills. */
 function Ring({ percent }: { percent: number }): JSX.Element {
   return (
-    <div className={styles.ring}>
+    <div className={styles.ring} role="img" aria-label={`${percent}% done`}>
       <svg viewBox="0 0 120 120" aria-hidden="true">
-        <circle cx="60" cy="60" r="56" />
+        <circle {...CIRCLE} />
         {percent === 0 ? null : (
-          <circle cx="60" cy="60" r="56" pathLength="100" strokeDasharray={`${percent} 100`} />
+          <circle {...CIRCLE} pathLength="100" strokeDasharray={`${percent} 100`} />
         )}
       </svg>
       <p>
@@ -31,8 +34,8 @@ function Next({ lesson }: { lesson: NonNullable<HomeCourse['next']> }): JSX.Elem
   const { title, kind, left, href } = lesson;
   const [name = kind] = kind.split(' · ');
   return (
-    <ShellLink className={styles.next} href={href}>
-      <span className={styles.icon}>
+    <ShellLink className={lessonStyles.next} href={href}>
+      <span className={lessonStyles.icon}>
         <LessonIcon kind={kind} />
       </span>
       <VisuallyHidden>Next: </VisuallyHidden>
@@ -45,7 +48,10 @@ function Next({ lesson }: { lesson: NonNullable<HomeCourse['next']> }): JSX.Elem
   );
 }
 
-function wordsOf({ about, added }: HomeCourse, hasFinishedAll: boolean): string | undefined {
+function wordsOf({ about, added, opensAt }: HomeCourse, hasFinishedAll: boolean): ReactNode {
+  if (opensAt) {
+    return <NextDay iso={opensAt} />;
+  }
   if (hasFinishedAll) {
     return 'You have finished all your courses';
   }

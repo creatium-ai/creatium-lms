@@ -9,16 +9,17 @@ import {
 } from '@open-lms/db';
 import { reasonOf } from '../../errors.js';
 import { type Log } from '../../http/request-context.js';
+import { jobSchedule } from '../../jobs/track.js';
 import { type ObjectStore } from '../../storage/object-store.js';
 
 const EVERY_MS = 15 * 60 * 1000;
 const ID = '[0-9a-f-]{36}';
 
 // What is deleted is everything below the prefix, so it has to be one package of that company. Or
-// one video: a course that comes from a file notes that here too, until it plays it.
+// one video or lesson file: a course that comes from a file notes those here too, until it has them.
 const isOnePackage = ({ storagePrefix, organisationId }: PackageLeftover): boolean =>
   new RegExp(`^(scorm|cmi5)/${organisationId}/${ID}/${ID}/$`).test(storagePrefix) ||
-  new RegExp(`^videos/${organisationId}/${ID}$`).test(storagePrefix);
+  new RegExp(`^(videos|lesson-files)/${organisationId}/${ID}$`).test(storagePrefix);
 
 async function removeOne(db: Database, store: ObjectStore, left: PackageLeftover): Promise<void> {
   if (!isOnePackage(left)) {
@@ -30,7 +31,8 @@ async function removeOne(db: Database, store: ObjectStore, left: PackageLeftover
 }
 
 /** Removes the files of deleted packages from storage first, and then our record of them. */
-export async function sweepPackages(db: Database, store: ObjectStore, log: Log): Promise<void> {
+export async function sweepPackages(db: Database, store: ObjectStore, log: Log) {
+  let failed = 0;
   let removed = 0;
   for (const left of await packageLeftoversOf(db)) {
     const { storagePrefix } = left;
@@ -42,38 +44,34 @@ export async function sweepPackages(db: Database, store: ObjectStore, log: Log):
       if (err instanceof CompanyClosedError) {
         continue;
       }
+      failed += 1;
       log({
         level: 'error',
         msg: 'package files not removed',
         storagePrefix,
         error: reasonOf(err),
       });
-      await postponePackageLeftover(db, storagePrefix);
+      // Postponing only changes the queue order. The row is still there for another round.
+      await postponePackageLeftover(db, storagePrefix).catch(() => {
+        log({ level: 'error', msg: 'package cleanup not postponed' });
+      });
     }
   }
   if (removed > 0) {
     log({ level: 'info', msg: 'files of deleted packages removed', packages: removed });
   }
+  return { succeeded: removed, failed };
 }
 
 /** Sweeps now and then every quarter of an hour. Safe on several API servers at once. */
 export function startPackageSweep(db: Database, store: ObjectStore, log: Log): () => void {
-  let running = false;
-  const sweep = async () => {
-    if (running) {
-      return;
-    }
-    running = true;
+  const work = async () => {
     try {
-      await sweepPackages(db, store, log);
+      return await sweepPackages(db, store, log);
     } catch (err) {
       log({ level: 'error', msg: 'package sweep failed', error: reasonOf(err) });
-    } finally {
-      running = false;
+      return { succeeded: 0, failed: 1 };
     }
   };
-  void sweep();
-  const timer = setInterval(() => void sweep(), EVERY_MS);
-  timer.unref();
-  return () => clearInterval(timer);
+  return jobSchedule({ db, name: 'package-files', log, everyMs: EVERY_MS, work });
 }

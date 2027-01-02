@@ -1,7 +1,11 @@
 import { MAX_COURSE_ITEMS, MAX_COURSE_MODULES, MAX_MODULE_ITEMS } from '@open-lms/contracts';
+import type { ShownContent } from '../../../../_api/course-shape';
+import type { DraftOpening } from './opening';
 import {
   changedTo,
   isPackage,
+  isUploadedVideo,
+  needsUpload,
   pageOf,
   sameItem,
   type Draft,
@@ -15,14 +19,24 @@ export interface Place {
   index: number;
 }
 
-/** The module an item belongs in, with its name in case it has to be made again. */
-export type Home = Pick<DraftModule, 'key' | 'title'>;
+/** The module an item belongs in, with what it needs in case it has to be made again. */
+export type Home = Pick<DraftModule, 'key' | 'title' | 'hidden' | 'opens'>;
+
+export const homeOf = ({ key, title, hidden, opens }: DraftModule): Home => ({
+  ...{ key, title },
+  ...(hidden && { hidden }),
+  ...(opens && { opens }),
+});
 
 /** One thing a person did to the list. Kept as data, so it can be done again on a newer list. */
 export type Change =
   | { do: 'add_module'; module: DraftModule }
   | { do: 'rename_module'; key: string; title: string }
   | { do: 'move_module'; key: string; index: number }
+  /** Out of sight for learners, or back in it. */
+  | { do: 'hide'; of: 'module' | 'item'; key: string; hidden: boolean }
+  /** That of a lesson goes with its other settings. */
+  | { do: 'open_module'; key: string; opens?: DraftOpening }
   /** `holding`: the items it had, which go with it. */
   | { do: 'remove_module'; key: string; holding: readonly DraftItem[] }
   | { do: 'add_item'; home: Home; item: DraftItem }
@@ -94,13 +108,26 @@ function removeModule(draft: Draft, key: string, holding: readonly DraftItem[]):
 function addItem(draft: Draft, home: Home, item: DraftItem): Draft {
   return draft.some(({ key }) => key === home.key)
     ? changeModule(draft, home.key, (module) => ({ ...module, items: [...module.items, item] }))
-    : [...draft, { key: home.key, id: null, title: home.title, items: [item] }];
+    : [...draft, { ...home, id: null, items: [item] }];
 }
 
-/** An item that is gone, as a new one. A package's files went with it, and its page is kept. */
+/**
+ * What an item opens after a change to it. What was uploaded there stays: only an upload changes
+ * it, and here it may be another one than the change was made on. Of a package only the page
+ * around it changes here.
+ */
+function contentAfter(now: ShownContent, change: ShownContent): ShownContent {
+  if (isUploadedVideo(now) && change.kind === 'video') {
+    return { ...now, completionPercent: change.completionPercent };
+  }
+  const isFixed = isPackage(now) && pageOf(now) === null;
+  return isFixed || isUploadedVideo(now) || isUploadedVideo(change) ? now : change;
+}
+
+/** An item that is gone, as a new one. What was uploaded went with it, and its page is kept. */
 function goneItem(draft: Draft, home: Home, item: DraftItem): Draft {
   const pageId = pageOf(item.content);
-  if (isPackage(item.content) && pageId === null) {
+  if (needsUpload(item) && pageId === null) {
     return draft;
   }
   const content = pageId === null ? item.content : ({ kind: 'page', pageId } as const);
@@ -112,13 +139,22 @@ function changeItem(draft: Draft, home: Home, item: DraftItem): Draft {
   if (!now) {
     return goneItem(draft, home, item);
   }
-  // Of a package only the page around it changes here.
-  const isFixed = isPackage(now.content) && pageOf(now.content) === null;
-  const content = isFixed ? now.content : item.content;
+  const content = contentAfter(now.content, item.content);
   const changed = changedTo(now, { ...item, content });
   return draft.map((module) => ({
     ...module,
     items: module.items.map((one) => (one === now ? changed : one)),
+  }));
+}
+
+/** A module and its lesson can have one key: the id of a course that was divided. */
+function hide(draft: Draft, { of, key, hidden }: Extract<Change, { do: 'hide' }>): Draft {
+  if (of === 'module') {
+    return changeModule(draft, key, (module) => ({ ...module, hidden }));
+  }
+  return draft.map((module) => ({
+    ...module,
+    items: module.items.map((item) => (item.key === key ? { ...item, hidden } : item)),
   }));
 }
 
@@ -135,16 +171,13 @@ function moveItem(draft: Draft, key: string, { moduleKey, index }: Place): Draft
   }));
 }
 
-export function applyChange(draft: Draft, change: Change): Draft {
+type LessonChange = Extract<
+  Change,
+  { do: 'add_item' | 'change_item' | 'move_item' | 'remove_item' }
+>;
+
+function applyToLesson(draft: Draft, change: LessonChange): Draft {
   switch (change.do) {
-    case 'add_module':
-      return [...draft, change.module];
-    case 'rename_module':
-      return changeModule(draft, change.key, (module) => ({ ...module, title: change.title }));
-    case 'move_module':
-      return moveModule(draft, change.key, change.index);
-    case 'remove_module':
-      return removeModule(draft, change.key, change.holding);
     case 'add_item':
       return addItem(draft, change.home, change.item);
     case 'change_item':
@@ -153,6 +186,25 @@ export function applyChange(draft: Draft, change: Change): Draft {
       return moveItem(draft, change.key, change.place);
     case 'remove_item':
       return withoutItem(draft, change.item.key);
+  }
+}
+
+export function applyChange(draft: Draft, change: Change): Draft {
+  switch (change.do) {
+    case 'add_module':
+      return [...draft, change.module];
+    case 'rename_module':
+      return changeModule(draft, change.key, (module) => ({ ...module, title: change.title }));
+    case 'move_module':
+      return moveModule(draft, change.key, change.index);
+    case 'hide':
+      return hide(draft, change);
+    case 'open_module':
+      return changeModule(draft, change.key, (module) => ({ ...module, opens: change.opens }));
+    case 'remove_module':
+      return removeModule(draft, change.key, change.holding);
+    default:
+      return applyToLesson(draft, change);
   }
 }
 

@@ -2,10 +2,11 @@
 
 import type { ContextLaunchResponse } from '@open-lms/contracts';
 import { Button } from '@open-lms/maker-ui';
-import { useEffect, useRef, useState, type JSX, type RefObject } from 'react';
+import { useEffect, useRef, useState, type JSX, type MouseEvent, type RefObject } from 'react';
 import { FRAME_NEEDS, FRAME_LIMITS } from '../../_ui/frame-policy';
 import { useCloseWarning } from '../../_ui/useCloseWarning';
 import type { LivePlayable } from '../_course/use-course';
+import { useLessonParts } from '../_course/look';
 import { readMessage, startMessage, type PracticeKind } from './messages';
 import { Bar, Frame, Outcome, Stage } from './Practice.styles';
 import { PracticeTrouble } from './PracticeTrouble';
@@ -79,6 +80,57 @@ function lineOf({ saving, score }: PracticeResult): string {
     : LINE[saving];
 }
 
+/** Save again unmounts while saving. Restore its focus only if the learner didn't move it. */
+function usePracticeRetry({ saving, retry }: PracticeResult) {
+  const close = useRef<HTMLButtonElement>(null);
+  const again = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
+  function onRetry(event: MouseEvent<HTMLButtonElement>) {
+    returnFocus.current = document.activeElement === event.currentTarget;
+    retry();
+  }
+  useEffect(() => {
+    if (saving === 'saving') {
+      return;
+    }
+    if (returnFocus.current && document.activeElement === document.body) {
+      (again.current ?? close.current)?.focus();
+    }
+    returnFocus.current = false;
+  }, [saving]);
+  return { close, again, onRetry };
+}
+
+interface FeedbackProps extends Pick<PracticeStageProps, 'signInPath' | 'onClose'> {
+  result: PracticeResult;
+  broken: boolean;
+}
+
+function Feedback({ result, broken, signInPath, onClose }: FeedbackProps): JSX.Element {
+  const { close, again, onRetry } = usePracticeRetry(result);
+  return (
+    <>
+      <Bar>
+        <Outcome role="status">{lineOf(result)}</Outcome>
+        {/* Closing takes "Save again" away, so it waits for an answer, which always comes. */}
+        <Button
+          ref={close}
+          variant="secondary"
+          disabled={result.saving === 'saving'}
+          onClick={onClose}
+        >
+          Close
+        </Button>
+      </Bar>
+      <PracticeTrouble saving={result.saving} broken={broken} signInPath={signInPath}>
+        <Button ref={again} size="sm" variant="secondary" onClick={onRetry}>
+          Save again
+        </Button>
+      </PracticeTrouble>
+    </>
+  );
+}
+
 /** The coach or roleplay on its own server, inside the course page. */
 export function PracticeStage(props: PracticeStageProps): JSX.Element {
   const { kind, launch, origin, live, signInPath, onClose } = props;
@@ -92,7 +144,7 @@ export function PracticeStage(props: PracticeStageProps): JSX.Element {
   // The button that was pressed has gone: what took its place takes the focus.
   useEffect(() => frame.current?.focus(), []);
   return (
-    <Stage>
+    <Stage className={useLessonParts().stage} data-practice-stage="">
       <Frame
         ref={frame}
         src={launch.launchUrl}
@@ -102,14 +154,7 @@ export function PracticeStage(props: PracticeStageProps): JSX.Element {
         referrerPolicy="origin"
         allowFullScreen
       />
-      <Bar>
-        <Outcome role="status">{lineOf(result)}</Outcome>
-        {/* Closing takes "Save again" away, so it waits for an answer, which always comes. */}
-        <Button variant="secondary" disabled={result.saving === 'saving'} onClick={onClose}>
-          Close
-        </Button>
-      </Bar>
-      <PracticeTrouble {...{ result, broken, signInPath }} />
+      <Feedback {...{ result, broken, signInPath, onClose }} />
     </Stage>
   );
 }

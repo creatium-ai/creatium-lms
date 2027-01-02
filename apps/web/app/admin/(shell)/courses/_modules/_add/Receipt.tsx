@@ -5,11 +5,14 @@ import { RECEIPT as R } from './add-copy';
 import * as S from './add-styles';
 import { isBlank, nameOfNew } from './adding';
 import { KindIcon } from '../../_outline/KindIcon';
+import { aboutFile } from '../../_lesson-file/file-copy';
 import { LessonIcon } from './ChooseStep';
 import { isLinked, TO_PRACTICE, type Choice, type Tiled } from './choices';
 import type { AddForm } from './useAddForm';
 import type { AddTool } from './useAddTool';
 import type { DirectState } from './useDirectLessons';
+import type { LibraryPackage } from './useLibraryPackage';
+import type { NewFile } from './useNewFile';
 import type { Picking } from './usePicking';
 
 interface ReceiptProps {
@@ -18,17 +21,47 @@ interface ReceiptProps {
   picking: Picking;
   direct: DirectState;
   tool: AddTool;
+  file: NewFile;
+  library: LibraryPackage;
   /** The module it goes to. */
   into: string;
   /** Why nothing more fits, or null. */
   limit: string | null;
 }
 
-/** What is about to be added, and where. */
-function about({ choice, form, tool, picking, direct, into }: ReceiptProps): {
+interface About {
   what: string;
   where: string;
-} {
+}
+
+const aboutPackage = ({ target }: LibraryPackage, into: string): About => ({
+  what: target ? R.libraryPackage : R.package,
+  where: R.place(R.allLessons, into),
+});
+
+/** Of a step that adds one lesson. */
+function aboutLesson({ choice, form, tool, file, library, into }: ReceiptProps): About {
+  if (choice === 'package') {
+    return aboutPackage(library, into);
+  }
+  if (choice === 'file') {
+    return { what: file.file ? aboutFile(file.file) : R.file, where: R.place(file.title, into) };
+  }
+  if (choice === 'tool' && tool.view?.kind === 'list') {
+    return { what: R.tool, where: R.place(tool.name, into) };
+  }
+  if (form.isUpload && choice === 'video') {
+    return { what: R.upload, where: R.place('', into) };
+  }
+  if (isLinked(choice)) {
+    return { what: R.of(choice, form.format), where: R.place(nameOfNew(form.values), into) };
+  }
+  return { what: '', where: '' };
+}
+
+/** What is about to be added, and where. */
+function about(props: ReceiptProps): About {
+  const { choice, picking, direct, into } = props;
   if (choice === null) {
     return { what: into, where: direct.review ? '' : 'What you add belongs to this course only' };
   }
@@ -38,16 +71,7 @@ function about({ choice, form, tool, picking, direct, into }: ReceiptProps): {
       ? { what: R.chosen(chosen.length), where: chosen.map(({ title }) => title).join(', ') }
       : { what: R.choose, where: R.place('', into) };
   }
-  if (choice === 'package') {
-    return { what: R.package, where: R.place(R.allLessons, into) };
-  }
-  if (choice === 'tool' && tool.view?.kind === 'list') {
-    return { what: R.tool, where: R.place(tool.name, into) };
-  }
-  if (isLinked(choice)) {
-    return { what: R.of(choice, form.format), where: R.place(nameOfNew(form.values), into) };
-  }
-  return { what: '', where: '' };
+  return aboutLesson(props);
 }
 
 const isTiled = (choice: Choice | null): choice is Tiled =>
@@ -56,13 +80,21 @@ const isTiled = (choice: Choice | null): choice is Tiled =>
 const isPractice = (choice: Choice | null): boolean =>
   TO_PRACTICE.some((practice) => practice === choice);
 
+/** Whether something of the next one is there already. */
+function isTypingIn({ choice, form, file, tool }: ReceiptProps): boolean {
+  if (choice === 'file') {
+    return file.upload.stage.kind !== 'choosing';
+  }
+  return choice === 'tool' ? tool.isTyped : isLinked(choice) && !isBlank(form.values);
+}
+
 /** What the last press did, while there is nothing new to tell about. */
-function saidOf({ choice, form, tool, picking, limit }: ReceiptProps): string {
+function saidOf(props: ReceiptProps): string {
+  const { choice, form, picking, limit } = props;
   if (choice === 'library' && picking.chosen.length > 0) {
     return limit ?? (picking.overLimit ? R.overLimit(picking.room) : '');
   }
-  const isTyping = choice === 'tool' ? tool.isTyped : isLinked(choice) && !isBlank(form.values);
-  return limit ?? (isTyping ? '' : (form.added.at(-1) ?? ''));
+  return limit ?? (isTypingIn(props) ? '' : (form.added.at(-1) ?? ''));
 }
 
 function Sign({ choice }: Pick<ReceiptProps, 'choice'>): JSX.Element | null {

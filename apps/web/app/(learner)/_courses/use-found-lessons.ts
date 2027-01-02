@@ -4,6 +4,7 @@ import { type FoundLesson, MAX_SEARCH_LENGTH, MIN_LESSON_SEARCH_LENGTH } from '@
 import { useEffect, useRef, useState } from 'react';
 import { notYetIn } from '../../_ui/not-yet-in';
 import { findLessons } from '../_client/lesson-search';
+import type { ClientFailure } from '../_client/learner-api';
 import type { CourseFilter } from './filter-rows';
 
 const PAUSE_MS = 300;
@@ -13,7 +14,7 @@ interface Found {
   words: string;
   items: readonly FoundLesson[];
   cursor: string | null;
-  status: 'idle' | 'loading' | 'failed';
+  status: 'idle' | 'loading' | 'failed' | 'deactivated';
   /** Where the lessons added last start; -1 before any were added. */
   firstAdded: number;
 }
@@ -39,12 +40,37 @@ export const keyOfLesson = ({ itemId, courseId }: FoundLesson): string => itemId
 
 type Page = Awaited<ReturnType<typeof findLessons>>;
 
-/** `before` are the lessons this page comes after. */
-function withPage(now: Found, words: string, before: readonly FoundLesson[], page: Page): Found {
-  if (!page.ok) {
-    const cursor = before.length > 0 ? now.cursor : null;
-    return { words, items: before, cursor, status: 'failed', firstAdded: -1 };
+/** The lesson to go on from has another place now, so only the first page can be asked for. */
+const hasMoved = (cursor: string | null, page: Page): boolean =>
+  cursor !== null && !page.ok && page.failure.code === 'validation_failed';
+
+/** Keep visible matches during a temporary failure while restarting the same search at page one. */
+const canKeepMatches = (now: Found, words: string, status: number): boolean =>
+  now.words === words && (status === 0 || status === 429 || status >= 500);
+
+function refused(now: Found, words: string, cursor: string | null, failure: ClientFailure): Found {
+  const { code, status } = failure;
+  if (status === 403 && code === 'deactivated') {
+    return { ...NONE, words, status: 'deactivated' };
   }
+  if (status === 401 || status === 403) {
+    return { ...NONE, words, status: 'failed' };
+  }
+  const before = cursor === null ? [] : now.items;
+  return {
+    words,
+    items: canKeepMatches(now, words, status) ? now.items : before,
+    cursor: before.length > 0 ? cursor : null,
+    status: 'failed',
+    firstAdded: -1,
+  };
+}
+
+function withPage(now: Found, words: string, cursor: string | null, page: Page): Found {
+  if (!page.ok) {
+    return refused(now, words, cursor, page.failure);
+  }
+  const before = cursor === null ? [] : now.items;
   const added = notYetIn(before, page.data.items, keyOfLesson);
   return {
     words,
@@ -64,8 +90,13 @@ export function useFoundLessons(filter: CourseFilter): LessonsFound {
     const requested = generation.current;
     const page = await findLessons(words, cursor);
     // They typed on, or left: this answer is to a question nobody asks any more.
-    if (requested === generation.current) {
-      setFound((now) => withPage(now, words, cursor === null ? [] : now.items, page));
+    if (requested !== generation.current) {
+      return;
+    }
+    if (hasMoved(cursor, page)) {
+      await ask(null);
+    } else {
+      setFound((now) => withPage(now, words, cursor, page));
     }
   };
   useEffect(() => {

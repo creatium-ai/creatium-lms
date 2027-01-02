@@ -13,6 +13,7 @@ import {
 } from './connections.ts';
 import {
   confirmCompletion,
+  NOT_FOUND,
   launchCourse,
   listCourses,
   NOT_VALID,
@@ -23,13 +24,13 @@ import {
   reportProgress,
   type Answer,
 } from './learning.ts';
-import { uploadedFile } from './courses.ts';
+import { answerLearnerFile, LESSON_FILES } from './lesson-files.ts';
 import { searchLessons } from './lesson-search.ts';
 import { answerMedia } from './media.ts';
 import { listPaths, readPath } from './my-paths.ts';
 import { readSummary } from './my-summary.ts';
-import { withItems, type MockEnrolment } from './courses.ts';
-import { launchItem, readOutline } from './outline.ts';
+import { itemsOf, withItems, type MockEnrolment } from './courses.ts';
+import { contentToRead, launchItem, readOutline } from './outline.ts';
 import {
   answerCalendar,
   answerCalendarLink,
@@ -43,6 +44,8 @@ import {
   saveOwnPassword,
   turnOffOwnTwoStep,
 } from './own-sign-in.ts';
+import { answerCertificateFile, awardFrom } from './certificates.ts';
+import { myGrades } from './grades.ts';
 import { answerPackage } from './package-content.ts';
 import { BROKEN_REQUEST_ID, type MockFailure } from './personas.ts';
 import { answerPreview, answerUploaded } from './playback.ts';
@@ -54,7 +57,9 @@ import {
   type CallName,
   type Session,
 } from './sessions.ts';
+import { certificateEnds, renewCourse } from './renewals.ts';
 import { answerTool } from './tool-page.ts';
+import { uploadedFile } from './uploaded-file.ts';
 
 const ID = '([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})';
 const ANY = '([^/]+)';
@@ -164,6 +169,27 @@ const ROUTES: readonly Route[] = [
   },
   {
     method: 'GET',
+    path: new RegExp(`^/me/courses/${ANY}/certificate$`),
+    name: 'certificate',
+    run: ({ id, session }) => {
+      const body = awardFrom(session, id);
+      return body ? { ok: true, body } : NOT_FOUND;
+    },
+  },
+  {
+    method: 'POST',
+    path: new RegExp(`^/me/courses/${ANY}/certificate/renewal$`),
+    name: 'certificate',
+    run: withId((c) => renewCourse(c.session, c.id)),
+  },
+  {
+    method: 'GET',
+    path: new RegExp(`^/me/courses/${ANY}/grades$`),
+    name: 'grades',
+    run: ({ id }) => ({ ok: true, body: myGrades(id) }),
+  },
+  {
+    method: 'GET',
     path: new RegExp(`^/me/courses/${ANY}$`),
     name: 'read',
     run: withId((c) => readCourse(c.session, c.id)),
@@ -253,9 +279,9 @@ function send(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
-function fail(res: ServerResponse, { status, code }: MockFailure): void {
+function fail(res: ServerResponse, { status, code, details }: MockFailure): void {
   const message = `mock ${code}: this text must never reach the page`;
-  send(res, status, { error: { code, message, requestId: BROKEN_REQUEST_ID } });
+  send(res, status, { error: { code, message, details, requestId: BROKEN_REQUEST_ID } });
 }
 
 async function bodyOf(req: IncomingMessage): Promise<unknown> {
@@ -298,6 +324,8 @@ interface Control {
   count?: number;
   dueAt?: string;
   endsAt?: string | null;
+  opensAt?: string;
+  title?: string;
 }
 
 /** The course and, when it is made of modules, everything in it. */
@@ -335,29 +363,70 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
   'slow-answers': (session, { count }) => void (session.answerAfterMs = count ?? 0),
   // Addresses given from now on work this long.
   'short-playback': (session, { count }) => void (session.playbackSeconds = count ?? 1),
+  // The file of a course, or of one lesson by its own id.
   'replace-file': (session, { courseId }) =>
-    session.enrolments.forEach(({ course }) => {
+    withItems(session.enrolments).forEach(({ course }) => {
       if (course.id === courseId && course.content?.kind === 'video') {
         course.content = { ...course.content, file: uploadedFile(randomUUID()) };
       }
+      if (course.id === courseId && course.content?.kind === 'file') {
+        course.content = { kind: 'file', file: LESSON_FILES.slides.file };
+      }
     }),
   // An admin turns on that the lessons of a course open in order.
+  prerequisite: (session, { courseId }) =>
+    heldIn(session, courseId).forEach((held) => void (held.course.prerequisite = true)),
   'in-order': (session, { courseId }) =>
     heldIn(session, courseId).forEach((held) => void (held.course.inOrder = true)),
   unpublish: (session, { courseId }) =>
     heldIn(session, courseId).forEach((held) => void (held.course.published = false)),
   remove: (session, { courseId }) =>
     heldIn(session, courseId).forEach((held) => void (held.removed = true)),
+  // An admin marks the course as completed, at 01:30 in India: still the day before in UTC.
+  'mark-complete': (session, { courseId }) =>
+    session.enrolments
+      .filter(({ course }) => course.id === courseId)
+      .forEach((held) => {
+        held.completedAt = '2026-12-10T20:00:00.000Z';
+        held.completedDay = '2026-12-11';
+        held.completedByHand = true;
+      }),
+  // They finished it almost a year ago, and its certificate ends in so many days.
+  'certificate-ends': (session, { courseId, count }) =>
+    session.enrolments
+      .filter(({ course }) => course.id === courseId)
+      .forEach((held) => certificateEnds(held, count ?? 1)),
   // An admin gives the course another due date.
   'set-due': (session, { courseId, dueAt }) =>
     session.enrolments
       .filter(({ course }) => course.id === courseId)
       .forEach((held) => void (held.dueAt = dueAt ?? null)),
+  'set-course-titles': (session, { title }) => {
+    if (!title) {
+      return;
+    }
+    for (const held of session.enrolments) {
+      held.course = { ...held.course, title };
+    }
+  },
   // An admin sets or takes away the day the person's access ends.
   'set-end': (session, { courseId, endsAt }) =>
     session.enrolments
       .filter(({ course }) => course.id === courseId)
       .forEach((held) => void (held.endsAt = endsAt ?? null)),
+  // An author gives a lesson the day it opens.
+  'opens-at': (session, { courseId, itemId, opensAt }) =>
+    heldIn(session, courseId)
+      .flatMap((held) => itemsOf(held))
+      .filter(({ course }) => course.id === itemId)
+      .forEach(({ course }) => void (course.opensAt = opensAt)),
+  'optional-item': (session, { courseId, itemId }) =>
+    heldIn(session, courseId)
+      .flatMap(({ modules }) => modules?.flatMap(({ items }) => items) ?? [])
+      .filter(({ course }) => course.id === itemId)
+      .forEach(({ course }) => {
+        course.optional = true;
+      }),
   // An author takes one item out of a course.
   'remove-item': (session, { courseId, itemId }) =>
     heldIn(session, courseId)
@@ -402,8 +471,21 @@ function answerStoppedMe(req: IncomingMessage, res: ServerResponse): boolean {
   return failure !== null;
 }
 
+const answerFile = (req: IncomingMessage, res: ServerResponse, url: URL): boolean =>
+  answerLearnerFile(req, res, url, (courseId, itemId) =>
+    contentToRead(sessionFor(tokenOf(req.headers.authorization)), courseId, itemId),
+  );
+
 // Each knows its own addresses, and is false for any other.
-const CONTENT = [answerCalendar, answerUploaded, answerPackage, answerTool, answerMedia];
+const CONTENT = [
+  answerCalendar,
+  answerCertificateFile,
+  answerUploaded,
+  answerFile,
+  answerPackage,
+  answerTool,
+  answerMedia,
+];
 
 /** Answers a learner route, test address or content address. False when it is none of them. */
 export function answerLearner(req: IncomingMessage, res: ServerResponse, url: URL): boolean {

@@ -168,15 +168,16 @@ The page is about this open-source project. To change its words, edit
 
 ## Change the brand
 
-An admin changes how the company looks on **Admin > Brand**, then presses **Publish**. The first time, the setup steps ask for the logo and the color too. People
+An admin changes how the company looks on **Admin > Brand**. Colors and the theme save themselves, with
+**Undo** beside them. The logo and pictures wait for **Publish**. The first time, the setup steps ask for the logo and the color too. People
 see it from the next page they open. Every change is in the audit log.
 
 | Choice        | In the admin                        | On the learner screens              |
 | ------------- | ----------------------------------- | ----------------------------------- |
 | Learner theme | Not shown                           | All of them                         |
 | Color         | The menu, headings and buttons      | Paper, Atlas: buttons. Room: glass  |
-| Logo          | In the menu                         | In the menu, in place of `LMS_LOGO` |
-| Tab icon      | In the browser tab                  | In the browser tab                  |
+| Logo          | In the menu, if about square        | In the menu, in place of `LMS_LOGO` |
+| Tab icon      | In the tab, and for a wide logo     | In the browser tab                  |
 | Learner home  | Not shown                           | The picture behind every screen     |
 | Admin home    | Behind the greeting on Home         | Not shown                           |
 | Sign-in page  | On sign-in at the company’s address | On sign-in at the company’s address |
@@ -186,7 +187,7 @@ In the Room theme the learner screens stay dark glass, because they are drawn fo
 
 The **Tab icon** row follows the logo until you choose an icon. The browser fits it inside a
 transparent square up to 256 pixels across. **Get my brand** can suggest a website icon if it is
-square and at least 32 pixels across. **Undo** discards drafts and **Reset** restores the fallback
+square and at least 32 pixels across. **Undo** at the top discards drafts and **Reset** restores the fallback
 when you publish.
 
 A logo or picture can be an SVG, PNG, JPG or WebP. The browser makes it smaller before it is sent,

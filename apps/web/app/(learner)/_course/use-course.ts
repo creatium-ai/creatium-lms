@@ -3,6 +3,7 @@
 import type { AttemptProgress, LaunchResponse, LinkOpening } from '@open-lms/contracts';
 import { useCallback } from 'react';
 import type { LinkShown } from '../../_api/link-activity';
+import type { MyOutline } from '../../_api/my-outline';
 import type { MyCourse } from '../../_api/my-course';
 import { shareSoFar } from '../../admin/_ui/percent';
 import { launch, readCourse, type ClientResult } from '../_client/learner-api';
@@ -14,8 +15,16 @@ import { useLive } from './use-live';
 /** What a player plays: a whole course, or one item of a course made of several. */
 export type Playable = Pick<
   MyCourse,
-  'state' | 'available' | 'completedAt' | 'attempt' | 'endsAt' | 'ended'
+  | 'state'
+  | 'renewing'
+  | 'available'
+  | 'completedAt'
+  | 'completedDay'
+  | 'attempt'
+  | 'endsAt'
+  | 'ended'
 > & {
+  outline?: MyOutline;
   /** Only a link that is an item says what it is and where it opens. */
   course: Omit<MyCourse['course'], 'objectives' | 'coverPhoto' | 'coverVersion'> & LinkShown;
 };
@@ -39,7 +48,7 @@ export interface LivePlayable {
   /** Reads it, and changes nothing here. */
   read(): Promise<ClientResult<Playable>>;
   /** Takes the server's answer about the attempt, from a launch, a report or a confirmation. */
-  took(attempt: AttemptProgress): void;
+  took(attempt: AttemptProgress, outline?: MyOutline): void;
   /** Reads it again, and shows what came. */
   refresh(): Promise<void>;
   /** A call was refused for good. */
@@ -53,12 +62,15 @@ export interface LiveCourse extends LivePlayable {
 
 function withAttempt(course: MyCourse, attempt: AttemptProgress): MyCourse {
   const completedAt = course.completedAt ?? attempt.completedAt;
+  // Taken again for a new certificate, it keeps its first day but is done only once this is.
+  const isDone = (course.renewing ? attempt.completedAt : completedAt) !== null;
   return {
     ...course,
     course: movedOn(course.course),
     attempt,
     completedAt,
-    state: completedAt === null ? 'in_progress' : 'completed',
+    renewing: course.renewing && !isDone,
+    state: isDone ? 'completed' : 'in_progress',
   };
 }
 

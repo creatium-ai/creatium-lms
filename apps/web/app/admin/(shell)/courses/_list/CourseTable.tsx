@@ -51,7 +51,7 @@ const LIBRARY_COLUMNS: readonly TableColumn<CourseCard>[] = [
   {
     key: 'changed',
     header: 'Changed',
-    cell: ({ changed }) => (changed === null ? null : <LocalDate iso={changed} brief />),
+    cell: ({ changed }) => (changed === null ? null : <LocalDate iso={changed} short dayFirst />),
   },
 ];
 

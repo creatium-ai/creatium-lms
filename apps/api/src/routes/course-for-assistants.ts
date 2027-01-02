@@ -20,7 +20,7 @@ import { noSuchCourse } from './course-shapes.js';
 import { courseContentTool, courseLink } from './managed-course-tools.js';
 
 const LEFT_OUT =
-  'The descriptions and addresses of the lessons: this course is too long to send whole.';
+  'The descriptions and addresses of the lessons, the names of their files and any package notes: this course is too long to send whole.';
 
 const pageIdOf = ({ content }: CourseItem): string | undefined =>
   content.kind === 'page' ? content.pageId : undefined;
@@ -32,8 +32,13 @@ function toLesson(item: CourseItem, revisions: ReadonlyMap<string, number>): Les
     id,
     title,
     kind: content.kind,
+    ...(item.optional && { optional: true }),
+    ...(item.hidden && { hidden: true }),
+    ...(item.opens && { opens: item.opens }),
+    ...(item.package?.prerequisiteNote && { prerequisiteNote: item.package.prerequisiteNote }),
     description,
     ...('url' in content && { url: content.url }),
+    ...(content.kind === 'file' && { fileName: content.file.fileName }),
     ...(pageId && { pageId, pageRevision: revisions.get(pageId) }),
     started,
   };
@@ -46,7 +51,9 @@ function fitting(content: CourseContentForAssistant): CourseContentForAssistant 
   }
   const modules = content.modules.map((module) => ({
     ...module,
-    lessons: module.lessons.map(({ description: _, url: __, ...lesson }) => lesson),
+    lessons: module.lessons.map(
+      ({ description: _, url: __, fileName: ___, prerequisiteNote: ____, ...lesson }) => lesson,
+    ),
   }));
   return { ...content, modules, leftOut: LEFT_OUT };
 }
@@ -54,9 +61,11 @@ function fitting(content: CourseContentForAssistant): CourseContentForAssistant 
 async function lessonsOf(db: Database, organisationId: string, { modules }: CourseModules) {
   const pageIds = modules.flatMap(({ items }) => items.flatMap((item) => pageIdOf(item) ?? []));
   const revisions = await pageRevisions(db, organisationId, pageIds);
-  return modules.map(({ id, title, items }) => ({
+  return modules.map(({ id, title, hidden, opens, items }) => ({
     id,
     title,
+    ...(hidden && { hidden: true as const }),
+    ...(opens && { opens }),
     lessons: items.map((item) => toLesson(item, revisions)),
   }));
 }

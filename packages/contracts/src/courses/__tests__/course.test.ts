@@ -7,12 +7,20 @@ import {
   MAX_DESCRIPTION_LENGTH,
   MAX_SEARCH_LENGTH,
   MAX_TITLE_LENGTH,
+  ModuleCounts,
   UpdateCourseBody,
 } from '../course.js';
 import { EnrolmentParams } from '../enrolment.js';
 import { DEFAULT_PAGE_SIZE, MAX_CURSOR_LENGTH, MAX_PAGE_SIZE, PageQuery } from '../paging.js';
 
 const content = { kind: 'link', url: 'https://example.test/a' };
+
+it('reads lesson counts with and without a separate optional count', () => {
+  const previous = { modules: 1, items: 1 };
+  const current = { ...previous, optional: 2 };
+  expect(ModuleCounts.parse(previous)).toEqual(previous);
+  expect(ModuleCounts.parse(current)).toEqual(current);
+});
 
 describe('creating a course', () => {
   it('needs only a title, with the spaces around it removed', () => {
@@ -150,6 +158,22 @@ describe('a progress report', () => {
     ['a part without an end', { positionSeconds: 1, watchedSeconds: 1, seen: [[1, null]] }],
   ])('refuses %s', (_, body) => {
     expect(ProgressReportBody.safeParse({ launchId, ...body }).success).toBe(false);
+  });
+
+  it('may say which file the player shows', () => {
+    const body = { launchId, positionSeconds: 1, watchedSeconds: 1 };
+    expect(ProgressReportBody.parse({ ...body, videoId: launchId })).toMatchObject({
+      videoId: launchId,
+    });
+    expect(ProgressReportBody.safeParse({ ...body, videoId: 'x' }).success).toBe(false);
+  });
+
+  it('accepts only positive integer report sequences when supplied', () => {
+    const body = { launchId, positionSeconds: 20, watchedSeconds: 60 };
+    expect(ProgressReportBody.parse({ ...body, reportSequence: 2 }).reportSequence).toBe(2);
+    for (const reportSequence of [0, -1, 1.5, '1', Number.MAX_SAFE_INTEGER + 1]) {
+      expect(ProgressReportBody.safeParse({ ...body, reportSequence }).success).toBe(false);
+    }
   });
 
   it('accepts fractions of a second', () => {

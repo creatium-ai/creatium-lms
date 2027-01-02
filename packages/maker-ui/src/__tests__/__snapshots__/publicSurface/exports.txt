@@ -84,6 +84,7 @@ PaletteIcon
 PanelCard
 PencilIcon
 PersonIcon
+PhoneIcon
 PlayIcon
 PlusIcon
 REDUCED_MOTION_QUERY
@@ -128,6 +129,8 @@ TrendUpIcon
 TruncatedText
 UploadIcon
 UsersIcon
+WINDOW_HEIGHT
+WINDOW_TOP
 appShellExamples
 ariaSort
 avatarExamples

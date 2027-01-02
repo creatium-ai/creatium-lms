@@ -78,6 +78,7 @@ const cleanColumn =
 export const cleanState = cleanColumn('state');
 export const cleanLive = cleanColumn('live');
 export const cleanRecord = cleanColumn('record');
+export const cleanAnswers = cleanColumn('answers');
 
 /** An object can be a person too. Only a thing to learn from is kept, by its id and its names. */
 function activityOf(object: unknown): unknown {
@@ -100,7 +101,11 @@ export function cleanStatement(row: PersonRow, email: string): PersonRow {
   return { ...rest, statement: cleanSaved(kept, email) };
 }
 
-const isId = (value: unknown): boolean => typeof value === 'string' && UUID.test(value);
+/** An id, or a list of them. */
+const isId = (value: unknown): boolean =>
+  Array.isArray(value)
+    ? value.length > 0 && value.every(isId)
+    : typeof value === 'string' && UUID.test(value);
 
 /** Notes the staff wrote for each other, by the action that keeps them. */
 const FOR_STAFF: Readonly<Record<string, string>> = { 'enrolment.marked_complete': 'reason' };

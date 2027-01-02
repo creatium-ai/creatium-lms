@@ -91,7 +91,7 @@ describe('My courses', () => {
     showFinished();
     const when = row('Fire safety at work').querySelector('time');
     expect(when?.getAttribute('datetime')).toBe('2026-12-05T10:00:00.000Z');
-    expect(when?.textContent).toBe('5 Dec 2026');
+    expect(when?.textContent).toBe('Dec 5, 2026');
     expect(row('Fire safety at work').textContent).toContain('Completed');
   });
 
@@ -124,10 +124,10 @@ describe('a finished course with a lesson added since', () => {
     itemCounts: { total: 3, completed: 2 },
   };
 
-  it('is to do again, says there is a new lesson, and is no longer under Finished', () => {
+  it('says how many required lessons are left and leaves Finished', () => {
     show(list([course(1, 'First'), course(2, SECOND, grown)]));
-    expect(within(row(SECOND)).getByText('1 new lesson')).toBeTruthy();
-    expect(row(SECOND).textContent).toContain('Completed 5 Dec 2026');
+    expect(within(row(SECOND)).getByText('1 required lesson left')).toBeTruthy();
+    expect(row(SECOND).textContent).toContain('Completed Dec 5, 2026');
     showFinished();
     expect(screen.getByText('Courses you finish show here.')).toBeTruthy();
   });
@@ -139,7 +139,7 @@ describe('a finished course with a lesson added since', () => {
     cleanup();
     show(list([course(2, SECOND, grown)]));
     expect(active().getByRole('link', { name: `Continue ${SECOND}` })).toBeTruthy();
-    expect(active().getByText('1 new lesson')).toBeTruthy();
+    expect(active().getByText('1 required lesson left')).toBeTruthy();
   });
 });
 
@@ -224,6 +224,32 @@ describe('Show more courses', () => {
     expect(fetchCourses).toHaveBeenCalledWith('cursor-2');
   });
 
+  it.each([false, true])(
+    'handles focus after a final page with no new courses (moved: %s)',
+    async (moved) => {
+      const first = course(1, 'First');
+      const response = Promise.withResolvers<ClientResult<MyCourseList>>();
+      vi.mocked(fetchCourses).mockReturnValueOnce(response.promise);
+      show(list([first], 'cursor-2'));
+      more().focus();
+      fireEvent.click(more());
+      const filter = screen.getByRole('button', { name: 'To do' });
+      if (moved) {
+        filter.focus();
+      }
+      response.resolve({ ok: true, data: list([first]) });
+
+      await waitFor(() => {
+        expect(screen.queryByRole('button', { name: SHOW_MORE })).toBeNull();
+        const target = moved ? filter : row('First').closest('[tabindex="-1"]');
+        expect(target).not.toBeNull();
+        expect(document.activeElement).toBe(target);
+        expect(document.activeElement).not.toBe(document.body);
+      });
+      expect(titles()).toEqual(['First']);
+    },
+  );
+
   it('goes away after the last page', async () => {
     answer({ ok: true, data: list([course(2, SECOND)]) });
     show(list([course(1, 'First')], 'cursor-2'));
@@ -245,7 +271,7 @@ describe('Show more courses', () => {
     show(list([course(1, 'First')], 'cursor-2'));
     fireEvent.click(more());
     await waitFor(() => expect(document.activeElement).toBe(within(row(SECOND)).getByRole('link')));
-    expect(screen.getByRole('status').textContent).toBe('Showing 2 courses.');
+    expect(screen.getByRole('status').textContent).toBe('Loaded 2 enrolled courses.');
   });
 
   it('takes focus to the page when what it added is under the other filter', async () => {
@@ -253,7 +279,7 @@ describe('Show more courses', () => {
     show(list([course(1, 'First')], 'cursor-2'));
     fireEvent.click(more());
     await waitFor(() => expect(document.activeElement).not.toBe(document.body));
-    expect(screen.getByRole('status').textContent).toBe('Showing 2 courses.');
+    expect(screen.getByRole('status').textContent).toBe('Loaded 2 enrolled courses.');
   });
 
   it('keeps focus in the list when the first course added cannot be opened', async () => {
@@ -291,6 +317,7 @@ describe('Show more courses', () => {
 
   it.each([
     ['the sign-in has ended', 'unauthenticated', 401],
+    ['an administrator turned off the account', 'deactivated', 403],
     ['the cursor is no longer good', 'validation_failed', 400],
   ])('asks the server for the page again when %s', async (_name, code, status) => {
     refuse(code, status);
