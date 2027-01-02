@@ -44,7 +44,8 @@ export const users = pgTable(
     scimName: jsonb('scim_name').$type<ScimName>(),
     /** DELETE withdraws the resource from SCIM but keeps the learner's history. */
     scimDeletedAt: timestamp('scim_deleted_at', { withTimezone: true }),
-    /** Of the browser they last learned in. Only for the day on their certificates. */
+    /** Of the browser they last learned in. Only for the day on their certificates.
+     * Empty for a deactivated account. */
     timeZone: text('time_zone'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true })

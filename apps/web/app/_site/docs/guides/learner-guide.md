@@ -25,7 +25,7 @@ It works the same on a phone. You can use it with only a keyboard too: see [Acce
 
 ## The day on your certificate
 
-A certificate has the day it was for you when you finished the course. For this, the LMS keeps the time zone of the browser you last learned in, and nothing else about where you are. Your admin does not see it. It is in the copy of your data, and is deleted with your account. The day on a certificate you already have does not change when you travel.
+A certificate has the day it was for you when you finished the course. For this, the LMS keeps the time zone of the browser you last learned in, and nothing else about where you are. No screen shows it to an admin. It is only in the copy of your data, which you or your admin can download, and it is cleared when your account is turned off. The day on a certificate you already have does not change when you travel.
 
 ## If you get an email about a sign-in change
 

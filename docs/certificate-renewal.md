@@ -13,7 +13,8 @@ button beside the certificate.
   expires, it runs from that day. Finished on that day or later, it runs from the day of finishing. How
   long it runs is what the course says at that moment.
 - **The day on a certificate** is the learner's own, in the time zone of the browser they last learned
-  in (`users.time_zone`, set by `PUT /me/time-zone`, which no route reads back). It is UTC when none
+  in (`users.time_zone`, set by `PUT /me/time-zone`, which only the copy of a
+  person's data gives back, and which is cleared when their account is turned off). It is UTC when none
   is known, and the day an admin chose for a mark by hand. It is set when the course is finished and
   stays: also for certificates from before the zone was kept. A certificate expires when its expiration
   day begins for the learner, in the zone they were last in.

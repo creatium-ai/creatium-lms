@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { users } from '../schema.js';
 import { type Database } from '../sign-in.js';
 
@@ -33,7 +33,7 @@ interface Me {
 /**
  * Keeps the zone the person's browser is in, for the day on their certificates. It is said on each
  * visit, and written only when it changed. False for a zone this Postgres does not know: then the
- * one from before stays. Not a change of the person for a directory, so `updated_at` stays too.
+ * one from before stays. Turning the account off clears it, and a page still open adds none. Not a change of the person for a directory, so `updated_at` stays too.
  */
 export async function keepOwnTimeZone(db: Database, me: Me, said: string): Promise<boolean> {
   const mine = and(eq(users.id, me.id), eq(users.organisationId, me.organisationId));
@@ -55,7 +55,7 @@ export async function keepOwnTimeZone(db: Database, me: Me, said: string): Promi
     .with(known)
     .update(users)
     .set({ timeZone: sql`(select name from known)`, updatedAt: sql`${users.updatedAt}` })
-    .where(and(mine, sql`exists (select 1 from known)`))
+    .where(and(mine, ne(users.status, 'deactivated'), sql`exists (select 1 from known)`))
     .returning({ id: users.id });
   return saved.length > 0;
 }

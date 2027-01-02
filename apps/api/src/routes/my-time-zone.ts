@@ -5,7 +5,7 @@ import { type Api } from '../http/route.js';
 
 /**
  * The time zone of the caller's browser, which decides the day on their certificates. Whose it is
- * comes from the token. No route reads it back, and it goes into no log.
+ * comes from the token. Only the copy of their data gives it back, and it goes into no log.
  */
 export function registerMyTimeZoneRoute(api: Api, db: () => Database): void {
   api.route({
