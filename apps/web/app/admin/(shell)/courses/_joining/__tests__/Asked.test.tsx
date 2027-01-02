@@ -38,8 +38,8 @@ it('names each course people ask for, with the way to its people', async () => {
 });
 
 it.each([
-  [1, /And 1 more course\./],
-  [4, /And 4 more courses\./],
+  [1, 'And 1 more course. It shows here as you answer these.'],
+  [4, 'And 4 more courses. They show here as you answer these.'],
 ])('says that there are %i more', async (more, words) => {
   found({ courses: [course], more });
   await show();

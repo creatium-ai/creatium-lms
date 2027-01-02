@@ -41,7 +41,7 @@ export const ASKED_COPY = { title: 'People ask to join' } as const;
 export const requestsText = (count: number): string =>
   count === 1 ? '1 request' : `${count} requests`;
 export const moreCourses = (count: number): string =>
-  `And ${count} more ${count === 1 ? 'course' : 'courses'}. They show here as you answer these.`;
+  `And ${count} more ${count === 1 ? 'course. It shows' : 'courses. They show'} here as you answer these.`;
 
 const people = (count: number): string => (count === 1 ? '1 person' : `${count} people`);
 

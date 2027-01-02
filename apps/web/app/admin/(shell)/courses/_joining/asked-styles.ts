@@ -16,8 +16,11 @@ export const List = styled('ul')(({ theme }) => ({
     columnGap: theme.maker.space.sm,
     minWidth: 0,
   },
-  '& a': { minWidth: 0, overflowWrap: 'anywhere' },
+  '& a': { minWidth: 0, overflowWrap: 'anywhere', lineHeight: 1.5 },
 }));
 
 /** An element of its own, so that the list above knows it is not the last one. */
-export const More = styled('span')({ display: 'block' });
+export const More = styled('span')(({ theme }) => ({
+  display: 'block',
+  marginTop: theme.maker.space.xs,
+}));
