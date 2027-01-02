@@ -1,6 +1,7 @@
 import { MAX_COURSE_ITEMS, MAX_COURSE_MODULES } from '@open-lms/contracts';
 import { refusedFile } from '../refused.js';
 import { type Archive } from './archive.js';
+import { isSectionRestricted } from './restricted.js';
 import { allAt, at, type Element, textAt, type XmlReader } from './xml.js';
 
 const BACKUP_XML = 'moodle_backup.xml';
@@ -29,8 +30,8 @@ export interface Section {
   id: string;
   title: string;
   isHidden: boolean;
-  /** Who can open it and when, as Moodle keeps it. */
-  availability: string;
+  /** Whether only some people can open it, or only on some days. */
+  isRestricted: boolean;
   summary: string;
   format: string;
   activities: Activity[];
@@ -108,7 +109,7 @@ async function sectionOf(
     number,
     title: titleOf(textAt(section, 'name'), number),
     isHidden: textAt(section, 'visible') === HIDDEN,
-    availability: textAt(section, 'availabilityjson'),
+    isRestricted: isSectionRestricted(section),
     summary: textAt(section, 'summary'),
     format: textAt(section, 'summaryformat'),
     activities: inOrder(own, textAt(section, 'sequence')),

@@ -9,6 +9,7 @@ import { type CourseFile } from '../format.js';
 import { type DraftFiles } from './draft.js';
 import { linesOf, pageOf, picturesOf, readText } from './html/page.js';
 import { type Activity } from './outline.js';
+import { isRestricted } from './restricted.js';
 import { areaOf, type StoredFiles } from './stored-files.js';
 import { type Uploads, type Why } from './uploads.js';
 import { at, type Element, textAt, type XmlReader } from './xml.js';
@@ -39,11 +40,6 @@ export interface Tools {
 const PLUGIN_FILE = '@@PLUGINFILE@@';
 const HIDDEN = '0';
 const CUT = '…';
-/** Each condition has a type: a date, a grade, a group. */
-const CONDITION = /"type"\s*:/;
-
-/** Whether only some people can open it, or from some day. */
-export const isRestricted = (availability: string): boolean => CONDITION.test(availability);
 
 /** One line without what cannot be seen or kept. */
 export const oneLineOf = (text: string): string =>
@@ -182,7 +178,7 @@ async function settingsOf({ xml }: Tools, folder: string, isInHidden: boolean) {
   const before = isInHidden ? textAt(settings, 'visibleold') : '';
   const visible = before || textAt(settings, 'visible');
   const isHidden = [visible, textAt(settings, 'visibleoncoursepage')].includes(HIDDEN);
-  return { isHidden, hasCondition: isRestricted(textAt(settings, 'availability')) };
+  return { isHidden, hasCondition: isRestricted(settings) };
 }
 
 /** Whether an activity of this kind has its like here. */

@@ -16,7 +16,6 @@ import { DraftFiles } from './draft.js';
 import { linesOf } from './html/page.js';
 import {
   canBeLesson,
-  isRestricted,
   type Lesson,
   lessonFrom,
   type Made,
@@ -73,7 +72,7 @@ class Converter {
     if (section.summary) {
       await this.add(module, itself, () => this.summaryOf(section, title));
     }
-    if (isRestricted(section.availability)) {
+    if (section.isRestricted) {
       this.leftOut.add({ section: title, ...itself, why: 'restriction' });
     }
     for (const activity of section.activities) {
