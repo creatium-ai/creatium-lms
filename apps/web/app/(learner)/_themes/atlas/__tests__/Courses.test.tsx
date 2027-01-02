@@ -129,8 +129,10 @@ it('keeps the courses of a learning path in their order, two rows of them first'
       'listitem',
     );
   expect(list()).toHaveLength(8);
+  screen.getByRole('button', { name: 'Show all 9 in this path' }).focus();
   press('Show all 9 in this path');
   expect(list()).toHaveLength(9);
+  expect(document.activeElement).toBe(list()[8]?.querySelector('a'));
   // The last one is not in the list of courses yet: only its name and place are known.
   expect(list()[8]?.textContent).toBe('Course 99');
 });

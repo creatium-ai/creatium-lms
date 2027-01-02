@@ -61,11 +61,26 @@ describe('learning paths on My courses', () => {
     expect(within(second as HTMLElement).getByText('Active')).toBeTruthy();
   });
 
-  it('opens a long path a few courses at a time', () => {
-    show(8, [aLearnerPath('Everything', numbers(8).map(named))]);
+  it('focuses the newly revealed course in this path even when it appears elsewhere', () => {
+    show(8, [
+      aLearnerPath('First week', [named(1), named(7)]),
+      aLearnerPath('Everything', numbers(8).map(named)),
+    ]);
     expect(stepsOf('Everything')).toHaveLength(6);
-    fireEvent.click(screen.getByRole('button', { name: 'Show all 8 in this path' }));
+    const more = screen.getByRole('button', { name: 'Show all 8 in this path' });
+    more.focus();
+    fireEvent.click(more);
     expect(stepsOf('Everything')).toHaveLength(8);
+    expect(document.activeElement).toBe(stepsOf('Everything')[6]?.querySelector('a'));
+  });
+
+  it('keeps focus in search when a filter reveals another step', () => {
+    show(8, [aLearnerPath('Everything', numbers(8).map(named))]);
+    const search = screen.getByRole('searchbox');
+    search.focus();
+    fireEvent.change(search, { target: { value: '8' } });
+    expect(stepsOf('Everything')).toHaveLength(1);
+    expect(document.activeElement).toBe(search);
   });
 
   it('starts with the next course also when it is further down the list', () => {
