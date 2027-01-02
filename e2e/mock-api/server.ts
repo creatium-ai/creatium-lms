@@ -72,6 +72,7 @@ import { answerSurvey, isSurveyPath } from './survey.ts';
 import { answerSetup } from './setup.ts';
 import { SIGN_IN_PAGE, SIGN_IN_PAGE_PATH } from './sign-in-page.ts';
 import { answerUploads, isUploadsPath } from './video-uploads.ts';
+import { answerTeamRequests, isTeamRequestPath } from './team-requests.ts';
 
 const UNAUTHENTICATED: MockFailure = { status: 401, code: 'unauthenticated' };
 const BEARER = /^Bearer (.+)$/;
@@ -188,6 +189,7 @@ const AREAS: readonly Area[] = [
   { holds: isEntriesPath, answer: answerEntries },
   { holds: isCoursePreviewPath, answer: answerCoursePreview },
   { holds: isCatalogPath, answer: answerCatalog },
+  { holds: isTeamRequestPath, answer: answerTeamRequests },
   { holds: isCoursesPath, answer: answerCourses },
   { holds: isAiProviderPath, answer: answerAiProvider },
   { holds: isCreatiumPath, answer: answerCreatium },

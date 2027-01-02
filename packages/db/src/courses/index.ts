@@ -58,7 +58,10 @@ export {
 } from './join-rules.js';
 export * from './join-rules-save.js';
 export * from './join-requests.js';
-export * from './answer-requests.js';
+export { answerRequests, type RequestsAnswer, type RequestsAnswered } from './answer-requests.js';
+export * from './team-requests.js';
+export * from './request-setting.js';
+export { coursesToTellManagersOf, tellManagersOfRequests } from './manager-notices.js';
 export { coursesToTellOf, tellOfRequests } from './join-notices.js';
 export { coursesWithFreePlaces, dropEndedRequests, fillFreePlaces } from './waitlist.js';
 export * from './catalog-join.js';

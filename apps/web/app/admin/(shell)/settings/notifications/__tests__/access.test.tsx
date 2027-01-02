@@ -15,6 +15,9 @@ vi.mock('../../../../../_api/notifications', () => ({
   listNotifications: vi.fn(),
   myNotifications: vi.fn(),
 }));
+vi.mock('../../../../../_api/team-requests', () => ({
+  readTeamRequests: async () => ({ ok: true, data: { total: 0, requests: [] } }),
+}));
 vi.mock('../../../../../(learner)/_themes/current', () => ({
   currentTheme: async () => ({ id: 'paper' }),
 }));

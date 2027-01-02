@@ -786,6 +786,16 @@ const requests: Record<string, With | With[]> = {
     (a) => `/courses/${a.askedCourse}/join-requests/answer`,
     (a) => ({ ids: [a.courseRequest], from: 'requests', approve: true }),
   ),
+  'GET /admin/course-requests': at(() => '/admin/course-requests'),
+  'PUT /admin/course-requests': at(
+    () => '/admin/course-requests',
+    () => ({ managersAnswer: false }),
+  ),
+  'GET /me/team-requests': at(() => '/me/team-requests'),
+  'POST /me/team-requests/:requestId/answer': at(
+    (a) => `/me/team-requests/${a.teamRequest}/answer`,
+    () => ({ approve: true }),
+  ),
   'GET /courses/:courseId/certificate-settings': at(
     (a) => `/courses/${a.course}/certificate-settings`,
   ),

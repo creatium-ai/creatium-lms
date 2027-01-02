@@ -14,9 +14,12 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
     moves: columns('id name slug ready_courses learner_theme learner_layout language created_at'),
     // The old LMS is closed during a move. The new one must not start closed because of it.
     // Who made it is the id of an account on the old sign-in server.
-    // A new host may offer a different desktop app. Its admin must opt in again.
-    // AI keys do not move either, so explaining lessons has to be turned on again.
-    leaves: columns('closed_at created_by_subject desktop_app lesson_explanations'),
+    // A new host may offer a different desktop app. Its admin must opt in again, and say again
+    // who answers course requests. AI keys do not move either, so explaining lessons has to be
+    // turned on again.
+    leaves: columns(
+      'closed_at created_by_subject desktop_app lesson_explanations requests_to_manager',
+    ),
     whose: (organisationId) => sql`organisations.id = ${organisationId}`,
   },
   {

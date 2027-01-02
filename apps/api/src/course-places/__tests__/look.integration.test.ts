@@ -92,3 +92,19 @@ it('never fails the change that it follows', async () => {
   await placeMayBeFree(broken as unknown as typeof t.db, log, key);
   expect(log).toHaveBeenCalledWith(expect.objectContaining({ level: 'error', courseId: course }));
 });
+
+it('tells the direct manager and not the admins, where the company chose that', async () => {
+  const [admin, boss] = [await person(), await person()];
+  await t.db.insert(roleAssignments).values({ organisationId: org, userId: admin, role: 'admin' });
+  await t.db
+    .update(schema.organisations)
+    .set({ requestsToManager: true })
+    .where(eq(schema.organisations.id, org));
+  const asker = await asks();
+  await t.db
+    .insert(schema.workDetails)
+    .values({ organisationId: org, userId: asker, directManagerId: boss });
+  await lookAtPlaces(t.db, log);
+  await lookAtPlaces(t.db, log);
+  expect([await told(boss), await told(admin)]).toEqual([1, 0]);
+});

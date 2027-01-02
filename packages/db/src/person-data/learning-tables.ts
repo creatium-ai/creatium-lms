@@ -51,7 +51,7 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     as: 'course_requests',
     why: 'the courses they asked for or wait for',
     gives: columns('created_at waiting_since'),
-    leaves: [...IN_COURSE, 'id'],
+    leaves: [...IN_COURSE, 'id', 'told_manager_id'],
     reads: COURSE,
     whose: own,
   },

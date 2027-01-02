@@ -42,6 +42,9 @@ const people = (count: number): string => (count === 1 ? '1 person' : `${count} 
 /** `taken` can be more than `places`: an admin may enroll more on purpose. */
 export const takenText = (taken: number, places: number): string => `${taken} of ${places} taken`;
 
+/** The direct manager was told of the request. An admin can answer it all the same. */
+export const asksManager = (manager: string): string => `Waits for ${manager}`;
+
 export const moreText = (shown: number, total: number): string =>
   `The first ${shown} of ${total}. The others follow as you answer these.`;
 

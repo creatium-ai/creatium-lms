@@ -63,6 +63,7 @@ import { lessonFileMaxBytes } from '../lesson-files/settings.js';
 import { registerProgressSummaryRoutes } from './progress-summary.js';
 import { registerSampleCourseRoute, type SampleOptions } from './sample-course.js';
 import { registerScormPackageRoutes } from './scorm-packages.js';
+import { registerTeamRequestRoutes } from './team-requests.js';
 
 /** Where uploads are kept, and played from. */
 interface Uploads {
@@ -150,6 +151,13 @@ function registerEnrolments(api: Api, db: () => Database): void {
   registerCompletionMark(api, db);
 }
 
+/** How people join a course by themselves, and who says yes. */
+function registerJoining(api: Api, db: () => Database): void {
+  registerCatalogRoutes(api, db);
+  registerJoinRequestRoutes(api, db);
+  registerTeamRequestRoutes(api, db);
+}
+
 /** Courses, enrolments, learning, progress and learning paths. */
 export function registerContentRoutes(
   api: Api,
@@ -158,8 +166,7 @@ export function registerContentRoutes(
   options: ContentOptions,
 ): void {
   const { media, maker, scorm, videoLimits = defaultLimits(), ...sample } = options;
-  registerCatalogRoutes(api, db);
-  registerJoinRequestRoutes(api, db);
+  registerJoining(api, db);
   registerSampleCourseRoute(api, db, sample);
   registerCourseRoutes(api, db, lti, sample.webOrigin, pictureForNewCourse(db, maker));
   registerDraftCourses(api, db);

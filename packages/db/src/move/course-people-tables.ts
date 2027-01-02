@@ -29,6 +29,8 @@ export const COURSE_PEOPLE_TABLES: readonly MovedTable[] = [
   {
     table: schema.courseRequests,
     moves: columns('id organisation_id course_id user_id created_at waiting_since'),
+    // Who answers is chosen again after a move, and the notices start again with it.
+    leaves: columns('told_manager_id'),
   },
   { table: schema.activeCourses, moves: columns('user_id organisation_id course_id updated_at') },
   {

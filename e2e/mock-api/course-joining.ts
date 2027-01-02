@@ -14,6 +14,7 @@ import { keyOf } from './brand.ts';
 import { permissionsNow, readJson } from './people.ts';
 import { PEOPLE } from './personas.ts';
 import { sessionFor } from './sessions.ts';
+import { isForManager, MANAGER_NAME } from './team-managers.ts';
 
 const ok = (body: unknown): Answer => ({ status: 200, body });
 
@@ -118,13 +119,33 @@ const rulesNow = (joining: Joining, offered: boolean) => ({
   taken: joining.holders.size,
 });
 
+export const askerOf = ({ token }: Request): Person | undefined =>
+  PEOPLE[token.replace(/~.*$/, '') as keyof typeof PEOPLE] as Person | undefined;
+
+/** Every request of the company that waits for a yes. */
+export function waitingIn(token: string) {
+  const company = `${keyOf(token)} `;
+  return [...courses]
+    .filter(([key]) => key.startsWith(company))
+    .flatMap(([key, joining]) =>
+      joining.requests
+        .filter(({ waits }) => !waits)
+        .map((request) => ({ joining, request, courseId: key.slice(company.length) })),
+    );
+}
+
+const managerOf = ({ token, waits }: Request) =>
+  !waits && isForManager(token) && MANAGER_NAME ? { manager: MANAGER_NAME } : {};
+
 function listOf({ requests }: Joining, waits: boolean) {
   const people = requests
     .filter((one) => one.waits === waits)
-    .flatMap(({ id, token, since }) => {
-      const person = PEOPLE[token.replace(/~.*$/, '') as keyof typeof PEOPLE] as Person | undefined;
+    .flatMap((request) => {
+      const { id, since } = request;
+      const person = askerOf(request);
+      const about = { id, since, ...managerOf(request) };
       return person
-        ? [{ id, userId: person.id, name: person.displayName, email: person.email, since }]
+        ? [{ ...about, userId: person.id, name: person.displayName, email: person.email }]
         : [];
     });
   return { total: people.length, people };
@@ -140,6 +161,20 @@ async function change(req: IncomingMessage, joining: Joining, course: Course, of
   return ok(rulesNow(joining, offered));
 }
 
+/** Answers one. From the waitlist somebody gets the course also when it is full. */
+export function settle(joining: Joining, course: Course, request: Request, approve: boolean) {
+  if (!approve) {
+    joining.requests = joining.requests.filter((one) => one !== request);
+    return 'declined';
+  }
+  if (request.waits || !isFull(joining)) {
+    give(joining, request.token, course);
+    return 'enrolled';
+  }
+  request.waits = true;
+  return 'waitlisted';
+}
+
 async function answer(req: IncomingMessage, joining: Joining, course: Course) {
   const given = AnswerRequestsBody.safeParse(await readJson(req));
   if (!given.success) {
@@ -150,16 +185,7 @@ async function answer(req: IncomingMessage, joining: Joining, course: Course) {
   const about = joining.requests.filter((one) => ids.includes(one.id) && one.waits === waits);
   const done = { enrolled: 0, waitlisted: 0, declined: 0, gone: ids.length - about.length };
   for (const request of about) {
-    if (!approve) {
-      joining.requests = joining.requests.filter((one) => one !== request);
-      done.declined += 1;
-    } else if (waits || !isFull(joining)) {
-      give(joining, request.token, course);
-      done.enrolled += 1;
-    } else {
-      request.waits = true;
-      done.waitlisted += 1;
-    }
+    done[settle(joining, course, request, approve)] += 1;
   }
   return ok(done);
 }

@@ -1,6 +1,7 @@
 import { permissionsOf, ROLES } from '@open-lms/contracts';
 import {
   type CourseKey,
+  coursesToTellManagersOf,
   coursesToTellOf,
   coursesWithFreePlaces,
   type CountedUpTo,
@@ -8,6 +9,7 @@ import {
   type Database,
   dropEndedRequests,
   fillFreePlaces,
+  tellManagersOfRequests,
   learnersToCount,
   tellOfRequests,
 } from '@open-lms/db';
@@ -33,9 +35,9 @@ export function learnersInTurn() {
 }
 
 /**
- * One look at every open company: gives free places to who waits, tells admins of requests, and
- * counts learners again whose groups or fields changed what is for them. One course's trouble keeps
- * nothing from the others.
+ * One look at every open company: gives free places to who waits, tells direct managers or admins of
+ * requests, and counts learners again whose groups or fields changed what is for them. One course's
+ * trouble keeps nothing from the others.
  */
 export async function lookAtPlaces(db: Database, log: Log, toCount = learnersInTurn()) {
   const counts = { succeeded: 0, failed: 0 };
@@ -61,6 +63,7 @@ export async function lookAtPlaces(db: Database, log: Log, toCount = learnersInT
     });
   await attempt(PLACES, () => dropEndedRequests(db));
   await each(PLACES, coursesWithFreePlaces, (key) => fillFreePlaces(db, key));
+  await each(PLACES, coursesToTellManagersOf, (key) => tellManagersOfRequests(db, key));
   await each(PLACES, coursesToTellOf, (key) => tellOfRequests(db, key, ANSWER));
   await each(COUNTED, toCount, (key) => countLearnersAgain(db, key));
   return counts;

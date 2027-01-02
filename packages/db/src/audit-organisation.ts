@@ -13,6 +13,9 @@ export const REGISTRATION_PARTS = ['registration', 'approval', 'domains'] as con
 export type RegistrationPart = (typeof REGISTRATION_PARTS)[number];
 type SetupChange = { changed: (typeof SETUP_FIELDS)[number][] };
 
+const ON_OFF = ['on', 'off'] as const;
+type RequestsChange = { managersAnswer: (typeof ON_OFF)[number] };
+
 /** The id of the account on the sign-in server. */
 type Released = { account?: string };
 /** The code of the language, such as `es`. */
@@ -55,6 +58,8 @@ export interface OrganisationAudit
   /** They proved a work address of the company and came in by themselves. */
   'person.joined': Record<string, never>;
   'organisation.setup_completed': SetupChange;
+  /** Whether direct managers answer course requests, as it is after the change. */
+  'organisation.course_requests_changed': RequestsChange;
 }
 
 const none = (): Record<string, never> => ({});
@@ -97,6 +102,9 @@ export const ORGANISATION_DETAILS = {
   'organisation.setup_completed': ({ changed }: SetupChange): SetupChange => ({
     changed: changed.map((field) => oneOf(SETUP_FIELDS, field, 'a changed field')),
   }),
+  'organisation.course_requests_changed': ({ managersAnswer }: RequestsChange): RequestsChange => ({
+    managersAnswer: oneOf(ON_OFF, managersAnswer, 'on or off'),
+  }),
 };
 
 export const ORGANISATION_TARGETS = {
@@ -128,4 +136,5 @@ export const ORGANISATION_TARGETS = {
   'organisation.registration_declined': 'organisation',
   'person.joined': 'person',
   'organisation.setup_completed': 'organisation',
+  'organisation.course_requests_changed': 'organisation',
 } as const satisfies Record<keyof OrganisationAudit, string>;

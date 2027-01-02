@@ -26,6 +26,8 @@ export const organisations = pgTable(
     desktopApp: boolean('desktop_app').notNull().default(false),
     /** Learners may have a written lesson explained by the company's AI provider. */
     lessonExplanations: boolean('lesson_explanations').notNull().default(false),
+    /** Whether a request for a course goes to the direct manager of the person who asks. */
+    requestsToManager: boolean('requests_to_manager').notNull().default(false),
     learnerTheme: text('learner_theme', { enum: LEARNER_THEME_IDS }),
     /** Null: the standard background, text size and spacing. */
     learnerLayout: jsonb('learner_layout').$type<LearnerLayoutRow>(),

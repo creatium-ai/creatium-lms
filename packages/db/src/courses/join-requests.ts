@@ -11,6 +11,7 @@ import {
   wayIn,
 } from './join-rules.js';
 import { rowsOf, timeText } from './raw.js';
+import { managerOf } from './request-manager.js';
 import { fillPlaces, type HeldCourse, stillAsks } from './waitlist.js';
 
 export type JoinResult = CatalogResult | 'requested' | 'waitlisted';
@@ -88,6 +89,8 @@ export interface CourseRequestRow {
   email: string;
   /** Since when they ask, or wait. */
   since: string;
+  /** The direct manager who was asked to answer, when the company chose that. */
+  manager: string | null;
 }
 export interface RequestList {
   total: number;
@@ -106,6 +109,8 @@ async function listOf(db: Database, { courseId }: CourseKey, waits: SQL): Promis
     db,
     sql`select r.id::text as id, p.id::text as "userId", p.display_name as name, p.email,
       ${timeText(sql`coalesce(r.waiting_since,r.created_at)`)} as since,
+      case when r.waiting_since is null then
+        (select coalesce(m.display_name,m.email) from users m where m.id=${managerOf}) end as manager,
       (count(*) over ())::int as total
     from course_requests r join users p on p.id=r.user_id
     where r.course_id=${courseId} and r.waiting_since is ${waits} and ${stillAsks}

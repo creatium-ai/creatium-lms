@@ -51,6 +51,7 @@ export const ORGANISATION_DID: Readonly<Record<string, string>> = {
   'organisation.setup_completed': 'completed setup for',
   'organisation.renamed': 'changed the name of',
   'organisation.language_changed': 'changed the language of',
+  'organisation.course_requests_changed': 'changed who answers course requests at',
   'organisation.move_code_made': 'made a move code for',
   'organisation.move_connected': 'connected a new server to',
   'organisation.move_paused': 'paused',

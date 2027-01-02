@@ -4,6 +4,7 @@ export const COMPANY_ACTIONS = [
   'organisation.setup_completed',
   'organisation.renamed',
   'organisation.language_changed',
+  'organisation.course_requests_changed',
   'organisation.closed',
   'organisation.reopened',
   'organisation.move_code_made',

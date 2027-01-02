@@ -26,6 +26,10 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['put', '/courses/:courseId/join-rules', 'enrolments.manage'],
   ['get', '/courses/:courseId/join-requests', 'enrolments.manage'],
   ['post', '/courses/:courseId/join-requests/answer', 'enrolments.manage'],
+  ['get', '/admin/course-requests', 'platform.manage'],
+  ['put', '/admin/course-requests', 'platform.manage'],
+  ['get', '/me/team-requests', 'signed-in'],
+  ['post', '/me/team-requests/:requestId/answer', 'signed-in'],
   ['post', '/courses/sample', 'courses.manage'],
   ['post', '/courses', 'courses.manage'],
   ['post', '/courses/spreadsheet/check', 'courses.manage'],
@@ -300,7 +304,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
 ];
 
 const OURS =
-  /^\/(admin\/(mail|jobs)|category-rules|course-backups|courses|enrolments|learning-events|learning-paths|packages|saved-reports|video-uploads|me\/(active-course|catalog|courses|learning-paths|lesson-search|notes|prior-learning|skills|attempts)|progress)(\/|$)/;
+  /^\/(admin\/(course-requests|mail|jobs)|category-rules|course-backups|courses|enrolments|learning-events|learning-paths|packages|saved-reports|video-uploads|me\/(active-course|catalog|courses|learning-paths|lesson-search|notes|prior-learning|skills|attempts|team-requests)|progress)(\/|$)/;
 const concrete = (path: string) => path.replace(/:\w+/g, ID);
 
 let w: World;
