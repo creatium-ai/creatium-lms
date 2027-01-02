@@ -39,6 +39,8 @@ export interface LessonFrameProps {
   back: { title: string; href: string };
   /** The player. */
   children: ReactNode;
+  /** The learner's own notes on it. */
+  notes?: ReactNode;
   /** What comes after the lesson, under everything else. */
   after?: ReactNode;
 }

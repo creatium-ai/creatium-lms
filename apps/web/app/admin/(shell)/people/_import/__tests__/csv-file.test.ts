@@ -47,6 +47,13 @@ describe('a CSV file to save', () => {
     expect(line?.[1]).toBe(`Site: ${REASONS.own_unknown_choice}`);
   });
 
+  it('keeps the direct manager and the start date of a line under names the import reads', () => {
+    const row: ImportRow = { ...ROW, directManager: 'mona@example.org', startDate: '2026-12-28' };
+    const [headings, line] = leftOutRows({ rows: [row, ROW] });
+    expect(headings?.slice(6)).toEqual(['direct manager email', 'employment start date']);
+    expect(line?.slice(6)).toEqual(['mona@example.org', '2026-12-28']);
+  });
+
   it('marks the name of an own field that could run as a formula, like any other cell', () => {
     const file = csvText(leftOutRows({ rows: [], ownColumns: ['+Allowance', '＠Desk'] }));
     expect(file).toContain(",role,'+Allowance,'＠Desk\r\n");

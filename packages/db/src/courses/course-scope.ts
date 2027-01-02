@@ -1,6 +1,6 @@
 import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { type PgColumn } from 'drizzle-orm/pg-core';
-import { enrolments, groupMembers } from '../schema.js';
+import { courseGroupMembers, courseGroupSetGroups, enrolments, groupMembers } from '../schema.js';
 import { personInScope, unitInScope, type UnitScope } from '../unit-scope.js';
 
 /**
@@ -34,10 +34,12 @@ export function enrolledIn(scope: UnitScope, unitId?: string): SQL | undefined {
   );
 }
 
-/** One team with the teams below it, one group, or neither. */
+/** One team with the teams below it, one group, one group or set of groups of the course, or none. */
 export interface Among {
   unitId?: string;
   groupId?: string;
+  courseGroupId?: string;
+  courseGroupSetId?: string;
 }
 
 const inGroup = ({ organisationId }: UnitScope, groupId: string): SQL =>
@@ -47,6 +49,24 @@ const inGroup = ({ organisationId }: UnitScope, groupId: string): SQL =>
     eq(groupMembers.organisationId, organisationId),
   )})`;
 
+/** In one of these groups of the course itself. A set can name a person's groups twice. */
+const inGroupsOfCourse = (groups: SQL): SQL =>
+  sql`exists (select 1 from ${courseGroupMembers} where ${courseGroupMembers.groupId} in (${groups})
+    and ${courseGroupMembers.userId} = ${enrolments.userId}
+    and ${courseGroupMembers.courseId} = ${enrolments.courseId}
+    and ${courseGroupMembers.organisationId} = ${enrolments.organisationId})`;
+
+const groupsOfSet = (setId: string): SQL =>
+  sql`select ${courseGroupSetGroups.groupId} from ${courseGroupSetGroups}
+    where ${courseGroupSetGroups.setId} = ${setId}::uuid`;
+
 /** `enrolledIn`, and with a group only the people in it: those of them the scope covers. */
-export const enrolledAmong = (scope: UnitScope, { unitId, groupId }: Among): SQL | undefined =>
-  and(enrolledIn(scope, unitId), groupId === undefined ? undefined : inGroup(scope, groupId));
+export const enrolledAmong = (scope: UnitScope, among: Among): SQL | undefined => {
+  const { unitId, groupId, courseGroupId, courseGroupSetId } = among;
+  return and(
+    enrolledIn(scope, unitId),
+    groupId === undefined ? undefined : inGroup(scope, groupId),
+    courseGroupId === undefined ? undefined : inGroupsOfCourse(sql`${courseGroupId}::uuid`),
+    courseGroupSetId === undefined ? undefined : inGroupsOfCourse(groupsOfSet(courseGroupSetId)),
+  );
+};

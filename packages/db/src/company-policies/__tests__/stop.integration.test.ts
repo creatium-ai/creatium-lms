@@ -35,6 +35,7 @@ describe('a policy that is no longer used', () => {
     expect(await stop(id)).toMatchObject({ ok: true, policy: { stoppedAt: expect.any(Date) } });
     expect(await openCompanyPolicy(t.db, me())).toEqual({ policy: null, left: 0 });
     expect(await listMyPolicies(t.db, me())).toEqual([]);
+    expect(await listMyPolicies(t.db, me(), 'kind')).toEqual([]);
     expect(await readMyPolicy(t.db, admin.organisationId, id)).toBeUndefined();
     expect(await accept(id)).toBe('not_found');
   });

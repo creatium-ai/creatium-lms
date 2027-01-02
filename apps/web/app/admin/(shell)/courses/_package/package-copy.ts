@@ -1,4 +1,5 @@
 import { ownName, placeName } from '../../../../_api/module-name';
+import { CONTENT_PACKAGE } from '../_copy/kinds';
 import { readableSize } from '../_upload/amounts';
 import type { AddedLessons } from './lessons';
 import type { AddedPackage } from './send';
@@ -21,8 +22,8 @@ export const PACKAGE_COPY = {
   unreadBody:
     'We cannot see which package it has now, so you cannot upload one yet. Try again in a moment.',
   file: 'Package file',
-  hint: 'A zip for SCORM 1.2, SCORM 2004 or cmi5, up to 512 MB, with one lesson in it.',
-  moduleHint: 'A zip for SCORM 1.2, SCORM 2004 or cmi5, up to 512 MB.',
+  hint: 'A zip for SCORM 1.2, SCORM 2004, cmi5 or IMS content, up to 512 MB, with one lesson in it.',
+  moduleHint: 'A zip for SCORM 1.2, SCORM 2004, cmi5 or IMS content, up to 512 MB.',
   drop: 'Drag a zip here',
   choose: 'Choose a file',
   notZip: (fileName: string): string =>
@@ -89,10 +90,16 @@ export const PACKAGE_COPY = {
 /** The page before the upload, which names what the package becomes. */
 const count = (files: number): string => (files === 1 ? '1 file' : `${files} files`);
 
+function standardOf(added: AddedPackage): string {
+  if (!('scormVersion' in added)) {
+    return 'cmi5';
+  }
+  return added.scormVersion === 'ims' ? CONTENT_PACKAGE : `SCORM ${added.scormVersion}`;
+}
+
 /** "SCORM 2004, 12 files, 3 MB unpacked". */
 export function aboutPackage(added: AddedPackage): string {
-  const standard = 'scormVersion' in added ? `SCORM ${added.scormVersion}` : 'cmi5';
-  return `${standard}, ${count(added.fileCount)}, ${readableSize(added.totalBytes)} unpacked`;
+  return `${standardOf(added)}, ${count(added.fileCount)}, ${readableSize(added.totalBytes)} unpacked`;
 }
 
 const MOST_NAMED = 3;

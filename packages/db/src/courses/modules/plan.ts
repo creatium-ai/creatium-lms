@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { type Opening, openingOf } from '../items/opening.js';
 import {
   type IncomingModule,
@@ -80,6 +81,8 @@ const ITEM_FIELDS = [
   'pageId',
   'fileId',
   'videoId',
+  'questionSet',
+  'collection',
   'skillsChanged',
 ] as const;
 
@@ -130,10 +133,6 @@ function unknownIn<Row extends { id: string }>(sent: Sent<Row>[], known: Map<str
   return [...unknown];
 }
 
-/** Two dates are the same when their moment is. */
-const isSame = (one: unknown, other: unknown): boolean =>
-  one instanceof Date && other instanceof Date ? one.getTime() === other.getTime() : one === other;
-
 function changesOf<Row extends { id: string }>(
   before: Map<string, Row>,
   after: Sent<Row>[],
@@ -141,7 +140,7 @@ function changesOf<Row extends { id: string }>(
 ): Changes<Row> {
   const differs = (row: Row): boolean => {
     const was = before.get(row.id) as Row;
-    return fields.some((field) => !isSame(was[field], row[field]));
+    return fields.some((field) => !isDeepStrictEqual(was[field], row[field]));
   };
   const staying = new Set(after.filter((each) => each.kept).map((each) => each.row.id));
   return {

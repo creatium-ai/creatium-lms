@@ -146,7 +146,7 @@ function entriesOf(
       onSelect: () => editor.ask({ kind: 'move', key: item.key }),
     },
     { kind: 'divider', id: 'removing' },
-    hideEntry(item.hidden, (hidden) => editor.hideItem(item, hidden)),
+    hideEntry(item.hidden, (hidden) => editor.startHideItem(item, module, hidden)),
     {
       id: 'remove',
       label: C.remove,

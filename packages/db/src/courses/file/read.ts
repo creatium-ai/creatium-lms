@@ -21,7 +21,10 @@ import {
 import { type CourseItemRow, type CourseModuleRow } from '../modules/values.js';
 import { notDeleted } from '../not-deleted.js';
 import { type ScormPackageRow } from '../scorm/packages.js';
+import { comingDatesOf } from '../sessions/copy.js';
+import { type SessionDateValues } from '../sessions/rows.js';
 import { type FileOfLesson, lessonFilesOf } from './lesson-files.js';
+import { type QuestionInFile, questionsIn } from './questions.js';
 import { type FileOfVideo, videosOf } from './videos.js';
 
 /** The stored files of one upload. Several lessons can play from it. */
@@ -54,6 +57,10 @@ export interface CourseContents {
   videos: FileOfVideo[];
   /** Each PDF, Word file and slide deck once, in the order of the lessons. */
   lessonFiles: FileOfLesson[];
+  /** The dates to come of its classroom sessions. */
+  sessionDates: (SessionDateValues & { itemId: string })[];
+  /** Each question that a lesson has chosen, once. */
+  questions: QuestionInFile[];
   /** What the pages and pictures take, never less: a page has at least this many bytes as text. */
   written: { pages: number; pictures: number; bytes: number };
 }
@@ -63,6 +70,8 @@ export interface CourseLimits {
   /** The package of each lesson as it is stored, before its files and the next one are read. */
   take: (row: ScormPackageRow | Cmi5PackageRow) => void;
   check: (contents: CourseContents) => void;
+  /** The LMS reads it for its own copy. Nobody takes it, so there is nothing to record. */
+  unrecorded?: boolean;
 }
 
 const FILES = { scorm: scormPackageFiles, cmi5: cmi5PackageFiles } as const;
@@ -144,45 +153,57 @@ const countsOf = ({ course, modules, items }: CourseContents) => ({
   lessons: String(course.hasModules ? items.length : Number(course.kind !== null)),
 });
 
+/** All of a course that the caller holds. */
+async function contentsOf(
+  tx: Transaction,
+  course: CourseRow,
+  take: CourseLimits['take'],
+): Promise<CourseContents> {
+  const modules = await modulesIn(tx, course.id);
+  const placed = await itemsIn(tx, course.id);
+  // The files are numbered in this order, so the same course always makes the same file.
+  const items = modules.flatMap(({ id }) => placed.filter(({ moduleId }) => moduleId === id));
+  return {
+    course,
+    modules,
+    items,
+    ...(await packagesIn(tx, course, items, take)),
+    videos: await videosOf(tx, [course, ...items]),
+    lessonFiles: await lessonFilesOf(tx, course.organisationId, items),
+    sessionDates: await comingDatesOf(
+      tx,
+      items.filter(({ kind }) => kind === 'session').map(({ id }) => id),
+    ),
+    questions: await questionsIn(tx, course.organisationId, items),
+    written: await writtenIn(tx, course, items),
+  };
+}
+
 /**
  * Reads what goes in the file of a course, as it is at one moment, and records that someone took
- * it. Undefined when the company has no such course, or has deleted it.
+ * it, unless nobody did. Undefined when the company has no such course, or has deleted it.
  */
 export const readCourseContents = (
   db: Database,
   actor: AuditActor,
   courseId: string,
-  { take, check }: CourseLimits,
+  { take, check, unrecorded }: CourseLimits,
 ): Promise<CourseContents | undefined> =>
   db.transaction(async (tx) => {
-    const { organisationId } = actor;
+    const isIt = and(eq(courses.id, courseId), eq(courses.organisationId, actor.organisationId));
     // Held to the end: a save of its modules waits, so its lessons and their files fit together.
-    const [course] = await tx
-      .select()
-      .from(courses)
-      .where(and(eq(courses.id, courseId), eq(courses.organisationId, organisationId), notDeleted))
-      .for('share');
+    const [course] = await tx.select().from(courses).where(and(isIt, notDeleted)).for('share');
     if (!course) {
       return undefined;
     }
-    const modules = await modulesIn(tx, courseId);
-    const placed = await itemsIn(tx, courseId);
-    // The files are numbered in this order, so the same course always makes the same file.
-    const items = modules.flatMap(({ id }) => placed.filter(({ moduleId }) => moduleId === id));
-    const contents = {
-      course,
-      modules,
-      items,
-      ...(await packagesIn(tx, course, items, take)),
-      videos: await videosOf(tx, [course, ...items]),
-      lessonFiles: await lessonFilesOf(tx, organisationId, items),
-      written: await writtenIn(tx, course, items),
-    };
+    const contents = await contentsOf(tx, course, take);
     check(contents);
-    await recordAudit(tx, actor, {
-      action: 'course.exported',
-      targetId: courseId,
-      details: countsOf(contents),
-    });
+    if (!unrecorded) {
+      await recordAudit(tx, actor, {
+        action: 'course.exported',
+        targetId: courseId,
+        details: countsOf(contents),
+      });
+    }
     return contents;
   });

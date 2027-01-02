@@ -36,7 +36,7 @@ function entriesOf({ module, place, count, editor }: ModuleRowProps): MenuEntry[
     { id: 'up', label: C.up, disabled: place === 1, onSelect: () => move(place - 2) },
     { id: 'down', label: C.down, disabled: place === count, onSelect: () => move(place) },
     { kind: 'divider', id: 'removing' },
-    hideEntry(module.hidden, (hidden) => editor.hideModule(module, hidden)),
+    hideEntry(module.hidden, (hidden) => editor.startHideModule(module, hidden)),
     {
       id: 'remove',
       label: C.remove,

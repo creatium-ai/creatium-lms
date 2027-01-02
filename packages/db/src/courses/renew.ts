@@ -10,6 +10,7 @@ import { type Database } from '../sign-in.js';
 import { stillOpen } from './access.js';
 import { holdCourse } from './launch.js';
 import { rowsOf } from './raw.js';
+import { giveUpRound } from './sessions/gone.js';
 
 export type RenewalRefusal =
   | 'not_found'
@@ -163,6 +164,8 @@ export const renewCourse = (db: Database, learner: Renewer, asked: Asked): Promi
       .values({ organisationId, enrolmentId: standing.id, certificateId })
       .returning({ startedAt: courseRenewals.startedAt });
     await setRoundAside(tx, standing.id);
+    const enrolmentId = standing.id;
+    await giveUpRound(tx, { organisationId, courseId, enrolmentId, userId: learner.id });
     await recordAudit(tx, learner, {
       action: 'enrolment.renewed',
       targetId: learner.id,

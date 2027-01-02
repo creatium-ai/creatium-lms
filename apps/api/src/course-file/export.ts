@@ -19,16 +19,19 @@ const sendFiles = limitStreams(2);
 export interface Asked {
   actor: AuditActor;
   courseId: string;
+  /** The LMS makes it for itself, so no record says that someone took it. */
+  unrecorded?: boolean;
 }
 
 /** Reads what goes in the file, and refuses it while that can still be said in words. */
-async function takeCourse(
+export async function takeCourse(
   { db, stores, toolKey }: Omit<Source, 'gone'>,
-  { actor, courseId }: Asked,
+  { actor, courseId, unrecorded }: Asked,
 ): Promise<CourseContents> {
   const { take, check } = exportLimits(toolKey);
   const contents = await readCourseContents(db, actor, courseId, {
     take,
+    unrecorded,
     check: (found) => {
       check(found);
       const inMedia = found.videos.length + found.lessonFiles.length;

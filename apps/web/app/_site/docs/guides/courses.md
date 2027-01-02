@@ -28,6 +28,7 @@ On the page of a course, and in the last step of a draft that is saved, choose *
 | SCORM or cmi5                           | The zip your course tool made                |
 | Coach, roleplay, assessment, simulation | Its link or embed code                       |
 | From the library                        | Pick something you saved before              |
+| From another course                     | Copy whole modules or single lessons         |
 
 See [Videos and packages](videos-packages.md) for file types and sizes.
 
@@ -41,6 +42,10 @@ Open the course and choose one of these.
 - **Assign** gives it to a team, a group or everyone. People who join later get it too. It can also give the course to people who finish another course, now and later.
 
 Open **Details**, turn on **Let people enroll themselves**, and choose **Save changes**. Once you publish the course, only people who have never been enrolled in it can join from **Courses**. People you removed or whose access ended cannot rejoin on their own.
+
+## Run a course again
+
+Open the course, choose the button with three dots, then **Start again with new people**. You get a fresh copy as a draft, with nobody in it and no category, because a category that is assigned to people would give them the copy too. The first course keeps its people, scores and certificates, so your reports stay as they are. If people can enroll themselves in the first course, with or without a code, you can stop that in the same step. The copy has no code until you turn it on there. A team or group that has the first course keeps getting it until you take it away.
 
 ## Change a published course
 

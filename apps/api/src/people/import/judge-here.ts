@@ -1,6 +1,7 @@
 import { type ImportReason } from '@open-lms/contracts';
 import {
   type ImportedChange,
+  type ImportedWork,
   type OwnValueChange,
   type OwnValueRow,
   type PersonHere,
@@ -8,18 +9,23 @@ import {
 import { isAdmin, readCells, type Cells, type Known } from './cells.js';
 import { type ImportLine } from './lines.js';
 import { type OwnFault } from './own-cells.js';
+import { newWork } from './work-cells.js';
+
+/** Why a cell cannot be used, and in which field when the reason does not say. */
+type Fault = Omit<OwnFault, 'reasonField'> & Partial<OwnFault>;
 
 /** Only what differs from what they have. A role read here is one they do not hold. */
 function changeOf(
   before: PersonHere,
   { displayName, role, unitId }: Cells,
-  ownFields: readonly OwnValueChange[],
+  { ownFields, work }: { ownFields: readonly OwnValueChange[]; work?: ImportedWork },
 ): ImportedChange | undefined {
   const change: Omit<ImportedChange, 'before'> = {
     ...(displayName !== null && { displayName }),
     ...(role && { role }),
     ...(unitId && !before.unitIds.includes(unitId) && { unitId }),
     ...(ownFields.length > 0 && { ownFields }),
+    ...(work && { work }),
   };
   return Object.keys(change).length > 0 ? { before, ...change } : undefined;
 }
@@ -59,7 +65,7 @@ export function judgeHere(
   line: ImportLine,
   before: PersonHere,
   known: Known,
-): ImportedChange | ImportReason | OwnFault | undefined {
+): ImportedChange | ImportReason | Fault | undefined {
   // Also when nothing would change: whoever sent the file takes them to be back.
   if (before.status === 'deactivated') {
     return 'deactivated';
@@ -72,6 +78,13 @@ export function judgeHere(
   if ('reason' in own) {
     return own;
   }
-  const change = changeOf(before, cells, newValues(before.id, own.values, known));
+  const given = known.workCells(line);
+  if ('reason' in given) {
+    return given;
+  }
+  const change = changeOf(before, cells, {
+    ownFields: newValues(before.id, own.values, known),
+    work: newWork(given.work, before),
+  });
   return change && (refusal(change, known) ?? change);
 }

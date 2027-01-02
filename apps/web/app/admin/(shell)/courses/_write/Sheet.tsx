@@ -5,6 +5,7 @@ import { EditorContent } from '@tiptap/react';
 import { MAX_TITLE_LENGTH } from '@open-lms/contracts';
 import type { JSX, KeyboardEvent, Ref, ReactNode } from 'react';
 import { ChapterTitle } from './Chapters';
+import { NextChoices } from './Choices';
 import { AddMenu } from './AddMenu';
 import { StartFrom } from './StartFrom';
 import { WholeBook } from './WholeBook';
@@ -73,6 +74,7 @@ export function Sheet({ editor, writing, menu, heading, zoom }: SheetProps): JSX
         <StartFrom editor={editor} writing={writing} menuOpen={menu.way !== null} />
         <AddMenu editor={editor} menu={menu} zoom={zoom} />
       </Words>
+      <NextChoices book={writing.book} isClosing={writing.isClosing} />
     </S.Sheet>
   );
 }

@@ -31,6 +31,11 @@ export const KEPT_BACK_TABLES: readonly KeptBackTable[] = [
   { table: schema.aiProviderKeys, is: 'company', why: 'a key of the company, and who changed it' },
   { table: schema.creatiumKeys, is: 'company', why: 'a key of the company, and who changed it' },
   { table: schema.mailSettings, is: 'company', why: 'the mail server, and who changed it' },
+  {
+    table: schema.meetingServers,
+    is: 'company',
+    why: 'the meeting server, and who changed it',
+  },
   { table: schema.courses, is: 'company', why: 'belongs to the company, and says who deleted it' },
   {
     table: schema.creatiumCourses,
@@ -46,6 +51,7 @@ export const KEPT_BACK_TABLES: readonly KeptBackTable[] = [
   { table: schema.lessonFiles, is: 'company', why: MADE_IT },
   { table: schema.lessonPageVersions, is: 'company', why: MADE_IT },
   { table: schema.libraryItems, is: 'company', why: MADE_IT },
+  { table: schema.questions, is: 'company', why: MADE_IT },
   { table: schema.scormPackages, is: 'company', why: MADE_IT },
   { table: schema.cmi5Packages, is: 'company', why: MADE_IT },
 ];

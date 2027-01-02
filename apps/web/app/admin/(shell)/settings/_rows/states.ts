@@ -3,8 +3,10 @@ import { AI_PROVIDER_NAMES } from '@open-lms/contracts';
 import { readAiCoachToEdit } from '../../../../_api/ai-coach';
 import { fetchAiProviders } from '../../../../_api/ai-provider';
 import { fetchPolicies } from '../../../../_api/company-policies';
+import { fetchBackupSettings } from '../../../../_api/course-backups';
 import { fetchConnectorApps } from '../../../../_api/connector-apps';
 import { fetchCreatium } from '../../../../_api/creatium';
+import { fetchMeetingServer } from '../../../../_api/meeting-server';
 import { fetchLtiTools } from '../../../../_api/lti-tools';
 import { loadMailSettings } from '../../../../_api/mail';
 import { fetchMcpSettings } from '../../../../_api/mcp-settings';
@@ -62,6 +64,15 @@ async function creatium(): Promise<string | null> {
   return status === 'ready' && key && !key.unreadable ? 'Key saved' : NOT_SET_UP;
 }
 
+async function meetings(): Promise<string | null> {
+  const answer = await fetchMeetingServer();
+  if (!answer.ok) {
+    return null;
+  }
+  const { status, server } = answer.data;
+  return status === 'ready' && server && !server.unreadable ? 'Connected' : NOT_SET_UP;
+}
+
 async function connectors(): Promise<string | null> {
   const apps = await fetchConnectorApps();
   if (!apps.ok) {
@@ -97,16 +108,24 @@ async function policies(): Promise<string | null> {
   return count === 0 ? NONE : `${count} published`;
 }
 
+const HOW_OFTEN = { off: 'Off', weekly: 'Weekly', monthly: 'Monthly' } as const;
+async function courseFiles(): Promise<string | null> {
+  const answer = await fetchBackupSettings();
+  return answer.ok ? HOW_OFTEN[answer.data.every ?? 'off'] : null;
+}
+
 /** By the page's key in the menu. A page without a line here is a row without a value. */
 const READS: Readonly<Partial<Record<string, Read>>> = {
   general: company,
   policies,
   email,
+  'course-files': courseFiles,
   ai: aiProvider,
   'ai-coach': aiCoach,
   creatium,
   connectors,
   mcp,
+  meetings,
   'outside-tools': outsideTools,
 };
 

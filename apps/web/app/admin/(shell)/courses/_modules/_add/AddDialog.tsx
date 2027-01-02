@@ -18,16 +18,20 @@ import { Actions } from './Actions';
 import { Back, Title } from './AddHead';
 import * as S from './add-styles';
 import { ChooseStep } from './ChooseStep';
-import { isLinked, type Choice } from './choices';
+import { isFilled, isLinked, type Choice } from './choices';
 import { FileStep } from './FileStep';
+import { FilledFields } from './FilledFields';
 import { LessonFields } from './LessonFields';
 import { LessonPreview } from './LessonPreview';
 import { PackageStep } from './PackageStep';
 import { ToolLessonFields } from '../ToolLessonFields';
 import { AddPanel } from './panel';
+import { PartsStep } from './parts/PartsStep';
+import type { CourseParts } from './parts/useCourseParts';
 import { UploadStep } from './UploadStep';
 import type { AddForm } from './useAddForm';
 import type { AddTool } from './useAddTool';
+import type { FilledLessons } from './useFilled';
 import type { LibraryPackage } from './useLibraryPackage';
 import type { NewFile } from './useNewFile';
 import type { Picking } from './usePicking';
@@ -62,9 +66,11 @@ interface BodyProps extends AddDialogProps {
   upload: PackageUpload;
   video: VideoItem;
   file: NewFile;
+  filled: FilledLessons;
   tool: AddTool;
   picking: Picking;
   direct: DirectState;
+  parts: CourseParts;
   library: LibraryPackage;
   limit: string | null;
   onChoose: (choice: Choice) => void;
@@ -94,6 +100,9 @@ function Step(props: BodyProps): JSX.Element | null {
   if (choice === 'file') {
     return <FileStep adding={props.file} into={into} isFull={isFull} />;
   }
+  if (isFilled(choice)) {
+    return <FilledFields kind={choice} lessons={props.filled} into={into} />;
+  }
   if (choice === 'tool') {
     return <ToolLessonFields lesson={props.tool} into={into} />;
   }
@@ -116,6 +125,7 @@ function Body(props: BodyProps): JSX.Element {
       {/* A screen reader has it from the bar at the bottom. */}
       {limit && steps.choice !== null ? <S.Limit aria-hidden>{limit}</S.Limit> : null}
       <Step {...props} />
+      {steps.choice === 'course' ? <PartsStep parts={props.parts} into={intoOf(props)} /> : null}
       {/* Only hidden, so the search is still there after a look at another step. */}
       {steps.wasInLibrary ? (
         <div data-library hidden={steps.choice !== 'library'}>

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { contentAnswer } from '../../../../test/content-package';
 import {
   cmi5Answer,
   CONTENT_ORIGIN,
@@ -22,6 +23,42 @@ describe('what a launched package opens', () => {
       mayRecord: false,
       lastsMs: ALMOST_TWELVE_HOURS,
     });
+  });
+
+  it('opens the first page of a content package, which reports nothing, with its menu', () => {
+    const at = (path: string) => `${CONTENT_ORIGIN}/s/launch/f/${path}`;
+    const menu = [
+      { title: 'Fire', level: 1 },
+      { title: 'Alarms', level: 2, href: 'fire/alarms.html?part=2#top' },
+      { title: 'Exits', level: 2, href: 'fire/exits.html' },
+    ];
+    expect(openingOf(contentAnswer(menu))).toMatchObject({
+      url: at('fire/alarms.html?part=2#top'),
+      reports: false,
+      ownWindow: false,
+      menu: [
+        { title: 'Fire', level: 1, url: null },
+        { title: 'Alarms', level: 2, url: at('fire/alarms.html?part=2#top') },
+        { title: 'Exits', level: 2, url: at('fire/exits.html') },
+      ],
+    });
+  });
+
+  it.each([
+    'https://elsewhere.example.com/',
+    '//elsewhere.example.com/',
+    '../commit',
+    '/s/other/',
+    'javascript:alert(1)',
+    'https://[',
+  ])('makes no page of a menu line that leads out of the package: %s', (href) => {
+    const menu = [
+      { title: 'Out', level: 1, href },
+      { title: 'In', level: 1, href: 'in.html' },
+    ];
+    const opening = openingOf(contentAnswer(menu));
+    expect(opening?.url).toBe(`${CONTENT_ORIGIN}/s/launch/f/in.html`);
+    expect(opening?.menu?.[0]).toEqual({ title: 'Out', level: 1, url: null });
   });
 
   it('puts cmi5 content of the package in a frame, which says nothing, so it is read often', () => {

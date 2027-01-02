@@ -1,5 +1,5 @@
 import { openOrganisation } from '../../company-access.js';
-import { and, eq, gt, sql } from 'drizzle-orm';
+import { and, eq, gt, ne, sql } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
@@ -122,7 +122,8 @@ const sessionQuery = (db: Database, address: ScormAddress) =>
     .innerJoin(courses, eq(courses.id, enrolments.courseId))
     .leftJoin(courseItems, itemOfAttempt)
     .innerJoin(users, and(eq(users.id, enrolments.userId), openOrganisation(users.organisationId)))
-    .where(isAt(address));
+    // A content package has no session: nothing its pages send may count as a result.
+    .where(and(isAt(address), ne(scormPackages.scormVersion, 'ims')));
 
 /**
  * Holds the attempt a token is for. Taken before the session is read: a launch or a commit that
@@ -174,6 +175,8 @@ export interface ScormFile {
   storageKey: string;
   size: number;
   contentType: string;
+  /** The lesson is done once this is opened: of a content package that nobody saw yet. */
+  completes?: boolean;
 }
 
 /** One file of the package a launch plays, for as long as its owner may learn. */
@@ -188,6 +191,8 @@ export async function findScormFile(
       storageKey: sql<string>`${scormPackages.storagePrefix} || ${scormPackageFiles.path}`,
       size: scormPackageFiles.size,
       contentType: scormPackageFiles.contentType,
+      completes: sql<boolean>`(${scormPackages.scormVersion} = 'ims'
+        and ${attempts.completedAt} is null and ${attempts.pastItemId} is null)`,
     })
     .from(scormLaunches)
     .innerJoin(scormPackages, eq(scormPackages.id, scormLaunches.packageId))

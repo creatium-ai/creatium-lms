@@ -7,6 +7,8 @@ export interface RemindersChange {
   reminders: (typeof ON_OFF)[number];
   /** Absent from entries made before manager emails were introduced. */
   managerEmails?: (typeof ON_OFF)[number];
+  /** Absent from entries made before the emails about finished courses. */
+  completionEmails?: (typeof ON_OFF)[number];
   daysBefore: string[];
   daysAfter: string[];
 }
@@ -21,12 +23,19 @@ function aDay(day: string): string {
   return day;
 }
 
+const onOff = (value: string) => oneOf(ON_OFF, value, 'on or off');
+
 export const REMINDERS_DETAILS = {
-  'reminders.changed': ({ reminders, managerEmails, daysBefore, daysAfter }: RemindersChange) => ({
-    reminders: oneOf(ON_OFF, reminders, 'on or off'),
-    ...(managerEmails !== undefined && {
-      managerEmails: oneOf(ON_OFF, managerEmails, 'on or off'),
-    }),
+  'reminders.changed': ({
+    reminders,
+    managerEmails,
+    completionEmails,
+    daysBefore,
+    daysAfter,
+  }: RemindersChange) => ({
+    reminders: onOff(reminders),
+    ...(managerEmails !== undefined && { managerEmails: onOff(managerEmails) }),
+    ...(completionEmails !== undefined && { completionEmails: onOff(completionEmails) }),
     daysBefore: daysBefore.map(aDay),
     daysAfter: daysAfter.map(aDay),
   }),

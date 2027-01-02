@@ -62,6 +62,7 @@ describe('course content', () => {
     ['a video of a whole day, the most the API allows', { ...VIDEO, durationSeconds: 86_400 }],
     ['an uploaded SCORM package, which has no address', SCORM],
     ['an uploaded cmi5 package, which has no address', CMI5],
+    ['a content package, which reports nothing', { ...SCORM, completionRule: 'on_open' }],
   ])('accepts %s', async (_, values) => {
     expect(await sqlStateOf(addCourse(values as Partial<NewCourse>))).toBeUndefined();
   });
@@ -83,7 +84,8 @@ describe('course content', () => {
     ['a watched share above 100', { ...VIDEO, completionPercent: 101 }],
     ['a SCORM package with an address', { ...SCORM, contentUrl: LINK.contentUrl }],
     ['a cmi5 package with an address', { ...CMI5, contentUrl: LINK.contentUrl }],
-    ['a SCORM package completed by opening', { ...SCORM, completionRule: 'on_open' }],
+    ['a SCORM package completed by confirming', { ...SCORM, completionRule: 'on_confirm' }],
+    ['a cmi5 package completed by opening', { ...CMI5, completionRule: 'on_open' }],
     ['a SCORM package with a duration', { ...SCORM, durationSeconds: 60 }],
     ['a duration of zero', { ...VIDEO, durationSeconds: 0 }],
     ['a duration longer than a day', { ...VIDEO, durationSeconds: 86_401 }],

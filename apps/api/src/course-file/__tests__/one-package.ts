@@ -3,7 +3,8 @@ import { onDisk } from '../../scorm/package/__tests__/packages.js';
 import { buildZip } from '../../scorm/package/__tests__/zip-builder.js';
 import { listZip, type ZipListing } from '../../scorm/package/zip.js';
 import { Files } from '../files.js';
-import { type CourseFile, HEADER } from '../format.js';
+import { type CourseFile } from '../format.js';
+import { HEADER } from '../version.js';
 import { COURSE_FILE_LIMITS } from '../limits.js';
 
 export const LESSONS = 40;

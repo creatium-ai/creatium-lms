@@ -6,6 +6,10 @@ import type { CallName } from '../mock-api/sessions';
 const MOCK_API_URL = `http://localhost:${MOCK_API_PORT}`;
 
 export type Control =
+  /** A trainer says the learner was at the classroom session they signed up for. */
+  | { action: 'mark-present'; itemId: string }
+  /** They have a place on a date in the meeting room, which goes on now. */
+  | { action: 'open-room'; itemId: string }
   | { action: 'prerequisite'; courseId: string }
   | { action: 'in-order'; courseId: string }
   | {
@@ -34,6 +38,7 @@ export type Control =
         | 'fail-names'
         | 'fail-connectors'
         | 'fail-calendar'
+        | 'fail-notices'
         | 'fail-choices'
         | 'short-launches'
         | 'short-playback'

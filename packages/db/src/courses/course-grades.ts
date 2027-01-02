@@ -59,7 +59,9 @@ async function hasScores(db: Database, { organisationId, courseId }: CourseKey):
         and e.removed_at is null and (i.id is null or ${isRequired()})
         and c.deleted_at is null
         and (s.score_scaled is not null or l.score_given is not null or o.score_given is not null
-          or r.record::text ~ '"scaled": ?-?[0-9]')
+          or r.record::text ~ '"scaled": ?-?[0-9]'
+          or exists (select 1 from question_tries t
+            where t.attempt_id = a.id and t.score is not null))
     ) as "any"`,
   );
   return found.any;
