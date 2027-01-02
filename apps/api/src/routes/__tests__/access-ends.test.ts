@@ -10,7 +10,7 @@ import {
 } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import { ageAttempt, seedCourse, seedInModules, VIDEO_ITEM } from '@open-lms/db/testing';
-import { openWorld, type World } from '../../__tests__/world.js';
+import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 
 const { enrolments } = schema;
 
@@ -40,6 +40,19 @@ async function learning() {
       .where(and(eq(enrolments.userId, learner.id), eq(enrolments.courseId, course.courseId)));
   const launch = () => learner.call('post', `${base}/items/${course.items[0]}/launch`);
   return { learner, courseId: course.courseId, base, end, launch };
+}
+
+async function choose(learner: Actor, courseId: string) {
+  const pick = () => learner.call('put', '/me/active-course', { courseId });
+  const active = async () =>
+    MyCourseList.parse((await learner.call('get', '/me/courses')).body).activeCourseId;
+  const saved = () =>
+    w.db.select().from(schema.activeCourses).where(eq(schema.activeCourses.userId, learner.id));
+  expect((await pick()).status).toBe(200);
+  expect(await active()).toBe(courseId);
+  const original = await saved();
+  expect(original).toMatchObject([{ courseId }]);
+  return { active, pick, saved, original };
 }
 
 async function homeCourses(world: World) {
@@ -140,7 +153,7 @@ describe('a course whose access ends', () => {
     expect(answer).not.toHaveProperty('ended');
   });
 
-  it('resumes saved video progress after an admin renews access with the current dates', async () => {
+  it('restores the active course and video position only after access is renewed', async () => {
     const { learner, courseId, base, end, launch } = await learning();
     const admin = await w.actor(['admin']);
     const enrolment = `/courses/${courseId}/enrolments/${learner.id}`;
@@ -149,6 +162,7 @@ describe('a course whose access ends', () => {
     const edit = { endsAt, due, dueWas: { kind: 'none' } };
 
     expect((await admin.call('patch', enrolment, { endsAt, endsAtWas: null })).status).toBe(200);
+    const choice = await choose(learner, courseId);
     const { attempt, launchId } = ItemLaunchResponse.parse((await launch()).body);
     const report = (watchedSeconds: number, positionSeconds: number) =>
       learner.call('post', `/me/attempts/${attempt.attemptId}/progress`, {
@@ -163,17 +177,25 @@ describe('a course whose access ends', () => {
     const read = async () => MyCourse.parse((await learner.call('get', base)).body);
     const expired = await read();
     expect(expired).toMatchObject({ available: false, ended: true, dueAt: null });
+    expect(await choice.active()).toBeNull();
+    const refused = await choice.pick();
+    expect(refused.status).toBe(404);
+    expect(ErrorBody.parse(refused.body).error.code).toBe('not_found');
+    expect(await choice.saved()).toEqual(choice.original);
     const denied = await report(60, 90);
     expect([denied.status, ErrorBody.parse(denied.body).error.code]).toEqual([403, 'access_ended']);
 
     const stale = await admin.call('patch', enrolment, { ...edit, endsAtWas: null });
     expect([stale.status, ErrorBody.parse(stale.body).error.code]).toEqual([409, 'conflict']);
     expect(await read()).toMatchObject({ endsAt: expired.endsAt, dueAt: null, available: false });
+    expect(await choice.active()).toBeNull();
 
     expect(
       (await admin.call('patch', enrolment, { ...edit, endsAtWas: expired.endsAt })).status,
     ).toBe(200);
     expect(await read()).toMatchObject({ endsAt, dueAt: due.at, available: true });
+    expect(await choice.active()).toBe(courseId);
+    expect(await choice.saved()).toEqual(choice.original);
     expect(ItemLaunchResponse.parse((await launch()).body)).toMatchObject({
       attempt: { attemptId: attempt.attemptId, progress: 0.05, completedAt: null },
       resumePositionSeconds: 42,
