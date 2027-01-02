@@ -218,7 +218,7 @@ describe('lines that someone else saved first', () => {
   const change = { custom: { level: 'two' }, was: { custom: {} } };
   const clash = no('conflict', { paths: ['custom'] });
 
-  it.each(['loginUrl', 'targetLinkUri', 'deepLinkUrl'])(
+  it.each(['name', 'loginUrl', 'targetLinkUri', 'deepLinkUrl'])(
     'refreshes the saved tool after a %s conflict',
     async (field) => {
       api.changeLtiTool.mockResolvedValue(no('conflict', { paths: [field] }));

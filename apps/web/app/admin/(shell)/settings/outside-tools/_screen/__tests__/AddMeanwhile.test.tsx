@@ -110,7 +110,9 @@ describe('a tool that someone else changed after the answer to adding it was los
     await retried();
     await press('Save');
 
-    expect(api.changeLtiTool.mock.calls).toEqual([[theirs.id, { name: typed.name }]]);
+    expect(api.changeLtiTool.mock.calls).toEqual([
+      [theirs.id, { name: typed.name, was: { name: theirs.name } }],
+    ]);
   });
 });
 

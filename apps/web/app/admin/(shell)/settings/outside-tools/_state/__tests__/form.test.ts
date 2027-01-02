@@ -79,7 +79,7 @@ describe('a tool that is there', () => {
   });
 
   it.each<[Partial<ToolValues>, object]>([
-    [{ name: ' Sales coach ' }, { name: 'Sales coach' }],
+    [{ name: ' Sales coach ' }, { name: 'Sales coach', was: { name: 'Practice coach' } }],
     [
       { loginUrl: 'https://b.example.org/in' },
       { loginUrl: 'https://b.example.org/in', was: { loginUrl: 'https://tool.example.org/login' } },
@@ -114,7 +114,7 @@ describe('a tool that is there', () => {
     const opened = valuesOf(tool);
     const tried = { ...opened, name: 'Sales coach', custom: 'level=one', keyText: 'new' };
     const checked = checkTool(opened, tool, [tried]);
-    const body = { name: 'Practice coach', custom: {}, was: { custom: {} } };
+    const body = { name: 'Practice coach', custom: {}, was: { name: tool.name, custom: {} } };
     expect(checked).toEqual({ ok: true, body });
     expect(checkTool({ ...opened, name: 'Sales coach' }, tool, [tried])).toMatchObject({
       body: { name: 'Sales coach' },
@@ -157,7 +157,7 @@ describe('a tool that is there', () => {
     (custom) => {
       const tool = aTool({ custom: { note: 'one\ntwo' } });
       const typed = { ...valuesOf(tool), name: 'New tool name', custom };
-      expect(bodyOf(typed, tool)).toEqual({ name: 'New tool name' });
+      expect(bodyOf(typed, tool)).toEqual({ name: 'New tool name', was: { name: tool.name } });
     },
   );
 

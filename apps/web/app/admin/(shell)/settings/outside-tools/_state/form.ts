@@ -134,6 +134,7 @@ function changedOf(
 }
 
 export const SEEN_TOOL_FIELDS = [
+  'name',
   'redirectUris',
   'custom',
   'loginUrl',
