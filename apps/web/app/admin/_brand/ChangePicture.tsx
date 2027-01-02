@@ -5,6 +5,9 @@ import { PencilIcon, Spinner } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { ChooseButton } from '../(shell)/brand/_screen/PictureButtons';
 
+/** How white it is. Its words can then be read over a black picture, in every company's color. */
+const WHITE = 90;
+
 /** Small and see-through, so it can lie on any picture and still be read. */
 export const onPicture = (theme: Theme): CSSObject => ({
   ...theme.typography.buttonMd,
@@ -16,7 +19,7 @@ export const onPicture = (theme: Theme): CSSObject => ({
   padding: '0 14px',
   border: `1px solid ${theme.maker.scale.paper.white}`,
   borderRadius: 8,
-  background: `color-mix(in srgb, ${theme.maker.scale.paper.white} 82%, transparent)`,
+  background: `color-mix(in srgb, ${theme.maker.scale.paper.white} ${WHITE}%, transparent)`,
   backdropFilter: 'blur(14px)',
   color: theme.maker.scale.teal['700'],
   cursor: 'pointer',
