@@ -3,6 +3,7 @@ import { AccessLine } from '../../_courses/AccessLine';
 import { addedText, type CourseRow } from '../../_courses/course-row';
 import { LocalDate } from '../../_courses/LocalDate';
 import type { PathDue } from '../../_courses/path-groups';
+import { NextDay } from '../../_learning/LockReason';
 import { longDay } from '../../_learning/model';
 
 /** Finished once, also when a lesson was added since. */
@@ -25,8 +26,15 @@ export function Due({ due: { at, overdue } }: { due: PathDue }): JSX.Element {
   );
 }
 
+interface CourseStatusProps {
+  row: CourseRow;
+  due?: PathDue;
+  /** When its next lesson opens, while everything left to do is still closed. */
+  opensAt?: string;
+}
+
 /** What a course is, how far the learner is, and when it is due: every word is the server's. */
-export function CourseStatus({ row, due }: { row: CourseRow; due?: PathDue }): JSX.Element {
+export function CourseStatus({ row, due, opensAt }: CourseStatusProps): JSX.Element {
   const facts = [row.kind, row.duration].filter(Boolean).join(' · ');
   return (
     <>
@@ -34,6 +42,11 @@ export function CourseStatus({ row, due }: { row: CourseRow; due?: PathDue }): J
       <span>
         <State row={row} />
       </span>
+      {opensAt ? (
+        <span>
+          <NextDay iso={opensAt} />
+        </span>
+      ) : null}
       {row.added > 0 ? <strong>{addedText(row.added)}</strong> : null}
       {due === undefined || wasFinished(row) ? null : <Due due={due} />}
       <AccessLine access={row.access} />

@@ -4,15 +4,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MyCourseList } from '../../../../_api/my-course';
 import { attemptProgress, COURSE_ID, legacyCourse, myCourse } from '../../../../../test/learning';
 import { navigation, resetNavigation } from '../../../../../test/next-navigation';
+import { changed, ITEMS, outline } from '../../../../../test/outline';
 import { renderInTheme } from '../../../../../test/render';
-import { fetchCourses, type ClientResult } from '../../../_client/learner-api';
+import { fetchCourses, readOutline, type ClientResult } from '../../../_client/learner-api';
 import { Courses } from '../Courses';
 
 vi.mock(
   'next/navigation',
   async () => (await import('../../../../../test/next-navigation')).navigationMock,
 );
-vi.mock('../../../_client/learner-api', () => ({ fetchCourses: vi.fn() }));
+vi.mock('../../../_client/learner-api', () => ({ fetchCourses: vi.fn(), readOutline: vi.fn() }));
 
 const SHOW_MORE = 'Show more courses';
 const SECOND = 'Lifting safely';
@@ -45,8 +46,52 @@ const showFinished = () => fireEvent.click(screen.getByRole('button', { name: 'F
 beforeEach(() => {
   resetNavigation('/courses');
   vi.mocked(fetchCourses).mockReset();
+  vi.mocked(readOutline).mockReset().mockResolvedValue({ ok: true, data: outline() });
 });
 afterEach(cleanup);
+
+describe('the active course, while its next lesson is closed', () => {
+  const opensAt = '2095-01-05T14:00:00.000Z';
+  const waiting = changed(outline(), (item) =>
+    item.id === ITEMS.welcome
+      ? item
+      : { ...item, opensAfter: { id: item.id, title: item.title, alternatives: [], opensAt } },
+  );
+  const begun = course(1, 'First', {
+    state: 'in_progress',
+    itemCounts: { total: 4, completed: 1 },
+  });
+  const active = () => within(screen.getByRole('region', { name: 'Active course' }));
+
+  it('says the day, and opens the course in place of going on with it', async () => {
+    vi.mocked(readOutline).mockResolvedValue({ ok: true, data: waiting });
+    show(list([begun, course(2, SECOND)]));
+    expect(await active().findByText(/Next lesson opens/)).toBeTruthy();
+    expect(row('First').textContent).toContain('Next lesson opens Jan 5, 2095');
+    expect(active().getByRole('link', { name: 'Open First' }).textContent).toBe('Open');
+    expect(vi.mocked(readOutline).mock.calls).toEqual([[id(1)]]);
+  });
+
+  it.each([
+    ['has an open lesson', { ok: true as const, data: outline() }],
+    [
+      'could not be read',
+      { ok: false as const, failure: { code: 'internal', status: 500, requestId: null } },
+    ],
+  ])('goes on as before when it %s', async (_how, result) => {
+    vi.mocked(readOutline).mockResolvedValue(result);
+    show(list([begun]));
+    await waitFor(() => expect(readOutline).toHaveBeenCalled());
+    await vi.mocked(readOutline).mock.results[0]?.value;
+    expect(active().getByRole('link', { name: 'Continue First' })).toBeTruthy();
+    expect(active().queryByText(/Next lesson opens/)).toBeNull();
+  });
+
+  it('does not ask about a course that is one thing', () => {
+    show(list([course(1, 'First')]));
+    expect(readOutline).not.toHaveBeenCalled();
+  });
+});
 
 describe('My courses', () => {
   it('is headed My courses', () => {
