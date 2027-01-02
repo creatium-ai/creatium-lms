@@ -4,6 +4,7 @@ import type { CompanyPolicy } from '@open-lms/contracts';
 import { SectionCard } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { PolicyContent } from '../../../../../_policies/PolicyContent';
+import { useDayText } from '../../../../../_policies/useDayText';
 import { SettingsStack } from '../../../../_ui/settings';
 import { ChangeNotice } from '../../sign-in/_screen/ChangeNotice';
 import * as C from '../_copy';
@@ -24,9 +25,13 @@ export interface PolicyScreenProps {
 export function PolicyScreen({ policy, people }: PolicyScreenProps): JSX.Element {
   const form = usePolicyForm(policy);
   const shown = form.stopped ?? policy;
+  const dayOf = useDayText();
   return (
     <SettingsStack>
-      <PolicyTop title={policy?.title ?? C.ADD} fact={shown ? C.versionText(shown) : undefined} />
+      <PolicyTop
+        title={policy?.title ?? C.ADD}
+        fact={shown ? C.versionText(shown, dayOf) : undefined}
+      />
       <ChangeNotice changes={form.changes} shown={policy} />
       {form.stopped ? (
         <SectionCard title={C.FORM.policy}>
