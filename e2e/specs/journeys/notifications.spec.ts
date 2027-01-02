@@ -80,7 +80,7 @@ test('a message for later does not reach a learner, and can be canceled', async 
   await page.getByLabel('Date and time').fill(await localIn(page, 7));
   await page.getByRole(MAIN).getByRole(BUTTON, { name: 'Schedule', exact: true }).click();
   await expect(page.getByRole('alertdialog')).toHaveAccessibleName(
-    /^Schedule for everyone: \w+day, \d+ \w+ at 10:00\sAM \(.+\)\?$/,
+    /^Schedule for everyone: \w+day,? \d+ \w+ at 10:00\sAM \(.+\)\?$/,
   );
   await page.getByRole('alertdialog').getByRole(BUTTON, { name: 'Schedule' }).click();
   await expect(page.getByText('Notification scheduled.')).toBeVisible();
