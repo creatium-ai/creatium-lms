@@ -121,6 +121,13 @@ function SearchResult({ site, change }: { site: Website; change: () => void }) {
   );
 }
 
+/** A button can be the one that reads it, or the one that goes on without it. */
+function leave(site: Website, to: EventTarget | null) {
+  if (!(to instanceof HTMLButtonElement)) {
+    site.leave();
+  }
+}
+
 function Address({
   site,
   id,
@@ -141,6 +148,7 @@ function Address({
           void site.find();
         }
       }}
+      onBlur={({ relatedTarget }) => leave(site, relatedTarget)}
       placeholder="yourcompany.com"
       inputMode="url"
       autoCapitalize="none"

@@ -104,6 +104,34 @@ test('an unnamed install can preview a website on a phone and save it with Conti
   await expect(page.getByRole('button', { name: 'Second color, #145A67' })).toBeVisible();
 });
 
+for (const width of [390, 1280]) {
+  test(`the brand of a website that is typed loads without a click, ${width} wide`, async ({
+    page,
+    signInAs,
+  }) => {
+    await signInAs('new-admin');
+    await page.setViewportSize({ width, height: 900 });
+    const asked: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().endsWith('/admin-api/website-brand')) {
+        asked.push((request.postDataJSON() as { address: string }).address);
+      }
+    });
+    await page.goto('/admin/setup');
+    const address = page.getByRole('textbox', { name: 'Company website' });
+    await address.pressSequentially('www.sample.example', { delay: 60 });
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Logo and colors added' }),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Change logo' })).toBeVisible();
+    await expect(address).toBeFocused();
+    await address.blur();
+    await page.waitForTimeout(1500);
+    expect(asked).toEqual(['www.sample.example']);
+    await expectNoHorizontalOverflow(page);
+  });
+}
+
 test('who is invited in setup has the course that was picked there', async ({ page, signInAs }) => {
   await signInAs('new-admin');
   await page.goto('/admin/setup?step=content');

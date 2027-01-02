@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BrandLook, WebsiteLogo, WebsitePictures } from '@open-lms/contracts';
 import { usableSecond, websiteChoice, websiteFile } from './site-choice';
+import { useAutoRead } from './use-auto-read';
 import type { BrandDraft } from './use-brand';
 import { suggestBrand, suggestPictures } from './website';
 import { withSecond } from './palettes';
@@ -147,23 +148,27 @@ function useRunning(setLoading: (loading: boolean) => void) {
 
 export type Website = ReturnType<typeof useWebsite>['site'];
 
-/** Retire a lookup on edit or Undo. Keep independent turns for manual changes,
- * including a file chosen but still being decoded, or a color changed back. */
-export function useWebsite(draft: BrandDraft, setupEdits?: React.RefObject<Turns>) {
-  const setup = setupEdits !== undefined;
+/** Retire a lookup on edit or Undo. In setup, a whole address is read without a click. */
+function useSearch(draft: BrandDraft, turns: React.RefObject<Turns>, setup: boolean) {
   const [address, setAddress] = useState('');
   const [loading, setLoading] = useState(false);
   const [found, setFound] = useState<Found>();
-  const localEdits = useRef(newTurns());
-  const turns = setupEdits ?? localEdits;
-  const { running, stop } = useRunning(setLoading);
+  const { running, stop: stopRunning } = useRunning(setLoading);
+  const auto = useAutoRead(setup, () => void find());
+  function stop() {
+    auto.cancel();
+    stopRunning();
+  }
   function edit(value: string) {
     stop();
     setAddress(value);
     setFound(undefined);
+    auto.typed(value);
   }
-  const find = async () => {
-    if (!address.trim()) {
+  async function find() {
+    auto.cancel();
+    // In setup it may have started by itself just before the button was pressed.
+    if (!address.trim() || (setup && loading)) {
       return;
     }
     running.current?.abort();
@@ -177,14 +182,24 @@ export function useWebsite(draft: BrandDraft, setupEdits?: React.RefObject<Turns
     running.current = null;
     setFound(result);
     setLoading(false);
-  };
+  }
+  return { site: { address, edit, find, stop, loading, found, leave: auto.now }, setFound };
+}
+
+/** Keep independent turns for manual changes, including a file chosen but still being decoded, or a
+ * color changed back. */
+export function useWebsite(draft: BrandDraft, setupEdits?: React.RefObject<Turns>) {
+  const setup = setupEdits !== undefined;
+  const localEdits = useRef(newTurns());
+  const turns = setupEdits ?? localEdits;
+  const { site, setFound } = useSearch(draft, turns, setup);
   const brand = manualDraft(
     draft,
     turns,
-    () => edit(''),
+    () => site.edit(''),
     (kind) =>
       setFound((old) => old && { ...old, [kind === 'logo' ? 'addedLogo' : 'addedIcon']: false }),
   );
-  const detail = found ? summary(found, draft) : '';
-  return { brand, site: { setup, address, edit, find, stop, loading, found, summary: detail } };
+  const detail = site.found ? summary(site.found, draft) : '';
+  return { brand, site: { ...site, setup, summary: detail } };
 }
