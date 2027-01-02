@@ -90,7 +90,11 @@ test.describe('the front page', () => {
 
   test('leads to the page that says what works', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('link', { name: 'Accessibility', exact: true }).click();
+    const link = page.getByRole('link', { name: 'Accessibility', exact: true });
+    // The picture beside it loads once it is near. Leaving earlier would cut that off.
+    await link.scrollIntoViewIfNeeded();
+    await page.waitForLoadState('networkidle');
+    await link.click();
     await expect(page.getByRole('heading', { level: 1, name: 'Accessibility' })).toBeVisible();
     await expectSound(page);
   });
