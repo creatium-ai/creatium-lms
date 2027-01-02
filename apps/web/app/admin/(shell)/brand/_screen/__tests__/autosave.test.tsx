@@ -240,6 +240,36 @@ it('guards a mixed Publish with the main color saved while it waited', async () 
   expect(brand.current.toPublish).toEqual([]);
 });
 
+it('keeps a picker edit made during Publish and shows its own conflict', async () => {
+  const brand = start();
+  vi.mocked(changeLookAction).mockResolvedValueOnce({ kind: 'failed' });
+  pick(brand, RED);
+  await pass();
+  expect(brand.current.whyNotSaved.look).toBeDefined();
+  act(() => brand.current.suggestLook({ accentColor: GREEN }, []));
+  const finishPublish = later();
+  const pair = { mainColor: RED, accentColor: GREEN };
+  let publishing: Promise<boolean>;
+  act(() => {
+    publishing = brand.current.publish();
+  });
+  expect(changeLookAction).toHaveBeenLastCalledWith(pair, undefined, [STANDARD_LOOK]);
+
+  const newer = { ...pair, mainColor: BLUE };
+  vi.mocked(changeLookAction).mockResolvedValueOnce({ kind: 'brand_changed' });
+  act(() => brand.current.setLook(newer, { mainColor: BLUE }));
+  await pass();
+  expect(changeLookAction).toHaveBeenCalledTimes(2);
+
+  await finishPublish({ kind: 'done', brand: { ...NONE, look: pair } });
+  await act(() => publishing);
+  expect(brand.current.look).toEqual(newer);
+  expect(changeLookAction).toHaveBeenCalledTimes(3);
+  expect(changeLookAction).toHaveBeenLastCalledWith({ mainColor: BLUE }, GREEN, [pair]);
+  expect(brand.current.whyNotSaved.look?.reload).toBe(true);
+  expect(brand.current.isAllLive()).toBe(false);
+});
+
 it('saves nothing by itself in setup', async () => {
   const brand = start(false);
   pick(brand, RED);
