@@ -146,6 +146,27 @@ describe.each(THEMES)('more courses to join, in $name', ({ id: theme, Courses })
     expect(scroll).toHaveBeenCalledTimes(2);
   });
 
+  it('does not jump back to a failed page after scrolling up with Show more still focused', async () => {
+    const pending = Promise.withResolvers<Awaited<ReturnType<typeof fetchCourses>>>();
+    vi.mocked(fetchCourses).mockReturnValueOnce(pending.promise);
+    renderInTheme(<Courses first={own('own')} offers={offers()} />);
+    const load = screen.getByRole(button, { name: SHOW_MORE });
+    load.scrollIntoView = vi.fn();
+    load.focus();
+    fireEvent.click(load);
+    const pager = load.parentElement;
+    if (!pager) {
+      throw new Error('Missing paging controls');
+    }
+    vi.spyOn(pager, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, window.innerHeight + 500, 300, 50),
+    );
+    pending.resolve(failed('unreachable'));
+    expect(await screen.findByRole(button, { name: 'Try again' })).toBe(load);
+    expect(document.activeElement).toBe(load);
+    expect(load.scrollIntoView).not.toHaveBeenCalled();
+  });
+
   it('can try again, and lets the server say what is wrong with an account', async () => {
     vi.mocked(fetchOffers)
       .mockResolvedValueOnce(failed('unreachable'))
