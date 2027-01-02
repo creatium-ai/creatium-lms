@@ -11,6 +11,7 @@ import {
   unique,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { communityPosts } from './community.js';
 import { courses } from './courses.js';
@@ -26,6 +27,28 @@ const company = () =>
     .notNull()
     .references(() => organisations.id, { onDelete: cascade });
 const unlink = 'set null';
+
+/** What a notice of something written belongs to: it goes with the conversation or the post. */
+const aboutTalk = (
+  t: Record<'organisationId' | 'conversationId' | 'communityPostId', AnyPgColumn>,
+) => [
+  foreignKey({
+    name: 'notifications_conversation_company_fk',
+    columns: [t.conversationId, t.organisationId],
+    foreignColumns: [messageConversations.id, messageConversations.organisationId],
+  }).onDelete(cascade),
+  foreignKey({
+    name: 'notifications_community_company_fk',
+    columns: [t.communityPostId, t.organisationId],
+    foreignColumns: [communityPosts.id, communityPosts.organisationId],
+  }).onDelete(cascade),
+  index('notifications_conversation')
+    .on(t.conversationId)
+    .where(sql`${t.conversationId} is not null`),
+  uniqueIndex('notifications_community')
+    .on(t.communityPostId)
+    .where(sql`${t.communityPostId} is not null`),
+];
 
 export const notifications = pgTable(
   'notifications',
@@ -70,16 +93,7 @@ export const notifications = pgTable(
       columns: [t.courseId, t.organisationId],
       foreignColumns: [courses.id, courses.organisationId],
     }).onDelete(unlink),
-    foreignKey({
-      name: 'notifications_conversation_company_fk',
-      columns: [t.conversationId, t.organisationId],
-      foreignColumns: [messageConversations.id, messageConversations.organisationId],
-    }).onDelete(cascade),
-    foreignKey({
-      name: 'notifications_community_company_fk',
-      columns: [t.communityPostId, t.organisationId],
-      foreignColumns: [communityPosts.id, communityPosts.organisationId],
-    }).onDelete(cascade),
+    ...aboutTalk(t),
     check(
       'notifications_audience',
       sql`${t.audience} in ('everyone','team','course','people','group')`,
@@ -93,12 +107,6 @@ export const notifications = pgTable(
     index('notifications_team').on(t.teamId),
     index('notifications_audience_course').on(t.audienceCourseId),
     index('notifications_course').on(t.courseId),
-    index('notifications_conversation')
-      .on(t.conversationId)
-      .where(sql`${t.conversationId} is not null`),
-    uniqueIndex('notifications_community')
-      .on(t.communityPostId)
-      .where(sql`${t.communityPostId} is not null`),
   ],
 );
 

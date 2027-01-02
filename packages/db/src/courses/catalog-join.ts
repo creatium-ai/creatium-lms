@@ -94,17 +94,20 @@ interface CatalogPage {
   limit: number;
   /** Also the courses that ask for a code. */
   codes?: boolean;
+  /** Only this course, and only its code. */
+  courseId?: string;
 }
 
 /** A page of the courses this person can join, by title without regard to case. */
 export async function myCatalog(
   db: Database,
   who: CatalogPerson,
-  { after, limit, codes = false }: CatalogPage,
+  { after, limit, codes = false, courseId }: CatalogPage,
 ): Promise<Page<ListedCourse, CourseListKey> & { hasCodes?: true }> {
   const later = after
     ? sql`and (lower(c.title), c.id) > (${after.title}, ${after.id}::uuid)`
     : sql``;
+  const one = courseId ? sql`and c.id=${courseId} and ${neverEnrolled}` : sql``;
   const rows = await rowsOf<OfferRow>(
     db,
     sql`
@@ -114,11 +117,11 @@ export async function myCatalog(
       case when s.places is null then 0 else ${placesTaken(sql`c.id`)} end as taken,
       (select case when r.waiting_since is null then 'requested' else 'waitlisted' end
         from course_requests r where r.course_id=c.id and r.user_id=u.id) as request
-    ${offeredFor(who, codes ? isListed : sql`s.enabled`)} and ${neverEnrolled} ${later}
+    ${offeredFor(who, codes ? isListed : sql`s.enabled`)} and ${neverEnrolled} ${later} ${one}
     order by lower(c.title),c.id limit ${limit + 1}`,
   );
   const page = toPage(rows, limit, ({ sortTitle, id }) => ({ title: sortTitle, id }));
-  const hasCodes = codes && (await exists(db, who, codeOpen));
+  const hasCodes = codes && (await exists(db, who, sql`${codeOpen} ${one}`));
   return { ...page, items: page.items.map(toOffer), ...(hasCodes && { hasCodes: true as const }) };
 }
 
