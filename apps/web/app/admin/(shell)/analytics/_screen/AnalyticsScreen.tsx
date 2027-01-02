@@ -1,7 +1,7 @@
 'use client';
 
 import { Notice, PageHeader } from '@open-lms/maker-ui';
-import type { JSX, ReactNode } from 'react';
+import { type JSX, type ReactNode, useState } from 'react';
 import { useListNavigation } from '../../../_list/navigation';
 import { useCleanAddress } from '../../../_list/paging';
 import { Fact, PageStack } from '../../../_ui/parts';
@@ -82,7 +82,9 @@ export function AnalyticsScreen({
   const nothing = nothingRead(view);
   const chosen = { team: teamOf(view), hasTeams: hasTeams(view) };
   const intro = introOf(figures);
-  const notices = <Notices view={view} exportFailed={exportFailed} />;
+  // A download leaves this page mounted. Another failed totals request returns a new page.
+  const [retried, setRetried] = useState(false);
+  const notices = <Notices view={view} exportFailed={exportFailed && !retried} />;
   if (state.show !== null) {
     return (
       <WholeListScreen {...{ view, everyone, intro, notices, refusedSearch, nav }} {...chosen} />
@@ -92,7 +94,13 @@ export function AnalyticsScreen({
     <PageStack>
       <PageHeader title={C.TITLE} description={intro} />
       {nothing ? null : (
-        <Controls {...{ state, everyone }} team={chosen.team} teams={chosen.hasTeams} go={nav.go} />
+        <Controls
+          {...{ state, everyone }}
+          team={chosen.team}
+          teams={chosen.hasTeams}
+          go={nav.go}
+          onTotalsSubmit={() => setRetried(true)}
+        />
       )}
       {notices}
       <S.Page>

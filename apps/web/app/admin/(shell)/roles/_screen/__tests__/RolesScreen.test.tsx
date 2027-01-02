@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lesserAdmin, personWith } from '../../../../../../test/me';
 import { aPerson, held } from '../../../../../../test/people';
+import { matchFor } from '../../../../../../test/picker';
 import { renderInTheme } from '../../../../../../test/render';
 import { changePersonAction } from '../../../people/_actions/actions';
 import { takeRoleQuestion } from '../../../people/_copy/take-role';
@@ -552,9 +553,10 @@ describe('giving a role', () => {
     if (giveThis().getAttribute('aria-expanded') === 'false') {
       await click(giveThis());
     }
-    vi.mocked(findPeopleAction).mockResolvedValue({ kind: 'found', items: [person], next: null });
+    const query = (person.displayName ?? person.email).slice(0, 3).toLowerCase();
+    vi.mocked(findPeopleAction).mockImplementation(matchFor(query, person));
     await click(screen.getByRole('button', { name: /^Give the Creator role/ }));
-    await userEvent.type(screen.getByRole('combobox', { name: 'Find a person' }), 'tom');
+    await userEvent.type(screen.getByRole('combobox', { name: 'Find a person' }), query);
     await click(await screen.findByRole('option', { name: /Tomas Berg|Farid Haddad/ }));
   }
 

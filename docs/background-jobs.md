@@ -40,7 +40,9 @@ The `video-files` job uses the same healthy-run guard. One round claims up to 50
 
 Company import checks for work every five seconds. An idle check leaves the last recorded result and any pending retry in place. A claimed import is tracked as soon as it starts. A retry request uses the normal claim rules. If a company move is blocked, an admin must resume it before the worker can continue.
 
-To ask for one more round of a failed or stopped job, use its current name and run ID from the list:
+In the command output, a retry is pending only when `retryRunId` equals `runId`. A different, non-null `retryRunId` identifies the earlier run that triggered this retry. It can remain visible even after the retry fails.
+
+Only a run with `outcome: "failed"` or `stopped: true` can be retried. Runs marked `worked` or `partly` are ineligible. Use the current `name` and `runId` from the list, even when retrying a failed retry.
 
 ```sh
 pnpm --filter @open-lms/db db:jobs retry <job> <run-id>

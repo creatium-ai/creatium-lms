@@ -13,18 +13,23 @@ async function giveMissed(
   log: Log,
   organisationId: string,
   look: Look,
-): Promise<'applied' | 'deferred' | 'failed'> {
+): Promise<'given' | 'empty' | 'deferred' | 'failed'> {
   try {
     const result = await giveOwedCourses(db, organisationId, look);
-    if (result.status === 'applied' && result.given > 0) {
-      log({
-        level: 'info',
-        msg: 'missed next courses given',
-        organisationId,
-        given: result.given,
-      });
+    if (result.status !== 'applied') {
+      return 'deferred';
     }
-    return result.status === 'applied' ? 'applied' : 'deferred';
+    // Another worker may already have given everything owed since the last look.
+    if (result.given === 0) {
+      return 'empty';
+    }
+    log({
+      level: 'info',
+      msg: 'missed next courses given',
+      organisationId,
+      given: result.given,
+    });
+    return 'given';
   } catch (error) {
     // One company's trouble must not keep the courses from the others.
     log({
@@ -55,11 +60,11 @@ export function looksIn(db: Database, log: Log) {
       for (const id of new Set([...unfinished, ...found])) {
         const all = everywhere || unfinished.has(id);
         const result = await giveMissed(db, log, id, { all });
-        if (result !== 'applied') {
+        if (result === 'deferred' || result === 'failed') {
           left.add(id);
         }
         counts.failed += Number(result === 'failed');
-        counts.succeeded += Number(result === 'applied');
+        counts.succeeded += Number(result === 'given');
       }
       unfinished = left;
       untilEveryone = (everywhere ? EVERYONE_EACH : untilEveryone) - 1;

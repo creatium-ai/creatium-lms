@@ -4,7 +4,7 @@ import { styled } from '@mui/material/styles';
 import { Button, RowList } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useContext, useEffect, useState } from 'react';
-import { nextChange, remindersFor, type Reminder } from '../../_home/due-reminders';
+import { accessEnded, nextChange, remindersFor, type Reminder } from '../../_home/due-reminders';
 import { FrameTheme } from '../same-theme';
 
 /** As wide as the cards above it: `.pane` in Paper's `ui.module.css`. Atlas has the same width. */
@@ -62,7 +62,8 @@ const Course = styled('span')(({ theme }) => ({
   '&[data-dark] time[data-tone="soon"]': { color: theme.maker.scale.gold[200] },
 }));
 
-function useNow(initial: number, courses: readonly Reminder[]) {
+function useReminders(initial: number, courses: readonly Reminder[]) {
+  const router = useRouter();
   const [time, setTime] = useState(initial);
   useEffect(() => {
     let timer: number;
@@ -79,7 +80,17 @@ function useNow(initial: number, courses: readonly Reminder[]) {
       document.removeEventListener('visibilitychange', refresh);
     };
   }, [courses]);
-  return time;
+
+  function open(course: Reminder) {
+    // A suspended tab can receive the click before its timer runs.
+    const current = Date.now();
+    if (accessEnded(course, current)) {
+      setTime(current);
+      return;
+    }
+    router.push(course.href);
+  }
+  return { rows: remindersFor(courses, time), open };
 }
 
 const title = 'Due soon or late';
@@ -97,9 +108,8 @@ interface Props {
 
 /** Inside the same frame as Home, so company colors, language and the chosen look carry through. */
 export function HomeReminders({ courses, now }: Props) {
-  const router = useRouter();
   const dark = useContext(FrameTheme) === 'studio';
-  const rows = remindersFor(courses, useNow(now, courses));
+  const { rows, open } = useReminders(now, courses);
   if (rows.length === 0) {
     return null;
   }
@@ -120,7 +130,7 @@ export function HomeReminders({ courses, now }: Props) {
       <Button
         variant={index === 0 ? 'primary' : 'secondary'}
         aria-label={`${course.action} ${course.title}`}
-        onClick={() => router.push(course.href)}
+        onClick={() => open(course)}
       >
         {course.action}
       </Button>

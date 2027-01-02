@@ -5,10 +5,11 @@ import {
   ItemLaunchResponse,
   MyCourse,
   MyCourseList,
+  MyLearningSummary,
   MyOutline,
 } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
-import { ageAttempt, seedInModules, VIDEO_ITEM } from '@open-lms/db/testing';
+import { ageAttempt, seedCourse, seedInModules, VIDEO_ITEM } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 
 const { enrolments } = schema;
@@ -54,7 +55,70 @@ async function choose(learner: Actor, courseId: string) {
   return { active, pick, saved, original };
 }
 
+async function homeCourses(world: World) {
+  const learner = await world.actor();
+  const add = async (title: string, finish = false) => {
+    const courseId = await seedCourse(world.db, world.org, {
+      title,
+      completionRule: finish ? 'on_open' : 'on_confirm',
+    });
+    await world.db.insert(enrolments).values({
+      organisationId: world.org,
+      userId: learner.id,
+      courseId,
+      dueAt: sql`now() + interval '1 day'`,
+    });
+    expect((await learner.call('post', `/me/courses/${courseId}/launch`)).status).toBe(200);
+    return courseId;
+  };
+  const ongoing = await add('Still open');
+  const chosen = await add('Chosen');
+  const done = await add('Finished', true);
+  return { learner, ongoing, chosen, done };
+}
+
 describe('a course whose access ends', () => {
+  it('stops offering the chosen course exactly at its end and suggests another unfinished one', async () => {
+    // The API and the fixture share one transaction so now() stays at the exact boundary.
+    await w.db.transaction(async (db) => {
+      const world = await openWorld({ on: { db, close: async () => undefined } });
+      try {
+        const { learner, ongoing, chosen, done } = await homeCourses(world);
+        const end = (id: string, ms: number) =>
+          db
+            .update(enrolments)
+            .set({ endsAt: sql`now() + ${ms}::int * interval '1 millisecond'` })
+            .where(eq(enrolments.courseId, id));
+        const pick = () => learner.call('put', '/me/active-course', { courseId: chosen });
+        const list = async () =>
+          MyCourseList.parse((await learner.call('get', '/me/courses')).body);
+        const summary = async () =>
+          MyLearningSummary.parse((await learner.call('get', '/me/progress/summary')).body);
+        await end(done, -1);
+        await end(chosen, 1);
+        expect((await pick()).status).toBe(200);
+        expect((await list()).activeCourseId).toBe(chosen);
+        expect((await summary()).dueSoon).toBe(2);
+
+        await end(chosen, 0);
+        expect((await list()).activeCourseId).toBeNull();
+        expect(await summary()).toMatchObject({
+          courses: { ended: 1, inProgress: 1, completed: 1 },
+          lastUnfinishedCourseId: ongoing,
+          dueSoon: 1,
+        });
+        expect((await pick()).status).toBe(404);
+        const refused = await learner.call('post', `/me/courses/${chosen}/launch`);
+        expect([refused.status, ErrorBody.parse(refused.body).error.code]).toEqual([
+          403,
+          'access_ended',
+        ]);
+      } finally {
+        await world.close();
+      }
+    });
+  });
+
   it('opens and says until when a minute before', async () => {
     const { learner, base, end, launch } = await learning();
     await end(1);

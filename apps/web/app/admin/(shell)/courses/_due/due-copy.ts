@@ -26,8 +26,9 @@ export const dueChanged = (name: string): string => `The due date for ${name} is
 // In UTC on purpose, unlike other dates: a due day ends at midnight UTC, so everyone reads the day
 // that was chosen. See docs/course-due-dates.md.
 export const dueOn = (at: string): string => `Due ${readableDate(at)}`;
-export const earlierDue = (at: string): string =>
-  `A group, a team or a finished course makes this due on ${readableDate(at)}. The earliest date counts.`;
+export const assignedDue = (at: string): string =>
+  `Another assignment makes this due on ${readableDate(at)}`;
+export const earlierDue = (at: string): string => `${assignedDue(at)}. The earliest date counts.`;
 
 /** What a due date for all does to people who have the course already. Null without a date. */
 export function alsoDueText(due: DueDate | null): string | null {

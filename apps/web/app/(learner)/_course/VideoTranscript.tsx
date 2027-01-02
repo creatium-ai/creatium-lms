@@ -61,8 +61,32 @@ function transcriptPage(requested: number, count: number) {
   return { page, pages, start: (page - 1) * PAGE_SIZE };
 }
 
+function useDuration(player: HTMLVideoElement) {
+  const [duration, setDuration] = useCaptionState(player, () => player.duration);
+  useEffect(() => {
+    const refresh = () => setDuration(player.duration);
+    player.addEventListener('durationchange', refresh);
+    refresh();
+    return () => player.removeEventListener('durationchange', refresh);
+  }, [player, setDuration]);
+  return duration;
+}
+
+// Caption files may extend past the recording. Keep their words without seeking to the end.
+function cueAction(player: HTMLVideoElement, start: number, duration: number) {
+  function onClick() {
+    if (start < player.duration) {
+      player.currentTime = start;
+      player.focus();
+    }
+  }
+  // Until metadata arrives, duration is NaN and the browser would queue the seek.
+  return start < duration ? { onClick } : {};
+}
+
 function Lines({ player, element }: LinesProps): JSX.Element {
   const cues = useCues(player, element);
+  const duration = useDuration(player);
   const [requestedPage, setPage] = useState(1);
   if (cues === null) {
     return <Quiet role="status">Loading transcript...</Quiet>;
@@ -82,10 +106,7 @@ function Lines({ player, element }: LinesProps): JSX.Element {
     key: String(start + index),
     title: <bdi lang={element.srclang}>{cue.getCueAsHTML().textContent}</bdi>,
     value: clockText(cue.startTime),
-    onClick: () => {
-      player.currentTime = cue.startTime;
-      player.focus();
-    },
+    ...cueAction(player, cue.startTime, duration),
   }));
   return (
     <>

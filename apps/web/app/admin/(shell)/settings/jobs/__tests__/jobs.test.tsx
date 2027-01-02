@@ -270,6 +270,29 @@ it('shows an unconfirmed retry after a thrown action and unlocks on refresh', as
   expect(await screen.findByText(pending)).toBeTruthy();
 });
 
+it('keeps an unconfirmed retry focused through a failed refresh until the job confirms it', async () => {
+  const { rerender } = renderInTheme(<Jobs items={[failedMail]} />);
+  const user = userEvent.setup();
+  send.mockRejectedValueOnce(new Error('lost reply'));
+  await user.tab();
+  await user.keyboard('{Enter}');
+  const status = await screen.findByText(/Could not confirm/);
+  expect(document.activeElement).toBe(status);
+
+  rerender(<Jobs items={null} />);
+  expect(screen.getByRole('alert').textContent).toMatch(/These are the last ones/);
+  expect(screen.getByText(/Could not confirm/)).toBe(status);
+  expect(document.activeElement).toBe(status);
+  expect(button()).toBeNull();
+
+  rerender(<Jobs items={[{ ...failedMail, canRetry: false, retryRequested: true }]} />);
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByText(pending)).toBe(status);
+  expect(document.activeElement).toBe(status);
+  expect(button()).toBeNull();
+  expect(send).toHaveBeenCalledOnce();
+});
+
 it('keeps focus on the button when a newer run has failed, and asks for that one', async () => {
   const { rerender } = renderInTheme(<Jobs items={[failedMail]} />);
   const user = userEvent.setup();

@@ -18,6 +18,7 @@ vi.mock('../../../_actions/attach-library-package', () => ({
 const target = { courseId: COURSE_ID, moduleId: moduleId(2), revision: 4, wasPublished: true };
 const libraryItemId = moduleId(7);
 const otherPackageId = moduleId(8);
+const createdAt = '2026-12-02T10:00:00.000Z';
 const modules = theModules({ revision: 5 });
 const send = vi.mocked(attachLibraryPackageAction);
 
@@ -26,14 +27,13 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const packageTrigger = () =>
-  screen.getByRole('button', { name: /^Package (Choose|Safety|Service)$/ });
+const packageTrigger = () => screen.getByRole('button', { name: /^Package (Choose|#)/ });
 
 async function choose() {
   const load = vi.fn(async () => ({
     items: [
-      { id: libraryItemId, title: 'Safety' },
-      { id: otherPackageId, title: 'Service' },
+      { id: libraryItemId, title: 'Safety', createdAt },
+      { id: otherPackageId, title: 'Service', createdAt },
     ],
     next: null,
   }));
@@ -44,9 +44,39 @@ async function choose() {
   const attach = screen.getByRole('button', { name: 'Attach package' });
   expect(attach).toHaveProperty('disabled', true);
   await userEvent.click(packageTrigger());
-  await userEvent.click(await screen.findByRole('option', { name: 'Safety' }));
+  await userEvent.click(await screen.findByRole('option', { name: /· Safety ·/ }));
   return { attach, onAttached, onReview, rerender, props };
 }
+
+it.each(['scorm', 'cmi5'])('identifies same-minute %s uploads through selection', async (kind) => {
+  const second = '33333333-3333-4333-8333-3333ccceee22';
+  const items = ['33333333-3333-4333-8333-3333aaabbb11', second].map((id) => ({
+    id,
+    title: 'Safety',
+    createdAt,
+  }));
+  const load = async () => ({ items, next: null });
+  send.mockResolvedValueOnce({ kind: 'attached', modules });
+  renderInTheme(<PackagePicker {...{ target, load }} onAttached={vi.fn()} onReview={vi.fn()} />);
+  if (kind === 'cmi5') {
+    await userEvent.click(screen.getByRole('combobox', { name: 'Package type' }));
+    await userEvent.click(await screen.findByRole('option', { name: kind }));
+  }
+  await userEvent.click(packageTrigger());
+  const suffix = ' · Safety · 2 Dec 2026, 10:00 UTC';
+  const options = await screen.findAllByRole('option');
+  expect(options.map((option) => option.textContent)).toEqual([
+    '#AAABBB11' + suffix,
+    '#CCCEEE22' + suffix,
+  ]);
+  await userEvent.click(screen.getByRole('option', { name: '#CCCEEE22' + suffix }));
+  expect(screen.getByRole('button', { name: 'Package #CCCEEE22' + suffix })).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', { name: 'Attach package' }));
+  expect(send).toHaveBeenCalledExactlyOnceWith(
+    { courseId: target.courseId, moduleId: target.moduleId },
+    { libraryItemId: second, revision: target.revision, wasPublished: true },
+  );
+});
 
 it('uses the reviewed revision and publication, and sends only once when pressed twice', async () => {
   let finish!: (result: AttachLibraryPackageAnswer) => void;
@@ -126,7 +156,7 @@ it.each([
     expect(onAttached).not.toHaveBeenCalled();
     expect(send).toHaveBeenCalledOnce();
     await userEvent.click(packageTrigger());
-    await userEvent.click(await screen.findByRole('option', { name: 'Service' }));
+    await userEvent.click(await screen.findByRole('option', { name: /· Service ·/ }));
     await userEvent.click(attach);
     expect(send).toHaveBeenCalledTimes(2);
     expect(send).toHaveBeenLastCalledWith(

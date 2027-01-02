@@ -67,18 +67,19 @@ function Line({ news, open, button }: OpensAll): JSX.Element {
 export function CourseNews({ line = false }: { line?: boolean }): JSX.Element | null {
   const news = useContext(News);
   const button = useRef<HTMLButtonElement>(null);
-  const [isOpen, setOpen] = useState(false);
+  const [dialog, setDialog] = useState({ open: false, visit: 0 });
   if (news === null) {
     return null;
   }
   const Shown = line ? Line : Card;
+  const open = () => setDialog({ open: true, visit: dialog.visit + 1 });
   return (
     <>
-      <Shown news={news} open={() => setOpen(true)} button={button} />
+      <Shown news={news} open={open} button={button} />
       <AllNews
         courseId={news.courseId}
-        open={isOpen}
-        close={() => setOpen(false)}
+        {...dialog}
+        close={() => setDialog({ ...dialog, open: false })}
         returnFocus={button}
       />
     </>

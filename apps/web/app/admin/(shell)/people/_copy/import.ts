@@ -164,6 +164,8 @@ export const NOT_SAVED_TITLE = 'Nothing has been saved so far';
 export const NOT_SAVED =
   'The connection was cut, and 3 minutes later this file was still not saved. Check the file again, then import it. Nobody is added twice.';
 export const UNSURE_TITLE = 'We cannot tell yet what was saved';
+export const DIFFERENT_ROWS =
+  'The lines that can be imported have changed. Check the file again and review the results before importing.';
 export const UNSURE =
   'The connection was cut, and the LMS has not answered since. Check the file again later. If it has nothing left to import, all of it was saved. Nobody is added twice.';
 
