@@ -26,6 +26,7 @@ export type Control =
         | 'no-skills'
         | 'no-choices'
         | 'no-connectors'
+        | 'no-coach-memory'
         | 'reading-connector'
         | 'connector-read';
     }

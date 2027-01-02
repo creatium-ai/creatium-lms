@@ -37,6 +37,8 @@ export * from './brand-fonts/index.js';
 export * from './calendar-links.js';
 export * from './notices/index.js';
 export * from './connectors/index.js';
+export * from './coach-memory.js';
+export * from './practice-history.js';
 export * from './consents.js';
 export * from './context-policies.js';
 export * from './courses/index.js';

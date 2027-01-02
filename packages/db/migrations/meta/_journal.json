@@ -1261,6 +1261,13 @@
       "when": 1798800979579,
       "tag": "0181_manager_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 182,
+      "version": "7",
+      "when": 1798801039579,
+      "tag": "0182_coach_memory",
+      "breakpoints": true
     }
   ]
 }

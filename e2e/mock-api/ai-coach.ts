@@ -13,11 +13,14 @@ import { keyOf } from './brand.ts';
 import { BROKEN_REQUEST_ID, PEOPLE } from './personas.ts';
 
 interface Kept {
-  values: AiCoachBody;
+  values: Required<AiCoachBody>;
   picture: AiCoachPicture | null;
 }
 
-const UNCHANGED: Kept = { values: { isOn: true, name: null, url: null }, picture: null };
+const UNCHANGED: Kept = {
+  values: { isOn: true, remembers: true, name: null, url: null },
+  picture: null,
+};
 const kept = new Map<string, Kept>();
 const PATH = /^\/(me|admin)\/ai-coach(\/picture)?$/;
 
@@ -56,7 +59,10 @@ function sendCoach(res: ServerResponse, token: string): void {
 }
 
 const isSame = (one: AiCoachBody, other: AiCoachBody): boolean =>
-  one.isOn === other.isOn && one.name === other.name && one.url === other.url;
+  one.isOn === other.isOn &&
+  (one.remembers === undefined || one.remembers === other.remembers) &&
+  one.name === other.name &&
+  one.url === other.url;
 
 /** Answers whether it was saved: as the API, not when the page showed another picture. */
 async function changePicture(
@@ -81,7 +87,8 @@ async function changeValues(req: IncomingMessage, token: string): Promise<boolea
   const now = coachOf(token);
   const isSaved = !was || isSame(was, now.values) || isSame(values, now.values);
   if (isSaved) {
-    kept.set(keyOf(token), { ...now, values });
+    const remembers = values.remembers ?? now.values.remembers;
+    kept.set(keyOf(token), { ...now, values: { ...values, remembers } });
   }
   return isSaved;
 }

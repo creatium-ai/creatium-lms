@@ -21,6 +21,7 @@ import { startAssistantAccess } from './mcp/access.js';
 import { mcpAllowedOrigins, mcpSwitchLine } from './mcp/settings.js';
 import { migrateOnStart } from './migrate.js';
 import { logMistypedSettings } from './mistyped-settings.js';
+import { coachOrigins } from './modules/coach-memory/origins.js';
 import { loadConnectors } from './modules/connectors/settings.js';
 import { savedMail } from './modules/mail-settings/settings.js';
 import { loadAiProviders, resealAiKeys } from './modules/ai-provider/settings.js';
@@ -142,6 +143,7 @@ const app = createApp({
   launchKey: launchSigning.key,
   launchSigningBroken: launchSigning.broken,
   contextInstallMode: installMode,
+  coachOrigins: coachOrigins(process.env, (line) => logger.error(line)),
   connectors: connectors.on,
   connectorsBroken: connectors.broken,
   aiProviders,

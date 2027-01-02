@@ -12,6 +12,7 @@ const ASKS_THE_END = /stillOpen\(/g;
 
 /** File, and how many of its questions need not ask about the end. */
 const WITHOUT_THE_END: Record<string, [number, string]> = {
+  'coach-memory.ts': [3, 'what a person finished stays theirs after the end, and opens no course'],
   'courses/assign-by-file.ts': [2, 'an admin enrolls, and keeps the end they have'],
   'courses/assign-file.ts': [2, 'a file of assignments says of each whether access has ended'],
   'courses/certificate-download.ts': [1, 'a certificate stays its owner’s after the end'],
@@ -49,6 +50,7 @@ const WITHOUT_THE_END: Record<string, [number, string]> = {
   'overview/learning.ts': [1, 'reports keep everyone'],
   'overview/units.ts': [1, 'reports keep everyone'],
   'people/summary.ts': [1, 'reports keep everyone'],
+  'practice-history.ts': [1, 'counts what a person finished themself, and opens no course'],
 };
 
 const sources = (folder: string): string[] =>

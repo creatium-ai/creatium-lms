@@ -55,8 +55,9 @@ export const ATTEMPT_TABLES: readonly GivenTable[] = [
     file: 'learning',
     as: 'practice_scores',
     why: 'their scores with coaches and roleplays',
-    gives: columns('attempt_id score recorded_at'),
-    leaves: columns('launch_id organisation_id'),
+    gives: columns('attempt_id score coach_note recorded_at'),
+    ownOnly: ['coach_note'],
+    leaves: columns('launch_id organisation_id note_forgotten'),
     whose: ofAttempt,
   },
 ];

@@ -60,6 +60,17 @@ describe("one person's data", () => {
     expect(Object.keys(data).filter((as) => data[as].length === 0)).toEqual([]);
   });
 
+  it('includes coach memory only in the personal download', async () => {
+    const mine = await readAs({ ...admin, id: seeded.person.id });
+    expect(mine.data.details[0]).toHaveProperty('coach_memory_off', false);
+    expect(mine.data.practice_scores[0]).toMatchObject({
+      coach_note: { skills: [{ name: 'Listening' }] },
+    });
+    const theirs = await readAs(admin, seeded.person.id);
+    expect(theirs.data.details[0]).not.toHaveProperty('coach_memory_off');
+    expect(theirs.data.practice_scores[0]).not.toHaveProperty('coach_note');
+  });
+
   it('gives their private notes to themselves and to no admin', async () => {
     const { data } = await readAs({ ...admin, id: seeded.person.id });
     expect(data.lesson_notes).toEqual([

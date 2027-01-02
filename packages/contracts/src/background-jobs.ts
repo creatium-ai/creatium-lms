@@ -8,6 +8,7 @@ export const JOB_LABELS = {
   'connector-sync': 'Updates from connected apps',
   'overdue-moves': 'Overdue company moves',
   'course-previews': 'Old course previews',
+  'coach-notes': 'Old coach notes',
   'ready-made-courses': 'Sample courses',
   'video-files': 'Old videos',
   'lesson-files': 'Old lesson files',

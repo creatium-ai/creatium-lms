@@ -2,6 +2,7 @@ import type {
   AppLanguage,
   BrandLook,
   CalendarLink,
+  CoachMemory,
   LearnerThemeId,
   MyCompanyPolicy,
   MyLanguage,
@@ -110,6 +111,8 @@ export interface SettingsProps {
   connectors: readonly Connector[];
   /** The name of the account the person just came back from connecting. */
   justConnected?: string;
+  /** What coaches remember of the person. Left out where there is nothing to switch. */
+  coachMemory?: CoachMemory;
   /** When Google last became a way into their account. */
   google?: string;
   /** Their account's LMSs, once there are two or more. */

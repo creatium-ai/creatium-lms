@@ -79,7 +79,10 @@ export async function readPersonData(
           where id = ${person.userId} and organisation_id = ${person.organisationId}`,
       );
       for (const one of found ? given : []) {
-        await readTable(tx, one, { person, email: found.email, take });
+        const gives = person.isOneself
+          ? one.gives
+          : one.gives.filter((key) => !one.ownOnly?.includes(key));
+        await readTable(tx, { ...one, gives }, { person, email: found.email, take });
       }
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' },

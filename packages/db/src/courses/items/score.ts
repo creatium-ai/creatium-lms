@@ -45,6 +45,12 @@ const ofCorrection = (attempt: SQL): SQL => sql`(select newest.score
   from grade_corrections newest where newest.attempt_id = ${attempt}.id
   order by newest.number desc limit 1)`;
 
+/** From 0 to 1, the score of a finished `attempt` that no content reported. It knows its kind. */
+export const givenIn = (attempt: SQL): SQL => sql`case when ${attempt}.kind in ${SCORED_KINDS}
+  then coalesce(${ofCorrection(attempt)} / 100.0, case ${attempt}.kind
+    when 'questions' then ${ofQuestions(attempt)}
+    when 'assignment' then ${ofWork(attempt)} end) end`;
+
 /**
  * The score of a learner in a lesson, as a percent. Null without one, and while it can still change
  * on its own: what reports call final (`reported-scores` in the API) is what counts here.

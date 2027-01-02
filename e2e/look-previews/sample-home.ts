@@ -7,7 +7,12 @@ import { MOCK_API_PORT, type Persona } from '../mock-api/personas';
 /** How large a page the sample pictures show. */
 export const PAGE_SIZE = { width: 1440, height: 900 } as const;
 
-const COACH: AiCoachBody = { isOn: true, name: 'Maya', url: 'https://coach.example.org' };
+const COACH: AiCoachBody = {
+  isOn: true,
+  remembers: true,
+  name: 'Maya',
+  url: 'https://coach.example.org',
+};
 
 interface SampleHome {
   page: Page;

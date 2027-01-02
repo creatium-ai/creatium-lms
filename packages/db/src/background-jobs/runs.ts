@@ -11,6 +11,7 @@ export const JOB_NAMES = [
   'connector-sync',
   'overdue-moves',
   'course-previews',
+  'coach-notes',
   'ready-made-courses',
   'video-files',
   'lesson-files',

@@ -3,8 +3,9 @@
 import type { JSX } from 'react';
 import { LinkCard } from '../_course/LinkCard';
 import { mayReadPath } from '../_course/model';
+import { CardWords } from '../_course/panel-styles';
 import { EditLink } from '../_outline/details-styles';
-import { CHANGE, TITLE, UNREAD } from './copy';
+import { CHANGE, MEMORY, TITLE, UNREAD } from './copy';
 import { sharedText } from './fields';
 import type { MayReadView } from './load';
 
@@ -29,6 +30,8 @@ export function MayReadSection({ courseId, view }: MayReadSectionProps): JSX.Ele
       title={TITLE}
       words={view.kind === 'item' ? sharedText(view.item.allowed) : UNREAD}
       change={change}
-    />
+    >
+      {view.kind === 'item' ? <CardWords>{MEMORY}</CardWords> : null}
+    </LinkCard>
   );
 }

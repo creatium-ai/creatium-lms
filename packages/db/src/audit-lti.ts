@@ -51,13 +51,7 @@ export interface LtiAuditDetails {
   'course.lms_sharing_ended': Record<string, never>;
 }
 
-function oneOf<T extends string>(fields: readonly T[], value: unknown): T {
-  const known = fields.find((field) => field === value);
-  if (known === undefined) {
-    throw new Error('audit: expected a changed field');
-  }
-  return known;
-}
+const CHANGED = 'a changed field';
 
 function agreed({ addonDomain, toldFields, readsPeople }: Agreed): Agreed {
   if (typeof addonDomain !== 'string') {
@@ -78,7 +72,7 @@ export const LTI_DETAILS: {
 } = {
   'lti_tool.registered': none,
   'lti_tool.changed': (given) => ({
-    changed: given.changed.map((field) => oneOf(LTI_TOOL_FIELDS, field)),
+    changed: given.changed.map((field) => oneOf(LTI_TOOL_FIELDS, field, CHANGED)),
   }),
   'lti_tool.removed': none,
   'lti_tool.roster_read': ({ courseId }) => ({ courseId: id(courseId) }),
@@ -89,7 +83,7 @@ export const LTI_DETAILS: {
   'lti_key.rotated': none,
   'course.shared_with_lms': none,
   'course.lms_sharing_changed': (given) => ({
-    changed: given.changed.map((field) => oneOf(LTI_SHARED_FIELDS, field)),
+    changed: given.changed.map((field) => oneOf(LTI_SHARED_FIELDS, field, CHANGED)),
   }),
   'course.lms_sharing_ended': none,
 };

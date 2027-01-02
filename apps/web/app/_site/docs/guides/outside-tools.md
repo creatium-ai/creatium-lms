@@ -63,8 +63,8 @@ Each person from there gets an account of their own. It opens only that course, 
 
 ## What a tool learns about people
 
-Nothing, until you allow it. Set `CONTEXT_INSTALL_MODE=connected`, then tick name, email or role for each tool.
+Nothing, until you allow it. For LTI tools, set `CONTEXT_INSTALL_MODE=connected`, then tick name, email or role for each tool.
 
 A tool can also read who is in a course it is used in, when you tick **Read who is in a course**. It gets names, and email addresses only with a second tick.
 
-A course that opens a coach or a roleplay has **What it may read** on its page. There you choose what it may read about a learner.
+A course that opens a coach or a roleplay has **What it may read** on its page. There you choose which profile fields and connected app records it may read. Memory is separate. When enabled, coaches and roleplays can also see the last five lessons with summaries and scores, completed courses and dates, and practice history.

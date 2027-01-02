@@ -162,7 +162,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'course_backups.changed': ['organisation', { courseFiles: 'weekly', filesKept: '4' }],
   'ai_coach.changed': [
     'organisation',
-    { changed: ['coachOn', 'coachName', 'coachLink', 'coachPicture'] },
+    { changed: ['coachOn', 'coachMemory', 'coachName', 'coachLink', 'coachPicture'] },
   ],
   'brand.look_changed': ['organisation', {}],
   'brand.font_licensed': ['organisation', { fontSlot: '1', fontVersion: ID }],

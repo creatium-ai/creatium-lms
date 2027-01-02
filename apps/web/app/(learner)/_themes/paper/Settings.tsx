@@ -5,17 +5,7 @@ import type { JSX } from 'react';
 import { SETTINGS_TITLE } from '../../_ui/routes';
 import { RememberEmpty } from '../known-empty';
 import type { SettingsProps } from '../types';
-import {
-  CalendarCard,
-  Connectors,
-  GoogleSignIn,
-  LanguageCard,
-  MyBadges,
-  MyLms,
-  MyPolicies,
-  NoticeSwitches,
-  PriorLearning,
-} from './parts';
+import { CalendarCard, Connectors, FromCompany, GoogleSignIn, LanguageCard, MyLms } from './parts';
 import { Profile } from './Profile';
 import styles from './settings.module.css';
 import ui from './ui.module.css';
@@ -39,10 +29,6 @@ export function Settings({
   google,
   calendar,
   desktopApp,
-  badges,
-  policies,
-  priorLearning,
-  notices,
   language,
   ...own
 }: SettingsProps): JSX.Element {
@@ -57,15 +43,12 @@ export function Settings({
           <GoogleSignIn since={google} />
           {lms ? <MyLms items={lms} /> : null}
           <CalendarCard calendar={calendar} />
-          {badges ? <MyBadges {...badges} /> : null}
-          {notices ? <NoticeSwitches items={notices} /> : null}
-          {policies ? <MyPolicies items={policies} /> : null}
-          {priorLearning ? <PriorLearning items={priorLearning} /> : null}
+          <FromCompany {...own} />
           {desktopApp ? <DesktopLink /> : null}
         </div>
         {showsApps ? <Apps {...own} /> : null}
       </div>
-      <RememberEmpty screen="settings" isEmpty={!showsApps} />
+      <RememberEmpty screen="settings" isEmpty={!own.coachMemory && !showsApps} />
     </div>
   );
 }

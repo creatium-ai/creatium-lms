@@ -96,6 +96,7 @@ config:
   # LMS_PUBLIC_URL: https://lms.example.com # Where tools reach /lti. Its key goes in the API Secret.
   # LTI_ADDON_HOSTS: quiz.example.com # Hosts of the add-ons an admin may install. Empty: none.
   # LTI_FRAME_ANCESTORS: https://lms.example.com # The web app's origin, if LMS_PUBLIC_URL has another.
+  # COACH_MEMORY_ORIGINS: https://coach.example.com # Your own coaches, which remember a learner.
   # MCP_ENABLED: 'true' # Quoted. Lets AI assistants read a learner's own data. See docs/deploy.md.
   # MCP_WRITE_ENABLED: 'true' # Quoted. Also lets them create draft courses. See docs/deploy.md first.
   # MCP_RESOURCE_URL: https://lms.example.com/mcp # The address people enter in the assistant.

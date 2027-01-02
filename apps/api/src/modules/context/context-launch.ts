@@ -1,6 +1,8 @@
 import { launchCourse, type Database, type LaunchRefusal } from '@open-lms/db';
 import { type Log } from '../../http/request-context.js';
 import { afterLearning, giveNextIn } from '../../next-courses/give.js';
+import { findCoachContext, type CoachContext } from '../coach-memory/context.js';
+import { type CoachOrigins } from '../coach-memory/origins.js';
 import { assembleContextPacket } from './assemble-context-packet.js';
 import { installModeOf } from './install-mode.js';
 import { type LaunchKey } from './launch-keys.js';
@@ -13,6 +15,8 @@ export interface ContextLaunchSettings {
   key: LaunchKey;
   /** Usually `contextInstallMode(process.env)`; unset or unknown is `internal-only`. */
   installMode?: string;
+  /** The coaches and roleplays that may know of earlier sessions. Without it, none does. */
+  coachOrigins?: CoachOrigins;
 }
 
 export interface ContextLaunchRequest {
@@ -28,7 +32,14 @@ export type ContextLaunchRefusal = LaunchRefusal | 'internal-only';
 
 /** `signedPacket` is null when no context could be built or signed: the item still opens. */
 export type ContextLaunchResult =
-  | { status: 'issued'; launchId: string; launchUrl: string; signedPacket: string | null }
+  | {
+      status: 'issued';
+      launchId: string;
+      launchUrl: string;
+      signedPacket: string | null;
+      /** What came before, for a coach of the install's own. */
+      context?: string;
+    }
   | { status: 'refused'; reason: ContextLaunchRefusal };
 
 interface Started {
@@ -63,6 +74,7 @@ async function signedContext(
   settings: ContextLaunchSettings,
   request: ContextLaunchRequest,
   started: Started,
+  { recentLessons }: CoachContext,
 ): Promise<Signed> {
   const { launchId, target } = started;
   const { organisationId, userId, courseId, now, log } = request;
@@ -79,25 +91,45 @@ async function signedContext(
       installMode: settings.installMode,
       log,
       fetchRecords: ownRecordsOf(db, { organisationId, userId }),
+      recentLessons,
     });
     if (!built.ok) {
       return UNSIGNED;
     }
     step = 'sign';
-    const { packet } = built;
     const signedPacket = await signLaunchPacket(settings.key, {
-      packet,
+      packet: built.packet,
       audience: target.audience,
       target: target.targetId,
       now,
     });
-    return { signedPacket, blocks: Object.keys(packet.context ?? {}) };
+    return { signedPacket, blocks: Object.keys(built.packet.context ?? {}) };
   } catch (err) {
     // The item opens as it does with no LMS behind it. A message could quote the packet, so
     // only the kind of error is logged.
     const error = err instanceof Error ? err.name : 'unknown';
     log({ level: 'error', msg: 'launch context failed', ...idsOf(request, started), step, error });
     return UNSIGNED;
+  }
+}
+
+// Memory is an extra: when it fails, the item opens as it does for someone new.
+async function earlierContext(
+  db: Database,
+  { coachOrigins }: ContextLaunchSettings,
+  request: ContextLaunchRequest,
+  started: Started,
+): Promise<CoachContext> {
+  const { audience, kind } = started.target;
+  if (!coachOrigins?.has(audience)) {
+    return {};
+  }
+  try {
+    return await findCoachContext(db, request, { courseId: request.courseId, kind });
+  } catch (err) {
+    const error = err instanceof Error ? err.name : 'unknown';
+    request.log({ level: 'error', msg: 'coach memory failed', ...idsOf(request, started), error });
+    return {};
   }
 }
 
@@ -131,8 +163,10 @@ export async function issueContextLaunch(
   }
   const { launchId } = launched;
   const started = { launchId, attemptId: launched.attempt.id, target };
-  const { signedPacket, blocks } = await signedContext(db, settings, request, started);
+  const memory = await earlierContext(db, settings, request, started);
+  const { signedPacket, blocks } = await signedContext(db, settings, request, started, memory);
+  const { context } = memory;
   const about = { ...idsOf(request, started), itemKind: target.kind };
   log({ level: 'info', msg: 'launch issued', ...about, signed: signedPacket !== null, blocks });
-  return { status: 'issued', launchId, launchUrl: target.launchUrl, signedPacket };
+  return { status: 'issued', launchId, launchUrl: target.launchUrl, signedPacket, context };
 }

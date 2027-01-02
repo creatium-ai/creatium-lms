@@ -42,6 +42,7 @@ import {
   endCalendarLink,
   makeCalendarLink,
 } from './calendar-link.ts';
+import { readCoachMemory, switchCoachMemory } from './coach-memory.ts';
 import { chooseNotice, readNotices } from './notice-choices.ts';
 import { readOwnName, saveOwnName } from './own-name.ts';
 import { addMine, keepMyFile, listMine, removeMine } from './prior-learning.ts';
@@ -137,6 +138,24 @@ const ROUTES: readonly Route[] = [
     path: /^\/me\/name$/,
     name: 'saveName',
     run: (c) => saveOwnName(c.session, c.body),
+  },
+  {
+    method: 'GET',
+    path: /^\/me\/coach-memory$/,
+    name: 'coachMemory',
+    run: (c) => readCoachMemory(c.session),
+  },
+  {
+    method: 'PUT',
+    path: /^\/me\/coach-memory$/,
+    name: 'coachMemory',
+    run: (c) => switchCoachMemory(c.session, c.body),
+  },
+  {
+    method: 'DELETE',
+    path: /^\/me\/coach-memory$/,
+    name: 'coachMemory',
+    run: (c) => readCoachMemory(c.session),
   },
   {
     method: 'GET',
@@ -486,6 +505,8 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
   'no-skills': (session) =>
     void (session.profile = { ...session.profile, skills: [], weaknesses: [] }),
   'no-connectors': (session) => void (session.connection.offered = false),
+  'no-coach-memory': (session) =>
+    void (session.coachMemory = { ...session.coachMemory, available: false }),
   // Their own account is connected, and its first read runs, or is over.
   'reading-connector': (session) =>
     void Object.assign(session.connection, { connected: true, coachesMayUse: true, reading: true }),

@@ -197,6 +197,7 @@ services:
       LTI_FRAME_ANCESTORS: ${LTI_FRAME_ANCESTORS:-}
       # Hosts of the add-ons an admin may install. Empty: none (docs/add-ons.md).
       LTI_ADDON_HOSTS: ${LTI_ADDON_HOSTS:-}
+      COACH_MEMORY_ORIGINS: ${COACH_MEMORY_ORIGINS:-}
       # Only `connected` lets names, emails and roles leave this install.
       CONTEXT_INSTALL_MODE: ${CONTEXT_INSTALL_MODE:-internal-only}
       MIGRATE_ON_START: 'true'

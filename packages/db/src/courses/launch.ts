@@ -186,7 +186,12 @@ async function writeAttempt(
 ): Promise<AttemptState | undefined> {
   const waits = await waitsForTab(tx, { ...course, courseId: course.id, itemId: null });
   const opens = sql`c.completion_rule = 'on_open' and not ${waits}::boolean`;
-  const launch = sql`jsonb_strip_nulls(jsonb_build_object('launchId', ${launchId}::text, 'videoId', c.video_id::text))`;
+  // The course address can change while the player is open.
+  const { kind, contentUrl } = course;
+  const origin =
+    (kind === 'coach' || kind === 'roleplay') && contentUrl ? new URL(contentUrl).origin : null;
+  const launch = sql`jsonb_strip_nulls(jsonb_build_object(
+    'launchId', ${launchId}::text, 'videoId', c.video_id::text, 'launchOrigin', ${origin}::text))`;
   return changeAttempt(
     tx,
     sql`insert into attempts (organisation_id, enrolment_id, number, state, progress, completed_at)
