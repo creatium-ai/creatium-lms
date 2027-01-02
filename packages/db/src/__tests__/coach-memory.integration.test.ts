@@ -22,6 +22,7 @@ import {
   seedEnrolment,
   type SeededEnrolment,
 } from './course-seeds.js';
+import { judgeByAverage } from './pass-grade-seeds.js';
 import { seedLtiLearner, seedLtiSharedCourse, startedLaunch } from './lti-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from './test-db.js';
 
@@ -31,6 +32,7 @@ let t: OpenTestDb;
 let org: string;
 
 beforeAll(async () => {
+  judgeByAverage();
   t = await openTestDb();
   org = await seedOrganisation(t.db);
 });
