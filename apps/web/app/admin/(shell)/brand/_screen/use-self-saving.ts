@@ -93,5 +93,6 @@ export function useSelfSaving({ chosen, live, saved, onSaved }: Chosen, options:
     undoSaved: auto.undo,
     ...editsOf(chosen, auto.begin, on ? auto.touch : () => undefined),
   };
-  return { brand, flush: auto.flush, without, withoutWaiting, toPublish };
+  const { flush, clearLookFailure } = auto;
+  return { brand, flush, clearLookFailure, without, withoutWaiting, toPublish };
 }

@@ -46,7 +46,13 @@ export function useSaves(draft: Chosen, page: Page) {
       return own.toPublish(partsNow(), waits);
     },
     onStart: own.flush,
-    onSaved: draft.onSaved,
+    onSaved: (part, brand, sent) => {
+      // Publish can save a picker edit alongside a suggested color after autosave failed.
+      if (part.of === 'look') {
+        own.clearLookFailure();
+      }
+      draft.onSaved(part, brand, sent);
+    },
     onIconChanged: page.discardConflictingIcon ? () => pictures.discard('icon') : undefined,
     beforeSend: page.waitForPictures ? edits.waitFor(pictures.pendingReads) : undefined,
   });

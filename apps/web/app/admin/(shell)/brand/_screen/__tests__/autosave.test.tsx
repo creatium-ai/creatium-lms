@@ -191,6 +191,31 @@ it('leaves colors that a website suggested for Publish', async () => {
   expect(changeLookAction).toHaveBeenCalledExactlyOnceWith({ mainColor: RED }, gold);
 });
 
+it('keeps independent failures until Publish confirms the colors, leaving the theme unsaved', async () => {
+  const brand = start();
+  vi.mocked(changeLookAction).mockResolvedValue({ kind: 'failed' });
+  vi.mocked(changeThemeAction).mockResolvedValue({ kind: 'failed' });
+  pick(brand, RED);
+  act(() => brand.current.setTheme('paper'));
+  await pass();
+  const failures = brand.current.whyNotSaved;
+  expect(failures.look).toBeDefined();
+  expect(failures.theme).toBeDefined();
+  act(() => brand.current.suggestLook({ accentColor: GREEN }, []));
+  await act(() => brand.current.publish());
+  expect(brand.current.whyNotSaved).toEqual(failures);
+
+  const pair = { mainColor: RED, accentColor: GREEN };
+  vi.mocked(changeLookAction).mockResolvedValueOnce({
+    kind: 'done',
+    brand: { ...NONE, look: pair },
+  });
+  await act(() => brand.current.publish());
+  expect(brand.current.whyNotSaved.look).toBeUndefined();
+  expect(brand.current.whyNotSaved.theme).toEqual(failures.theme);
+  expect(brand.current.theme).toBe('paper');
+});
+
 it('guards a mixed Publish with the main color saved while it waited', async () => {
   const brand = start();
   const answer = later();
