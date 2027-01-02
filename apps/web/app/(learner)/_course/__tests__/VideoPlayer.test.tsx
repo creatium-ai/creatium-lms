@@ -254,6 +254,7 @@ describe('reading a video transcript', () => {
     const player = video();
     vi.useRealTimers();
     const changes = new EventTarget();
+    Object.defineProperty(player, 'duration', { configurable: true, value: 720 });
     Object.defineProperty(player, 'textTracks', { value: changes });
     vi.mocked(renewPlayback).mockClear();
     const tracks = player.querySelectorAll('track');
@@ -297,6 +298,48 @@ describe('reading a video transcript', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /Zwei.*1:06/ }));
     await user.keyboard('{Enter}');
     expect(video().currentTime).toBe(66.75);
+    expect(sendProgress).not.toHaveBeenCalled();
+  });
+
+  it('shows the words without queuing seeks while video metadata is pending', async () => {
+    const { german } = await captioned();
+    const player = video();
+    Object.defineProperty(player, 'duration', { value: Number.NaN });
+    german.load('First line', 'Past the end');
+    await toggleTranscript();
+    expect(screen.getByText('First line')).toBeTruthy();
+    expect(screen.queryAllByRole('button', { name: /First line|Past the end/ })).toHaveLength(0);
+
+    Object.defineProperty(player, 'duration', { value: 66 });
+    fireEvent.durationChange(player);
+    expect(screen.getByRole('button', { name: /First line/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Past the end/ })).toBeNull();
+  });
+
+  it('keeps lines readable but only seeks before the known end of the video', async () => {
+    const { german } = await captioned();
+    const player = video();
+    let duration = 66.75;
+    Object.defineProperty(player, 'duration', { get: () => duration });
+    german.load('Before', 'Boundary', 'Beyond');
+    await toggleTranscript();
+    expect(screen.getByText('Boundary')).toBeTruthy();
+    expect(screen.getByText('Beyond')).toBeTruthy();
+    expect(screen.queryAllByRole('button', { name: /Boundary|Beyond/ })).toHaveLength(0);
+    await userEvent.click(screen.getByRole('button', { name: /Before/ }));
+    expect(player.currentTime).toBe(65.75);
+
+    duration = 68;
+    fireEvent.durationChange(player);
+    screen.getByRole('button', { name: /Beyond/ }).focus();
+    duration = 67;
+    // The browser can already know the new duration before dispatching durationchange.
+    await userEvent.keyboard('{Enter}');
+    expect(player.currentTime).toBe(65.75);
+    fireEvent.durationChange(player);
+    expect(document.activeElement).toBe(player);
+    expect(screen.queryByRole('button', { name: /Beyond/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /Boundary/ })).toBeTruthy();
     expect(sendProgress).not.toHaveBeenCalled();
   });
 
