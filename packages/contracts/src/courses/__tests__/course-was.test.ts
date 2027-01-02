@@ -40,6 +40,7 @@ describe('what a course was when a change to it was begun', () => {
   });
 
   it.each([
+    { kind: 'lti', toolId: crypto.randomUUID(), url: 'https://tool.example.org/start' },
     { kind: 'link', url: 'https://a.example.org/', completionRule: 'on_open' },
     { kind: 'video', completionPercent: 80, durationSeconds: null },
     {
@@ -92,6 +93,16 @@ describe('what a course was when a change to it was begun', () => {
     const id = '66666666-6666-4666-8666-6666666666ab';
     expect(was(id.toUpperCase()).data?.was).toMatchObject({ content: { videoId: id } });
     expect(was('a.mp4').success).toBe(false);
+  });
+
+  it('compares an outside tool by its id and address, without accepting a new choice there', () => {
+    const content = { kind: 'lti', toolId: crypto.randomUUID() };
+    const accepts = (extra: object) =>
+      UpdateCourseBody.safeParse({ content, was: { content: { ...content, ...extra } } }).success;
+    expect(accepts({})).toBe(false);
+    const url = 'https://tool.example.org/start';
+    expect(accepts({ url, toolId: 'unknown' })).toBe(false);
+    expect(accepts({ url, choiceId: crypto.randomUUID() })).toBe(false);
   });
 
   it('is no change of its own', () => {

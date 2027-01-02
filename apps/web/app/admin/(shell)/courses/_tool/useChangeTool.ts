@@ -36,12 +36,15 @@ function useKnown(course: Course) {
     latest.current = course;
   }, [course]);
   const [before, setBefore] = useState<Course | null>(null);
+  const publishedSince = useRef(false);
   const isKnown = course !== before;
   return {
     isKnown,
     doubt: () => setBefore(latest.current),
+    publishedSince,
     readAgain: () => {
-      if (!isKnown) {
+      if (!isKnown || publishedSince.current) {
+        publishedSince.current = false;
         refreshAfterChange(router);
       }
     },
@@ -49,9 +52,9 @@ function useKnown(course: Course) {
 }
 
 /** Sends the chosen tool, and holds what came of it. */
-function useSend(course: Course, onSend: () => void) {
+function useSend(course: Course, seen: Course, onSend: () => void) {
   const router = useRouter();
-  const { doubt, ...known } = useKnown(course);
+  const { doubt, publishedSince, ...known } = useKnown(course);
   const leaveStale = useFreshAfterLeaving();
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<Refusal>({});
@@ -59,7 +62,8 @@ function useSend(course: Course, onSend: () => void) {
   const send = async (chosen: Opened): Promise<boolean> => {
     setBusy(true);
     onSend();
-    const result = await changeToolAction(course.id, chosen).catch((): ChangeToolResult => ({
+    const change = { ...chosen, was: openedBy(seen), wasPublished: seen.published };
+    const result = await changeToolAction(course.id, change).catch((): ChangeToolResult => ({
       kind: 'unreachable',
     }));
     setBusy(false);
@@ -67,6 +71,9 @@ function useSend(course: Course, onSend: () => void) {
     if (result.kind === 'unreachable' || result.kind === 'failed') {
       doubt();
       leaveStale();
+    } else if (result.kind === 'published_meanwhile') {
+      // The edit was refused. Refresh on close without treating it as an uncertain tool switch.
+      publishedSince.current = true;
     }
     if (result.kind !== 'saved') {
       setRefusal(refusalOf(result));
@@ -92,14 +99,17 @@ const anyoneIn = async (learners: Learners): Promise<boolean> =>
  * `onSend` hears of each change as it is sent: it can be saved without an answer.
  */
 export function useChangeTool(course: Course, learners: Learners, onSend: () => void) {
-  const now = openedBy(course);
+  // Keep the link and publication state the author reviewed, even across a refresh.
+  const [seen, setSeen] = useState(course);
+  const now = openedBy(seen);
   const [step, setStep] = useState<Step>(null);
   const [chosen, setChosen] = useState(now);
-  const { isKnown, readAgain, setBusy, send, forget, ...sent } = useSend(course, onSend);
+  const { isKnown, readAgain, setBusy, send, forget, ...sent } = useSend(course, seen, onSend);
 
   const open = () => {
     forget();
-    setChosen(now);
+    setSeen(course);
+    setChosen(openedBy(course));
     setStep('form');
   };
   // Read before that, the page could lose what was typed.
