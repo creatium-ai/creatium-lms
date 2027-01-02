@@ -52,6 +52,8 @@ The command writes directly to the database. Check that a worker is running and 
 
 Only one worker claims a retry for `package-files`. Two sweeps overlap only during a takeover or while job tracking is unavailable, and then the same storage prefix can be checked or deleted more than once. Deleting a prefix that is already gone is safe.
 
+With a collector in `OTEL_EXPORTER_OTLP_ENDPOINT`, every round of a job is also one trace, named `job <name>`. It has the outcome (`open_lms.job.outcome`: worked, partly or failed), the number of failures (`open_lms.job.failures`) and how long it took. Log lines of the round carry its `traceId`. No error text, names or emails are sent.
+
 The list contains server-level counts, timestamps and short error codes. Use existing worker logs to investigate individual failures.
 
 The mail job counts messages marked as given up or uncertain during the round as failures. Queue entries from one attempted delivery count once in that round, even after a retry releases the claim. Older retries without a recorded delivery ID count per entry. If cleanup fails partway through, completed cleanup batches still count. Send totals are available only after sending finishes. A round that also sends mail is listed as partly worked. Waiting for a mail server alone is not a failed delivery. Retrying the job never resends uncertain messages.

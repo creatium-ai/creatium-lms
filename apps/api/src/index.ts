@@ -1,4 +1,4 @@
-import './instrument.js';
+import { endTracing } from './instrument.js';
 import { companyLimits, createDb, ping, type JobName } from '@open-lms/db';
 import { createApp } from './app.js';
 import { drainingHttp } from './draining-http.js';
@@ -174,6 +174,7 @@ process.once('SIGTERM', () => {
     running,
     ...workers,
     mailer,
+    endTracing,
   }).then(() => logger.info('api stopped'));
 });
 

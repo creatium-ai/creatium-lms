@@ -8,6 +8,7 @@ import { ExpressInstrumentation } from '@opentelemetry/instrumentation-express';
 import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
 import { resourceFromAttributes } from '@opentelemetry/resources';
 import { BatchSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace';
+import { redactErrors } from './error-redaction.js';
 import { redactAddresses } from './span-redaction.js';
 
 export interface TracingOptions {
@@ -30,6 +31,7 @@ export function initTracing({ serviceName }: TracingOptions): TracerProvider | u
     resource: resourceFromAttributes({ 'service.name': serviceName }),
     spanProcessors: [
       redactAddresses,
+      redactErrors,
       new BatchSpanProcessor({ exporter: new OTLPTraceExporter() }),
     ],
   });
