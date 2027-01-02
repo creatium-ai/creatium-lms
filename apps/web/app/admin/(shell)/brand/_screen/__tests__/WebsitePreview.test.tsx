@@ -572,7 +572,7 @@ it('keeps explicit gold after Done when the website supplies Main later', async 
   expect(Object.assign({}, ...sent)).toEqual(pair);
 });
 
-it('keeps a second color picked while reading and still offers the original website pair', async () => {
+const pickSecondDuringLookup = async () => {
   const pending = Promise.withResolvers<typeof look>();
   vi.mocked(suggestBrand).mockReturnValueOnce(pending.promise);
   await show();
@@ -580,7 +580,53 @@ it('keeps a second color picked while reading and still offers the original webs
   await click('Second color, #D9A73E');
   fireEvent.change(screen.getByLabelText('Color code'), { target: { value: '#CC2266' } });
   await click('Done');
-  await act(async () => pending.resolve(look));
+  return () => act(async () => pending.resolve(look));
+};
+
+it.each(['before', 'during'])(
+  'guards a picker conflict %s Publish of a website color',
+  async (when) => {
+    const saving = Promise.withResolvers<{ kind: 'brand_changed' }>();
+    vi.mocked(changeLookAction).mockReturnValueOnce(saving.promise);
+    vi.mocked(changeLookAction).mockResolvedValue({ kind: 'brand_changed' });
+    const finishLookup = await pickSecondDuringLookup();
+    await waitFor(() => expect(changeLookAction).toHaveBeenCalledTimes(1));
+    const refuse = () => act(async () => saving.resolve({ kind: 'brand_changed' }));
+    if (when === 'before') {
+      await refuse();
+      await screen.findByText(/Someone else changed this/);
+    }
+    await finishLookup();
+    await screen.findByText('Color added');
+    await click(COPY.publish);
+    if (when === 'during') {
+      await refuse();
+    }
+    await waitFor(() => expect(changeLookAction).toHaveBeenCalledTimes(2));
+    expect(changeLookAction).toHaveBeenLastCalledWith(
+      { mainColor: '#123456', accentColor: '#CC2266' },
+      undefined,
+      [STANDARD_LOOK],
+    );
+  },
+);
+
+it('clears the failed picker notice once Publish saves both colors', async () => {
+  vi.mocked(changeLookAction).mockResolvedValueOnce({ kind: 'failed' });
+  const finishLookup = await pickSecondDuringLookup();
+  await screen.findByText(COPY.notSaved);
+  await finishLookup();
+  await screen.findByText('Color added');
+  await click(COPY.publish);
+  await screen.findByText(COPY.published);
+  expect(screen.queryByText(COPY.notSaved)).toBeNull();
+  expect(screen.queryByRole('button', { name: COPY.tryAgain })).toBeNull();
+  expect(changeLookAction).toHaveBeenCalledTimes(2);
+});
+
+it('keeps a second color picked while reading and still offers the original website pair', async () => {
+  const finishLookup = await pickSecondDuringLookup();
+  await finishLookup();
   await screen.findByText('Color added');
   expect(screen.getByRole('button', { name: 'Second color, #CC2266' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Main color, #123456' })).toBeTruthy();

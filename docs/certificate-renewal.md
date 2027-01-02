@@ -36,7 +36,8 @@ rules and learning paths, and for reminders. Finishing it again does not move th
   score, or is completed again.
 - **Lessons marked as completed by hand** are to do again too. Who marked them, when and why stays in
   the history of each lesson. An admin can mark the lesson again, and can no longer undo the old mark.
-- **Time spent** is that of every round together, for admins, in files and in the learner's own total.
+- **Time spent** adds up all rounds, for admins, in files and in the learner's own total. To include
+  it in the [single-course CSV](analytics.md), select **Time spent (seconds)** under **CSV columns**.
 - **If their access ends,** or the course is unpublished, the course reads as completed for the learner
   too, until it opens again.
 

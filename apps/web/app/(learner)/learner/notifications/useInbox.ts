@@ -19,7 +19,8 @@ export function leadsTo({ conversationId, communityPostId, courseId }: LearnerNo
   return courseId ? { path: coursePath(courseId), label: 'Open course' } : null;
 }
 
-type Status = { error?: string; message?: string };
+type Failure = 'mark' | 'more';
+type Status = { error?: Failure; message?: string };
 
 function useRequest(first: InboxPage) {
   const active = useRef<symbol | null>(null);
@@ -38,7 +39,7 @@ function useRequest(first: InboxPage) {
   }, [first]);
   async function run(
     action: (current: () => boolean) => Promise<string | null | undefined>,
-    error: string,
+    error: Failure,
   ) {
     if (active.current) {
       return;
@@ -100,7 +101,7 @@ function useMore({ page, setPage, setFirstAdded, run }: ReturnType<typeof useReq
       setFirstAdded(document.activeElement === button ? items[0]?.id : undefined);
       setPage({ items: page.items.concat(items), nextCursor });
       return `${items.length} more loaded.`;
-    }, 'Could not load more notifications. Try again.');
+    }, 'more');
 }
 
 export function useInbox(first: InboxPage) {
@@ -130,7 +131,7 @@ export function useInbox(first: InboxPage) {
         router.push(place.path);
       }
       return item ? 'Marked as read.' : 'All notifications marked as read.';
-    }, 'Could not mark as read. Try again.');
+    }, 'mark');
   const any = useAnyUnread(page, unread.count);
   return { page, firstAdded, pending, status, any, mark, more };
 }

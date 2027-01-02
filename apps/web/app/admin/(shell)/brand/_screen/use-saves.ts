@@ -43,10 +43,16 @@ export function useSaves(draft: Chosen, page: Page) {
     turn,
     partsNow: () => {
       const waits = ownBeside(chosen.now.current, draft.live.current.look ?? STANDARD_LOOK);
-      return own.without(partsNow(), waits).map(answers.track);
+      return own.toPublish(partsNow(), waits);
     },
     onStart: own.flush,
-    onSaved: draft.onSaved,
+    onSaved: (part, brand, sent) => {
+      // Publish can save a picker edit alongside a suggested color after autosave failed.
+      if (part.of === 'look') {
+        own.clearLookFailure();
+      }
+      draft.onSaved(part, brand, sent);
+    },
     onIconChanged: page.discardConflictingIcon ? () => pictures.discard('icon') : undefined,
     beforeSend: page.waitForPictures ? edits.waitFor(pictures.pendingReads) : undefined,
   });

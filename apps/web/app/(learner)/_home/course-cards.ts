@@ -73,6 +73,7 @@ export function courseCards(
       added: row.added,
       href: homeCoursePath(id),
       due: dueOfRow(groups, row),
+      endsAt: row.access?.endsAt,
       completedAt: row.state === COMPLETED ? (row.completedAt ?? undefined) : undefined,
       closed: closedAccess(row),
     }));

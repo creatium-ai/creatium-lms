@@ -76,10 +76,16 @@ same people. Someone who manages some teams finds those teams only, and no group
 anyone from another team. An address that does not name exactly one team or group, such as one with
 an empty `team`, shows nobody, and no file is made for it.
 
-**Export CSV** saves everyone the two choices leave, not only the page on screen: name, team,
-status, enrolled, due, late, finished, score and, last, completed by hand. Someone who manages some
-teams gets the people of those teams, and no other team's name. Days are in UTC. An email stands
-only in place of a name that is missing. Somebody whose account is deactivated has the status
+**Export CSV** saves everyone who matches both filters across all pages. The default columns are
+name, team, status, enrolled, due, late, finished, score and completed by hand.
+
+For one course, open **CSV columns** to add **Time spent (seconds)** or **Last activity (UTC)**,
+or to leave out columns. Choose **Apply**, then **Export CSV**. API clients can choose columns in
+file order with `?fields=team,status,timeSpentSeconds`. List each column only once.
+
+Someone who manages some teams gets the people of those teams, and no other team's name.
+Days are in UTC. An email stands only in place of a name that is missing.
+Somebody whose account is deactivated has the status
 "Deactivated", also when they finished; the numbers of a course leave them out. The name of the file
 says both choices. One file holds up to 10,000 people; with more, no file is made and the page says
 so. Each export is in the audit log, with the course, the status, the team or group and how many
@@ -122,10 +128,10 @@ Names that a spreadsheet could run as a formula are saved as text, with a `'` in
 courses, no file is made and the page says so.
 
 **The people in every course** answers "who is late, in anything?" in one file: All learners, Done,
-Overdue or Not done, with one line for each person and course. It has the columns of the file of one
-course, and the course after the team. It holds the people of the chosen team and the teams below
-it, or else everyone the reader may see. Someone who manages some teams gets only the people of
-those teams, and no other team's name.
+Overdue or Not done, with one line for each person and course. It always uses the default columns
+with Course after Team, regardless of the columns chosen for a single course.
+It holds the people of the chosen team and the teams below it, or else everyone the reader may
+see. Someone who manages some teams gets only the people of those teams, and no other team's name.
 
 The period does not count here: the file says how people stand at the moment it is made. One file
 holds up to 10,000 lines. With more, no file is made, and the page asks to choose one team or only

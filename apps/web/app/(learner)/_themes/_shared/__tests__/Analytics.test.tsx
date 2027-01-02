@@ -111,6 +111,28 @@ describe.each(THEMES)('$name', ({ id, Analytics }) => {
   });
 
   describe('one skill of the profile', () => {
+    it('reveals the focused skill without picking it or scrolling a row that fits', () => {
+      const address = window.location.href;
+      showNoCourses([skill({})]);
+      const line = screen.getByRole('group', { name: 'Show' });
+      const all = within(line).getByRole('button', { name: 'All courses' });
+      const next = within(line).getByRole('button', { name: 'Negotiation' });
+      Object.defineProperties(line, {
+        clientWidth: { value: 300, configurable: true },
+        scrollWidth: { value: 600 },
+      });
+      Object.defineProperties(next, { offsetLeft: { value: 240 }, offsetWidth: { value: 120 } });
+      next.focus();
+      expect(line.scrollLeft).toBe(150);
+      expect(all.getAttribute('aria-pressed')).toBe('true');
+      expect(window.location.href).toBe(address);
+      all.focus();
+      Object.defineProperty(line, 'clientWidth', { value: 600 });
+      line.scrollLeft = 0;
+      next.focus();
+      expect(line.scrollLeft).toBe(0);
+    });
+
     it('keeps the picked skill in the current address until All courses is chosen', () => {
       window.history.replaceState(null, '', '/analytics?from=home&skill=gone#progress');
       const entries = window.history.length;

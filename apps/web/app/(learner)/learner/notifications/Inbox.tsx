@@ -2,7 +2,7 @@
 
 import type { LearnerNotification } from '@open-lms/contracts';
 import { ChevronLeftIcon } from '@open-lms/maker-ui';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
 import { LEARNER_HOME } from '../../_ui/routes';
 import { leadsTo, useInbox, type InboxPage } from './useInbox';
@@ -107,6 +107,42 @@ function Tools({ actions }: { actions: Actions }) {
   );
 }
 
+function Paging({ actions, cursor }: { actions: Actions; cursor: string }) {
+  const { status, pending, more } = actions;
+  const retry = useRef<HTMLButtonElement>(null);
+  const failure = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    const button = retry.current;
+    const alert = failure.current;
+    // Scrolling up to read earlier messages can leave Show more focused.
+    if (
+      alert &&
+      button &&
+      document.activeElement === button &&
+      alert.getBoundingClientRect().top < window.innerHeight
+    ) {
+      button.scrollIntoView({ block: 'nearest' });
+    }
+  }, [status.error]);
+  return (
+    <>
+      {status.error === 'more' && (
+        <p ref={failure} role="alert">
+          Could not load more notifications. Try again.
+        </p>
+      )}
+      <button
+        ref={retry}
+        className={styles.more}
+        aria-disabled={pending}
+        onClick={(event) => void more(cursor, event.currentTarget)}
+      >
+        Show more
+      </button>
+    </>
+  );
+}
+
 interface InboxProps {
   first: InboxPage;
   /** What waits for an answer, above the messages. */
@@ -116,7 +152,7 @@ interface InboxProps {
 export function Inbox({ first, children }: InboxProps) {
   const actions = useInbox(first);
   const now = useClock();
-  const { page, status, pending, more } = actions;
+  const { page, status, pending } = actions;
   const { items, nextCursor } = page;
   return (
     <div className={styles.inbox}>
@@ -124,7 +160,7 @@ export function Inbox({ first, children }: InboxProps) {
       <VisuallyHidden role="status">
         {pending ? 'Updating notifications' : status.message}
       </VisuallyHidden>
-      {status.error && <p role="alert">{status.error}</p>}
+      {status.error === 'mark' && <p role="alert">Could not mark as read. Try again.</p>}
       {children}
       {items.length === 0 ? (
         <p className={styles.card}>Nothing new</p>
@@ -135,15 +171,7 @@ export function Inbox({ first, children }: InboxProps) {
           ))}
         </ul>
       )}
-      {nextCursor && (
-        <button
-          className={styles.more}
-          aria-disabled={pending}
-          onClick={(event) => void more(nextCursor, event.currentTarget)}
-        >
-          Show more
-        </button>
-      )}
+      {nextCursor && <Paging actions={actions} cursor={nextCursor} />}
     </div>
   );
 }

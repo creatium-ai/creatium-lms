@@ -190,6 +190,35 @@ it('keeps the retry message and offers an explicit launch during a page outage',
   expect(launchItem).toHaveBeenCalledOnce();
 });
 
+it('keeps a pending launch when lesson notes recover before the package opens', async () => {
+  vi.mocked(readItemPage).mockResolvedValueOnce({
+    ok: false,
+    failure: { code: 'internal', status: 503, requestId: null },
+  });
+  const launch = Promise.withResolvers<Awaited<ReturnType<typeof launchItem>>>();
+  vi.mocked(launchItem).mockReturnValue(launch.promise);
+  await show();
+  fireEvent.click(await screen.findByRole('button', { name: START }));
+  await waitFor(() => expect(launchItem).toHaveBeenCalledOnce());
+
+  answers(says('Recovered words'), { type: 'package' });
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  const recovered = await screen.findByText('Recovered words');
+  expect(document.querySelector('iframe')).toBeNull();
+  expect(readItemPage).toHaveBeenCalledTimes(2);
+
+  const item = { id: ITEMS.game, title: 'Pricing game' };
+  await act(async () => {
+    launch.resolve({ ok: true, data: { ...scormAnswer(), item } });
+  });
+  await waitFor(() => expect(document.querySelectorAll('iframe')).toHaveLength(1), {
+    timeout: 5000,
+  });
+  expect(follows(document.querySelector('iframe')!, recovered)).toBe(true);
+  expect(screen.queryByRole('button', { name: 'I have finished' })).toBeNull();
+  expect(launchItem).toHaveBeenCalledOnce();
+});
+
 it('removes the fallback start when retry returns 404 after an unsuccessful launch', async () => {
   const unavailable = { code: 'internal', status: 503, requestId: null };
   const missing = { code: 'not_found', status: 404, requestId: null };

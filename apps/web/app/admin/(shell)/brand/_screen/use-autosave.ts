@@ -188,6 +188,7 @@ export function useAutosave(options: Options) {
   return {
     state: note.state,
     failed: note.notSaved.failed,
+    clearLookFailure: () => note.notSaved.say('look', undefined),
     touch,
     begin,
     save,
