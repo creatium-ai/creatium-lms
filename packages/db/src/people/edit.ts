@@ -6,6 +6,7 @@ import { lockedPeopleCapacity } from './capacity.js';
 import { type OwnValueGiven } from '../own-fields/value.js';
 import { ownValuesRefusal } from '../own-fields/values-write.js';
 import { expireLiveInvite } from '../invites/end.js';
+import { FROM_OTHER_LMS } from '../lti/from-other-lms.js';
 import { movedFields } from '../moved-since.js';
 import * as schema from '../schema.js';
 import { requireSeen } from '../seen-name.js';
@@ -14,6 +15,7 @@ import { changePerson, openScene, refused, type AccountScene, type Step } from '
 import { withOwnValues } from './own-values-step.js';
 import { type ScimAttributes } from './scim-read.js';
 import { toRecord } from './read.js';
+import { withWork, workRefusal, type WorkGiven } from './work-write.js';
 import { type Outcome, type PeopleActor, type PeoplePolicy, type Refusal } from './types.js';
 
 const { users } = schema;
@@ -82,13 +84,17 @@ export async function insertPerson(
   return row;
 }
 
-export interface PersonChanges {
+export interface PersonChanges extends WorkGiven {
   displayName?: string | null;
   email?: string;
   /** Values of the company's own fields. */
   ownFields?: readonly OwnValueGiven[];
   /** What the sender saw. What is left out is written whatever is there. */
-  was?: { email?: string; displayName?: string | null; ownFields?: readonly OwnValueGiven[] };
+  was?: WorkGiven & {
+    email?: string;
+    displayName?: string | null;
+    ownFields?: readonly OwnValueGiven[];
+  };
 }
 
 function canLink(row: typeof users.$inferSelect) {
@@ -133,7 +139,7 @@ function nameMoved(row: typeof users.$inferSelect, given: PersonChanges): boolea
 }
 
 function emailRefusal(row: typeof users.$inferSelect, given: PersonChanges): Refusal | undefined {
-  if (row.externalId !== null) {
+  if (row.externalId !== null || row.source === FROM_OTHER_LMS) {
     return 'email_fixed';
   }
   const email = row.email.toLowerCase();
@@ -170,11 +176,7 @@ export function editStep(given: PersonChanges | ScimAttributes): Step<AccountSce
     }
     await tx
       .update(users)
-      .set({
-        ...sync,
-        displayName: given.displayName,
-        email,
-      })
+      .set({ ...sync, displayName: given.displayName, email })
       .where(eq(users.id, row.id));
     await expireLiveInvite(tx, row.id, changed);
     return { action: 'person.updated', targetId: row.id, details: { changed } };
@@ -197,11 +199,16 @@ export async function updatePerson(
   given: PersonChanges,
 ): Promise<Outcome> {
   try {
-    return await changePerson(db, actor, policy, id, withOwnValues(editStep(given), given));
+    const step = withWork(withOwnValues(editStep(given), given), given);
+    return await changePerson(db, actor, policy, id, step);
   } catch (err) {
     const own = ownValuesRefusal(err);
     if (own) {
       return { ok: false, refused: own.reason, ownFields: own.fieldIds };
+    }
+    const work = workRefusal(err);
+    if (work) {
+      return refused(work);
     }
     if (isUniqueViolation(err)) {
       return refused('email_taken');

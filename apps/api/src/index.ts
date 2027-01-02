@@ -166,6 +166,7 @@ const workers = startJobs(jobWorkers, {
   pauseHours,
   storage,
   media,
+  lti: { settings: lti, installMode: contextInstallMode(process.env) },
 });
 process.once('SIGTERM', () => {
   logger.info('api stopping');

@@ -8,6 +8,7 @@ import {
   RenamedCategory,
   ReportCourseList,
   type CourseContentInput,
+  type CopyCourseBody,
   type CreateCourseBody,
   type ChangeEnrolmentBody,
   type LearnersFileQuery,
@@ -78,12 +79,10 @@ export const addSample = (session?: ApiSession): Promise<ApiResult<Course>> =>
  */
 export const copyCourse = (
   id: string,
-  key?: string,
+  body: CopyCourseBody = {},
   session?: ApiSession,
-): Promise<ApiResult<Course>> => {
-  const body = key === undefined ? undefined : { key };
-  return callAdminApi({ method: 'POST', path: `${one(id)}/copy`, body, shape: Course }, session);
-};
+): Promise<ApiResult<Course>> =>
+  callAdminApi({ method: 'POST', path: `${one(id)}/copy`, body, shape: Course }, session);
 
 export const updateCourse = (
   id: string,

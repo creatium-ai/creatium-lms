@@ -3,6 +3,7 @@ import { dropCalendarLink } from '../calendar-links.js';
 import { CompanyLimitError } from '../company-limits.js';
 import { lockedPeopleCapacity } from './capacity.js';
 import { cancelLiveInvite } from '../invites/end.js';
+import { FROM_OTHER_LMS } from '../lti/from-other-lms.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { changePerson, type AccountScene, type Step } from './change.js';
@@ -49,7 +50,9 @@ export const reactivate: Step<AccountScene> = async ({ tx }, target) => {
     throw new CompanyLimitError('people', room.limit);
   }
   // The sign-in id is the only trace of an earlier sign-in, so it decides what they return to.
-  const status = target.row.externalId === null ? 'invited' : 'active';
+  // Who comes from another LMS has none, and waits for no invite.
+  const status =
+    target.row.externalId === null && target.row.source !== FROM_OTHER_LMS ? 'invited' : 'active';
   await tx
     .update(users)
     .set({ status, deactivatedAt: null, scimDeletedAt: null })

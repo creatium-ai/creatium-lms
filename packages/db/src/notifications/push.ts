@@ -1,6 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { openOrganisation } from '../company-access.js';
 import { rowsOf, timeText } from '../courses/raw.js';
+import { isMuted } from '../notices/muted.js';
 import type { Database } from '../sign-in.js';
 
 const recent = (at: SQL) => sql`r.sent_at > ${at} - interval '24 hours' and r.sent_at <= ${at}`;
@@ -8,8 +9,15 @@ const waiting = (at: SQL) => sql`r.pushed_at is null and r.opened_at is null and
 const rested = (at: SQL) => sql`not exists (select 1 from notification_receipts last_push
   where last_push.user_id=r.user_id and last_push.organisation_id=r.organisation_id
   and last_push.pushed_at > ${at} - interval '20 minutes')`;
+const MUTED = isMuted(
+  { organisationId: sql`d.organisation_id`, userId: sql`d.user_id` },
+  'message',
+  'phone',
+);
+/** A phone that may ring now: its owner is awake, and wants alerts. */
 const awake = (at: SQL) => sql`d.organisation_id=r.organisation_id and d.user_id=r.user_id
-  and extract(hour from ${at} at time zone d.time_zone) between 9 and 22`;
+  and extract(hour from ${at} at time zone d.time_zone) between 9 and 22
+  and not ${MUTED}`;
 
 async function lockOwners(db: Database, at: SQL) {
   return rowsOf<{ id: string }>(

@@ -60,7 +60,10 @@ export function MissingCourse({
   );
 }
 
-export interface CourseScreenProps extends Pick<DetailsPanelProps, 'catalog' | 'announcements'> {
+export interface CourseScreenProps extends Pick<
+  DetailsPanelProps,
+  'catalog' | 'announcements' | 'skills'
+> {
   view: CourseView;
   /** What the course is made of. Left out where there is no course to show. */
   content?: ModulesView;
@@ -114,6 +117,7 @@ function People({ course, learners, abilities, mark }: OneCourseProps): JSX.Elem
       base={coursePath(course.id)}
       abilities={course.published ? { ...abilities, enrol: false } : abilities}
       enrolNow={mark === 'enrol'}
+      withGroups
     />
   );
 }
@@ -150,6 +154,7 @@ function Details(props: OneCourseProps & Pick<DetailsPanelProps, 'state' | 'cont
       certificates={abilities.manageCourses ? props.certificates : null}
       grades={abilities.manageCourses ? props.grades : null}
       catalog={props.catalog}
+      skills={props.skills}
       mayRead={<MayReadSection courseId={course.id} view={props.mayRead} />}
       assigned={
         isKnown ? (

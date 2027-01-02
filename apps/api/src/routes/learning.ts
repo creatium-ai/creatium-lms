@@ -26,6 +26,7 @@ import { z } from 'zod';
 import { decodeCursor, encodeCursor } from '../cursor.js';
 import { type Log } from '../http/request-context.js';
 import { type Api } from '../http/route.js';
+import { ownAttempt } from '../learning/own-attempt.js';
 import { afterLearning, giveNextIn } from '../next-courses/give.js';
 import { type LtiContext } from '../lti/context.js';
 import { type ScormContent } from '../scorm/launch.js';
@@ -36,6 +37,7 @@ import { courseTool, progressTool, listMyCoursesTool } from './course-tools.js';
 import { registerLaunch } from './learning-launch.js';
 import { REFUSED } from './learning-refusals.js';
 import { registerMyLessonSearch } from './my-lesson-search.js';
+import { registerMyNotes } from './my-notes.js';
 import { registerMyOutline } from './my-outline.js';
 import { registerMySummary } from './my-summary.js';
 
@@ -158,9 +160,7 @@ function registerAttempt(api: Api, db: () => Database): void {
         await reportProgress(db(), {
           ...body,
           addSeen: seen && adding(seen),
-          organisationId: principal.organisationId,
-          userId: principal.id,
-          attemptId: params.attemptId,
+          ...(await ownAttempt(db(), principal, params.attemptId)),
         }),
         log,
       ),
@@ -176,11 +176,7 @@ function registerAttempt(api: Api, db: () => Database): void {
     handler: async ({ principal, params, log }) =>
       progressOf(
         db(),
-        await confirmCompletion(db(), {
-          organisationId: principal.organisationId,
-          userId: principal.id,
-          attemptId: params.attemptId,
-        }),
+        await confirmCompletion(db(), await ownAttempt(db(), principal, params.attemptId)),
         log,
       ),
   });
@@ -198,6 +194,7 @@ export function registerLearningRoutes(
   registerMySummary(api, db);
   registerMyOutline(api, db);
   registerMyLessonSearch(api, db);
+  registerMyNotes(api, db);
   registerLaunch(api, db, lti, scorm);
   registerAttempt(api, db);
 }

@@ -137,6 +137,8 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
   const { me } = decision;
   const { logo, icon, background } = companyPictures(view, me.organisationId);
   loadEarly(background);
+  // Nothing to choose while a policy waits, nor for who came from another LMS for one course.
+  const alone = policy !== null || me.onlyCourse !== undefined;
   const brand = brandOf(ground, view.name);
   // Before the frame, so that it is there before anything in the page asks the server.
   return companyFrame(
@@ -145,12 +147,12 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
       <LmsTab id={me.organisationId} />
       <Shell
         {...frame}
-        person={policy ? null : personOf(me)}
+        person={alone ? null : personOf(me)}
         brand={{ ...brand, picture: logo ?? brand.picture }}
         look={view.look}
         background={background}
-        coach={policy ? null : coach}
-        phone={policy ? undefined : PHONE}
+        coach={alone ? null : coach}
+        phone={alone ? undefined : PHONE}
       >
         <Unseen key={me.organisationId} icon={icon} logo={logo} id={id} />
         <FrameTheme value={id}>{policy ? <LearnerPolicy policy={policy} /> : children}</FrameTheme>

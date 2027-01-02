@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Course } from '../../../../_api/course-shape';
 import { newId } from '../../../../_ui/new-id';
 import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
-import { copyCourseAction } from '../_actions/actions';
+import { copyCourseAction, startAgainAction } from '../_actions/actions';
 import type { CopyResult } from '../_actions/copy';
 import { COPY_COURSE as C } from '../_copy/copy';
 import { failureText } from '../_copy/reasons';
@@ -13,11 +13,16 @@ import { defaultPhotoOf } from '../_cover/picture';
 import { coursePath } from './model';
 import { useDeparture } from './useDeparture';
 
+export interface StartAgain {
+  endJoining: boolean;
+}
+
 export interface Copying {
   busy: boolean;
   /** Why there is no copy. */
   refused: string | null;
-  start: () => Promise<void>;
+  /** `again`: the copy is for new people, and whether the first course ends its joining. */
+  start: (again?: StartAgain) => Promise<void>;
   /** The course may be another from now on, so the next press asks for a new copy. */
   startAnew: () => void;
 }
@@ -46,10 +51,13 @@ function useKey({ updatedAt }: Copied) {
 function useAskForCopy(course: Copied) {
   const { id, title } = course;
   const key = useKey(course);
-  const ask = async (): Promise<CopyResult> => {
+  const ask = async (again?: StartAgain): Promise<CopyResult> => {
     try {
       key.current ??= newId();
-      const result = await copyCourseAction(id, defaultPhotoOf(title)?.name, key.current);
+      const shownPhoto = defaultPhotoOf(title)?.name;
+      const result = await (again
+        ? startAgainAction(id, { shownPhoto, key: key.current }, again.endJoining)
+        : copyCourseAction(id, shownPhoto, key.current));
       if (result.kind === 'copied' || result.kind === 'copy_deleted') {
         key.current = null;
       }
@@ -65,6 +73,14 @@ function useAskForCopy(course: Copied) {
   return { ask, startAnew };
 }
 
+/** What the page of the copy says first. */
+function markOf({ stillOffered }: { stillOffered?: true }, again?: StartAgain): string {
+  if (stillOffered) {
+    return 'offered';
+  }
+  return again ? 'again' : 'copied';
+}
+
 /** Copies one course, then opens the copy, which is a draft. */
 export function useCopyCourse(course: Copied): Copying {
   const router = useRouter();
@@ -74,7 +90,7 @@ export function useCopyCourse(course: Copied): Copying {
   const [refused, setRefused] = useState<string | null>(null);
   const sending = useRef(false);
   const { ask, startAnew } = useAskForCopy(course);
-  const start = async () => {
+  const start = async (again?: StartAgain) => {
     if (sending.current) {
       return;
     }
@@ -82,11 +98,11 @@ export function useCopyCourse(course: Copied): Copying {
     setBusy(true);
     setRefused(null);
     const hasLeft = watchDeparture();
-    const result = await ask();
+    const result = await ask(again);
     if (result.kind === 'copied') {
       // Busy until the copy is there: pressed again, it would make another one.
       if (!hasLeft()) {
-        router.push(`${coursePath(result.id)}?copied=1`);
+        router.push(`${coursePath(result.id)}?${markOf(result, again)}=1`);
       }
       return;
     }

@@ -1,3 +1,4 @@
+import { id } from './audit-roles.js';
 import { type ModuleCounts } from './courses/modules/plan.js';
 
 const MODULE_COUNTS = [
@@ -9,7 +10,9 @@ const MODULE_COUNTS = [
   'itemsRemoved',
 ] as const satisfies (keyof ModuleCounts)[];
 
-export type ModulesChanged = Record<(typeof MODULE_COUNTS)[number], string>;
+type Counts = Record<(typeof MODULE_COUNTS)[number], string>;
+/** `copiedFrom` is there when what was added was taken from another course. */
+export type ModulesChanged = Counts & { copiedFrom?: string };
 
 function count(value: unknown): string {
   if (typeof value !== 'string' || !/^\d{1,4}$/.test(value)) {
@@ -18,8 +21,10 @@ function count(value: unknown): string {
   return value;
 }
 
-export const modulesChanged = (given: ModulesChanged): ModulesChanged =>
-  Object.fromEntries(MODULE_COUNTS.map((name) => [name, count(given[name])])) as ModulesChanged;
+export const modulesChanged = (given: ModulesChanged): ModulesChanged => ({
+  ...(Object.fromEntries(MODULE_COUNTS.map((name) => [name, count(given[name])])) as Counts),
+  ...(given.copiedFrom === undefined ? {} : { copiedFrom: id(given.copiedFrom) }),
+});
 
-export const countsToRecord = (counts: ModuleCounts): ModulesChanged =>
-  Object.fromEntries(MODULE_COUNTS.map((name) => [name, String(counts[name])])) as ModulesChanged;
+export const countsToRecord = (counts: ModuleCounts): Counts =>
+  Object.fromEntries(MODULE_COUNTS.map((name) => [name, String(counts[name])])) as Counts;

@@ -130,7 +130,7 @@ export async function dropCaptions(
 /** For the player of whoever may watch the video now. */
 export async function myCaptions(
   db: Database,
-  who: { organisationId: string; userId: string },
+  who: { organisationId: string; userId: string; courseId?: string },
   { videoId, language }: CaptionsParams,
 ): Promise<Captions> {
   const vtt = await captionsFor(db, { ...who, videoId, language });

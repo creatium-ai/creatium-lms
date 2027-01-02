@@ -26,6 +26,7 @@ import { answerLessonFiles, isLessonFilesPath } from './lesson-files.ts';
 import { answerLessonPages, isLessonPagesPath } from './lesson-pages.ts';
 import { answerLibrary, isLibraryPath } from './library.ts';
 import { answerLibraryPackages, isLibraryPackagesPath } from './library-packages.ts';
+import { answerLtiShared, isLtiSharedPath } from './lti-shared.ts';
 import { answerLtiTools, isLtiToolsPath } from './lti-tools.ts';
 import { answerMcp, answerMcpConnection, controlMcp } from './mcp.ts';
 import { answerMyLms, enterOpenLms, isMyLmsPath, personIn } from './my-lms.ts';
@@ -33,6 +34,7 @@ import { answerMySignIn } from './my-sign-in.ts';
 import { answerLearner } from './learner-routes.ts';
 import { answerPaths, isPathsPath } from './learning-paths.ts';
 import { answerCompanyPolicies, isCompanyPoliciesPath } from './company-policies.ts';
+import { answerNotes, isNotesPath } from './notes.ts';
 import { answerNotifications, isNotificationsPath } from './notifications.ts';
 import { answerOrgTree, isOrgTreePath } from './org-tree.ts';
 import { answerOverview } from './overview.ts';
@@ -49,6 +51,7 @@ import {
   UNREACHABLE,
   type MockFailure,
 } from './personas.ts';
+import { answerCourseGroups, isCourseGroupsPath } from './course-groups.ts';
 import { answerSurvey, isSurveyPath } from './survey.ts';
 import { answerSetup } from './setup.ts';
 import { SIGN_IN_PAGE, SIGN_IN_PAGE_PATH } from './sign-in-page.ts';
@@ -149,6 +152,8 @@ const AREAS: readonly Area[] = [
   { holds: isPathsPath, answer: answerPaths },
   { holds: isSurveyPath, answer: answerSurvey },
   { holds: isAnnouncementsPath, answer: answerAnnouncements },
+  { holds: isNotesPath, answer: answerNotes },
+  { holds: isCourseGroupsPath, answer: answerCourseGroups },
   { holds: isCoursePreviewPath, answer: answerCoursePreview },
   { holds: isCatalogPath, answer: answerCatalog },
   { holds: isCoursesPath, answer: answerCourses },
@@ -164,6 +169,7 @@ const AREAS: readonly Area[] = [
   },
   { holds: isSignInPath, answer: answerSignIn },
   { holds: isLtiToolsPath, answer: answerLtiTools },
+  { holds: isLtiSharedPath, answer: answerLtiShared },
 ];
 
 const urlOf = (req: IncomingMessage): URL => new URL(req.url ?? '/', 'http://mock');

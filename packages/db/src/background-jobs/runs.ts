@@ -18,6 +18,7 @@ export const JOB_NAMES = [
   'old-mail',
   'notifications',
   'lesson-pages',
+  'scores-to-other-lms',
 ] as const;
 export type JobName = (typeof JOB_NAMES)[number];
 

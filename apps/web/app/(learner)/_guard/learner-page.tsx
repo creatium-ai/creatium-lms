@@ -14,6 +14,7 @@ import { LearnerMessage } from '../_ui/LearnerMessage';
 import { StaleLearnerState } from '../_ui/StaleLearnerState';
 import { LEARNER_COPY } from '../_ui/state-copy';
 import { decideLearner, stateOfFailure, type LearnerState } from './decide';
+import { keepToCourse } from './only-course';
 import { loadLearner } from './who';
 
 export interface LearnerPageContext {
@@ -48,6 +49,7 @@ export function learnerPage<P = object>(render: Render<P>) {
     if (policy !== null) {
       return <StalePolicy policy={policy} />;
     }
+    await keepToCourse(decision.me, props);
     const [page, theme] = await Promise.all([
       render({ me: decision.me, name: nameOf(decision.me) }, props),
       currentTheme(),

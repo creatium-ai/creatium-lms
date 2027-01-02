@@ -8,6 +8,8 @@ export interface LaunchResultReport {
   organisationId: string;
   userId: string;
   launchId: string;
+  /** Only a launch of this course. */
+  onlyCourse?: string;
   /** From 0 to 1; left out when the session gave none. */
   score?: number;
 }
@@ -41,7 +43,7 @@ interface Launched {
 // or roleplay is not an item of a course yet.
 async function attemptAt(
   db: Database,
-  { organisationId, userId, launchId }: LaunchResultReport,
+  { organisationId, userId, launchId, onlyCourse }: LaunchResultReport,
 ): Promise<Launched | undefined> {
   const [found] = await rowsOf<Launched>(
     db,
@@ -54,6 +56,7 @@ async function attemptAt(
           and attempts.number > 0
         where e.user_id = ${userId} and e.organisation_id = ${organisationId}
           and attempts.state->>'launchId' = ${launchId}::text
+          and ${onlyCourse === undefined ? sql`true` : sql`c.id = ${onlyCourse}`}
         for update of attempts for no key update of e`,
   );
   return found;

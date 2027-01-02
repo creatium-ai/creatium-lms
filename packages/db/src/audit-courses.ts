@@ -16,6 +16,7 @@ import {
   type PictureOrdered,
   pictureOrdered,
 } from './audit-course-files.js';
+import * as groups from './audit-course-groups.js';
 import { type SurveyChange, surveyChange } from './audit-course-survey.js';
 import { type ItemRestored, itemRestored } from './audit-course-modules.js';
 import { countsToRecord, type ModulesChanged, modulesChanged } from './audit-module-counts.js';
@@ -27,8 +28,17 @@ import {
   scormPackage,
 } from './audit-packages.js';
 import { count as countOf } from './audit-people.js';
+import {
+  type EnrolmentEnd,
+  enrolmentEnd,
+  type EnrolmentGiven,
+  enrolmentGiven,
+  type SeveralGiven,
+  severalGiven,
+} from './audit-courses-given.js';
 import { id, oneOf } from './audit-roles.js';
-import { type DueKind, dueKind, type RuleOnCourse, ruleOnCourse } from './audit-rules.js';
+import { type RuleOnCourse, ruleOnCourse } from './audit-rules.js';
+import { categoryName, type RuleOnCategory, ruleOnCategory } from './audit-category.js';
 
 export { countsToRecord, type ModulesChanged, modulesChanged };
 
@@ -51,6 +61,7 @@ const AUDITED_COURSE_FIELDS = [
   'joinCode',
   'certificates',
   'grades',
+  'skills',
 ] as const;
 type CourseChange = { changed: (typeof AUDITED_COURSE_FIELDS)[number][] };
 
@@ -65,14 +76,6 @@ const courseDeleted = ({ name, ruleIds, pathIds }: CourseDeleted): CourseDeleted
 
 /** A category has no id and no row of its own: its names are all there is to record. */
 export type CategoryRenamed = { category: string; previousCategory: string; courses: string };
-const MAX_CATEGORY = 60;
-
-function categoryName(value: unknown): string {
-  if (typeof value !== 'string' || value === '' || [...value].length > MAX_CATEGORY) {
-    throw new Error('audit: a category is recorded by its name');
-  }
-  return value;
-}
 
 const categoryRenamed = (given: CategoryRenamed): CategoryRenamed => ({
   category: categoryName(given.category),
@@ -81,9 +84,6 @@ const categoryRenamed = (given: CategoryRenamed): CategoryRenamed => ({
 });
 
 const KEEPERS = ['rule', 'path'] as const;
-export type EnrolmentGiven = { courseId: string; due?: DueKind };
-/** UTC days, or `none`. */
-export type EnrolmentEnd = { courseId: string; from: string; to: string };
 /** `keptBy` is there when a rule or a learning path still covers the person, who stays enrolled. */
 export type EnrolmentTaken = { courseId: string; keptBy?: (typeof KEEPERS)[number] };
 
@@ -91,24 +91,6 @@ export type EnrolmentTaken = { courseId: string; keptBy?: (typeof KEEPERS)[numbe
 type RequestAnswered = { courseId: string };
 const requestAnswered = ({ courseId }: RequestAnswered): RequestAnswered => ({
   courseId: id(courseId),
-});
-
-const enrolmentGiven = ({ courseId, due }: EnrolmentGiven): EnrolmentGiven => ({
-  courseId: id(courseId),
-  ...dueKind(due),
-});
-
-function day(value: unknown): string {
-  if (typeof value !== 'string' || !/^(none|\d{4}-\d{2}-\d{2})$/.test(value)) {
-    throw new Error('audit: an end of access is recorded by its days only');
-  }
-  return value;
-}
-
-const enrolmentEnd = ({ courseId, from, to }: EnrolmentEnd): EnrolmentEnd => ({
-  courseId: id(courseId),
-  from: day(from),
-  to: day(to),
 });
 
 const enrolmentTaken = ({ courseId, keptBy }: EnrolmentTaken): EnrolmentTaken => ({
@@ -121,7 +103,8 @@ const courseChange = ({ changed }: CourseChange): CourseChange => ({
   changed: changed.map((field) => oneOf(AUDITED_COURSE_FIELDS, field, 'a changed field')),
 });
 
-export interface CourseAudit extends CompletionAudit, news.AnnouncementAudit {
+export interface CourseAudit
+  extends CompletionAudit, news.AnnouncementAudit, groups.CourseGroupsAudit {
   'course.created': CourseCreated;
   'course.updated': CourseChange;
   'course.published': Record<string, never>;
@@ -139,6 +122,7 @@ export interface CourseAudit extends CompletionAudit, news.AnnouncementAudit {
   'course.survey_changed': SurveyChange;
   'course.picture_ordered': PictureOrdered;
   'enrolment.added': EnrolmentGiven;
+  'enrolment.several_added': SeveralGiven;
   'enrolment.removed': EnrolmentTaken;
   'enrolment.due_changed': EnrolmentGiven;
   'enrolment.waitlisted': RequestAnswered;
@@ -148,10 +132,13 @@ export interface CourseAudit extends CompletionAudit, news.AnnouncementAudit {
   'enrolment_rule.created': RuleOnCourse;
   'enrolment_rule.deleted': RuleOnCourse;
   'enrolment_rule.due_changed': RuleOnCourse;
+  'enrolment_rule.category_added': RuleOnCategory;
+  'enrolment_rule.category_removed': RuleOnCategory;
 }
 
 export const COURSE_DETAILS = {
   ...news.ANNOUNCEMENT_DETAILS,
+  ...groups.COURSE_GROUP_DETAILS,
   'course.created': courseCreated,
   'course.updated': courseChange,
   'course.published': none,
@@ -169,6 +156,7 @@ export const COURSE_DETAILS = {
   'course.survey_changed': surveyChange,
   'course.picture_ordered': pictureOrdered,
   'enrolment.added': enrolmentGiven,
+  'enrolment.several_added': severalGiven,
   'enrolment.removed': enrolmentTaken,
   'enrolment.due_changed': enrolmentGiven,
   'enrolment.waitlisted': requestAnswered,
@@ -179,10 +167,13 @@ export const COURSE_DETAILS = {
   'enrolment_rule.created': ruleOnCourse,
   'enrolment_rule.deleted': ruleOnCourse,
   'enrolment_rule.due_changed': ruleOnCourse,
+  'enrolment_rule.category_added': ruleOnCategory,
+  'enrolment_rule.category_removed': ruleOnCategory,
 };
 
 export const COURSE_TARGETS = {
   ...news.ANNOUNCEMENT_TARGETS,
+  ...groups.COURSE_GROUP_TARGETS,
   'course.created': 'course',
   'course.updated': 'course',
   'course.published': 'course',
@@ -200,6 +191,7 @@ export const COURSE_TARGETS = {
   'course.survey_changed': 'course',
   'course.picture_ordered': 'course',
   'enrolment.added': 'person',
+  'enrolment.several_added': 'organisation',
   'enrolment.removed': 'person',
   'enrolment.due_changed': 'person',
   'enrolment.waitlisted': 'person',
@@ -210,4 +202,6 @@ export const COURSE_TARGETS = {
   'enrolment_rule.created': 'course',
   'enrolment_rule.deleted': 'course',
   'enrolment_rule.due_changed': 'course',
+  'enrolment_rule.category_added': 'organisation',
+  'enrolment_rule.category_removed': 'organisation',
 } as const satisfies Record<keyof CourseAudit, string>;

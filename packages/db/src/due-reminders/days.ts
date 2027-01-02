@@ -5,6 +5,9 @@ import { sql, type SQL } from 'drizzle-orm';
 export const dayOf = (time: SQL): SQL => sql`(${time} at time zone 'UTC')::date`;
 export const TODAY = dayOf(sql`now()`);
 
+/** When this week began. */
+export const MONDAY = sql`date_trunc('week', now(), 'UTC')`;
+
 const CATCH_UP_DAYS = 7;
 
 /** Check the scheduled day both when adding a reminder and after a hold. */

@@ -147,8 +147,9 @@ describe('the routes', () => {
   // Adding a route nobody has to sign in for means adding it here on purpose.
   // An invite link is opened by someone who cannot sign in yet: the token in it is the proof,
   // for the page behind it and for the first password of the account the invite made. A video
-  // address carries its own proof too, and so does that of a person's calendar.
-  it('are public only for the two status checks, invite links, calendars and video addresses', () => {
+  // address carries its own proof too, and so does that of a person's calendar. Somebody from
+  // another LMS proves who they are with what that LMS signed.
+  it('are public only for the status checks, links with a proof and the way in from another LMS', () => {
     const open = declared.filter((r) => r.access === 'public').map((r) => r.path);
     expect(open).toEqual([
       '/health',
@@ -156,6 +157,8 @@ describe('the routes', () => {
       '/invites/open/:token',
       '/invites/open/:token/password',
       '/calendar/:key',
+      '/from-other-lms/:sharedId/start',
+      '/from-other-lms/:sharedId/finish',
       '/media/videos/:token',
     ]);
   });
@@ -172,6 +175,8 @@ describe('the routes', () => {
       '/invites/open/:token',
       '/invites/open/:token/password',
       '/calendar/:key',
+      '/from-other-lms/:sharedId/start',
+      '/from-other-lms/:sharedId/finish',
       '/media/videos/:token',
     ]);
     expect(expressRoutes(withKey)).toEqual(routes.map((r) => `${r.method} ${r.path}`));
@@ -343,6 +348,8 @@ describe('the routes', () => {
       'get /admin/notifications': 'platform.manage',
       'post /admin/notifications': 'platform.manage',
       'delete /admin/notifications/:id': 'platform.manage',
+      'get /me/notice-choices': 'signed-in',
+      'put /me/notice-choices': 'signed-in',
       'get /me/devices': 'signed-in',
       'put /me/devices': 'signed-in',
       'delete /me/devices': 'signed-in',
@@ -443,6 +450,7 @@ describe('the routes', () => {
       'post /courses/:courseId/publish': 'courses.manage',
       'post /courses/:courseId/unpublish': 'courses.manage',
       'delete /courses/:courseId': 'courses.manage',
+      'post /courses/:courseId/modules/:moduleId/parts': 'courses.manage',
       'get /courses/:courseId/removed-items': 'courses.manage',
       'post /courses/:courseId/removed-items/:itemId/restore': 'courses.manage',
       'get /deleted-courses': 'courses.manage',
@@ -480,6 +488,9 @@ describe('the routes', () => {
       'put /courses/:courseId/catalog': 'enrolments.manage',
       'post /courses/:courseId/catalog/code': 'enrolments.manage',
       'post /me/catalog/code': 'signed-in',
+      'get /courses/:courseId/skills': 'courses.manage',
+      'put /courses/:courseId/skills': 'courses.manage',
+      'get /me/skills/:skillId/courses': 'signed-in',
       'get /me/catalog': 'signed-in',
       'put /me/catalog/:courseId': 'signed-in',
       'delete /me/catalog/:courseId': 'signed-in',
@@ -498,6 +509,16 @@ describe('the routes', () => {
       'put /courses/:courseId/announcements/:announcementId': 'courses.manage',
       'delete /courses/:courseId/announcements/:announcementId': 'courses.manage',
       'get /me/courses/:courseId/announcements': 'signed-in',
+      'get /courses/:courseId/groups': { permission: 'progress.read', over: 'unit' },
+      'post /courses/:courseId/groups': 'enrolments.manage',
+      'patch /courses/:courseId/groups/:groupId': 'enrolments.manage',
+      'delete /courses/:courseId/groups/:groupId': 'enrolments.manage',
+      'get /courses/:courseId/group-people': 'enrolments.manage',
+      'get /courses/:courseId/group-split': 'enrolments.manage',
+      'post /courses/:courseId/group-split': 'enrolments.manage',
+      'post /courses/:courseId/group-sets': 'enrolments.manage',
+      'patch /courses/:courseId/group-sets/:setId': 'enrolments.manage',
+      'delete /courses/:courseId/group-sets/:setId': 'enrolments.manage',
       'get /courses/:courseId/survey': 'courses.manage',
       'put /courses/:courseId/survey': 'courses.manage',
       'get /courses/:courseId/survey/questions/:questionId/texts': 'courses.manage',
@@ -512,6 +533,10 @@ describe('the routes', () => {
       'put /courses/:courseId/items/:itemId/cmi5-package': 'courses.manage',
       'post /enrolments/spreadsheet/check': 'enrolments.manage',
       'post /enrolments/spreadsheet': 'enrolments.manage',
+      'post /enrolments/several/check': 'enrolments.manage',
+      'post /enrolments/several': 'enrolments.manage',
+      'post /enrolments/list/check': 'enrolments.manage',
+      'post /enrolments/list': 'enrolments.manage',
       'put /courses/:courseId/enrolments/:userId': 'enrolments.manage',
       'patch /courses/:courseId/enrolments/:userId': 'enrolments.manage',
       'delete /courses/:courseId/enrolments/:userId': 'enrolments.manage',
@@ -524,6 +549,11 @@ describe('the routes', () => {
       'get /me/courses/:courseId': 'signed-in',
       'get /me/courses/:courseId/outline': 'signed-in',
       'get /me/lesson-search': 'signed-in',
+      'get /me/notes': 'signed-in',
+      'get /me/notes/:noteId': 'signed-in',
+      'post /me/notes': 'signed-in',
+      'put /me/notes/:noteId': 'signed-in',
+      'delete /me/notes/:noteId': 'signed-in',
       'post /me/courses/:courseId/launch': 'signed-in',
       'post /me/courses/:courseId/items/:itemId/launch': 'signed-in',
       'post /me/attempts/:attemptId/progress': 'signed-in',
@@ -563,6 +593,7 @@ describe('the routes', () => {
       'get /me/courses/:courseId/grades': 'signed-in',
       'get /progress/learners/export': { permission: 'progress.read', over: 'unit' },
       'get /progress/people/:id/courses': { permission: 'progress.read', over: 'unit' },
+      'get /progress/people/:id/skill-evidence': { permission: 'progress.read', over: 'unit' },
       'get /progress/summary': { permission: 'progress.read', over: 'unit' },
       'get /progress/units': { permission: 'progress.read', over: 'unit' },
       'post /admin/lti/tools': 'platform.manage',
@@ -574,8 +605,18 @@ describe('the routes', () => {
       'patch /admin/lti/tools/:toolId': 'platform.manage',
       'delete /admin/lti/tools/:toolId': 'platform.manage',
       'post /admin/lti/tools/:toolId/test': 'platform.manage',
+      'get /admin/lti/shared-courses': 'platform.manage',
+      'post /admin/lti/shared-courses': 'platform.manage',
+      'patch /admin/lti/shared-courses/:sharedId': 'platform.manage',
+      'delete /admin/lti/shared-courses/:sharedId': 'platform.manage',
+      'post /from-other-lms/:sharedId/start': 'public',
+      'post /from-other-lms/:sharedId/finish': 'public',
       'get /admin/lti/keys': 'platform.manage',
       'post /admin/lti/keys/rotate': 'platform.manage',
+      'get /category-rules': 'enrolments.manage',
+      'post /category-rules': 'enrolments.manage',
+      'post /category-rules/dry-run': 'enrolments.manage',
+      'delete /category-rules/:ruleId': 'enrolments.manage',
       'get /courses/:courseId/enrolment-rules': 'enrolments.manage',
       'post /courses/:courseId/enrolment-rules/dry-run': 'enrolments.manage',
       'post /courses/:courseId/enrolment-rules': 'enrolments.manage',

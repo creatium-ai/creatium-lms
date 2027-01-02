@@ -221,3 +221,28 @@ describe('who accepted it', () => {
     ]);
   });
 });
+
+it('finds published policies by words in the title or the text', async () => {
+  const pay = await madePolicy(t.db, admin, {
+    title: 'Travel',
+    content: TEXT('Who pays a hotel.'),
+  });
+  const bold = [{ type: 'bold' as const }];
+  const content = [
+    { type: 'text' as const, text: 'A ho', marks: bold },
+    { type: 'text' as const, text: 'tel is booked by us.' },
+  ];
+  const doc = { type: 'doc' as const, content: [{ type: 'paragraph' as const, content }] };
+  await madePolicy(t.db, admin, { title: 'Booking', content: { kind: 'page', doc } });
+  const linked = { kind: 'link', url: 'https://example.test/hotel' } as const;
+  await madePolicy(t.db, admin, { title: 'Hotel list', content: linked });
+  await madePolicy(t.db, admin, { title: 'Hotel draft', publish: false, limit: 4 });
+  const find = async (words: string) =>
+    (await listMyPolicies(t.db, asha, words)).map(({ title }) => title);
+  expect(await find('HOTEL')).toEqual(['Travel', 'Booking', 'Hotel list']);
+  expect(await find('travel')).toEqual(['Travel']);
+  expect(await find('example')).toEqual([]);
+  await save(t.db, admin, pay, { content: TEXT('Nobody.'), acceptAgain: false });
+  expect(await find('hotel')).toEqual(['Booking', 'Hotel list']);
+  expect(await find('paragraph')).toEqual([]);
+});

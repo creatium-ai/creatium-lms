@@ -5,7 +5,13 @@ import { schema } from '@open-lms/db';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 
 const PATH = '/admin/reminders';
-const BODY = { enabled: false, managers: false, daysBefore: [7, 1], daysAfter: [1, 7] };
+const BODY = {
+  enabled: false,
+  managers: false,
+  completions: false,
+  daysBefore: [7, 1],
+  daysAfter: [1, 7],
+};
 const OFF = { ...BODY, problem: null, notSent: 0, unsure: 0 };
 const mailer = { configured: true, send: vi.fn() } as const;
 
@@ -34,7 +40,13 @@ describe('the settings of the reminders', () => {
 
   it('are off until turned on, for one company', async () => {
     expect((await admin.call('get', PATH)).body).toEqual(OFF);
-    const wanted = { enabled: true, managers: true, daysBefore: [1, 14], daysAfter: [] };
+    const wanted = {
+      enabled: true,
+      managers: true,
+      completions: true,
+      daysBefore: [1, 14],
+      daysAfter: [],
+    };
     const on = { ...OFF, ...wanted, daysBefore: [14, 1] };
     expect((await admin.call('put', PATH, wanted)).body).toEqual(on);
     expect((await admin.call('get', PATH)).body).toEqual(on);
@@ -58,6 +70,8 @@ describe('the reminder fields', () => {
       { enabled: true },
       { ...BODY, enabled: 'yes' },
       { ...BODY, managers: 'yes' },
+      { ...BODY, completions: 'yes' },
+      { ...BODY, completions: undefined },
       { enabled: true, daysBefore: [7], daysAfter: [] },
       { ...BODY, organisationId: world.otherOrg },
       { ...BODY, daysBefore: [0] },
@@ -105,6 +119,16 @@ describe('a page that shows what no longer stands', () => {
     expect((await admin.call('get', PATH)).body).toMatchObject(both);
   });
 
+  it('cannot overwrite a change to just the emails about who finished', async () => {
+    const on = { ...BODY, enabled: true };
+    const withFinished = { ...on, completions: true };
+    expect((await admin.call('put', PATH, { ...on, was: BODY })).status).toBe(200);
+    expect((await admin.call('put', PATH, { ...withFinished, was: on })).status).toBe(200);
+    const late = await admin.call('put', PATH, { ...on, managers: true, was: on });
+    expect(late.status).toBe(409);
+    expect((await admin.call('get', PATH)).body).toMatchObject(withFinished);
+  });
+
   it('saves only one of two changes sent at the same time', async () => {
     const other = await world.actor(['it_admin']);
     const on = { ...BODY, enabled: true };
@@ -132,6 +156,7 @@ describe('reminder delivery', () => {
       { ...row, kind: 'team_late', key: 'three', state: 'failed' },
       { ...row, kind: 'team_late', key: 'four', userId: manager.id, state: 'failed' },
       { ...row, kind: 'team_late', key: 'five', userId: manager.id, state: 'unsure' },
+      { ...row, kind: 'team_finished', key: 'seven', userId: manager.id, state: 'failed' },
       { ...row, kind: 'course_due', key: 'six', userId: learner.id, state: 'failed' },
     ]);
     expect((await admin.call('get', PATH)).body).toMatchObject({ notSent: 3, unsure: 1 });
@@ -156,12 +181,16 @@ describe('reminder delivery', () => {
         organisationId: without.org,
         enabled: true,
         managersSince: new Date(),
+        completionsSince: new Date(),
         daysBefore: [7, 1],
         daysAfter: [1, 7],
       });
       const on = { ...BODY, enabled: true };
       const edited = await caller.call('put', PATH, { ...on, daysAfter: [3] });
       expect(edited.status).toBe(409);
+      const late = await caller.call('put', PATH, { ...on, managers: true });
+      expect(late.body).toMatchObject({ ...on, managers: true, problem });
+      expect((await caller.call('put', PATH, { ...on, completions: true })).status).toBe(409);
       const off = await caller.call('put', PATH, { ...on, daysBefore: [1, 7] });
       expect(off.body).toMatchObject({ ...on, problem });
       expect((await caller.call('put', PATH, { ...on, managers: true })).status).toBe(409);

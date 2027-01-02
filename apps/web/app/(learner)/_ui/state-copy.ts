@@ -19,7 +19,8 @@ export type CourseStateKind =
   | 'error_midway';
 
 /** Why sign-in did not finish. Drawn outside the learner frame, by `app/auth/problem`. */
-export type SignInStateKind = 'sign_in_failed' | 'sign_in_unavailable' | 'sign_in_not_configured';
+export type SignInStateKind =
+  'sign_in_failed' | 'sign_in_unavailable' | 'sign_in_not_configured' | 'other_lms_failed';
 
 export type MessageKind = LearnerStateKind | CourseStateKind | SignInStateKind;
 
@@ -157,6 +158,12 @@ export const LEARNER_COPY: Readonly<Record<MessageKind, LearnerCopy>> = {
     title: 'Sign-in did not finish',
     body: 'It may have taken too long, or been opened in another tab. Sign in again. If it keeps happening, tell your administrator.',
     actions: ['sign_in'],
+  },
+  other_lms_failed: {
+    icon: 'person',
+    title: 'The course did not open',
+    body: 'Go back to your other LMS and open the course again, in a new window. If it keeps happening, tell your administrator there.',
+    actions: [],
   },
   sign_in_unavailable: {
     icon: 'clock',

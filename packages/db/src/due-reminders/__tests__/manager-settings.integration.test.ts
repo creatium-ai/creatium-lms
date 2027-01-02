@@ -8,8 +8,15 @@ import { dueReminderSettings, mailQueue } from '../../schema.js';
 import { findReminderSettings, saveReminderSettings, type ReminderSettings } from '../settings.js';
 import { remindersOn } from './world.js';
 
-const ON = { enabled: true, managers: false, daysBefore: [7, 1], daysAfter: [1, 7] };
+const ON = {
+  enabled: true,
+  managers: false,
+  completions: false,
+  daysBefore: [7, 1],
+  daysAfter: [1, 7],
+};
 const BOTH = { ...ON, managers: true };
+const FINISHED = { ...ON, completions: true };
 
 let t: OpenTestDb;
 let org: string;
@@ -36,7 +43,10 @@ describe('emails to managers', () => {
     await save(BOTH);
     expect(await find()).toEqual(BOTH);
     expect((await pageOf(t.db, org)).events).toMatchObject([
-      { action: 'reminders.changed', details: { reminders: 'on', managerEmails: 'on' } },
+      {
+        action: 'reminders.changed',
+        details: { reminders: 'on', managerEmails: 'on', completionEmails: 'off' },
+      },
     ]);
   });
 
@@ -80,4 +90,35 @@ it('rejects an older change that would undo the choice about managers', async ()
   await save(BOTH);
   expect(await save({ ...ON, daysBefore: [14, 7, 1] }, ON)).toBe('changed_meanwhile');
   expect(await find()).toEqual(BOTH);
+});
+
+describe('emails about who finished', () => {
+  it('are a choice of their own, recorded, and start when they are turned on', async () => {
+    await save(BOTH);
+    await save({ ...BOTH, completions: true });
+    expect(await find()).toEqual({ ...BOTH, completions: true });
+    expect((await pageOf(t.db, org)).events[0]).toMatchObject({
+      details: { reminders: 'on', managerEmails: 'on', completionEmails: 'on' },
+    });
+    const here = eq(dueReminderSettings.organisationId, org);
+    const old = new Date('2020-01-01');
+    await t.db.update(dueReminderSettings).set({ managersSince: old }).where(here);
+    await t.db.update(dueReminderSettings).set({ completionsSince: old }).where(here);
+    await save({ ...FINISHED, daysAfter: [3] });
+    expect(await t.db.select().from(dueReminderSettings).where(here)).toMatchObject([
+      { managersSince: null, completionsSince: old },
+    ]);
+  });
+
+  it.each([ON, { ...FINISHED, enabled: false }])('are dropped alone with %o', async (to) => {
+    await save({ ...BOTH, completions: true });
+    const row = { organisationId: org, userId: admin.id };
+    await t.db.insert(mailQueue).values([
+      { ...row, kind: 'team_finished', key: 'finished' },
+      { ...row, kind: 'team_late', key: 'late' },
+    ]);
+    await save({ ...to, managers: true });
+    const rows = await t.db.select({ key: mailQueue.key }).from(mailQueue);
+    expect(rows).toEqual(to.enabled ? [{ key: 'late' }] : []);
+  });
 });

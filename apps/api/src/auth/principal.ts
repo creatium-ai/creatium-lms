@@ -1,7 +1,6 @@
 import {
   needsCode,
   permissionsOf,
-  unitPermissionsOf,
   type AdminNeedsCode,
   type McpToolGroup,
   type Permission,
@@ -27,6 +26,7 @@ import { adminMfaRequired } from './settings.js';
 import { keepSignIn } from './signed-in-at.js';
 import { cannotTell, type TiedTo } from './tied-to.js';
 import { type TokenClaims } from './token.js';
+import { heldOverUnits } from './unit-roles-held.js';
 
 /** The person behind a request, with what they may do across their organisation. */
 export interface Principal {
@@ -49,16 +49,10 @@ export interface Principal {
   rolesNeedSignIn?: true;
   /** For an AI assistant: the groups of tools the organisation turned off. Never answered. */
   toolsOff?: readonly McpToolGroup[];
+  /** Set for somebody who came from another LMS: the one course they can open. No role counts. */
+  onlyCourse?: string;
   /** Set when an AI assistant is calling for the person. Never answered. */
   assistant?: ActingAssistant;
-}
-
-// A stored role that cannot be held over a unit gives nothing there, so it is not carried.
-function heldOverUnits(person: SignedInPerson): UnitRoleHeld[] {
-  return (person.unitRoles ?? []).flatMap(({ role, orgUnitId }) => {
-    const permissions = unitPermissionsOf(role);
-    return permissions.length > 0 ? [{ orgUnitId, role, permissions }] : [];
-  });
 }
 
 type FindPerson = (db: Database, claims: TokenClaims) => Promise<SignedInPerson | undefined>;

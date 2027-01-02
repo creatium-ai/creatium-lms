@@ -20,11 +20,11 @@ const fileType = 'application/pdf';
 
 async function owned(
   db: Database,
-  { id: userId, organisationId }: Principal,
+  { id: userId, organisationId, onlyCourse }: Principal,
   key: { courseId: string } | { certificateId: string },
 ) {
   const row = await ownCompletedCertificate(db, { ...key, userId, organisationId });
-  if (!row) {
+  if (!row || (onlyCourse !== undefined && row.courseId !== onlyCourse)) {
     throw missing();
   }
   const award = CourseCertificate.safeParse({

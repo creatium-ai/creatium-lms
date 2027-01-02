@@ -19,13 +19,11 @@ const KEY_PROBLEMS: Record<lti.ToolKeyRefusal, string> = {
 const invalid = (path: string, message: string) =>
   new ApiError('validation_failed', 'The tool could not be saved', [{ path, message }]);
 
-type Addresses = Pick<LtiToolInput, 'loginUrl' | 'redirectUris' | 'targetLinkUri'> & {
-  'key.url'?: string;
-  deepLinkUrl?: string;
-};
-
 // Launches carry an id_token and tokens a bearer secret: in the clear, anyone on the way has them.
-function checkHttps(addresses: Partial<Addresses>, settings: LtiSettings): void {
+export function checkHttps(
+  addresses: Readonly<Record<string, string | string[] | undefined>>,
+  settings: LtiSettings,
+): void {
   if (settings.allowHttpTools) {
     return;
   }
