@@ -123,6 +123,9 @@ export function learnerRoute<T, P = object>(run: Run<T, P>, options: RouteOption
 
 // Even a versioned link has to check again in case the organisation closed.
 const FILE_CACHE = 'private, no-store';
+// Each step of a sign-in shows the company's pictures again, so the browser keeps them as long as
+// the company's look (see companies/[company]/look): a minute, and a closed company is gone then.
+const ANY_SITE_CACHE = 'private, max-age=60';
 
 const ANY_SITE = { 'cross-origin-resource-policy': 'cross-origin' };
 
@@ -156,7 +159,7 @@ function fileRoute<T, P>(
         headers: {
           ...ANSWER_HEADERS,
           ...(anySite ? ANY_SITE : {}),
-          'cache-control': FILE_CACHE,
+          'cache-control': anySite ? ANY_SITE_CACHE : FILE_CACHE,
           'content-type': type,
           ...(name ? { 'content-disposition': `attachment; filename=${name}` } : {}),
         },
