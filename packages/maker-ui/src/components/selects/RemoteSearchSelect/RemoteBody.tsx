@@ -29,7 +29,7 @@ function Loading({ id }: { id: string }): JSX.Element {
 
 /** Popover results: skeleton rows, an error with Retry, "No matches", or the listbox. */
 export function RemoteBody({ state, listLabel, errorText }: RemoteBodyProps): JSX.Element {
-  const { core, view, remote } = state;
+  const { core, view } = state;
   if (view === 'loading') {
     return <Loading id={core.ids.list} />;
   }
@@ -54,7 +54,7 @@ export function RemoteBody({ state, listLabel, errorText }: RemoteBodyProps): JS
     <Listbox
       id={core.ids.list}
       label={listLabel}
-      options={remote.options}
+      options={state.options}
       value={core.selected}
       active={state.active}
       onChoose={state.choose}
