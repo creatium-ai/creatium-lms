@@ -101,6 +101,19 @@ describe('a group name', () => {
     expect(nameOf('Crew 👩\u200d🚀').data?.name).toBe('Crew 👩\u200d🚀');
   });
 
+  it.each(['\u2800', ' \u2800\u200d '])(
+    'refuses a blank braille name on create and rename: %j',
+    (name) => {
+      expect(nameOf(name).success).toBe(false);
+      expect(GroupChangesBody.safeParse({ name }).success).toBe(false);
+    },
+  );
+
+  it('allows a blank legacy name to be replaced by visible braille', () => {
+    const repair = { name: '\u2801', was: { name: '\u2800' } };
+    expect(GroupChangesBody.parse(repair)).toEqual(repair);
+  });
+
   it('may hold letters of any script, digits and signs', () => {
     expect(nameOf('Équipe 東京 #2 (R&D) 🚀').data?.name).toBe('Équipe 東京 #2 (R&D) 🚀');
   });
