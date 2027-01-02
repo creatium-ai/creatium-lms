@@ -52,13 +52,17 @@ test('a message that is in sight already moves neither the page nor the focus', 
   await signInAs('it-admin');
   await page.goto('/admin/settings/general');
   const said = main(page).getByRole('status').filter({ hasText: 'Saved.' });
-  // The first is too short for the whole page, so it can be scrolled.
+  // The first is too short for the whole page, so it can be scrolled. Only a little: the message
+  // stands above the name, and the page has other cards below it.
   for (const height of [480, PHONE.height, 1200]) {
     await test.step(`${PHONE.width} x ${height}`, async () => {
       await page.setViewportSize({ width: PHONE.width, height });
       await main(page).getByLabel('Company name').fill(`North School ${height}`);
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.evaluate(() => window.scrollTo(0, 24));
       const stood = await page.evaluate(() => window.scrollY);
+      if (height === 480) {
+        expect(stood).toBeGreaterThan(0);
+      }
       await page.keyboard.press('Enter');
       await expectInSight(page, said);
       expect(await page.evaluate(() => window.scrollY)).toBe(stood);
