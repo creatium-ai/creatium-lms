@@ -6,11 +6,11 @@ type NewPerson = typeof users.$inferInsert;
 
 // Invented on purpose: short first names and plant or land words, at a domain kept for tests,
 // which never resolves, so no mail to these people can leave the install.
-const FIRST = [
+export const FIRST = [
   ...['Ada', 'Bram', 'Cleo', 'Dara', 'Eli', 'Fenn', 'Gus', 'Hana', 'Ivo', 'Juno'],
   ...['Kit', 'Lena', 'Milo', 'Nia', 'Otis', 'Pia', 'Quin', 'Rae', 'Sol', 'Tess'],
 ];
-const LAST = [
+export const LAST = [
   ...['Alder', 'Birch', 'Cedar', 'Dune', 'Ember', 'Flint', 'Grove', 'Heath', 'Ivy', 'Juniper'],
   ...['Kestrel', 'Larch', 'Moss', 'Nettle', 'Oak', 'Pine', 'Quill', 'Reed', 'Sorrel', 'Thorn'],
   'Willow',
