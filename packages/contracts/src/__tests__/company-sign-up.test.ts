@@ -5,6 +5,9 @@ import {
   CompanySignUpBody,
   ConfirmCompanySignUpBody,
   ConfirmCompanySignUpResponse,
+  GoogleCompanyBody,
+  NewLmsBody,
+  NOT_SEEN,
 } from '../index.js';
 
 const company = { name: 'Birch Grove', email: 'team@example.test', slug: 'birch-grove' };
@@ -26,6 +29,19 @@ it('normalizes the company and email, and accepts only the three fields needed t
     { password: confirmation.password },
   ]) {
     expect(CompanySignUpBody.safeParse({ ...company, ...change }).success).toBe(false);
+  }
+});
+
+it.each([
+  ['email sign-up', CompanySignUpBody.shape.name],
+  ['Google sign-up', GoogleCompanyBody.shape.name],
+  ['another LMS', NewLmsBody.shape.name],
+] as const)('requires a visible company name for %s without removing joiners', (_, field) => {
+  for (const name of ['\u200c', '\u200d', '\u2800', ' \u2800\u200d ']) {
+    expect(field.safeParse(name).error?.issues).toMatchObject([{ message: NOT_SEEN }]);
+  }
+  for (const name of ['آموزش\u200cگاه', '👩\u200d🏫']) {
+    expect(field.parse(name)).toBe(name);
   }
 });
 
