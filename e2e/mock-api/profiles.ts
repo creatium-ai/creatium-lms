@@ -17,6 +17,9 @@ const SKILLS: LearnerProfile['skills'] = [
   { skillId: SKILL_IDS.objections, name: 'Objection handling', target: 3 },
 ];
 
+/** The same skills as an author chooses from. */
+export const SKILL_NAMES = SKILLS.map(({ skillId, name }) => ({ id: skillId, name }));
+
 /** Only the learner with courses under way has been measured; everyone else has no skills yet. */
 export function profileOf(person: PersonKey): LearnerProfile {
   const measured = person === 'learner';

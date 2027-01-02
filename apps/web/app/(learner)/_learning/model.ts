@@ -66,6 +66,8 @@ export interface Course {
   duration?: string | null;
   /** The score that earns the certificate, or null when there is none. */
   certificateAt: number | null;
+  /** The names of the person's own groups in the course. Left out for none. */
+  groups?: readonly string[];
   modules: readonly CourseModule[];
 }
 
@@ -182,10 +184,21 @@ export interface Upskill {
   /** Left out for a course: only a skill has a level. */
   standing?: Standing;
   courses: readonly UpskillItem[];
+  /** The courses could not be read, so nobody knows whether there are any. */
+  coursesFailed?: true;
   coaches: readonly UpskillItem[];
   roleplays: readonly UpskillItem[];
   assessments: readonly UpskillItem[];
 }
+
+/** What a kind without items says. */
+export const noneText = (
+  { coursesFailed }: Pick<Upskill, 'coursesFailed'>,
+  { key, empty }: { key: string; empty: string },
+): string =>
+  coursesFailed && key === 'courses'
+    ? 'Your courses for this skill could not be loaded. Reload to try again.'
+    : empty;
 
 export interface CourseProgress {
   done: number;

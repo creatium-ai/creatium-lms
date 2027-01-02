@@ -7,7 +7,7 @@ import {
 import { z } from 'zod';
 import type { PersonAction } from '../_person/rules';
 import type { ChangeResult } from './change';
-import { FIELDS, type Field } from './fields';
+import { FIELDS, isWorkKey, type EditKey, type Field } from './fields';
 import { ownKeyAt } from './own-refusals';
 
 export const FAILED = { kind: 'failed', requestId: null } as const;
@@ -47,10 +47,12 @@ export const issueNames = (error: z.ZodError): string[] =>
 export const apiNames = (paths: readonly string[]): string[] =>
   paths.map((path) => (path.startsWith(BODY_PREFIX) ? path.slice(BODY_PREFIX.length) : path));
 
-/** The same for an edit, which can also name one of the company's own fields. */
+/** The same for an edit, which can also name their work or one of the company's own fields. */
 export function invalidEdit(names: readonly string[], changes: unknown): ChangeResult {
-  const own = names.flatMap((name) => ownKeyAt(name, changes) ?? []);
-  const others = names.filter((name) => ownKeyAt(name, changes) === undefined);
+  const keyAt = (name: string): EditKey | undefined =>
+    isWorkKey(name) ? name : ownKeyAt(name, changes);
+  const own = names.flatMap((name) => keyAt(name) ?? []);
+  const others = names.filter((name) => keyAt(name) === undefined);
   const fields = others.length > 0 ? placed(others) : [];
   return fields && own.length > 0
     ? { kind: 'invalid', fields: [...fields, ...new Set(own)] }

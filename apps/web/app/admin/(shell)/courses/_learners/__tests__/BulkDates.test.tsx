@@ -7,6 +7,7 @@ import { renderInTheme } from '../../../../../../test/render';
 import { changeEnrolment } from '../../../../../_api/courses';
 import { closeNotice, forgetOldPage, markOld } from '../../../../../_update/old-page';
 import { changeBulkDueAction } from '../../_actions/actions';
+import { readCourseGroupsAction, saveCourseGroupAction } from '../../_groups/actions';
 import { abilitiesOf } from '../../_course/abilities';
 import { LearnersSection } from '../LearnersSection';
 import { toRow } from '../model';
@@ -20,6 +21,10 @@ vi.mock('next/navigation', async (original) => ({
 }));
 vi.mock('../../../../../_api/courses', () => ({ changeEnrolment: vi.fn() }));
 vi.mock('../../_actions/actions', () => ({ changeBulkDueAction: vi.fn() }));
+vi.mock('../../_groups/actions', () => ({
+  readCourseGroupsAction: vi.fn(),
+  saveCourseGroupAction: vi.fn(),
+}));
 
 const course = { id: '11111111-1111-4111-8111-111111111101', title: 'First aid' };
 const seen = '2990-02-01T23:59:59.000Z';
@@ -72,13 +77,15 @@ describe('changing individual due dates on the course list', () => {
   it('keeps two saves and names the conflict when a selected date changes', async () => {
     const user = userEvent.setup();
     const view = renderInTheme(page());
-    expect(check('Select Drew').disabled).toBe(true);
+    expect(check('Select Drew').disabled).toBe(false);
     expect(check('Select Ellis').disabled).toBe(true);
     check('Select all rows').focus();
     await user.keyboard(' ');
-    expect(screen.getByText('3 selected')).toBeTruthy();
+    expect(screen.getByText('4 selected')).toBeTruthy();
     view.rerender(page(true, other));
     await user.click(button(change));
+    expect(screen.getByText('3 selected')).toBeTruthy();
+    expect(screen.getByText(/^1 due date comes from a group/)).toBeTruthy();
     const due = fixed('2990-06-01T23:59:59.000Z');
     fireEvent.change(screen.getByLabelText('Due date'), { target: { value: '2990-06-01' } });
     api.mockImplementation(async (_, person, body) =>
@@ -132,6 +139,48 @@ describe('changing individual due dates on the course list', () => {
     view.rerender(page(true, seen, 'next'));
     expect(check('Select Alex').checked).toBe(false);
     expect(screen.queryByRole('button', { name: change })).toBeNull();
+  });
+});
+
+describe('putting the chosen people in a group of the course', () => {
+  const MORNING = { id: id(8), name: 'Morning class', people: 2 };
+  const groups = (...all: (typeof MORNING)[]) =>
+    vi
+      .mocked(readCourseGroupsAction)
+      .mockResolvedValue({ kind: 'ok', data: { groups: all, sets: [] } });
+
+  it('also takes who has a due date from elsewhere, and says who was added', async () => {
+    groups(MORNING);
+    vi.mocked(saveCourseGroupAction).mockResolvedValue({ kind: 'ok', data: null });
+    const user = userEvent.setup();
+    renderInTheme(page());
+    await user.click(check('Select Drew'));
+    expect(screen.queryByRole('button', { name: change })).toBeNull();
+    await user.click(check('Select Alex'));
+    await user.click(button('Add to group'));
+    await user.click(await screen.findByRole('button', { name: /^Group/ }));
+    await user.click(await screen.findByRole('option', { name: /^Morning class/ }));
+    await user.click(button('Add'));
+    expect(await screen.findByText('2 people added to Morning class.')).toBeTruthy();
+    const added = { add: [id(0), id(3)] };
+    expect(saveCourseGroupAction).toHaveBeenCalledWith(course.id, MORNING.id, added);
+    expect(check('Select Alex').checked).toBe(false);
+  });
+
+  it('makes the first group of a course, and says why it was refused', async () => {
+    groups();
+    vi.mocked(saveCourseGroupAction).mockResolvedValue({ kind: 'refused', why: 'people_gone' });
+    const user = userEvent.setup();
+    renderInTheme(page());
+    await user.click(check('Select Alex'));
+    await user.click(button('Add to group'));
+    await user.type(await screen.findByLabelText('Name'), 'Evening class');
+    await user.click(button('Add'));
+    expect(await screen.findByText(/is not in this course any more/)).toBeTruthy();
+    const made = { name: 'Evening class', add: [id(0)] };
+    expect(saveCourseGroupAction).toHaveBeenCalledWith(course.id, null, made);
+    await user.click(button('Cancel'));
+    expect(check('Select Alex').checked).toBe(true);
   });
 });
 

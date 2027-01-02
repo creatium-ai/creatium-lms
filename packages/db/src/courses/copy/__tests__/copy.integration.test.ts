@@ -56,6 +56,27 @@ const picture = (size: number) =>
   ({ contentType: 'image/webp', bytes: Buffer.alloc(size, 1) }) as const;
 
 describe('the copy of a course', () => {
+  it('gives a certificate for as long as the course does', async () => {
+    const { courseCertificateSettings: settings } = schema;
+    const settingsOf = (id: string) =>
+      t.db.select().from(settings).where(eq(settings.courseId, id));
+    const id = await seedCourse(t.db, org);
+    expect(await settingsOf((await copied(id)).id)).toEqual([]);
+    const given = { courseId: id, organisationId: org, enabled: true, validForMonths: 12 };
+    await t.db.insert(settings).values(given);
+    const copy = await copied(id);
+    expect(await settingsOf(copy.id)).toEqual([{ ...given, courseId: copy.id }]);
+    expect(await settingsOf(id)).toEqual([given]);
+  });
+
+  it('has no code to join with, and nobody can join it yet', async () => {
+    const { courseCatalogSettings: settings } = schema;
+    const id = await seedCourse(t.db, org);
+    await t.db.insert(settings).values({ courseId: id, organisationId: org, joinCode: 'ABCD2345' });
+    const copy = await copied(id);
+    expect(await t.db.select().from(settings).where(eq(settings.courseId, copy.id))).toEqual([]);
+  });
+
   it('is a draft with everything its author wrote about it', async () => {
     const about = {
       title: 'Fire safety',
@@ -76,6 +97,20 @@ describe('the copy of a course', () => {
     });
     expect(copy.id).not.toBe(id);
     expect(await stored.course(t.db, id)).toMatchObject({ ...about, published: true });
+  });
+
+  it('is in no category when it is for new people, so nobody gets it through one', async () => {
+    const key = crypto.randomUUID();
+    const id = await seedCourse(t.db, org, { category: 'Safety' });
+    const plain = await copyCourse(t.db, unnamed(org), id, { key });
+    const again = await copyCourse(t.db, unnamed(org), id, { key, forNewPeople: true });
+    expect(plain).toMatchObject({ isNew: true, course: { category: 'Safety' } });
+    expect(again).toMatchObject({ isNew: true, course: { category: null } });
+    expect(await copyCourse(t.db, unnamed(org), id, { key, forNewPeople: true })).toMatchObject({
+      isNew: false,
+      course: { category: null },
+    });
+    expect(await stored.course(t.db, id)).toMatchObject({ category: 'Safety' });
   });
 
   it('has none of its learners', async () => {

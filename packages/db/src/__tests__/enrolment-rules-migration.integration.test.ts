@@ -25,6 +25,8 @@ const TRIGGERS = [
   'enrolment_rules_apply_changed_from',
   'enrolment_rules_apply_changed_to',
   'enrolment_rules_apply_removed',
+  'enrolments_apply_rules_added',
+  'enrolments_apply_rules_changed',
   'group_members_apply_rules_added',
   'group_members_apply_rules_changed_from',
   'group_members_apply_rules_changed_to',

@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import { expect, test } from '../../../fixtures/learner';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { atEverySize } from '../../../helpers/every-size';
 import { pickTheme } from '../../../helpers/learner-theme';
 import { noMockApi } from '../../../helpers/mock-api';
+import { MOCK_API_PORT } from '../../../mock-api/personas';
 import { LearnerPage } from '../../../pages/learner-page';
 
 test.skip(noMockApi, 'signs in through the mock API');
@@ -33,3 +35,32 @@ for (const theme of ['atlas', 'paper'] as const) {
     await expect(page).toHaveURL(/\/courses\/[^/]+\/items\/[^/]+$/);
   });
 }
+
+test('a notification and a policy with the word are under the lessons', async ({
+  page,
+  request,
+  signInAs,
+}) => {
+  const headers = { authorization: `Bearer ${await signInAs('it-admin')}` };
+  const api = `http://localhost:${MOCK_API_PORT}`;
+  const message = { title: 'Ladder week', message: 'Hold on.', audience: { kind: 'everyone' } };
+  const words = { title: 'Working high up', content: { kind: 'text', text: 'Check the ladder.' } };
+  const policy = { ...words, mustAccept: false, publish: true, key: randomUUID() };
+  expect((await request.post(`${api}/admin/notifications`, { headers, data: message })).ok()).toBe(
+    true,
+  );
+  expect((await request.post(`${api}/company-policies`, { headers, data: policy })).ok()).toBe(
+    true,
+  );
+  await signInAs('modules-learner');
+  const learner = new LearnerPage(page);
+  await learner.open();
+  await learner.main.getByRole('searchbox').fill('ladder');
+  const found = (name: string) => learner.main.getByRole('region', { name, exact: true });
+  await expect(found('Notifications').getByRole('link', { name: 'Ladder week' })).toBeVisible();
+  await expectNoA11yViolations(page);
+  await found('Policies').getByRole('button', { name: 'Working high up' }).click();
+  await expect(page.getByRole('dialog', { name: 'Working high up' })).toContainText(
+    'Check the ladder.',
+  );
+});

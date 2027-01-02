@@ -1,0 +1,40 @@
+import { count } from './audit-people.js';
+import { id, oneOf } from './audit-roles.js';
+import { type DueKind, dueKind } from './audit-rules.js';
+
+/** `givenBy` is there when a list of another system gave it, which may take it away again. */
+export type EnrolmentGiven = { courseId: string; due?: DueKind; givenBy?: 'list' };
+
+export const enrolmentGiven = ({ courseId, due, givenBy }: EnrolmentGiven): EnrolmentGiven => ({
+  courseId: id(courseId),
+  ...dueKind(due),
+  ...(givenBy && { givenBy: oneOf(['list'] as const, givenBy, 'what gave a course') }),
+});
+
+/** UTC days, or `none`. */
+export type EnrolmentEnd = { courseId: string; from: string; to: string };
+
+function day(value: unknown): string {
+  if (typeof value !== 'string' || !/^(none|\d{4}-\d{2}-\d{2})$/.test(value)) {
+    throw new Error('audit: an end of access is recorded by its days only');
+  }
+  return value;
+}
+
+export const enrolmentEnd = ({ courseId, from, to }: EnrolmentEnd): EnrolmentEnd => ({
+  courseId: id(courseId),
+  from: day(from),
+  to: day(to),
+});
+
+/**
+ * Several courses given to several people in one save: how many of each, and how many enrollments
+ * that made. Who got what is in the record of each enrollment.
+ */
+export type SeveralGiven = { people: string; courses: string; enrolments: string };
+
+export const severalGiven = (given: SeveralGiven): SeveralGiven => ({
+  people: count(given.people),
+  courses: count(given.courses),
+  enrolments: count(given.enrolments),
+});

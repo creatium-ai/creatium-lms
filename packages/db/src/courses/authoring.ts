@@ -23,6 +23,7 @@ import {
 } from './content-values.js';
 import { dropPicture, inPlaceOfOthers } from './cover.js';
 import { insertCourse, type NewCourse } from './insert.js';
+import { lockBeforeMove, lockBeforePublishing } from '../category-rules/lock.js';
 import { asItIs, publishModules, type PublishResult } from './modules/publish.js';
 import { notDeleted } from './not-deleted.js';
 import { endUploadsFor } from './opens-another.js';
@@ -87,6 +88,9 @@ export const updateCourse = (
     const { organisationId } = actor;
     const [category] = await holdCategories(tx, organisationId, [sent.category]);
     const changes = { ...sent, category };
+    if (category !== undefined) {
+      await lockBeforeMove(tx, { organisationId, id }, category);
+    }
     const mine = inOrganisation(organisationId, id);
     const [before] = await tx.select().from(courses).where(mine).for('update');
     // `changeCourse` looks again, and would find a course that was restored since.
@@ -170,7 +174,11 @@ const turn = (
   seen: number | undefined,
 ): Promise<CourseRow | undefined> =>
   db.transaction(async (tx) => {
-    const mine = inOrganisation(actor.organisationId, id);
+    const { organisationId } = actor;
+    const mine = inOrganisation(organisationId, id);
+    if (published) {
+      await lockBeforePublishing(tx, { organisationId, id });
+    }
     const asSeen = seen === undefined ? undefined : eq(courses.modulesRevision, seen);
     const mayBe = published ? and(launchable, asSeen) : undefined;
     const [course] = await tx
