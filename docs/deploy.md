@@ -18,6 +18,7 @@ This page has every way to install and every setting. For the short version of o
 | [Render](#render)                           | Trial stack from `render.yaml`                                                         |
 | [Railway](#railway)                         | Trial stack from a dashboard template or in an existing project                        |
 | [Google Cloud](#google-cloud)               | Trial stack on one server in your own project                                          |
+| [AWS](#aws)                                 | Trial stack on one server in your own account                                          |
 | [CapRover](#caprover)                       | Trial stack from a one-click app                                                       |
 | [Coolify and Dokploy](#coolify-and-dokploy) | Trial stack from one file with ready images                                            |
 | [One container](#one-container)             | Trial on DigitalOcean App Platform, Heroku, Koyeb or Fly.io                            |
@@ -26,8 +27,8 @@ This page has every way to install and every setting. For the short version of o
 **All one-click installs are for trials only.** For production, use infrastructure you control.
 Render, Railway, Coolify, Dokploy and [DigitalOcean App Platform](#digitalocean-app-platform)
 were each installed on a live account or server on 23 and 24 December 2026, and the first admin
-signed in. So was Google Cloud on 25 December. CapRover, Heroku, Koyeb and Fly.io have not been
-tested live yet.
+signed in. So was Google Cloud on 25 December. AWS, CapRover, Heroku, Koyeb and Fly.io have not
+been tested live yet.
 Run local commands from the repository root.
 
 Keycloak handles sign-in. Its `lms` **realm** holds the LMS users, roles and sign-in rules.
@@ -396,6 +397,94 @@ itself.
 Ubuntu or Debian server with 4 GB of memory. Its first lines say what to paste where. It makes no
 backups there: turn on your provider's daily backups or snapshots of the whole server.
 
+## AWS
+
+[The guide](../apps/web/app/_site/docs/guides/aws.md) has the link that opens a filled-in page in the
+customer's own AWS account, and says what it costs, how to go back to a daily copy and how to delete
+everything. The page is made from [template.yaml](../deploy/aws/template.yaml).
+
+**What it makes.** A network with one subnet that is open on ports 80 and 443 only, a fixed address,
+and one Ubuntu server with two encrypted disks. The data disk holds the database, files, settings and
+encryption keys, and is copied every day. A role lets AWS make and delete those copies. The server
+has no role unless you enable the Session Manager terminal.
+
+**The stack is complete once the setup page answers over HTTPS.** Until then the server runs
+[start.sh](../deploy/aws/start.sh), which prepares the data disk and starts the same
+[server script](../deploy/one-click/server.sh) as Google Cloud. If a step fails, its reason is in the
+stack's events.
+
+**The setup link** ends in a code that the server makes itself. It is in the stack's outputs, where
+everyone with `cloudformation:DescribeStacks` in the account can read it, and in no parameter or
+user data. It has no use once the admin account is there. See
+[Create it in the browser](#create-it-in-the-browser).
+
+**To publish the template,** AWS needs it at an S3 address that everyone can read. After a merge to
+main, wait until the images of that commit are published, run `bash deploy/aws/pin.sh >open-lms.yaml`
+there and upload the file. It names the commit whose files and images a new server downloads, and
+refuses one without images. Stacks that are there keep their own template, so a new server in one has
+the same version of the LMS. The guide opens the file `open-lms.yaml` of the bucket
+`creatium-lms-public`. Leave the link there without a region: a new AWS account only works in
+[the one it was given](https://docs.aws.amazon.com/accounts/latest/reference/project-regions.html), and
+refuses a link to another.
+
+**To move a stack to a newer LMS,** give it a newer template. **Not tested on a live account yet,** so it
+is not in the guide for customers.
+
+1. In EC2, make a snapshot of the data disk by hand and wait until it is **Completed**. The new version
+   changes the database, and only a copy leads back.
+2. Update the stack with **Replace existing template** and the S3 address of the new one. Set
+   **Server** to **Removed** and leave the rest, also **Start from a copy**.
+3. Wait for `UPDATE_COMPLETE`. Update once more with **Use existing template** and set **Server** to
+   **Running**. The stack is complete once the new version answers. If it fails, the reason is in the
+   events.
+
+Don't do it in one step. A server keeps the `start.sh` and `server.sh` of its first start, so one that
+stays gets a restart at most: AWS says `UPDATE_COMPLETE`, and the LMS is still the old one.
+
+To go back, use the old template and the snapshot in the same two steps, but with **Removed with its
+disk** in the first. The snapshot stays until you delete it.
+
+**The images** of Ubuntu in the template are fixed, one for each region, because a changed image makes
+AWS replace the server. Renew them now and then from
+[Ubuntu's list](https://cloud-images.ubuntu.com/locator/ec2/). A stack that is there takes a new image
+only while its **Server** is set to **Removed**. An update in one step fails and changes nothing.
+
+### AWS permissions
+
+For a new stack with the public template, the default AWS encryption key and no CloudFormation
+service role, the caller needs the actions below. Acknowledge `CAPABILITY_IAM`. If you use a
+CloudFormation service role, give it the resource actions and allow the caller to pass that role.
+These actions follow the template and have not been verified in a live account.
+
+- To create and delete the stack, use `cloudformation:CreateStack` and `cloudformation:DeleteStack`.
+  To follow the guide in the console, also allow `cloudformation:ListStacks`,
+  `cloudformation:DescribeStacks`, `cloudformation:DescribeStackEvents`,
+  `cloudformation:ListStackResources`, `cloudformation:GetTemplate`,
+  `cloudformation:GetTemplateSummary` and `cloudformation:ValidateTemplate`.
+- For the network, allow `ec2:CreateVpc`, `ec2:DescribeVpcs`, `ec2:DescribeVpcAttribute`,
+  `ec2:DeleteVpc`, `ec2:DescribeAvailabilityZones`, `ec2:CreateSubnet`, `ec2:DescribeSubnets`,
+  `ec2:DeleteSubnet`, `ec2:CreateInternetGateway`, `ec2:AttachInternetGateway`,
+  `ec2:DescribeInternetGateways`, `ec2:DetachInternetGateway`, `ec2:DeleteInternetGateway`,
+  `ec2:CreateRouteTable`, `ec2:DescribeRouteTables`, `ec2:AssociateRouteTable`,
+  `ec2:DisassociateRouteTable`, `ec2:DeleteRouteTable`, `ec2:CreateRoute` and `ec2:DeleteRoute`.
+- For the firewall and address, allow `ec2:CreateSecurityGroup`, `ec2:DescribeSecurityGroups`,
+  `ec2:AuthorizeSecurityGroupIngress`, `ec2:RevokeSecurityGroupIngress`, `ec2:DeleteSecurityGroup`,
+  `ec2:CreateNetworkInterface`, `ec2:DescribeNetworkInterfaces`, `ec2:DeleteNetworkInterface`,
+  `ec2:AllocateAddress`, `ec2:DescribeAddresses`, `ec2:AssociateAddress`,
+  `ec2:DisassociateAddress` and `ec2:ReleaseAddress`.
+- For the server, disks and final snapshot, allow `ec2:DescribeImages`, `ec2:RunInstances`,
+  `ec2:DescribeInstances`, `ec2:DescribeInstanceAttribute`, `ec2:DescribeInstanceStatus`,
+  `ec2:TerminateInstances`, `ec2:CreateVolume`, `ec2:DescribeVolumes`, `ec2:AttachVolume`,
+  `ec2:DetachVolume`, `ec2:DeleteVolume`, `ec2:CreateSnapshot`, `ec2:DescribeSnapshots`,
+  `ec2:CreateTags`, `ec2:DescribeTags` and `ec2:DeleteTags`.
+- For daily copies, allow `dlm:CreateLifecyclePolicy`, `dlm:GetLifecyclePolicy`,
+  `dlm:DeleteLifecyclePolicy`, `dlm:ListTagsForResource`, `dlm:TagResource` and `dlm:UntagResource`.
+- For the daily copy role, allow `iam:CreateRole`, `iam:GetRole`, `iam:TagRole`, `iam:ListRolePolicies`,
+  `iam:ListAttachedRolePolicies`, `iam:PutRolePolicy`, `iam:GetRolePolicy`, `iam:DeleteRolePolicy`
+  and `iam:DeleteRole`. Limit `iam:PassRole` to the daily copy role for `dlm.amazonaws.com`.
+
+Deleting the stack leaves snapshots behind. Only the separate cleanup step needs `ec2:DeleteSnapshot`.
+
 ## CapRover
 
 Use a Linux amd64 server with pull access to the four Open LMS images. Open
@@ -537,7 +626,7 @@ from a log or to remove afterwards.
 **Anyone who can reach the address can be first,** so open it as soon as the install is live. To close
 it to everyone else, set `FIRST_ADMIN_CODE` on the API to 16 or more characters that nobody can guess,
 and open `<web URL>/admin#setup=<the code>`. The page then makes no account without that link. The
-[Google Cloud](#google-cloud) install does this for you.
+[Google Cloud](#google-cloud) and [AWS](#aws) installs do this for you.
 
 The page is there only while all of this is true:
 

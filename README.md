@@ -166,6 +166,7 @@ Read more: [Name, logo and coach](https://lms.creatium.com/docs/brand) ·
 | ------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------ |
 | [Render](https://lms.creatium.com/docs/render)                      | A trial. The easiest                     | A Render account                                       |
 | [Google Cloud](https://lms.creatium.com/docs/google-cloud)          | A trial in your own project              | A project with billing                                 |
+| [AWS](docs/deploy.md#aws)                                           | A trial with a prefilled setup page      | An AWS account                                         |
 | [Railway](https://lms.creatium.com/docs/railway)                    | A trial                                  | A Railway account                                      |
 | [Coolify or Dokploy](https://lms.creatium.com/docs/coolify-dokploy) | A trial on your own server, with a panel | A server with Coolify or Dokploy                       |
 | [Your own server](https://lms.creatium.com/docs/own-server)         | Your whole company                       | Docker, 15 GB of free disk space, two web names        |

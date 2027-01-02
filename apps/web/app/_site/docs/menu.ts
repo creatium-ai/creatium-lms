@@ -29,6 +29,7 @@ export const GUIDE_GROUPS: readonly GuideGroup[] = [
       { file: 'own-server', title: 'Your own server', install: true, logo: 'docker' },
       { file: 'render', title: 'Render', install: true, logo: 'render' },
       { file: 'google-cloud', title: 'Google Cloud', install: true, logo: 'google-cloud' },
+      { file: 'aws', title: 'AWS', install: true },
       { file: 'railway', title: 'Railway', install: true, logo: 'railway' },
       { file: 'coolify-dokploy', title: 'Coolify and Dokploy', install: true, logo: 'coolify' },
       { file: 'kubernetes', title: 'Kubernetes', install: true, logo: 'kubernetes' },
