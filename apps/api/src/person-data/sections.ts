@@ -50,7 +50,8 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       COURSE,
       ['created_at', 'Enrolled'],
       DUE,
-      ['completed_at', 'Completed'],
+      // The time kept for a mark by hand can be on the date before the day it is for.
+      ['completed_at', 'Completed', 'completed_day'],
       ['removed_at', 'Removed'],
     ],
   },

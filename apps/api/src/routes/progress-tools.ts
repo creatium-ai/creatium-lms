@@ -16,7 +16,7 @@ const ONLY_DATA =
 const MINE =
   'A manager of teams sees only the people of those teams, and counts only them. A manager of the whole company sees and counts everyone.';
 const HOW_FAR =
-  'attempt is null when they have not started, and its progress goes from 0 to 1. dueAt, overdue and completedAt are about the whole course, and removedAt is set for someone who no longer has it. endsAt is when their access ends, or null for no end: once that has passed, somebody can be overdue and no longer able to open the course. scores is what the content reported, where scaled 1 is 100%, and lesson is null for a score of the whole course.';
+  'attempt is null when they have not started, and its progress goes from 0 to 1. dueAt, overdue and completedAt are about the whole course, and removedAt is set for someone who no longer has it. completedDay comes only with a course that somebody marked as completed by hand: it is the day to say, as completedAt can be on the day before. endsAt is when their access ends, or null for no end: once that has passed, somebody can be overdue and no longer able to open the course. scores is what the content reported, where scaled 1 is 100%, and lesson is null for a score of the whole course.';
 
 const LONG =
   'When the scores make a page too long for one answer, they are left out and leftOut says so, with the limit to ask again with.';
@@ -40,6 +40,7 @@ const howFar = ({ attempt, scores, ...item }: HowFar) => ({
   enrolledAt: item.enrolledAt,
   removedAt: item.removedAt,
   completedAt: item.completedAt,
+  ...(item.completionMark ? { completedDay: item.completionMark.day } : {}),
   dueAt: item.dueAt,
   overdue: item.overdue,
   endsAt: item.endsAt,

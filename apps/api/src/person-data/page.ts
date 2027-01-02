@@ -73,7 +73,10 @@ export const sectionRow = ({ columns }: Section, row: PersonRow): string =>
   columns.length === 0
     ? ''
     : `<tr>${columns
-        .map(([name]) => `<td>${escaped(shown(name, row[name]))}</td>`)
+        .map(
+          ([name, , before]) =>
+            `<td>${escaped(shown(name, (before && row[before]) ?? row[name]))}</td>`,
+        )
         .join('')}</tr>\n`;
 
 /** `file` is where the rows are in full. */

@@ -176,6 +176,8 @@ auditors, and the manager of a team for that team and those below it.
 | `get_person_progress`  | `GET /progress/people/:id/courses`         | The same facts for each course of one person                                                    |
 | `list_team_progress`   | `GET /progress/units`                      | ID, name, the teams above it, courses given and completed                                       |
 
+A course marked as completed by hand includes its selected day as `completedDay`. Use that day when displaying the completion, since `completedAt` can fall on the previous date.
+
 The others are for writing. They are in the group `courses` too, and listed only when [all four sides agree](#letting-assistants-write):
 
 | Tool                       | Route                          | What it does                                                                          |

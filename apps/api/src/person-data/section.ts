@@ -1,5 +1,8 @@
-/** A column of the page: the name in the row, and the words above it. */
-export type Column = readonly [name: string, words: string];
+/**
+ * A column of the page: the name in the row, and the words above it. `before` is another name in
+ * the row, which is shown instead where it has a value.
+ */
+export type Column = readonly [name: string, words: string, before?: string];
 
 export interface Section {
   title: string;

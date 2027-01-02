@@ -106,7 +106,8 @@ describe('a course of two lessons that is taken again', () => {
   });
 
   it('counts as one to do in the summary, not as one with new lessons', async () => {
-    const summary = await readMySummary(t.db, who);
+    const summary = await readMySummary(t.db, { ...who, ...SUMMARY });
+    expect(summary.recent).toMatchObject([{ courseId: who.courseId, state: 'in_progress' }]);
     expect(summary.courses).toMatchObject({ inProgress: 1, completed: 0 });
     expect(JSON.stringify(summary)).not.toContain('"added"');
   });

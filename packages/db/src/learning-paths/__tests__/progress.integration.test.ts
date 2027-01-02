@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { ENDED, setEnd } from '../../__tests__/access-end.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
@@ -82,6 +83,21 @@ describe('how far a learner is', () => {
     expect(path_).toMatchObject({ completedCourses: 2, nextCourse: null });
     const latest = hoursFrom(await dbNow(t.db), -2).getTime();
     expect(Math.abs(new Date(path_?.completedAt ?? 0).getTime() - latest)).toBeLessThan(1000);
+  });
+
+  it.each([
+    ['a mark for the day after the other course', '2027-01-02', '2027-01-01T11:30Z', '2027-01-02'],
+    ['a mark for the same day, first thing', '2027-01-01', '2027-01-01T09:59Z', '2027-01-01'],
+    ['the other course, learned later that day', '2027-01-01', '2027-01-01T11:30Z', null],
+  ])('is completed with %s', async (_, day, learnedAt, completedDay) => {
+    await seedAssignment(t.db, org, path, { kind: 'person', userId: someone });
+    await t.db.execute(sql`update enrolments set completed_at = '2026-12-31T11:30Z',
+      completed_day = ${day}, completed_reason = 'Seen in class'
+      where user_id = ${someone} and course_id = ${first}`);
+    expect(await mine()).toMatchObject({ completedAt: null, completedDay: null });
+    await t.db.execute(sql`update enrolments set completed_at = ${learnedAt}
+      where user_id = ${someone} and course_id = ${second}`);
+    expect(await mine()).toMatchObject({ completedDay });
   });
 
   it('counts a course completed before the path was given', async () => {

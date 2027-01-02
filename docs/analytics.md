@@ -141,7 +141,8 @@ see all people.
 `{ "day": "2026-12-01", "reason": "Attended the class" }`, and `DELETE` undoes the completion. Both need
 `enrolments.manage`. Neither touches what the person completed themselves. The lists of learners and
 of a person's courses then have `completionMark`, with the day, the reason and who marked it. Show that
-`day`: `completedAt` is a time near it, which can be on the date before.
+`day`: `completedAt` is a time near it, which can be on the date before. A learning path that was completed
+with such a course has it as `completedDay`.
 
 Both take `was`, the mark the sender saw: `{ "day": "2026-12-01", "reason": "Attended the class" }`, or
 `null` for a new mark where there was none. If the course is marked otherwise by then, the answer is
@@ -170,7 +171,9 @@ Their Analytics page shows these figures.
 | `courses`          | How many are not started, in progress and completed, and the total.                           |
 | `reopened`         | How many of the completed ones have lessons added since. The pages count them as in progress. |
 | `timeSpentSeconds` | Time in videos and packages. A link or a tool records no time.                                |
-| `months`           | Courses completed in each of the last six months, this one last. Months are UTC.              |
+| `months`           | Courses completed in each of six consecutive months, oldest first.                            |
 | `recent`           | The four courses they were in last, with how far they are.                                    |
 
+Months follow UTC. A course marked by hand counts in the month of the chosen day. If that day is
+already in the next month, the chart ends with that month so the course appears right away.
 Scores are not in it yet.

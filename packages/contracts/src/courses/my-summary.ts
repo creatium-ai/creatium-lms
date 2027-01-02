@@ -39,7 +39,7 @@ export const MyLearningSummary = z.object({
   dueSoon: count.default(0),
   /** Recorded by videos and packages only. A link or a tool records none. */
   timeSpentSeconds: z.number().min(0),
-  /** Oldest first, this month last. Months are counted in UTC. */
+  /** Oldest first, ending with the current UTC month unless a manual mark is in the next one. */
   months: z
     .array(z.object({ month: z.string().regex(/^\d{4}-\d{2}$/), completed: count }))
     .length(SUMMARY_MONTHS),

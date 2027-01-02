@@ -3,11 +3,7 @@ import { type PgColumn } from 'drizzle-orm/pg-core';
 import { type Transaction } from '../audit.js';
 import { courses, enrolments, learnerActivity, users } from '../schema.js';
 import { personInScope, type UnitScope } from '../unit-scope.js';
-
-export interface Period {
-  from: Date;
-  to: Date;
-}
+import { COMPLETED, ENROLLED, type Event, happenedIn, type Period } from './happened.js';
 
 export interface LearningCounts {
   activeLearners: { last7Days: number; last30Days: number };
@@ -22,10 +18,10 @@ const within = (column: PgColumn, { from, to }: Period) => and(gte(column, from)
  * Something that happened in the period, to an enrolment of a person in scope. Counted whatever
  * became of it since: a later removal, unpublishing or deactivation does not rewrite the past.
  */
-async function happenedIn(
+async function countHappened(
   tx: Transaction,
   scope: UnitScope,
-  column: PgColumn,
+  event: Event,
   period: Period,
 ): Promise<number> {
   const [row] = await tx
@@ -34,7 +30,7 @@ async function happenedIn(
     .where(
       and(
         eq(enrolments.organisationId, scope.organisationId),
-        within(column, period),
+        happenedIn(event, period),
         personInScope(scope, enrolments.userId),
       ),
     );
@@ -98,8 +94,8 @@ export async function countLearning(
 ): Promise<LearningCounts> {
   return {
     activeLearners: await activeSince(tx, scope, week, month),
-    enrolled: await happenedIn(tx, scope, enrolments.createdAt, period),
-    completed: await happenedIn(tx, scope, enrolments.completedAt, period),
+    enrolled: await countHappened(tx, scope, ENROLLED, period),
+    completed: await countHappened(tx, scope, COMPLETED, period),
     completion: await completion(tx, scope),
   };
 }
