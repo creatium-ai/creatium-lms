@@ -15,6 +15,8 @@ export const MOODLE_COPY = {
   accept: '.mbz,.zip,application/vnd.moodle.backup',
   notZip: (fileName: string): string =>
     `${fileName} is not a Moodle backup. Choose the .mbz file that Moodle made of a course.`,
+  noLessons:
+    'It has no lessons yet: nothing in the backup could become one. Add content before you publish it.',
   checking: {
     title: 'Making the course',
     body: 'Everything is sent. The LMS now reads the backup and saves what it can use.',

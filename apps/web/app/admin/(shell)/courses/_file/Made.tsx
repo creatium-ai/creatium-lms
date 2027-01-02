@@ -33,12 +33,14 @@ function ToolsLeftOut({ toolsLeftOut }: Pick<ImportedCourse, 'toolsLeftOut'>): J
 }
 
 interface MadeCourseProps extends Pick<ImportedCourse, 'course'> {
+  /** What to do with the draft next, and where. Left out: look it over, on its own page. */
+  next?: { text: string; label: string; href: string } | undefined;
   /** What of the file is not in the course. */
   children: ReactNode;
 }
 
 /** The course is there: what is in it, what is not, and the way to it. */
-export function MadeCourse({ course, children }: MadeCourseProps): JSX.Element {
+export function MadeCourse({ course, next, children }: MadeCourseProps): JSX.Element {
   const title = useRef<HTMLHeadingElement>(null);
   // The button that had focus is gone.
   useEffect(() => title.current?.focus(), []);
@@ -49,11 +51,11 @@ export function MadeCourse({ course, children }: MadeCourseProps): JSX.Element {
       </U.Title>
       <U.FileName>{course.title}</U.FileName>
       {course.moduleCounts ? <U.Soft>{holdsText(course.moduleCounts)}</U.Soft> : null}
-      {course.published ? null : <U.Soft>{C.review}</U.Soft>}
+      {course.published ? null : <U.Soft>{next?.text ?? C.review}</U.Soft>}
       {children}
       <div>
-        <ActionLink href={coursePath(course.id)}>
-          {PACKAGE_COPY.toCourse}
+        <ActionLink href={next?.href ?? coursePath(course.id)}>
+          {next?.label ?? PACKAGE_COPY.toCourse}
           <ArrowRightIcon />
         </ActionLink>
       </div>

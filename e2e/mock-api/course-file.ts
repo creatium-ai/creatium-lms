@@ -44,6 +44,8 @@ const LOOK_AGAIN_MS = 50;
 const COURSE_ZIP = zipOf(['course.json', 'pages/1.json'], 0);
 /** Starts as gzip does, and is as large as a header. */
 export const MOODLE_BACKUP = Buffer.from([0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 3]);
+/** One where nothing can become a lesson. */
+export const MOODLE_QUIZZES = Buffer.from([0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 2, 3]);
 export const LEFT_OUT = [
   { section: 'Before a fire', title: 'Ready?', kind: 'quiz', why: 'activity' },
   { section: 'Before a fire', title: 'The floors', kind: 'page', why: 'parts' },
@@ -119,7 +121,13 @@ async function takeFile(
 
 /** The same course, as if it came from Moodle with more in it than an LMS has. */
 async function takeBackup(req: IncomingMessage, token: string): Promise<Answer> {
-  if (!(await buffer(req)).equals(MOODLE_BACKUP)) {
+  const sent = await buffer(req);
+  if (sent.equals(MOODLE_QUIZZES)) {
+    const course = draftNow(token, { title: FROM_FILE.title });
+    const leftOut = { count: 1, first: [LEFT_OUT[0]] };
+    return { status: CREATED, body: { course, leftOut } satisfies ImportedMoodleCourse };
+  }
+  if (!sent.equals(MOODLE_BACKUP)) {
     return no('package_refused', ['moodle_backup.xml']);
   }
   const { status, body } = make(token, []);

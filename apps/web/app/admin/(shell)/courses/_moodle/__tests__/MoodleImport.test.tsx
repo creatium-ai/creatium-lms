@@ -37,8 +37,8 @@ const answers = (end: Partial<Extract<PutEnd, { kind: 'answered' }>>) =>
     ...{ kind: 'answered', good: true, status: 200, json: null },
     ...end,
   } as PutEnd);
-const made = (first: MoodleLeftOut[], count = first.length) =>
-  answers({ json: { course: COURSE, leftOut: { count, first } } });
+const made = (first: MoodleLeftOut[], count = first.length, course = COURSE) =>
+  answers({ json: { course, leftOut: { count, first } } });
 const refuses = (code: string, paths: string[] = []) =>
   answers({ good: false, status: 422, json: { error: { code, paths } } });
 const quiz: MoodleLeftOut = { section: 'Start', title: 'Ready?', kind: 'quiz', why: 'activity' };
@@ -65,6 +65,23 @@ describe('making a course from Moodle', () => {
     const link = screen.getByRole('link', { name: 'Go to the course' });
     expect(link.getAttribute('href')).toBe(`/admin/courses/${COURSE_ID}`);
     expect(screen.queryByText(/not in the course/)).toBeNull();
+    expect(screen.getByText('Look it over, then publish it.')).toBeTruthy();
+    expect(screen.queryByText(/no lessons/)).toBeNull();
+  });
+
+  it.each([
+    ['no modules at all', undefined],
+    ['modules without a lesson', { modules: 1, items: 0 }],
+  ])('says that the draft has no lessons, and offers to add some: %s', async (_how, counts) => {
+    made([quiz], 1, aCourse({ published: false, content: null, moduleCounts: counts }));
+    await choose();
+    expect(screen.getByRole('heading', { name: 'The course is saved as a draft' })).toBeTruthy();
+    expect(screen.getByText(/^It has no lessons yet: nothing in the backup/)).toBeTruthy();
+    expect(screen.queryByText(/then publish it/)).toBeNull();
+    expect(screen.getByText('Ready? (quiz), in Start')).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'Add content' });
+    expect(link.getAttribute('href')).toBe(`/admin/courses/${COURSE_ID}/content`);
+    expect(screen.queryByRole('link', { name: 'Go to the course' })).toBeNull();
   });
 
   it('names what was left out, by why, and how many more there are', async () => {
