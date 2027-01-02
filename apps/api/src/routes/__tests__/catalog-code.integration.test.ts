@@ -90,6 +90,24 @@ describe('the code of a course', () => {
     expect(list.text).not.toContain(code);
   });
 
+  it('is asked for behind the link of its course, which has no name while it is not listed', async () => {
+    const other = await seedCourse(t.db, org);
+    const link = async (id: string, courseId = course) =>
+      (await as(id).get('/me/catalog').query({ codes: 'true', courseId }).expect(200)).body;
+    await turnOn({ until: null, listed: false });
+    expect(await link(learner)).toEqual({ items: [], nextCursor: null, hasCodes: true });
+    // The company has a code, and not for this one.
+    expect(await link(learner, other)).toEqual({ items: [], nextCursor: null });
+    const removed = await person();
+    await t.db.insert(schema.enrolments).values({
+      organisationId: org,
+      courseId: course,
+      userId: removed,
+      removedAt: new Date(),
+    });
+    expect(await link(removed)).toEqual({ items: [], nextCursor: null });
+  });
+
   it('refuses a last day that is over and a code beside a course for anyone', async () => {
     const put = (body: object) =>
       as(admin, 'admin')

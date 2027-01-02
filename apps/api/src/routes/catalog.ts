@@ -81,9 +81,10 @@ function offers(api: Api, db: () => Database) {
     access: 'signed-in',
     query: CatalogQuery,
     response: CourseCatalog,
-    handler: async ({ principal: { organisationId, id }, query: { cursor, limit, codes } }) => {
+    handler: async ({ principal: { organisationId, id }, query }) => {
+      const { cursor, limit, codes, courseId } = query;
       const after = decodeCursor(CourseListKey, cursor);
-      const asked = { after, limit, codes: codes !== undefined };
+      const asked = { after, limit, codes: codes !== undefined, courseId };
       const { next, ...page } = await myCatalog(db(), { organisationId, id }, asked);
       return { ...page, nextCursor: encodeCursor(next) };
     },

@@ -37,8 +37,12 @@ export type JoinCodeRenewal = z.infer<typeof JoinCodeRenewal>;
 /**
  * `codes`: the caller can ask for a code. A web app from before codes does not say so. It gets only
  * the courses that it can enroll people in, in the shape it knows.
+ * `courseId`: only this course, for a person who followed its link.
  */
-export const CatalogQuery = PageQuery.extend({ codes: z.literal('true').optional() });
+export const CatalogQuery = PageQuery.extend({
+  codes: z.literal('true').optional(),
+  courseId: z.guid().optional(),
+});
 export type CatalogQuery = z.infer<typeof CatalogQuery>;
 
 /** `ask` and `waitlist`: what pressing the button does. The others: what the person did already. */
@@ -59,7 +63,10 @@ export const CourseCatalog = pageOf(
     needsCode: z.literal(true).optional(),
   }),
 ).extend({
-  /** Some course can be joined with a code. It may be one that is not listed. */
+  /**
+   * Some course can be joined with a code. It may be one that is not listed. Asked for one course:
+   * that course can, and it is not in `items` when it is not listed.
+   */
   hasCodes: z.literal(true).optional(),
 });
 export type CourseCatalog = z.infer<typeof CourseCatalog>;

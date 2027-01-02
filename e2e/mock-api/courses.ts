@@ -2,6 +2,7 @@
  * The courses the mock API knows and who starts out enrolled in what. The shapes come from the
  * shared contracts, so a mock that drifts from the real API fails type-check.
  */
+import { COURSES as ADMIN_COURSES } from './courses-data.ts';
 import type { AttemptProgress, CourseContent, Stretch } from '@open-lms/contracts';
 import {
   bookCourses,
@@ -116,7 +117,9 @@ export const COURSE_IDS = {
 
 /** True for a course of the organisation, whoever is enrolled in it. */
 export const isKnownCourse = (courseId: string): boolean =>
-  (Object.values(COURSE_IDS) as string[]).includes(courseId);
+  [...Object.values<string>(COURSE_IDS), ...Object.values<string>(ADMIN_COURSES)].includes(
+    courseId,
+  );
 
 export const NEWER_COURSE_ID = '1a1a1a1a-0000-4000-8000-00000000000b';
 
