@@ -260,13 +260,25 @@ describe('lines that someone else saved first', () => {
 });
 
 describe('removing a tool', () => {
+  const seen = anLtiTool().updatedAt;
+
   it('removes it', async () => {
     api.removeLtiTool.mockResolvedValue(ok(null));
-    expect(await removeTool(TOOL_ID)).toEqual({ kind: 'removed' });
+    expect(await removeTool(TOOL_ID, seen)).toEqual({ kind: 'removed' });
+    expect(api.removeLtiTool).toHaveBeenCalledWith(TOOL_ID, seen);
     expect(api.revalidatePath).toHaveBeenCalledWith(PAGE);
   });
 
+  it.each([undefined, 'not a date'])(
+    'does not remove without a valid version: %s',
+    async (value) => {
+      expect(await removeTool(TOOL_ID, value)).toEqual(refused('failed'));
+      expect(api.removeLtiTool).not.toHaveBeenCalled();
+    },
+  );
+
   it.each([
+    ['conflict', { paths: ['updatedAt'] }, refused('moved')],
     ['conflict', {}, refused('in_use')],
     ['forbidden', {}, refused('not_allowed')],
     ['not_found', {}, refused('gone')],
@@ -277,7 +289,7 @@ describe('removing a tool', () => {
     ['error', { requestId: 'req-7' }, refused('failed', 'req-7')],
   ])('turns %s %j into what to say', async (kind, more, result) => {
     api.removeLtiTool.mockResolvedValue(no(kind, more));
-    expect(await removeTool(TOOL_ID)).toEqual(result);
+    expect(await removeTool(TOOL_ID, seen)).toEqual(result);
     expect(api.revalidatePath).not.toHaveBeenCalled();
   });
 });

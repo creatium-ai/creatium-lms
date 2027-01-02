@@ -1,6 +1,7 @@
 import { CHANGE_REASONS, type ChangeReason } from '../../sign-in/_copy/reasons';
 
 const OWN = {
+  moved: 'This tool changed and was not removed. Review it before choosing Remove again.',
   in_use: 'This tool was not removed, because a course or the library opens it. Change that first.',
   too_many: 'That is a lot of tests in a short time. Wait a minute, then try again.',
   not_allowed: 'You are not allowed to change outside tools.',

@@ -192,6 +192,41 @@ describe('a registered tool', () => {
     expect(Object.keys(items[0])).toEqual(['id', 'name', 'hasResults']);
   });
 
+  it('requires fresh confirmation to remove a tool another admin changed', async () => {
+    const registration = await registeredTool({ name: 'Original tool' });
+    const { id, updatedAt } = await registration.row();
+    const path = `/admin/lti/tools/${id}`;
+    const remove = (seen: string) =>
+      admin.call('delete', `${path}?seenUpdatedAt=${encodeURIComponent(seen)}`);
+    const rename = () => registration.save({ name: 'New setup' }, registration.colleague);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      // The original and renamed tool would otherwise share one millisecond.
+      vi.setSystemTime(updatedAt);
+      expect((await rename()).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+    const before = await registration.row();
+    const audit = await auditOf(id);
+
+    const stale = await remove(updatedAt.toISOString());
+    expect(stale.status).toBe(409);
+    expect(stale.body).toMatchObject({
+      error: { code: 'conflict', details: [{ path: 'updatedAt' }] },
+    });
+    expect((await rename()).status).toBe(200);
+    expect(await registration.row()).toEqual(before);
+    expect(await auditOf(id)).toEqual(audit);
+
+    const current = await admin.call('get', path);
+    expect(current.body).toMatchObject({ name: 'New setup' });
+    expect((await remove((current.body as { updatedAt: string }).updatedAt)).status).toBe(204);
+    expect((await auditOf(id)).filter(({ action }) => action === 'lti_tool.removed')).toHaveLength(
+      1,
+    );
+  });
+
   it('cannot be removed while a course launches it, and can after', async () => {
     const { id } = (await admin.call('post', '/admin/lti/tools', tool.registration())).body as {
       id: string;
@@ -203,6 +238,14 @@ describe('a registered tool', () => {
       completionRule: 'tool_reports',
     });
     expect((await admin.call('delete', `/admin/lti/tools/${id}`)).status).toBe(409);
+    const stale = await admin.call(
+      'delete',
+      `/admin/lti/tools/${id}?seenUpdatedAt=2020-01-01T00:00:00Z`,
+    );
+    expect(stale.status).toBe(409);
+    expect(stale.body).toMatchObject({
+      error: { message: expect.stringContaining('1 course opens this tool') },
+    });
     const author = await world.actor(['author']);
     const relinked = await author.call('patch', `/courses/${courseId}`, {
       content: { kind: 'link', url: 'https://example.test/page' },

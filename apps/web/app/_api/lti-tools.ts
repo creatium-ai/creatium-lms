@@ -37,8 +37,14 @@ export const changeLtiTool = (
   callAdminApi({ method: 'PATCH', path: one(id), body, shape: LtiTool }, session);
 
 // The API answers a removal with no body, which reads as null.
-export const removeLtiTool = (id: string, session?: ApiSession): Promise<ApiResult<null>> =>
-  callAdminApi({ method: 'DELETE', path: one(id), shape: z.null() }, session);
+export const removeLtiTool = (
+  id: string,
+  seenUpdatedAt: string,
+  session?: ApiSession,
+): Promise<ApiResult<null>> => {
+  const path = `${one(id)}?seenUpdatedAt=${encodeURIComponent(seenUpdatedAt)}`;
+  return callAdminApi({ method: 'DELETE', path, shape: z.null() }, session);
+};
 
 /** Has the API call the tool's addresses. `too_many`: it did so too often in the last minute. */
 export const testLtiTool = (

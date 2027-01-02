@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { LtiToolChange } from '../lti.js';
+import { LtiToolChange, RemoveLtiToolQuery } from '../lti.js';
+
+it('accepts only a valid timestamp when the removal confirmation includes one', () => {
+  const seen = { seenUpdatedAt: '2026-10-01T11:20:00.123Z' };
+  expect(RemoveLtiToolQuery.parse({})).toEqual({});
+  expect(RemoveLtiToolQuery.parse(seen)).toEqual(seen);
+  expect(RemoveLtiToolQuery.safeParse({ seenUpdatedAt: 'yesterday' }).success).toBe(false);
+});
 
 const custom = (value: unknown) => LtiToolChange.safeParse({ custom: value });
 

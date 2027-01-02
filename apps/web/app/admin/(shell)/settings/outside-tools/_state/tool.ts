@@ -5,6 +5,7 @@ export interface OutsideTool extends Pick<
   LtiTool,
   | 'id'
   | 'name'
+  | 'updatedAt'
   | 'loginUrl'
   | 'targetLinkUri'
   | 'deepLinkUrl'
@@ -23,6 +24,7 @@ export function toOutsideTool(tool: LtiTool): OutsideTool {
   return {
     id,
     name,
+    updatedAt: tool.updatedAt,
     loginUrl,
     targetLinkUri,
     ...(tool.deepLinkUrl && { deepLinkUrl: tool.deepLinkUrl }),

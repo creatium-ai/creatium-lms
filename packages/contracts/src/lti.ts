@@ -88,6 +88,7 @@ export const LtiToolChange = z
 export type LtiToolChange = z.infer<typeof LtiToolChange>;
 
 export const LtiToolParams = z.object({ toolId: z.guid() });
+export const RemoveLtiToolQuery = z.object({ seenUpdatedAt: Timestamp.optional() });
 
 /** What the admin enters at the tool so it knows this LMS. */
 export const LtiPlatformDetails = z.object({

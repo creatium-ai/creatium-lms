@@ -2,7 +2,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { navigation, resetNavigation } from '../../../../../../../test/next-navigation';
-import { aTool, TOOL_ID } from '../../../../../../../test/outside-tools';
+import { anLtiTool, aTool, TOOL_ID } from '../../../../../../../test/outside-tools';
 import { renderInTheme } from '../../../../../../../test/render';
 import { removeToolAction, testToolAction } from '../../_actions/actions';
 import { ToolsCard } from '../ToolsCard';
@@ -77,6 +77,27 @@ it('starts a second tool with no findings from the first and checks the selected
   expect(testToolAction).toHaveBeenLastCalledWith(second.id);
 });
 
+it('requires a new confirmation for the refreshed tool after a conflicting rename', async () => {
+  vi.mocked(removeToolAction)
+    .mockResolvedValueOnce({ kind: 'refused', reason: 'moved', requestId: null })
+    .mockResolvedValueOnce({ kind: 'removed' });
+  const { rerender } = show();
+  await choose('Remove');
+  const newer = aTool({ name: 'Review lab', updatedAt: '2027-01-01T09:00:00.000Z' });
+  rerender(<ToolsCard kind="list" tools={[newer]} sharesPersonData canMakeCourse={false} />);
+  expect(screen.getByRole('alertdialog', { name: 'Remove Practice coach?' })).toBeTruthy();
+  await userEvent.click(button('Remove tool'));
+  expect((await screen.findByRole('alert')).textContent).toMatch(/tool changed.*not removed/i);
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(navigation.refresh).toHaveBeenCalledTimes(1);
+  await choose('Remove', newer.name);
+  expect(screen.getByRole('alertdialog', { name: 'Remove Review lab?' })).toBeTruthy();
+  expect(removeToolAction).toHaveBeenCalledExactlyOnceWith(TOOL_ID, anLtiTool().updatedAt);
+  await userEvent.click(button('Remove tool'));
+  expect(removeToolAction).toHaveBeenLastCalledWith(TOOL_ID, newer.updatedAt);
+  await waitFor(() => expect(screen.getByRole('status').textContent).toBe('The tool was removed.'));
+});
+
 it('offers a reload instead of claiming success when removal loses its reply', async () => {
   vi.mocked(removeToolAction).mockRejectedValue(new Error('offline'));
   show();
@@ -87,5 +108,5 @@ it('offers a reload instead of claiming success when removal loses its reply', a
   expect(screen.queryByText('The tool was removed.')).toBeNull();
   await userEvent.click(within(warning).getByRole('button', { name: 'Reload' }));
   expect(navigation.refresh).toHaveBeenCalledTimes(1);
-  expect(removeToolAction).toHaveBeenCalledExactlyOnceWith(TOOL_ID);
+  expect(removeToolAction).toHaveBeenCalledExactlyOnceWith(TOOL_ID, anLtiTool().updatedAt);
 });

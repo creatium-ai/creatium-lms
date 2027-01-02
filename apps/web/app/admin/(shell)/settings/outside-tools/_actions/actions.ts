@@ -17,8 +17,8 @@ export async function changeToolAction(
   return changeTool(id, input, openedWith);
 }
 
-export async function removeToolAction(id: unknown): Promise<RemoveResult> {
-  return removeTool(id);
+export async function removeToolAction(id: unknown, seenUpdatedAt: unknown): Promise<RemoveResult> {
+  return removeTool(id, seenUpdatedAt);
 }
 
 export async function testToolAction(id: unknown): Promise<TestResult> {
