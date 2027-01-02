@@ -611,6 +611,19 @@ it.each(['before', 'during'])(
   },
 );
 
+it('clears the failed picker notice once Publish saves both colors', async () => {
+  vi.mocked(changeLookAction).mockResolvedValueOnce({ kind: 'failed' });
+  const finishLookup = await pickSecondDuringLookup();
+  await screen.findByText(COPY.notSaved);
+  await finishLookup();
+  await screen.findByText('Color added');
+  await click(COPY.publish);
+  await screen.findByText(COPY.published);
+  expect(screen.queryByText(COPY.notSaved)).toBeNull();
+  expect(screen.queryByRole('button', { name: COPY.tryAgain })).toBeNull();
+  expect(changeLookAction).toHaveBeenCalledTimes(2);
+});
+
 it('keeps a second color picked while reading and still offers the original website pair', async () => {
   const finishLookup = await pickSecondDuringLookup();
   await finishLookup();
