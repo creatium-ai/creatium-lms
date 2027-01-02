@@ -80,7 +80,7 @@ function NonEmptyCourses({
   ...props
 }: Omit<CourseScreenProps, 'Empty'>): JSX.Element {
   const [filter, onChange] = useState<CourseFilter>({ shown: 'all', query: '' });
-  const found = useFoundLessons(filter);
+  const found = useFoundLessons(filter, props.first);
   if (found.status === 'deactivated') {
     return <StaleLearnerState kind="deactivated" signInPath={null} signOutPath={null} />;
   }
