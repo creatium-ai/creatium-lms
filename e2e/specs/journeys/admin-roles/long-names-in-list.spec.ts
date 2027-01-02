@@ -10,8 +10,8 @@ test('a long name in a full list of choices covers no other row', async ({ page,
   test.slow();
   await signInAs('admin');
   await page.goto(`/admin/roles?role=manager&unit=${UNITS.longName}`);
-  const picker = page.getByRole('main').getByRole('button', { name: /^Choose a unit/ });
-  const search = page.getByRole('combobox', { name: 'Choose a unit' });
+  const picker = page.getByRole('main').getByRole('button', { name: /^Choose a team/ });
+  const search = page.getByRole('combobox', { name: 'Choose a team' });
   const chosen = page.getByRole('option', { selected: true });
   await atEverySize(page, async () => {
     await picker.click();

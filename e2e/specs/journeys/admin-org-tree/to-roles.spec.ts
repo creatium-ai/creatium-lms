@@ -29,5 +29,5 @@ test('an admin goes from a team to where its managers are changed', async ({
   const managers = page.getByRole('list', { name: 'Managers of Operations' });
   await expect(managers.getByRole('listitem')).toHaveCount(2);
   // The part of the page it was sent to, not the top of it.
-  await expect(page.getByRole('heading', { name: 'Managers over a unit' })).toBeInViewport();
+  await expect(page.getByRole('heading', { name: 'Managers of a team' })).toBeInViewport();
 });

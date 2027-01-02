@@ -17,11 +17,11 @@ test.describe('the roles screen before any team exists', () => {
     const token = await signInAs('it-admin');
     await controlOrgTree(request, token, { op: 'clear' });
     await page.goto('/admin/roles?role=manager');
-    const units = page.getByRole('main').getByRole('region', { name: 'Managers over a unit' });
+    const units = page.getByRole('main').getByRole('region', { name: 'Managers of a team' });
     const toTeams = units.getByRole('link', { name: 'Go to Teams' });
 
-    await expect(units.getByText(/There are no teams or divisions yet\./)).toBeVisible();
-    await expect(units.getByRole('button', { name: /^Choose a unit/ })).toHaveCount(0);
+    await expect(units.getByText(/There are no teams yet\./)).toBeVisible();
+    await expect(units.getByRole('button', { name: /^Choose a team/ })).toHaveCount(0);
     await atEverySize(page, async () => {
       await toTeams.scrollIntoViewIfNeeded();
       await expect(toTeams).toBeInViewport({ ratio: FULLY });

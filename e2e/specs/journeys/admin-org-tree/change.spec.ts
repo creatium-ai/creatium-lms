@@ -150,7 +150,7 @@ test('a unit in use is not deleted, and the reasons are named', async ({ page, s
   await expect(dialog).toContainText('Engineering cannot be deleted yet');
   await expect(dialog).toContainText('2 teams under it, 3 people in it and someone who manages it');
   await expect(dialog).toContainText(
-    'on the Roles page: pick Manager, then look under "Managers over a unit"',
+    'on the Roles page: pick Manager, then look under "Managers of a team"',
   );
   await expect(org.dialogButton('Delete team', 'alertdialog')).toHaveCount(0);
   await expectNoA11yViolations(page);

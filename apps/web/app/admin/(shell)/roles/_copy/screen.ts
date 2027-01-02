@@ -22,20 +22,20 @@ export const PICK_ROLE = 'Roles';
 export const GIVE_THIS = 'Give this role';
 export const WHO_HAS_IT = 'Who has it';
 export const WHAT_THEY_CAN = 'What they can do';
-export const UNITS_TITLE = 'Managers over a unit';
+export const UNITS_TITLE = 'Managers of a team';
 /** Said before the role is given: it reaches further than managing one unit does. */
 export const EVERYONE_NOTE = 'They will see everyone’s progress. For one team only, use';
 export const EVERYONE_NOTE_END = 'below.';
 export const UNITS_DESCRIPTION =
-  'A manager over a unit sees the people of that unit and every unit below it, and how they are doing.';
+  'A manager of a team sees the people of that team and every team below it, and how they are doing.';
 
 /** The table and where roles come from, a click away. */
 export const MORE_TITLE = 'More about roles';
 export const SCOPE_TITLE = 'Scope';
 /** Where a role can apply, from widest to narrowest. */
-export const SCOPE_CHAIN = ['Whole organization', 'Division', 'Team'] as const;
+export const SCOPE_CHAIN = ['Whole organization', 'Team'] as const;
 export const SCOPE_TEXT =
-  'Every role applies across the whole organization. Manager can also be given over one division or team, and then covers every unit below it.';
+  'Every role applies across the whole organization. Manager can also be given over one team, and then covers every team below it.';
 export const SOURCES_TITLE = 'Roles come from';
 export const SOURCES = ['By hand', 'Directory sync', 'Sign-in groups', 'First setup'] as const;
 export const SOURCES_TEXT =

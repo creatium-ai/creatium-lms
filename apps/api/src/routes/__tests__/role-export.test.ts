@@ -52,15 +52,15 @@ describe('the role assignment report', () => {
       createdAt: expect.any(Date),
     });
     expect(entries[0]!.details).toEqual({ lines: '4' });
-    const company = `"${email}","active","manager","Company-wide","",""`;
+    const company = `"${email}","active","Manager","Company-wide","",""`;
     expect(rows).toEqual(
       expect.arrayContaining([
         expect.stringContaining(`${company},"Manual",""`),
         expect.stringContaining(`${company},"Sign-in group","${groupPath}"`),
         expect.stringContaining(
-          `"${email}","active","manager","Team","'=East, ""A""","${orgUnitId}","Manual",""`,
+          `"${email}","active","Manager","Team","'=East, ""A""","${orgUnitId}","Manual",""`,
         ),
-        expect.stringContaining(`"${admin.email}","active","admin"`),
+        expect.stringContaining(`"${admin.email}","active","Admin"`),
       ]),
     );
   });
@@ -85,8 +85,22 @@ describe('the role assignment report', () => {
       source: `idp-group:${mapping.id}`,
     });
     const res = await as(t, admin).get(PATH).expect(200);
-    expect(res.text).toContain(`"manager","Division","West","${orgUnitId}","Sign-in group",""`);
+    expect(res.text).toContain(`"Manager","Division","West","${orgUnitId}","Sign-in group",""`);
     expect(res.text).not.toContain(mapping.groupPath);
+  });
+
+  it('names roles as the pages do, and both admin roles as one', async () => {
+    const org = await seedOrganisation(t.db);
+    const admin = await seedPrincipal(t, org, 'admin');
+    await giveRoleRow(t, org, admin.id, 'it_admin');
+    await giveRoleRow(t, org, admin.id, 'author');
+    await giveRoleRow(t, org, admin.id, 'auditor');
+    const res = await as(t, admin).get(PATH).expect(200);
+    const [, ...rows] = res.text.trimEnd().split('\r\n');
+    const named = rows.map((row) => /"active","([^"]+)"/.exec(row)?.[1]);
+    expect(named.sort()).toEqual(['Admin', 'Auditor', 'Creator']);
+    const entry = (await records()).find((row) => row.actorId === admin.id);
+    expect(entry?.details).toEqual({ lines: '3' });
   });
 
   it.each(['manager', 'author', 'auditor'] as const)('refuses the %s role', async (role) => {

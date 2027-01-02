@@ -282,10 +282,10 @@ describe('the roles page', () => {
 
   it('has the managers over a unit only where the managers are', () => {
     show('author', people(AUTHOR));
-    expect(screen.queryByRole('region', { name: 'Managers over a unit' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Managers of a team' })).toBeNull();
     cleanup();
     show('manager', people());
-    expect(screen.getByRole('region', { name: 'Managers over a unit' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Managers of a team' })).toBeTruthy();
   });
 });
 
@@ -740,7 +740,7 @@ describe('giving a role', () => {
 
 describe('the role of a manager, before it is given', () => {
   const NOTE =
-    'They will see everyone\u2019s progress. For one team only, use Managers over a unit below.';
+    'They will see everyone\u2019s progress. For one team only, use Managers of a team below.';
   const note = (): HTMLElement | undefined =>
     screen.queryAllByText((_text, node) => node?.textContent === NOTE)[0];
 
@@ -753,7 +753,7 @@ describe('the role of a manager, before it is given', () => {
     show('manager', people());
     await click(screen.getByRole('button', { name: 'Give this role' }));
     expect(note()).toBeTruthy();
-    const link = screen.getByRole('link', { name: 'Managers over a unit' });
+    const link = screen.getByRole('link', { name: 'Managers of a team' });
     expect(link.getAttribute('href')).toBe('#managers-over-a-unit');
   });
 

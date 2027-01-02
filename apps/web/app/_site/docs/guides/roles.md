@@ -22,9 +22,9 @@ Some people may still have the older **Auditor** role: they see people, progress
 
 ## A manager for one team
 
-1. Open **Roles** and go to **Managers over a unit**.
-2. Choose the division or team.
-3. Select **Make someone a manager of this unit**.
+1. Open **Roles** and go to **Managers of a team**.
+2. Choose the team.
+3. Select **Make someone a manager of this team**.
 
 They see the people in it and in every team below it, and nobody else. **Teams** shows who manages what.
 

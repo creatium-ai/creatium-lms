@@ -89,12 +89,12 @@ afterEach(cleanup);
 describe('managers over a unit', () => {
   it('asks for a unit first', () => {
     show(null);
-    expect(screen.getByText('Choose a unit to see who manages it.')).toBeTruthy();
+    expect(screen.getByText('Choose a team to see who manages it.')).toBeTruthy();
   });
 
   it('can be linked to, so a link from a unit lands on it', () => {
     show(unitView(GRACE));
-    const section = screen.getByRole('region', { name: 'Managers over a unit' });
+    const section = screen.getByRole('region', { name: 'Managers of a team' });
     expect(`#${section.id}`).toBe(new URL(unitManagersHref(UNIT_ID), 'http://web').hash);
   });
 
@@ -103,8 +103,8 @@ describe('managers over a unit', () => {
       matchFor('sal', { id: UNIT_ID, name: 'Sales', kind: 'division', path: '' }),
     );
     show(null);
-    await click(screen.getByRole('button', { name: /^Choose a unit/ }));
-    await userEvent.type(screen.getByRole('combobox', { name: 'Choose a unit' }), 'sal');
+    await click(screen.getByRole('button', { name: /^Choose a team/ }));
+    await userEvent.type(screen.getByRole('combobox', { name: 'Choose a team' }), 'sal');
     await click(await screen.findByRole('option', { name: /Sales/ }));
     expect(router.push).toHaveBeenCalledWith(`/admin/roles?role=manager&unit=${UNIT_ID}`, {
       scroll: false,
@@ -123,10 +123,10 @@ describe('managers over a unit', () => {
 
   it('says when no one manages the unit, and when it is gone', () => {
     const { unmount } = show(unitView());
-    expect(screen.getByText('No one manages this unit yet.')).toBeTruthy();
+    expect(screen.getByText('No one manages this team yet.')).toBeTruthy();
     unmount();
     show({ kind: 'missing' });
-    expect(screen.getByText(/This unit no longer exists/)).toBeTruthy();
+    expect(screen.getByText(/This team no longer exists/)).toBeTruthy();
     expect(screen.queryByText(UNIT_ID)).toBeNull();
   });
 
@@ -141,7 +141,7 @@ describe('managers over a unit', () => {
     expect(router.refresh).toHaveBeenCalled();
     rerender(<UnitManagers state={state(UNIT_ID)} view={unitView()} viewer={ADMIN} />);
     expect((await screen.findByRole('status')).textContent).toBe(
-      'Grace Mbeki is no longer a manager of this unit.',
+      'Grace Mbeki is no longer a manager of this team.',
     );
   });
 
@@ -158,7 +158,7 @@ describe('managers over a unit', () => {
     await click(dialog.getByRole('button', { name: 'Make manager' }));
     expect(changeUnitRoleAction).toHaveBeenCalledWith(UNIT_ID, person.id, 'give');
     expect((await screen.findByRole('status')).textContent).toBe(
-      'Tomas Berg is now a manager of this unit.',
+      'Tomas Berg is now a manager of this team.',
     );
   });
 
