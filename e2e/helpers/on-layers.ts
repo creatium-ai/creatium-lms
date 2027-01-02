@@ -1,8 +1,8 @@
 import type AxeBuilder from '@axe-core/playwright';
 import { test, type Page } from '@playwright/test';
 import { contrast, over } from './contrast';
-import { colorsIn, type Box, type Rgb } from './pixels';
-import { isCovered, lookOf, placeOf, scrollBack, scrolled, type Place } from './words';
+import { colorsIn, type Rgb } from './pixels';
+import { nextView, scrollBack, scrolled, stateOf, toolsIn, type Words } from './words';
 
 type Unsure = Awaited<ReturnType<AxeBuilder['analyze']>>['incomplete'];
 
@@ -26,53 +26,11 @@ function onLayers(incomplete: Unsure): string[] {
     .map(({ target }) => target.flat().join(' '));
 }
 
-const isIn = ({ width, height }: Place, box: Box): boolean =>
-  box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height;
-
-/** The part of each line that the window shows. */
-const shown = (place: Place): Box[] =>
-  place.boxes
-    .map((box) => {
-      const [x, y] = [Math.max(box.x, 0), Math.max(box.y, 0)];
-      const width = Math.min(box.x + box.width, place.width) - x;
-      return { x, y, width, height: Math.min(box.y + box.height, place.height) - y };
-    })
-    .filter(({ width, height }) => width >= 1 && height >= 1);
-
-interface Found {
-  selector: string;
-  boxes: Box[];
-}
-
-/** Brings the first words to the middle. Gives those, and all others wholly in plain view then. */
-async function inPlainView(page: Page, selectors: readonly string[]): Promise<Found[]> {
-  const [first = ''] = selectors;
-  await page
-    .locator(first)
-    .evaluateAll(([words]) => words?.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  const found: Found[] = [];
-  for (const selector of selectors) {
-    const words = page.locator(selector);
-    const place = await words.evaluateAll(placeOf);
-    const boxes = shown(place);
-    const isWhole = selector === first || place.boxes.every((box) => isIn(place, box));
-    if (boxes.length > 0 && isWhole && !(await words.evaluateAll(isCovered, boxes))) {
-      found.push({ selector, boxes });
-    }
-  }
-  return found;
-}
-
 const hex = (color: Rgb): string =>
   `#${color.map((part) => Math.round(part).toString(16).padStart(2, '0')).join('')}`;
 
 /** What is wrong with these words on the worst part of their ground, if anything. */
-async function faultOf(page: Page, selector: string, ground: Rgb[]): Promise<string[]> {
-  const look = await page.locator(selector).evaluateAll(lookOf);
-  if (look === null) {
-    return [];
-  }
-  const { text, color, share, needed } = look;
+function faultOf({ selector, text, color, share, needed }: Words, ground: Rgb[]): string[] {
   const [worst] = ground
     .map((behind) => ({ behind, ratio: contrast(over(color, share, behind), behind) }))
     .sort((one, other) => one.ratio - other.ratio);
@@ -90,6 +48,21 @@ function note(selector: string): void {
   test.info().annotations.push({ type: 'contrast not measured', description });
 }
 
+/** One picture for all the words that are in view together. */
+async function faultsIn(page: Page, found: readonly Words[]): Promise<string[]> {
+  const png = await page.screenshot({ style: NO_WORDS, scale: 'css' });
+  const grounds = await colorsIn(
+    page,
+    png,
+    found.flatMap(({ boxes }) => boxes),
+    LETTER,
+  );
+  return found.flatMap((words) => faultOf(words, grounds.splice(0, words.boxes.length).flat()));
+}
+
+/** How each page looked when all its words could be read: the same is not measured again. */
+const fine = new WeakMap<Page, string>();
+
 /**
  * The words axe is not sure about because they stand on a layer, such as the glass of Room, that
  * are too weak to read. Their ground is measured in a picture of the window without its words: so
@@ -99,25 +72,25 @@ function note(selector: string): void {
  */
 export async function unreadableOnLayers(page: Page, incomplete: Unsure): Promise<string[]> {
   let left = onLayers(incomplete);
+  const state = left.length > 0 ? await page.evaluate(stateOf) : undefined;
+  if (state === undefined || fine.get(page) === state) {
+    return [];
+  }
   const stood = await page.evaluateHandle(scrolled);
+  const tools = await toolsIn(page);
   const faults: string[] = [];
   while (left.length > 0) {
-    const found = await inPlainView(page, left);
-    const [first = ''] = left;
-    if (!found.some(({ selector }) => selector === first)) {
-      note(first);
+    const { found, hidden } = await page.evaluate(nextView, [tools, left] as const);
+    hidden.forEach(note);
+    if (found.length > 0) {
+      faults.push(...(await faultsIn(page, found)));
     }
-    const png = await page.screenshot({ style: NO_WORDS, scale: 'css' });
-    const boxes = found.flatMap((words) => words.boxes);
-    // All at once: the picture is large, and is read once this way.
-    const grounds = await colorsIn(page, png, boxes, LETTER);
-    for (const words of found) {
-      const ground = grounds.splice(0, words.boxes.length).flat();
-      faults.push(...(await faultOf(page, words.selector, ground)));
-    }
-    const done = new Set([first, ...found.map(({ selector }) => selector)]);
+    const done = new Set([...hidden, ...found.map(({ selector }) => selector)]);
     left = left.filter((selector) => !done.has(selector));
   }
   await stood.evaluate(scrollBack);
+  if (faults.length === 0) {
+    fine.set(page, state);
+  }
   return faults;
 }
