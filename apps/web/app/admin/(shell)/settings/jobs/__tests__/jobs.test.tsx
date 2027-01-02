@@ -354,6 +354,8 @@ it('does not claim it is working when the only job that worked is turned off', a
 it('uses local time for older results today', () => {
   const then = new Date(2026, 5, 9, 9, 12);
   expect(when(then.toISOString(), new Date(2026, 5, 9, 14), failed)).toMatch(/today at 9:12/);
+  expect(when(then.toISOString(), new Date(2026, 5, 11, 14), failed)).toMatch(/^9 Jun at 9:12/);
+  expect(when(then.toISOString(), new Date(2027, 5, 9, 14), failed)).toMatch(/^9 Jun 2026 at/);
 });
 
 it('shows a request already made without a button', async () => {

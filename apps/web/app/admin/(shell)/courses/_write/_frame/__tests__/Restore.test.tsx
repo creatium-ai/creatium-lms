@@ -16,7 +16,7 @@ import {
   version,
 } from './history-setup';
 
-const restored = 'Version from Dec 24, 2024, 5:05 PM restored.';
+const restored = 'Version from 24 Dec 2024, 5:05 PM restored.';
 const root = '/admin-api/lesson-pages';
 const target = `${root}/${id}/versions/${version.id}/restore`;
 const copy = 'cccccccc-0000-4000-8000-000000000000';

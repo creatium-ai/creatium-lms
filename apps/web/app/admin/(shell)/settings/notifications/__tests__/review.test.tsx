@@ -78,7 +78,7 @@ async function openCourseAudience() {
 }
 
 it.each([
-  ['First aid', 'First  aid', '2026-02-10', 'created Feb 10, 2026'],
+  ['First aid', 'First  aid', '2026-02-10', 'created 10 Feb 2026'],
   ['Café', 'Cafe\u0301', '2026-01-10', 'ID 222222'],
 ])(
   'tells lookalike %s courses apart without changing the chosen title or ID',
@@ -112,10 +112,10 @@ it('names matching courses the same way in the picker and confirmation', async (
   const option = 'option';
   await openCourseAudience();
   await screen.findByRole(option, { name: 'First aid' });
-  expect(screen.getByRole(option, { name: 'Safety (created Jan 10, 2026)' })).toBeTruthy();
+  expect(screen.getByRole(option, { name: 'Safety (created 10 Jan 2026)' })).toBeTruthy();
   expect(screen.getByRole(option, { name: 'Basics (ID 000001)' })).toBeTruthy();
   expect(screen.getByRole(option, { name: 'Basics (ID 000002)' })).toBeTruthy();
-  const label = 'Safety (created Feb 10, 2026)';
+  const label = 'Safety (created 10 Feb 2026)';
   await userEvent.click(screen.getByRole(option, { name: label }));
   expect(screen.getByText(label)).toBeTruthy();
   await userEvent.click(button(send));

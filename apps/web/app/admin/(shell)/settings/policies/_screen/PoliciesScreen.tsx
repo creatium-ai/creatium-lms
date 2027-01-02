@@ -4,6 +4,7 @@ import { COMPANY_POLICY_LIMITS, type CompanyPolicySummary } from '@open-lms/cont
 import { Button, EmptyState, FileIcon, Lozenge, PlusIcon } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import type { JSX } from 'react';
+import { useDayText } from '../../../../../_policies/useDayText';
 import type { ListProblem } from '../../../../_list/problem';
 import { ProblemCard } from '../../../../_list/ProblemCard';
 import { SettingsPageTop, SettingsStack } from '../../../../_ui/settings';
@@ -16,12 +17,13 @@ type View = { items: readonly CompanyPolicySummary[] } | { problem: ListProblem 
 
 function PolicyRow({ policy }: { policy: CompanyPolicySummary }): JSX.Element {
   const isAsked = C.isAsked(policy);
+  const dayOf = useDayText({ dayFirst: true });
   return (
     <Rows.Row>
       <Rows.TokenText>
         <S.PolicyLink href={C.policyPath(policy.id)}>{policy.title}</S.PolicyLink>
         <Rows.Facts>
-          <span>{C.versionText(policy)}</span>
+          <span>{C.versionText(policy, dayOf)}</span>
           {isAsked ? <span>{C.countText(policy)}</span> : null}
         </Rows.Facts>
       </Rows.TokenText>

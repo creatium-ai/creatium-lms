@@ -22,20 +22,30 @@ export const MINE = {
   failed: 'We could not open this policy. Try again.',
 } as const;
 
-const DAY = { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' } as const;
-/** The same day for everyone, on the server and in the browser. */
-export const dayText = (at: string): string =>
-  new Intl.DateTimeFormat('en-US', DAY).format(new Date(at));
+const DAY = { day: 'numeric', month: 'short', year: 'numeric' } as const;
+export interface DayLook {
+  /** "5 Jan 2027", as the whole admin area writes a day. Else "Jan 5, 2027", as learners read one. */
+  dayFirst?: boolean;
+  /** The reader's own when it is left out. A screen asks `useDayText` for it. */
+  timeZone?: string;
+}
+export const dayText = (at: string, { dayFirst = false, timeZone }: DayLook = {}): string =>
+  new Intl.DateTimeFormat(dayFirst ? 'en-GB' : 'en-US', { ...DAY, timeZone }).format(new Date(at));
+
+export type DayText = (at: string) => string;
 
 /** When a person accepted a policy, and that it has newer words since. Null: not (again) yet. */
-export function acceptedText({
-  acceptedAt,
-  acceptedVersion,
-  version,
-}: Pick<MyCompanyPolicy, 'acceptedAt' | 'acceptedVersion' | 'version'>): string | null {
+export function acceptedText(
+  {
+    acceptedAt,
+    acceptedVersion,
+    version,
+  }: Pick<MyCompanyPolicy, 'acceptedAt' | 'acceptedVersion' | 'version'>,
+  dayOf: DayText,
+): string | null {
   if (acceptedAt === null) {
     return null;
   }
-  const day = dayText(acceptedAt);
+  const day = dayOf(acceptedAt);
   return acceptedVersion === version ? `Accepted ${day}` : `Accepted an earlier version, ${day}`;
 }

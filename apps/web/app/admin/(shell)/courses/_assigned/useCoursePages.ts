@@ -11,7 +11,7 @@ const optionOf = ({ id, title, published }: CoursePick): SelectOption => ({
   description: published ? undefined : C.draft,
 });
 
-const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
+const date = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
 const created = (course: CoursePick) => course.createdAt && date.format(new Date(course.createdAt));
 
 function courseCode(id: string, matches: CoursePick[]) {

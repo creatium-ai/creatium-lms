@@ -32,15 +32,15 @@ beforeEach(() => read.mockReset());
 afterEach(cleanup);
 
 describe.each([
-  ['paper', InPaper],
-  ['studio', InStudio],
-  ['the admin account', AccountPolicies],
-])('my policies in %s', (_where, List) => {
+  ['paper', InPaper, 'Dec 31, 2026'],
+  ['studio', InStudio, 'Dec 31, 2026'],
+  ['the admin account', AccountPolicies, '31 Dec 2026'],
+])('my policies in %s', (_where, List, day) => {
   it('say when each was accepted, and open again', async () => {
     read.mockResolvedValue({ kind: 'text', text: 'Be kind.' });
     renderInTheme(<List items={ITEMS} />);
     const [first, second] = screen.getAllByRole('listitem') as [HTMLElement, HTMLElement];
-    expect(first.textContent).toContain('Accepted Dec 31, 2026');
+    expect(first.textContent).toContain(`Accepted ${day}`);
     expect(second.textContent).not.toContain('Accepted');
     const link = within(second).getByRole('link');
     expect(link.getAttribute('href')).toBe('https://example.test/privacy');
@@ -52,7 +52,7 @@ describe.each([
   it('say that an older version was accepted, when the words are newer', () => {
     renderInTheme(<List items={[{ ...(ITEMS[0] as MyCompanyPolicy), version: 2 }]} />);
     expect(screen.getByRole('listitem').textContent).toContain(
-      'Accepted an earlier version, Dec 31, 2026',
+      `Accepted an earlier version, ${day}`,
     );
   });
 

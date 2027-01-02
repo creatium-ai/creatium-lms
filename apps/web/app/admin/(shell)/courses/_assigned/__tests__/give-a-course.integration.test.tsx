@@ -73,7 +73,7 @@ describe('giving a group a course, down to the call the API gets', () => {
   });
 
   it.each([
-    ['2026-11-03T11:00:00.000Z', 'created Nov 3, 2026'],
+    ['2026-11-03T11:00:00.000Z', 'created 3 Nov 2026'],
     ['2026-11-02T11:00:00.000Z', 'ID 222202'],
   ])(
     'identifies a same-named course created at %s through confirmation',

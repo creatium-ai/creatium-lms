@@ -1,6 +1,7 @@
 import type { CompanyPolicy, PolicyPerson } from '@open-lms/contracts';
 import { Button, Notice, SectionCard, ToggleGroup } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { useDayText } from '../../../../../_policies/useDayText';
 import { useListNavigation, usePreviousPage } from '../../../../_list/navigation';
 import { Pager } from '../../../../_list/Pager';
 import { usePaging, type Paging } from '../../../../_list/paging';
@@ -18,6 +19,7 @@ const { PEOPLE } = C;
 
 function PersonRow({ person }: { person: PolicyPerson }): JSX.Element {
   const { name, email, acceptedAt, acceptedVersion } = person;
+  const dayOf = useDayText({ dayFirst: true });
   return (
     <Rows.Row>
       <Rows.TokenText>
@@ -28,7 +30,7 @@ function PersonRow({ person }: { person: PolicyPerson }): JSX.Element {
           </Rows.Facts>
         )}
       </Rows.TokenText>
-      <S.When>{acceptedAt ? C.acceptedOn(acceptedAt, acceptedVersion) : PEOPLE.no}</S.When>
+      <S.When>{acceptedAt ? C.acceptedOn(acceptedAt, acceptedVersion, dayOf) : PEOPLE.no}</S.When>
     </Rows.Row>
   );
 }
