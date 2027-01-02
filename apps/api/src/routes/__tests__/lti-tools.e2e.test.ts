@@ -9,6 +9,7 @@ import { LMS, ltiOptions, testTool, TOOL, type TestTool } from '../../__tests__/
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 import { type SealingKeys } from '../../lti/sealing.js';
 import { ltiSettings } from '../../lti/settings.js';
+import { type Fetch } from '../../lti/tool-fetch.js';
 
 let world: World;
 let tool: TestTool;
@@ -255,6 +256,23 @@ describe('testing a tool', () => {
     expect((await author.call('post', path)).status).toBe(403);
     const gone = `/admin/lti/tools/${crypto.randomUUID()}/test`;
     expect((await admin.call('post', gone)).status).toBe(404);
+  });
+
+  it('calls in the name of the company, so that companies take turns', async () => {
+    const askers = new Set<unknown>();
+    const fetch: Fetch = (url, init) => {
+      askers.add(init?.who);
+      return tool.fetch(url, init);
+    };
+    const own = await openWorld({ lti: ltiOptions({ fetch }) });
+    try {
+      const actor = await own.actor(['it_admin']);
+      const path = `/admin/lti/tools/${await saved(actor)}/test`;
+      expect((await actor.call('post', path)).status).toBe(200);
+      expect([...askers]).toEqual([actor.organisationId]);
+    } finally {
+      await own.close();
+    }
   });
 
   it('stops after ten in a minute', async () => {

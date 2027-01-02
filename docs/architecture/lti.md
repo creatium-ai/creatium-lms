@@ -41,6 +41,9 @@ a reason would tell what else is on the network. Only a learner's launch proves 
 (`apps/api/src/lti/tool-fetch.ts`). It never follows a redirect, and it never calls this server
 itself (unless `LTI_ALLOW_HTTP_TOOLS` is on), a link-local address or a cloud's metadata address;
 the check is on the address of the connection, so a name cannot change its answer in between.
+The names of all addresses that somebody types in are looked up one at a time, and companies take
+turns (`apps/api/src/http/typed-name-lookup.ts`). So one of Node's two places for lookups stays free
+for every other call. The key set of a tool goes next, because somebody waits for it to sign in.
 Private networks (10.x, 172.16.x, 192.168.x) are allowed, because a tool may well run inside the
 company. An admin who may add tools can therefore learn whether an https address there answers.
 

@@ -100,6 +100,18 @@ describe('reading a brand from a website', () => {
     expect(ErrorBody.parse(response.body).error.code).toBe('not_found');
   });
 
+  it('asks in the name of the company, so that companies take turns', async () => {
+    const askers: unknown[] = [];
+    const ask = server((url, init) => {
+      askers.push(init?.who);
+      return fetch(url, init);
+    });
+    const other = { ...ADMIN, organisationId: '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6b03' };
+    await ask('plumfield.example');
+    await ask('plumfield.example', other);
+    expect(askers).toEqual([ADMIN.organisationId, other.organisationId]);
+  });
+
   it('asks only for addresses on the internet', () => {
     expect(rules).toEqual([{ allowThisMachine: false, publicOnly: true }]);
   });

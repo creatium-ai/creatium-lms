@@ -1,6 +1,7 @@
 import { request as requestHttp, type IncomingMessage } from 'node:http';
 import { request as requestHttps } from 'node:https';
 import { isIP } from 'node:net';
+import { typedNameLookup } from '../http/typed-name-lookup.js';
 import {
   AddressNotAllowed,
   checkedLookup,
@@ -38,11 +39,13 @@ export function send(
   if (isIP(host) && !mayCall(host, rules)) {
     return Promise.reject(new AddressNotAllowed());
   }
+  // The silence is only counted once there is a connection, so a wait for the name needs its own end.
+  const waits = AbortSignal.any([AbortSignal.timeout(silentMs), ...(signal ? [signal] : [])]);
   const text = Buffer.from(JSON.stringify(body));
   const ask = url.protocol === 'https:' ? requestHttps : requestHttp;
   const options = {
     method: 'POST',
-    lookup: checkedLookup(rules),
+    lookup: checkedLookup(rules, typedNameLookup({ who: 'move-in', signal: waits })),
     signal,
     headers: {
       ...headers,
