@@ -26,7 +26,7 @@ import { BarPhone } from './_themes/_shared/BarPhone';
 import { currentTheme } from './_themes/current';
 import { KeepTheme } from './_themes/kept-theme';
 import { FrameTheme } from './_themes/same-theme';
-import type { LearnerPerson, LearnerTheme } from './_themes/types';
+import type { LearnerPerson, LearnerTheme, ShellProps } from './_themes/types';
 import { LearnerStateScreen } from './_ui/LearnerMessage';
 import { NoConnection } from './_ui/NoConnection';
 
@@ -123,6 +123,18 @@ const PHONE = (
   </Suspense>
 );
 
+interface InFrame extends Pick<LearnerTheme, 'Shell'> {
+  state: LearnerState;
+  frame: Pick<ShellProps, 'account' | 'brand' | 'signOutPath'>;
+}
+
+/** Why the page cannot be shown, in the frame of the theme. */
+const StateInFrame = ({ state, Shell, frame }: InFrame) => (
+  <Shell person={null} look={null} background={null} {...frame}>
+    <LearnerStateScreen {...state} signInPath={SIGN_IN_PATH} signOutPath={SIGN_OUT_PATH} />
+  </Shell>
+);
+
 /** Nothing to choose while a policy waits, nor for who came from another LMS for one course. */
 const isAlone = (me: Me, policy: unknown): boolean =>
   policy !== null || me.onlyCourse !== undefined;
@@ -142,13 +154,7 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
   if (decision.kind === 'state') {
     return (
       (await pageInstead(decision.state)) ?? (
-        <Shell person={null} look={null} background={null} {...frame}>
-          <LearnerStateScreen
-            {...decision.state}
-            signInPath={SIGN_IN_PATH}
-            signOutPath={SIGN_OUT_PATH}
-          />
-        </Shell>
+        <StateInFrame {...decision} Shell={Shell} frame={frame} />
       )
     );
   }
