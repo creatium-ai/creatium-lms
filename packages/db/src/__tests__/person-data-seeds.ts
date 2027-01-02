@@ -167,7 +167,7 @@ async function writeInCommunity(db: TestDb, { organisationId, person, mentor }: 
   const authorId = person.id;
   await seedCommunityPost(db, organisationId, {
     authorId,
-    title: 'Is the oven free?',
+    title: 'Who has a good recipe?',
     body: `I also asked ${mentor.email}`,
   });
   const gone = { title: null, body: null, deletedAt: new Date() };
