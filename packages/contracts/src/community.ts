@@ -131,11 +131,17 @@ export const CommunityReport = z.object({
   id,
   /** The post to open, which is the same one when the post itself was reported. */
   postId: id,
-  title: z.string(),
+  /** Of the post. Null for a reply whose post is deleted. */
+  title: z.string().nullable(),
   text: z.string(),
   isReply: z.boolean(),
   author: CommunityAuthor,
   people: z.int().positive(),
+  /**
+   * Set when nobody else can read it any more: its writer deleted it, or it is a reply that went with
+   * its post. Keeping it is not possible then: closing the report or removing it ends it for good.
+   */
+  deleted: z.enum(['by_writer', 'with_post']).nullable(),
   /** It was changed after the first report: what was reported may have been other words. */
   edited: z.boolean(),
   at: time,

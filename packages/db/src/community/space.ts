@@ -11,16 +11,27 @@ import { getCommunitySettings } from './settings.js';
 /** What one person can do, so that nobody is flooded. */
 export const COMMUNITY_LIMITS = { inMinute: 5, inDay: 100, postsInDay: 20, reportsInDay: 20 };
 
+/** Whether `p` is in a space that the person can open, also when it is deleted. */
+const inReach = (me: CommunityMe): SQL =>
+  sql`p.organisation_id = ${me.organisationId}
+    and (p.course_id is null or ${inOpenCourse(me)})
+    and exists (select 1 from community_settings s
+      where s.organisation_id = p.organisation_id and s.enabled)`;
+
 /**
  * The one rule for who reads and writes `p`, a post or a reply, while the company has Community:
  * everybody in the space of the company, and in the space of a course its people and those who run
  * courses. Every read and every change asks it.
  */
-export const mayRead = (me: CommunityMe): SQL =>
-  sql`p.organisation_id = ${me.organisationId} and p.deleted_at is null
-    and (p.course_id is null or ${inOpenCourse(me)})
-    and exists (select 1 from community_settings s
-      where s.organisation_id = p.organisation_id and s.enabled)`;
+export const mayRead = (me: CommunityMe): SQL => sql`${inReach(me)} and p.deleted_at is null`;
+
+/**
+ * The same with what was deleted while it was reported, and only until somebody has dealt with it.
+ * For nobody but those who run the space.
+ */
+export const mayReadReported = (me: CommunityMe): SQL =>
+  sql`${inReach(me)} and (p.deleted_at is null or exists (select 1 from community_reports kept
+    where kept.organisation_id = p.organisation_id and kept.post_id = p.id))`;
 
 /** The posts `p` of one space: of a course, or of the whole company. */
 export const inSpace = (courseId: string | null): SQL =>
@@ -70,7 +81,8 @@ export interface HeldPost {
   courseId: string | null;
   authorId: string | null;
   title: string | null;
-  text: string;
+  /** Null when it is deleted, which only those who look at reports can hold. */
+  text: string | null;
   version: number;
   closed: boolean;
   pinned: boolean;
@@ -84,6 +96,7 @@ export async function holdPost(
   tx: Transaction,
   me: CommunityMe,
   id: string,
+  rule = mayRead,
 ): Promise<HeldPost | undefined> {
   const own = sql`organisation_id = ${me.organisationId}`;
   await tx.execute(sql`select id from community_posts where ${own} and id = (
@@ -94,7 +107,7 @@ export async function holdPost(
     sql`select p.id::text as id, coalesce(p.parent_id, p.id)::text as "postId",
         p.course_id::text as "courseId", p.author_id::text as "authorId", p.title, p.body as text, p.version,
         p.closed_at is not null as closed, p.pinned_at is not null as pinned
-      from community_posts p where p.id = ${id} and ${mayRead(me)}`,
+      from community_posts p where p.id = ${id} and ${rule(me)}`,
   );
   return held as typeof held | undefined;
 }

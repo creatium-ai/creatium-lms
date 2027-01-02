@@ -5,7 +5,10 @@ import { cleanPost } from './clean.js';
 import { courseTitle } from './names.js';
 import { type GivenTable } from './types.js';
 
-/** What a person wrote for others to read, without what they deleted: nothing of that is left. */
+/**
+ * What a person wrote for others to read, without what they deleted. While a report of it waits, its
+ * text is in the report, which nobody but those who look at reports is told of: also not the writer.
+ */
 export const COMMUNITY_TABLES: readonly GivenTable[] = [
   {
     table: schema.communityPosts,
@@ -32,7 +35,9 @@ export const COMMUNITY_TABLES: readonly GivenTable[] = [
     as: 'community_reports',
     why: 'when they reported a post or a reply of somebody else',
     gives: columns('created_at'),
-    leaves: columns('id organisation_id post_id reporter_id'),
+    leaves: columns(
+      `id organisation_id post_id reporter_id kept_title kept_body kept_author_id kept_with_post`,
+    ),
     whose: ({ userId }) => sql`reporter_id = ${userId}`,
   },
 ];

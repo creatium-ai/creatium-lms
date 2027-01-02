@@ -14,19 +14,32 @@ import { nameOf } from './words';
 const reportedBy = (people: number): string =>
   `Reported by ${people === 1 ? '1 person' : `${people} people`}`;
 
+const DELETED = { by_writer: 'Deleted by its writer', with_post: 'Deleted with its post' };
+
+/** What the report is about: a link, as long as there is a post to open. */
+function Title({ report }: { report: CommunityReport }): JSX.Element {
+  const { postId, title, isReply, deleted } = report;
+  return title === null || (deleted !== null && !isReply) ? (
+    <strong className={styles.title}>{title ?? 'Deleted post'}</strong>
+  ) : (
+    <ShellLink className={styles.link} href={postPath(postId)}>
+      {title}
+    </ShellLink>
+  );
+}
+
 /** What was written, by whom, and how many people reported it. */
 function Reported({ report }: { report: CommunityReport }): JSX.Element {
-  const { postId, title, text, isReply, author, people, edited } = report;
+  const { text, isReply, author, people, deleted, edited } = report;
   return (
     <>
       <Avatar name={nameOf(author)} />
       <div className={styles.words}>
-        <ShellLink className={styles.link} href={postPath(postId)}>
-          {title}
-        </ShellLink>
+        <Title report={report} />
         <p className={styles.facts}>
           <span>{`${isReply ? 'Reply' : 'Post'} by ${nameOf(author)}`}</span>
           <span>{reportedBy(people)}</span>
+          {deleted === null ? null : <span>{DELETED[deleted]}</span>}
           {edited ? <span>Edited</span> : null}
         </p>
         <p className={styles.text}>{text}</p>
@@ -35,13 +48,31 @@ function Reported({ report }: { report: CommunityReport }): JSX.Element {
   );
 }
 
-function Report({ report, changing }: { report: CommunityReport; changing: Changing }) {
-  const { id, isReply } = report;
-  const { asked, ask, close } = useAsking();
-  const { busy, run } = changing;
+interface ReportProps {
+  report: CommunityReport;
+  changing: Changing;
+}
+
+/** Everybody else has lost it already, so there is nothing to keep and nothing to ask. */
+function DoneButton({ report: { id }, changing: { busy, run } }: ReportProps): JSX.Element {
   return (
-    <li className={styles.report}>
-      <Reported report={report} />
+    <div className={styles.buttons}>
+      <Button
+        size="sm"
+        variant="secondary"
+        disabled={busy}
+        onClick={() => void run(() => change('remove', id), { done: 'Removed.' })}
+      >
+        Done
+      </Button>
+    </div>
+  );
+}
+
+function Choices({ report: { id, isReply }, changing: { busy, run } }: ReportProps): JSX.Element {
+  const { asked, ask, close } = useAsking();
+  return (
+    <>
       <div className={styles.buttons}>
         <Button
           size="sm"
@@ -62,7 +93,7 @@ function Report({ report, changing }: { report: CommunityReport; changing: Chang
         onClose={close}
         onConfirm={() => void run(() => change('remove', id), { done: 'Removed.' }).then(close)}
       />
-    </li>
+    </>
   );
 }
 
@@ -84,7 +115,14 @@ export function Reports({ reports }: { reports: readonly CommunityReport[] }): J
       {words}
       <ul className={styles.rows}>
         {reports.map((report) => (
-          <Report key={report.id} report={report} changing={changing} />
+          <li key={report.id} className={styles.report}>
+            <Reported report={report} />
+            {report.deleted === null ? (
+              <Choices report={report} changing={changing} />
+            ) : (
+              <DoneButton report={report} changing={changing} />
+            )}
+          </li>
         ))}
       </ul>
     </section>

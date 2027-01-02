@@ -47,8 +47,9 @@ export function editCommunityPost(
 }
 
 /**
- * Empties what is held, for good: the rows stay without a word in them, and the reports and the
- * notices go. With a post go all its replies, as nobody could find them any more.
+ * Empties what is held: the rows stay without a word in them, and the notices go. With a post go all
+ * its replies, as nobody could find them any more. What is reported moves into its reports, where
+ * only those who run the space find it, until one of them has dealt with it.
  */
 export async function emptyHeld(
   tx: Transaction,
@@ -57,8 +58,12 @@ export async function emptyHeld(
 ): Promise<void> {
   const own = sql`organisation_id = ${organisationId}`;
   const these = sql`${own} and (id = ${id} or parent_id = ${id})`;
-  await tx.execute(sql`delete from community_reports where ${own}
-    and post_id in (select id from community_posts where ${these})`);
+  await tx.execute(sql`update community_reports r set kept_title = p.title, kept_body = p.body,
+      kept_author_id = p.author_id, kept_with_post = p.id <> ${id}
+    from community_posts p
+    where r.organisation_id = ${organisationId} and r.post_id = p.id
+      and p.organisation_id = r.organisation_id and (p.id = ${id} or p.parent_id = ${id})
+      and p.deleted_at is null`);
   await tx.execute(sql`update community_posts
     set title = null, body = null, pinned_at = null, deleted_at = now()
     where ${these} and deleted_at is null`);

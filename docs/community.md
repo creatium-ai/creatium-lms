@@ -20,7 +20,8 @@ Everybody sees the name of who wrote something, never an email address.
 - **Write a post:** a title of up to 120 characters and a text of up to 5,000.
 - **Reply** to a post. A reply has no replies of its own.
 - **Change or delete** their own posts and replies. A changed one says "Edited". Deleting a post
-  deletes its replies too, and nothing of a deleted text is kept.
+  deletes its replies too. Nothing of a deleted text is kept, unless a report of it still waits: see
+  below.
 - **Report** a post or a reply of somebody else.
 - **Search** the titles, texts and replies.
 
@@ -31,11 +32,27 @@ files, likes or HTML. The post with the newest reply is first.
 
 Whoever may change the settings of the company runs Community. Whoever may change courses runs the
 discussions of the courses, and nothing in Community itself. They also see, on the same page, what
-was reported, and "Edited" when it was changed after the first report. They can keep it or remove it. They can also remove any post or reply, close a post
-for new replies, and pin up to three posts to the top. Nobody is told who reported something, and an
-admin does not see a report about their own post: another admin has to. Each of these is in the
-audit log, without the text and without the name of the writer. One in the discussion of a course
-says which course.
+was reported, and "Edited" when it was changed after the first report. They can keep it or
+remove it. They can also remove any post or reply, close a post for new replies, and pin up to three
+posts to the top. Nobody is told who reported something, and an admin does not see a report about
+their own post: another admin has to. Each of these is in the audit log, without the text and
+without the name of the writer. One in the discussion of a course says which course.
+
+### Deleted while a report waits
+
+When the writer deletes a reported post or reply, it is gone at once for everybody else: in the
+lists, the search, the counts and the notices. Only the admins who see the reports still have its
+text, until one of them has dealt with it. It then says "Deleted by its writer", or "Deleted with its
+post" for a reply that somebody else deleted with their post. There is nothing to keep, so there is
+one button, **Done**, and nobody can report it any more.
+
+- **Done** deletes the text for good. The audit log says that something was removed, without the text.
+- The text goes too when the writer or everybody who reported it is deleted, or the course.
+- The writer is not told about the report. **Download my data** does not have the text either, for
+  them or for an admin.
+- Until somebody presses **Done**, it stays in the list.
+- An admin who deletes or removes their own reported text does not end the report: another admin has
+  to.
 
 ## The switch of a course
 
@@ -62,14 +79,16 @@ a day. Deleted ones count too.
 
 ## How long it is kept
 
-Until somebody deletes it. Nothing is deleted on its own.
+Until somebody deletes it, or for a reported text until an admin has dealt with it. Nothing is deleted
+on its own.
 
 - **Turned off for the company:** nobody can read or write. What was written is kept, and is there
   again when Community is turned on.
 - **A course is not published:** only those who may change courses can open its discussion.
 - **A course is deleted:** nobody can. Its posts go for good with the course, a month later.
 - **Somebody is deactivated:** they can't open it. Their posts stay, with their name.
-- **Somebody is deleted:** their posts stay, and say "Former member".
+- **Somebody is deleted:** their posts stay, and say "Former member". A text they had deleted, and that
+  only waits for an admin, goes.
 - **Download my data** has the posts and replies the person wrote, and when they reported something.
 - **Moving the company to another server** takes the posts and the reports with it.
 

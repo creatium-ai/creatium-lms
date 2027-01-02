@@ -112,7 +112,11 @@ export const communityPosts = pgTable(
   ],
 );
 
-/** Somebody who told the admins about a post or a reply. It goes as soon as the text does. */
+/**
+ * Somebody who told the admins about a post or a reply. What a writer deletes while it is reported
+ * is kept here and nowhere else, one copy for each report: it is gone with the last report, and with
+ * its writer. Only the list of reports reads it.
+ */
 export const communityReports = pgTable(
   'community_reports',
   {
@@ -121,6 +125,12 @@ export const communityReports = pgTable(
     postId: uuid('post_id').notNull(),
     reporterId: uuid('reporter_id').notNull(),
     createdAt: at('created_at').notNull().defaultNow(),
+    /** Set once the post or the reply is deleted. The title only for a post. */
+    keptTitle: text('kept_title'),
+    keptBody: text('kept_body'),
+    keptAuthorId: uuid('kept_author_id'),
+    /** A reply that somebody else deleted, with their post. */
+    keptWithPost: boolean('kept_with_post'),
   },
   (t) => [
     unique('community_reports_once').on(t.postId, t.reporterId),
@@ -134,7 +144,18 @@ export const communityReports = pgTable(
       columns: [t.reporterId, t.organisationId],
       foreignColumns: [users.id, users.organisationId],
     }).onDelete(cascade),
+    foreignKey({
+      name: 'community_reports_kept_author',
+      columns: [t.keptAuthorId, t.organisationId],
+      foreignColumns: [users.id, users.organisationId],
+    }).onDelete(cascade),
     index('community_reports_of_reporter').on(t.reporterId, t.createdAt),
+    index('community_reports_of_writer').on(t.keptAuthorId),
     index('community_reports_of_company').on(t.organisationId),
+    check(
+      'community_reports_kept',
+      sql`(${t.keptBody} is null) = (${t.keptWithPost} is null)
+        and (${t.keptBody} is not null or (${t.keptTitle} is null and ${t.keptAuthorId} is null))`,
+    ),
   ],
 );

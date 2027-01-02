@@ -123,6 +123,13 @@
   color: var(--teal, var(--ink));
 }
 
+.title {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 24px;
+  color: var(--ink);
+}
+
 .paging,
 .buttons {
   display: flex;

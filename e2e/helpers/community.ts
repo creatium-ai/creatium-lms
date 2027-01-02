@@ -68,3 +68,14 @@ export async function reply(page: Page, text: string): Promise<void> {
   await expect(page.getByRole('main').getByText(text)).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Your reply' })).toHaveValue('');
 }
+
+/** Reports what Mara wrote, or deletes what one wrote, and says yes to the question. */
+export async function choose(page: Page, verb: 'Report' | 'Delete'): Promise<void> {
+  const item = page.getByRole('menuitem', { name: verb });
+  const whose = verb === 'Delete' ? 'what you wrote' : 'Mara Voss';
+  await press(button(page, `Actions for ${whose}`), item);
+  await item.click();
+  const question = page.getByRole('alertdialog');
+  await question.getByRole('button', { name: verb }).click();
+  await expect(question).toHaveCount(0);
+}

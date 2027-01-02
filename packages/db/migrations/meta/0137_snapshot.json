@@ -17171,6 +17171,30 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "kept_title": {
+          "name": "kept_title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kept_body": {
+          "name": "kept_body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kept_author_id": {
+          "name": "kept_author_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kept_with_post": {
+          "name": "kept_with_post",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -17185,6 +17209,21 @@
             },
             {
               "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "community_reports_of_writer": {
+          "name": "community_reports_of_writer",
+          "columns": [
+            {
+              "expression": "kept_author_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -17254,6 +17293,21 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "community_reports_kept_author": {
+          "name": "community_reports_kept_author",
+          "tableFrom": "community_reports",
+          "tableTo": "users",
+          "columnsFrom": [
+            "kept_author_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -17268,7 +17322,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "community_reports_kept": {
+          "name": "community_reports_kept",
+          "value": "(\"community_reports\".\"kept_body\" is null) = (\"community_reports\".\"kept_with_post\" is null)\n        and (\"community_reports\".\"kept_body\" is not null or (\"community_reports\".\"kept_title\" is null and \"community_reports\".\"kept_author_id\" is null))"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.community_settings": {

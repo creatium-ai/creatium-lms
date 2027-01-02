@@ -41,7 +41,7 @@ const full = (more: Partial<CommunityPost> = {}): CommunityPost => ({
 });
 const report: CommunityReport = {
   ...{ id: REPLY, postId: ID, title: 'Swap a shift', text: 'Bad words', isReply: true },
-  ...{ author: { name: null }, people: 2, edited: false, at },
+  ...{ author: { name: null }, people: 2, edited: false, deleted: null, at },
 };
 const showList = (page = list(), reports: CommunityReport[] = [], asked = {}) =>
   renderInTheme(<Space asked={asked} page={page} reports={reports} />);
@@ -136,6 +136,38 @@ describe('what was reported', () => {
     expect(change).toHaveBeenCalledTimes(1);
     confirm('Remove');
     await waitFor(() => expect(change).toHaveBeenCalledWith('remove', REPLY));
+  });
+});
+
+describe('what was deleted after a report', () => {
+  const shown = (more: Partial<CommunityReport>) => {
+    showList(list({ moderates: true }), [{ ...report, ...more }]);
+    return within(screen.getByRole('region', { name: 'Reported' }));
+  };
+
+  it('has one button, which ends it without a question', async () => {
+    const area = shown({ deleted: 'by_writer' });
+    expect(area.getByText('Deleted by its writer')).toBeTruthy();
+    expect(area.getByText('Bad words')).toBeTruthy();
+    expect(area.getAllByRole('button').map(({ textContent }) => textContent)).toEqual(['Done']);
+    press('Done');
+    await waitFor(() => expect(change).toHaveBeenCalledWith('remove', REPLY));
+    await screen.findByText('Removed.');
+  });
+
+  it('opens only a post that is still there', () => {
+    expect(
+      shown({ deleted: 'by_writer' }).getByRole('link', { name: 'Swap a shift' }),
+    ).toBeTruthy();
+    cleanup();
+    const post = shown({ deleted: 'by_writer', isReply: false });
+    expect(post.queryByRole('link')).toBeNull();
+    expect(post.getByText('Swap a shift')).toBeTruthy();
+    cleanup();
+    const reply = shown({ deleted: 'with_post', title: null });
+    expect(reply.queryByRole('link')).toBeNull();
+    expect(reply.getByText('Deleted post')).toBeTruthy();
+    expect(reply.getByText('Deleted with its post')).toBeTruthy();
   });
 });
 

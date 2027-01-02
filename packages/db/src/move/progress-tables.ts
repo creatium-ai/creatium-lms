@@ -111,7 +111,10 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
   },
   {
     table: schema.communityReports,
-    moves: columns('id organisation_id post_id reporter_id created_at'),
+    moves: columns(
+      `id organisation_id post_id reporter_id created_at kept_title kept_body kept_author_id
+       kept_with_post`,
+    ),
   },
   {
     table: schema.notifications,

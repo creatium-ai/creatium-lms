@@ -36,7 +36,13 @@ CREATE TABLE "community_reports" (
 	"post_id" uuid NOT NULL,
 	"reporter_id" uuid NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "community_reports_once" UNIQUE("post_id","reporter_id")
+	"kept_title" text,
+	"kept_body" text,
+	"kept_author_id" uuid,
+	"kept_with_post" boolean,
+	CONSTRAINT "community_reports_once" UNIQUE("post_id","reporter_id"),
+	CONSTRAINT "community_reports_kept" CHECK (("community_reports"."kept_body" is null) = ("community_reports"."kept_with_post" is null)
+        and ("community_reports"."kept_body" is not null or ("community_reports"."kept_title" is null and "community_reports"."kept_author_id" is null)))
 );
 --> statement-breakpoint
 CREATE TABLE "community_settings" (
@@ -55,6 +61,7 @@ ALTER TABLE "community_posts" ADD CONSTRAINT "community_posts_author" FOREIGN KE
 ALTER TABLE "community_reports" ADD CONSTRAINT "community_reports_organisation_id_organisations_id_fk" FOREIGN KEY ("organisation_id") REFERENCES "public"."organisations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "community_reports" ADD CONSTRAINT "community_reports_post" FOREIGN KEY ("post_id","organisation_id") REFERENCES "public"."community_posts"("id","organisation_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "community_reports" ADD CONSTRAINT "community_reports_reporter" FOREIGN KEY ("reporter_id","organisation_id") REFERENCES "public"."users"("id","organisation_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "community_reports" ADD CONSTRAINT "community_reports_kept_author" FOREIGN KEY ("kept_author_id","organisation_id") REFERENCES "public"."users"("id","organisation_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "community_settings" ADD CONSTRAINT "community_settings_organisation_id_organisations_id_fk" FOREIGN KEY ("organisation_id") REFERENCES "public"."organisations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "community_courses_of_company" ON "community_courses" USING btree ("organisation_id");--> statement-breakpoint
 CREATE INDEX "community_posts_list" ON "community_posts" USING btree ("organisation_id","course_id","last_activity_at","id") WHERE "community_posts"."parent_id" is null and "community_posts"."deleted_at" is null;--> statement-breakpoint
@@ -62,6 +69,7 @@ CREATE INDEX "community_posts_replies" ON "community_posts" USING btree ("parent
 CREATE INDEX "community_posts_author" ON "community_posts" USING btree ("author_id","created_at");--> statement-breakpoint
 CREATE INDEX "community_posts_course" ON "community_posts" USING btree ("course_id");--> statement-breakpoint
 CREATE INDEX "community_reports_of_reporter" ON "community_reports" USING btree ("reporter_id","created_at");--> statement-breakpoint
+CREATE INDEX "community_reports_of_writer" ON "community_reports" USING btree ("kept_author_id");--> statement-breakpoint
 CREATE INDEX "community_reports_of_company" ON "community_reports" USING btree ("organisation_id");--> statement-breakpoint
 ALTER TABLE "notifications" ADD CONSTRAINT "notifications_community_company_fk" FOREIGN KEY ("community_post_id","organisation_id") REFERENCES "public"."community_posts"("id","organisation_id") ON DELETE cascade ON UPDATE no action NOT VALID;--> statement-breakpoint
 CREATE UNIQUE INDEX "notifications_community" ON "notifications" USING btree ("community_post_id") WHERE "notifications"."community_post_id" is not null;--> statement-breakpoint

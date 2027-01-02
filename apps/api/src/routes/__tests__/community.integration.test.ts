@@ -163,6 +163,28 @@ describe('who runs Community', () => {
     expect((await open(id)).items.map(({ text }) => text)).toEqual(['Kind']);
   });
 
+  it('still sees what the writer deleted after a report, until that is dealt with', async () => {
+    await turnOn();
+    const id = await posted();
+    const reply = await replied(id, ben, 'Bad words');
+    expect((await ana.call('post', `${MINE}/${reply}/report`)).status).toBe(204);
+    expect((await ben.call('delete', `${MINE}/${reply}`)).status).toBe(204);
+    expect((await open(id)).items).toEqual([]);
+    for (const who of [ana, ben]) {
+      expect((await who.call('get', REPORTS)).status).toBe(403);
+      expect((await who.call('post', `${MINE}/${reply}/report`)).status).toBe(404);
+    }
+    const waiting = async () =>
+      CommunityReports.parse((await admin.call('get', REPORTS)).body).items;
+    expect(await waiting()).toMatchObject([
+      { id: reply, postId: id, text: 'Bad words', deleted: 'by_writer' },
+    ]);
+    expect((await ben.call('delete', `${POSTS}/${reply}`)).status).toBe(403);
+    expect((await admin.call('delete', `${POSTS}/${reply}`)).status).toBe(204);
+    expect((await admin.call('delete', `${POSTS}/${reply}`)).status).toBe(404);
+    expect(await waiting()).toEqual([]);
+  });
+
   it('pins three posts at most, and closes one for new replies', async () => {
     await turnOn();
     const ids = [];

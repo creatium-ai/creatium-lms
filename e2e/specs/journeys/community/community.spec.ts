@@ -2,6 +2,7 @@ import { LEARNER_THEMES } from '@open-lms/contracts';
 import { expect, test } from '../../../fixtures/test';
 import {
   button,
+  choose,
   COMMUNITY,
   expectEmpty,
   expectFine,
@@ -108,6 +109,49 @@ test('a course has a discussion, until an author turns it off', async ({ page, s
 });
 
 for (const theme of LEARNER_THEMES) {
+  test(`what its writer deleted after a report waits for an admin in ${theme}`, async ({
+    page,
+    request,
+    signInAs,
+    isMobile,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await pickTheme(request, await signInAs('it-admin'), theme);
+    await turnOn(page);
+    await signInAs('author');
+    await write(page, QUESTION, BAD);
+    const post = new URL(page.url()).pathname;
+
+    await signInAs('learner');
+    await page.goto(post);
+    await choose(page, 'Report');
+
+    await signInAs('author');
+    await page.goto(post);
+    await choose(page, 'Delete');
+    await expectEmpty(page);
+    await expect(page.getByText(BAD)).toHaveCount(0);
+
+    await signInAs('learner');
+    await page.goto(COMMUNITY);
+    await expectEmpty(page);
+
+    await signInAs('it-admin');
+    await page.goto(COMMUNITY);
+    const reported = page.getByRole('region', { name: 'Reported' });
+    await expect(reported.getByText(BAD)).toBeVisible();
+    await expect(reported.getByText('Deleted by its writer')).toBeVisible();
+    await expect(reported.getByRole('link')).toHaveCount(0);
+    await expect(reported.getByRole('button')).toHaveText(['Done']);
+    if (isMobile) {
+      await expectTouchTarget(reported.getByRole('button'), 'Done');
+    }
+    await expectFine(page);
+    await reported.getByRole('button').click();
+    await expect(reported).toHaveCount(0);
+    await expect(page.getByText(BAD)).toHaveCount(0);
+  });
+
   test(`Community fits a phone in ${theme}`, async ({ page, request, signInAs }) => {
     await page.setViewportSize({ width: 320, height: 700 });
     await pickTheme(request, await signInAs('it-admin'), theme);

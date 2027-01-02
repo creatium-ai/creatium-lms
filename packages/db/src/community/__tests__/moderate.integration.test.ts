@@ -3,13 +3,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCommunityPost } from '../../__tests__/community-seeds.js';
 import { openTestDb, type TestDb } from '../../__tests__/test-db.js';
 import { seedActor } from '../../__tests__/people.js';
-import { communityReports, roleAssignments } from '../../schema.js';
+import { roleAssignments } from '../../schema.js';
 import {
   closeCommunityPost,
   closeCommunityReports,
   COMMUNITY_LIMITS,
   createCommunityReply,
-  deleteCommunityPost,
   editCommunityPost,
   getCommunitySettings,
   listCommunityPosts,
@@ -41,7 +40,15 @@ describe('a report', () => {
     expect(await reportCommunityPost(db, await person(), id)).toBe('reported');
     expect(await listCommunityReports(db, admin)).toEqual([
       {
-        ...{ id, postId, title: 'Flour', text: 'Bad words', isReply: true, people: 2 },
+        ...{
+          id,
+          postId,
+          title: 'Flour',
+          text: 'Bad words',
+          isReply: true,
+          people: 2,
+          deleted: null,
+        },
         ...{ author: { name: 'Ben Ode' }, edited: false, at: expect.any(String) },
       },
     ]);
@@ -73,18 +80,6 @@ describe('a report', () => {
     expect(await listCommunityReports(db, admin)).toMatchObject([
       { text: 'Fine words', edited: true },
     ]);
-  });
-
-  it('goes with the text when that is deleted', async () => {
-    const { organisationId, admin, ana, ben } = await company(db);
-    const id = await posted(db, ana);
-    const reply = await replied(db, ben, id);
-    await reportCommunityPost(db, ben, id);
-    await reportCommunityPost(db, ana, reply);
-    await deleteCommunityPost(db, ana, id);
-    expect(await listCommunityReports(db, admin)).toEqual([]);
-    const ofCompany = eq(communityReports.organisationId, organisationId);
-    expect(await db.$count(communityReports, ofCompany)).toBe(0);
   });
 
   it('about an admin is for the other admins', async () => {

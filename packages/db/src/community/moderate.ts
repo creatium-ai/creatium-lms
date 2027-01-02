@@ -8,7 +8,7 @@ import { type Database } from '../sign-in.js';
 import { IN_COURSE } from './audit.js';
 import { emptyHeld } from './own.js';
 import { getCommunitySettings } from './settings.js';
-import { type HeldPost, holdPost } from './space.js';
+import { type HeldPost, holdPost, mayRead, mayReadReported } from './space.js';
 
 /** How many posts stay at the top of one list. */
 export const PINNED = 3;
@@ -42,7 +42,7 @@ const moderate = (
   db: Database,
   actor: PeopleActor,
   { company, courses }: SpaceRules,
-  { id, step }: { id: string; step: Step },
+  { id, step, rule: readable = mayRead }: { id: string; step: Step; rule?: typeof mayRead },
 ): Promise<ModerationResult> =>
   db.transaction(async (tx): Promise<ModerationResult> => {
     const rule = courses ?? company;
@@ -52,7 +52,8 @@ const moderate = (
       return 'not_allowed';
     }
     await getCommunitySettings(tx, actor.organisationId, 'no key update');
-    const held = await holdPost(tx, { ...actor, runsCourses: courses !== undefined }, id);
+    const me = { ...actor, runsCourses: courses !== undefined };
+    const held = await holdPost(tx, me, id, readable);
     if (!held) {
       return 'not_found';
     }
@@ -72,7 +73,29 @@ const moderate = (
     return 'done';
   });
 
-/** Takes away a post with all its replies, or one reply. */
+/** Ends the reports of one post or reply, with the text in them when it is deleted. */
+async function endReports(tx: Transaction, actor: PeopleActor, { id }: HeldPost): Promise<boolean> {
+  const { organisationId } = actor;
+  const these = and(
+    eq(communityReports.organisationId, organisationId),
+    eq(communityReports.postId, id),
+  );
+  const gone = await tx
+    .delete(communityReports)
+    .where(these)
+    .returning({ id: communityReports.id });
+  return gone.length > 0;
+}
+
+const REMOVED = 'community.post_removed';
+/** What its writer deleted already: nothing is left of it, unless the actor is that writer. */
+const endOfDeleted = async (tx: Transaction, actor: PeopleActor, held: HeldPost) =>
+  held.authorId !== actor.id && (await endReports(tx, actor, held)) ? REMOVED : 'not_found';
+
+/**
+ * Takes away a post with all its replies, or one reply, and the reports of all of it. Only those of
+ * what the actor wrote stay, for the other admins. Of what is deleted already, its text goes.
+ */
 export const removeCommunityPost = (
   db: Database,
   actor: PeopleActor,
@@ -81,9 +104,17 @@ export const removeCommunityPost = (
 ) =>
   moderate(db, actor, rules, {
     id,
+    rule: mayReadReported,
     step: async (tx, held) => {
+      if (held.text === null) {
+        return endOfDeleted(tx, actor, held);
+      }
+      await tx.execute(sql`delete from community_reports r using community_posts p
+        where r.organisation_id = ${actor.organisationId} and p.id = r.post_id
+          and p.organisation_id = r.organisation_id and (p.id = ${held.id} or p.parent_id = ${held.id})
+          and p.author_id is distinct from ${actor.id}`);
       await emptyHeld(tx, actor.organisationId, held);
-      return 'community.post_removed';
+      return REMOVED;
     },
   });
 
@@ -148,7 +179,10 @@ export const pinCommunityPost = (
     },
   });
 
-/** Leaves the post as it is and takes it off the list of reports. Not for one's own post. */
+/**
+ * Leaves the post as it is and takes it off the list of reports. What is deleted already can't be
+ * left: it goes for good. Not for one's own post.
+ */
 export const closeCommunityReports = (
   db: Database,
   actor: PeopleActor,
@@ -157,19 +191,12 @@ export const closeCommunityReports = (
 ) =>
   moderate(db, actor, rules, {
     id,
+    rule: mayReadReported,
     step: async (tx, held) => {
-      if (held.authorId === actor.id) {
-        return 'not_found';
+      if (held.text === null) {
+        return endOfDeleted(tx, actor, held);
       }
-      const gone = await tx
-        .delete(communityReports)
-        .where(
-          and(
-            eq(communityReports.organisationId, actor.organisationId),
-            eq(communityReports.postId, held.id),
-          ),
-        )
-        .returning({ id: communityReports.id });
-      return gone.length > 0 ? 'community.reports_closed' : 'not_found';
+      const ended = held.authorId !== actor.id && (await endReports(tx, actor, held));
+      return ended ? 'community.reports_closed' : 'not_found';
     },
   });

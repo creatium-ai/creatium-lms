@@ -4,7 +4,7 @@ import { rowsOf, timeText } from '../courses/raw.js';
 import { communityReports } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { authorOf, type CommunityAuthor, type CommunityMe, withAuthor } from './names.js';
-import { COMMUNITY_LIMITS, holdPost, holdWriter, inSpace, mayRead } from './space.js';
+import { COMMUNITY_LIMITS, holdPost, holdWriter, inSpace, mayReadReported } from './space.js';
 
 const SHOWN = 50;
 
@@ -48,19 +48,22 @@ export function reportCommunityPost(
 export interface CommunityReportRow {
   id: string;
   postId: string;
-  title: string;
+  /** Null for a reply whose post is deleted. */
+  title: string | null;
   text: string;
   isReply: boolean;
   author: CommunityAuthor;
   people: number;
+  /** Nobody else can read it any more: its writer deleted it, or it went with the post. */
+  deleted: 'by_writer' | 'with_post' | null;
   /** It was changed after the first report, so somebody reported other words. */
   edited: boolean;
   at: string;
 }
 
 /**
- * What was reported in one space and still waits, with the oldest first. Nobody finds a report about something
- * they wrote themselves: it is for the other admins.
+ * What was reported in one space and still waits, with the oldest first, also when it was deleted
+ * since. Nobody finds a report about something they wrote themselves: it is for the other admins.
  */
 export const listCommunityReports = (
   db: Database,
@@ -69,15 +72,19 @@ export const listCommunityReports = (
 ): Promise<CommunityReportRow[]> =>
   rowsOf<CommunityReportRow>(
     db,
-    sql`select p.id::text as id, post.id::text as "postId", post.title, p.body as text,
+    sql`select p.id::text as id, post.id::text as "postId",
+        coalesce(post.title, told.title) as title, coalesce(p.body, told.body) as text,
         p.parent_id is not null as "isReply", ${authorOf} as author, told.people,
+        case told.with_post when true then 'with_post' when false then 'by_writer' end as deleted,
         coalesce(p.edited_at > told.at, false) as edited,
         ${timeText(sql`told.at`)} as at
       from community_posts p ${withAuthor}
       join community_posts post on post.id = coalesce(p.parent_id, p.id)
         and post.organisation_id = p.organisation_id
-      join (select post_id, count(*)::int as people, min(created_at) as at from community_reports
+      join (select post_id, count(*)::int as people, min(created_at) as at,
+          min(kept_title) as title, min(kept_body) as body, bool_or(kept_with_post) as with_post
+        from community_reports
         where organisation_id = ${me.organisationId} group by post_id) told on told.post_id = p.id
-      where ${mayRead(me)} and ${inSpace(courseId)} and p.author_id is distinct from ${me.id}
+      where ${mayReadReported(me)} and ${inSpace(courseId)} and p.author_id is distinct from ${me.id}
       order by told.at, p.id limit ${SHOWN}`,
   );

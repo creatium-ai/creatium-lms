@@ -3,6 +3,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   type CommunityReply,
+  type CommunityReport,
   CommunitySettings,
   CreateCommunityPostBody,
   CreateCommunityReplyBody,
@@ -34,6 +35,10 @@ interface Written {
   /** Changed after somebody reported it. */
   changedSince: boolean;
 }
+/** What was deleted while it was reported. Only the list of reports has it. */
+interface Kept extends Written {
+  deleted: 'by_writer' | 'with_post';
+}
 interface State {
   enabled: boolean;
   version: number;
@@ -41,6 +46,7 @@ interface State {
   courses: Map<string, CommunitySettings>;
   /** The oldest first. */
   written: Written[];
+  kept: Kept[];
 }
 interface Call {
   state: State;
@@ -65,7 +71,8 @@ const missing = (): Answer => failure('not_found');
 
 function stateOf(token: string): State {
   const key = keyOf(token);
-  const state = states.get(key) ?? { enabled: false, version: 0, courses: new Map(), written: [] };
+  const none = { courses: new Map<string, CommunitySettings>(), written: [], kept: [] };
+  const state = states.get(key) ?? { enabled: false, version: 0, ...none };
   states.set(key, state);
   return state;
 }
@@ -76,7 +83,8 @@ function runsSpace(
   token: string,
   { courseId, postId }: Record<string, string | null>,
 ) {
-  const course = find(state, postId ?? undefined)?.courseId ?? courseId;
+  const id = postId ?? undefined;
+  const course = (find(state, id) ?? keptOf(state, id))?.courseId ?? courseId;
   const needed = course === null ? 'platform.manage' : 'courses.manage';
   return permissionsNow(token).includes(needed);
 }
@@ -97,6 +105,7 @@ function authorOf(id: string): { name: string | null } {
 }
 const repliesTo = ({ written }: State, id: string) => written.filter(({ postId }) => postId === id);
 const find = ({ written }: State, id: string | undefined) => written.find((one) => one.id === id);
+const keptOf = ({ kept }: State, id: string | undefined) => kept.find((one) => one.id === id);
 
 const replyOf = (one: Written, me: string): CommunityReply => ({
   ...{ id: one.id, text: one.text, at: one.at, version: one.version },
@@ -189,6 +198,10 @@ function changeMine({ state, me, method, rest, body }: Call): Answer {
     return NOTHING;
   }
   if (method === 'DELETE') {
+    const these = state.written.filter(({ id, postId }) => id === one.id || postId === one.id);
+    for (const it of these.filter(({ reporters }) => reporters.size > 0)) {
+      state.kept.push({ ...it, deleted: it.id === one.id ? 'by_writer' : 'with_post' });
+    }
     return takeAway(state, one);
   }
   const input = EditCommunityBody.safeParse(body);
@@ -211,21 +224,31 @@ function forPerson(call: Call): Answer {
   return method === 'POST' && rest[1] !== 'report' ? write(call) : changeMine(call);
 }
 
-const reportsOf = ({ state, courseId }: Call): Answer => {
-  const reported = state.written.filter(
-    (one) => one.reporters.size > 0 && one.courseId === courseId,
-  );
-  const items = reported.map(({ id, postId, title, text, by, at, reporters, changedSince }) => ({
-    ...{ id, text, at, postId: postId ?? id, title: find(state, postId ?? id)?.title ?? title },
-    ...{
-      isReply: postId !== null,
-      author: authorOf(by),
-      people: reporters.size,
-      edited: changedSince,
-    },
-  }));
+const reportOf = (state: State, one: Written | Kept): CommunityReport => {
+  const { id, postId, title, text, by, at, reporters } = one;
+  return {
+    ...{ id, text, at, postId: postId ?? id, isReply: postId !== null, author: authorOf(by) },
+    title: postId === null ? title : (find(state, postId)?.title ?? null),
+    people: reporters.size,
+    deleted: 'deleted' in one ? one.deleted : null,
+    edited: one.changedSince,
+  };
+};
+const reportsOf = ({ state, courseId, me }: Call): Answer => {
+  const items = [...state.written, ...state.kept]
+    .filter((one) => one.reporters.size > 0 && one.courseId === courseId && one.by !== me)
+    .map((one) => reportOf(state, one));
   return ok({ items });
 };
+
+/** Nothing is left of it, whichever of the two is asked. */
+function endKept(state: State, id: string | undefined): Answer {
+  if (!keptOf(state, id)) {
+    return missing();
+  }
+  state.kept = state.kept.filter((one) => one.id !== id);
+  return NOTHING;
+}
 
 /** `/community/reports`, `/community/posts/{id}` and what is under it. */
 function forModerator(call: Call): Answer {
@@ -236,7 +259,7 @@ function forModerator(call: Call): Answer {
   }
   const one = find(state, id);
   if (!one) {
-    return missing();
+    return method === 'DELETE' ? endKept(state, id) : missing();
   }
   if (area === 'reports') {
     one.reporters.clear();
