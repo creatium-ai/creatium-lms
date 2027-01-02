@@ -11,6 +11,7 @@ import {
   seedCaptions,
   seedCourse,
   seedCourseFile,
+  turnCommunityOn,
   VIDEO_CONTENT,
 } from '@open-lms/db/testing';
 import { lti } from '@open-lms/standards';
@@ -82,6 +83,15 @@ describe('the way in', () => {
     ]) {
       expect((await visitor.call('get', path)).status, path).toBe(403);
     }
+  });
+
+  it('leaves Community to the people of the company', async () => {
+    const { shared } = await share();
+    await turnCommunityOn(world.db, world.org);
+    const visitor = await campus.visit(shared.id);
+    expect((await visitor.call('get', '/me')).body).not.toHaveProperty('hasCommunity');
+    expect((await visitor.call('get', '/me/community')).status).toBe(403);
+    expect((await admin.call('get', '/me')).body).toMatchObject({ hasCommunity: true });
   });
 
   it('gives no right, even to an account that somebody gave a role', async () => {

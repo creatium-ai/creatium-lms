@@ -259,13 +259,13 @@ describe('the switch of a course', () => {
     const { author, courseId, tia } = place;
     await inCourse(place, tia);
     const made = await copyCourse(db, author, courseId);
-    const copy = made && 'course' in made ? made.course.id : '';
+    const copy = typeof made === 'object' ? made.course.id : '';
     expect(await listed(tia, copy)).toEqual([]);
     const rows = (id: string) => db.$count(communityCourses, eq(communityCourses.courseId, id));
     expect(await rows(copy)).toBe(0);
     await turn(place, false, 0);
     const second = await copyCourse(db, author, courseId);
-    const off = second && 'course' in second ? second.course.id : '';
+    const off = typeof second === 'object' ? second.course.id : '';
     expect(await getCourseDiscussion(db, author.organisationId, off)).toEqual({
       ...{ enabled: false, version: 1 },
     });
