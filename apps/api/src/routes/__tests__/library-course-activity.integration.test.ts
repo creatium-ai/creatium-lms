@@ -20,6 +20,7 @@ import {
   sessionOf,
   type PlayerWorld,
 } from '../../scorm/__tests__/player-world.js';
+import { manifest2004 } from '../../scorm/package/__tests__/packages.js';
 
 let world: PlayerWorld;
 beforeAll(async () => {
@@ -28,6 +29,13 @@ beforeAll(async () => {
   world = await openPlayerWorld(undefined, undefined, { on, libraryPackages: true });
 });
 afterAll(() => world.close());
+
+async function upload(kind: 'scorm' | 'cmi5', bytes: Buffer) {
+  const path = `/library-items/packages/${kind}?key=${crypto.randomUUID()}`;
+  const uploaded = await world.author.upload(path, bytes, undefined, 'post');
+  expect(uploaded.status).toBe(201);
+  return UploadedLibraryPackage.parse(uploaded.body).id;
+}
 
 async function enrol(admin: Actor, learner: Actor, libraryItemId: string) {
   const { author, db, org } = world;
@@ -48,13 +56,19 @@ async function enrol(admin: Actor, learner: Actor, libraryItemId: string) {
 
 type Seat = Awaited<ReturnType<typeof enrol>>;
 
-async function finishScorm({ courseId, itemId, learner }: Seat, seconds: number) {
+async function openScorm({ courseId, itemId, learner }: Seat, seconds: number) {
   const path = `/me/courses/${courseId}/items/${itemId}/launch`;
   const { attempt, scorm } = ItemLaunchResponse.parse((await learner.call('post', path)).body);
   const url = new URL(scorm?.playerUrl ?? '');
   const played = { attemptId: attempt.attemptId, host: url.hostname, path: url.pathname, page: 0 };
   await startedAgo(world.db, played.attemptId, seconds + 1);
-  expect((await sessionOf(world, played)).status).toBe(200);
+  const session = await sessionOf(world, played);
+  expect(session.status).toBe(200);
+  return { played, session };
+}
+
+async function finishScorm(seat: Seat, seconds: number) {
+  const { played } = await openScorm(seat, seconds);
   const saved = await commit(world, played, 0, {
     'cmi.core.session_time': `00:00:${seconds}`,
     'cmi.core.lesson_status': 'completed',
@@ -71,41 +85,46 @@ async function finishCmi5(seat: Seat, seconds: number) {
   expect((await au.post(done, au.says('terminated', { duration }))).status).toBe(200);
 }
 
-async function checkActivity({ courseId, itemId, learner, admin }: Seat, seconds: number | null) {
+async function checkActivity(
+  { courseId, itemId, learner, admin }: Seat,
+  seconds: number | null,
+  finished = seconds !== null,
+) {
   const path = `/progress/courses/${courseId}/learners`;
   const report = CourseProgress.parse((await admin.call('get', path)).body);
   const attempt = seconds === null ? null : { timeSpentSeconds: seconds };
   expect(report.items).toMatchObject([
-    { userId: learner.id, completedAt: seconds === null ? null : expect.any(String), attempt },
+    { userId: learner.id, completedAt: finished ? expect.any(String) : null, attempt },
   ]);
   const csv = await admin.call('get', `${path}/export?status=all&fields=status,timeSpentSeconds`);
   expect(csv.status).toBe(200);
+  const status = finished ? 'Finished' : 'In progress';
   expect(csv.text.trimEnd().split('\r\n').slice(1)).toEqual([
-    seconds === null ? '"Not started",""' : `"Finished","${seconds}"`,
+    seconds === null ? '"Not started",""' : `"${status}","${seconds}"`,
   ]);
   const outline = await learner.call('get', `/me/courses/${courseId}/outline`);
   expect(MyOutline.parse(outline.body)).toMatchObject({
-    itemCounts: { total: 1, completed: seconds === null ? 0 : 1 },
+    itemCounts: { total: 1, completed: finished ? 1 : 0 },
     attempt,
     modules: [{ items: [{ id: itemId, attempt }] }],
   });
   const { attempts } = schema;
   const rows = await world.db.select().from(attempts).where(eq(attempts.itemId, itemId));
   expect(rows).toMatchObject(
-    seconds === null ? [] : [{ timeSpentSeconds: seconds, completedAt: expect.any(Date) }],
+    seconds === null
+      ? []
+      : [{ timeSpentSeconds: seconds, completedAt: finished ? expect.any(Date) : null }],
   );
+  return report.items[0].completedAt;
 }
 
 it.each([
-  { kind: 'scorm', zip: () => packageZip(), finish: finishScorm },
-  { kind: 'cmi5', zip: () => cmi5Zip(), finish: finishCmi5 },
+  { kind: 'scorm' as const, zip: () => packageZip(), finish: finishScorm },
+  { kind: 'cmi5' as const, zip: () => cmi5Zip(), finish: finishCmi5 },
 ])(
   'keeps $kind activity separate across two courses after library archival',
   async ({ kind, zip, finish }) => {
-    const path = `/library-items/packages/${kind}?key=${crypto.randomUUID()}`;
-    const uploaded = await world.author.upload(path, zip(), undefined, 'post');
-    expect(uploaded.status).toBe(201);
-    const { id } = UploadedLibraryPackage.parse(uploaded.body);
+    const id = await upload(kind, zip());
     const learner = await world.actor();
     const admin = await world.actor(['admin']);
     const left = await enrol(admin, learner, id);
@@ -119,3 +138,38 @@ it.each([
     await checkActivity(left, 17);
   },
 );
+
+it('counts a failed and resumed SCORM 2004 lesson once across reports and a repeated finish', async () => {
+  const id = await upload('scorm', packageZip([], manifest2004()));
+  const seat = await enrol(await world.actor(['admin']), await world.actor(), id);
+  const first = await openScorm(seat, 11);
+  const suspended = {
+    'cmi.progress_measure': '0.35',
+    'cmi.completion_status': 'incomplete',
+    'cmi.success_status': 'failed',
+    'cmi.location': 'page-4',
+    'cmi.session_time': 'PT11S',
+    'cmi.exit': 'suspend',
+  };
+  expect((await commit(world, first.played, 0, suspended, 'finish')).status).toBe(200);
+  await checkActivity(seat, 11, false);
+
+  const { played, session } = await openScorm(seat, 30);
+  expect(played.attemptId).toBe(first.played.attemptId);
+  expect(session.body).toMatchObject({ stored: { location: 'page-4' } });
+  await checkActivity(seat, 11, false);
+
+  // The manifest marks the lesson complete at 90% progress.
+  const passed = {
+    'cmi.progress_measure': '0.95',
+    'cmi.completion_status': 'completed',
+    'cmi.success_status': 'passed',
+    'cmi.session_time': 'PT19S',
+    'cmi.exit': 'normal',
+  };
+  const finish = () => commit(world, played, 0, passed, 'finish');
+  expect((await finish()).status).toBe(200);
+  const completedAt = await checkActivity(seat, 30);
+  expect((await finish()).status).toBe(200);
+  expect(await checkActivity(seat, 30)).toBe(completedAt);
+});
