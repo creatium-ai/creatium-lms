@@ -52,7 +52,9 @@ describe('the logo of a mail', () => {
     const links = { courseUrl: () => 'https://lms.test/1', coursesUrl: 'https://lms.test' };
     const letter = {
       ...{ to: 'ada@example.com', name: 'Ada', company: { name: 'Acme', slug: 'acme' } },
-      courses: [{ id: 'one', title: 'One', dueAt: new Date(), inDays: 1 }],
+      courses: [
+        { id: 'one', title: 'One', dueAt: new Date(), inDays: 1, overdue: false, started: false },
+      ],
     };
     const logo = logoOf(640, 29);
     const [html] = logoHtml('Acme', logo);

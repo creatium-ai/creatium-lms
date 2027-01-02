@@ -12,6 +12,9 @@ what is missing.
 
 - **A day begins and ends at midnight UTC**, as for the due date itself. Within an hour the LMS
   starts adding that day's reminders to the queue.
+- **A deadline can pass during the day.** For example, a course assigned at 09:00 UTC with one
+  day to finish is due at 09:00 UTC the next day. A reminder prepared later that day says
+  “Was due earlier today”. The reminder schedule still follows UTC days.
 - **One learner reminder a day**, at most. It names all of their courses that are due soon or late, the
   soonest first, each with a button. "Soon or late" goes by the days the company chose: with 7 before
   and 7 after, these are the courses due in the next 7 days or the last 7.

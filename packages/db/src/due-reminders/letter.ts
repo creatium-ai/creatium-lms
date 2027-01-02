@@ -13,6 +13,8 @@ export interface DueLetterCourse {
   dueAt: Date;
   /** How many days from today it is due, by the day in UTC. Below zero when it was due before. */
   inDays: number;
+  /** A deadline earlier today is late even though its UTC day has not ended. */
+  overdue: boolean;
   started: boolean;
 }
 
@@ -34,6 +36,7 @@ interface Row {
   slug: string | null;
   dueAt: string;
   inDays: number;
+  overdue: boolean;
   isAsked: boolean;
   started: boolean;
 }
@@ -55,6 +58,7 @@ const readRows = (db: Database, { claim, organisationId, userId }: TakenEmail): 
     sql`select * from (
         select c.id::text as "id", c.title, u.email, u.display_name as "name",
           o.name as "companyName", o.slug, ${DUE_AT} as "dueAt", ${DAYS_TO_DUE}::int as "inDays",
+          due.at < now() as overdue,
           exists (select 1 from attempts a
             where a.enrolment_id = enrolments.id and a.item_id is null) as started,
           ${isAsked(claim)} as "isAsked", ${SOON_OR_LATE} as "isNear"
@@ -88,8 +92,8 @@ export async function readDueLetter(
     return undefined;
   }
   const [{ email, name, companyName, slug }] = rows;
-  const courses = rows.map(({ id, title, dueAt, inDays, started }) => ({
-    ...{ id, title, inDays, started },
+  const courses = rows.map(({ id, title, dueAt, inDays, overdue, started }) => ({
+    ...{ id, title, inDays, overdue, started },
     dueAt: new Date(dueAt),
   }));
   return { to: email, name, company: { name: companyName, slug }, courses };

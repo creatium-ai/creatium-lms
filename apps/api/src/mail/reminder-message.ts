@@ -9,7 +9,10 @@ import { withPlainTitles } from './names.js';
 import { sentenceText } from './sentence.js';
 
 /** How far the due date is from today, for a day ahead or behind. */
-function dueWords(inDays: number): string {
+function dueWords({ inDays, overdue }: DueLetterCourse): string {
+  if (inDays === 0 && overdue) {
+    return 'Was due earlier today';
+  }
   if (inDays < -1) {
     return `${-inDays} days late`;
   }
@@ -18,11 +21,11 @@ function dueWords(inDays: number): string {
 }
 
 function subjectOf(courses: readonly DueLetterCourse[]): string {
-  const [{ title, inDays }] = courses;
   if (courses.length === 1) {
-    return `${dueWords(inDays)}: ${oneLine(title)}`;
+    const [course] = courses;
+    return `${dueWords(course)}: ${oneLine(course.title)}`;
   }
-  const late = courses.filter((course) => course.inDays < 0).length;
+  const late = courses.filter((course) => course.overdue).length;
   if (late === courses.length) {
     return `You have ${late} late courses`;
   }
@@ -34,11 +37,11 @@ function listOf(courses: readonly DueLetterCourse[], links: CourseMailLinks): Li
   const first = [...courses]
     .sort((left, right) => left.inDays - right.inDays)
     .slice(0, LISTED)
-    .map(({ id, title, dueAt, inDays, started }) => ({
-      title: oneLine(title),
-      note: `${dueWords(inDays)} · ${day.format(dueAt)}`,
-      button: started ? 'Continue' : 'Start',
-      url: links.courseUrl(id),
+    .map((course) => ({
+      title: oneLine(course.title),
+      note: `${dueWords(course)} · ${day.format(course.dueAt)}`,
+      button: course.started ? 'Continue' : 'Start',
+      url: links.courseUrl(course.id),
     }));
   const more = courses.length - first.length;
   const rest = {

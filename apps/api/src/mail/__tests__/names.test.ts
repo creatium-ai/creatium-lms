@@ -24,7 +24,7 @@ const letterOf = (title: string, name = 'Ada', company = 'Acme') => ({
   to: 'ada@example.com',
   name,
   company: { name: company, slug: 'acme' },
-  courses: [{ id: 'one', title, dueAt, inDays: 1 }],
+  courses: [{ id: 'one', title, dueAt, inDays: 1, overdue: false, started: false }],
 });
 const newCourse = (...of: Parameters<typeof letterOf>) => newCoursesMessage(letterOf(...of), links);
 const reminder = (...of: Parameters<typeof letterOf>) => reminderMessage(letterOf(...of), links);
