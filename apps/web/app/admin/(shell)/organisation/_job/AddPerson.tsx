@@ -106,7 +106,7 @@ export function AddPerson({ job, close, added }: Props) {
         <Small>{ready.question}</Small>
       ) : (
         <>
-          <PersonPicker label="Person" {...picker} />
+          <PersonPicker label="Person" checkEligibility {...picker} />
           {selection && <CurrentTitle selection={selection} job={job} />}
         </>
       )}

@@ -1,9 +1,11 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { countedAs, figuresOf, type CourseFigures } from './counted-as.js';
 import { dueOfEnrolment, pathDayOfEnrolment } from './due.js';
 import { onlyMarked } from './mark-read.js';
+import { timeOfAllRounds } from './played.js';
+import { isRenewing } from './renewing.js';
 import {
   accessOfEnrolment,
   currentAttempt,
@@ -55,8 +57,8 @@ const mine = (db: Database, learner: Learner) =>
       completedAt: enrolments.completedAt,
       onlyMarked,
       itemCounts,
-      progress: attempts.progress,
-      timeSpentSeconds: attempts.timeSpentSeconds,
+      progress: sql<number | null>`case when ${attempts.number} > 0 then ${attempts.progress} end`,
+      timeSpentSeconds: timeOfAllRounds,
       lastActivityAt: attempts.lastActivityAt,
       due: dueOfEnrolment,
       pathDay: pathDayOfEnrolment,
@@ -70,6 +72,9 @@ const mine = (db: Database, learner: Learner) =>
 
 type Row = Awaited<ReturnType<typeof mine>>[number];
 
+const isDone = ({ completedAt, countedAs: as }: Row): boolean =>
+  completedAt !== null && !isRenewing(completedAt, as);
+
 const hasEnded = ({ access }: Row): boolean => access?.ended === true;
 
 /**
@@ -77,9 +82,9 @@ const hasEnded = ({ access }: Row): boolean => access?.ended === true;
  * neither has one that somebody marked as completed: what they did not do in it is not new.
  */
 function addedTo(row: Row): number {
-  const { published, completedAt, itemCounts: counts } = row;
+  const { published, itemCounts: counts } = row;
   const isOver = row.onlyMarked || hasEnded(row);
-  return published && completedAt && counts && !isOver ? counts.total - counts.completed : 0;
+  return published && isDone(row) && counts && !isOver ? counts.total - counts.completed : 0;
 }
 
 const DAY_MS = 86_400_000;
@@ -117,13 +122,14 @@ function recentlyIn(row: Row): RecentlyIn[] {
   if (!lastActivityAt || (!completedAt && hasEnded(row))) {
     return [];
   }
+  const done = isDone(row);
   const added = addedTo(row);
   return [
     {
       courseId,
       title,
-      state: completedAt ? 'completed' : 'in_progress',
-      progress: completedAt ? 1 : (row.progress ?? 0),
+      state: done ? 'completed' : 'in_progress',
+      progress: done ? 1 : (row.progress ?? 0),
       ...(added > 0 ? { added } : {}),
       lastActivityAt,
     },
@@ -143,7 +149,7 @@ export async function readMySummary(db: Database, request: MySummaryRequest): Pr
     courses: figuresOf(rows),
     reopened: rows.filter((row) => addedTo(row) > 0).length,
     dueSoon: rows.filter((row) => isDueSoon(row, request)).length,
-    timeSpentSeconds: rows.reduce((sum, row) => sum + (row.timeSpentSeconds ?? 0), 0),
+    timeSpentSeconds: rows.reduce((sum, row) => sum + row.timeSpentSeconds, 0),
     months: monthsOf(rows, request),
     ...(lastOpen ? { lastUnfinishedCourseId: lastOpen.courseId } : {}),
     recent: visits.slice(0, request.recent),

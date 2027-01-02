@@ -41,9 +41,11 @@ export type Control =
       count: number;
     }
   | { action: 'unpublish' | 'remove' | 'replace-file' | 'mark-complete'; courseId: string }
+  | { action: 'certificate-ends'; courseId: string; count: number }
   | { action: 'set-due'; courseId: string; dueAt: string }
   | { action: 'set-course-titles'; title: string }
   | { action: 'set-end'; courseId: string; endsAt: string | null }
+  | { action: 'opens-at'; courseId: string; itemId: string; opensAt: string }
   | { action: 'remove-item' | 'optional-item'; courseId: string; itemId: string };
 
 /** Makes something change behind the learner's back: what a test needs to go wrong. */

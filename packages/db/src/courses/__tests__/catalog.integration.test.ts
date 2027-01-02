@@ -14,7 +14,8 @@ import {
   enrolments,
   organisations,
 } from '../../schema.js';
-import { hasCatalog, isOffered, joinListedCourse, myCatalog } from '../catalog-settings.js';
+import { hasCatalog, isOffered, joinListedCourse, myCatalog } from '../catalog-join.js';
+import type { CourseListKey } from '../course-list.js';
 import { catalogCourses, joinCatalogCourse, type CatalogLearner } from '../catalog.js';
 
 let t: OpenTestDb;
@@ -23,6 +24,9 @@ let course: string;
 let person: CatalogLearner;
 const selection = () => ({ organisationId: org, courseIds: [course] });
 const join = () => joinCatalogCourse(t.db, person, course, selection());
+const listed = (after?: CourseListKey, limit = 10) => myCatalog(t.db, person, { after, limit });
+const offer = (courseId = course) =>
+  t.db.insert(courseCatalogSettings).values({ courseId, organisationId: org, enabled: true });
 const rows = () => t.db.select().from(enrolments).where(eq(enrolments.userId, person.id));
 
 beforeAll(async () => {
@@ -45,12 +49,10 @@ describe('a company catalog for self-enrollment', () => {
   it('keeps the menu after the last enrollment and hides it when the company closes', async () => {
     const visible = () => hasCatalog(t.db, person);
     expect(await visible()).toBe(false);
-    await t.db
-      .insert(courseCatalogSettings)
-      .values({ courseId: course, organisationId: org, enabled: true });
+    await offer();
     expect(await visible()).toBe(true);
     expect(await joinListedCourse(t.db, person, course)).toBe('joined');
-    expect(await myCatalog(t.db, person)).toEqual({ available: true, courses: [] });
+    expect(await listed()).toEqual({ items: [], next: null });
     expect(await visible()).toBe(true);
     await t.db.update(organisations).set({ closedAt: new Date() }).where(eq(organisations.id, org));
     expect(await visible()).toBe(false);
@@ -58,9 +60,8 @@ describe('a company catalog for self-enrollment', () => {
 
   it('requires an enabled setting from the same company, even after a stale read', async () => {
     const key = { courseId: course, organisationId: org };
-    const list = () => myCatalog(t.db, person);
     const enroll = () => joinListedCourse(t.db, person, course);
-    const hidden = { available: false, courses: [] };
+    const hidden = { items: [], next: null };
     await expect(
       t.db.insert(courseCatalogSettings).values({
         ...key,
@@ -68,27 +69,26 @@ describe('a company catalog for self-enrollment', () => {
       }),
     ).rejects.toThrow();
     await t.db.insert(courseCatalogSettings).values(key);
-    expect(await list()).toEqual(hidden);
+    expect(await listed()).toEqual(hidden);
     expect(await enroll()).toBe('unavailable');
     await t.db
       .update(courseCatalogSettings)
       .set({ enabled: true })
       .where(eq(courseCatalogSettings.courseId, course));
-    expect(await list()).toMatchObject({ available: true, courses: [{ id: course }] });
+    expect(await listed()).toMatchObject({ items: [{ id: course }], next: null });
     await t.db
       .update(courses)
       .set({ deletedAt: new Date(), published: false })
       .where(eq(courses.id, course));
-    expect(await list()).toEqual(hidden);
+    expect(await listed()).toEqual(hidden);
     expect(await enroll()).toBe('unavailable');
     expect(await rows()).toEqual([]);
   });
 
   it('offers a course to nobody else than its list does', async () => {
     const offered = (who = person, id = course) => isOffered(t.db, who, id);
-    const key = { courseId: course, organisationId: org };
     expect(await offered()).toBe(false);
-    await t.db.insert(courseCatalogSettings).values({ ...key, enabled: true });
+    await offer();
     expect(await offered()).toBe(true);
     expect(await offered(person, await seedCourse(t.db, org))).toBe(false);
     const elsewhere = await seedOrganisation(t.db);
@@ -107,6 +107,36 @@ describe('a company catalog for self-enrollment', () => {
       .set({ removedAt: new Date() })
       .where(eq(enrolments.userId, person.id));
     expect(await offered()).toBe(false);
+  });
+
+  it.each(['invited', 'deactivated'] as const)('lists nothing for %s accounts', async (status) => {
+    await offer();
+    const deactivatedAt = status === 'deactivated' ? new Date() : null;
+    person.id = await seedPerson(t.db, org, { status, deactivatedAt });
+    expect(await listed()).toEqual({ items: [], next: null });
+    expect(await hasCatalog(t.db, person)).toBe(false);
+    expect(await isOffered(t.db, person, course)).toBe(false);
+  });
+
+  it('gives a page at a time by title, without what the list does not show', async () => {
+    const second = await seedCourse(t.db, org, { title: 'customer care', description: 'Long.' });
+    const third = await seedCourse(t.db, org, { title: 'Delegating' });
+    const joined = await seedCourse(t.db, org, { title: 'Coaching' });
+    for (const id of [third, second, joined, course]) {
+      await offer(id);
+    }
+    await joinListedCourse(t.db, person, joined);
+    const first = await listed(undefined, 2);
+    expect(first.items.map(({ id }) => id)).toEqual([second, course]);
+    expect(first.items[0]).toEqual({
+      id: second,
+      title: 'customer care',
+      category: null,
+      coverPhoto: null,
+      coverVersion: null,
+    });
+    const rest = await listed(first.next ?? undefined, 2);
+    expect(rest).toMatchObject({ items: [{ id: third }], next: null });
   });
 
   it('has no courses and accepts no request by default', async () => {

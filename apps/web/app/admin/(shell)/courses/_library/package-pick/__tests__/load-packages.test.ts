@@ -8,7 +8,11 @@ vi.mock('../find-packages', () => ({ findPackages: vi.fn() }));
 
 const company = 'pine';
 const page = { kind: 'scorm', search: 'safety', cursor: 'next' } as const;
-const found = { kind: 'found', items: [{ id: 'one', title: 'Safety' }], next: null } as const;
+const found = {
+  kind: 'found',
+  items: [{ id: 'one', title: 'Safety', createdAt: '2026-12-02T10:00:00Z' }],
+  next: null,
+} as const;
 
 beforeEach(() => {
   vi.mocked(pageLms).mockReset().mockReturnValue(company);

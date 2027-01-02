@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import {
   PublishCourseBody,
   SaveModulesBody,
+  shownModules,
   type Course,
   type CourseContent,
   type CourseItem,
@@ -18,6 +19,7 @@ import { publishedMeanwhile } from './published-meanwhile.ts';
 import { hasTool, toolsAreOff, withAddress } from './lti-tools.ts';
 import { seedModules } from './modules-data.ts';
 import { withPackages } from './packages-played.ts';
+import { findRemoved, rememberRemoved, takeRemoved } from './removed-items.ts';
 
 interface Divided {
   revision: number;
@@ -215,8 +217,14 @@ function contentRefusal(
     : toolRefusal(token, sent);
 }
 
+/** What was sent, or what is there when nothing was. Null takes it away. */
+const openingOf = (saved: Pick<SavedItem, 'opens'>, known?: Pick<CourseItem, 'opens'>) =>
+  (saved.opens === undefined ? known?.opens : saved.opens) ?? undefined;
+
 const markOf = (saved: SavedItem, known?: CourseItem) => ({
   optional: saved.optional ?? known?.optional,
+  hidden: saved.hidden ?? known?.hidden,
+  opens: openingOf(saved, known),
 });
 
 /** The item as it is stored after a save. Null for an id the course does not have. */
@@ -250,7 +258,10 @@ function storedModules(
     id === undefined || now.modules.some((known) => known.id === id);
   const modules = sent.map((module) => {
     const items = module.items.map((item) => storedItem(token, before, item));
-    return { id: module.id ?? randomUUID(), title: module.title, items };
+    const known = now.modules.find(({ id }) => id === module.id);
+    const hidden = module.hidden ?? known?.hidden;
+    const opens = openingOf(module, known);
+    return { id: module.id ?? randomUUID(), title: module.title, hidden, opens, items };
   });
   const isWhole = modules.every(({ items }) => !items.includes(null));
   return isWhole && sent.every(isKnown)
@@ -267,6 +278,17 @@ function isRefused(course: Course, now: CourseModules, next: readonly CourseModu
   });
   const isOpen = after.length > 0 && after.every(({ content }) => opens(content));
   return !now.canChange || kindChanged || (course.published && !isOpen);
+}
+
+/** Learners of a published course see a lesson, and one that they see is required. */
+function shownRefusal(course: Course, next: readonly CourseModule[]): Answer | null {
+  const lessons = itemsOf(shownModules(next));
+  if (course.published && lessons.length === 0 && itemsOf(next).length > 0) {
+    return failure('conflict', [{ path: 'hidden', message: 'Show a lesson.' }]);
+  }
+  return lessons.length > 0 && lessons.every((lesson) => lesson.optional)
+    ? failure('conflict', [{ path: 'modules', message: 'Keep one required lesson.' }])
+    : null;
 }
 
 export function saveModules(
@@ -296,9 +318,9 @@ export function saveModules(
   if (next === null) {
     return bad;
   }
-  const lessons = itemsOf(next);
-  if (lessons.length && lessons.every((lesson) => lesson.optional)) {
-    return failure('conflict', [{ path: 'modules', message: 'Keep one required lesson.' }]);
+  const unseen = shownRefusal(course, next);
+  if (unseen) {
+    return unseen;
   }
   return isRefused(course, now, next)
     ? failure('conflict')
@@ -314,9 +336,41 @@ export function publishedUnseen(token: string, course: Course, given: unknown): 
 }
 
 function keep(token: string, course: Course, divided: Divided): Answer {
+  const kept = new Set(itemsOf(divided.modules).map(({ id }) => id));
+  const before = itemsOf(dividedFor(token).get(course.id)?.modules ?? []);
+  const gone = before.filter(({ id }) => !kept.has(id));
+  rememberRemoved(token, course.id, gone);
   dividedFor(token).set(course.id, divided);
   course.updatedAt = new Date().toISOString();
   return { status: 200, body: readModules(token, course, false) };
+}
+
+/** Puts a removed item at the end of the last module, made when there is none. */
+export function restoreItem(
+  token: string,
+  course: Course,
+  asked: { id?: string; seen: string | null; wasPublished: boolean },
+): Answer {
+  const { revision, modules } = readModules(token, course, false);
+  const removed = findRemoved(token, course.id, asked);
+  if (!removed) {
+    return failure('not_found');
+  }
+  if (!removed.isSeen) {
+    return failure('conflict', [{ path: 'query.removal', message: 'not its latest removal' }]);
+  }
+  if (course.published && !asked.wasPublished) {
+    return failure('conflict', [{ path: 'query.wasPublished', message: 'confirm publication' }]);
+  }
+  const { item } = removed;
+  const { id, title, content } = item;
+  if (course.published && content.kind === 'lti' && !hasTool(token, content.toolId)) {
+    return failure('item_not_openable', [{ path: id, message: title }]);
+  }
+  takeRemoved(token, course.id, id);
+  const last = modules.pop() ?? { id: randomUUID(), title: course.title, items: [] };
+  const next = [...modules, { ...last, items: [...last.items, item] }];
+  return keep(token, course, { revision: revision + 1, modules: next });
 }
 
 /** Another admin adds a module behind the page's back. */

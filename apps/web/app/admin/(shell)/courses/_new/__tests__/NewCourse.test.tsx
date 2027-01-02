@@ -21,6 +21,7 @@ import type { SaveResult } from '../../_actions/change';
 import { addCourse } from '../../_actions/add-course';
 import { createCourse } from '../../../../../_api/courses';
 import { shrink } from '../../../brand/_screen/shrink';
+import { NOTHING_SHOWN } from '../../_copy/reasons';
 import { COVER_COPY } from '../../_cover/cover-copy';
 import { choicesOf, defaultPictureOf } from '../../_cover/picture';
 import { EMPTY_FORM } from '../../_form/course-form';
@@ -210,6 +211,26 @@ describe('the three steps of a new course', () => {
     expect(button(NEW_COPY.publish)).toBeTruthy();
   });
 
+  it('shows in the preview what learners will see, without what is hidden', async () => {
+    const [shown, hidden] = [anItem(1, 'Guide'), anItem(2, 'Not yet', { hidden: true })];
+    const home = NEW_EDIT.draft[0]!;
+    const edit = [shown, hidden].reduce(
+      (now, item, at) =>
+        withChange(now, {
+          do: 'add_item',
+          home,
+          item: { ...item, id: null, key: `new-${at + 2}` },
+        }),
+      NEW_EDIT,
+    );
+    keepCourse(ADMIN, { step: 'content', values: { ...EMPTY_FORM, title: 'Practice' }, edit });
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    expect(screen.getByText('Not yet')).toBeTruthy();
+    await press(NEW_COPY.toPreview);
+    expect(screen.getByText('Guide')).toBeTruthy();
+    expect(screen.queryByText('Not yet')).toBeNull();
+  });
+
   it('says that an upload needs a required lesson first', async () => {
     onlyOptional();
     await openDialog(/^SCORM or cmi5/);
@@ -219,6 +240,12 @@ describe('the three steps of a new course', () => {
     expect(document.activeElement?.textContent).toBe('Mark at least one lesson as required.');
     expect(addCourseAction).not.toHaveBeenCalled();
     expect(sendPackage).not.toHaveBeenCalled();
+  });
+
+  it('offers the backup of a course in Moodle', () => {
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    const link = screen.getByRole('link', { name: 'From Moodle' });
+    expect(link.getAttribute('href')).toBe('/admin/courses/new/from-moodle');
   });
 
   it('offers a spreadsheet on the first step only', async () => {
@@ -329,6 +356,7 @@ describe('the three steps of a new course', () => {
         courseId: ID,
         place,
         revision: 1,
+        wasPublished: false,
       });
       await press(EDITOR_COPY.done);
       expect(button(EDITOR_COPY.itemActions(added.title))).toBeTruthy();
@@ -563,6 +591,16 @@ describe('saving a new course', () => {
     noButton('Add content');
     expect(isMainButton(NEW_COPY.draft.full)).toBe(true);
     expect(stepsShown()[1]).toBe('Content');
+  });
+
+  it('asks for a lesson that learners see before it can be published', () => {
+    const item = { ...anItem(1, 'Guide', { hidden: true }), id: null, key: 'new-2' };
+    const home = NEW_EDIT.draft[0]!;
+    const edit = withChange(NEW_EDIT, { do: 'add_item', home, item });
+    keepCourse(ADMIN, { step: 'preview', values: { ...EMPTY_FORM, title: 'Practice' }, edit });
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    expect(screen.getByText(NOTHING_SHOWN)).toBeTruthy();
+    noButton(/^Publish/);
   });
 
   it('leads to the draft when publishing fails, so nothing is created twice', async () => {

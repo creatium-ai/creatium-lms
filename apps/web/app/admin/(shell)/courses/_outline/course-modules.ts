@@ -2,11 +2,14 @@ import type { Course, ShownContent, ShownKind } from '../../../../_api/course-sh
 import { authorFilePath, fileShownOf, type FileShown } from '../../../../_api/lesson-file';
 import type { LinkShown } from '../../../../_api/link-activity';
 import { isPackageKind } from '../../../../_api/package-kind';
+import type { DraftOpening } from '../_modules/opening';
 import { kindLabel } from '../_copy/courses';
 import { completionOf, readableTime } from '../_course/facts';
 
 export interface CurriculumItem {
   optional?: boolean;
+  hidden?: boolean;
+  opens?: DraftOpening;
   key: string;
   kind: ShownKind;
   /** What a link is, when it is more than a page. */
@@ -28,6 +31,8 @@ export interface CurriculumModule {
   key: string;
   /** Null for the one part of a course that is not divided, empty for a module without a name. */
   title: string | null;
+  hidden?: boolean;
+  opens?: DraftOpening;
   items: readonly CurriculumItem[];
 }
 
@@ -104,23 +109,31 @@ interface Module {
   /** Its id, or what stands for it until it is saved. */
   key: string;
   title: string;
+  hidden?: boolean;
+  opens?: DraftOpening;
   items: readonly {
     key: string;
     title: string;
     description: string | null;
     optional?: boolean;
+    hidden?: boolean;
+    opens?: DraftOpening;
     content: ShownContent;
   }[];
 }
 
 /** What a course of modules is made of, saved or still being made. */
 export const curriculumOfModules = (modules: readonly Module[]): CurriculumModule[] =>
-  modules.map(({ key, title, items }) => ({
+  modules.map(({ key, title, hidden: isHidden, opens: first, items }) => ({
     key,
     title,
-    items: items.map(({ key: itemKey, title: name, description, content, optional }) => ({
+    ...(isHidden && { hidden: true }),
+    ...(first && { opens: first }),
+    items: items.map(({ key: itemKey, title: name, description, content, ...marks }) => ({
       key: itemKey,
-      ...(optional && { optional }),
+      ...(marks.optional && { optional: true }),
+      ...(marks.hidden && { hidden: true }),
+      ...(marks.opens && { opens: marks.opens }),
       name,
       ...(description ? { description } : {}),
       ...factsOf(content),

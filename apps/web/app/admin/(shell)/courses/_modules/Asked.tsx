@@ -4,7 +4,7 @@ import { ConfirmDialog } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { useTakesPackages } from '../_package/PackagesStatus';
 import { AddDialog } from './_add/AddDialog';
-import { itemAt, placeOf } from './changes';
+import { itemAt } from './changes';
 import {
   calledIn,
   changedTo,
@@ -20,14 +20,15 @@ import {
 import { EDITOR_COPY as C } from './editor-copy';
 import { ItemDialog } from './ItemDialog';
 import { ReplaceFileDialog } from '../_lesson-file/ReplaceFileDialog';
+import { ModuleSettings } from './ModuleSettings';
+import { askedAbout } from './module-asked';
 import { MoveDialog } from './MoveDialog';
-import { PackInPage } from './PackInPage';
 import { ReplaceDialog } from './ReplaceDialog';
-import type { PackageAsk, Packing } from '../_write/packing';
 import { ToolItemDialog } from './ToolItemDialog';
 import { VideoDialog } from './VideoDialog';
 import { Writer } from '../_write/Writer';
 import type { Editor } from './useEditor';
+import { usePacking } from './usePacking';
 import { useWritingEnd } from './useWritingEnd';
 import { atItem, type PackageHost } from './usePackageItem';
 
@@ -43,17 +44,6 @@ interface WriteProps extends AskedProps {
   module: DraftModule;
   /** Of the lesson, which is there once it has words. */
   itemKey: string;
-}
-
-/** One that people opened as a page alone stays one. */
-function usePacking({ draft, editor, packages, itemKey }: WriteProps): Packing {
-  const takesPackages = useTakesPackages();
-  const item = itemAt(draft, itemKey);
-  const has = item?.content.kind === 'scorm';
-  const canAdd = takesPackages && (has || item?.started !== true);
-  const ask = (asked: PackageAsk) =>
-    item ? <PackInPage {...{ draft, item, editor, packages }} {...asked} /> : null;
-  return { has, ...(canAdd ? { ask } : {}) };
 }
 
 function WritePage(props: WriteProps): JSX.Element {
@@ -84,19 +74,24 @@ type ItemProps = AskedProps & { item: DraftItem; module: DraftModule };
 const inOneLine = (sentences: readonly (string | false)[]): string =>
   sentences.filter(Boolean).join(' ');
 
+function removeWarning(item: DraftItem, takesPackages: boolean): string | false {
+  if (item.id !== null) {
+    return C.comesBack;
+  }
+  if (!needsUpload(item)) {
+    return false;
+  }
+  return isPackage(item.content) ? C.removePackage(takesPackages) : C.removeVideo;
+}
+
 function AskRemoveItem({ editor, item }: ItemProps): JSX.Element {
   const takesPackages = useTakesPackages();
-  const { started, content } = item;
   return (
     <ConfirmDialog
       open
       tone="danger"
       title={C.removeItemTitle(item.title)}
-      message={inOneLine([
-        started && C.openedItem,
-        isPackage(content) && C.removePackage(takesPackages),
-        needsUpload(item) && isUploadedVideo(content) && C.removeVideo,
-      ])}
+      message={inOneLine([item.started && C.openedItem, removeWarning(item, takesPackages)])}
       confirmLabel={C.remove}
       onClose={editor.close}
       onConfirm={() => editor.removeItem(item)}
@@ -116,6 +111,7 @@ function AskRemoveModule({ draft, editor, module }: ModuleProps): JSX.Element {
       message={inOneLine([
         C.removeModule(items.length),
         items.some(({ started }) => started) && C.openedModule,
+        items.some(({ id }) => id !== null) && C.comeBack,
       ])}
       confirmLabel={C.remove}
       onClose={editor.close}
@@ -189,6 +185,15 @@ function AboutModule(props: ModuleProps): JSX.Element {
           returnFocus={back}
         />
       );
+    case 'module_settings':
+      return (
+        <ModuleSettings
+          module={module}
+          onSave={(opens) => editor.openModule(module, opens)}
+          onClose={close}
+          returnFocus={back}
+        />
+      );
     default:
       return <AskRemoveModule {...props} />;
   }
@@ -201,12 +206,13 @@ export function dialogFor(props: AskedProps): JSX.Element | null {
   if (asking === null) {
     return null;
   }
-  if (asking.kind === 'write' || asking.kind === 'add' || asking.kind === 'remove_module') {
-    const key = asking.kind === 'remove_module' ? asking.key : asking.moduleKey;
-    const about = draft.find((one) => one.key === key);
-    return about ? <AboutModule {...props} module={about} /> : null;
+  const { module, item, isGone } = askedAbout(draft, asking);
+  if (!module || isGone) {
+    return null;
   }
-  const item = itemAt(draft, asking.key);
-  const module = draft.find(({ key }) => key === placeOf(draft, asking.key)?.moduleKey);
-  return item && module ? <AboutItem {...props} item={item} module={module} /> : null;
+  return item ? (
+    <AboutItem {...props} item={item} module={module} />
+  ) : (
+    <AboutModule {...props} module={module} />
+  );
 }

@@ -32,13 +32,17 @@ The `lesson-files` job runs at startup and every 15 minutes when file storage is
 
 The `notifications` job checks at startup and every 30 seconds. Each run processes up to ten due notifications per company, for up to 100 companies. It delivers to active members through their LMS inbox. Deleted teams and courses receive nothing. For chosen people and saved groups, the job uses the people selected when the message was created. Even if you delete a saved group, scheduled messages still go to those people if they are active at delivery. Inbox delivery needs no mail server or extra settings. The job result covers inbox delivery. Optional phone alert failures appear separately in the API logs.
 
+The `course-places` job runs at startup and every minute. It gives free places in a course to the people on its waitlist, in the order they came, and tells the people who can answer requests about new ones, at most once a day for each course. Each course is locked while it is looked after, so several servers can run it at once. Most places are given at once when somebody is removed. The job finds the rest, such as access that ended by itself.
+
 The `package-files` job runs at startup and every 15 minutes, with up to 50 storage prefixes per round. Other replicas skip their scheduled round while the current sweep is healthy. A stale heartbeat still allows takeover. Ordinary rounds continue if job tracking is unavailable, so an older worker may still finish an in-flight deletion during takeover or a tracking outage.
 
 The `video-files` job uses the same healthy-run guard. One round claims up to 50 video rows and still checks for stray multipart uploads and expired playback grants. Other replicas skip their round while the current worker is healthy, so adding replicas does not increase the video row limit for that round.
 
 Company import checks for work every five seconds. An idle check leaves the last recorded result and any pending retry in place. A claimed import is tracked as soon as it starts. A retry request uses the normal claim rules. If a company move is blocked, an admin must resume it before the worker can continue.
 
-To ask for one more round of a failed or stopped job, use its current name and run ID from the list:
+In the command output, a retry is pending only when `retryRunId` equals `runId`. A different, non-null `retryRunId` identifies the earlier run that triggered this retry. It can remain visible even after the retry fails.
+
+Only a run with `outcome: "failed"` or `stopped: true` can be retried. Runs marked `worked` or `partly` are ineligible. Use the current `name` and `runId` from the list, even when retrying a failed retry.
 
 ```sh
 pnpm --filter @open-lms/db db:jobs retry <job> <run-id>

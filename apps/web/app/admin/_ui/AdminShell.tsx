@@ -23,6 +23,7 @@ import { ADMIN_HOME } from '../_menu/menu';
 import { ACCOUNT_PATH, CONNECT_PATH } from '../_menu/settings-entries';
 import { CoverLight } from '../../_brand/CoverLight';
 import { hasCompanyLook } from '../../_brand/palette';
+import { useShownLook } from '../../_brand/ShownLook';
 import { useIsOnLight } from '../../_brand/logo-ground';
 import { useLoadedIcon, useSquareMark } from '../../_brand/tab-logo';
 import { AccountMenu } from './AccountMenu';
@@ -125,6 +126,7 @@ function Lockup({ logo = null, icon = null }: Pick<AdminShellProps, 'logo' | 'ic
             key={`${loaded.times} ${own}`}
             src={own}
             alt=""
+            ref={own === icon ? loaded.place : undefined}
             style={OWN_LOGO}
             onError={own === icon ? loaded.miss : undefined}
           />
@@ -140,7 +142,7 @@ export interface AdminShellProps {
   data: ShellData;
   /** The organisation's own logo; null shows the standard mark. */
   logo?: string | null;
-  /** Its tab icon, in the menu when the logo is too wide for the square there. */
+  /** Its tab icon. It stands in the small square of the menu, before the logo. */
   icon?: string | null;
   /** Its own picture behind the page, the one its learners see; null keeps the faint sketch. */
   background?: string | null;
@@ -169,6 +171,7 @@ const groundProps = (own: string | null) =>
 /** The admin frame: the rail, the signed-in person at its foot, and the page. */
 export function AdminShell(props: AdminShellProps): JSX.Element {
   const { data, logo = null, brand = null, connect, children } = props;
+  const look = useShownLook(props.look ?? null);
   const pathname = usePathname();
   const navMode = useNavMode(data.initialLayout);
   const isFullScreen = FULL_SCREEN.test(pathname);
@@ -193,10 +196,10 @@ export function AdminShell(props: AdminShellProps): JSX.Element {
       chrome={isFullScreen ? 'none' : 'all'}
       mainId={MAIN_ID}
       {...groundProps(props.background ?? null)}
-      data-company-look={companyLook(props.look)}
+      data-company-look={companyLook(look)}
       labels={{ nav: 'Admin', ...MENU_LABELS }}
     >
-      <CoverLight look={props.look ?? null} />
+      <CoverLight look={look} />
       <ShellEffects pathname={pathname} />
       {isFullScreen && brand ? <CornerBrand logo={logo} brand={brand} /> : null}
       <ShellMenuProvider groups={data.groups}>{children}</ShellMenuProvider>

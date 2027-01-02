@@ -92,6 +92,34 @@ describe('what is asked after a course', () => {
 });
 
 describe('while the server has not answered', () => {
+  it.each([
+    ['Send', sendSurvey, 'Thank you.'],
+    ['Skip', skipSurvey, 'Skipped.'],
+  ] as const)(
+    'keeps focus where the learner moved after pressing %s',
+    async (action, call, text) => {
+      let answer: (result: typeof NOTHING) => void = () => undefined;
+      vi.mocked(call).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      await act(async () =>
+        renderInTheme(
+          <>
+            <button type="button">Announcement</button>
+            <SurveyCard courseId={COURSE_ID} isDone />
+          </>,
+        ),
+      );
+      choose('4 stars');
+      screen.getByRole('button', { name: action }).focus();
+      await press(action);
+      expect(call).toHaveBeenCalledTimes(1);
+      const news = screen.getByRole('button', { name: 'Announcement' });
+      news.focus();
+      await act(async () => answer(NOTHING));
+      expect(screen.getByText(text)).toBeTruthy();
+      expect(document.activeElement).toBe(news);
+    },
+  );
+
   /** What is off: every field, and the button that was not pressed. */
   const isOff = (one: Element) =>
     one.matches(':disabled') || one.getAttribute('aria-disabled') === 'true';

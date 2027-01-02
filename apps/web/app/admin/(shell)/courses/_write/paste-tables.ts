@@ -65,6 +65,9 @@ function unwrap(table: HTMLTableElement): void {
   table.replaceWith(body);
 }
 
+const sideOf = (part: Element): string =>
+  (part as HTMLElement).style.textAlign || (part.getAttribute('align') ?? '');
+
 /** The page model allows paragraphs in cells. Keep inline marks and links in each line. */
 function paragraphsIn(cell: Element): void {
   if (!cell.querySelector(BLOCKS)) {
@@ -72,16 +75,17 @@ function paragraphsIn(cell: Element): void {
   }
   const body = cell.ownerDocument.createDocumentFragment();
   let line = cell.ownerDocument.createElement('p');
-  function flush() {
+  function flush(side = '') {
     if (hasContent(line)) {
       body.append(line);
       line = cell.ownerDocument.createElement('p');
     }
+    line.style.textAlign = side;
   }
   function collect(parent: Element) {
     for (const part of [...parent.childNodes]) {
       if (part instanceof Element && part.matches(BLOCKS + ', li')) {
-        flush();
+        flush(sideOf(part));
         collect(part);
         flush();
       } else {

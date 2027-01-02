@@ -1,15 +1,25 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CourseProgress, PersonCourseList, type ReportedScore } from '@open-lms/contracts';
+import {
+  CourseProgress,
+  MyCourse,
+  PersonCourseList,
+  type ReportedScore,
+} from '@open-lms/contracts';
 import { recordLtiScore, schema } from '@open-lms/db';
 import {
+  awardsOf,
+  expiresIn,
+  giveCertificates,
   seedCourse,
   seedInModules,
   seedLtiLearner,
   startedLaunch,
+  stored,
   VIDEO_CONTENT,
 } from '@open-lms/db/testing';
 import { type Actor } from '../../__tests__/world.js';
-import { COMPLETED, PASSED, seat, start } from '../../cmi5/__tests__/cmi5-world.js';
+import { ageSession, COMPLETED, PASSED, seat, start } from '../../cmi5/__tests__/cmi5-world.js';
 import {
   commit,
   openPlayerWorld,
@@ -32,12 +42,17 @@ beforeAll(async () => {
 afterAll(() => w.close());
 
 /** What both routes say of a person who has one course. They have to agree. */
-async function scoresOf(courseId: string, userId: string): Promise<ReportedScore[]> {
+async function reportsOf(courseId: string, userId: string) {
   const course = await manager.call('get', `/progress/courses/${courseId}/learners`);
   const person = await manager.call('get', `/progress/people/${userId}/courses`);
-  const [{ scores }] = CourseProgress.parse(course.body).items;
-  expect(PersonCourseList.parse(person.body).items.map((item) => item.scores)).toEqual([scores]);
-  return scores;
+  const [row] = CourseProgress.parse(course.body).items;
+  const items = PersonCourseList.parse(person.body).items;
+  expect(items.map((item) => item.scores)).toEqual([row.scores]);
+  return { row, person: items[0] };
+}
+
+async function scoresOf(courseId: string, userId: string): Promise<ReportedScore[]> {
+  return (await reportsOf(courseId, userId)).row.scores;
 }
 
 const NONE = { item: null, scaled: null, raw: null, verdict: null };
@@ -61,6 +76,48 @@ describe('the score of a SCORM course', () => {
     await say(2, { 'cmi.core.score.raw': '80', 'cmi.core.lesson_status': 'passed' }, 'finish');
     expect(await now()).toEqual([
       { ...NONE, scaled: 0.8, raw: 80, verdict: 'passed', final: true },
+    ]);
+  });
+
+  it('reports the last pass even when that round gave no new certificate', async () => {
+    const at = await playable(w);
+    const { courseId, learner } = at;
+    const [enrolment] = await stored.enrolmentsOf(w.db, learner.id);
+    await giveCertificates(w.db, enrolment);
+    const pass = async (score: string) => {
+      const say = await open(at);
+      await say(0, { 'cmi.core.lesson_status': 'passed', 'cmi.core.score.raw': score }, 'finish');
+    };
+    const renew = () => learner.call('post', `/me/courses/${courseId}/certificate/renewal`);
+    const policy = (enabled: boolean) => (enabled ? { enabled, validForMonths: 12 } : { enabled });
+    const setCertificates = async (enabled: boolean) => {
+      const changed = await w.author.call('put', `/courses/${courseId}/certificate-settings`, {
+        settings: policy(enabled),
+        was: policy(!enabled),
+      });
+      expect(changed.status).toBe(200);
+    };
+    await pass('90');
+    await expiresIn(w.db, enrolment, 10);
+    const [original] = await awardsOf(w.db, enrolment);
+    const { completedAt } = (await reportsOf(courseId, learner.id)).row;
+    expect((await renew()).status).toBe(200);
+    await setCertificates(false);
+    await pass('95');
+    const refused = await renew();
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.details).toMatchObject([{ path: 'renewal.certificates_off' }]);
+    await setCertificates(true);
+    expect(await awardsOf(w.db, enrolment)).toEqual([original]);
+
+    expect((await renew()).status).toBe(200);
+    const { row } = await reportsOf(courseId, learner.id);
+    expect(row).toMatchObject({ completedAt, renewing: true, scores: [{ raw: 95, final: true }] });
+    await pass('99');
+    expect(await scoresOf(courseId, learner.id)).toMatchObject([{ raw: 99, final: true }]);
+    expect(await awardsOf(w.db, enrolment)).toEqual([
+      original,
+      expect.objectContaining({ withdrawnAt: null }),
     ]);
   });
 
@@ -94,7 +151,7 @@ describe('the score of a SCORM course', () => {
 });
 
 describe('the score of a cmi5 course', () => {
-  it('is the one of the latest fail, and then of the pass', async () => {
+  it('keeps the latest verdict and counts both sessions once when the learner retries', async () => {
     const at = await seat(w, { attributes: 'moveOn="CompletedAndPassed"' });
     const now = () => scoresOf(at.courseId, at.learner.id);
     const au = await start(w, at);
@@ -104,13 +161,38 @@ describe('the score of a cmi5 course', () => {
     expect((await au.post(au.says('failed', failed))).status).toBe(200);
     expect(await now()).toEqual([{ ...NONE, scaled: 0.4, verdict: 'failed', final: true }]);
 
+    // Relaunch credits the abandoned session even though it never sent a termination.
+    await ageSession(w, au.opened, 12);
     const again = await start(w, at);
+    expect(again.opened.attemptId).toBe(au.opened.attemptId);
+    expect(again.opened.attempt).toMatchObject({ timeSpentSeconds: 12, completedAt: null });
     const score = { scaled: 0.9, raw: 9, min: 0, max: 10 };
     // Each statement takes the time it is made at, and a pass before `initialized` is refused.
     const initialized = again.says('initialized');
     const passed = again.says('passed', { ...PASSED, score });
     expect((await again.post(initialized, passed)).status).toBe(200);
-    expect(await now()).toEqual([{ ...NONE, scaled: 0.9, raw: 9, verdict: 'passed', final: true }]);
+    const final = [{ ...NONE, scaled: 0.9, raw: 9, verdict: 'passed', final: true }];
+    expect(await now()).toEqual(final);
+
+    await ageSession(w, again.opened, 8);
+    const end = again.says('terminated', { duration: 'PT8S' });
+    const finish = async () => {
+      expect((await again.post(end)).status).toBe(200);
+      const mine = await at.learner.call('get', `/me/courses/${at.courseId}`);
+      const { row, person } = await reportsOf(at.courseId, at.learner.id);
+      expect(row.scores).toEqual(final);
+      for (const report of [MyCourse.parse(mine.body), row, person]) {
+        expect(report.completedAt).toBeTruthy();
+        expect(report.attempt).toMatchObject({
+          attemptId: au.opened.attemptId,
+          timeSpentSeconds: 20,
+        });
+      }
+      return row.completedAt;
+    };
+    const completedAt = await finish();
+    expect(await finish()).toBe(completedAt);
+    expect(await w.db.$count(schema.xapiStatements, eq(schema.xapiStatements.id, end.id))).toBe(1);
   });
 });
 

@@ -1,11 +1,20 @@
 'use client';
 
 import { useState } from 'react';
-import type { Choice } from './_add/choices';
-import { isModuleFull, itemAt, placeOf, type Change, type Place } from './changes';
+import type { Asking } from './asking';
+import {
+  homeOf,
+  isModuleFull,
+  itemAt,
+  placeOf,
+  type Change,
+  type Home,
+  type Place,
+} from './changes';
 import {
   calledIn,
   emptyModule,
+  isPackage,
   needsUpload,
   nextKey,
   type Draft,
@@ -17,15 +26,6 @@ import { LIMIT_COPY, SAID } from './editor-copy';
 import type { Written } from '../_write/useWriting';
 import { pageItem } from './page-item';
 import { REASON, useFocusAfter } from './useFocusAfter';
-
-/** What is being asked, in a dialog over the list. */
-export type Asking =
-  /** `as`: what is added, where the page asked that already. */
-  | { kind: 'add'; moduleKey: string; as?: Choice }
-  /** `key`: of the page to go on with, or the one a new page gets. */
-  | { kind: 'write'; moduleKey: string; key: string }
-  | { kind: 'change' | 'move' | 'remove_item' | 'replace'; key: string }
-  | { kind: 'remove_module'; key: string };
 
 const menuOf = (key: string): string => `[data-menu="${key}"] button`;
 const fieldOf = (key: string): string => `[data-name="${key}"]`;
@@ -72,6 +72,11 @@ function moduleActions({ draft, apply, act, ask, close }: Desk) {
       const message = SAID.moduleMoved(calledIn(draft, module), index + 1, draft.length);
       act({ do: 'move_module', key, index }, message, menuOf(key));
     },
+    openModule: (module: DraftModule, opens: DraftModule['opens']) => {
+      const { key } = module;
+      act({ do: 'open_module', key, opens }, SAID.changed(calledIn(draft, module)), menuOf(key));
+      close();
+    },
     removeModule,
     /** Asks first when something is in it. */
     startRemoveModule: (module: DraftModule) =>
@@ -89,22 +94,22 @@ function itemActions({ draft, apply, act, tell, ask, close }: Desk) {
     close();
   };
   return {
-    addItem: (item: DraftItem, { key, title }: DraftModule) => {
-      const home = { key, title };
+    addItem: (item: DraftItem, module: DraftModule) => {
+      const home = homeOf(module);
       const change = { do: 'add_item', home, item } as const;
       act(change, SAID.added(item.title, calledIn(draft, home)), menuOf(item.key));
     },
     /** Without a word about it: whoever types the name sees it. */
-    renameItem: (item: DraftItem, { key, title }: DraftModule) =>
-      apply({ do: 'change_item', home: { key, title }, item }),
+    renameItem: (item: DraftItem, module: DraftModule) =>
+      apply({ do: 'change_item', home: homeOf(module), item }),
     /** The module the next item goes to. */
     addInto: (moduleKey: string) => ask({ kind: 'add', moduleKey }),
     /** Its file went in with the upload, so it is in the draft already. */
     uploaded: (item: DraftItem, into: string, count: number) =>
       tell(count > 1 ? SAID.addedAll(count) : SAID.added(item.title, into), menuOf(item.key)),
     replaced: ({ key, title }: DraftItem) => tell(SAID.changed(title), menuOf(key)),
-    changeItem: (item: DraftItem, { key, title }: DraftModule) => {
-      const change = { do: 'change_item', home: { key, title }, item } as const;
+    changeItem: (item: DraftItem, module: DraftModule) => {
+      const change = { do: 'change_item', home: homeOf(module), item } as const;
       act(change, SAID.changed(item.title), menuOf(item.key));
       close();
     },
@@ -117,11 +122,22 @@ function itemActions({ draft, apply, act, tell, ask, close }: Desk) {
       close();
     },
     removeItem,
-    /** Asks first for what was uploaded, as its file goes with it, and for what people have opened. */
+    /** Confirms uploads, saved packages, and lessons that learners opened. */
     startRemoveItem: (item: DraftItem) =>
-      needsUpload(item) || item.started
+      needsUpload(item) || (isPackage(item.content) && item.id !== null) || item.started
         ? ask({ kind: 'remove_item', key: item.key })
         : removeItem(item),
+  };
+}
+
+/** Out of sight for learners, or back in it. */
+function hideActions({ draft, act }: Desk) {
+  const hide = (of: 'module' | 'item', hidden: boolean, { key, title }: Home) =>
+    act({ do: 'hide', of, key, hidden }, (hidden ? SAID.hidden : SAID.shown)(title), menuOf(key));
+  return {
+    hideModule: (module: DraftModule, hidden: boolean) =>
+      hide('module', hidden, { key: module.key, title: calledIn(draft, module) }),
+    hideItem: (item: DraftItem, hidden: boolean) => hide('item', hidden, item),
   };
 }
 
@@ -133,10 +149,10 @@ function writeActions({ draft, apply, tell, ask, close }: Desk) {
       ask({ kind: 'write', moduleKey, key: item?.key ?? nextKey(draft) }),
     /** A save gave the lesson that is being written, and its module, ids of their own. */
     writeOn: (moduleKey: string, key: string) => ask({ kind: 'write', moduleKey, key }),
-    written: (key: string, { key: moduleKey, title }: DraftModule, written: Written) => {
+    written: (key: string, module: DraftModule, written: Written) => {
       const item = pageItem(key, itemAt(draft, key), written);
       // One that is not there yet is added by this too.
-      apply({ do: 'change_item', home: { key: moduleKey, title }, item });
+      apply({ do: 'change_item', home: homeOf(module), item });
     },
     /** `title`: of the lesson, if there is one by now. */
     stopWriting: (key: string, moduleKey: string, title?: string) => {
@@ -197,7 +213,12 @@ export function useEditor(draft: Draft, apply: (change: Change) => void) {
     tell(message, focus);
   };
   const desk: Desk = { draft, apply, act, tell, ask, close: () => setAsking(null) };
-  const actions = { ...moduleActions(desk), ...itemActions(desk), ...writeActions(desk) };
+  const actions = {
+    ...moduleActions(desk),
+    ...itemActions(desk),
+    ...hideActions(desk),
+    ...writeActions(desk),
+  };
   const drop = (drag: Drag) => {
     // Let go where it was: nothing changes, so there is nothing to say either.
     const refused = markOf(draft, drag) ? land(draft, drag, actions) : null;

@@ -11,6 +11,8 @@ import {
 import { stillOpen } from '../access.js';
 import { type LaunchRequest } from '../launch.js';
 import { type MyCourse } from '../my-course.js';
+import { closedUntil } from './opening.js';
+import { isShown, THE_ITEM } from './shown.js';
 
 const { attempts, courseItems, courseModules, enrolments, scormPackages, scormAttempts } = schema;
 
@@ -32,6 +34,8 @@ export interface LessonInOrder {
   id: string;
   title: string;
   state: LearnerState;
+  /** When its date comes. Null or left out once it has, or without one. */
+  opensAt?: string | null;
 }
 
 export type LessonBefore = Pick<LessonInOrder, 'id' | 'title'> & {
@@ -39,27 +43,39 @@ export type LessonBefore = Pick<LessonInOrder, 'id' | 'title'> & {
   alternatives?: string[];
   /** Only in a preview: sets of lessons, one of which is enough. */
   enough?: string[][];
+  /** It waits for a day, its own or that of a lesson before it, and not only for the learner. */
+  opensAt?: string;
 };
+
+/** The later of two dates to come. They are text of one form, so they compare as they are. */
+function dateOf(
+  opensAt: string | null | undefined,
+  before: LessonBefore | undefined,
+): Pick<LessonBefore, 'opensAt'> {
+  const latest = [opensAt ?? '', before?.opensAt ?? ''].sort().at(-1);
+  return latest ? { opensAt: latest } : {};
+}
 
 /**
  * What each lesson that cannot be opened yet opens after: the last one before it that is still to
- * be completed. What was started or completed stays open, so the first one left to do always is.
+ * be completed. What was started or completed stays open, so the first one left to do always is, or
+ * has a date to come: then the ones after it say that date.
  */
 export function opensAfterIn(lessons: readonly LessonInOrder[]): Map<string, LessonBefore> {
   const waiting = new Map<string, LessonBefore>();
   let toDo: LessonBefore | undefined;
-  for (const { id, title, state, optional } of lessons) {
+  for (const { id, title, state, optional, opensAt } of lessons) {
     if (toDo && state === 'not_started') {
       waiting.set(id, toDo);
     }
     if (!optional && state !== 'completed') {
-      toDo = { id, title };
+      toDo = { id, title, ...dateOf(opensAt, toDo) };
     }
   }
   return waiting;
 }
 
-/** How far one person is in each lesson of a course, in order. */
+/** How far one person is in each lesson of a course they see, in order. A hidden one holds up none. */
 async function lessonsOf(
   tx: Transaction,
   { courseId, userId, organisationId }: LaunchRequest,
@@ -70,6 +86,7 @@ async function lessonsOf(
       title: courseItems.title,
       optional: courseItems.optional,
       attempt: attempts,
+      opensAt: closedUntil(THE_ITEM, sql`enrolments`),
       ...orderColumns,
     })
     .from(courseItems)
@@ -93,7 +110,7 @@ async function lessonsOf(
       and(
         eq(courseItems.organisationId, organisationId),
         eq(courseItems.courseId, courseId),
-        isNull(courseItems.removedAt),
+        isShown(THE_ITEM),
       ),
     )
     .orderBy(asc(courseModules.position), asc(courseItems.position));
@@ -153,7 +170,7 @@ function canContinue(
   );
 }
 
-export function waitingIn(lessons: OrderedLesson[], inOrder: boolean) {
+function waitingForLessons(lessons: OrderedLesson[], inOrder: boolean) {
   const waiting = applyOrders(lessons, new Map());
   if (!inOrder) {
     return waiting;
@@ -167,6 +184,20 @@ export function waitingIn(lessons: OrderedLesson[], inOrder: boolean) {
   for (const [id, before] of course) {
     const rule = waiting.get(id);
     waiting.set(id, rule ? bothOf(before, rule) : before);
+  }
+  return waiting;
+}
+
+/**
+ * What each lesson of a course waits for. One with a date to come waits for that day whatever its
+ * learner does, so it names itself, and no lesson that would open it.
+ */
+export function waitingIn(lessons: OrderedLesson[], inOrder: boolean) {
+  const waiting = waitingForLessons(lessons, inOrder);
+  for (const { id, title, opensAt } of lessons) {
+    if (opensAt) {
+      waiting.set(id, { id, title, alternatives: [], ...dateOf(opensAt, waiting.get(id)) });
+    }
   }
   return waiting;
 }

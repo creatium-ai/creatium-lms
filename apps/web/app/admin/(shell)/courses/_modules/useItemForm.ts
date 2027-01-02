@@ -1,12 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import type { FieldErrors } from '../_form/course-form';
 import { filledIn, type Filled } from '../_form/link-shown';
 import { focusFirst } from '../_form/useCourseForm';
 import { asVideoLink } from '../_form/video-page';
 import type { DraftItem } from './draft';
-import { checkItem, itemValues, type ItemValues } from './item-form';
+import { checkItem, itemValues, type ItemErrors, type ItemValues } from './item-form';
+import { OPENING_ID } from './OpeningField';
 
 export interface ItemFormOptions {
   item: DraftItem;
@@ -26,12 +26,16 @@ function changed(
 
 /** What is typed about an item, what is wrong with it, and handing it over. */
 export function useItemForm({ item, onSave }: ItemFormOptions) {
-  const [errors, setErrors] = useState<FieldErrors>({});
+  const [errors, setErrors] = useState<ItemErrors>({});
   const [{ values }, setFilled] = useState<Filled<ItemValues>>(() => ({
     values: itemValues(item),
   }));
-  const set = (change: Partial<ItemValues>) =>
+  const set = (change: Partial<ItemValues>) => {
     setFilled((now) => changed(now, change, item.started));
+    if ('opens' in change) {
+      setErrors((now) => ({ ...now, opens: undefined }));
+    }
+  };
   const choose = (kind: ItemValues['kind']) => {
     setErrors({});
     set({ kind });
@@ -45,6 +49,8 @@ export function useItemForm({ item, onSave }: ItemFormOptions) {
     setErrors(checked.ok ? {} : checked.errors);
     if (checked.ok) {
       onSave(checked.item);
+    } else if (Object.keys(checked.errors).join() === 'opens') {
+      document.getElementById(OPENING_ID)?.focus();
     } else {
       focusFirst(checked.errors);
     }

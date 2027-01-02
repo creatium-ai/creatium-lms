@@ -101,6 +101,39 @@ describe('a course from a file', () => {
     ]);
   });
 
+  it('keeps a hidden module and a hidden lesson hidden', async () => {
+    const files = place();
+    await expectFiles(t.db, org, [files]);
+    const made = wholeCourse(files);
+    made.modules![0]!.items[1]!.hidden = true;
+    made.modules![1]!.hidden = true;
+    await add(made);
+    const modules = await storedModules.modulesOf(t.db, made.id);
+    const items = await storedModules.itemsOf(t.db, made.id);
+    expect(modules.map(({ hidden }) => hidden)).toEqual([false, true]);
+    expect(items.filter(({ hidden }) => hidden).map(({ id }) => id)).toEqual([
+      made.modules![0]!.items[1]!.id,
+    ]);
+  });
+
+  it('keeps the day a module and a lesson open', async () => {
+    const files = place();
+    await expectFiles(t.db, org, [files]);
+    const made = wholeCourse(files);
+    const opensAt = new Date('2095-01-05T09:00:00Z');
+    Object.assign(made.modules![0]!.items[1]!, { opensAt });
+    Object.assign(made.modules![1]!, { opensAfterDays: 3 });
+    await add(made);
+    expect(await storedModules.modulesOf(t.db, made.id)).toMatchObject([
+      { opensAt: null, opensAfterDays: null },
+      { opensAt: null, opensAfterDays: 3 },
+    ]);
+    expect(await storedModules.itemsOf(t.db, made.id)).toMatchObject([
+      { opensAt: null, opensAfterDays: null },
+      { opensAt, opensAfterDays: null },
+    ]);
+  });
+
   it('plays its uploaded video, with captions', async () => {
     const file = videoFile(org);
     await expectFiles(t.db, org, [file.storageKey]);

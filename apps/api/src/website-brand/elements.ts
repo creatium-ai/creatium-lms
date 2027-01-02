@@ -9,13 +9,13 @@ const MOST_ELEMENTS = 20_000;
 
 class Enough extends Error {}
 
-/** A page as a tree. One that is far too deep or too long is read up to there. */
-export function treeOf(html: string): Node {
+/** `isWhole` is false for a page that is far too deep or too long: the tree ends there. */
+function readTree(html: string): { tree: Node; isWhole: boolean } {
   let tree = defaultTreeAdapter.createDocument();
   let depth = 0;
   let elements = 0;
   try {
-    return parse(html, {
+    const whole = parse(html, {
       treeAdapter: {
         ...defaultTreeAdapter,
         createDocument: () => (tree = defaultTreeAdapter.createDocument()),
@@ -31,12 +31,22 @@ export function treeOf(html: string): Node {
         },
       },
     });
+    return { tree: whole, isWhole: true };
   } catch (error) {
     if (error instanceof Enough) {
-      return tree;
+      return { tree, isWhole: false };
     }
     throw error;
   }
+}
+
+/** A page as a tree. One that is far too deep or too long is read up to there. */
+export const treeOf = (html: string): Node => readTree(html).tree;
+
+/** A page as a tree, or undefined where `treeOf` would leave some of it out. */
+export function wholeTreeOf(html: string): Node | undefined {
+  const { tree, isWhole } = readTree(html);
+  return isWhole ? tree : undefined;
 }
 
 export const attributeOf = ({ attrs }: Element, name: string): string | undefined =>

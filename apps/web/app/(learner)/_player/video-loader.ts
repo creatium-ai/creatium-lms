@@ -25,7 +25,7 @@ export interface LoaderHooks {
   /** The player is about to load something else: count the play time up to now. */
   leaving(): void;
   /** What it loads is another file, which nothing was shown of. */
-  replaced(by: Playback): void;
+  replaced(): void;
   /** Settles once the last report is answered: it may still carry the place in the old file. */
   saved(): Promise<unknown>;
 }
@@ -177,11 +177,12 @@ export class VideoLoader {
     this.hooks.leaving();
     this.holdPlace();
     if (another) {
-      this.hooks.replaced(next);
+      this.hooks.replaced();
       this.videoId = next.videoId;
       this.restartAt = 0;
     }
-    this.hooks.flag({ broken: null });
+    // Even the same file can have a different set of captions at its renewed address.
+    this.hooks.flag({ broken: null, replacedBy: next });
     this.video.src = this.hooks.calls.mediaAddress(next);
     this.watchLoading();
   }

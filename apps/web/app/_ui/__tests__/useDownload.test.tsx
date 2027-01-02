@@ -1,3 +1,4 @@
+import { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { navigation, resetNavigation } from '../../../test/next-navigation';
@@ -86,4 +87,28 @@ it('says it when nothing answers', async () => {
   send.mockRejectedValue(new TypeError('offline'));
   click('Download');
   await waitFor(() => expect(statusText()).toMatch(/could not be made/));
+});
+
+it('saves nothing when a 200 response breaks mid-file and lets the person retry', async () => {
+  // jsdom provides Response but not the stream constructor.
+  vi.stubGlobal('ReadableStream', NodeReadableStream);
+  const interrupted = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('PK'));
+    },
+    pull(controller) {
+      controller.error(new TypeError('Connection lost'));
+    },
+  });
+  send.mockResolvedValueOnce(new Response(interrupted, { status: 200 }));
+  click('Download');
+  await waitFor(() => expect(statusText()).toMatch(/could not be made/));
+  expect(saved).toEqual([]);
+  expect(send).toHaveBeenCalledTimes(1);
+
+  send.mockResolvedValueOnce(new Response('PK'));
+  click('Download');
+  await waitFor(() => expect(statusText()).toBe('Download started.'));
+  expect(saved).toHaveLength(1);
+  expect(send.mock.calls).toEqual([['/data'], ['/data']]);
 });

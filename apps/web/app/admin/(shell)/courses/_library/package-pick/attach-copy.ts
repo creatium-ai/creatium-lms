@@ -2,9 +2,14 @@ import type { CourseModules } from '../../../../../_api/course-shape';
 import type { ApiFailure } from '../../../../../_api/call';
 import type { AttachLibraryPackageAnswer } from '../../_actions/attach-library-package';
 
+export interface PackageReview {
+  modules: CourseModules | null;
+  published?: true;
+}
+
 export interface AttachNotice {
   message: string;
-  review?: { modules: CourseModules | null };
+  review?: PackageReview;
   chooseAgain?: boolean;
 }
 
@@ -28,7 +33,7 @@ const REFUSED: Readonly<Record<string, string>> = {
 function packageRefusal(paths: ApiFailure['paths']): AttachNotice {
   return {
     message: paths?.includes('ordered_package_already_in_course')
-      ? 'This SCORM package is already in the course. Choose another package.'
+      ? 'This course has active or recently removed lessons from this SCORM package. Choose another package.'
       : CHOOSE_AGAIN.package_refused,
     chooseAgain: true,
   };
@@ -37,12 +42,13 @@ function packageRefusal(paths: ApiFailure['paths']): AttachNotice {
 function refusedNotice({ code, paths }: ApiFailure): AttachNotice {
   switch (code) {
     case 'conflict':
-      return {
-        message: paths?.includes('wasPublished')
-          ? 'The course was published. Review it before attaching a package.'
-          : CHANGED,
-        review: { modules: null },
-      };
+      if (paths?.includes('wasPublished')) {
+        return {
+          message: 'The course was published. Review it before attaching a package.',
+          review: { modules: null, published: true },
+        };
+      }
+      return { message: CHANGED, review: { modules: null } };
     case 'modules_changed':
       return { message: CHANGED, review: { modules: null } };
     case 'not_found':

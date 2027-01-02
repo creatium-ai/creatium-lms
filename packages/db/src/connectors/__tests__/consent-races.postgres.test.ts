@@ -46,7 +46,7 @@ describe.skipIf(!url)('a no to a source at the same moment as', { timeout: 60_00
   beforeEach(async () => {
     const organisationId = await seedOrganisation(db);
     const id = await seedPerson(db, organisationId, { status: 'active' });
-    me = { id, organisationId, requestId: null };
+    me = { id, organisationId, requestId: 'consent-race' };
     const accounts = ['linear', 'jira'].map((provider) => ({ organisationId, provider }));
     const key = { sealedKey: 'made-up', sealedWith: 'made-up' };
     await db
@@ -267,7 +267,11 @@ describe.skipIf(!url)('a no to a source at the same moment as', { timeout: 60_00
     });
 
     it('leaves the yes of an account that they went to connect after it', async () => {
-      await refuse();
+      const no = await refuse();
+      // Sign-in starts are rounded down to milliseconds. A refusal in the same millisecond can win.
+      await real.pool.query("SELECT pg_sleep_until($1::timestamptz + interval '1 millisecond')", [
+        no.recordedAt,
+      ]);
       const comeBack = await leave('linear');
 
       await comeBack();
@@ -284,7 +288,7 @@ describe.skipIf(!url)('two admins who add the first app at once', { timeout: 60_
     try {
       const organisationId = await seedOrganisation(db);
       const id = await seedPerson(db, organisationId, { status: 'active' });
-      const me = { id, organisationId, requestId: null };
+      const me = { id, organisationId, requestId: 'first-app-race' };
       const key = { provider: 'jira', sealedKey: 'made-up', sealedWith: 'made-up' };
       const add = (clientId: string, on: Database = db) =>
         saveApp(on, me, OWN, { ...key, clientId });

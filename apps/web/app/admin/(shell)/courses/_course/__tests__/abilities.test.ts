@@ -4,6 +4,7 @@ import { abilitiesOf } from '../abilities';
 
 const NOTHING = {
   manageCourses: false,
+  sendAnnouncements: false,
   readProgress: false,
   enrol: false,
   remove: false,
@@ -12,6 +13,7 @@ const NOTHING = {
 };
 const EVERYTHING = {
   manageCourses: true,
+  sendAnnouncements: true,
   readProgress: true,
   enrol: true,
   remove: true,

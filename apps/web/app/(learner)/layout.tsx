@@ -8,6 +8,8 @@ import { PhoneCode } from '../_phone/Code';
 import { phoneHome } from '../_phone/home';
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../_auth/session';
 import { LmsTab } from '../_lms/LmsTab';
+import { openPolicy } from '../_policies/open-policy';
+import { LearnerPolicy } from '../_policies/PolicyScreen';
 import { forLms } from '../_lms/page-param';
 import { signInPage } from '../admin/_entry/state-screen';
 import { StateScreen } from '../admin/_ui/StateCard';
@@ -42,19 +44,26 @@ async function brandWithPicture() {
   return { brand, theme };
 }
 
+/** Asked beside what the frame needs, so a page waits for nothing longer. */
+async function policyFirst() {
+  const who = decideLearner(await loadLearner());
+  return who.kind === 'learner' ? openPolicy(who.me) : null;
+}
+
 async function loadFrame() {
-  const [who, account, { brand, theme }, coach] = await Promise.all([
+  const [who, account, { brand, theme }, coach, policy] = await Promise.all([
     loadLearner(),
     loadAccount(),
     brandWithPicture(),
     loadCoach(),
+    policyFirst(),
   ]);
   const decision = decideLearner(who);
   if (decision.kind === 'learner' && coach?.image?.startsWith('/learner-api/')) {
     const image = forLms(coach.image, decision.me.organisationId);
-    return { decision, account, brand, theme, coach: { ...coach, image } };
+    return { decision, account, brand, theme, coach: { ...coach, image }, policy };
   }
-  return { decision, account, brand, theme, coach };
+  return { decision, account, brand, theme, coach, policy };
 }
 
 const personOf = (me: Me): LearnerPerson => ({
@@ -112,7 +121,7 @@ const PHONE = (
 
 /** The theme's frame, and the page or why it cannot be shown. Each page checks again for itself. */
 export default async function LearnerLayout({ children }: { children: ReactNode }) {
-  const { decision, account, brand: view, theme, coach } = await loadFrame();
+  const { decision, account, brand: view, theme, coach, policy } = await loadFrame();
   const { Shell, ground, id } = theme;
   const frame = { account, brand: brandOf(ground), signOutPath: SIGN_OUT_PATH };
   if (decision.kind === 'state') {
@@ -136,15 +145,15 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
       <LmsTab id={me.organisationId} />
       <Shell
         {...frame}
-        person={personOf(me)}
+        person={policy ? null : personOf(me)}
         brand={{ ...brand, picture: logo ?? brand.picture }}
         look={view.look}
         background={background}
-        coach={coach}
-        phone={PHONE}
+        coach={policy ? null : coach}
+        phone={policy ? undefined : PHONE}
       >
         <Unseen key={me.organisationId} icon={icon} logo={logo} id={id} />
-        <FrameTheme value={id}>{children}</FrameTheme>
+        <FrameTheme value={id}>{policy ? <LearnerPolicy policy={policy} /> : children}</FrameTheme>
       </Shell>
     </>,
   );

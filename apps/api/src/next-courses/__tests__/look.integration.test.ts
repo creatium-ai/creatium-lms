@@ -1,6 +1,6 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type Database, schema } from '@open-lms/db';
+import { type Database, readJobs, requestRetry, schema } from '@open-lms/db';
 import {
   finishCourse,
   openTestDb,
@@ -11,6 +11,7 @@ import {
   standing,
   type OpenTestDb,
 } from '@open-lms/db/testing';
+import { trackJob } from '../../jobs/track.js';
 import { looksIn, startNextCourses } from '../look.js';
 
 const { enrolments, organisations } = schema;
@@ -149,6 +150,48 @@ describe('the look for people who were not given the next course', () => {
 describe('a company that could not be given its courses', () => {
   const FAILS = () => Promise.reject(AWAY);
   const BUSY = () => Promise.resolve({ status: 'busy' });
+
+  it('allows a retry when another worker already gave the only course that would succeed', async () => {
+    const first = await missed(longAgo());
+    const work = vi.fn((run: () => unknown) => run()).mockImplementationOnce(BUSY);
+    const look = looksIn(withDb('transaction', work), log);
+    await look();
+    await looksIn(t.db, log)();
+    expect(await standing(t.db, first.next)).toEqual([first.userId]);
+
+    const other = await missed();
+    const track = trackJob(t.db, 'next-courses', log);
+    await t.db.execute(
+      sql`alter table enrolments add constraint refuse_grant check (false) not valid`,
+    );
+    try {
+      await track(look);
+    } finally {
+      await t.db.execute(sql`alter table enrolments drop constraint refuse_grant`);
+    }
+    expect(await standing(t.db, other.next)).toEqual([]);
+    const [run] = await readJobs(t.db);
+    expect(run).toMatchObject({ outcome: 'failed', failures: 1 });
+    expect(await requestRetry(t.db, 'next-courses', run.runId)).toBe('requested');
+
+    work.mockClear();
+    expect(await track(look, true)).toBe(true);
+    expect(work).toHaveBeenCalledTimes(1);
+    expect(await standing(t.db, first.next)).toEqual([first.userId]);
+    expect(await standing(t.db, other.next)).toEqual([other.userId]);
+  });
+
+  it('keeps a real grant alongside a failure partial', async () => {
+    const one = await missed();
+    const two = await missed();
+    const work = vi.fn((run: () => unknown) => run()).mockImplementationOnce(FAILS);
+    await trackJob(t.db, 'next-courses', log)(looksIn(withDb('transaction', work), log));
+    const [run] = await readJobs(t.db);
+    expect(run).toMatchObject({ outcome: 'partly', failures: 1 });
+    expect(await requestRetry(t.db, 'next-courses', run.runId)).toBe('refused');
+    const given = [...(await standing(t.db, one.next)), ...(await standing(t.db, two.next))];
+    expect(given).toHaveLength(1);
+  });
 
   it.each([
     ['failed', FAILS],

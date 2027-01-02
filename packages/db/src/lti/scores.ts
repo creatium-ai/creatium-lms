@@ -25,7 +25,10 @@ export interface ScoreRecord {
   completed: boolean;
 }
 
-/** `stale`: a score as new or newer is already kept; AGS says to ignore it, not to fail. */
+/**
+ * `stale`: a score as new or newer is already kept, or it is of work from before a renewal of the
+ * certificate. AGS says to ignore it, not to fail.
+ */
 export type ScoreRecordResult =
   'recorded' | 'stale' | 'no_line_item' | 'unknown_person' | 'not_enrolled';
 
@@ -40,6 +43,8 @@ interface LearnerRow {
   userId: string | null;
   attemptId: string | null;
   isLesson: boolean;
+  /** Whether they take the course again, so a score without an attempt is of the time before. */
+  renews: boolean;
 }
 
 // The course or lesson must still launch this tool, and the learner be active with a standing
@@ -48,7 +53,7 @@ async function learnerOf(
   tx: Transaction,
   scope: ToolScope,
   record: ScoreRecord,
-): Promise<Learner | 'no_line_item' | 'unknown_person' | 'not_enrolled'> {
+): Promise<Learner | Exclude<ScoreRecordResult, 'recorded'>> {
   const subject = UUID.test(record.subject) ? record.subject : null;
   const [row] = await rowsIn<LearnerRow>(
     tx,
@@ -57,8 +62,12 @@ async function learnerOf(
            join users u on u.id = e.user_id and u.status = 'active'
            where e.course_id = li.course_id and e.user_id = s.user_id and e.removed_at is null
              and ${stillOpen()}
-            and a.item_id is not distinct from li.item_id
-           order by a.number desc limit 1) as "attemptId"
+            and a.item_id is not distinct from li.item_id and a.number > 0
+           order by a.number desc limit 1) as "attemptId",
+          exists (select 1 from enrolments e join course_renewals r on r.enrolment_id = e.id
+           join users u on u.id = e.user_id and u.status = 'active'
+           where e.course_id = li.course_id and e.user_id = s.user_id and e.removed_at is null
+             and ${stillOpen()} and r.finished_at is null) as "renews"
         from ${LIVE_LINE_ITEMS} li
         left join lti_subjects s on s.tool_id = li.tool_id and s.subject = ${subject}::uuid
         where li.id = ${record.lineItemId} and li.tool_id = ${scope.toolId}
@@ -67,19 +76,22 @@ async function learnerOf(
   if (!row) {
     return 'no_line_item';
   }
-  const { userId, attemptId, isLesson } = row;
+  const { userId, attemptId, isLesson, renews } = row;
   if (userId === null) {
     return 'unknown_person';
   }
-  return attemptId === null ? 'not_enrolled' : { userId, attemptId, isLesson };
+  if (attemptId === null) {
+    return renews ? 'stale' : 'not_enrolled';
+  }
+  return { userId, attemptId, isLesson };
 }
 
 type Found = Awaited<ReturnType<typeof learnerOf>>;
 
 /**
  * Asked again and held, as the score is written by later statements. The attempt is held first, as
- * every writer does, a lesson's after the course's own. A person has one attempt at a course, but a
- * save may have taken a lesson out while this waited, so a lesson is looked up again.
+ * every writer does, a lesson's after the course's own. Then it is looked up again: while this
+ * waited, a save may have taken the lesson out, or a renewal may have set the attempt aside.
  */
 async function heldLearner(tx: Transaction, scope: ToolScope, record: ScoreRecord): Promise<Found> {
   const found = await learnerOf(tx, scope, record);
@@ -91,7 +103,25 @@ async function heldLearner(tx: Transaction, scope: ToolScope, record: ScoreRecor
   if (!(await holdAccess(tx, enrolmentOfAttempt(attemptId)))) {
     return 'not_enrolled';
   }
-  return found.isLesson ? learnerOf(tx, scope, record) : found;
+  return learnerOf(tx, scope, record);
+}
+
+/**
+ * Whether the score is of work from before a renewal of the certificate. A score names no launch,
+ * so its time tells: earlier than the first launch of this in the round that runs now.
+ */
+async function isOfEarlierRound(
+  tx: Transaction,
+  { attemptId }: Learner,
+  { timestamp }: ScoreRecord,
+): Promise<boolean> {
+  const [found] = await rowsIn<{ earlier: boolean }>(
+    tx,
+    sql`select a.started_at > ${timestamp}::timestamptz and exists (
+          select 1 from course_renewals r where r.enrolment_id = a.enrolment_id) as "earlier"
+        from attempts a where a.id = ${attemptId}`,
+  );
+  return found.earlier;
 }
 
 async function keepIfNewer(
@@ -165,7 +195,10 @@ export async function recordLtiScore(
     if (typeof learner === 'string') {
       return learner;
     }
-    if (!(await keepIfNewer(tx, scope, record, learner))) {
+    if (
+      (await isOfEarlierRound(tx, learner, record)) ||
+      !(await keepIfNewer(tx, scope, record, learner))
+    ) {
       return 'stale';
     }
     if (learner.isLesson) {

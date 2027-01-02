@@ -12,6 +12,8 @@ const CLEAR_OF_BAR = 112;
 export const Page = styled(PageStack)(({ theme }) => {
   return {
     ...fullPage(theme),
+    // The short shell already starts at the header inset. Do not subtract the desktop padding.
+    [theme.breakpoints.up('md')]: { [SHORT_SCREEN]: { marginTop: 0 } },
     width: '100%',
     maxWidth: 900,
     marginInline: 'auto',

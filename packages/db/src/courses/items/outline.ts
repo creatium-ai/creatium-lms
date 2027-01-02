@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type AttemptState } from '../attempt-state.js';
@@ -24,8 +24,11 @@ import {
   type OrderedLesson,
 } from '../scorm/order.js';
 import { type LearnerState, type LessonBefore, waitingIn, stateOf } from './in-order.js';
+import { closedUntil } from './opening.js';
+import { isShown, THE_ITEM } from './shown.js';
 
-const { attempts, courseItems, courseModules, courses, scormPackages, scormAttempts } = schema;
+const { attempts, courseItems, courseModules, courses, enrolments } = schema;
+const { scormPackages, scormAttempts } = schema;
 
 /** An item as its learner sees it before opening it. The address comes only with a launch. */
 export interface MyItem {
@@ -46,6 +49,8 @@ export interface MyItem {
   state: LearnerState;
   hasPrerequisites?: boolean;
   opensAfter?: LessonBefore;
+  /** Only without an enrolment: when it would open for a learner who starts now. */
+  opensAt?: string;
   attempt: AttemptState | null;
 }
 
@@ -93,18 +98,20 @@ function inOrder(modules: readonly MyModule[], waiting: Map<string, LessonBefore
   return modules.map((module) => ({ ...module, items: module.items.map(withBefore) }));
 }
 
-/** Each lesson of a course, with how far an enrolment is in it. Without one nothing is started. */
+/** Each lesson of a course that learners see, with how far an enrolment is in it. Without one nothing is started. */
 function rowsOf(
   db: Database,
   { courseId, enrolmentId }: { courseId: string; enrolmentId: string | null },
 ) {
   const isTheirs = enrolmentId === null ? sql`false` : eq(attempts.enrolmentId, enrolmentId);
+  const isTheirEnrolment = enrolmentId === null ? sql`false` : eq(enrolments.id, enrolmentId);
   return db
     .select({
       ...orderColumns,
       moduleId: courseModules.id,
       moduleTitle: courseModules.title,
       isInOrder: courses.inOrder,
+      opensAt: closedUntil(THE_ITEM, sql`enrolments`),
       item: courseItems,
       attempt: attempts,
     })
@@ -115,13 +122,14 @@ function rowsOf(
       and(
         eq(courseItems.moduleId, courseModules.id),
         eq(courseItems.courseId, courseModules.courseId),
-        isNull(courseItems.removedAt),
+        isShown(THE_ITEM),
       ),
     )
+    .leftJoin(enrolments, isTheirEnrolment)
     .leftJoin(attempts, and(isTheirs, eq(attempts.itemId, courseItems.id)))
     .leftJoin(scormPackages, currentPackage)
     .leftJoin(scormAttempts, ownRun)
-    .where(eq(courseModules.courseId, courseId))
+    .where(and(eq(courseModules.courseId, courseId), eq(courseModules.hidden, false)))
     .orderBy(asc(courseModules.position), asc(courseItems.position));
 }
 
@@ -136,13 +144,17 @@ export async function modulesOf(
   const rows = await rowsOf(db, of);
   const modules = new Map<string, MyModule>();
   const lessons: OrderedLesson[] = [];
-  for (const { moduleId, moduleTitle, item, attempt, order, upload, status } of rows) {
+  for (const { moduleId, moduleTitle, item, attempt, opensAt, ...rule } of rows) {
     const module = modules.get(moduleId) ?? { id: moduleId, title: moduleTitle, items: [] };
     modules.set(moduleId, module);
     if (item) {
       const lesson = toMyItem(item, attempt);
-      module.items.push(order?.rule ? { ...lesson, hasPrerequisites: true } : lesson);
-      lessons.push({ ...lesson, optional: item.optional, order, upload, status });
+      module.items.push({
+        ...lesson,
+        ...(rule.order?.rule && { hasPrerequisites: true }),
+        ...(of.enrolmentId === null && opensAt && { opensAt }),
+      });
+      lessons.push({ ...lesson, ...rule, optional: item.optional, opensAt });
     }
   }
   const waiting = of.rulesOnly

@@ -3,9 +3,10 @@ import { ShellLink } from '../../../admin/_ui/parts';
 import { AccessLine } from '../../_courses/AccessLine';
 import { DueDay } from '../../_courses/DueDay';
 import { LocalDate } from '../../_courses/LocalDate';
+import { NextOpening } from '../../_learning/LockReason';
 import { lessonsText } from '../../_learning/lessons-text';
 import { isBegun, nextItemOf, progressOf, type Course } from '../../_learning/model';
-import { EarnedCertificate } from '../../_certificates/EarnedCertificate';
+import { CourseAward } from '../../_certificates/CourseAward';
 import { Cover } from './Cover';
 import styles from './course.module.css';
 import ui from './ui.module.css';
@@ -66,17 +67,19 @@ export function RequiredLessonsLeft({ count }: { count: number }): JSX.Element |
 }
 
 function Finished({ course }: { course: Course }): JSX.Element | null {
-  if (course.finishedOn === null) {
-    return null;
+  const { finishedOn, renewing } = course;
+  const certificate = <CourseAward course={course} />;
+  if (finishedOn === null) {
+    return renewing ? <div className={styles.finished}>{certificate}</div> : null;
   }
   const { done, total } = progressOf(course);
   return (
     <div className={styles.finished}>
       <p>
-        Completed <LocalDate iso={course.finishedOn} />
+        Completed <LocalDate iso={finishedOn} />
       </p>
       {!course.marked && <RequiredLessonsLeft count={total - done} />}
-      <EarnedCertificate courseId={course.id} />
+      {certificate}
     </div>
   );
 }
@@ -84,7 +87,11 @@ function Finished({ course }: { course: Course }): JSX.Element | null {
 function Go({ course }: { course: Course }): JSX.Element | null {
   const next = nextItemOf(course);
   if (next === undefined) {
-    return null;
+    return (
+      <div className={styles.opens}>
+        <NextOpening course={course} />
+      </div>
+    );
   }
   return (
     <div className={styles.go}>

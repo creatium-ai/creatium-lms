@@ -139,6 +139,22 @@ describe('GET /progress/courses for a manager over a unit', () => {
   });
 });
 
+describe('the gradebook download for a manager over a unit', () => {
+  it('exports each visible person once and records only those rows', async () => {
+    const path = `/progress/courses/${courses.Everyone}/gradebook/export`;
+    const file = await get(path, {}, manager).expect(200);
+    const rows = file.text.trimEnd().split('\r\n').slice(1);
+    // Bo belongs to two teams under Sales. Eve and Flo belong to neither.
+    expect(rows.map((row) => row.split(',')[0])).toEqual(['"Ada"', '"Bo"']);
+
+    const events = await w.db
+      .select()
+      .from(schema.auditEvents)
+      .where(eq(schema.auditEvents.action, 'course.learners_exported'));
+    expect(events).toMatchObject([{ actorId: manager.id, details: { rows: '2' } }]);
+  });
+});
+
 describe('GET /progress/courses/:courseId/learners for a manager over a unit', () => {
   const learners = (course: string, query: Record<string, string> = {}, caller = manager) =>
     get(`/progress/courses/${courses[course]}/learners`, query, caller);

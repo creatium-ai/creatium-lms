@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DAY_CASES,
+  dayCase,
+  isGone,
   ORDER_CASES,
   type OrderCase,
 } from '../../../../../../packages/db/src/__tests__/lesson-order-cases';
@@ -95,7 +98,7 @@ const lessonsOf = ({ modules, optional = [] }: OrderCase) =>
       optional: optional.includes(at),
       lesson,
     }))
-    .filter(({ lesson }) => lesson !== 'removed')
+    .filter(({ lesson }) => !isGone(lesson))
     .map(({ lesson, ...named }) => ({ ...named, state: STATE[lesson as keyof typeof STATE] }));
 const STATE = { new: 'not_started', begun: 'in_progress', done: 'completed' } as const;
 
@@ -106,6 +109,13 @@ describe('what a lesson of a course in order waits for', () => {
   it.each(cases)('$name', (row) => {
     const locked = [...opensAfterIn(lessonsOf(row)).keys()].map(Number);
     expect(locked).toEqual(row.locked);
+  });
+});
+
+describe('lessons in order with a day to come', () => {
+  it.each(DAY_CASES)('$name', (row) => {
+    const { lessons, waits } = dayCase(row);
+    expect(Object.fromEntries(opensAfterIn(lessons))).toEqual(waits);
   });
 });
 

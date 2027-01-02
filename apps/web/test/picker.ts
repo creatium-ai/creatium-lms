@@ -2,6 +2,15 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, vi } from 'vitest';
 
+/** Keep the match off the opening page so a click waits for the typed search to finish. */
+export const matchFor =
+  <const T>(query: string, item: T) =>
+  async (text: unknown) => ({
+    kind: 'found' as const,
+    items: text === query ? [item] : [],
+    next: null,
+  });
+
 const optionNamed = (name: string) =>
   screen.queryAllByRole('option').find((option) => option.textContent?.startsWith(name));
 

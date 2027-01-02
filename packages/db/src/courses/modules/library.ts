@@ -3,6 +3,7 @@ import { librarySkillIds, type Selection } from '../../assessment-skills.js';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type CourseRow } from '../content-values.js';
+import { type Opening } from '../items/opening.js';
 import { notDeleted } from '../not-deleted.js';
 import { inOneLine } from './packages.js';
 import { type ItemContentValues, type KeptFile } from './values.js';
@@ -12,9 +13,10 @@ const { courses, libraryItems, videos } = schema;
 /** As long as the API and the table let the description of an item be. */
 const MAX_DESCRIPTION = 500;
 
-/** An item as an author sends it. Without `content` it keeps what it has. */
-export interface SentItem {
+/** An item as an author sends it. Without `content` it keeps what it has, and so for its opening. */
+export interface SentItem extends Partial<Opening> {
   optional?: boolean;
+  hidden?: boolean;
   id?: string;
   title: string;
   description: string | null;
@@ -22,16 +24,18 @@ export interface SentItem {
 }
 
 /** A new item that is a copy of one in the library. What is left out is copied too. */
-export interface SentCopy {
+export interface SentCopy extends Partial<Opening> {
   optional?: boolean;
+  hidden?: boolean;
   libraryItemId: string;
   title?: string;
   description?: string | null;
 }
 
-export interface SentModule {
+export interface SentModule extends Partial<Opening> {
   id?: string;
   title: string;
+  hidden?: boolean;
   items: (SentItem | SentCopy)[];
 }
 
@@ -176,7 +180,8 @@ export async function copiedIn(
         return { module, item };
       }
       const copy = 'item' in found ? copyOf(found.item, each) : copyOfUpload(found.course, each);
-      items.push({ ...copy, optional: each.optional });
+      const { optional, hidden, opensAt, opensAfterDays } = each;
+      items.push({ ...copy, optional, hidden, opensAt, opensAfterDays });
     }
     modules.push({ ...rest, items });
   }

@@ -28,6 +28,7 @@ import { mayOpenAt, toolsAreOff } from '../lti/opens-at.js';
 import { actorOf } from '../people/answer.js';
 import { noFile, notOffered } from './course-modules-refusals.js';
 import { noSuchCourse, notOpenable, toContent, toContentValues } from './course-shapes.js';
+import { sentOpening, shownMarks } from './lesson-opening.js';
 import { fileGone, pageChangedSince, toFileValues } from './file-values.js';
 import { REFUSALS } from './module-refusals.js';
 import { toPageValues } from './page-values.js';
@@ -38,16 +39,13 @@ import { openedOverHttp, openedWhileOff, toolGone } from './tool-lesson-refusals
 const ACCESS = 'courses.manage';
 const PATH = '/courses/:courseId/modules';
 
-function toItem(
-  { id, title, description, started, optional, ...columns }: ShownItem,
-  files: ItemFiles,
-) {
+function toItem({ id, title, description, started, ...columns }: ShownItem, files: ItemFiles) {
   const video = files.videos.get(columns.videoId ?? '');
   const content = toContent(columns, video, files.lessonFiles.get(columns.fileId ?? ''));
   if (content === null) {
     throw new Error(`item ${id} has nothing to open`);
   }
-  return { id, title, description, content, started, ...(optional && { optional }) };
+  return { id, title, description, content, started, ...shownMarks(columns) };
 }
 
 export async function toCourseModules(
@@ -59,8 +57,9 @@ export async function toCourseModules(
   const packageOf = await packageTeller(db, organisationId, course.courseId, items);
   return {
     ...course,
-    modules: modules.map((module) => ({
+    modules: modules.map(({ hidden, opensAt, opensAfterDays, ...module }) => ({
       ...module,
+      ...shownMarks({ hidden, opensAt, opensAfterDays }),
       items: module.items.map((item) => ({ ...toItem(item, files), package: packageOf(item) })),
     })),
   };
@@ -85,9 +84,11 @@ function toItemContent(content: ItemContentInput): ItemContentValues | KeptFile 
   return { ...toContentValues(content), ...linkShown(content), kind, contentUrl: url ?? '' };
 }
 
-const toSentItem = ({ id, title = '', description, content, optional }: SavedItem): SentItem => ({
+const toSentItem = ({ id, title = '', description, content, ...marks }: SavedItem): SentItem => ({
   ...known(id),
-  optional,
+  optional: marks.optional,
+  hidden: marks.hidden,
+  ...sentOpening(marks.opens),
   title,
   description: description || null,
   ...(content ? { content: toItemContent(content) } : {}),
@@ -95,17 +96,21 @@ const toSentItem = ({ id, title = '', description, content, optional }: SavedIte
 
 const toSentCopy = (
   libraryItemId: string,
-  { title, description, optional }: SavedItem,
+  { title, description, optional, hidden, opens }: SavedItem,
 ): SentCopy => ({
   optional,
+  hidden,
+  ...sentOpening(opens),
   libraryItemId: libraryItemId.toLowerCase(),
   ...(title === undefined ? {} : { title }),
   ...(description === undefined ? {} : { description: description || null }),
 });
 
-const toSentModule = ({ id, title, items }: SavedModule): SentModule => ({
+const toSentModule = ({ id, title, hidden, opens, items }: SavedModule): SentModule => ({
   ...known(id),
   title,
+  hidden,
+  ...sentOpening(opens),
   items: items.map((item) =>
     item.libraryItemId ? toSentCopy(item.libraryItemId, item) : toSentItem(item),
   ),

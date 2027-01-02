@@ -23,6 +23,7 @@ const STATUS = {
   job_changed: 409,
   modules_changed: 409,
   library_item_unavailable: 409,
+  item_not_openable: 409,
   too_many_requests: 429,
   auth_unavailable: 503,
   internal: 500,

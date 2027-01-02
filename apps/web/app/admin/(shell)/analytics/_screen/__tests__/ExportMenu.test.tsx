@@ -108,6 +108,40 @@ describe('what Export offers', () => {
   });
 });
 
+describe('retrying a failed totals export', () => {
+  const failure = () => screen.queryByText(/The file could not be made/);
+
+  it('keeps the warning for a people export and until the totals form actually submits', async () => {
+    renderInTheme(<AnalyticsScreen view={inSales()} everyone exportFailed />);
+    await choose('Overdue');
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(failure()).toBeTruthy();
+    // The stub records a request without dispatching a submit event.
+    await choose('Totals, last 30 days');
+    expect(failure()).toBeTruthy();
+  });
+
+  it.each([false, true])(
+    'retires only the previous totals warning on submit (team gone: %s)',
+    async (teamGone) => {
+      vi.mocked(HTMLFormElement.prototype.requestSubmit).mockRestore();
+      const page = () =>
+        renderInTheme(<AnalyticsScreen view={view({ teamGone })} everyone exportFailed />);
+      const { container, unmount } = page();
+      container
+        .querySelector('form')!
+        .addEventListener('submit', (event) => event.preventDefault());
+      expect(failure()).toBeTruthy();
+      await choose('Totals, last 30 days');
+      expect(failure()).toBeNull();
+      expect(Boolean(screen.queryByText(/That team is gone/))).toBe(teamGone);
+      unmount();
+      page();
+      expect(failure()).toBeTruthy();
+    },
+  );
+});
+
 describe('the people of every course as a file', () => {
   it('is saved under the choice and whom it is of', async () => {
     show();

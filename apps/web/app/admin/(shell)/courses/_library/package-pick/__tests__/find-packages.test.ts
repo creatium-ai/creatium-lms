@@ -50,7 +50,9 @@ it.each(['scorm', 'cmi5'] as const)(
       }),
     ).toEqual({
       kind: 'found',
-      items: [{ id: LIBRARY_ITEM_ID, title: 'Our pricing page' }],
+      items: [
+        { id: LIBRARY_ITEM_ID, title: 'Our pricing page', createdAt: aLibraryItem().createdAt },
+      ],
       next: 'next/page+1',
     });
     const [query] = vi.mocked(fetchLibrary).mock.calls[0] ?? [];

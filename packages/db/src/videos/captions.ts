@@ -66,10 +66,24 @@ async function languagesOf(db: Database | Transaction, videoId: string): Promise
   return rows.map((row) => row.language);
 }
 
+/** Read only the per-language save times in the same snapshot as the grant or preview. */
+export const captionTimes = (videoId: SQL) => sql<Record<string, string>>`(
+  select coalesce(jsonb_object_agg(t.language,
+    to_char(t.updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')), '{}'::jsonb)
+  from video_captions t where t.video_id = ${videoId})`;
+
+export async function listCaptionTimes(db: Database, video: VideoOf) {
+  const [found] = await db
+    .select({ times: captionTimes(sql`${videos.id}`) })
+    .from(videos)
+    .where(readyVideo(video));
+  return found?.times;
+}
+
 /** The languages a video has captions in. Undefined when the organisation has no such video. */
 export async function listCaptions(db: Database, video: VideoOf): Promise<string[] | undefined> {
-  const [found] = await db.select({ id: videos.id }).from(videos).where(readyVideo(video));
-  return found && (await languagesOf(db, video.videoId));
+  const times = await listCaptionTimes(db, video);
+  return times && Object.keys(times).sort();
 }
 
 /** Held to the end, so that two changes of one video count its languages one after the other. */

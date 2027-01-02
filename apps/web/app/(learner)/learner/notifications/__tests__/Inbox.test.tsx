@@ -209,16 +209,40 @@ it('keeps the inbox and retries the same cursor after a temporary failure', asyn
     .mockResolvedValueOnce(Response.json({}, { status: 503 }))
     .mockResolvedValueOnce(Response.json({ items: [], nextCursor: null }));
   show([item], 'older');
+  const more = screen.getByRole(button, { name: moreName });
+  more.scrollIntoView = vi.fn();
+  more.focus();
   press(moreName);
-  await screen.findByText('Could not load more notifications. Try again.');
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toBe('Could not load more notifications. Try again.');
+  expect(more.previousElementSibling).toBe(alert);
+  expect(document.activeElement).toBe(more);
+  expect(more.scrollIntoView).toHaveBeenCalledOnce();
   expect(screen.getByText(item.title)).toBeTruthy();
   press(moreName);
   await screen.findByText('0 more loaded.');
+  expect(screen.queryByRole('alert')).toBeNull();
   expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
     api + '?cursor=older',
     api + '?cursor=older',
   ]);
   expect(navigation.refresh).not.toHaveBeenCalled();
+});
+
+it('does not scroll back to a failed page request after focus moved away', async () => {
+  const reply = Promise.withResolvers<Response>();
+  fetcher.mockReturnValue(reply.promise);
+  show([item], 'older');
+  const more = screen.getByRole(button, { name: moreName });
+  more.scrollIntoView = vi.fn();
+  more.focus();
+  press(moreName);
+  const row = screen.getByRole(button, { name: /Fire safety/ });
+  row.focus();
+  await act(async () => reply.reject(new Error()));
+  expect(more.previousElementSibling).toBe(screen.getByRole('alert'));
+  expect(document.activeElement).toBe(row);
+  expect(more.scrollIntoView).not.toHaveBeenCalled();
 });
 
 it('has a quiet empty state', () => {

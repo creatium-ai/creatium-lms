@@ -5,19 +5,18 @@ import { useMemo, type JSX, type ReactNode } from 'react';
 import type { PageLoad } from '../../../_list/load-page';
 import type { ListNavigation } from '../../../_list/navigation';
 import { PageStack, ShellLink } from '../../../_ui/parts';
-import { reportPath } from '../../courses/_list/areas';
 import { analyticsHref, OVERVIEW, type AnalyticsState } from './address';
 import { TeamFilter } from './Controls';
 import { COURSES, COURSES_OF_TEAMS, TEAMS, TITLE } from './copy';
 import type { AnalyticsView, TeamPick } from './load';
-import { barOf, teamBarOf, type ProgressBar } from './numbers';
-import { teamHref } from './Previews';
+import { barOf, teamBars, type ProgressBar } from './numbers';
+import { courseHrefFor, teamHref } from './Previews';
 import { WholeList } from './WholeList';
 
 type Whole = PageLoad<AnalyticsState, ProgressBar>;
 
-function asBars<T>(view: PageLoad<AnalyticsState, T>, barFor: (row: T) => ProgressBar): Whole {
-  return view.kind === 'problem' ? view : { ...view, rows: view.rows.map(barFor) };
+function asBars<T>(view: PageLoad<AnalyticsState, T>, bars: (rows: T[]) => ProgressBar[]): Whole {
+  return view.kind === 'problem' ? view : { ...view, rows: bars(view.rows) };
 }
 
 export interface WholeListScreenProps {
@@ -41,7 +40,7 @@ export function WholeListScreen(props: WholeListScreenProps): JSX.Element {
   const isCourses = state.show === 'courses' && courses !== null;
   // The same rows stay the same view: another one tells the list that its next page is here.
   const shown = useMemo(
-    () => (isCourses ? asBars(courses, barOf) : asBars(teams, teamBarOf)),
+    () => (isCourses ? asBars(courses, (rows) => rows.map(barOf)) : asBars(teams, teamBars)),
     [isCourses, courses, teams],
   );
   const courseWords = everyone ? COURSES : COURSES_OF_TEAMS;
@@ -63,7 +62,7 @@ export function WholeListScreen(props: WholeListScreenProps): JSX.Element {
         words={words}
         refusedSearch={refusedSearch}
         nav={nav}
-        hrefOf={isCourses ? reportPath : ({ id }) => teamHref(state, id)}
+        hrefOf={isCourses ? courseHrefFor(state) : ({ id }) => teamHref(state, id)}
       />
     </PageStack>
   );

@@ -383,6 +383,18 @@ describe('a new lesson from an uploaded video', () => {
     expect(router.refresh).toHaveBeenCalled();
   });
 
+  it('offers lesson-specific advice when no upload can be cancelled', async () => {
+    vi.mocked(startUpload).mockResolvedValue({ ok: false, code: 'conflict' });
+    show();
+    await startNew();
+    choose();
+    const advice = await screen.findByText(/wait a few minutes and choose the file again/i);
+    expect(advice.textContent).toMatch(
+      /started this lesson with other content.*create a new lesson/i,
+    );
+    expect(advice.textContent).not.toMatch(/add the video as a lesson|cancel/i);
+  });
+
   it('says why the module takes no more', async () => {
     vi.mocked(startUpload).mockResolvedValue({ ok: false, code: 'module_full' });
     show();
@@ -447,10 +459,10 @@ describe('a lesson that has an uploaded video', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('is asked about before it is removed, as its file goes too', async () => {
+  it('asks before removal and explains how to restore the uploaded video', async () => {
     show();
     await fromMenu(E.remove);
-    expect(screen.getByRole('alertdialog').textContent).toContain(E.removeVideo);
+    expect(screen.getByRole('alertdialog').textContent).toContain(E.comesBack);
   });
 });
 

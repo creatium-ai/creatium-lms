@@ -81,7 +81,7 @@ function LearnerSurvey({ courseId, isDone }: SurveyCardProps): JSX.Element | nul
   return survey.end === null ? (
     <Questions survey={survey} />
   ) : (
-    <Focused>
+    <Focused onlyIfLost>
       <S.Closed>{C[survey.end]}</S.Closed>
     </Focused>
   );

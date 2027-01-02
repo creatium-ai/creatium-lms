@@ -67,7 +67,10 @@ let adminId: string;
 /** A lesson that opens a tool, its score column, and the same in the library. */
 async function seedToolLesson(): Promise<void> {
   toolId = (await seedLtiTool(old.db, oak, { deepLinkUrl })).id;
-  const { items } = await seedInModules(old.db, oak, [{ ...toolItem(toolId), optional: true }, {}]);
+  const { items } = await seedInModules(old.db, oak, [
+    { ...toolItem(toolId), optional: true, hidden: true, opensAfterDays: 14 },
+    {},
+  ]);
   [toolLesson] = items;
   ltiParams = JSON.stringify({
     toolId,
@@ -188,6 +191,9 @@ describe('writing a company into a new LMS', () => {
       expect.objectContaining({
         id: toolLesson,
         optional: expect.stringMatching(/^t/),
+        hidden: expect.stringMatching(/^t/),
+        opens_at: null,
+        opens_after_days: '14',
         ...withTool,
       }),
     );
@@ -233,6 +239,7 @@ describe('writing a company into a new LMS', () => {
       course_certificate_settings: settings,
       enrolments: done,
       course_certificates: [],
+      course_renewals: [],
     });
     expect(done).not.toEqual([]);
     expect(await t.db.select().from(schema.courseCertificateSettings)).toHaveLength(

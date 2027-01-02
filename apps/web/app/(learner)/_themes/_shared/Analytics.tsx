@@ -13,6 +13,12 @@ interface PickerProps {
   onPick: (skill: string | undefined) => void;
 }
 
+function centerSkill(line: HTMLElement, pill: HTMLElement) {
+  if (line.scrollWidth > line.clientWidth) {
+    line.scrollLeft = pill.offsetLeft - (line.clientWidth - pill.offsetWidth) / 2;
+  }
+}
+
 function Picker({ skills, open, onPick }: PickerProps): JSX.Element {
   const { ui } = useLook();
   const pills = useRef<HTMLDivElement>(null);
@@ -21,7 +27,7 @@ function Picker({ skills, open, onPick }: PickerProps): JSX.Element {
     const line = pills.current;
     const pill = line?.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (line && pill) {
-      line.scrollLeft = pill.offsetLeft - (line.clientWidth - pill.offsetWidth) / 2;
+      centerSkill(line, pill);
     }
   }, [open]);
   return (
@@ -32,6 +38,12 @@ function Picker({ skills, open, onPick }: PickerProps): JSX.Element {
           type="button"
           className={ui.pill}
           aria-pressed={id === open}
+          onFocus={({ currentTarget }) => {
+            // Moving a button under the pointer before release can cancel its click.
+            if (pills.current && currentTarget.matches(':focus-visible')) {
+              centerSkill(pills.current, currentTarget);
+            }
+          }}
           onClick={() => onPick(id)}
         >
           {title}

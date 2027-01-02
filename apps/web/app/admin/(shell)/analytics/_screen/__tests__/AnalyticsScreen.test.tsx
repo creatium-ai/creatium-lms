@@ -161,6 +161,46 @@ describe('the analytics page', () => {
 });
 
 describe('the teams on the analytics page', () => {
+  const pair = ['11111111', '22222222'].map((part) =>
+    aTeam({ id: part + '-0000-4000-8000-000000000000' }),
+  );
+
+  it.each([null, 'teams'] as const)('names both Sales links in the %s view', (list) => {
+    const state = { ...STATE, show: list };
+    show({ state, teams: teams({ rows: pair, state }) });
+    for (const { id } of pair) {
+      const link = screen.getByRole('link', { name: `Sales (${id.slice(0, 8)})` });
+      expect(link.getAttribute('href')).toBe(`/admin/analytics?team=${id}`);
+    }
+  });
+
+  it('keeps the chosen team identifiable when the filtered report arrives', async () => {
+    const user = userEvent.setup();
+    const options = pair.map(({ id, name }) => ({ id, name, path: '' }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(Response.json({ kind: 'found', teams: options, next: null })),
+    );
+    try {
+      const { rerender } = show();
+      const trigger = () => screen.getByRole('button', { name: /^Team/ });
+      await user.click(trigger());
+      await user.click(await screen.findByRole('option', { name: 'Sales (22222222)' }));
+      const unit = pair[1]!;
+      expect(router.push).toHaveBeenCalledWith(`/admin/analytics?team=${unit.id}`, {
+        scroll: false,
+      });
+      const filtered = view({
+        state: { ...STATE, team: unit.id },
+        figures: { kind: 'figures', summary: aSummary({ unit }) },
+      });
+      rerender(<AnalyticsScreen view={filtered} everyone />);
+      expect(trigger().textContent).toContain('Sales (22222222)');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('shows each day as a table too, for someone who cannot see the chart', () => {
     show();
     const table = within(screen.getByRole('table', { name: 'Learning activity' }));
