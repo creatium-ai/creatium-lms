@@ -18,6 +18,8 @@ export const organisations = pgTable(
     /** The look of its learner app; null for the default. No check: an id that is gone means the default. */
     desktopApp: boolean('desktop_app').notNull().default(false),
     learnerTheme: text('learner_theme', { enum: LEARNER_THEME_IDS }),
+    /** The language of everyone who has not chosen one. No check, as above: null and an unknown one mean English. */
+    language: text('language'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

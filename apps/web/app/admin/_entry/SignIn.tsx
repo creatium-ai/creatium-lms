@@ -2,10 +2,11 @@
 
 import { Button, TextField } from '@open-lms/maker-ui';
 import { usePathname } from 'next/navigation';
-import { Suspense, use, useRef, useState, type JSX, type ReactNode, type SubmitEvent } from 'react';
+import { Suspense, use, useRef, useState, type JSX, type SubmitEvent } from 'react';
 import type { SignInProvider, SignInWays } from '../../_auth/sign-in-ways';
+import { useTexts } from '../../_language/LanguageProvider';
 import { keepQuery } from '../_ui/StateActions';
-import { ENTRY_COPY as C, SIGN_UP_PATH } from './copy';
+import { SIGN_UP_PATH } from './copy';
 import type { EntryBrand } from './BrandName';
 import { ByWidth } from './ByWidth';
 import { EntryPage } from './EntryPage';
@@ -14,12 +15,15 @@ import { GoogleMark } from './GoogleMark';
 import { GoogleWay, type Offered } from './GoogleWay';
 import { LockMark } from './LockMark';
 import type { SignInWords } from './sign-in-words';
+import { ENTRY_WORDS } from './words';
 
 const GOOGLE = 'google';
 
 /** Straight to a sign-in of the company's own. It needs no email first. */
 function ProviderButton({ alias, label, short }: SignInProvider & { short: boolean }): JSX.Element {
+  const C = useTexts(ENTRY_WORDS);
   const google = alias === GOOGLE;
+  const companyName = short ? C.sso : (label ?? alias);
   const Choice = google || short ? Button : S.NamedProvider;
   return (
     <Choice
@@ -31,18 +35,17 @@ function ProviderButton({ alias, label, short }: SignInProvider & { short: boole
       title={label ?? undefined}
       startIcon={google ? <GoogleMark /> : <LockMark />}
     >
-      {google ? C.google : companyName(short, label ?? alias)}
+      {google ? C.google : companyName}
     </Choice>
   );
 }
-
-const companyName = (short: boolean, name: string): ReactNode => (short ? C.sso : name);
 
 /**
  * A form of their own, so an email typed above is not sent along. With one company sign-in,
  * "SSO" says enough. With more, each needs its own name, in full.
  */
 function OtherWays(props: OtherWaysProps): JSX.Element | null {
+  const C = useTexts(ENTRY_WORDS);
   const { path, returnTo } = props;
   const ways = use(props.ways);
   const google = use(props.google);
@@ -104,6 +107,7 @@ function Words(props: WordsProps): JSX.Element {
  */
 function PasswordInstead({ ways: asked }: Pick<SignInProps, 'ways'>): JSX.Element | null {
   const ways = use(asked);
+  const C = useTexts(ENTRY_WORDS);
   const offered = ways.kind === 'known' && ways.emailCode && ways.password && ways.passwordFirst;
   return offered ? (
     <Button type="submit" variant="tertiary" name="usePassword" value="1">
@@ -116,14 +120,17 @@ interface OtherWaysProps extends Omit<SignInProps, 'brand' | 'learner' | 'compan
   returnTo: string;
 }
 
-const SetupInstead = ({ companies }: Pick<SignInProps, 'companies'>): JSX.Element => (
-  <>
-    <ByWidth wide={C.noAccount} phone={companies ? C.noAccount : C.phoneNoAccount} />{' '}
-    <S.FootLink href={SIGN_UP_PATH}>
-      <ByWidth wide={C.signUp} phone={companies ? C.signUp : C.phoneSignUp} />
-    </S.FootLink>
-  </>
-);
+function SetupInstead({ companies }: Pick<SignInProps, 'companies'>): JSX.Element {
+  const C = useTexts(ENTRY_WORDS);
+  return (
+    <>
+      <ByWidth wide={C.noAccount} phone={companies ? C.noAccount : C.phoneNoAccount} />{' '}
+      <S.FootLink href={SIGN_UP_PATH}>
+        <ByWidth wide={C.signUp} phone={companies ? C.signUp : C.phoneSignUp} />
+      </S.FootLink>
+    </>
+  );
+}
 
 /** Only what is no email at all is stopped. An empty one is asked for on the next page. */
 function useEmailCheck() {
@@ -146,6 +153,7 @@ function useEmailCheck() {
  * address. Keycloak asks for the password or the emailed code, so neither is typed here.
  */
 export function SignIn(props: SignInProps): JSX.Element {
+  const C = useTexts(ENTRY_WORDS);
   const { brand, path, learner = false, companies, own = {}, ways, google } = props;
   const returnTo = usePathname();
   const { input, isWrong, onSubmit, forget } = useEmailCheck();

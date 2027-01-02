@@ -4,15 +4,17 @@ import { loadBrand } from '../../_api/brand';
 import type { ApiFailure } from '../../_api/call';
 import type { Me } from '../../_api/me';
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../../_auth/session';
+import { pageTexts } from '../../_language/page-language';
 import { openPolicy } from '../../_policies/open-policy';
 import { StalePolicy } from '../../_policies/PolicyScreen';
 import { nameOf } from '../../admin/_guard/shell-data';
+import { MESSAGE_WORDS } from '../../admin/_ui/words';
 import { tabTitle } from '../_home/brand';
 import { currentTheme } from '../_themes/current';
 import { SameTheme } from '../_themes/same-theme';
 import { LearnerMessage } from '../_ui/LearnerMessage';
 import { StaleLearnerState } from '../_ui/StaleLearnerState';
-import { LEARNER_COPY } from '../_ui/state-copy';
+import { LEARNER_WORDS } from '../_ui/words';
 import { decideLearner, stateOfFailure, type LearnerState } from './decide';
 import { loadLearner } from './who';
 
@@ -56,8 +58,6 @@ export function learnerPage<P = object>(render: Render<P>) {
   };
 }
 
-const NOT_FOUND_TITLE = 'Page not found';
-
 /** The page for an address nothing lives at: the same check first, then "not found". */
 export function learnerNotFoundPage() {
   return learnerPage(() => (
@@ -74,12 +74,12 @@ export function learnerTitle<P = object>(name: string | null | ((props: P) => Pr
   return async function generateMetadata(props: P): Promise<{ title: string }> {
     const decision = decideLearner(await loadLearner());
     if (decision.kind === 'state') {
-      return { title: tabTitle(LEARNER_COPY[decision.state.kind].title) };
+      return { title: tabTitle((await pageTexts(LEARNER_WORDS))[decision.state.kind].title) };
     }
     const [title, brand] = await Promise.all([
       typeof name === 'function' ? name(props) : name,
       loadBrand(),
     ]);
-    return { title: tabTitle(title ?? NOT_FOUND_TITLE, brand.name) };
+    return { title: tabTitle(title ?? (await pageTexts(MESSAGE_WORDS)).noPage, brand.name) };
   };
 }

@@ -128,6 +128,7 @@ learner:
     hostedPrice: '' # What you charge to run it, as in '$3 per learner per year'. Empty says no price.
   signInTitle: '' # The heading of the sign-in page. Empty shows the usual one.
   signInText: '' # The line under it. Give Keycloak both too, see docs/learner-themes.md.
+  languages: '' # Such as en,es. Empty is English only, see docs/languages.md.
   coach: # The coach on the home, the same for every learner.
     url: '' # The https address that opens it. Empty shows the coach as not connected yet.
     name: ''

@@ -1,13 +1,12 @@
 'use client';
 
-import { companyLimitMessage } from '@open-lms/contracts';
-import { ArrowRightIcon, CopyButton, InlineCode, MakerIcon } from '@open-lms/maker-ui';
+import { ArrowRightIcon, MakerIcon } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX, type ReactNode } from 'react';
+import { useTexts } from '../../_language/LanguageProvider';
 import { ActionLink } from '../../admin/_ui/parts';
 import { RetryButton, StateActionButton, type AuthPaths } from '../../admin/_ui/StateActions';
+import { ReferenceRow } from '../../admin/_ui/StateCard';
 import {
-  Reference,
-  ReferenceLabel,
   StateActions,
   StateBody,
   StateRoot,
@@ -15,15 +14,11 @@ import {
   StateTitle,
 } from '../../admin/_ui/StateCard.styles';
 import { takeStateFocus } from '../../admin/_ui/state-focus';
+import { MESSAGE_WORDS } from '../../admin/_ui/words';
 import { AnyLength, MidwayRoot } from '../_course/CourseView.styles';
-import { LEARNER_HOME, MY_COURSES_PATH, MY_COURSES_TITLE } from './routes';
-import {
-  ERROR_BODY_WITH_REFERENCE,
-  LEARNER_COPY,
-  type LearnerAction,
-  type LearnerCopy,
-  type MessageKind,
-} from './state-copy';
+import { LEARNER_HOME, MY_COURSES_PATH } from './routes';
+import { LEARNER_COPY, type LearnerAction, type LearnerCopy, type MessageKind } from './state-copy';
+import { LEARNER_WORDS } from './words';
 
 export interface LearnerMessageProps extends AuthPaths {
   kind: MessageKind;
@@ -40,10 +35,11 @@ export interface LearnerMessageProps extends AuthPaths {
 
 function ActionButton(props: { action: LearnerAction } & Omit<LearnerMessageProps, 'kind'>) {
   const { action, onRetry, course, ...paths } = props;
+  const C = useTexts(MESSAGE_WORDS);
   if (action === 'my_courses') {
     return (
       <ActionLink href={course?.href ?? MY_COURSES_PATH}>
-        <AnyLength>Back to {course?.title ?? MY_COURSES_TITLE}</AnyLength>
+        <AnyLength>{C.backTo(course?.title ?? C.myCourses)}</AnyLength>
         <ArrowRightIcon />
       </ActionLink>
     );
@@ -52,7 +48,7 @@ function ActionButton(props: { action: LearnerAction } & Omit<LearnerMessageProp
   if (action === 'home') {
     return (
       <ActionLink href={LEARNER_HOME}>
-        Go to sign in
+        {C.toSignIn}
         <ArrowRightIcon />
       </ActionLink>
     );
@@ -72,18 +68,6 @@ export function learnerActions(copy: LearnerCopy, paths: AuthPaths): LearnerActi
   );
 }
 
-function ReferenceRow({ value }: { value: string }): JSX.Element {
-  return (
-    <Reference>
-      <span>
-        <ReferenceLabel>Reference </ReferenceLabel>
-        <InlineCode size="md">{value}</InlineCode>
-      </span>
-      <CopyButton size="sm" text={value} label="Copy reference" />
-    </Reference>
-  );
-}
-
 function Actions({ children }: { children: ReactNode[] }): JSX.Element | null {
   return children.length > 0 ? <StateActions data-steps>{children}</StateActions> : null;
 }
@@ -91,16 +75,18 @@ function Actions({ children }: { children: ReactNode[] }): JSX.Element | null {
 /** Why something in the learner area cannot be shown, in plain words, with what to do next. */
 export function LearnerMessage(props: LearnerMessageProps): JSX.Element {
   const { kind, requestId, limit, body: words, ...rest } = props;
+  const C = useTexts(MESSAGE_WORDS);
   const copy = LEARNER_COPY[kind];
+  const text = useTexts(LEARNER_WORDS)[kind];
   // This one's own words already say who to give the reference to.
-  const detail = limit ? companyLimitMessage('people', limit) : (words ?? copy.body);
-  const body = requestId && kind !== 'not_configured' ? ERROR_BODY_WITH_REFERENCE : detail;
+  const detail = limit ? C.peopleLimit(limit) : (words ?? text.body);
+  const body = requestId && kind !== 'not_configured' ? C.withReference : detail;
   return (
     <StateRoot data-message>
       <StateTile aria-hidden="true">
         <MakerIcon name={copy.icon} size={24} />
       </StateTile>
-      <StateTitle>{copy.title}</StateTitle>
+      <StateTitle>{text.title}</StateTitle>
       <StateBody>{body}</StateBody>
       {requestId ? <ReferenceRow value={requestId} /> : null}
       <Actions>

@@ -4,6 +4,8 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { initialsOf } from '@open-lms/maker-ui';
 import { useContext, useState, type JSX, type ReactNode } from 'react';
 import { DesktopLink } from '../../../_desktop/DesktopLink';
+import { useTexts } from '../../../_language/LanguageProvider';
+import { LANGUAGE_WORDS } from '../../../_language/words';
 import { MY_LMS_PATH, MY_LMS_TITLE } from '../../../_lms/paths';
 import { MINE } from '../../../_policies/copy';
 import { ADMIN_HOME } from '../../../admin/_menu/menu';
@@ -17,6 +19,7 @@ import {
   Connectors,
   DownloadMyData,
   GoogleSignIn,
+  LanguageCard,
   MyLms,
   MyPolicies,
 } from '../paper/parts';
@@ -87,10 +90,21 @@ function AccountLinks({ download, hasMessage }: LinksProps): JSX.Element | null 
 
 type Parts = SettingsProps & { phone: boolean };
 
-function Services({ google, lms, calendar, desktopApp, policies, phone }: Parts): JSX.Element {
+function Language({ language, phone }: Parts): JSX.Element | null {
+  const { title } = useTexts(LANGUAGE_WORDS);
+  return language ? (
+    <Disclosure label={title} inline={!phone}>
+      <LanguageCard {...language} />
+    </Disclosure>
+  ) : null;
+}
+
+function Services(props: Parts): JSX.Element {
+  const { google, lms, calendar, desktopApp, policies, phone } = props;
   const showSignIn = useShowsApps(google ? 1 : 0);
   return (
     <div className={styles.services}>
+      <Language {...props} />
       {showSignIn && (
         <Disclosure label="Sign-in" inline={!phone}>
           <GoogleSignIn since={google} />

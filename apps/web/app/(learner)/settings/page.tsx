@@ -1,11 +1,14 @@
 import { desktopVisible } from '../../_desktop/access';
 import { readMySignIn } from '../../_api/my-sign-in';
 import { offersGoogle } from '../../_auth/google';
+import { loadMyLanguage } from '../../_api/my-language';
+import { hasLanguages, offeredLanguages } from '../../_language/page-language';
 import { loadMyPolicies } from '../../_policies/my-policies';
 import { loadLmsRows } from '../../_lms/rows';
 import { learnerFailure, learnerPage, learnerTitle } from '../_guard/learner-page';
 import { loadCalendarLink, loadConnectors } from '../_learning/load';
 import { currentTheme } from '../_themes/current';
+import type { LanguageSetting } from '../_themes/types';
 import { SETTINGS_TITLE } from '../_ui/routes';
 
 interface Props {
@@ -23,13 +26,20 @@ async function googleLinkedSince(): Promise<string | undefined> {
   return signIn.ok ? signIn.data.google?.since : undefined;
 }
 
+/** Asked only where there is more than one. Without an answer the card is left out. */
+async function languageSetting(): Promise<LanguageSetting | undefined> {
+  const mine = hasLanguages() ? await loadMyLanguage() : null;
+  return mine?.ok ? { ...mine.data, offered: offeredLanguages() } : undefined;
+}
+
 export default learnerPage<Props>(async ({ me }, { searchParams }) => {
-  const [own, calendar, lms, google, policies] = await Promise.all([
+  const [own, calendar, lms, google, policies, language] = await Promise.all([
     loadConnectors(),
     loadCalendarLink(),
     loadLmsRows(me.manyLms),
     googleLinkedSince(),
     loadMyPolicies(),
+    languageSetting(),
   ]);
   if (!own.ok) {
     return learnerFailure(own.failure);
@@ -46,6 +56,7 @@ export default learnerPage<Props>(async ({ me }, { searchParams }) => {
       google={google}
       lms={lms}
       policies={policies}
+      language={language}
       calendar={calendar.ok ? calendar.data : 'failed'}
     />
   );

@@ -1,5 +1,6 @@
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
+import { eq } from 'drizzle-orm';
 import { type Express } from 'express';
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { ErrorBody } from '@open-lms/contracts';
@@ -217,4 +218,13 @@ it('says that a company has its own sign-in only where Google is set up', async 
   vi.stubEnv('GOOGLE_CLIENT_ID', 'client');
   vi.stubEnv('GOOGLE_CLIENT_SECRET', 'secret');
   expect(await get(app('true'), ADDRESS, 200)).toHaveProperty('ownSignIn', true);
+});
+
+it('says the language of a company only where one was chosen', async () => {
+  expect(await get(app('true'), ADDRESS, 200)).not.toHaveProperty('language');
+  await t.db
+    .update(schema.organisations)
+    .set({ language: 'es' })
+    .where(eq(schema.organisations.id, organisationId));
+  expect(await get(app('true'), ADDRESS, 200)).toHaveProperty('language', 'es');
 });

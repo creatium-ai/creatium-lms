@@ -79,6 +79,15 @@ const requests: Record<string, With | With[]> = {
     () => '/me/name',
     () => ({ displayName: 'New name' }),
   ),
+  'GET /me/language': at(() => '/me/language'),
+  'PUT /me/language': at(
+    () => '/me/language',
+    () => ({ language: 'es' }),
+  ),
+  'PUT /admin/language': at(
+    () => '/admin/language',
+    () => ({ language: 'es' }),
+  ),
   'GET /me/calendar-link': at(() => '/me/calendar-link'),
   'GET /me/devices': at(() => devices),
   'PUT /me/devices': at(

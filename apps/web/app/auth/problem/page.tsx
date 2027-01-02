@@ -3,6 +3,8 @@ import { LearnerStateScreen } from '../../(learner)/_ui/LearnerMessage';
 import type { MessageKind } from '../../(learner)/_ui/state-copy';
 import { problemPath, type SignInProblem } from '../../_auth/answers';
 import { SIGN_IN_PATH } from '../../_auth/session';
+import { pageTexts } from '../../_language/page-language';
+import { ENTRY_WORDS } from '../../admin/_entry/words';
 import { StateMain } from '../../admin/_ui/StateCard.styles';
 
 const KINDS: Readonly<Record<SignInProblem, MessageKind>> = {
@@ -11,7 +13,7 @@ const KINDS: Readonly<Record<SignInProblem, MessageKind>> = {
   not_configured: 'sign_in_not_configured',
 };
 
-export const metadata = { title: 'Sign in' };
+export const generateMetadata = async () => ({ title: (await pageTexts(ENTRY_WORDS)).signIn });
 
 /** Why sign-in did not finish, with a way to start again. */
 export default async function SignInProblemPage(props: {

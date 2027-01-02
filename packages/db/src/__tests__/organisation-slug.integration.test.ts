@@ -62,7 +62,8 @@ describe('organisation slugs', () => {
       .insert(organisations)
       .values([
         { name: 'First', slug: 'first-1' },
-        { name: 'Second', slug: 'second-2' },
+        // The sign-in page is drawn in the language of the company, before anybody signs in.
+        { name: 'Second', slug: 'second-2', language: 'es' },
       ])
       .returning();
     const look = { mainColor: '#123456', accentColor: '#ABCDEF' };
@@ -78,6 +79,7 @@ describe('organisation slugs', () => {
     expect(await findOrganisationBySlug(t.db, 'second-2')).toStrictEqual({
       id: second.id,
       name: 'Second',
+      language: 'es',
       look,
       logo: { version: logo.version },
       icon: null,
@@ -86,6 +88,7 @@ describe('organisation slugs', () => {
     expect(await findOrganisationBySlug(t.db, 'first-1')).toStrictEqual({
       id: first.id,
       name: 'First',
+      language: null,
       look: null,
       logo: null,
       icon: null,

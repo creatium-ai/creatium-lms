@@ -32,6 +32,7 @@ import { registerContentRoutes } from './routes/content.js';
 import { registerAuditEventRoutes } from './routes/audit-events.js';
 import { registerAiCoachRoutes } from './routes/ai-coach.js';
 import { registerBrandRoutes } from './routes/brand.js';
+import { registerLanguageRoutes } from './routes/languages.js';
 import { registerCompanyRoutes } from './routes/companies.js';
 import { registerConsentRoutes } from './routes/consents.js';
 import { registerContextLaunchRoutes } from './routes/context-launch.js';
@@ -88,6 +89,7 @@ function registerDataRoutes(
   registerDataExportRoutes(api, db);
   registerContextPolicyRoutes(api, db);
   registerBrandRoutes(api, db);
+  registerLanguageRoutes(api, db);
   registerWebsiteBrandRoutes(api);
   registerAiCoachRoutes(api, db);
   registerConsentRoutes(api, db, options.connectors);
