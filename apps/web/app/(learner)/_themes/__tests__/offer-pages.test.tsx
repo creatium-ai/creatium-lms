@@ -66,15 +66,26 @@ describe.each(THEMES)('more courses to join, in $name', ({ id: theme, Courses })
       if (list === 'offered') {
         offerPage.resolve(LAST);
         await screen.findByText('Listening');
-        expect(screen.getByText('More courses you can join are shown.')).toBeTruthy();
+        expect(screen.getByText('Loaded more courses you can join.')).toBeTruthy();
       } else {
         ownPage.resolve({ ok: true, data: { items: [course(2, 'Toolbox')], nextCursor: null } });
         await screen.findByText('Toolbox');
-        expect(screen.getByText('Showing 2 courses.')).toBeTruthy();
+        expect(screen.getByText('Loaded 2 enrolled courses.')).toBeTruthy();
       }
       expect(document.activeElement).toBe(filter);
     },
   );
+
+  it('announces enrolled courses loaded even after switching to offers', async () => {
+    const page = Promise.withResolvers<Awaited<ReturnType<typeof fetchCourses>>>();
+    vi.mocked(fetchCourses).mockReturnValueOnce(page.promise);
+    renderInTheme(<Courses first={own('own')} offers={offers()} />);
+    press(SHOW_MORE);
+    press(NOT_ENROLLED);
+    page.resolve({ ok: true, data: { items: [course(2, 'Toolbox')], nextCursor: null } });
+    await screen.findByText('Loaded 2 enrolled courses.');
+    expect(titles()).toEqual(['Closing']);
+  });
 
   it('shows the next page of them, and moves the focus to its first', async () => {
     renderInTheme(<Courses first={own('own')} offers={offers()} />);
@@ -88,7 +99,7 @@ describe.each(THEMES)('more courses to join, in $name', ({ id: theme, Courses })
       const focused = document.activeElement?.closest('[data-course]');
       expect(focused?.getAttribute('data-course')).toBe(id(4));
     });
-    expect(screen.getByText('More courses you can join are shown.')).toBeTruthy();
+    expect(screen.getByText('Loaded more courses you can join.')).toBeTruthy();
     expect(more()).toBeNull();
   });
 
@@ -223,5 +234,6 @@ describe.each(THEMES)('more courses to join, in $name', ({ id: theme, Courses })
     press(SHOW_MORE);
     await screen.findByText('Listening');
     expect(titles()).toEqual(['Listening']);
+    expect(screen.getByText('Loaded more courses you can join.')).toBeTruthy();
   });
 });
