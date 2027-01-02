@@ -19,7 +19,7 @@ const { PEOPLE } = C;
 
 function PersonRow({ person }: { person: PolicyPerson }): JSX.Element {
   const { name, email, acceptedAt, acceptedVersion } = person;
-  const dayOf = useDayText();
+  const dayOf = useDayText({ dayFirst: true });
   return (
     <Rows.Row>
       <Rows.TokenText>

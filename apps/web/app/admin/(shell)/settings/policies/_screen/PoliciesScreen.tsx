@@ -17,7 +17,7 @@ type View = { items: readonly CompanyPolicySummary[] } | { problem: ListProblem 
 
 function PolicyRow({ policy }: { policy: CompanyPolicySummary }): JSX.Element {
   const isAsked = C.isAsked(policy);
-  const dayOf = useDayText();
+  const dayOf = useDayText({ dayFirst: true });
   return (
     <Rows.Row>
       <Rows.TokenText>

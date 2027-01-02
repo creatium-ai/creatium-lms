@@ -106,8 +106,8 @@ it('shows dates for matching course titles and keeps the draft label', async () 
   await click('Course: Course');
   await screen.findByText('All courses');
   expect(screen.getByText('Draft')).toBeTruthy();
-  expect(screen.getByText('Basics (created Jan 10, 2026)')).toBeTruthy();
-  const label = 'Basics (created Feb 10, 2026)';
+  expect(screen.getByText('Basics (created 10 Jan 2026)')).toBeTruthy();
+  const label = 'Basics (created 10 Feb 2026)';
   await userEvent.click(screen.getByText(label));
   expect(button('Course: ' + label)).toBeTruthy();
   expect(peopleAction).toHaveBeenLastCalledWith(expect.objectContaining({ courseId: other.id }));

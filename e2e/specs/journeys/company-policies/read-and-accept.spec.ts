@@ -18,10 +18,10 @@ const press = (page: Page, name: string) => page.getByRole('button', { name, exa
 /** Where it is another day than in UTC at this moment. */
 const timezoneId = new Date().getUTCHours() < 10 ? 'Pacific/Pago_Pago' : 'Pacific/Kiritimati';
 test.use({ timezoneId });
-/** The same words as on the screen, such as "Jan 2, 2027". The test can run over midnight. */
-const days = (): RegExp => {
+/** As on the screen: "2 Jan 2027" for an admin, "Jan 2, 2027" for a learner. The test can run over midnight. */
+const days = (locale: 'en-GB' | 'en-US'): RegExp => {
   const day = { day: 'numeric', month: 'short', year: 'numeric', timeZone: timezoneId } as const;
-  const format = new Intl.DateTimeFormat('en-US', day);
+  const format = new Intl.DateTimeFormat(locale, day);
   return new RegExp(
     [Date.now() - 10 * 60_000, Date.now()].map((at) => format.format(at)).join('|'),
   );
@@ -82,7 +82,7 @@ test('a policy is published, accepted once and read again later', async ({ page,
     await openUntilAsked(page, PLACE);
     await press(page, 'Accept');
     await expect(page.getByText('1 of 4 accepted')).toBeVisible();
-    await expect(page.getByText(/^Version 1, published /)).toHaveText(days());
+    await expect(page.getByText(/^Version 1, published /)).toHaveText(days('en-GB'));
     await expect(page).toHaveURL(PLACE);
   });
 
@@ -105,7 +105,7 @@ test('a policy is published, accepted once and read again later', async ({ page,
   await test.step('it is in their settings', async () => {
     await page.goto('/settings');
     const mine = page.getByRole('region', { name: 'Policies' });
-    await expect(mine.getByText(/^Accepted /)).toHaveText(days());
+    await expect(mine.getByText(/^Accepted /)).toHaveText(days('en-US'));
     await mine.getByRole('button', { name: /^Read/ }).click();
     await expect(page.getByRole('dialog', { name: POLICY })).toContainText('Be kind.');
   });

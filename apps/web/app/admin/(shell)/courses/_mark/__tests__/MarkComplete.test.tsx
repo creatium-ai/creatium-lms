@@ -60,7 +60,7 @@ describe('marking somebody as complete', () => {
     expect(screen.queryByText('Say why, in one line.')).toBeNull();
     await save();
     expect(screen.getByText('Say why, in one line.')).toBeTruthy();
-    expect(screen.getByText('Choose a date from January 1, 2000 through today.')).toBeTruthy();
+    expect(screen.getByText('Choose a date from 1 January 2000 through today.')).toBeTruthy();
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -71,13 +71,13 @@ describe('marking somebody as complete', () => {
     type('Reason', REASON);
     await save();
     expect(day.min).toBe('2000-01-01');
-    expect(screen.getByText('Choose a date from January 1, 2000 through today.')).toBeTruthy();
+    expect(screen.getByText('Choose a date from 1 January 2000 through today.')).toBeTruthy();
     expect(send).not.toHaveBeenCalled();
   });
 
   it.each<[MarkResult | Error, RegExp]>([
     [{ kind: 'conflict' }, /Grace Mbeki has completed the course by themselves/],
-    [{ kind: 'to_come' }, /Choose a date from January 1, 2000 through today\./],
+    [{ kind: 'to_come' }, /Choose a date from 1 January 2000 through today\./],
     [{ kind: 'gone' }, /no longer have this course/],
     [new Error('offline'), /./],
   ])('keeps what was typed when it was not saved, and says why', async (answer, words) => {

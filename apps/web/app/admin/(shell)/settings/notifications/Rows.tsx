@@ -8,7 +8,6 @@ import { Rows as List } from '../../../_ui/settings-styles';
 import { how, path } from './copy';
 import * as S from './styles';
 
-const locale = 'en-US';
 const numeric = 'numeric';
 function day(date: Date, now: Date) {
   if (date.toDateString() === now.toDateString()) {
@@ -19,9 +18,9 @@ function day(date: Date, now: Date) {
   if (date.toDateString() === tomorrow.toDateString()) {
     return 'Tomorrow';
   }
-  return date.toLocaleDateString(locale, {
-    month: 'short',
+  return date.toLocaleDateString('en-GB', {
     day: numeric,
+    month: 'short',
     year: date.getFullYear() === now.getFullYear() ? undefined : numeric,
   });
 }
@@ -29,7 +28,7 @@ function day(date: Date, now: Date) {
 function When({ at }: { at: string }) {
   const local = useIsClient();
   const date = new Date(at);
-  const clock = date.toLocaleTimeString(locale, { hour: numeric, minute: '2-digit' });
+  const clock = date.toLocaleTimeString('en-US', { hour: numeric, minute: '2-digit' });
   return (
     <time dateTime={at}>{local ? `${day(date, new Date())}, ${clock}` : at.slice(0, 10)}</time>
   );

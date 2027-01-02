@@ -23,7 +23,7 @@ const Row = styled('li')(({ theme }) => ({
 /** For Settings > Your account: the company's policies, and when this person accepted them. */
 export function AccountPolicies({ items }: { items: readonly MyCompanyPolicy[] }): JSX.Element {
   const reader = usePolicyReader();
-  const dayOf = useDayText();
+  const dayOf = useDayText({ dayFirst: true });
   return (
     <section aria-label={MINE.title}>
       <Head>

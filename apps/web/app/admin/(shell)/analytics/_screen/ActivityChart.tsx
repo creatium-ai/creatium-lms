@@ -5,7 +5,7 @@ import type { JSX } from 'react';
 import { ACTIVITY } from './copy';
 import * as S from './styles';
 
-const DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const dayText = (value: string | number): string => DAY.format(new Date(value));
 
 const PLOT_HEIGHT = 180;

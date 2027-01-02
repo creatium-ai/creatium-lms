@@ -7,9 +7,9 @@ function dayOf(date: Date, now: Date) {
   if (date.toDateString() === now.toDateString()) {
     return 'today';
   }
-  return date.toLocaleDateString('en-US', {
-    month: 'short',
+  return date.toLocaleDateString('en-GB', {
     day: 'numeric',
+    month: 'short',
     year: now.getFullYear() === date.getFullYear() ? undefined : 'numeric',
   });
 }

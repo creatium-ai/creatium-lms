@@ -23,9 +23,14 @@ export const MINE = {
 } as const;
 
 const DAY = { day: 'numeric', month: 'short', year: 'numeric' } as const;
-/** Without a time zone: on the reader's own clock. A screen asks `useDayText` for it. */
-export const dayText = (at: string, timeZone?: string): string =>
-  new Intl.DateTimeFormat('en-US', { ...DAY, timeZone }).format(new Date(at));
+export interface DayLook {
+  /** "5 Jan 2027", as the whole admin area writes a day. Else "Jan 5, 2027", as learners read one. */
+  dayFirst?: boolean;
+  /** The reader's own when it is left out. A screen asks `useDayText` for it. */
+  timeZone?: string;
+}
+export const dayText = (at: string, { dayFirst = false, timeZone }: DayLook = {}): string =>
+  new Intl.DateTimeFormat(dayFirst ? 'en-GB' : 'en-US', { ...DAY, timeZone }).format(new Date(at));
 
 export type DayText = (at: string) => string;
 

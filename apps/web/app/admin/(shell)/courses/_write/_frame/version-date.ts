@@ -47,9 +47,9 @@ function dayOf(date: Date, today: Date, relative: boolean) {
   if (relative && date.toDateString() === yesterday.toDateString()) {
     return C.yesterday;
   }
-  return date.toLocaleDateString('en-US', {
-    month: 'short',
+  return date.toLocaleDateString('en-GB', {
     day: 'numeric',
+    month: 'short',
     year: date.getFullYear() === today.getFullYear() ? undefined : 'numeric',
   });
 }

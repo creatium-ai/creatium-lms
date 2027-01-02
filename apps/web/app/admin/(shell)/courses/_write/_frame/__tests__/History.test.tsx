@@ -105,7 +105,7 @@ it('focuses Now, orders the buttons, announces choices and returns to File on Es
   await screen.findByText('First');
   expect(document.activeElement).toBe(rows[1]);
   expect(rows[1]?.getAttribute('aria-current')).toBe('true');
-  expect(screen.getByRole('status').textContent).toContain('Dec 24');
+  expect(screen.getByRole('status').textContent).toContain('24 Dec');
   fireEvent.keyDown(button(/Mina/), { key: 'ArrowUp' });
   expect(screen.getByText('As written')).toBeTruthy();
   fireEvent.keyDown(button(now), { key: 'Escape' });

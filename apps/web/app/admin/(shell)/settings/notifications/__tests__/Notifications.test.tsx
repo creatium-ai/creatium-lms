@@ -61,6 +61,11 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+it('writes an older day as the rest of the admin area does', () => {
+  show([{ ...row, sendAt: new Date(2025, 0, 2, 9).toISOString() }]);
+  expect(screen.getByText(/^2 Jan 2025, 9:00/)).toBeTruthy();
+});
+
 it('shows who, when and how many opened it and goes to the next page', () => {
   show([row], 'next+1');
   const back = screen.getByRole('link', { name: 'Settings' });
@@ -242,10 +247,10 @@ it('schedules for course learners in local time', async () => {
   type(/Date and time/, wall.toISOString().slice(0, 16));
   expect(screen.getByText('2:30 PM')).toBeTruthy();
   await userEvent.click(button('Schedule'));
-  const day = local.toLocaleDateString('en-US', {
+  const day = local.toLocaleDateString('en-GB', {
     weekday: 'long',
-    month: 'long',
     day: 'numeric',
+    month: 'long',
   });
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   // The space before PM is a narrow one in some versions.

@@ -259,7 +259,7 @@ describe('a policy that is no longer used', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.getByText('Be kind.')).toBeTruthy();
-    expect(screen.getByText('Version 2, used until Jan 1, 2027')).toBeTruthy();
+    expect(screen.getByText('Version 2, used until 1 Jan 2027')).toBeTruthy();
   });
 
   it('stays in use when that is refused', async () => {
@@ -316,7 +316,7 @@ describe('who accepted it', () => {
     expect(screen.getByText('12 of 40 accepted')).toBeTruthy();
     const rows = within(screen.getByRole('list', { name: 'People' })).getAllByRole('listitem');
     expect(rows.map((row) => row.textContent)).toEqual([
-      'Ashap1@example.testDec 31, 2026, version 2',
+      'Ashap1@example.test31 Dec 2026, version 2',
       'p2@example.testNot yet',
     ]);
     expect(screen.getByRole('button', { name: 'Download CSV' })).toBeTruthy();
@@ -373,8 +373,8 @@ describe('the list of policies', () => {
       />,
     );
     expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
-      'Code of conductVersion 2, published Dec 30, 202612 of 40 acceptedMust be accepted',
-      'Code of conductVersion 2, published Dec 30, 2026To read only',
+      'Code of conductVersion 2, published 30 Dec 202612 of 40 acceptedMust be accepted',
+      'Code of conductVersion 2, published 30 Dec 2026To read only',
       'Code of conductOnly admins see itDraft',
     ]);
   });

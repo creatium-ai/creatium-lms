@@ -54,13 +54,13 @@ afterEach(() => {
 });
 
 describe.each([
-  ['Asia/Kolkata', 'Jan 2, 2027'],
-  ['Pacific/Auckland', 'Jan 2, 2027'],
-  ['America/New_York', 'Jan 1, 2027'],
-])('the days of a policy for a reader in %s', (zone, day) => {
+  ['Asia/Kolkata', 'Jan 2, 2027', '2 Jan 2027'],
+  ['Pacific/Auckland', 'Jan 2, 2027', '2 Jan 2027'],
+  ['America/New_York', 'Jan 1, 2027', '1 Jan 2027'],
+])('the days of a policy for a reader in %s', (zone, learnerDay, day) => {
   it.each([
-    ['a learner in Paper', () => <InPaper items={[MINE]} />, `Accepted ${day}`],
-    ['a learner in Studio', () => <InStudio items={[MINE]} />, `Accepted ${day}`],
+    ['a learner in Paper', () => <InPaper items={[MINE]} />, `Accepted ${learnerDay}`],
+    ['a learner in Studio', () => <InStudio items={[MINE]} />, `Accepted ${learnerDay}`],
     [
       'an older version',
       () => <AccountPolicies items={[{ ...MINE, version: 2 }]} />,
@@ -84,8 +84,11 @@ describe.each([
   });
 });
 
-it('the server, which does not know the reader, always draws the day in UTC', () => {
+it.each([
+  [false, 'Jan 1, 2027'],
+  [true, '1 Jan 2027'],
+])('the server, which does not know the reader, draws the day in UTC', (dayFirst, day) => {
   vi.stubEnv('TZ', 'Asia/Kolkata');
-  const Day = () => useDayText()(AT);
-  expect(renderToString(<Day />)).toBe('Jan 1, 2027');
+  const Day = () => useDayText({ dayFirst })(AT);
+  expect(renderToString(<Day />)).toBe(day);
 });

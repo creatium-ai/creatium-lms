@@ -25,6 +25,7 @@ it('uses the local wall clock and separates course recipients from the linked co
   const selected = { title, id, published: true };
   const local = '2026-12-31T14:30';
   const sendAt = new Date(2026, 11, 31, 14, 30).toISOString();
+  expect(momentOf(sendAt)).toMatch(/^Thursday,? 31 December at 2:30/);
   const values = { ...blank, title, message, later: true, local, course: selected };
   expect(prepare({ ...values, kind: course })).toEqual({
     question: `Schedule for people on Fire safety: ${momentOf(sendAt)}?`,

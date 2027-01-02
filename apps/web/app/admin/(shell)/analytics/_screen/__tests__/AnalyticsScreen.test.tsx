@@ -204,7 +204,7 @@ describe('the teams on the analytics page', () => {
   it('shows each day as a table too, for someone who cannot see the chart', () => {
     show();
     const table = within(screen.getByRole('table', { name: 'Learning activity' }));
-    expect(table.getByRole('row', { name: 'Dec 21 90 3,900' })).toBeTruthy();
+    expect(table.getByRole('row', { name: '21 Dec 90 3,900' })).toBeTruthy();
     const chart = screen.getByRole('region', { name: 'Learning activity' });
     expect(within(chart).queryByText(/Days end at/)).toBeNull();
     expect(screen.getByText(/Days end at 10:00 UTC\.$/).closest('details')).not.toBeNull();

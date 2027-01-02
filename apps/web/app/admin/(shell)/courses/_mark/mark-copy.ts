@@ -10,7 +10,7 @@ export const MARK_COPY = {
   marking: 'Marking',
   cancel: 'Cancel',
   day: 'Completed on',
-  dayWrong: 'Choose a date from January 1, 2000 through today.',
+  dayWrong: 'Choose a date from 1 January 2000 through today.',
   reason: 'Reason',
   reasonHint: 'Admins and managers can read it. It stays in the audit log for good.',
   reasonExample: 'Attended the class on site',

@@ -25,7 +25,7 @@ export interface PolicyScreenProps {
 export function PolicyScreen({ policy, people }: PolicyScreenProps): JSX.Element {
   const form = usePolicyForm(policy);
   const shown = form.stopped ?? policy;
-  const dayOf = useDayText();
+  const dayOf = useDayText({ dayFirst: true });
   return (
     <SettingsStack>
       <PolicyTop
