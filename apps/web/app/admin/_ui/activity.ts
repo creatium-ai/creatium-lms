@@ -19,7 +19,12 @@ import {
   type AfterName,
 } from './membership-words';
 import { ORGANISATION_DID } from './organisation-words';
-import { CALENDAR_LINK_DID, changedThemselves, OWN_SIGN_IN_DID } from './own-account-words';
+import {
+  CALENDAR_LINK_DID,
+  changedThemselves,
+  NOTICE_CHOICE_DID,
+  OWN_SIGN_IN_DID,
+} from './own-account-words';
 import { providerLabel } from './providers';
 import { KIND, NAMELESS } from './subject-words';
 import { UPLOAD_DID, UPLOAD_ENDS } from './upload-words';
@@ -72,12 +77,7 @@ const DID: Readonly<Record<string, string>> = {
   'scim_token.created': 'created',
   'scim_token.revoked': 'turned off',
   ...ORGANISATION_DID,
-  'course.survey_changed': 'changed the feedback asked for in',
-  'course.announcement_added': 'added an announcement to',
-  'course.announcement_changed': 'changed an announcement in',
-  'course.announcement_deleted': 'deleted an announcement from',
   ...COURSE_DID,
-  'course.picture_ordered': 'had a picture made for',
   'library_item.created': 'added',
   'library_item.updated': 'changed',
   'library_item.archived': 'archived',
@@ -85,6 +85,7 @@ const DID: Readonly<Record<string, string>> = {
   ...MEMBERSHIP_DID,
   ...OWN_SIGN_IN_DID,
   ...CALENDAR_LINK_DID,
+  ...NOTICE_CHOICE_DID,
   'ai_coach.changed': 'changed the AI coach of',
   ...BRAND_DID,
   'connector.connected': 'connected the LMS to',

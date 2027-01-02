@@ -179,6 +179,27 @@ it('keeps the receipt and updates the count after a disconnect', async () => {
   expect(main().getByText(/is disconnected/)).toBeTruthy();
 });
 
+it('keeps the names of the cards under a row that says the same', () => {
+  const items = [{ notice: 'course_due', channel: 'email', on: true }];
+  const coachMemory = { available: true, isOn: true };
+  renderInTheme(page({ notices: items, policies: [], coachMemory }));
+  for (const name of ['What coaches and roleplays remember', 'Emails and alerts', 'Policies']) {
+    press(name);
+    const card = within(main().getByRole('region', { name }));
+    expect(card.getByRole('heading', { name })).toBeTruthy();
+  }
+});
+
+it('lets the person delete the notes of their sessions and turn memory off', () => {
+  renderInTheme(page({ coachMemory: { available: true, isOn: true } }));
+  press('What coaches and roleplays remember');
+  for (const name of ['Turn off', 'Delete notes']) {
+    expect(button(name).closest('[hidden]')).toBeNull();
+  }
+  resize(false);
+  expect(button('Delete notes')).toBeTruthy();
+});
+
 it('keeps calendar recovery, sign-in, LMS switching and the desktop download', () => {
   const { rerender } = renderInTheme(
     page({ calendar: 'failed', google: AT, desktopApp: true, lms: LMS }),

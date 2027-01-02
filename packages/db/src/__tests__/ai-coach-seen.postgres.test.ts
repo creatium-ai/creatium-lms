@@ -7,7 +7,7 @@ import { seedOrganisation, type TestDb } from './test-db.js';
 // The in-process database has one connection. This needs TEST_POSTGRES_URL, as CI sets it.
 const url = process.env.TEST_POSTGRES_URL;
 const ROUNDS = 40;
-const WAS: AiCoachValues = { isOn: true, name: 'Ada', url: null };
+const WAS: AiCoachValues = { isOn: true, remembers: true, name: 'Ada', url: null };
 const OFF: AiCoachValues = { ...WAS, isOn: false };
 const RENAMED: AiCoachValues = { ...WAS, name: 'Bea' };
 

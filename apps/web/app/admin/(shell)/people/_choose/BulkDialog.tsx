@@ -28,11 +28,16 @@ export interface BulkDialogProps {
 }
 
 /** Whether everyone was seen to, so the choice has served, however the window is closed. */
-const served = ({ step }: Sending): boolean =>
+export const served = ({ step }: Sending): boolean =>
   step.kind === 'finished' &&
   step.answers.every(({ kind }) => kind === 'done' || kind === 'already');
 
-function Actions(props: BulkDialogProps): JSX.Element {
+export type SendingActionsProps = Pick<
+  BulkDialogProps,
+  'sending' | 'ready' | 'send' | 'onSend' | 'onClose'
+>;
+
+export function SendingActions(props: SendingActionsProps): JSX.Element {
   const { sending, ready, send, onSend, onClose } = props;
   const { step } = sending;
   if (step.kind === 'finished') {
@@ -60,7 +65,11 @@ function Actions(props: BulkDialogProps): JSX.Element {
   );
 }
 
-function Body({ sending, words, place, chosen, running, children }: BulkDialogProps) {
+type SendingBodyProps = Pick<BulkDialogProps, 'sending' | 'words' | 'place' | 'chosen' | 'running'>;
+
+/** How far it is, and then what came of it. */
+export function SendingBody(props: SendingBodyProps & { children?: ReactNode }): JSX.Element {
+  const { sending, words, place, chosen, running, children } = props;
   const { step } = sending;
   if (step.kind === 'finished') {
     return <SendResult answers={step.answers} words={words} place={place} chosen={chosen} />;
@@ -81,9 +90,9 @@ export function BulkDialog(props: BulkDialogProps): JSX.Element {
       title={title}
       busy={sending.step.kind === 'running'}
       onClose={() => onClose(served(sending))}
-      actions={<Actions {...props} />}
+      actions={<SendingActions {...props} />}
     >
-      <Body {...props} />
+      <SendingBody {...props} />
     </Dialog>
   );
 }

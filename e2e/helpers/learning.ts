@@ -19,6 +19,7 @@ export type Control =
         | 'no-skills'
         | 'no-choices'
         | 'no-connectors'
+        | 'no-coach-memory'
         | 'reading-connector'
         | 'connector-read';
     }
@@ -34,6 +35,7 @@ export type Control =
         | 'fail-names'
         | 'fail-connectors'
         | 'fail-calendar'
+        | 'fail-notices'
         | 'fail-choices'
         | 'short-launches'
         | 'short-playback'

@@ -154,6 +154,39 @@ describe('a coach that is open', () => {
     expect(screen.getByText(/Practice score: 80%/)).toBeTruthy();
   });
 
+  it('saves a late score without losing earlier skills', async () => {
+    const objectives = [{ objective: 'Listening', lo_confidence_score: 9 }];
+    await says({
+      ...REPORT,
+      data: { analytics: { status: 'ready', skill_report: { objectives } } },
+    });
+    await says(REPORT);
+    expect(sendLaunchResult).toHaveBeenLastCalledWith(LAUNCH_ID, {
+      score: 0.8,
+      skills: [{ name: 'Listening', score: 0.9 }],
+    });
+  });
+
+  it('does not call a saved score unsaved when only later skills are lost', async () => {
+    await says(REPORT);
+    vi.mocked(sendLaunchResult).mockResolvedValueOnce(refused('offline', 0));
+    const objectives = [{ objective: 'Listening', lo_confidence_score: 9 }];
+    await says({
+      ...REPORT,
+      data: { analytics: { status: 'ready', skill_report: { objectives } } },
+    });
+    expect(sendLaunchResult).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(UNCONFIRMED)).toBeNull();
+    expect(screen.getByText(COMPLETED)).toBeTruthy();
+  });
+
+  it('still says so when a score that came after the end is lost', async () => {
+    await says(ENDED);
+    vi.mocked(sendLaunchResult).mockResolvedValueOnce(refused('offline', 0));
+    await says(REPORT);
+    expect(screen.getByText(UNCONFIRMED)).toBeTruthy();
+  });
+
   it('sends the same news once', async () => {
     await says(REPORT);
     await says(REPORT);

@@ -85,7 +85,7 @@ The audit log in the file includes what the person did with their own connected 
 
 The LMS removes other people's email addresses and the codes in links that open lessons from saved lesson text. Read it before you pass the file on, as the person may have named others.
 
-People can also download their own data in **Settings**. The [audit log](audit-log.md) keeps who made each file. It is not a backup, and it cannot be imported.
+People can also download their own data in **Settings**. That file also has the notes that coaches and roleplays kept for the next session. The [audit log](audit-log.md) keeps who made each file. It is not a backup, and it cannot be imported.
 
 ## When someone leaves
 

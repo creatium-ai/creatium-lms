@@ -55,6 +55,10 @@ export const MAIN_ID = 'admin-main';
 export const LAYOUT_COOKIE = 'lms_shell_layout';
 export const SHELL_LAYOUTS: readonly ShellLayout[] = ['phone', 'rail', 'full'];
 
+/** Making a course fills the screen: its steps have their own way back and out. */
+const FULL_SCREEN = /^\/admin\/courses\/(new|[^/]+\/(content|publish))$/;
+export const isFullScreen = (pathname: string): boolean => FULL_SCREEN.test(pathname);
+
 // The admin home sits above every page, so only its own address marks it as current.
 const within = (pathname: string, path: string): boolean =>
   pathname === path || (path !== ADMIN_HOME && pathname.startsWith(`${path}/`));

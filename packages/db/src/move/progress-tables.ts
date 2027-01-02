@@ -25,6 +25,12 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
     table: schema.courseRenewals,
     moves: columns('id organisation_id enrolment_id certificate_id started_at finished_at'),
   },
+  {
+    table: schema.learnerNotes,
+    moves: columns(
+      `id organisation_id user_id course_id item_id text at_seconds version created_at updated_at`,
+    ),
+  },
   { table: schema.surveyAsked, moves: columns('enrolment_id organisation_id outcome') },
   {
     table: schema.surveyAnswers,
@@ -32,7 +38,8 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
   },
   {
     table: schema.launchResults,
-    moves: columns('launch_id organisation_id attempt_id score recorded_at'),
+    moves: columns('launch_id organisation_id attempt_id score recorded_at note_forgotten'),
+    leaves: columns('coach_note'),
   },
   {
     table: schema.scormAttempts,

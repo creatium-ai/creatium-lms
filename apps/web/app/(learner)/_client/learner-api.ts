@@ -21,6 +21,7 @@ import { pageLms } from '../../_lms/page-lms';
 import { forLms } from '../../_lms/page-param';
 import { MyCourse, MyCourseList } from '../../_api/my-course';
 import { MyOutline } from '../../_api/my-outline';
+import { sendReport } from '../_practice/skills';
 
 /**
  * The browser's calls for a learner. Each goes to this site's own `/learner-api` handlers, which
@@ -189,17 +190,16 @@ export const launchPractice = (courseId: string): Promise<ClientResult<ContextLa
   });
 
 /** The session of that launch is over. It still arrives when the page is being left. */
-export const sendLaunchResult = (
-  launchId: string,
-  body: LaunchResultBody,
-): Promise<ClientResult<LaunchResultResponse>> =>
-  callLearnerApi({
-    method: 'POST',
-    path: `/me/launches/${launchId}/result`,
-    body,
-    shape: LaunchResultResponse,
-    keepalive: true,
-  });
+export const sendLaunchResult = (launchId: string, body: LaunchResultBody) =>
+  sendReport(body, (report) =>
+    callLearnerApi({
+      method: 'POST',
+      path: `/me/launches/${launchId}/result`,
+      body: report,
+      shape: LaunchResultResponse,
+      keepalive: true,
+    }),
+  );
 
 /** `coachesNotice` is the version of the line about coaches that the person saw beside Connect. */
 export const startSignIn = (

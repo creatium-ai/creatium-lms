@@ -16,6 +16,7 @@ import { startMovingIn } from '../move-in/worker.js';
 import { startLessonFileSweep } from '../lesson-files/sweep.js';
 import { startNextCourses } from '../next-courses/look.js';
 import { startCoursePlaces } from '../course-places/look.js';
+import { startMemoryCleanUp } from '../modules/coach-memory/clean-up.js';
 import { startPreviewSweep } from '../modules/course-picture/sweep.js';
 import { startPageSweep } from '../lesson-pages/sweep.js';
 import { startOldUploadSweep } from '../scorm/package/old-uploads.js';
@@ -53,6 +54,7 @@ export function startJobs(workers: Set<JobName>, options: Options) {
     started('course-places', startCoursePlaces(db, log)),
     started('old-mail', startMailSweep(db, log)),
     started('course-previews', startPreviewSweep(db, log)),
+    started('coach-notes', startMemoryCleanUp(db, log)),
     started('overdue-moves', startMoveLimit(db, pauseHours, log)),
   ];
   if (sampleCourses) {

@@ -34,14 +34,13 @@ import { registerAiCoachRoutes } from './routes/ai-coach.js';
 import { registerBrandRoutes } from './routes/brand.js';
 import { registerCompanyRoutes } from './routes/companies.js';
 import { registerConsentRoutes } from './routes/consents.js';
-import { registerContextLaunchRoutes } from './routes/context-launch.js';
 import { registerConnectorAppRoutes } from './routes/connector-apps.js';
 import { registerContextPolicyRoutes } from './routes/context-policy.js';
 import { registerDataExportRoutes } from './routes/data-export.js';
 import { registerFirstAdminRoutes } from './routes/first-admin.js';
 import { registerGroupRoleMappingRoutes } from './routes/group-role-mappings.js';
 import { registerGroupRoutes } from './routes/groups.js';
-import { registerLaunchKeyRoutes } from './routes/launch-keys.js';
+import { registerLaunchRoutes } from './routes/launches.js';
 import { registerLibraryRoutes } from './routes/library.js';
 import { registerLtiToolRoutes } from './routes/lti-tools.js';
 import { registerMoveInRoutes } from './routes/move-in.js';
@@ -113,19 +112,6 @@ function registerDataRoutes(
   registerMyCompanyPolicyRoutes(api, db);
 }
 
-/** The launch routes exist only on an install that holds a launch key. */
-function registerLaunchRoutes(api: Api, options: AppOptions): void {
-  const { launchKey } = options;
-  if (!launchKey) {
-    return;
-  }
-  registerLaunchKeyRoutes(api, launchKey);
-  registerContextLaunchRoutes(api, databaseOf(options), {
-    key: launchKey,
-    installMode: options.contextInstallMode,
-  });
-}
-
 /** The connector routes exist only while connectors are on. */
 function registerConnectors(api: Api, options: AppOptions): void {
   const { connectors } = options;
@@ -152,7 +138,7 @@ export function createApp(given: AppOptions = {}): Express {
   const mayChange = checkNoMoveFinishing(options.db);
   const api = createApi(app, authenticate, log, mayChange, options.running);
   registerStatusRoutes(api, options.readiness, notWorking(options));
-  registerLaunchRoutes(api, options);
+  registerLaunchRoutes(api, databaseOf(options), options);
   const signUp = registerManyLms(api, databaseOf(options), options, log);
   registerConnection(api, databaseOf(options), options.mcp);
   registerMcpSettings(api, databaseOf(options), options.mcp);

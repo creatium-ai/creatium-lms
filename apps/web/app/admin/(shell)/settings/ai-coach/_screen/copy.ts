@@ -13,6 +13,9 @@ export const COPY = {
   linkFromInstall: 'Empty uses the link this LMS was set up with.',
   badLink: 'Give a full address that starts with https://, with no name or password in it.',
   tryIt: 'Try it',
+  remembers: 'Coaches and roleplays remember earlier sessions',
+  remembersHint:
+    'On by default for sites enabled by your server. Coaches and roleplays can see the last five lessons with summaries and scores, completed courses and dates, and practice history. Learners can turn memory off or delete notes. Admins cannot see notes.',
   picture: 'Picture',
   pictureHint: 'SVG, PNG, JPG or WebP. A portrait with a clear background looks best.',
   choosePicture: 'Choose a picture',

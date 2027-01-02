@@ -1599,6 +1599,12 @@ stop once the old one is gone.
 3. Ten minutes later the new signing key is in use. Empty `LTI_KEY_ENCRYPTION_KEY_PREVIOUS` and
    restart the API.
 
+## Coach memory
+
+Set `COACH_MEMORY_ORIGINS` on the API to a comma-separated list of HTTPS origins allowed to use memory.
+This enables memory by default for all companies and learners. Both coaches and roleplays can
+receive the last five lessons with summaries and scores. An empty list disables memory. See [coach memory](architecture/context-launch.md#what-coaches-remember).
+
 ## AI assistants (MCP)
 
 Learners can ask Claude or ChatGPT about their own courses. The assistant can only read, unless you
@@ -1717,7 +1723,8 @@ without `LMS_WEB_URL`.
 
 An admin can also [email learners about new courses](course-emails.md),
 [remind them of due dates](due-reminders.md), and
-[email team managers once a week](due-reminders.md#weekly-emails-to-team-managers).
+[email team managers once a week](due-reminders.md#weekly-emails-to-team-managers). Each person can
+[turn these emails off for themselves](notice-choices.md).
 
 An invite gives a person their place in the LMS. It makes their sign-in account too only when
 [that is set up](#accounts-made-by-an-invite). Otherwise, unless your organisation's own sign-in

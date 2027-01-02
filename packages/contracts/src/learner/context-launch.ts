@@ -10,5 +10,7 @@ export const ContextLaunchResponse = z.object({
   launchId: z.guid(),
   launchUrl: z.url(),
   signedPacket: z.string().min(1).nullable(),
+  /** What came before, for the start message. Only where coach memory is on, and there was any. */
+  context: z.string().min(1).optional(),
 });
 export type ContextLaunchResponse = z.infer<typeof ContextLaunchResponse>;

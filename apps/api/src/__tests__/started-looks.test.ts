@@ -13,6 +13,8 @@ describe('the server', () => {
     'startMovingIn',
     'startMailQueue',
     'startPageSweep',
+    'startPreviewSweep',
+    'startMemoryCleanUp',
     'startNextCourses',
     'startMailSweep',
     'startNotificationSweep',

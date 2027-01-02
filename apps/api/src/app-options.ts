@@ -7,9 +7,9 @@ import type { AssistantAccess } from './mcp/access.js';
 import type { Connectors } from './modules/connectors/settings.js';
 import type { AiProviders } from './modules/ai-provider/settings.js';
 import type { Creatium } from './modules/creatium/settings.js';
-import type { LaunchKey } from './modules/context/launch-keys.js';
 import type { PictureSettings } from './modules/course-picture/settings.js';
 import type { InviteSetup } from './invites/setup.js';
+import type { LaunchOptions } from './routes/launches.js';
 import type { LessonFileOptions } from './videos/register.js';
 import type { ReadinessChecks } from './readiness.js';
 import type { RunningWork } from './running-work.js';
@@ -19,7 +19,7 @@ import type { ScormContent } from './scorm/launch.js';
 import type { MoveInDeps } from './move-in/deps.js';
 import type { MediaStore } from './storage/media-store.js';
 
-export interface AppOptions extends LessonFileOptions {
+export interface AppOptions extends LessonFileOptions, LaunchOptions {
   db?: Database;
   jobWorkers?: ReadonlySet<JobName>;
   pushEnabled?: boolean;
@@ -34,10 +34,6 @@ export interface AppOptions extends LessonFileOptions {
   mcpBroken?: boolean;
   /** Browser origins /mcp answers (MCP_ALLOWED_ORIGINS). Unset refuses every Origin. */
   mcpOrigins?: readonly string[];
-  /** Signs coach and roleplay launches; its public half is served at /.well-known/jwks.json. */
-  launchKey?: LaunchKey;
-  /** `CONTEXT_INSTALL_MODE`. Only `connected` lets a coach or roleplay be launched at all. */
-  contextInstallMode?: string;
   /** A launch key is set but cannot be used: /ready shows `launchSigning: false`, and stays ready. */
   launchSigningBroken?: boolean;
   /** Reads company systems for the admin. Off unless CONNECTORS_ENABLED is true. */

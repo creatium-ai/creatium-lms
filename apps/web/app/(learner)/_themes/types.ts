@@ -1,4 +1,11 @@
-import type { BrandLook, CalendarLink, LearnerThemeId, MyCompanyPolicy } from '@open-lms/contracts';
+import type {
+  BrandLook,
+  CalendarLink,
+  CoachMemory,
+  LearnerThemeId,
+  MyCompanyPolicy,
+  NoticeChoices,
+} from '@open-lms/contracts';
 import type { LmsRow } from '../../_lms/row';
 import type { ComponentType, ReactNode } from 'react';
 import type { MyCourse, MyCourseList } from '../../_api/my-course';
@@ -93,6 +100,8 @@ export interface SettingsProps {
   connectors: readonly Connector[];
   /** The name of the account the person just came back from connecting. */
   justConnected?: string;
+  /** What coaches remember of the person. Left out where there is nothing to switch. */
+  coachMemory?: CoachMemory;
   /** When Google last became a way into their account. */
   google?: string;
   /** Their account's LMSs, once there are two or more. */
@@ -101,6 +110,8 @@ export interface SettingsProps {
   calendar?: CalendarLink | 'failed';
   /** The company's published policies, once it has one. */
   policies?: readonly MyCompanyPolicy[];
+  /** The emails and alerts they get, and which of them they turned off. */
+  notices?: NoticeChoices['items'];
 }
 
 /**

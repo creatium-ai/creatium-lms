@@ -19,13 +19,16 @@ for (const look of ['paper', 'atlas'] as const) {
     await pickTheme(request, await signInAs('it-admin'), look);
     const token = await signInAs('learner');
     await change(request, token, { action: 'no-connectors' });
+    await change(request, token, { action: 'no-coach-memory' });
     await page.goto('/settings');
     const main = page.getByRole('main');
     const card = page.getByRole('region', { name: 'Your profile' });
     await openRow(page, 'Your details', look);
     await expect(card).toBeVisible();
-    // The page, the person and their calendar. A row that is open on a phone repeats the name.
-    await expect(main.getByRole('heading')).toHaveCount(3);
+    // The page, the person, their calendar and their emails. On a phone Atlas keeps the last two in
+    // closed rows, and the open one repeats the name.
+    const isRows = look === 'atlas' && (page.viewportSize()?.width ?? 0) < 700;
+    await expect(main.getByRole('heading')).toHaveCount(isRows ? 3 : 4);
     await expect(main.getByText(/apps|connectors/i)).toHaveCount(0);
     await atEverySize(page, async () => {
       await openRow(page, 'Your details', look);

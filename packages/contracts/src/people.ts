@@ -5,6 +5,7 @@ import { canBeSeen, NOT_SEEN } from './seen-name.js';
 import { PersonInvite } from './invites.js';
 import { OwnValue, OwnValueChanges, OwnValuesSeen } from './own-values.js';
 import { searchText } from './search-text.js';
+import { WORK_CHANGES, WORK_SEEN, WorkDetails } from './work-details.js';
 
 export const PERSON_STATUSES = ['invited', 'active', 'deactivated'] as const;
 export const PersonStatus = z.enum(PERSON_STATUSES);
@@ -64,12 +65,14 @@ export const PersonChangesBody = z
     displayName: DisplayName.optional(),
     /** Values of the company's own fields. A field that is left out keeps what it has. */
     ownFields: OwnValueChanges.optional(),
+    ...WORK_CHANGES,
     /** What the sender saw. A change is refused (409) when someone else gave another since. */
     was: z
       .strictObject({
         email: z.string().trim().toLowerCase().optional(),
         displayName: z.string().nullable().optional(),
         ownFields: OwnValuesSeen.optional(),
+        ...WORK_SEEN,
       })
       .optional(),
   })
@@ -178,6 +181,11 @@ export const Person = z.object({
    * there is no field the caller may see, and by an older API.
    */
   ownFields: z.array(OwnValue).optional(),
+  /**
+   * Who they report to and since when they work here, where one person is read or changed. Left out
+   * for who may not change people, and by an older API.
+   */
+  work: WorkDetails.optional(),
 });
 export type Person = z.infer<typeof Person>;
 

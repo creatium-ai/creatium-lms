@@ -1,9 +1,9 @@
-import { COURSE_ASSIGNED, COURSE_DUE, OWN_SIGN_IN, TEAM_LATE } from '@open-lms/db';
+import { COURSE_ASSIGNED, COURSE_DUE, OWN_SIGN_IN, TEAM_FINISHED, TEAM_LATE } from '@open-lms/db';
 import { writeNewCourses } from '../course-emails/write.js';
 import { type Mailer } from '../mail/mailer.js';
 import { writeOwnSignIn } from '../my-sign-in/write.js';
 import { fillReminders } from '../reminders/fill.js';
-import { writeManagerReminder, writeReminder } from '../reminders/write.js';
+import { writeFinished, writeManagerReminder, writeReminder } from '../reminders/write.js';
 import { type MailQueue } from './send.js';
 
 /**
@@ -17,13 +17,15 @@ export function queueMail(
 ): Pick<MailQueue, 'mailer' | 'writers' | 'needLinks' | 'fill'> {
   const signIn = { [OWN_SIGN_IN]: writeOwnSignIn(webOrigin) };
   if (webOrigin === undefined) {
-    return { mailer, writers: signIn, needLinks: [COURSE_ASSIGNED, COURSE_DUE, TEAM_LATE] };
+    const needLinks = [COURSE_ASSIGNED, COURSE_DUE, TEAM_LATE, TEAM_FINISHED];
+    return { mailer, writers: signIn, needLinks };
   }
   const writers = {
     ...signIn,
     [COURSE_ASSIGNED]: writeNewCourses(webOrigin),
     [COURSE_DUE]: writeReminder(webOrigin),
     [TEAM_LATE]: writeManagerReminder(webOrigin),
+    [TEAM_FINISHED]: writeFinished(webOrigin),
   };
   return { mailer, writers, fill: fillReminders };
 }

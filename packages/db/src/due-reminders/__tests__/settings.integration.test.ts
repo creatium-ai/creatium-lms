@@ -16,7 +16,13 @@ import { readDueLetter } from '../letter.js';
 import { findReminderSettings, saveReminderSettings, type ReminderSettings } from '../settings.js';
 import * as w from './world.js';
 
-const AT_FIRST = { enabled: false, managers: false, daysBefore: [7, 1], daysAfter: [1, 7] };
+const AT_FIRST = {
+  enabled: false,
+  managers: false,
+  completions: false,
+  daysBefore: [7, 1],
+  daysAfter: [1, 7],
+};
 const ON = { ...AT_FIRST, enabled: true };
 
 let t: OpenTestDb;
@@ -52,7 +58,9 @@ describe('the settings of the reminders', () => {
       { action: 'reminders.changed', details: { ...details, managerEmails: 'off' } },
     ]);
     expect(storedDetails('reminders.changed', details)).toEqual(details);
-    expect(storedDetails('reminders.changed', { ...details, managerEmails: 'yes' })).toEqual({});
+    for (const key of ['managerEmails', 'completionEmails']) {
+      expect(storedDetails('reminders.changed', { ...details, [key]: 'yes' })).toEqual({});
+    }
   });
 
   it('keep the days in order, also while they are off', async () => {

@@ -30,11 +30,13 @@ export type Audience =
   /** `path` is the units above it, from the top, as "Sales / North". Empty at the top. */
   | { kind: 'unit'; id: string; name: string; unitKind: OrgUnitKind; path: string };
 
-/** Whoever finishes another course, with the name of that course. */
+/** Whoever finishes another course, or is in it, with the name of that course. */
 export interface Finishers {
   kind: 'course';
   id: string;
   name: string;
+  /** Being enrolled is enough, for as long as they are. */
+  enrolled?: true;
 }
 /** The two courses would give each other. The titles are in the order of the circle. */
 export interface Circle {

@@ -3,6 +3,8 @@ import { placeName } from '../../../../_ui/place-name';
 import { providerDetail } from '../../../../_ui/providers';
 import { roleLabel } from '../../../people/_copy/roles';
 import { CATEGORY_DETAILS } from './category-details';
+import { COURSE_FIELDS } from './course-fields';
+import { COURSE_GROUP_DETAILS } from './course-group-details';
 import { coversText } from './covers';
 import { EMAIL_DETAILS } from './email-details';
 import { languageName } from './language-name';
@@ -24,27 +26,11 @@ const FIELDS: Readonly<Record<string, string>> = {
   externalId: 'directory id',
   invite: 'invitation',
   ownFields: 'your own fields',
-};
-const COURSE_FIELDS: Readonly<Record<string, string>> = {
-  title: 'name',
-  description: 'description',
-  objectives: 'learning objectives',
-  category: 'category',
-  thumbnailUrl: 'picture',
-  content: 'content',
-  inOrder: 'lesson order',
-  certificates: 'certificate settings',
-  grades: 'grade settings',
-  catalog: 'whether people can enroll themselves',
-  joining: 'how people join',
-  joinCode: 'the code to join',
-  enabled: 'whether it asks for feedback',
-  withNames: 'whether answers show names',
-  questions: 'feedback questions',
+  directManager: 'direct manager',
+  startDate: 'start date',
 };
 const GROUP_FIELDS: Readonly<Record<string, string>> = { name: 'name', externalId: 'directory id' };
 const LIBRARY_FIELDS: Readonly<Record<string, string>> = { title: 'name', thumbnail: 'picture' };
-const PATH_FIELDS: Readonly<Record<string, string>> = { title: 'name' };
 // The first setup, what an assistant may connect to, and the AI coach.
 const ORGANISATION_FIELDS: Readonly<Record<string, string>> = {
   name: 'organization name',
@@ -55,6 +41,7 @@ const ORGANISATION_FIELDS: Readonly<Record<string, string>> = {
   claude: 'Claude',
   tools: 'what assistants can do',
   coachOn: 'on or off',
+  coachMemory: 'memory of earlier sessions',
   coachName: 'name',
   coachLink: 'link',
   coachPicture: 'picture',
@@ -64,7 +51,7 @@ const FIELDS_OF: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   course: COURSE_FIELDS,
   group: GROUP_FIELDS,
   library_item: LIBRARY_FIELDS,
-  learning_path: PATH_FIELDS,
+  learning_path: { title: 'name' },
   lti_tool: TOOL_FIELDS,
   organisation: ORGANISATION_FIELDS,
   own_field: OWN_FIELD_PARTS,
@@ -158,6 +145,7 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   ...POLICY_DETAILS,
   asked: ([asked]) => (asked === 'new_course' ? 'Made for a new course' : 'Asked for by hand'),
   pictures: ([pictures]) => `Pictures for new courses: ${pictures}`,
+  ...COURSE_GROUP_DETAILS,
   ...MEMBERSHIP_DETAILS,
   ...PACKAGE_DETAILS,
   ...TOOL_GROUP_DETAILS,

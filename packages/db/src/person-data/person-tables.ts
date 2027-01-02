@@ -19,9 +19,10 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     as: 'details',
     why: 'who they are',
     gives: columns(
-      `id email display_name status deactivated_at source source_id scim_user_name scim_name
+      `id email display_name status coach_memory_off deactivated_at source source_id scim_user_name scim_name
        scim_deleted_at created_at updated_at`,
     ),
+    ownOnly: ['coach_memory_off'],
     // The id of their sign-in account, and when it was tied to them.
     leaves: columns('organisation_id external_id linked_at'),
     reads: {
@@ -66,6 +67,20 @@ export const PERSON_TABLES: readonly GivenTable[] = [
       field: sql`(select f.name from own_fields f where f.id = field_id)`,
       value: sql`coalesce(text_value, trim_scale(number_value)::text, date_value::text,
         (select o.name from own_field_options o where o.id = option_id))`,
+    },
+    whose: own,
+  },
+  {
+    table: schema.workDetails,
+    time: schema.workDetails.updatedAt,
+    file: 'person',
+    as: 'work',
+    why: 'whether they have a direct manager, and since when they work here',
+    gives: columns('start_date updated_at'),
+    leaves: [...PLACE, 'direct_manager_id'],
+    reads: {
+      // The file names nobody else, so it says only that there is one.
+      direct_manager: sql`case when direct_manager_id is not null then 'a colleague' end`,
     },
     whose: own,
   },

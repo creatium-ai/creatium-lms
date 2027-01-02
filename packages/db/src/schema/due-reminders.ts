@@ -34,6 +34,8 @@ export const dueReminderSettings = pgTable(
     enabled: boolean('enabled').notNull(),
     /** Null if manager emails are off. A weekly reminder must fall on or after this instant. */
     managersSince: timestamp('managers_since', { withTimezone: true }),
+    /** The same for the weekly emails about who finished a course. */
+    completionsSince: timestamp('completions_since', { withTimezone: true }),
     /** So many days before the due date. The first reminder first. */
     daysBefore: integer('days_before').array().notNull(),
     /** So many days after it, also the first reminder first. */

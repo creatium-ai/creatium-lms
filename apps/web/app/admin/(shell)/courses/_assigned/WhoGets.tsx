@@ -8,10 +8,11 @@ import { AudiencePicker } from './AudiencePicker';
 import { CoursePicker } from './CoursePicker';
 import type { Assign } from './useAssign';
 
-type Way = 'members' | 'finishers';
+type Way = 'members' | 'finishers' | 'enrolled';
 const WAYS: readonly RadioOption[] = [
   { value: 'members' satisfies Way, label: C.members },
   { value: 'finishers' satisfies Way, label: AFTER_COPY.choice },
+  { value: 'enrolled' satisfies Way, label: AFTER_COPY.enrolledChoice },
 ];
 
 interface PickerProps {
@@ -19,18 +20,23 @@ interface PickerProps {
   assign: Assign;
 }
 
-function Finishers({ courseId, assign }: PickerProps): JSX.Element {
+interface OtherCourseProps extends PickerProps {
+  enrolled?: true;
+}
+
+/** Whoever finishes the chosen course, or with `enrolled` whoever is in it. */
+function OtherCourse({ courseId, assign, enrolled }: OtherCourseProps): JSX.Element {
   const { choice, saving, choose } = assign;
   return (
     <CoursePicker
-      label={AFTER_COPY.field}
+      label={enrolled ? AFTER_COPY.enrolledField : AFTER_COPY.field}
       not={courseId}
       picked={choice === null ? null : { id: choice.audience.id, title: choice.picked }}
       disabled={saving}
       onPick={({ id, title }) =>
         choose({
           courseId,
-          audience: { kind: 'course', id, name: title },
+          audience: { kind: 'course', id, name: title, ...(enrolled && { enrolled }) },
           includeBelow: true,
           picked: title,
         })
@@ -53,7 +59,7 @@ function Members({ courseId, assign }: PickerProps): JSX.Element {
   );
 }
 
-/** Who gets the course: a group or team, or whoever finishes another course. */
+/** Who gets the course: a group or team, or whoever finishes or is in another course. */
 export function WhoGets(props: PickerProps): JSX.Element {
   const { saving, clear } = props.assign;
   const [way, setWay] = useState<Way>('members');
@@ -69,11 +75,15 @@ export function WhoGets(props: PickerProps): JSX.Element {
           if (value === way) {
             return;
           }
-          setWay(value === 'finishers' ? 'finishers' : 'members');
+          setWay(value as Way);
           clear();
         }}
       />
-      {way === 'finishers' ? <Finishers {...props} /> : <Members {...props} />}
+      {way === 'members' ? (
+        <Members {...props} />
+      ) : (
+        <OtherCourse key={way} {...props} enrolled={way === 'enrolled' ? true : undefined} />
+      )}
     </>
   );
 }

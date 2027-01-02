@@ -1,7 +1,7 @@
 'use client';
 
 import { COACH_NAME_MAX } from '@open-lms/contracts';
-import { Button, SectionCard, Switch, TextField } from '@open-lms/maker-ui';
+import { Button, Checkbox, SectionCard, Switch, TextField } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { VisuallyHidden } from '../../../../_ui/parts';
 import { ChooseButton, useDrop } from '../../../brand/_screen/PictureButtons';
@@ -106,6 +106,12 @@ export function AiCoachFields({ coach, install }: AiCoachFieldsProps): JSX.Eleme
             onChange={({ target }) => set({ name: target.value })}
           />
           <LinkField coach={coach} install={install} />
+          <Checkbox
+            label={COPY.remembers}
+            description={COPY.remembersHint}
+            checked={draft.remembers}
+            onChange={(remembers) => set({ remembers })}
+          />
           <SaveButton coach={coach} />
         </S.Fields>
       </SectionCard>

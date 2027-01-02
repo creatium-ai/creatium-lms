@@ -36,7 +36,12 @@ test.describe('a settings form that was open while someone else saved', () => {
     await new AdminShellPage(page).openShell('/admin/settings/ai-coach');
     const shown = page.getByRole('switch', { name: 'Show the coach to learners' });
     await expect(shown).toBeChecked();
-    await saveCoachElsewhere(request, token, { isOn: false, name: null, url: null });
+    await saveCoachElsewhere(request, token, {
+      isOn: false,
+      remembers: true,
+      name: null,
+      url: null,
+    });
     await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Ada');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Saved. Learners see it')).toBeVisible();
