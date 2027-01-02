@@ -1,3 +1,4 @@
+import type { SeenAddon } from '@open-lms/contracts';
 import type { LinkShown } from '../../_api/link-activity';
 import type { MyCourse, MyCourseKind } from '../../_api/my-course';
 import type { MyOutline } from '../../_api/my-outline';
@@ -13,9 +14,11 @@ interface Held extends LinkShown {
   kind: MyCourseKind | null;
   durationSeconds: number | null;
   state: CourseState;
+  addon?: SeenAddon;
 }
 
-const ACTION: Readonly<Record<CourseState, UpskillItem['action']>> = {
+/** What the button of a course says. Left out: Start. */
+export const ACTION: Readonly<Record<CourseState, UpskillItem['action']>> = {
   not_started: undefined,
   in_progress: 'Continue',
   completed: 'Open',
@@ -29,9 +32,9 @@ const GROUP: Readonly<Record<string, Group>> = {
 const groupOf = ({ kind, activity }: Held): Group => GROUP[activity ?? kind ?? ''] ?? 'courses';
 
 function toItem(held: Held, href: string): UpskillItem {
-  const { id, title, kind, activity, durationSeconds, state } = held;
+  const { id, title, kind, activity, addon, durationSeconds, state } = held;
   const facts = [
-    kind === null ? null : itemLabel({ kind, activity }),
+    kind === null ? null : itemLabel({ kind, activity, addon }),
     durationText(durationSeconds),
     state === 'completed' ? 'Completed' : null,
   ];

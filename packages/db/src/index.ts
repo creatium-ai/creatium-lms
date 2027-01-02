@@ -26,12 +26,15 @@ export * from './desktop-app.js';
 export * from './brand.js';
 export * from './brand-fonts/index.js';
 export * from './calendar-links.js';
+export * from './notices/index.js';
 export * from './connectors/index.js';
 export * from './consents.js';
 export * from './context-policies.js';
 export * from './courses/index.js';
 export * from './db-fault.js';
+export * from './category-rules/index.js';
 export * from './enrolment-rules/index.js';
+export * from './learner-notes/index.js';
 export * from './learning-paths/index.js';
 export * from './lesson-files/index.js';
 export * from './lesson-search/index.js';
@@ -86,6 +89,8 @@ export * from './org-units-delete.js';
 export * from './org-units-read.js';
 export * from './skills.js';
 export * from './unit-scope.js';
+export * from './webhooks/index.js';
+export * from './addons/index.js';
 
 export type Db = ReturnType<typeof createDb>;
 

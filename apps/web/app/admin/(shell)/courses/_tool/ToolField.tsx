@@ -32,7 +32,10 @@ export function ToolField({
     hint,
     placeholder: C.chooseTool,
     error: isMissing ? C.toolNeeded : undefined,
-    options: tools.map(({ id, name }) => ({ value: id, label: name })),
+    options: tools.map(({ id, name, isStopped }) => ({
+      value: id,
+      label: isStopped ? C.stopped(name) : name,
+    })),
   };
   return tools.length > SHORT_LIST ? (
     <SearchSelect {...shared} searchLabel={C.searchTools} />

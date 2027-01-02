@@ -4,10 +4,13 @@ import type { JSX } from 'react';
 import { RECEIPT as R } from './add-copy';
 import * as S from './add-styles';
 import { isBlank, nameOfNew } from './adding';
-import { KindIcon } from '../../_outline/KindIcon';
+import { AddonIcon } from '../../_addons/AddonIcon';
+import { useAddonOf } from '../../_addons/LessonAddons';
 import { aboutFile } from '../../_lesson-file/file-copy';
 import { LessonIcon } from './ChooseStep';
-import { isLinked, TO_PRACTICE, type Choice, type Tiled } from './choices';
+import { PARTS_COPY as P } from './parts/parts-copy';
+import type { CourseParts } from './parts/useCourseParts';
+import { addonIdOf, isLinked, opensTool, TO_PRACTICE, type Choice, type Tiled } from './choices';
 import type { AddForm } from './useAddForm';
 import type { AddTool } from './useAddTool';
 import type { DirectState } from './useDirectLessons';
@@ -22,6 +25,7 @@ interface ReceiptProps {
   direct: DirectState;
   tool: AddTool;
   file: NewFile;
+  parts: CourseParts;
   library: LibraryPackage;
   /** The module it goes to. */
   into: string;
@@ -39,6 +43,10 @@ const aboutPackage = ({ target }: LibraryPackage, into: string): About => ({
   where: R.place(R.allLessons, into),
 });
 
+/** An add-on is called by its name, and any other tool by what it is. */
+const whatOf = (choice: Choice | null, { toolName = R.tool }: AddTool): string =>
+  choice === 'tool' ? R.tool : toolName;
+
 /** Of a step that adds one lesson. */
 function aboutLesson({ choice, form, tool, file, library, into }: ReceiptProps): About {
   if (choice === 'package') {
@@ -47,8 +55,8 @@ function aboutLesson({ choice, form, tool, file, library, into }: ReceiptProps):
   if (choice === 'file') {
     return { what: file.file ? aboutFile(file.file) : R.file, where: R.place(file.title, into) };
   }
-  if (choice === 'tool' && tool.view?.kind === 'list') {
-    return { what: R.tool, where: R.place(tool.name, into) };
+  if (opensTool(choice) && tool.view?.kind === 'list') {
+    return { what: whatOf(choice, tool), where: R.place(tool.name, into) };
   }
   if (form.isUpload && choice === 'video') {
     return { what: R.upload, where: R.place('', into) };
@@ -59,11 +67,26 @@ function aboutLesson({ choice, form, tool, file, library, into }: ReceiptProps):
   return { what: '', where: '' };
 }
 
+/** Modules stay modules, and single lessons go in the module that was opened. */
+function aboutParts({ parts: { ticked, count }, into }: ReceiptProps): About {
+  if (count === 0) {
+    return { what: P.choose, where: '' };
+  }
+  const lessons = ticked.modules.length > 0 ? P.mixed(into) : P.only(into);
+  return {
+    what: R.chosen(count),
+    where: ticked.lessons.length > 0 ? lessons : P.atTheEnd,
+  };
+}
+
 /** What is about to be added, and where. */
 function about(props: ReceiptProps): About {
   const { choice, picking, direct, into } = props;
   if (choice === null) {
     return { what: into, where: direct.review ? '' : 'What you add belongs to this course only' };
+  }
+  if (choice === 'course') {
+    return aboutParts(props);
   }
   if (choice === 'library') {
     const { chosen } = picking;
@@ -75,7 +98,7 @@ function about(props: ReceiptProps): About {
 }
 
 const isTiled = (choice: Choice | null): choice is Tiled =>
-  choice !== null && choice !== 'tool' && choice !== 'library';
+  choice !== null && !opensTool(choice) && choice !== 'library' && choice !== 'course';
 
 const isPractice = (choice: Choice | null): boolean =>
   TO_PRACTICE.some((practice) => practice === choice);
@@ -85,7 +108,7 @@ function isTypingIn({ choice, form, file, tool }: ReceiptProps): boolean {
   if (choice === 'file') {
     return file.upload.stage.kind !== 'choosing';
   }
-  return choice === 'tool' ? tool.isTyped : isLinked(choice) && !isBlank(form.values);
+  return opensTool(choice) ? tool.isTyped : isLinked(choice) && !isBlank(form.values);
 }
 
 /** What the last press did, while there is nothing new to tell about. */
@@ -94,16 +117,18 @@ function saidOf(props: ReceiptProps): string {
   if (choice === 'library' && picking.chosen.length > 0) {
     return limit ?? (picking.overLimit ? R.overLimit(picking.room) : '');
   }
-  return limit ?? (isTypingIn(props) ? '' : (form.added.at(-1) ?? ''));
+  const isChoosing = choice === 'course' && props.parts.count > 0;
+  return limit ?? (isChoosing || isTypingIn(props) ? '' : (form.added.at(-1) ?? ''));
 }
 
 function Sign({ choice }: Pick<ReceiptProps, 'choice'>): JSX.Element | null {
-  if (choice !== 'tool' && !isTiled(choice)) {
+  const addon = useAddonOf(addonIdOf(choice));
+  if (!opensTool(choice) && !isTiled(choice)) {
     return null;
   }
   return (
     <S.Round data-sign data-tone={isPractice(choice) ? 'gold' : undefined}>
-      {choice === 'tool' ? <KindIcon kind="lti" /> : <LessonIcon kind={choice} />}
+      {isTiled(choice) ? <LessonIcon kind={choice} /> : <AddonIcon addon={addon} />}
     </S.Round>
   );
 }

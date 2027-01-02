@@ -1,4 +1,5 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
+import { seenAddon, type SeenAddon } from '../../addons/seen.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type AttemptState } from '../attempt-state.js';
@@ -39,6 +40,8 @@ export interface MyItem {
   kind: CourseKindName;
   durationSeconds: number | null;
   linkHost: string | null;
+  /** Left out unless it opens an add-on. */
+  addon?: SeenAddon;
   /** What a link is, and where it opens. Left out for a plain web page in a new tab. */
   activity?: LinkActivityName;
   openIn?: LinkOpeningName;
@@ -72,7 +75,11 @@ export type MyOutlineResult =
 type ItemRow = typeof courseItems.$inferSelect;
 type AttemptRecord = typeof attempts.$inferSelect;
 
-const toMyItem = (item: ItemRow, attempt: AttemptRecord | null): MyItem => ({
+const toMyItem = (
+  item: ItemRow,
+  attempt: AttemptRecord | null,
+  addon: SeenAddon | null,
+): MyItem => ({
   id: item.id,
   ...(item.optional && { optional: true }),
   title: item.title,
@@ -80,6 +87,7 @@ const toMyItem = (item: ItemRow, attempt: AttemptRecord | null): MyItem => ({
   kind: item.kind,
   durationSeconds: item.durationSeconds,
   linkHost: linkHostOf(item),
+  ...(addon && { addon }),
   ...(item.activity === null ? {} : { activity: item.activity }),
   ...(item.openIn === 'tab' ? {} : { openIn: item.openIn }),
   completion: completionOf(item),
@@ -114,6 +122,7 @@ function rowsOf(
       opensAt: closedUntil(THE_ITEM, sql`enrolments`),
       item: courseItems,
       attempt: attempts,
+      addon: seenAddon(courseItems.ltiToolId),
     })
     .from(courseModules)
     .innerJoin(courses, eq(courses.id, courseModules.courseId))
@@ -144,11 +153,11 @@ export async function modulesOf(
   const rows = await rowsOf(db, of);
   const modules = new Map<string, MyModule>();
   const lessons: OrderedLesson[] = [];
-  for (const { moduleId, moduleTitle, item, attempt, opensAt, ...rule } of rows) {
+  for (const { moduleId, moduleTitle, item, attempt, addon, opensAt, ...rule } of rows) {
     const module = modules.get(moduleId) ?? { id: moduleId, title: moduleTitle, items: [] };
     modules.set(moduleId, module);
     if (item) {
-      const lesson = toMyItem(item, attempt);
+      const lesson = toMyItem(item, attempt, addon);
       module.items.push({
         ...lesson,
         ...(rule.order?.rule && { hasPrerequisites: true }),
@@ -169,12 +178,14 @@ export function asOneItem({
   state,
   attempt,
 }: Pick<MyCourse, 'course' | 'state' | 'attempt'>): MyModule[] {
-  const { id, title, description, kind, durationSeconds, linkHost, completion, video } = course;
+  const { id, title, description, kind, durationSeconds, linkHost, completion } = course;
+  const { video, addon } = course;
   if (kind === null || completion === null) {
     return [];
   }
   const item = { id, title, description, kind, durationSeconds, linkHost, completion };
-  return [{ id, title: null, items: [{ ...item, ...(video && { video }), state, attempt }] }];
+  const own = { ...(addon && { addon }), ...(video && { video }) };
+  return [{ id, title: null, items: [{ ...item, ...own, state, attempt }] }];
 }
 
 /** What one of the person's courses is made of, and how far they are in each item. Only reads. */

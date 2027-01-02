@@ -38,4 +38,9 @@ export const ORGANISATION_DID: Readonly<Record<string, string>> = {
   'organisation.sign_in_service_set': 'set a sign-in service for',
   'organisation.sign_in_service_removed': 'removed a sign-in service of',
   'organisation.account_released': 'released a sign-in account of',
+  'webhook.added': 'added a webhook for',
+  'webhook.changed': 'changed a webhook of',
+  'webhook.secret_renewed': 'made a new secret for a webhook of',
+  'webhook.removed': 'removed a webhook of',
+  'webhook.tested': 'sent a test to a webhook of',
 };

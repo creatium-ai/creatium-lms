@@ -9,5 +9,9 @@ export function whyNotChanged(result: Exclude<LtiToolChange, { status: 'changed'
   if (result.status === 'changed_meanwhile') {
     return changedMeanwhile('this tool', result.fields);
   }
+  if (result.status === 'from_file') {
+    const message = 'The addresses and the key of an add-on come from its file';
+    return new ApiError('conflict', message, [{ path: 'addon', message }]);
+  }
   return result.status === 'not_found' ? noSuchTool() : forbidden();
 }

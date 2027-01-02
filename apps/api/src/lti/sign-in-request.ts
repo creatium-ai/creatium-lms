@@ -1,6 +1,7 @@
 import { type Request, type Response } from 'express';
 import { pendingChoice, findPendingLtiLaunch, type PendingLaunch } from '@open-lms/db';
 import { lti } from '@open-lms/standards';
+import { isStopped } from '../addons/stopped.js';
 import { type LtiContext } from './context.js';
 import { paramsOf, UUID } from './http.js';
 import { logHttpRedirect } from './log-lines.js';
@@ -14,6 +15,8 @@ export interface Refused {
   state?: string;
   /** The tool was saved with this address while http was allowed. */
   isOverHttp?: true;
+  /** It is an add-on that is stopped, so it is not told anything. */
+  isStopped?: true;
 }
 type Checked = { ok: true; pending: PendingLaunch; request: lti.AuthRequest } | Refused;
 
@@ -30,6 +33,9 @@ export async function readSignIn(ctx: LtiContext, req: Request, res: Response): 
   const pending = await launchNamedIn(ctx, params);
   if (!pending) {
     return { ok: false };
+  }
+  if (await isStopped(ctx, pending.toolId, 'sign_in', { opensAt: pending.opensAt })) {
+    return { ok: false, isStopped: true };
   }
   const read = lti.readAuthRequest(params, pending);
   const answerTo = read.ok ? read.request.redirectUri : read.redirectUri;

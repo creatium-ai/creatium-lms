@@ -22,6 +22,7 @@ const OWN_GLYPHS: Record<AdminOwnIconName, string> = {
   plug: 'M9 4v5M15 4v5M6.5 9h11v3a5.5 5.5 0 0 1-11 0zM12 17.5V21',
   chip: 'M8 8h8v8H8zM10 4v4M14 4v4M10 16v4M14 16v4M4 10h4M4 14h4M16 10h4M16 14h4',
   openOut: 'M14 5h5v5M19 5l-8 8M10 6H5v13h13v-5',
+  send: 'M4 12L20 5l-5 15-4-6zM11 14l9-9',
   shieldCheck: 'M12 3L5 6v5.5c0 4.5 3 7.7 7 9c4-1.3 7-4.5 7-9V6zM9 12l2.2 2.2L15 10',
 };
 

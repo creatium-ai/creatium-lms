@@ -96,11 +96,13 @@ describe('the tool’s sign-in request', () => {
     const started = await startedLaunch(t.db, learner);
     const [tool] = await t.db.select().from(ltiTools).where(eq(ltiTools.id, learner.toolId));
     expect(await findPendingLtiLaunch(t.db, started.launchId)).toEqual({
+      toolId: learner.toolId,
       launchId: started.launchId,
       clientId: tool.clientId,
       redirectUris: tool.redirectUris,
       subject: started.subject,
       bindHash: digest(started.bind),
+      opensAt: 'https://tool.example.test/launch?activity=1',
     });
     expect(await spend(started.launchId, started.bind)).toBeDefined();
     expect(await findPendingLtiLaunch(t.db, started.launchId)).toBeUndefined();

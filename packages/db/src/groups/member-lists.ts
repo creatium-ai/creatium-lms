@@ -13,7 +13,7 @@ import {
 const { groupMembers, groups, groupSortName, users } = schema;
 
 // The order of the people list: by name, or by email for someone without one.
-const memberSortName = sql<string>`lower(coalesce(${users.displayName}, ${users.email}))`;
+export const memberSortName = sql<string>`lower(coalesce(${users.displayName}, ${users.email}))`;
 
 // A person held by several writers has several rows; the list shows them once, with every writer.
 function membershipOf(groupId: SQL, userId: SQL) {
@@ -34,14 +34,14 @@ const isMember = (db: Database, groupId: SQL, userId: SQL): SQL =>
       .where(and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, userId))),
   );
 
-function nextOf<T extends { sortName: string; id: string }>(rows: T[], limit: number) {
+export function nextOf<T extends { sortName: string; id: string }>(rows: T[], limit: number) {
   const shown = rows.slice(0, limit);
   const last = shown.at(-1);
   const next = last && rows.length > limit ? { sortName: last.sortName, id: last.id } : null;
   return { shown, next };
 }
 
-function searching(search: string | undefined): SQL | undefined {
+export function searching(search: string | undefined): SQL | undefined {
   if (search === undefined) {
     return undefined;
   }

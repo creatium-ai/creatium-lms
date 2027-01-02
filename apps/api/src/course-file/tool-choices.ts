@@ -9,6 +9,7 @@ const Saved = z.strictObject({
   choiceId: z.guid().optional(),
   toolId: z.guid(),
   url: ContentUrl,
+  toolAddress: z.literal(true).optional(),
   custom: z.record(z.string(), z.string()),
 });
 

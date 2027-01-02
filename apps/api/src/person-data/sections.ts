@@ -10,6 +10,7 @@ import {
   ANSWER,
   type Section,
 } from './section.js';
+import { SENT_SECTIONS } from './sent-sections.js';
 
 /** The parts of the page, by the names their rows have in the JSON files. */
 export const SECTIONS: Readonly<Record<string, Section>> = {
@@ -29,6 +30,10 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
   own_fields: {
     title: 'Details your company added',
     columns: [['field', 'Field'], ['value', 'Value'], CHANGED],
+  },
+  work: {
+    title: 'Work',
+    columns: [['direct_manager', 'Direct manager'], ['start_date', 'Start date'], CHANGED],
   },
   roles: { title: 'Roles', columns: [['role', 'Role'], ['team', 'Only for team'], HOW, SINCE] },
   teams: { title: 'Teams', columns: [['team', 'Team'], HOW, SINCE] },
@@ -53,6 +58,10 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['completed_at', 'Completed'],
       ['removed_at', 'Removed'],
     ],
+  },
+  course_groups: {
+    title: 'Groups in courses',
+    columns: [COURSE, ['group', 'Group'], SINCE],
   },
   course_requests: {
     title: 'Courses asked for',
@@ -125,6 +134,14 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
   },
   notification_groups: { title: 'Notification groups', columns: [['group', 'Group'], SINCE] },
   notification_people: { title: 'Chosen for notifications', columns: [['created_at', 'Chosen']] },
+  notices_off: {
+    title: 'Emails and alerts you turned off',
+    columns: [
+      ['notice', 'About'],
+      ['channel', 'Sent by'],
+      ['created_at', 'Turned off'],
+    ],
+  },
   devices: {
     title: 'Phones for alerts',
     columns: [
@@ -139,16 +156,7 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['opened_at', 'Opened'],
     ],
   },
-  emails: {
-    title: 'Emails the LMS sends by itself',
-    columns: [
-      ['kind', 'About'],
-      COURSE,
-      ['state', 'Status'],
-      ['created_at', 'Added'],
-      ['ended_at', 'Done'],
-    ],
-  },
+  ...SENT_SECTIONS,
   log: {
     title: 'Log',
     columns: [

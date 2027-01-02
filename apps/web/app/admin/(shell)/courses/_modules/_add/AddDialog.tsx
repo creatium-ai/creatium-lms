@@ -18,13 +18,15 @@ import { Actions } from './Actions';
 import { Back, Title } from './AddHead';
 import * as S from './add-styles';
 import { ChooseStep } from './ChooseStep';
-import { isLinked, type Choice } from './choices';
+import { addonIdOf, isLinked, opensTool, type Choice } from './choices';
 import { FileStep } from './FileStep';
 import { LessonFields } from './LessonFields';
 import { LessonPreview } from './LessonPreview';
 import { PackageStep } from './PackageStep';
 import { ToolLessonFields } from '../ToolLessonFields';
 import { AddPanel } from './panel';
+import { PartsStep } from './parts/PartsStep';
+import type { CourseParts } from './parts/useCourseParts';
 import { UploadStep } from './UploadStep';
 import type { AddForm } from './useAddForm';
 import type { AddTool } from './useAddTool';
@@ -65,6 +67,7 @@ interface BodyProps extends AddDialogProps {
   tool: AddTool;
   picking: Picking;
   direct: DirectState;
+  parts: CourseParts;
   library: LibraryPackage;
   limit: string | null;
   onChoose: (choice: Choice) => void;
@@ -94,8 +97,8 @@ function Step(props: BodyProps): JSX.Element | null {
   if (choice === 'file') {
     return <FileStep adding={props.file} into={into} isFull={isFull} />;
   }
-  if (choice === 'tool') {
-    return <ToolLessonFields lesson={props.tool} into={into} />;
+  if (opensTool(choice)) {
+    return <ToolLessonFields lesson={props.tool} into={into} addonId={addonIdOf(choice)} />;
   }
   return isLinked(choice) ? (
     <S.WithPreview>
@@ -116,6 +119,7 @@ function Body(props: BodyProps): JSX.Element {
       {/* A screen reader has it from the bar at the bottom. */}
       {limit && steps.choice !== null ? <S.Limit aria-hidden>{limit}</S.Limit> : null}
       <Step {...props} />
+      {steps.choice === 'course' ? <PartsStep parts={props.parts} into={intoOf(props)} /> : null}
       {/* Only hidden, so the search is still there after a look at another step. */}
       {steps.wasInLibrary ? (
         <div data-library hidden={steps.choice !== 'library'}>

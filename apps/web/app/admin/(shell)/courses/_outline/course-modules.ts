@@ -14,6 +14,8 @@ export interface CurriculumItem {
   kind: ShownKind;
   /** What a link is, when it is more than a page. */
   activity?: LinkShown['activity'];
+  /** The outside tool it opens, which can be an add-on with a name of its own. */
+  toolId?: string;
   /** What a file is. */
   fileType?: FileShown['fileType'];
   /** What it is called: its title, or where it has none its file or its address without the scheme. */
@@ -63,7 +65,10 @@ function nameOf(content: ShownContent): string {
     : kindLabel(content.kind);
 }
 
-type Facts = Pick<CurriculumItem, 'kind' | 'activity' | 'fileType' | 'about' | 'href' | 'preview'>;
+type Facts = Pick<
+  CurriculumItem,
+  'kind' | 'activity' | 'toolId' | 'fileType' | 'about' | 'href' | 'preview'
+>;
 
 /** What only a link has: what it is, when it is more than a page, and whether it shows here. */
 const linkFacts = (content: ShownContent): Pick<Facts, 'activity' | 'preview'> =>
@@ -90,6 +95,7 @@ function factsOf(content: ShownContent): Facts {
   // An uploaded video has a file instead of an address, and is not opened from here.
   return {
     kind,
+    ...(content.kind === 'lti' && { toolId: content.toolId }),
     ...linkFacts(content),
     about,
     ...(content.url !== null && canFollow(kind, content.url) ? { href: content.url } : {}),

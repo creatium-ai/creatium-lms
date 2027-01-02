@@ -113,6 +113,18 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'videos/watchable.ts WATCHABLE',
     'videos/watchable.ts watchableInItem',
   ],
+  'it reads the week of `finishedLastWeek`, which has the condition': [
+    'due-reminders/finished-letter.ts finishedPeople',
+  ],
+  'its own SQL leaves deleted courses out': [
+    'category-rules/count.ts countCategoryRule',
+    'category-rules/read.ts namedRules',
+  ],
+  'it only locks, and what comes after it looks whether the course is there': [
+    'category-rules/lock.ts lockBeforeMove',
+    'category-rules/lock.ts lockBeforePublishing',
+    'enrolment-rules/change.ts holdEnrolling',
+  ],
   'only courses that a rule names, and a deleted one took its rules along': [
     'enrolment-rules/circle.ts circleOf',
     'enrolment-rules/read.ts namedRules',
@@ -157,6 +169,11 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   ],
   'its callers leave deleted courses out with SQL of their own': ['move/ready-made.ts touched'],
   'it is about deleted courses, too': [
+    // One that comes back has to open at the address its add-on has by then.
+    'addons/move-lessons.ts atItsAddress',
+    'addons/move-lessons.ts holdWhatOpens',
+    'addons/move-lessons.ts moveLessons',
+    'addons/move-lessons.ts movedTo',
     // The expiry job also handles a lesson whose course was deleted after removal.
     'courses/modules/removed.ts cleanOne',
     'courses/modules/removed.ts oldOnes',

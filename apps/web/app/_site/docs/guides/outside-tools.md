@@ -26,9 +26,23 @@ openssl rand -base64 32
 3. Copy **Our addresses** back to them.
 4. Choose **Test connection**.
 
+## Add one from a file
+
+Some tools come as one file, called an add-on. Whoever runs the server has to allow its maker first, in `LTI_ADDON_HOSTS`.
+
+1. Choose **Add from a file** and choose the file.
+2. Read what it asks for, and tick only what you allow.
+3. Choose **Add tool**, and give its maker the addresses, and the secret if there is one.
+
+Its code runs at its maker, never in your LMS.
+
+When its maker sends a newer file, choose **Update from a file** in its menu. You see what changes. If it wants more than before, you are asked again, and it gets nothing new without your tick.
+
+To stop it for a while, choose **Pause** in its menu. Nobody can open it then, and it is told nothing. Its lessons and scores stay.
+
 ## Use it in a course
 
-1. In the course's content, choose **Add lesson**, then **Outside tool**.
+1. In the course's content, choose **Add lesson**, then **Outside tool**. An add-on has a card of its own there, with its name.
 2. Choose the tool. A name and a link in the tool are optional.
 3. Choose **Add tool**, then save the course.
 
@@ -38,4 +52,8 @@ To assign a tool on its own, open **Library**, choose **Add to library**, then *
 
 ## What a tool learns about people
 
-Nothing, until you allow it. Set `CONTEXT_INSTALL_MODE=connected`, then tick name, email or role for each tool. A course that opens a coach or a roleplay has **What it may read** on its page. There you choose what it may read about a learner.
+Nothing, until you allow it. Set `CONTEXT_INSTALL_MODE=connected`, then tick name, email or role for each tool.
+
+A tool can also read who is in a course it is used in, when you tick **Read who is in a course**. It gets names, and email addresses only with a second tick.
+
+A course that opens a coach or a roleplay has **What it may read** on its page. There you choose what it may read about a learner.

@@ -16,7 +16,7 @@ If a search takes too long, choose a shorter time.
 - Changes your directory made, also to groups
 - Course modules, packages, videos and enrollment rules
 - Library items
-- Outside tools, keys and assistant settings
+- Outside tools, keys, webhooks and assistant settings
 
 A record names the fields that changed, never what was in them.
 

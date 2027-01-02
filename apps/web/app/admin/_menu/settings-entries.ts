@@ -172,4 +172,14 @@ export const SETTINGS_ENTRIES: readonly AdminMenuEntry[] = [
     tab: 'connections',
     summary: 'Learning tools outside this LMS that a course can open, and what each may know.',
   },
+  {
+    key: 'webhooks',
+    label: 'Webhooks',
+    path: '/admin/settings/webhooks',
+    icon: 'send',
+    permission: PLATFORM,
+    section: 'settings',
+    tab: 'connections',
+    summary: 'Tell another system when a course is given or finished.',
+  },
 ];

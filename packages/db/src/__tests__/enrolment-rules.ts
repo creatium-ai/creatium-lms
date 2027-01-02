@@ -8,7 +8,7 @@ export type RuleTargetValues =
   | { kind: 'group'; groupId: string }
   | { kind: 'unit'; orgUnitId: string; includeDescendants?: boolean }
   | { kind: 'organisation' }
-  | { kind: 'course'; afterCourseId: string };
+  | { kind: 'course'; afterCourseId: string; onEnrolled?: boolean };
 
 /** A rule written straight to the table, as any writer could. */
 export async function seedRule(

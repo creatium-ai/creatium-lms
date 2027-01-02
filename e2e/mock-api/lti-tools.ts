@@ -3,6 +3,7 @@ import { browser, browserPath, picker, pickerPath } from './tool-picker.ts';
 // real ones. Each access token has its own tools. It calls no address.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddLtiToolBody, LtiTool, LtiToolChange, LtiToolInput } from '@open-lms/contracts';
+import { isAddonsPath, lessonAddonsOf, onAddons } from './lti-addons.ts';
 import { failure, withId, type Answer } from './answers.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 import { movedFields } from './lti-tool-seen.ts';
@@ -17,6 +18,7 @@ const PLATFORM = {
 /** A course opens this one, so it cannot be removed. */
 const USED_TOOL_ID = '3f0a6f52-8a43-4c1c-9d0f-5d8c1b0f7a11';
 const CHOICES_PATH = '/lti-tools';
+const LESSONS_PATH = '/lesson-addons';
 const TOOL_PATH = /^\/admin\/lti\/tools(?:\/([^/]+))?(\/test)?$/;
 
 const CONTROL_PATH = '/__lti-tools/control';
@@ -29,7 +31,7 @@ export const withAddress = <T extends { url?: string }>(content: T): T & { url: 
 });
 
 /** How the mock install stands for one token (see helpers/outside-tools-api.ts). */
-export type LtiToolsControl = 'off' | 'names_nobody' | 'no_tools';
+export type LtiToolsControl = 'off' | 'names_nobody' | 'no_tools' | 'takes_addons';
 
 const states = new Map<string, LtiTool[]>();
 const installs = new Map<string, LtiToolsControl>();
@@ -39,6 +41,7 @@ function made(input: LtiToolInput, id: string = crypto.randomUUID()): LtiTool {
   const { key } = input;
   return {
     ...input,
+    roster: input.roster ?? 'off',
     id,
     // As the real one does, this gives back the parts of a pasted key and not its text.
     key: key.kind === 'jwks_url' ? key : { kind: key.kind, key: { kty: 'RSA' } },
@@ -85,10 +88,12 @@ function onList(
   tools: LtiTool[],
   method: string,
   { addKey, ...body }: AddLtiToolBody,
-  sharesPersonData: boolean,
+  install: LtiToolsControl | undefined,
 ): Answer {
   if (method === 'GET') {
-    return { status: 200, body: { items: tools, sharesPersonData } };
+    const sharesPersonData = install !== 'names_nobody';
+    const takesAddons = install === 'takes_addons' || undefined;
+    return { status: 200, body: { items: tools, sharesPersonData, takesAddons } };
   }
   if (isPlain(body)) {
     return plainRefused();
@@ -136,6 +141,11 @@ function choices(token: string): Answer {
   return { status: 200, body: { items, isOff: toolsAreOff(token) } };
 }
 
+const lessons = (token: string): Answer =>
+  permissionsNow(token).includes('courses.manage')
+    ? { status: 200, body: lessonAddonsOf(toolsOf(token)) }
+    : failure('forbidden');
+
 async function answerAdmin(
   req: IncomingMessage,
   url: URL,
@@ -144,11 +154,16 @@ async function answerAdmin(
 ): Promise<Answer> {
   const [, id, test] = TOOL_PATH.exec(url.pathname) ?? [];
   const method = req.method ?? 'GET';
-  const hasBody = method === 'PATCH' || (method === 'POST' && !test);
+  const hasBody = method === 'PATCH' || method === 'PUT' || (method === 'POST' && !test);
   const body = hasBody ? await readJson(req) : {};
   const tools = toolsOf(token);
+  if (isAddonsPath(url.pathname)) {
+    return install === 'takes_addons'
+      ? onAddons(url.pathname, body as { file?: string }, tools, made)
+      : failure('not_found');
+  }
   if (id === undefined) {
-    return onList(tools, method, body as AddLtiToolBody, install !== 'names_nobody');
+    return onList(tools, method, body as AddLtiToolBody, install);
   }
   return withId([id], (toolId) => {
     const tool = tools.find((one) => one.id === toolId);
@@ -172,6 +187,9 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
   if (url.pathname === CHOICES_PATH) {
     return choices(caller.token);
   }
+  if (url.pathname === LESSONS_PATH) {
+    return lessons(caller.token);
+  }
   if (!permissionsNow(caller.token).includes('platform.manage')) {
     return failure('forbidden');
   }
@@ -184,7 +202,9 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
 export const isLtiToolsPath = (pathname: string): boolean =>
   pickerPath(pathname) ||
   pathname === CHOICES_PATH ||
+  pathname === LESSONS_PATH ||
   pathname === CONTROL_PATH ||
+  isAddonsPath(pathname) ||
   TOOL_PATH.test(pathname);
 
 export async function answerLtiTools(

@@ -15,6 +15,7 @@ import { seedInbox } from './notification-seeds.js';
 import { PAGE_ITEM, pageDoc, seedPage } from './page-seeds.js';
 import { launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedOrganisation, seedPerson, seedUnit, type TestDb } from './test-db.js';
+import { seedWebhook } from './webhook-seeds.js';
 import { fileItem, READY, seedCaptions, seedFileEnrolment, seedVideo } from './video-seeds.js';
 
 // The people functions take their rules from the API; any rule will do to make one change.
@@ -138,11 +139,32 @@ async function seedOwnField(db: TestDb, organisationId: string, userId: string):
     .values({ organisationId, userId, fieldId, kind, isUnique, optionId: option.id });
 }
 
+async function seedCourseGroup(db: TestDb, enrolment: typeof schema.enrolments.$inferSelect) {
+  const { organisationId, courseId, userId } = enrolment;
+  const place = { organisationId, courseId };
+  const [group] = await db
+    .insert(schema.courseGroups)
+    .values({ ...place, name: 'Real class' })
+    .returning();
+  await db.insert(schema.courseGroupMembers).values({ ...place, groupId: group.id, userId });
+  const [set] = await db
+    .insert(schema.courseGroupSets)
+    .values({ ...place, name: 'Real classes' })
+    .returning();
+  await db
+    .insert(schema.courseGroupSetGroups)
+    .values({ ...place, setId: set.id, groupId: group.id });
+}
+
 /** An organisation with at least one row in every table that belongs to one. */
 export async function seedEveryTable(db: TestDb): Promise<string> {
   const org = await seedOrganisation(db);
   await db.insert(schema.organisationSetups).values({ organisationId: org });
   const lead = await seedPerson(db, org, { externalId: `real-${org}`, status: 'active' });
+  const head = await seedPerson(db, org);
+  await db
+    .insert(schema.workDetails)
+    .values({ organisationId: org, userId: lead, directManagerId: head, startDate: '2024-03-01' });
   await db.insert(schema.companyMoves).values({
     organisationId: org,
     startedBy: lead,
@@ -187,6 +209,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     .values({ organisationId: org, userId: lead, courseId: course.id })
     .returning();
   await seedSurvey(db, enrolment);
+  await seedCourseGroup(db, enrolment);
   await seedCertificate(db, enrolment);
   const [attempt] = await db
     .insert(schema.attempts)
@@ -250,6 +273,9 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.enrolmentRules)
     .values({ organisationId: org, courseId: course.id, kind: 'organisation', dueDays: 30 });
+  await db
+    .insert(schema.categoryRules)
+    .values({ organisationId: org, category: 'Real category', kind: 'organisation' });
   const [path] = await db
     .insert(schema.learningPaths)
     .values({ organisationId: org, title: 'Real path' })
@@ -369,6 +395,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.mailQueue)
     .values({ organisationId: org, userId: lead, kind: 'news', courseId: course.id, key: 'one' });
+  await seedWebhook(db, org, { userId: lead, courseId: course.id });
   await db.insert(schema.pendingImportCodes).values({ organisationId: org, personId: lead });
   const picture = {
     organisationId: org,
@@ -411,6 +438,14 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     userId: lead,
     keyHash: createHash('sha256').update(`calendar ${org}`).digest('hex'),
   });
+  await db.insert(schema.learnerNotes).values({
+    id: randomUUID(),
+    organisationId: org,
+    userId: lead,
+    courseId: course.id,
+    text: 'Real note',
+    atSeconds: 83,
+  });
   await db.insert(schema.personInvites).values({
     organisationId: org,
     userId: lead,
@@ -435,5 +470,8 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.assessmentSkills)
     .values({ organisationId: org, courseItemId: test, skillId: skill.id });
+  await db
+    .insert(schema.courseSkills)
+    .values({ organisationId: org, courseId: course.id, skillId: skill.id });
   return org;
 }

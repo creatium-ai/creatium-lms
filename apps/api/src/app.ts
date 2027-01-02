@@ -18,6 +18,7 @@ import { PICTURE_DEFAULTS } from './modules/course-picture/settings.js';
 import { registerManyLms } from './my-lms/register.js';
 import { registerUploadRoutes } from './videos/register.js';
 import { registerWaysIn } from './my-lms/ways-in.js';
+import { registerAddonRoutes } from './routes/addons.js';
 import { registerAiProviderRoutes } from './routes/ai-provider.js';
 import { registerPageDraft } from './routes/page-draft.js';
 import { startMail } from './mail/start.js';
@@ -57,6 +58,7 @@ import { registerProfileRoutes } from './routes/profile.js';
 import { registerSetupRoutes } from './routes/setup.js';
 import { registerScimTokenRoutes } from './routes/scim-tokens.js';
 import { registerStatusRoutes } from './routes/status.js';
+import { registerWebhookRoutes } from './routes/webhooks.js';
 import { registerWebsiteBrandRoutes } from './routes/website-brand.js';
 import { mountScim } from './scim/endpoint.js';
 import type { InviteSetup } from './invites/setup.js';
@@ -71,6 +73,18 @@ function withMail(given: AppOptions): WithMail {
   const mail = given.mail ?? { mailer: startMail({}) };
   const mailer = given.mail?.mailer ?? given.invites?.mailer ?? mail.mailer;
   return { ...given, mail, invites: { ...given.invites, mailer } };
+}
+
+/** The other systems an admin lets in: outside tools, add-ons, and the addresses that are told. */
+function registerToolRoutes(
+  api: Api,
+  db: () => Database,
+  lti: () => LtiContext,
+  webhooks: AppOptions['webhooks'] = {},
+): void {
+  registerLtiToolRoutes(api, db, lti);
+  registerAddonRoutes(api, { db, lti, webhooks });
+  registerWebhookRoutes(api, db, webhooks);
 }
 
 function registerDataRoutes(
@@ -101,7 +115,7 @@ function registerDataRoutes(
   const ai = options.aiProviders ?? NO_AI_PROVIDERS;
   const maker = { ai, ...(options.coursePictures ?? PICTURE_DEFAULTS) };
   registerContentRoutes(api, db, lti, { ...options, maker, webOrigin: invites.webOrigin });
-  registerLtiToolRoutes(api, db, lti);
+  registerToolRoutes(api, db, lti, options.webhooks);
   registerLibraryRoutes(api, db, lti);
   registerAiProviderRoutes(api, db, ai);
   registerCreatiumRoutes(api, db, options.creatium ?? NO_CREATIUM, options.scorm !== undefined);

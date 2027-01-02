@@ -36,6 +36,11 @@ export interface Things {
   leadEmail: string;
   person: string;
   group: string;
+  /** A group of `course` itself, and a set that it is in. */
+  courseGroup: string;
+  /** Of the same course, as a set has at least two. */
+  otherCourseGroup: string;
+  courseGroupSet: string;
   /** One the company directory keeps, which only SCIM changes. */
   scimGroup: string;
   mapping: string;
@@ -56,9 +61,12 @@ export interface Things {
   module: string;
   item: string;
   rule: string;
+  categoryRule: string;
   path: string;
   assignment: string;
   certificate: string;
+  /** The caller's own, on `course`. They have one on `item` too. */
+  note: string;
   libraryItem: string;
   /** A SCORM package in the library, for any course. */
   libraryPackage: string;
@@ -90,12 +98,19 @@ export interface Things {
   ltiChoice: string;
   lineItem: string;
   scimToken: string;
+  webhook: string;
 }
 
 /** What `seedEveryTable` leaves to be found. */
 type Found = Omit<
   Things,
-  'launch' | 'playedCourse' | 'playedVideo' | 'deletedCourse' | 'removedItem' | 'libraryPackage'
+  | 'launch'
+  | 'playedCourse'
+  | 'playedVideo'
+  | 'deletedCourse'
+  | 'removedItem'
+  | 'libraryPackage'
+  | 'otherCourseGroup'
 >;
 
 export type Db = OpenTestDb['db'];
@@ -137,6 +152,8 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     leadEmail: email as string,
     person: (await first(schema.users, (row) => row.id !== lead)).id,
     group: (await first(schema.groups, (row) => row.source === 'manual')).id,
+    courseGroup: (await first(schema.courseGroups)).id,
+    courseGroupSet: (await first(schema.courseGroupSets)).id,
     scimGroup: (await first(schema.groups, (row) => row.source === 'scim')).id,
     mapping: (await first(schema.groupRoleMappings)).id,
     jobRole: (await first(schema.jobRoles)).id,
@@ -163,7 +180,9 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     pageVersion: (await first(schema.lessonPageVersions)).id,
     pagePicture: ((await pageOf(kept)).pictureIds as string[])[0],
     certificate: (await first(schema.courseCertificates)).id,
+    note: (await first(schema.learnerNotes)).id,
     rule: (await first(schema.enrolmentRules)).id,
+    categoryRule: (await first(schema.categoryRules)).id,
     path: (await first(schema.learningPaths)).id,
     assignment: (await first(schema.learningPathAssignments)).id,
     libraryItem: (await first(schema.libraryItems)).id,
@@ -172,6 +191,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     ltiTool: (await first(schema.ltiTools)).id,
     ltiChoice: (await first(schema.ltiChoices)).id,
     scimToken: (await first(schema.scimTokens)).id,
+    webhook: (await first(schema.webhooks)).id,
   };
 }
 
@@ -209,6 +229,14 @@ async function join(db: Db, organisationId: string, things: Found): Promise<void
   await db
     .insert(schema.enrolments)
     .values({ organisationId, userId: lead, courseId: dividedCourse });
+  await db.insert(schema.learnerNotes).values({
+    id: randomUUID(),
+    organisationId,
+    userId: lead,
+    courseId: dividedCourse,
+    itemId: things.item,
+    text: 'Real note on a lesson',
+  });
   await db
     .update(schema.courses)
     .set({ published: true })
@@ -313,6 +341,12 @@ async function removedItem(db: Db, organisationId: string, courseId: string): Pr
   return id;
 }
 
+async function otherCourseGroup(db: Db, organisationId: string, courseId: string) {
+  const values = { organisationId, courseId, name: 'Other real class' };
+  const [{ id }] = await db.insert(schema.courseGroups).values(values).returning();
+  return id;
+}
+
 /** One of each thing of an organisation made by `seedEveryTable`. */
 export async function seedThings(db: Db, organisationId: string): Promise<Things> {
   await db
@@ -325,6 +359,8 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
     .update(schema.creatiumCourses)
     .set({ status: 'ready', courseId: things.course, lessonId: 'lesson-1' })
     .where(eq(schema.creatiumCourses.organisationId, organisationId));
+  // A category is there once a course has it. A draft is given to nobody.
+  await seedCourse(db, organisationId, { category: 'Real category', published: false });
   const { lead } = things;
   await keepRealCmi5Records(db, organisationId, lead);
   return {
@@ -334,6 +370,7 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
     deletedCourse: await deletedCourse(db, organisationId),
     removedItem: await removedItem(db, organisationId, things.dividedCourse),
     libraryPackage: await libraryPackage(db, organisationId, lead),
+    otherCourseGroup: await otherCourseGroup(db, organisationId, things.course),
   };
 }
 

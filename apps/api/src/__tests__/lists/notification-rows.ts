@@ -1,5 +1,5 @@
 import { schema as s } from '@open-lms/db';
-import { at, each, idOf, nameOf } from './alike.js';
+import { at, each, idOf, idsOf, nameOf } from './alike.js';
 import { type ListedCompany } from './company.js';
 
 /** Sent to everyone, and the learner opened every second one. */
@@ -25,6 +25,7 @@ export async function seedNotifications(db: ListedCompany['world']['db'], compan
     sentAt: at(i),
   }));
   await db.insert(s.notifications).values(rows);
+  company.rows.notifications.push(...idsOf(rows));
   const received = rows.map(({ id: notificationId, sentAt }, i) => ({
     organisationId,
     notificationId,

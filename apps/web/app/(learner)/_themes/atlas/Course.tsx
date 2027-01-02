@@ -8,6 +8,7 @@ import { CourseNews } from '../../_announcements/CourseNews';
 import { CourseAward } from '../../_certificates/CourseAward';
 import type { LessonCalls } from '../../_course/calls';
 import { Outcomes } from '../../_course/Outcomes';
+import { YourGroups } from '../../_course/YourGroups';
 import { AccessLine } from '../../_courses/AccessLine';
 import { LocalDate } from '../../_courses/LocalDate';
 import { NextOpening } from '../../_learning/LockReason';
@@ -42,6 +43,7 @@ function Progress({ course }: Props): JSX.Element {
         {overdue && <strong> (Overdue)</strong>}
       </p>
       <AccessLine access={access ?? null} />
+      <YourGroups groups={course.groups} />
       {certificateAt !== null && <p>Certificate at {certificateAt}%</p>}
       {finishedOn && (
         <>

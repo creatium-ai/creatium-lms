@@ -3,6 +3,8 @@ import { placeName } from '../../../../_ui/place-name';
 import { providerDetail } from '../../../../_ui/providers';
 import { roleLabel } from '../../../people/_copy/roles';
 import { CATEGORY_DETAILS } from './category-details';
+import { COURSE_FIELDS } from './course-fields';
+import { COURSE_GROUP_DETAILS } from './course-group-details';
 import { coversText } from './covers';
 import { EMAIL_DETAILS } from './email-details';
 import { languageName } from './language-name';
@@ -15,6 +17,7 @@ import { TOOL_FIELDS } from './tool-fields';
 import { TOOL_GROUP_DETAILS } from './tool-group-details';
 import { UNIT_FIELDS } from './unit-fields';
 import { VIDEO_REFUSED } from './video-refused';
+import { WEBHOOK_DETAILS } from './webhook-details';
 
 const FIELDS: Readonly<Record<string, string>> = {
   displayName: 'name',
@@ -24,23 +27,8 @@ const FIELDS: Readonly<Record<string, string>> = {
   externalId: 'directory id',
   invite: 'invitation',
   ownFields: 'your own fields',
-};
-const COURSE_FIELDS: Readonly<Record<string, string>> = {
-  title: 'name',
-  description: 'description',
-  objectives: 'learning objectives',
-  category: 'category',
-  thumbnailUrl: 'picture',
-  content: 'content',
-  inOrder: 'lesson order',
-  certificates: 'certificate settings',
-  grades: 'grade settings',
-  catalog: 'whether people can enroll themselves',
-  joining: 'how people join',
-  joinCode: 'the code to join',
-  enabled: 'whether it asks for feedback',
-  withNames: 'whether answers show names',
-  questions: 'feedback questions',
+  directManager: 'direct manager',
+  startDate: 'start date',
 };
 const GROUP_FIELDS: Readonly<Record<string, string>> = { name: 'name', externalId: 'directory id' };
 const LIBRARY_FIELDS: Readonly<Record<string, string>> = { title: 'name', thumbnail: 'picture' };
@@ -158,9 +146,11 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   ...POLICY_DETAILS,
   asked: ([asked]) => (asked === 'new_course' ? 'Made for a new course' : 'Asked for by hand'),
   pictures: ([pictures]) => `Pictures for new courses: ${pictures}`,
+  ...COURSE_GROUP_DETAILS,
   ...MEMBERSHIP_DETAILS,
   ...PACKAGE_DETAILS,
   ...TOOL_GROUP_DETAILS,
+  ...WEBHOOK_DETAILS,
 };
 
 const NONE = '0';
@@ -177,7 +167,7 @@ function changedText(fields: string[], subject: AuditParty): string {
 }
 
 /** Lists that say nothing when nothing is in them. */
-const CAN_BE_EMPTY: readonly string[] = ['ruleIds', 'pathIds', 'changed'];
+const CAN_BE_EMPTY: readonly string[] = ['ruleIds', 'pathIds', 'changed', 'toldFields'];
 
 // A count of nobody and nothing says nothing.
 const isSaid = (details: AuditEvent['details'], key: string): boolean =>

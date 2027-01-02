@@ -2,11 +2,11 @@
 
 import { useId, type FormEvent } from 'react';
 import { isCourseFull, isModuleFull, roomIn } from '../changes';
-import { calledIn, type Draft, type DraftItem, type DraftModule } from '../draft';
+import { calledIn, type DraftItem } from '../draft';
 import { LIMIT_COPY } from '../editor-copy';
 import type { PackageUpload } from '../../_package/usePackageUpload';
 import type { VideoItem } from '../useVideoItem';
-import { isLinked, type Choice } from './choices';
+import { addonIdOf, isLinked, opensTool, type Choice } from './choices';
 import { useDirectLessons, type DirectState } from './useDirectLessons';
 import { useAddForm, type AddForm } from './useAddForm';
 import { useAddTool, type AddTool } from './useAddTool';
@@ -15,14 +15,20 @@ import { useNewFile, type NewFile } from './useNewFile';
 import { useNewFiles, type NewFiles } from './useNewFiles';
 import { usePicking } from './usePicking';
 import { useSteps, type Steps } from './useSteps';
+import { useCourseParts, type CourseParts } from './parts/useCourseParts';
 import type { AddDialogProps } from './AddDialog';
 
-/** Why nothing more goes into this module, or null. */
-function limitOf(draft: Draft, module: DraftModule): string | null {
+/** Why nothing more goes into this module, or null. Whole modules go beside it, full or not. */
+function limitOf(
+  { draft, module }: AddDialogProps,
+  choice: Choice | null,
+  { ticked }: CourseParts,
+): string | null {
+  const takesModules = choice === 'course' && ticked.lessons.length === 0;
   if (isCourseFull(draft)) {
     return LIMIT_COPY.course;
   }
-  return isModuleFull(module) ? LIMIT_COPY.module : null;
+  return isModuleFull(module) && !takesModules ? LIMIT_COPY.module : null;
 }
 
 interface MovesProps {
@@ -30,13 +36,15 @@ interface MovesProps {
   steps: Steps;
   upload: PackageUpload;
   video: VideoItem;
+  tool: AddTool;
   onWrite: () => void;
   direct: DirectState;
   library: LibraryPackage;
 }
 
 /** What the tiles and buttons do that lead from one step to another. */
-function movesOf({ form, steps, upload, video, onWrite, direct, library }: MovesProps) {
+function movesOf(props: MovesProps) {
+  const { form, steps, upload, video, tool, onWrite, direct, library } = props;
   const onChoose = (choice: Choice) => {
     if (choice === 'page') {
       onWrite();
@@ -45,6 +53,7 @@ function movesOf({ form, steps, upload, video, onWrite, direct, library }: Moves
     if (isLinked(choice)) {
       form.choose(choice);
     }
+    tool.start(addonIdOf(choice));
     steps.go(choice);
   };
   const toStart = () => {
@@ -96,7 +105,7 @@ const submitOf =
       form.submit();
     } else if (steps.choice === 'file' && limit === null) {
       file.submit();
-    } else if (steps.choice === 'tool') {
+    } else if (opensTool(steps.choice)) {
       tool.submit();
     }
   };
@@ -115,8 +124,9 @@ export function useAdding(props: AddDialogProps) {
   const file = useNewFile({ draft, form, onSave: save, onClose: props.onClose });
   const steps = useSteps(start);
   const library = useLibraryPackage(files, steps.title);
-  const tool = useAddTool({ draft, form, isWanted: steps.choice === 'tool', onSave: save });
-  const limit = limitOf(draft, module);
+  const tool = useAddTool({ draft, form, isWanted: opensTool(steps.choice), onSave: save });
+  const parts = useCourseParts(props);
+  const limit = limitOf(props, steps.choice, parts);
   const stored = [upload.stage.kind, video.state.stage.kind];
   const state = {
     formId,
@@ -125,9 +135,7 @@ export function useAdding(props: AddDialogProps) {
     file,
     form,
     tool,
-    picking,
-    direct,
-    library,
+    ...{ picking, direct, parts, library },
     steps,
     limit,
     onSubmit: submitOf({ steps, form, direct, file, tool, limit }),
@@ -135,9 +143,10 @@ export function useAdding(props: AddDialogProps) {
   return {
     ...state,
     /** Nothing is on its way, and no package or video is in. */
-    isChoosing: !file.isSending && stored.every((kind) => kind === 'choosing'),
+    isChoosing: !file.isSending && !parts.isBusy && stored.every((kind) => kind === 'choosing'),
     isStored: stored.includes('done'),
-    isBusy: direct.library.busy || library.isBusy,
+    /** Nothing closes the dialog until this is over. */
+    isBusy: direct.library.busy || library.isBusy || parts.isBusy,
     closing: closingOf(steps.choice, uploads, file),
     ...movesOf({ ...state, onWrite }),
   };

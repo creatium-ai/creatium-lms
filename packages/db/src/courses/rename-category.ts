@@ -2,6 +2,8 @@ import { and, eq, min, ne, not, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { moveCategoryRules, settleCategoryRules } from '../category-rules/rename.js';
+import { lockRules } from '../enrolment-rules/due.js';
 import { holdCategoriesAlone } from './category-lock.js';
 import { alikeIn, categoriesInUse, exactlyIn, newSpelling } from './category-spelling.js';
 import { isNamed } from './course-list.js';
@@ -66,11 +68,15 @@ export const renameCourseCategory = (
       return { status: 'in_use' };
     }
     const category = taken ?? newSpelling(asked.to);
+    await lockRules(tx, organisationId);
+    const renamed = { from: asked.from, to: category };
+    await moveCategoryRules(tx, organisationId, renamed);
     const changed = await tx
       .update(courses)
       .set({ category, updatedAt: sql`now()` })
       .where(and(inCategory(organisationId, asked.from), ne(courses.category, category)))
       .returning({ deletedAt: courses.deletedAt });
+    await settleCategoryRules(tx, actor, renamed);
     const count = changed.filter(({ deletedAt }) => deletedAt === null).length;
     if (count > 0) {
       const details = { category, previousCategory: before, courses: String(count) };

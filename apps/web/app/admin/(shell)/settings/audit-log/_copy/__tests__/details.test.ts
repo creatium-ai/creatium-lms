@@ -4,6 +4,10 @@ import { detailLines, type UnitNames } from '../details';
 
 const ID = '11111111-1111-4111-8111-111111111101';
 const ROLE = { role: 'manager', mappingId: ID };
+const WEBHOOK = {
+  webhookHost: 'hooks.example.test',
+  webhookEvents: ['person.enrolled', 'course.completed'],
+};
 const RULE = { ruleId: ID, kind: 'group' };
 const ASSIGNED = { assignmentId: ID, kind: 'unit', due: 'fixed' };
 const MAPPING = { groupPath: '/Staff', role: 'manager', orgUnitId: ID };
@@ -40,6 +44,10 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.calendar_link_made': ['person', {}],
   'person.calendar_link_renewed': ['person', {}],
   'person.calendar_link_ended': ['person', {}],
+  'person.notice_choice_changed': [
+    'person',
+    { notice: 'course_due', channel: 'email', choice: 'off' },
+  ],
   'person.removed': ['person', {}],
   'person.restored': ['person', {}],
   'person.created': ['person', {}],
@@ -47,7 +55,17 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.updated': [
     'person',
     {
-      changed: ['displayName', 'email', 'userName', 'name', 'externalId', 'invite', 'ownFields'],
+      changed: [
+        'displayName',
+        'email',
+        'userName',
+        'name',
+        'externalId',
+        'invite',
+        'ownFields',
+        'directManager',
+        'startDate',
+      ],
       ownFields: [ID],
     },
   ],
@@ -76,11 +94,28 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
         'targetLinkUri',
         'custom',
         'allowedFields',
+        'roster',
       ],
     },
   ],
   'lti_tool.removed': ['lti_tool', {}],
+  'lti_tool.roster_read': ['lti_tool', { courseId: ID }],
+  'addon.updated': [
+    'lti_tool',
+    { addonDomain: 'quiz.example.test', toldFields: ['name'], readsPeople: 'off' },
+  ],
+  'addon.paused': ['lti_tool', {}],
+  'addon.resumed': ['lti_tool', {}],
+  'addon.installed': [
+    'lti_tool',
+    { addonDomain: 'quiz.example.test', toldFields: ['name', 'email'], readsPeople: 'names' },
+  ],
   'lti_key.rotated': ['lti_platform_key', {}],
+  'webhook.added': ['organisation', WEBHOOK],
+  'webhook.changed': ['organisation', WEBHOOK],
+  'webhook.secret_renewed': ['organisation', { webhookHost: 'hooks.example.test' }],
+  'webhook.removed': ['organisation', { webhookHost: 'hooks.example.test' }],
+  'webhook.tested': ['organisation', { webhookHost: 'hooks.example.test' }],
   'lesson_file.uploaded': ['lesson_file', { contentType: 'application/pdf' }],
   'lesson_file.refused': ['lesson_file', {}],
   'video_upload.started': ['video', {}],
@@ -99,7 +134,13 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'course_emails.changed': ['organisation', { courseEmails: 'on' }],
   'reminders.changed': [
     'organisation',
-    { reminders: 'on', daysBefore: ['7', '1'], daysAfter: [], managerEmails: 'off' },
+    {
+      reminders: 'on',
+      daysBefore: ['7', '1'],
+      daysAfter: [],
+      managerEmails: 'off',
+      completionEmails: 'on',
+    },
   ],
   'ai_coach.changed': [
     'organisation',
@@ -150,12 +191,30 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   ],
   'course.exported': ['course', { modules: '2', lessons: '12' }],
   'course.learners_exported': ['course', { filter: 'late', rows: '3' }],
+  'course.group_added': ['course', { courseGroup: 'Morning class', people: '3' }],
+  'course.group_changed': [
+    'course',
+    {
+      courseGroup: 'Morning class',
+      previousCourseGroup: 'Early class',
+      peopleAdded: '2',
+      peopleRemoved: '1',
+    },
+  ],
+  'course.group_deleted': ['course', { courseGroup: 'Morning class', people: '3' }],
+  'course.group_set_added': ['course', { groupSet: 'Day classes', groups: '2' }],
+  'course.group_set_changed': [
+    'course',
+    { groupSet: 'Day classes', previousGroupSet: 'Classes', groups: '3' },
+  ],
+  'course.group_set_deleted': ['course', { groupSet: 'Day classes', groups: '3' }],
   'course.category_renamed': [
     'organisation',
     { category: 'Field sales', previousCategory: 'Sales', courses: '5' },
   ],
   'course.picture_ordered': ['course', { asked: 'new_course' }],
   'enrolment.added': ['person', { courseId: ID }],
+  'enrolment.several_added': ['organisation', { people: '12', courses: '3', enrolments: '30' }],
   'enrolment.removed': ['person', { courseId: ID, keptBy: 'rule' }],
   'enrolment.due_changed': ['person', { courseId: ID, due: 'fixed' }],
   'enrolment.waitlisted': ['person', { courseId: ID }],
@@ -168,6 +227,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'enrolment_rule.created': ['course', RULE],
   'enrolment_rule.deleted': ['course', RULE],
   'enrolment_rule.due_changed': ['course', { ...RULE, due: 'relative' }],
+  'enrolment_rule.category_added': ['organisation', { category: 'Safety', kind: 'group' }],
+  'enrolment_rule.category_removed': ['organisation', { category: 'Safety', kind: 'group' }],
   'learning_path.created': ['learning_path', {}],
   'learning_path.updated': ['learning_path', { changed: ['title', 'description'] }],
   'learning_path.deleted': ['learning_path', { name: 'Field sales' }],
@@ -285,7 +346,33 @@ describe('the details of a record', () => {
       'Changed: key',
     ]);
     expect(linesOf({ status: 'invited' })).toEqual(['Has not signed in yet']);
+    expect(linesOf({ notice: 'course_due', channel: 'email', choice: 'off' })).toEqual([
+      'About: Due dates',
+      'Sent by: email',
+      'Now: off',
+    ]);
     expect(linesOf({})).toEqual([]);
+  });
+
+  it('says where a webhook sends and when, and does not call it a mail server', () => {
+    expect(linesOf(WEBHOOK, {}, 'organisation')).toEqual([
+      'Sent to: hooks.example.test',
+      'Sent when: Person enrolled, Course completed',
+    ]);
+    expect(linesOf({ webhookEvents: ['something_new'] })).toEqual(['Sent when: something_new']);
+    expect(linesOf({ webhookIds: 'directory' })).toEqual(['Ids for people: of the directory sync']);
+  });
+
+  it('says what an add-on was allowed when it was installed', () => {
+    const agreed = { addonDomain: 'quiz.example.test', toldFields: ['name', 'email'] };
+    expect(linesOf({ ...agreed, readsPeople: 'names' }, {}, 'lti_tool')).toEqual([
+      'Add-on: quiz.example.test',
+      'Told about a learner: name, email address',
+      'People in a course: names only',
+    ]);
+    expect(linesOf({ toldFields: [], readsPeople: 'off' })).toEqual([
+      'People in a course: not allowed',
+    ]);
   });
 
   it('names the groups of tools an admin turned off and on for assistants', () => {
@@ -486,9 +573,11 @@ describe('the details of a record', () => {
     ]);
   });
 
-  it.each(['on', 'off'])('says when weekly emails to team managers are %s', (managerEmails) => {
-    expect(linesOf({ managerEmails }, {}, 'organisation')).toEqual([
-      `Weekly emails to team managers: ${managerEmails}`,
+  it.each(['on', 'off'])('says when weekly emails to team managers are %s', (stands) => {
+    const details = { managerEmails: stands, completionEmails: stands };
+    expect(linesOf(details, {}, 'organisation')).toEqual([
+      `Weekly emails to team managers about who is late: ${stands}`,
+      `Weekly emails to team managers about who finished: ${stands}`,
     ]);
   });
 

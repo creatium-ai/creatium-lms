@@ -9,4 +9,5 @@ export const TOOL_FIELDS: Readonly<Record<string, string>> = {
   deepLinkUrl: 'content picker address',
   custom: 'custom settings',
   allowedFields: 'what it may know about learners',
+  roster: 'whether it may read who is in a course',
 };

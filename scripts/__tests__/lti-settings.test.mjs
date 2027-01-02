@@ -79,6 +79,10 @@ const SHAPES = {
       'https://a.example.org:65536',
     ],
   },
+  LTI_ADDON_HOSTS: {
+    fine: ['', 'quiz.example.com', 'quiz.example.com, lab.example.org'],
+    refused: ['https://quiz.example.com', 'quiz.example.com/a', '*.example.com', 'a.test;b.test'],
+  },
 };
 for (const [name, { fine, refused }] of Object.entries(SHAPES)) {
   test(`the chart takes ${name} the way the API reads it`, () => {

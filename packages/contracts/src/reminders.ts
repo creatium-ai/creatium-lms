@@ -14,6 +14,8 @@ const settings = z.strictObject({
   enabled: z.boolean(),
   /** Whether to also email managers about overdue courses while reminders are on. */
   managers: z.boolean(),
+  /** Whether to also email managers who finished a course last week, while reminders are on. */
+  completions: z.boolean(),
   /** So many days before the due date. */
   daysBefore: days,
   /** So many days after it. */

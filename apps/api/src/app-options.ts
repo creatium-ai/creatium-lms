@@ -18,6 +18,7 @@ import type { SampleCourses } from './sample-courses/settings.js';
 import type { ScormContent } from './scorm/launch.js';
 import type { MoveInDeps } from './move-in/deps.js';
 import type { MediaStore } from './storage/media-store.js';
+import type { Webhooks } from './webhooks/settings.js';
 
 export interface AppOptions extends LessonFileOptions {
   db?: Database;
@@ -68,6 +69,8 @@ export interface AppOptions extends LessonFileOptions {
   mail?: MailAdmin;
   /** The ready courses each new company is given. Unset: only the built-in sample, on request. */
   sampleCourses?: SampleCourses;
+  /** Keeps the secrets of webhooks. Without it the page says what IT has to set. */
+  webhooks?: Webhooks;
   /** Counts what the routes run, so a stop can wait for it. */
   running?: RunningWork;
   /** Lets the first visitor of a new install create its admin. Off unless FIRST_ADMIN_PAGE is true. */
