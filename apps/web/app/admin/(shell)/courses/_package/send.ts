@@ -69,13 +69,11 @@ function addressOf({ courseId, place, kind, seen, revision, wasPublished }: Pack
   if (seen !== undefined) {
     query.set('seenPackage', seen ?? 'none');
   }
-  if (place?.kind === 'module') {
-    if (revision !== undefined) {
-      query.set('revision', String(revision));
-    }
-    if (wasPublished !== undefined) {
-      query.set('wasPublished', String(wasPublished));
-    }
+  if (place?.kind === 'module' && revision !== undefined) {
+    query.set('revision', String(revision));
+  }
+  if (place && wasPublished !== undefined) {
+    query.set('wasPublished', String(wasPublished));
   }
   return `${course}${within}/package/${kind}${query.size > 0 ? `?${query}` : ''}`;
 }

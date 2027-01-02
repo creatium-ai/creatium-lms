@@ -162,7 +162,11 @@ export function publishedMeanwhile(
   into: Into,
   { code, problems }: Pick<Refusal, 'code' | 'problems'>,
 ) {
-  return into === 'module' && code === 'conflict' && problems.includes('wasPublished');
+  return (
+    (into === 'module' || into === 'item') &&
+    code === 'conflict' &&
+    problems.includes('wasPublished')
+  );
 }
 
 /** Why a package was not added, each reason once, in words of our own. */

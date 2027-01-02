@@ -435,6 +435,35 @@ describe('uploading a package into a module', () => {
     expect(button(E.itemActions(added.title))).toBeTruthy();
   });
 
+  it('requires review after publication during a package replacement', async () => {
+    vi.mocked(readModulesAction).mockResolvedValue({ kind: 'modules', modules: theModules() });
+    vi.mocked(sendPackage).mockResolvedValueOnce({
+      ok: false,
+      code: 'conflict',
+      problems: ['wasPublished'],
+    });
+    const openReplacement = async () => {
+      await press(E.itemActions('Data safety'));
+      await userEvent.click(screen.getByRole('menuitem', { name: E.replace }));
+    };
+    show({ course: { ...COURSE, published: false } });
+    await openReplacement();
+    chooseFile();
+    await screen.findByText(/course was published/i);
+    expect(vi.mocked(sendPackage).mock.calls[0]?.[0]).toMatchObject({
+      place: { kind: 'item', id: itemId(2) },
+      wasPublished: false,
+    });
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+    await press(ADD_COPY.reviewCourse);
+    expect(readModulesAction).toHaveBeenCalledOnce();
+    await openReplacement();
+    expect(said()).toContain(E.uploadLive);
+    chooseFile();
+    await screen.findByRole('heading', { name: P.doneTitle });
+    expect(vi.mocked(sendPackage).mock.calls[1]?.[0]).toMatchObject({ wasPublished: true });
+  });
+
   it('puts another in the place of the one an item has', async () => {
     show();
     await press(E.itemActions('Data safety'));

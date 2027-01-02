@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { YesOrNo } from './course.js';
 
 /** The uploaded package that an item plays now: the newest of those it was given. */
 export const ItemPackage = z.object({
@@ -19,3 +20,7 @@ export const PackageSeen = z.strictObject({
   seenPackage: z.union([z.literal('none'), z.guid().toLowerCase()]).optional(),
 });
 export type PackageSeen = z.infer<typeof PackageSeen>;
+
+/** Item replacements also carry the publication state the editor showed, when known. */
+export const ReplaceItemPackageQuery = PackageSeen.extend({ wasPublished: YesOrNo.optional() });
+export type ReplaceItemPackageQuery = z.infer<typeof ReplaceItemPackageQuery>;

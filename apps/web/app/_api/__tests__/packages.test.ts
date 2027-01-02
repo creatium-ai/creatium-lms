@@ -279,6 +279,33 @@ describe('passing a package on to a place in a course', () => {
   const course = theModules({ courseId: COURSE });
   const answered = { itemId: ITEM, itemIds: [ITEM, MODULE], package: ADDED, course };
 
+  it.each(['scorm', 'cmi5'])(
+    'forwards the reviewed state for an item %s replacement',
+    async (kind) => {
+      const { seen, context } = await api(upload(CHUNK).given, 201, answered);
+      const to = { ...TO, itemId: ITEM, kind };
+      const send = (state: string) =>
+        forwardItemPackage(
+          new Request(
+            `http://lms.test/x?seenPackage=${MODULE}&wasPublished=${state}`,
+            upload(CHUNK).request,
+          ),
+          to,
+          context,
+        );
+      for (const state of ['1', 'true&wasPublished=false']) {
+        expect(await send(state)).toMatchObject({ failure: { code: 'validation_failed' } });
+        expect(seen.url).toBeUndefined();
+      }
+      for (const state of ['false', 'true']) {
+        await send(state);
+        expect(seen.url).toBe(
+          `/courses/${COURSE}/items/${ITEM}/${kind}-package?seenPackage=${MODULE}&wasPublished=${state}`,
+        );
+      }
+    },
+  );
+
   it.each([
     ['a new item of a module', { moduleId: MODULE }, 'POST', `modules/${MODULE}`],
     ['a new version for an item', { itemId: ITEM }, 'PUT', `items/${ITEM}`],

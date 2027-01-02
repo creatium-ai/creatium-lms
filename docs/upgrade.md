@@ -3,6 +3,10 @@
 Run the upgrade from the repo root on the Compose host. Pause writes until you have checked
 sign-in, courses and files. Keep the old images on the host.
 
+If you roll out the services separately, upgrade the API before the web app. Older APIs
+reject the `wasPublished` field sent when replacing a lesson's SCORM or cmi5 package.
+The upgrade script already follows this order.
+
 **Keep your existing `.env`.** Older installs keep H2 inside the Keycloak container or in
 the `keycloak-data` volume. Both need the upgrade. Compose refuses to start without
 `KEYCLOAK_DB`. Never add it by hand or copy `.env.example` over your settings. You could

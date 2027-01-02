@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CourseModules, ErrorBody } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import { eq } from 'drizzle-orm';
@@ -54,6 +54,67 @@ const send = (who: Actor, at: string, seen?: string, kind: 'scorm' | 'cmi5' = 's
 };
 const filesOf = (courseId: string) =>
   [...w.store.objects.keys()].filter((key) => key.includes(courseId));
+
+async function onlyItem() {
+  const created = await ann.call('post', '/courses', PAGE);
+  const { id: courseId } = created.body as { id: string };
+  return { courseId, at: `/courses/${courseId}/items/${courseId}` };
+}
+
+describe.each([
+  ['a module lesson', aLesson],
+  ['the only lesson', onlyItem],
+])('replacing %s', (_what, make) => {
+  it('distinguishes a draft from an omitted publication state on a live course', async () => {
+    const { courseId, at } = await make();
+    expect((await send(ann, at)).status).toBe(201);
+    const seen = await shown(courseId);
+    expect((await ben.call('post', `/courses/${courseId}/publish`)).status).toBe(200);
+    const path = `${at}/scorm-package?seenPackage=${seen}&wasPublished=false`;
+    const refused = await ann.upload(path, packageZip());
+    expect(refused.status).toBe(409);
+    expect(ErrorBody.parse(refused.body).error.details).toMatchObject([{ path: 'wasPublished' }]);
+    expect((await send(ann, at, seen)).status).toBe(201);
+  });
+
+  it.each(['scorm', 'cmi5'] as const)(
+    'reports the changed %s package first if the other author also publishes during storage',
+    async (kind) => {
+      const { courseId, at } = await make();
+      expect((await send(ann, at, undefined, kind)).status).toBe(201);
+      const seen = await shown(courseId);
+      const zip = kind === 'scorm' ? packageZip() : cmi5Zip();
+      const put = w.store.put.bind(w.store);
+      let saved: CourseModules | undefined;
+      const files = filesOf(courseId);
+      const storing = vi.spyOn(w.store, 'put').mockImplementationOnce(async (...args) => {
+        expect((await send(ben, at, seen, kind)).status).toBe(201);
+        expect((await ben.call('post', `/courses/${courseId}/publish`)).status).toBe(200);
+        saved = await modulesOf(courseId);
+        // Other files in Ann's upload can be in flight while this one waits.
+        const winner = await shown(courseId);
+        expect(winner).not.toBe(seen);
+        files.push(...filesOf(courseId).filter((key) => key.includes(winner)));
+        return put(...args);
+      });
+      try {
+        const late = await ann.upload(
+          `${at}/${kind}-package?seenPackage=${seen}&wasPublished=false`,
+          zip,
+        );
+        expect(late.status).toBe(409);
+        expect(ErrorBody.parse(late.body).error).toMatchObject({
+          code: 'conflict',
+          details: [{ path: 'package' }],
+        });
+        expect(await modulesOf(courseId)).toEqual(saved);
+        expect(filesOf(courseId)).toEqual(files);
+      } finally {
+        storing.mockRestore();
+      }
+    },
+  );
+});
 
 describe.each([
   ['a lesson', aLesson],

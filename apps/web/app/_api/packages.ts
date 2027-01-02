@@ -113,13 +113,10 @@ export async function forwardItemPackage(
   return forwardZip<AddedItem>(request, to, PLACED_SHAPES[kind], context);
 }
 
-/** Pass the reviewed state for appends only. Reject repeated values before forwarding a ZIP. */
+/** Appends and replacements carry publication state. Only appends use the module revision. */
 function placeQuery(request: Request, seen: string, method?: Target['method']): string | null {
-  if (method !== 'POST') {
-    return seen;
-  }
   const params = new URL(request.url).searchParams;
-  const revisions = params.getAll('revision');
+  const revisions = method === 'POST' ? params.getAll('revision') : [];
   const states = params.getAll('wasPublished');
   const parsed = AppendModulePackageQuery.safeParse({
     revision: revisions[0],

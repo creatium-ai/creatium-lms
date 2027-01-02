@@ -8,7 +8,7 @@ import { settleCourse } from '../items/total.js';
 import { type DeletionSeen, isDeletedSince } from '../last-deletion.js';
 import { itemTitle, type PackagePlace, type PlaceRefusal, uploaded } from './packages.js';
 import { itemsWhere } from './room.js';
-import { appendRefusal, holdForItems } from './publish.js';
+import { holdForItems, packageRefusal } from './publish.js';
 import { nextRevision } from './revision.js';
 
 const { courseItems, courseModules } = schema;
@@ -120,7 +120,7 @@ export async function placeLessons(tx: Transaction, place: LessonsPlace): Promis
   if (!course || (await isDeletedSince(tx, place))) {
     return { status: 'not_found' };
   }
-  const refusal = appendRefusal(course, place.revisionSeen, place.wasPublished);
+  const refusal = packageRefusal(course, place.revisionSeen, place.wasPublished);
   if (refusal) {
     return refusal;
   }
