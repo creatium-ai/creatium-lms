@@ -89,10 +89,12 @@ for (const theme of LEARNER_THEMES) {
 
 for (const theme of LEARNER_THEMES) {
   test(`who leaves the team keeps the finished course, with nothing to renew: ${theme}`, async ({
-    page,
+    pageExpecting,
     request,
     signInAs,
   }) => {
+    // The renewal that is refused below.
+    const page = await pageExpecting([/HTTP 409: .*\/certificate\/renewal/, /status of 409/]);
     await pickTheme(request, await signInAs('admin'), theme);
     const token = await signInAs('modules-path-learner');
     await change(request, token, { action: 'certificate-ends', courseId: COURSE, count: 20 });
