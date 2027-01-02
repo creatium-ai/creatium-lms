@@ -1,4 +1,4 @@
-import { useEffect, type JSX, type RefObject } from 'react';
+import { useEffect, useState, type JSX, type RefObject } from 'react';
 import { VisuallyHidden } from '../../../admin/_ui/parts';
 import type { MyCourse } from '../../../_api/my-course';
 import type { CourseOffer } from '../../_courses/offers';
@@ -50,11 +50,20 @@ export function useAdded(
 ): JSX.Element {
   useFocusAdded(root, own, ({ enrolmentId }) => enrolmentId);
   useFocusAdded(root, offers, ({ id }) => id);
-  // A search or a different filter can hide some or all of the page just loaded.
-  const count = own.items.length;
-  const said = [
-    own.firstAdded >= 0 ? `Loaded ${count} enrolled ${count === 1 ? 'course' : 'courses'}.` : '',
-    offers.firstAdded >= 0 ? 'Loaded more courses you can join.' : '',
-  ];
-  return <VisuallyHidden role="status">{said.join(' ').trim()}</VisuallyHidden>;
+  // A list keeps its last added page while the other loads. Only announce newly appended rows.
+  const [last, setLast] = useState({ own, offers, said: '' });
+  if (own !== last.own || offers !== last.offers) {
+    const count = own.items.length;
+    const offered = offers.items.length;
+    const said = [
+      own.items !== last.own.items && own.firstAdded >= 0
+        ? `Loaded ${count} enrolled ${count === 1 ? 'course' : 'courses'}.`
+        : '',
+      offers.items !== last.offers.items && offers.firstAdded >= 0
+        ? `Loaded ${offered} course ${offered === 1 ? 'offer' : 'offers'}.`
+        : '',
+    ];
+    setLast({ own, offers, said: said.join(' ').trim() });
+  }
+  return <VisuallyHidden role="status">{last.said}</VisuallyHidden>;
 }

@@ -66,7 +66,7 @@ describe.each(THEMES)('more courses to join, in $name', ({ id: theme, Courses })
       if (list === 'offered') {
         offerPage.resolve(LAST);
         await screen.findByText('Listening');
-        expect(screen.getByText('Loaded more courses you can join.')).toBeTruthy();
+        expect(screen.getByText('Loaded 2 course offers.')).toBeTruthy();
       } else {
         ownPage.resolve({ ok: true, data: { items: [course(2, 'Toolbox')], nextCursor: null } });
         await screen.findByText('Toolbox');
@@ -99,8 +99,57 @@ describe.each(THEMES)('more courses to join, in $name', ({ id: theme, Courses })
       const focused = document.activeElement?.closest('[data-course]');
       expect(focused?.getAttribute('data-course')).toBe(id(4));
     });
-    expect(screen.getByText('Loaded more courses you can join.')).toBeTruthy();
+    expect(screen.getByText('Loaded 2 course offers.')).toBeTruthy();
     expect(more()).toBeNull();
+  });
+
+  it('announces each new page without repeating the other list or a failed read', async () => {
+    vi.mocked(fetchCourses).mockResolvedValueOnce({
+      ok: true,
+      data: { items: [course(2, 'Toolbox')], nextCursor: null },
+    });
+    vi.mocked(fetchOffers)
+      .mockResolvedValueOnce({ ok: true, data: { ...LAST.data, nextCursor: 'another' } })
+      .mockResolvedValueOnce({
+        ok: true,
+        data: { items: [offer(5, 'Planning')], nextCursor: 'last' },
+      })
+      .mockResolvedValueOnce(failed('unreachable'))
+      .mockResolvedValueOnce({
+        ok: true,
+        data: { items: [offer(6, 'Selling')], nextCursor: null },
+      });
+    renderInTheme(<Courses first={own('own')} offers={offers()} />);
+    press(SHOW_MORE);
+    const status = await screen.findByText('Loaded 2 enrolled courses.');
+    press(NOT_ENROLLED);
+    press(SHOW_MORE);
+    await screen.findByText('Listening');
+    expect(status.textContent).toBe('Loaded 2 course offers.');
+    press(SHOW_MORE);
+    await screen.findByText('Planning');
+    expect(status.textContent).toBe('Loaded 3 course offers.');
+    press(SHOW_MORE);
+    await screen.findByText('More courses could not load.');
+    expect(status.textContent).toBe('');
+    press('Try again');
+    await screen.findByText('Selling');
+    expect(status.textContent).toBe('Loaded 4 course offers.');
+  });
+
+  it('leaves out earlier offers when announcing a new enrolled page', async () => {
+    vi.mocked(fetchCourses).mockResolvedValueOnce({
+      ok: true,
+      data: { items: [course(2, 'Toolbox')], nextCursor: null },
+    });
+    renderInTheme(<Courses first={own('own')} offers={offers()} />);
+    press(NOT_ENROLLED);
+    press(SHOW_MORE);
+    const status = await screen.findByText('Loaded 2 course offers.');
+    press(theme === 'studio' ? 'To do' : 'All');
+    press(SHOW_MORE);
+    await screen.findByText('Toolbox');
+    expect(status.textContent).toBe('Loaded 2 enrolled courses.');
   });
 
   it('moves focus from Show more to a new offer even when another page remains', async () => {
@@ -234,6 +283,6 @@ describe.each(THEMES)('more courses to join, in $name', ({ id: theme, Courses })
     press(SHOW_MORE);
     await screen.findByText('Listening');
     expect(titles()).toEqual(['Listening']);
-    expect(screen.getByText('Loaded more courses you can join.')).toBeTruthy();
+    expect(screen.getByText('Loaded 2 course offers.')).toBeTruthy();
   });
 });
