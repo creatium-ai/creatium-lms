@@ -43,7 +43,8 @@ Or an IMS Enterprise XML file, as the other system makes it. From that file the 
 - The same file twice changes nothing.
 - Who gave a course first counts. If a list gave it, a list can take it away, also when an admin
   assigns it again while the person has it. To keep it for good, take it away and assign it by hand.
-- What people did and completed is always kept.
+- What people did and completed is always kept. A course that a list takes away goes also from someone
+  who finished it, as when an admin removes one person. It comes back when it is assigned again.
 - People and courses that the LMS does not know are listed. They are never made.
 - Every change is in the [audit log](audit-log.md).
 
