@@ -29,7 +29,7 @@ function Courses({ asked }: { asked: NonNullable<Props['asked']> }): JSX.Element
           </li>
         ))}
       </S.List>
-      {found.more > 0 ? moreCourses(found.more) : null}
+      {found.more > 0 ? <S.More>{moreCourses(found.more)}</S.More> : null}
     </Notice>
   );
 }

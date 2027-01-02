@@ -139,10 +139,9 @@ export const mayReadPath = (id: string): string => `${coursePath(id)}/may-read`;
 export const feedbackPath = (id: string): string => `${coursePath(id)}/feedback`;
 
 export const coursePath = (id: string): string => `/admin/courses/${encodeURIComponent(id)}`;
-/** The course as a file. No page: the browser saves it. */
 /** The course with its people open, where requests to join are answered. */
 export const peoplePath = (id: string): string => `${coursePath(id)}?tab=people`;
-
+/** The course as a file. No page: the browser saves it. */
 export const filePath = (id: string): string => `/admin-api/courses/${encodeURIComponent(id)}/file`;
 /** Back on the page of the course, with the reason why there is no file. */
 export const notDownloadedPath = (id: string, code: string): string =>

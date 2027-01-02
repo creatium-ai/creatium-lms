@@ -18,3 +18,6 @@ export const List = styled('ul')(({ theme }) => ({
   },
   '& a': { minWidth: 0, overflowWrap: 'anywhere' },
 }));
+
+/** An element of its own, so that the list above knows it is not the last one. */
+export const More = styled('span')({ display: 'block' });

@@ -43,7 +43,9 @@ it.each([
 ])('says that there are %i more', async (more, words) => {
   found({ courses: [course], more });
   await show();
-  expect(within(notice()!).getByText(words)).toBeTruthy();
+  const said = within(notice()!).getByText(words);
+  // In an element of its own: the list pulls up what ends the box, and nothing else.
+  expect(said.previousElementSibling?.tagName).toBe('UL');
 });
 
 it('is not there while nobody asks', async () => {
