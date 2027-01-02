@@ -5,6 +5,7 @@ import { personWith } from '../../../../../test/me';
 import { resetRequest } from '../../../../../test/next-headers';
 import { navigation, resetNavigation } from '../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../test/render';
+import { LanguageProvider } from '../../../../_language/LanguageProvider';
 import { enrollInCourse, fetchOffer, joinCourseByCode } from '../../../../_api/course-catalog';
 import { readMyCourse, readMyOutline } from '../../../../_api/learning';
 import { loadMe } from '../../../../_api/me';
@@ -93,6 +94,17 @@ describe('the link of a course the person is not enrolled in', () => {
     fireEvent.click(screen.getByRole('button', { name: `Enroll in ${TITLE}` }));
     await waitFor(() => expect(navigation.refresh).toHaveBeenCalledTimes(1));
     expect(enrollInCourse).toHaveBeenCalledWith(COURSE_ID);
+  });
+
+  it('says so in Spanish to a person who chose it', async () => {
+    answers(offered({}));
+    const page = await CoursePage({
+      params: Promise.resolve({ courseId: COURSE_ID }),
+      searchParams,
+    });
+    renderInTheme(<LanguageProvider language="es">{page}</LanguageProvider>);
+    expect(screen.getByText(`Puedes inscribirte por tu cuenta en “${TITLE}”.`)).toBeTruthy();
+    expect(screen.queryByText(/^You can enroll/)).toBeNull();
   });
 
   it('offers the same behind the link of a lesson in it', async () => {

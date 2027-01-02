@@ -3,6 +3,7 @@
 import { styled } from '@mui/material/styles';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, type JSX } from 'react';
+import { useTexts } from '../../_language/LanguageProvider';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
 import type { JoinWithCode } from '../_courses/join-code';
 import type { Enroll, OfferList, ShownOffer, WayNow } from '../_courses/offers';
@@ -12,6 +13,7 @@ import { EnrollButton, EnrollNote } from '../_themes/_shared/Enroll';
 import { JoinCourse } from '../_themes/_shared/JoinCode';
 import { LearnerMessage } from '../_ui/LearnerMessage';
 import { MAIN_ID } from '../_ui/routes';
+import { JOIN_WORDS } from './join-words';
 
 interface Props {
   courseId: string;
@@ -24,18 +26,6 @@ interface Props {
 
 /** Only marks the course for the focus: the message stands in the page as any other does. */
 const Around = styled('div')({ display: 'contents' });
-
-const ASK_FOR_CODE = 'Ask the person who runs your courses for it.';
-
-const WORDS: Readonly<Record<WayNow, (title: string) => string>> = {
-  open: (title) => `You can enroll in “${title}” yourself.`,
-  code: (title) => `You can join “${title}” with its code. ${ASK_FOR_CODE}`,
-  ask: (title) => `You can ask to join “${title}”. You get a notification when someone answers.`,
-  waitlist: (title) => `“${title}” is full. Join the waitlist to get the next free place.`,
-  requested: (title) =>
-    `You asked to join “${title}”. You get a notification when someone answers.`,
-  waitlisted: (title) => `“${title}” is full. You are on the waitlist and get the next free place.`,
-};
 
 const wayOf = ({ way, needsCode }: ShownOffer): WayNow => way ?? (needsCode ? 'code' : 'open');
 
@@ -55,6 +45,7 @@ function useOpened(offer: ShownOffer | undefined): void {
 
 /** In place of a course they are not enrolled in: the same way in as on the page with all courses. */
 export function JoinFromLink({ courseId, offers, enroll, join, paths }: Props): JSX.Element {
+  const C = useTexts(JOIN_WORDS);
   const root = useRef<HTMLDivElement>(null);
   const { shown, join: onEnroll } = useOffers({ root, offers, enroll, own: [] });
   const [offer] = shown;
@@ -73,9 +64,7 @@ export function JoinFromLink({ courseId, offers, enroll, join, paths }: Props): 
   ) : (
     <JoinCourse course={{ id: courseId }} />
   );
-  const body = now
-    ? WORDS[wayOf(now)](now.title)
-    : `You can join it with its code. ${ASK_FOR_CODE}`;
+  const body = now ? C[wayOf(now)](now.title) : C.unlisted;
   return (
     <WithCodes join={join} hasCodes>
       <Around ref={root}>

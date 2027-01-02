@@ -1,5 +1,6 @@
 import { APP_LANGUAGES, type AppLanguage } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
+import { JOIN_WORDS } from '../../(learner)/_course/join-words';
 import { LEARNER_WORDS } from '../../(learner)/_ui/words';
 import { CHOOSE_WORDS, ROLE_WORDS } from '../../_lms/words';
 import { ENTRY_WORDS, GOOGLE_WORDS } from '../../admin/_entry/words';
@@ -28,6 +29,15 @@ function textsIn(language: AppLanguage) {
     learnerStates: readOf(LEARNER_WORDS[language]),
     choose: CHOOSE_WORDS[language],
     roles: ROLE_WORDS[language],
+  };
+}
+
+/** How a person gets into a course from its link, with the name of a course in each text. */
+function joinTexts(language: AppLanguage) {
+  const { unlisted, ...ways } = JOIN_WORDS[language];
+  return {
+    unlisted,
+    ...Object.fromEntries(Object.entries(ways).map(([way, say]) => [way, say('Sales')])),
   };
 }
 
@@ -66,6 +76,15 @@ describe.each(APP_LANGUAGES.filter((language) => language !== 'en'))('%s', (lang
 it('says one person and more people in Spanish', () => {
   expect(MESSAGE_WORDS.es.peopleLimit(1)).toContain('1 persona.');
   expect(MESSAGE_WORDS.es.peopleLimit(20)).toContain('20 personas.');
+});
+
+it('says in Spanish how to join a course from its link, with the name of the course', () => {
+  const english = new Map(flat(joinTexts('en')));
+  const spanish = flat(joinTexts('es'));
+  expect(spanish).toHaveLength(english.size);
+  expect(spanish.filter(([place, text]) => !text || english.get(place) === text)).toEqual([]);
+  const unnamed = spanish.filter(([, text]) => !text.includes('“Sales”'));
+  expect(unnamed.map(([place]) => place)).toEqual(['unlisted']);
 });
 
 it('names the language of the company in the choice', () => {
