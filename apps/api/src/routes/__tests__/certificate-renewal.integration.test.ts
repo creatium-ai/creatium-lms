@@ -1,4 +1,5 @@
 import { CertificateRenewal, CourseProgress, MyCourse } from '@open-lms/contracts';
+import { schema } from '@open-lms/db';
 import {
   awardsOf,
   dayIn,
@@ -12,8 +13,9 @@ import {
   type OpenTestDb,
   type SeededEnrolment,
 } from '@open-lms/db/testing';
+import { eq, sql } from 'drizzle-orm';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, it, onTestFinished } from 'vitest';
 import { PERSON, signedInAs, testApp } from '../../__tests__/test-app.js';
 import {
   commit,
@@ -85,8 +87,9 @@ it('knows no course of another company, and no enrollment of another person', as
   expect(await awardsOf(t.db, who)).toHaveLength(1);
 });
 
-it('shows admins the old score until there is a new final one', async () => {
+it('keeps the original completion and score through an access gap during renewal', async () => {
   const w = await openPlayerWorld();
+  onTestFinished(() => w.close());
   const manager = await w.actor(['manager']);
   const at = await playable(w);
   const [{ id }] = await stored.enrolmentsOf(w.db, at.learner.id);
@@ -105,11 +108,19 @@ it('shows admins the old score until there is a new final one', async () => {
   };
   const mine = async () =>
     MyCourse.parse((await at.learner.call('get', `/me/courses/${at.courseId}`)).body);
+  const finished = async () => {
+    const path = `/progress/courses/${at.courseId}/learners/export?status=finished`;
+    const file = await manager.call('get', path + '&fields=status,completedAt,score');
+    expect(file.status).toBe(200);
+    return file.text;
+  };
   await say('passed', '90', 'finish');
   await expiresIn(w.db, learner, 10);
   const first = await seen();
   expect(first).toMatchObject({ raw: [90], completedAt: expect.any(String) });
   expect(first.renewing).toBeUndefined();
+  const history = await finished();
+  expect(history).toContain('"Finished"');
   expect(await mine()).toMatchObject({ state: 'completed' });
   const renewal = `/me/courses/${at.courseId}/certificate/renewal`;
   expect((await at.learner.call('post', renewal)).status).toBe(200);
@@ -117,8 +128,28 @@ it('shows admins the old score until there is a new final one', async () => {
   await say('incomplete', '20');
   expect(await seen()).toEqual({ ...first, renewing: true });
   expect(await mine()).toMatchObject({ state: 'in_progress', renewing: true });
+  await w.db
+    .update(schema.enrolments)
+    .set({ endsAt: sql`now() - interval '1 minute'` })
+    .where(eq(schema.enrolments.id, id));
+  const expired = await mine();
+  expect(expired).toMatchObject({
+    ended: true,
+    state: 'completed',
+    completedAt: first.completedAt,
+  });
+  expect(expired.renewing).toBeUndefined();
+  expect(await seen()).toEqual(first);
+  expect(await finished()).toBe(history);
+
+  const admin = await w.actor(['admin']);
+  const path = `/courses/${at.courseId}/enrolments/${at.learner.id}`;
+  const restored = await admin.call('patch', path, { endsAtWas: expired.endsAt, endsAt: null });
+  expect(restored.status).toBe(200);
+  expect(await mine()).toMatchObject({ state: 'in_progress', renewing: true });
+  expect(await seen()).toEqual({ ...first, renewing: true });
+  expect(await finished()).toBe(history);
   await say('passed', '95', 'finish');
   expect(await seen()).toEqual({ ...first, raw: [95] });
   expect(await mine()).toMatchObject({ state: 'completed', completedAt: first.completedAt });
-  await w.close();
 });
