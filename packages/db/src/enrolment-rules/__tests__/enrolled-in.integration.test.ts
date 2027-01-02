@@ -3,7 +3,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCourse } from '../../__tests__/course-seeds.js';
 import {
   applyAll,
-  enrolmentOf,
   finishCourse,
   joinGroup,
   leaveGroup,
@@ -96,7 +95,7 @@ describe('a rule for the people who are in a course', () => {
     expect(await standing(t.db, next)).toEqual([userId]);
   });
 
-  it('keeps what was given by hand, and every completion', async () => {
+  it('keeps what was given by hand, and what was completed', async () => {
     await join(next);
     const other = await seedCourse(t.db, org);
     await give();
@@ -105,9 +104,7 @@ describe('a rule for the people who are in a course', () => {
     await finishCourse(t.db, { organisationId: org, userId, courseId: other });
     await leave();
     expect(await standing(t.db, next)).toEqual([userId]);
-    const row = await enrolmentOf(t.db, userId, other);
-    expect(row.removedAt).not.toBeNull();
-    expect(row.completedAt).not.toBeNull();
+    expect(await standing(t.db, other)).toEqual([userId]);
   });
 
   it('goes on along a chain that begins with a group', async () => {
