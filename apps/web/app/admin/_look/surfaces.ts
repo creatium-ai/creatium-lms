@@ -62,7 +62,6 @@ export const surfaceSkin: MakerSkin = {
     padding: 32,
     gap: 24,
     borderRadius: 28,
-    '&[data-dividers]': { padding: 0, gap: 0 },
     [breakpoints.down('sm')]: {
       padding: `22px 20px max(20px, env(safe-area-inset-bottom))`,
       // The forms too: as tall as they need, with a strip of the page left above them.
