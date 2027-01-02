@@ -1,6 +1,11 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CourseProgress, ErrorBody, LEARNERS_FILE_ROWS } from '@open-lms/contracts';
+import {
+  CourseProgress,
+  ErrorBody,
+  LearnerFileField,
+  LEARNERS_FILE_ROWS,
+} from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import { seedCourse, seedPerson } from '@open-lms/db/testing';
 import {
@@ -33,23 +38,31 @@ interface Enrolled {
   units?: string[];
 }
 let people = 0;
-async function learner(displayName: string | null, { units = [], ...is }: Enrolled = {}) {
+async function learner(
+  displayName: string | null,
+  { units = [], ...is }: Enrolled = {},
+  courseId = course,
+) {
   people += 1;
   const email = displayName === null ? 'nobody-yet@example.test' : `p${people}@example.test`;
   const userId = await seedPerson(w.db, tree.org, { displayName, email, status: 'active' });
   for (const unit of units) {
     await place(w.db, tree.org, unit, userId);
   }
-  await w.db.insert(schema.enrolments).values({
-    organisationId: tree.org,
-    userId,
-    courseId: course,
-    // The list has the oldest first.
-    createdAt: new Date(JOINED.getTime() + people),
-    dueAt: is.due,
-    completedAt: is.done,
-    removedAt: is.removed ? PAST : null,
-  });
+  const [row] = await w.db
+    .insert(schema.enrolments)
+    .values({
+      organisationId: tree.org,
+      userId,
+      courseId,
+      // The list has the oldest first.
+      createdAt: new Date(JOINED.getTime() + people),
+      dueAt: is.due,
+      completedAt: is.done,
+      removedAt: is.removed ? PAST : null,
+    })
+    .returning({ id: schema.enrolments.id });
+  return row.id;
 }
 
 beforeAll(async () => {
@@ -174,6 +187,27 @@ describe('the file of a manager of some teams', () => {
       `"'+Cy","Sales South","Removed","2025-12-01","","No","","","No"`,
     ]);
     expect(text).not.toContain('Support');
+  });
+
+  it('exports every selected column for just the overdue learners a manager can see', async () => {
+    const id = await seedCourse(w.db, tree.org);
+    const enrolmentId = await learner('Mia', { due: PAST, units: [tree.leeds, tree.support] }, id);
+    await learner('Outside', { due: PAST, units: [tree.support] }, id);
+    await learner('Later', { due: FAR, units: [tree.leeds] }, id);
+    await w.db.insert(schema.attempts).values({
+      organisationId: tree.org,
+      enrolmentId,
+      timeSpentSeconds: 125,
+      lastActivityAt: new Date('2026-03-02T09:10:11Z'),
+    });
+
+    const fields = LearnerFileField.options.join(',');
+    const res = await take({ status: 'late', fields }, manager, id);
+    expect(res.status).toBe(200);
+    expect(linesOf(res.text)).toEqual([
+      HEADER + ',"Time spent (seconds)","Last activity (UTC)"',
+      '"Mia","Leeds","In progress","2025-12-01","2026-01-10","Yes","","","No","125","2026-03-02T09:10:11.000Z"',
+    ]);
   });
 
   it('is not given for a course nobody there has, nor to someone without the permission', async () => {
