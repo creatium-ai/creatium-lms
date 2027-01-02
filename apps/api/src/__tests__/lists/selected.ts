@@ -32,6 +32,13 @@ export const SELECTED: readonly Selected[] = [
   { route: '/admin/notifications', filter: 'search=asha', rows: 'notifications', finds: ASHA },
   { route: '/me/notifications', filter: 'search=asha', rows: 'notifications', finds: ASHA },
   {
+    route: '/me/community',
+    filter: 'search=asha',
+    rows: 'posts',
+    // The one with replies is found by the words of a reply.
+    finds: (index) => index === KEPT || ASHA(index),
+  },
+  {
     route: '/audit-events',
     filter: 'action=person.created',
     rows: 'events',

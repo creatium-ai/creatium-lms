@@ -138,6 +138,8 @@ export const LISTS: readonly List[] = [
   { route: '/me/learning-paths', who: 'learner' },
   { route: '/me/messages', who: 'learner' },
   { route: '/me/messages/:id', who: 'learner', of: ({ conversation }) => conversation },
+  { route: '/me/community', who: 'learner', filters: ['search=asha'] },
+  { route: '/me/community/:id', who: 'learner', of: ({ post }) => post },
   { route: '/me/notifications', who: 'learner', filters: ['search=asha'] },
   {
     route: '/me/lesson-search',

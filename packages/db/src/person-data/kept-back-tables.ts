@@ -64,6 +64,11 @@ export const KEPT_BACK_TABLES: readonly KeptBackTable[] = [
     is: 'company',
     why: 'a message somebody reported to the admins, with what the other one wrote',
   },
+  {
+    table: schema.notifications,
+    is: 'company',
+    why: 'the words of a notice for many people; what one person got is in their receipts',
+  },
   { table: schema.videos, is: 'company', why: MADE_IT },
   { table: schema.lessonFiles, is: 'company', why: MADE_IT },
   { table: schema.lessonPageVersions, is: 'company', why: MADE_IT },

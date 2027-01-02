@@ -10,6 +10,7 @@ import { seedBadge } from './badge-seeds.js';
 import { seedCompanyPolicy } from './company-policy-seeds.js';
 import { seedReportEmail, seedSavedReport } from './saved-report-seeds.js';
 import { launchCmi5, seedCmi5Package } from './cmi5-seeds.js';
+import { seedCommunity } from './community-seeds.js';
 import { seedCourseBackup } from './course-backup-seeds.js';
 import { LINK_CONTENT, seedEnrolment } from './course-seeds.js';
 import { FILE_ITEM, seedLessonFile } from './file-seeds.js';
@@ -300,6 +301,10 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await seedCmi5Package(db, org, told.courseId);
   await launchCmi5(db, told);
   await seedMessages(db, org, lead, told.userId);
+  await seedCommunity(db, org, lead, told.userId);
+  await db
+    .insert(schema.communityCourses)
+    .values({ organisationId: org, courseId: told.courseId, enabled: false, version: 1 });
   await db
     .insert(schema.packageLeftovers)
     .values({ organisationId: org, storagePrefix: `scorm/${org}/deleted/` });

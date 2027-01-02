@@ -107,6 +107,8 @@ export const LearnerNotification = z.object({
   courseId: id.optional(),
   /** For a new message of somebody: the conversation it is in. */
   conversationId: id.optional(),
+  /** A post of Community with a new reply, while the person may read it. */
+  communityPostId: id.optional(),
 });
 export type LearnerNotification = z.infer<typeof LearnerNotification>;
 

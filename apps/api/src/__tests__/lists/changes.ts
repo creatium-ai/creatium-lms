@@ -246,6 +246,8 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
   },
   '/me/messages': { remove: removeFrom('message_conversations') },
   '/me/messages/:id': { remove: removeFrom('messages') },
+  '/me/community': { remove: removeFrom('community_posts') },
+  '/me/community/:id': { remove: removeFrom('community_posts') },
   '/me/notifications': { remove: removeFrom('notifications') },
   '/me/lesson-search': {
     move: (id, to, company) =>

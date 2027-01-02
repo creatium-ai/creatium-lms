@@ -10,14 +10,17 @@ is one kind of notice and the way it arrives.
 | Late people, by email each week  | Team managers, while [weekly emails](due-reminders.md#weekly-emails-to-team-managers) are on    |
 | Who finished, by email each week | Team managers, while that [weekly email](due-reminders.md#weekly-emails-to-team-managers) is on |
 | New messages, on the phone       | People with the phone app, once it may send alerts                                              |
+| New replies, in the inbox        | Everyone, while [Community](community.md) is on                                                 |
 
 - **The company comes first.** What the company turned off is not sent and has no switch here.
 - **Everything starts on.** Nothing changes for anyone until they turn something off.
 - **Only the email or the alert stops.** Due dates stay on the home page and in the course. Messages
-  still come to the inbox.
+  still come to the inbox. Only replies in Community, which come nowhere else, leave the inbox too.
 - **It counts from the next send.** An email that waits in the [queue](mail-queue.md) is checked again
   right before it goes out. Turned on again within a day, what was skipped
   can still come.
+- **The phone switch is for every alert.** An alert only counts what is new in the inbox, so new
+  replies in Community are in it too.
 - **Nobody else changes.** The audit log says who turned what on or off.
 
 Some emails have no switch, because people need them: invites, sign-in codes, and the notice that

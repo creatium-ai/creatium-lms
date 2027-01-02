@@ -12,8 +12,9 @@ export const NOTICES = [
   'team_late',
   'team_finished',
   'message',
+  'community',
 ] as const;
-export const NOTICE_CHANNELS = ['email', 'phone'] as const;
+export const NOTICE_CHANNELS = ['email', 'phone', 'inbox'] as const;
 
 /** A row for each notice a person turned off. Without one they get what their company sends. */
 export const mutedNotices = pgTable(

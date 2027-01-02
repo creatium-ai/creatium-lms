@@ -18,6 +18,7 @@ import {
 } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../world.js';
 import { ALIKE, at, each, idOf, idsOf, KEPT, nameOf, skillNameOf, uniqueNameOf } from './alike.js';
+import { seedCommunityLists } from './community-rows.js';
 import {
   enrol,
   enrolSoonDue,
@@ -52,6 +53,7 @@ export interface SeededRows {
   backups: string[];
   /** What the learner added to the collection. */
   entries: string[];
+  posts: string[];
 }
 
 /** What the lists of the company are about: each has hundreds of rows with nothing to tell apart. */
@@ -83,6 +85,8 @@ export interface ListedCompany {
   unit: string;
   /** The learner's, with hundreds of messages. */
   conversation: string;
+  /** A post of Community with hundreds of replies. */
+  post: string;
   job: string;
   rows: SeededRows;
 }
@@ -382,11 +386,13 @@ export async function openListedCompany(): Promise<ListedCompany> {
   const backups = await seedBackups(db, organisationId);
   const added = await seedEntries(db, organisationId, learner.id);
   const steps = await seedLearningLog(db, organisationId, courses[KEPT], people);
+  const posts = await seedCommunityLists(db, { organisationId, people });
   const rows: SeededRows = {
     ...{ people, groups, courses, deleted, enrolled, paths, items, questions, events, backups },
     steps,
     notifications: [],
     entries: added.ids,
+    posts,
   };
   const acceptedBy = people.filter((_, i) => i % 2 === 0);
   const policy = await seedCompanyPolicy(db, organisationId, { acceptedBy });
@@ -403,6 +409,7 @@ export async function openListedCompany(): Promise<ListedCompany> {
     path: paths[KEPT],
     group: groups[KEPT],
     unit,
+    post: posts[KEPT],
     question,
     badge,
     policy,

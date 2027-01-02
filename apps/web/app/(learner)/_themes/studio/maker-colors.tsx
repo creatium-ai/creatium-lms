@@ -1,7 +1,7 @@
 'use client';
 
 import { ThemeProvider, type ThemeOptions } from '@mui/material/styles';
-import { createMakerTheme, makerAdditiveTokens as extra } from '@open-lms/maker-ui';
+import { createMakerTheme, makerAdditiveTokens as extra, type MakerSkin } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
 
 const WHITE = '#ffffff';
@@ -66,11 +66,16 @@ const input = {
     toggleOnHover: PRESSED,
   },
 };
+/** Initials as in the corner of the frame: the pale circle of the light looks has dark words. */
+const skin: MakerSkin = {
+  avatar: () => ({ color: NIGHT, background: WHITE }),
+};
 const notice = { bg: 'rgb(0 0 0 / 42%)', bar: WHITE };
 
 /** The shared parts read Maker's tokens. These are the same tokens in Room's dark glass. */
 const colors = {
   maker: {
+    skin,
     surface,
     input,
     gradients: flat,

@@ -79,6 +79,7 @@ const personOf = (me: Me): LearnerPerson => ({
       ? true
       : undefined,
   manyLms: me.manyLms,
+  hasCommunity: me.hasCommunity,
 });
 
 /** Why the page cannot be shown to someone who is known, as a page of its own. Null: in the frame. */

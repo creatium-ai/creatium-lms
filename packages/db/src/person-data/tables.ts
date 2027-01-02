@@ -1,3 +1,4 @@
+import { COMMUNITY_TABLES } from './community-tables.js';
 import { ENTRY_TABLES } from './entry-tables.js';
 import { GLOSSARY_TABLES } from './glossary-tables.js';
 import { KEPT_BACK_TABLES } from './kept-back-tables.js';
@@ -26,6 +27,7 @@ export const GIVEN_TABLES: readonly GivenTable[] = [
   ...WEBHOOK_TABLES,
   ...NOTIFICATION_TABLES,
   ...MESSAGE_TABLES,
+  ...COMMUNITY_TABLES,
   ...LEARNING_TABLES,
   ...QUESTION_TABLES,
   ...GLOSSARY_TABLES,

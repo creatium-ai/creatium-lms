@@ -18,6 +18,7 @@ const LABELS: Readonly<Record<NoticeKey, Readonly<Partial<Record<NoticeChannel, 
   team_late: { email: 'Email me each week about late people on my teams' },
   team_finished: { email: 'Email me each week about who finished a course on my teams' },
   message: { phone: 'Alert my phone about new messages' },
+  community: { inbox: 'Tell me about new replies in Community' },
 };
 
 export interface NoticeSwitch extends NoticeChoiceBody {

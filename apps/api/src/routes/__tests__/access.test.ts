@@ -287,6 +287,8 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['get', '/saved-reports/:id', OVER_UNITS],
   ['get', '/saved-reports/:id/rows', OVER_UNITS],
   ['get', '/saved-reports/:id/export', OVER_UNITS],
+  ['get', '/courses/:courseId/discussion', 'courses.manage'],
+  ['put', '/courses/:courseId/discussion', 'courses.manage'],
   ['post', '/courses/:courseId/video-uploads', 'courses.manage'],
   ['get', '/courses/:courseId/video-uploads', 'courses.manage'],
   ['post', '/courses/:courseId/modules/:moduleId/video-uploads', 'courses.manage'],

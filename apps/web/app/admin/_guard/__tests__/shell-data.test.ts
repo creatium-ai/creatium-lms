@@ -32,6 +32,7 @@ const ALL_SETTINGS = [
   'jobs',
   'notifications',
   'messages',
+  'community',
   'audit',
   'sign-in',
   'ai',

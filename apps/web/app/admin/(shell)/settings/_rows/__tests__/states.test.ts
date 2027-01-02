@@ -6,6 +6,7 @@ import { fetchBadges } from '../../../../../_api/badges';
 import { fetchPolicies } from '../../../../../_api/company-policies';
 import { fetchBackupSettings } from '../../../../../_api/course-backups';
 import { fetchConnectorApps } from '../../../../../_api/connector-apps';
+import { fetchCommunitySettings } from '../../../../../_api/community';
 import { fetchCreatium } from '../../../../../_api/creatium';
 import { fetchMeetingServer } from '../../../../../_api/meeting-server';
 import { fetchLtiTools } from '../../../../../_api/lti-tools';
@@ -22,6 +23,7 @@ vi.mock('../../../../../_api/badges', () => ({ fetchBadges: vi.fn() }));
 vi.mock('../../../../../_api/company-policies', () => ({ fetchPolicies: vi.fn() }));
 vi.mock('../../../../../_api/course-backups', () => ({ fetchBackupSettings: vi.fn() }));
 vi.mock('../../../../../_api/connector-apps', () => ({ fetchConnectorApps: vi.fn() }));
+vi.mock('../../../../../_api/community', () => ({ fetchCommunitySettings: vi.fn() }));
 vi.mock('../../../../../_api/creatium', () => ({ fetchCreatium: vi.fn() }));
 vi.mock('../../../../../_api/meeting-server', () => ({ fetchMeetingServer: vi.fn() }));
 vi.mock('../../../../../_api/lti-tools', () => ({ fetchLtiTools: vi.fn() }));
@@ -36,6 +38,7 @@ const READERS: Record<string, unknown> = {
   policies: fetchPolicies,
   badges: fetchBadges,
   messages: fetchMessageSettings,
+  community: fetchCommunitySettings,
   email: loadMailSettings,
   'course-files': fetchBackupSettings,
   ai: fetchAiProviders,
@@ -68,6 +71,8 @@ describe('how a settings page stands', () => {
     ['messages', { enabled: false, reports: 0 }, 'Off'],
     ['messages', { enabled: true, reports: 0 }, 'On'],
     ['messages', { enabled: false, reports: 2 }, '2 reported'],
+    ['community', { enabled: false }, 'Off'],
+    ['community', { enabled: true }, 'On'],
     ['email', { source: 'none' }, 'Not set up'],
     ['email', { source: 'server' }, 'Set on the server'],
     ['email', { source: 'saved', settings: { fromAddress: SENDER } }, SENDER],

@@ -11,6 +11,7 @@ import { CourseScreen, type Mark } from '../_course/CourseScreen';
 import { loadCountsOf } from '../_course/draft-counts';
 import { loadCourseView } from '../_course/load';
 import { courseName } from '../_course/title';
+import { loadDiscussionCard } from '../_discussion/load';
 import { loadEntries } from '../_entries/load';
 import { loadFeedback } from '../_feedback/load';
 import { loadGlossaryCard } from '../_glossary/load';
@@ -95,15 +96,16 @@ async function loadNumbers(course: Course, abilities: Abilities) {
 /** What an author writes around the lessons, and the skills they say it gives. */
 async function loadWritten(course: Course, { manageCourses, sendAnnouncements }: Abilities) {
   if (!manageCourses) {
-    return { announcements: null, glossary: null, wiki: null, skills: null };
+    return { announcements: null, discussion: null, glossary: null, wiki: null, skills: null };
   }
-  const [announcements, glossary, wiki, skills] = await Promise.all([
+  const [announcements, discussion, glossary, wiki, skills] = await Promise.all([
     loadAnnouncementsCard(course, sendAnnouncements),
+    loadDiscussionCard(course.id),
     loadGlossaryCard(course.id),
     loadWikiCard(course),
     loadSkillsCard(course.id),
   ]);
-  return { announcements, glossary, wiki, skills };
+  return { announcements, discussion, glossary, wiki, skills };
 }
 
 /** What the page shows besides the course itself and its lessons. */

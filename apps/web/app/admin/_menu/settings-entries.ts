@@ -1,3 +1,4 @@
+import { CONNECTION_ENTRIES } from './connection-entries';
 import type { AdminMenuEntry } from './menu';
 import { OWN_ENTRIES } from './own-entries';
 
@@ -103,6 +104,16 @@ export const SETTINGS_ENTRIES: readonly AdminMenuEntry[] = [
     summary: 'Let people write to each other, and see what they report.',
   },
   {
+    key: 'community',
+    label: 'Community',
+    path: '/admin/settings/community',
+    icon: 'talk',
+    permission: PLATFORM,
+    section: 'settings',
+    tab: 'company',
+    summary: 'Let people ask questions and help each other.',
+  },
+  {
     key: 'audit',
     label: 'Audit log',
     path: '/admin/settings/audit-log',
@@ -153,54 +164,5 @@ export const SETTINGS_ENTRIES: readonly AdminMenuEntry[] = [
     tab: 'ai',
     summary: 'Your company’s Creatium account, which makes courses with AI.',
   },
-  {
-    key: 'connectors',
-    label: 'Connectors',
-    path: '/admin/settings/connectors',
-    icon: 'plug',
-    permission: 'context.manage',
-    section: 'settings',
-    tab: 'connections',
-    summary: 'The tools this LMS reads from, and what it may share with them.',
-  },
-  {
-    key: 'mcp',
-    label: 'Claude and ChatGPT',
-    path: '/admin/settings/mcp',
-    icon: 'chip',
-    permission: PLATFORM,
-    section: 'settings',
-    tab: 'connections',
-    summary: 'Choose which of them people may connect to this LMS.',
-  },
-  {
-    key: 'meetings',
-    label: 'Online meetings',
-    path: '/admin/settings/meetings',
-    icon: 'talk',
-    permission: PLATFORM,
-    section: 'settings',
-    tab: 'connections',
-    summary: 'Your own BigBlueButton server, for classroom sessions online.',
-  },
-  {
-    key: 'outside-tools',
-    label: 'Outside tools',
-    path: '/admin/settings/outside-tools',
-    icon: 'openOut',
-    permission: PLATFORM,
-    section: 'settings',
-    tab: 'connections',
-    summary: 'Learning tools outside this LMS that a course can open, and what each may know.',
-  },
-  {
-    key: 'webhooks',
-    label: 'Webhooks',
-    path: '/admin/settings/webhooks',
-    icon: 'send',
-    permission: PLATFORM,
-    section: 'settings',
-    tab: 'connections',
-    summary: 'Tell another system when a course is given or finished.',
-  },
+  ...CONNECTION_ENTRIES,
 ];

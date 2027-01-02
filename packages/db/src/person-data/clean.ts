@@ -83,6 +83,8 @@ export const cleanAnswers = cleanColumns('answers');
 export const cleanNote = cleanColumns('text');
 export const cleanTerm = cleanColumns('term', 'meaning');
 export const cleanBody = cleanColumns('body');
+/** Both are text somebody typed. */
+export const cleanPost = cleanColumns('title', 'body');
 
 /** An object can be a person too. Only a thing to learn from is kept, by its id and its names. */
 function activityOf(object: unknown): unknown {

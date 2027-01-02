@@ -1,6 +1,7 @@
 import * as events from './audit-calendar-events.js';
 import * as badges from './audit-badges.js';
 import * as policies from './audit-company-policies.js';
+import { COMMUNITY_DETAILS, COMMUNITY_TARGETS, type CommunityAudit } from './community/audit.js';
 import * as reports from './audit-saved-reports.js';
 import { MESSAGES_DETAILS, MESSAGES_TARGETS, type MessagesAudit } from './messages/audit.js';
 import * as notices from './notifications/audit.js';
@@ -28,6 +29,7 @@ export interface OrganisationAudit
   extends
     OwnFieldsAudit,
     MessagesAudit,
+    CommunityAudit,
     notices.NotificationAudit,
     badges.BadgesAudit,
     policies.CompanyPoliciesAudit,
@@ -68,6 +70,7 @@ export const ORGANISATION_DETAILS = {
   ...OWN_FIELDS_DETAILS,
   ...badges.BADGES_DETAILS,
   ...MESSAGES_DETAILS,
+  ...COMMUNITY_DETAILS,
   ...policies.COMPANY_POLICIES_DETAILS,
   ...reports.SAVED_REPORTS_DETAILS,
   ...events.CALENDAR_EVENTS_DETAILS,
@@ -111,6 +114,7 @@ export const ORGANISATION_TARGETS = {
   ...OWN_FIELDS_TARGETS,
   ...badges.BADGES_TARGETS,
   ...MESSAGES_TARGETS,
+  ...COMMUNITY_TARGETS,
   ...policies.COMPANY_POLICIES_TARGETS,
   ...reports.SAVED_REPORTS_TARGETS,
   ...events.CALENDAR_EVENTS_TARGETS,

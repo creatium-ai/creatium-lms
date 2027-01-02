@@ -34,6 +34,7 @@ const ALL = [
   'jobs',
   'notifications',
   'messages',
+  'community',
   'audit',
   'sign-in',
   'ai',

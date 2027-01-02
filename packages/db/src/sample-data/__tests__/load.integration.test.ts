@@ -266,6 +266,10 @@ describe('loading', () => {
       // None, as for attempts.
       poll_answers: 0,
       learner_notes: 0,
+      community_settings: 0,
+      community_courses: 0,
+      community_posts: 0,
+      community_reports: 0,
       course_picture_settings: 0,
       made_pictures: 0,
       ai_coaches: 0,

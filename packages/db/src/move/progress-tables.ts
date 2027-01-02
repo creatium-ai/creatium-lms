@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { CALENDAR_TABLES } from './calendar-tables.js';
+import { COMMUNITY_TABLES } from './community-tables.js';
 import { MESSAGE_TABLES } from './message-tables.js';
 import { columns, type MovedTable } from './types.js';
 
@@ -166,11 +167,13 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
     ),
   },
   ...MESSAGE_TABLES,
+  ...COMMUNITY_TABLES,
   {
     table: schema.notifications,
     moves: columns(
       `id organisation_id title message audience audience_name team_id audience_course_id
-       course_id send_at sent_at reminder reminded automatic conversation_id`,
+       course_id send_at sent_at reminder reminded automatic conversation_id
+       community_post_id`,
     ),
   },
   {

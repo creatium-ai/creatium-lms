@@ -34,7 +34,7 @@ export interface Ask {
   /** `GET /courses/:courseId`, the way the route is registered. */
   route: string;
   /** The request, given one of each thing. Each id is then swapped for another organisation's. */
-  with: (ids: Things) => { path: string; body?: object | Buffer; type?: string };
+  with: (ids: Things) => { path: string; body?: object | string | Buffer; type?: string };
   headers?: Record<string, string>;
 }
 export interface Reply {

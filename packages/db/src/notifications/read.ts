@@ -1,4 +1,6 @@
 import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { type CommunityMe } from '../community/names.js';
+import { mayRead } from '../community/space.js';
 import { holdOpenCompany } from '../company-access.js';
 import { stillOpen } from '../courses/access.js';
 import { notDeletedIn } from '../courses/not-deleted.js';
@@ -28,6 +30,7 @@ interface LearnerRow {
   courseId: string | null;
   from: string | null;
   conversationId: string | null;
+  communityPostId: string | null;
 }
 interface Page {
   after?: { at: string; id: string };
@@ -35,10 +38,7 @@ interface Page {
   /** What a person typed, looked for in the title and the message. */
   search?: string;
 }
-interface Person {
-  organisationId: string;
-  id: string;
-}
+type Person = CommunityMe;
 
 const before = (columns: SQL, { after }: Page) =>
   after ? sql`and (${columns}) < (${after.at}::timestamptz,${after.id}::uuid)` : sql``;
@@ -75,9 +75,10 @@ export function listNotifications(
 }
 
 /** The name of who wrote is looked up now, and never kept in the notice. */
-const toNotice = ({ courseId, conversationId, from, ...row }: LearnerRow) => ({
+const toNotice = ({ courseId, conversationId, communityPostId, from, ...row }: LearnerRow) => ({
   ...row,
   ...(courseId && { courseId }),
+  ...(communityPostId && { communityPostId }),
   ...(conversationId && { conversationId, ...(from && { message: `From ${from}` }) }),
 });
 
@@ -93,7 +94,9 @@ export async function myNotifications(db: Database, person: Person, page: Page) 
         where c.organisation_id=r.organisation_id and c.id=n.course_id
           and c.published and ${notDeletedIn('c')} and e.user_id=r.user_id
           and e.removed_at is null and ${stillOpen()}
-      ) as "courseId", n.conversation_id as "conversationId", ${shownName(sql`p`)} as "from"
+      ) as "courseId", n.conversation_id as "conversationId", ${shownName(sql`p`)} as "from", (
+        select p.id from community_posts p where p.id=n.community_post_id and ${mayRead(person)}
+      ) as "communityPostId"
     from notification_receipts r join notifications n
       on n.id=r.notification_id and n.organisation_id=r.organisation_id
     left join message_conversations m

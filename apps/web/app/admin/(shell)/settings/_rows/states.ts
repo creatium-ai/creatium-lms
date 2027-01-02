@@ -6,6 +6,7 @@ import { fetchBadges } from '../../../../_api/badges';
 import { fetchPolicies } from '../../../../_api/company-policies';
 import { fetchBackupSettings } from '../../../../_api/course-backups';
 import { fetchConnectorApps } from '../../../../_api/connector-apps';
+import { fetchCommunitySettings } from '../../../../_api/community';
 import { fetchCreatium } from '../../../../_api/creatium';
 import { fetchMeetingServer } from '../../../../_api/meeting-server';
 import { fetchLtiTools } from '../../../../_api/lti-tools';
@@ -101,6 +102,11 @@ async function messages(): Promise<string | null> {
   return reports > 0 ? `${reports} reported` : onOff(enabled);
 }
 
+async function community(): Promise<string | null> {
+  const settings = await fetchCommunitySettings();
+  return settings.ok ? onOff(settings.data.enabled) : null;
+}
+
 async function outsideTools(): Promise<string | null> {
   const tools = await fetchLtiTools();
   if (!tools.ok) {
@@ -154,6 +160,7 @@ const READS: Readonly<Partial<Record<string, Read>>> = {
   policies,
   badges,
   messages,
+  community,
   email,
   'course-files': courseFiles,
   ai: aiProvider,

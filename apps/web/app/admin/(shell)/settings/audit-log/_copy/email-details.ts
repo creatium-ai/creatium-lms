@@ -8,6 +8,7 @@ const NOTICES: Readonly<Record<string, string>> = {
   team_late: 'Late people on their teams',
   team_finished: 'Who finished a course on their teams',
   message: 'Messages',
+  community: 'Replies in Community',
 };
 
 /** The email settings and who answers requests, as the audit log has them, and who gets a report. */

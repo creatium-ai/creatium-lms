@@ -1268,6 +1268,13 @@
       "when": 1798801039579,
       "tag": "0182_coach_memory",
       "breakpoints": true
+    },
+    {
+      "idx": 183,
+      "version": "7",
+      "when": 1798801099579,
+      "tag": "0183_community",
+      "breakpoints": true
     }
   ]
 }

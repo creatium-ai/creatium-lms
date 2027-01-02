@@ -75,6 +75,9 @@ export interface Things {
   message: string;
   ownMessage: string;
   messageReport: string;
+  /** A post of somebody else, which is reported, and one of the caller. */
+  communityPost: string;
+  ownCommunityPost: string;
   course: string;
   dividedCourse: string;
   /** The lead asked for this one, and nobody answered yet. */
@@ -253,6 +256,10 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     message: (await first(schema.messages, ({ body }) => body === 'An unread message')).id,
     ownMessage: (await first(schema.messages, ({ senderId }) => senderId === lead)).id,
     messageReport: (await first(schema.messageReports)).id,
+    communityPost: (await first(schema.communityReports)).postId as string,
+    ownCommunityPost: (
+      await first(schema.communityPosts, (row) => row.authorId === lead && row.parentId === null)
+    ).id,
     course: course.id,
     dividedCourse: module.courseId as string,
     courseRequest: asked.id,
@@ -610,4 +617,8 @@ export async function setApart(db: Db, organisationId: string): Promise<void> {
   await db.update(connectorApps).set({ clientId: 'theirs' }).where(own(connectorApps));
   await db.update(mcpSettings).set({ chatgpt: true }).where(own(mcpSettings));
   await db.update(schema.messageSettings).set({ version: 2 }).where(own(schema.messageSettings));
+  await db
+    .update(schema.communitySettings)
+    .set({ version: 2 })
+    .where(own(schema.communitySettings));
 }

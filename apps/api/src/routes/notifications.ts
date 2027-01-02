@@ -29,6 +29,7 @@ import { decodeCursor, encodeCursor } from '../http/cursor.js';
 import type { Api } from '../http/route.js';
 import { actorOf, refusalOf } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
+import { communityMe } from './community-access.js';
 import { registerDeviceRoutes } from './devices.js';
 
 const admin = '/admin/notifications';
@@ -77,7 +78,7 @@ function registerLists(api: Api, db: UseDb) {
     query: NotificationsQuery,
     response: LearnerNotifications,
     handler: async ({ principal, query }) => {
-      const rows = await myNotifications(db(), principal, page(query));
+      const rows = await myNotifications(db(), communityMe(principal), page(query));
       return answer(rows, query.limit, (item) => item.when);
     },
   });

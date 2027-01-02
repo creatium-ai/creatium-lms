@@ -112,7 +112,7 @@ function Details(props: OneCourseProps & Pick<DetailsPanelProps, 'state' | 'cont
       {...{ course, state, content, tools: props.tools }}
       canEdit={abilities.manageCourses}
       feedback={<FeedbackSection courseId={course.id} view={props.feedback} />}
-      announcements={props.announcements}
+      {...{ announcements: props.announcements, discussion: props.discussion }}
       glossary={props.glossary}
       wiki={props.wiki}
       certificates={abilities.manageCourses ? props.certificates : null}

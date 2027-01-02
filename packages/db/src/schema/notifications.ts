@@ -12,6 +12,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { communityPosts } from './community.js';
 import { courses } from './courses.js';
 import { messageConversations } from './messages.js';
 import { organisations } from './organisations.js';
@@ -48,6 +49,8 @@ export const notifications = pgTable(
     automatic: boolean('automatic').notNull().default(false),
     /** Set for the notice of a new message between two people. Admins never see those. */
     conversationId: uuid('conversation_id'),
+    /** New replies to this post. There is one for a post, and each person who follows it has a receipt. */
+    communityPostId: uuid('community_post_id'),
   },
   (t) => [
     unique('notifications_company').on(t.id, t.organisationId),
@@ -72,6 +75,11 @@ export const notifications = pgTable(
       columns: [t.conversationId, t.organisationId],
       foreignColumns: [messageConversations.id, messageConversations.organisationId],
     }).onDelete(cascade),
+    foreignKey({
+      name: 'notifications_community_company_fk',
+      columns: [t.communityPostId, t.organisationId],
+      foreignColumns: [communityPosts.id, communityPosts.organisationId],
+    }).onDelete(cascade),
     check(
       'notifications_audience',
       sql`${t.audience} in ('everyone','team','course','people','group')`,
@@ -88,6 +96,9 @@ export const notifications = pgTable(
     index('notifications_conversation')
       .on(t.conversationId)
       .where(sql`${t.conversationId} is not null`),
+    uniqueIndex('notifications_community')
+      .on(t.communityPostId)
+      .where(sql`${t.communityPostId} is not null`),
   ],
 );
 

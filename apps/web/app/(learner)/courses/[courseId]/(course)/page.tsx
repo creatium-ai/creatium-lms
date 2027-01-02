@@ -2,6 +2,7 @@ import type { MyCourse } from '../../../../_api/my-course';
 import { TermsFrom } from '../../../../_page/GlossaryMarks';
 import { NewsProvider } from '../../../_announcements/CourseNews';
 import { latestNews } from '../../../_announcements/latest';
+import { loadDiscussionLink } from '../../../_community/DiscussionLink';
 import { CourseView } from '../../../_course/CourseView';
 import { ItemView } from '../../../_course/ItemView';
 import { opensAs } from '../../../_course/outline-model';
@@ -76,14 +77,15 @@ async function wholeOf(course: MyCourse, openFailed: boolean) {
 }
 
 /** What stands under a course, each part where the course has it. None of them ever fails. */
-async function underOf(courseId: string) {
-  const [wiki, grades, glossary] = await Promise.all([
+async function underOf(me: Me, courseId: string) {
+  const [wiki, grades, glossary, discussion] = await Promise.all([
     loadWikiLink(courseId),
     loadMyGrades(courseId),
     loadMyGlossary(courseId),
+    loadDiscussionLink(me, courseId),
   ]);
   const card = glossary && <GlossaryCard key={courseId} {...{ courseId, glossary }} />;
-  return { terms: glossary?.terms ?? [], wiki, grades, card };
+  return { terms: glossary?.terms ?? [], wiki, grades, card, discussion };
 }
 
 // The page only reads. A course starts, and completes, on what the learner does on it.
@@ -98,7 +100,7 @@ export default learnerPage<Props>(async ({ me }, { params, searchParams }) => {
   }
   const course = result.data;
   // Asked for beside the lessons.
-  const under = underOf(course.course.id);
+  const under = underOf(me, course.course.id);
   const openFailed = (await searchParams).open === 'failed';
   // One that closed still lists its lessons, which open nothing.
   const hasLessons = (course.itemCounts?.total ?? 0) > 0;
@@ -106,13 +108,14 @@ export default learnerPage<Props>(async ({ me }, { params, searchParams }) => {
     (course.available || course.ended) && hasLessons
       ? modulesOf(course, openFailed)
       : wholeOf(course, openFailed);
-  const [page, { terms, wiki, grades, card }] = await Promise.all([shown, under]);
+  const [page, { terms, wiki, grades, card, discussion }] = await Promise.all([shown, under]);
   return (
     <NewsProvider news={news}>
       <TermsFrom terms={terms}>{page}</TermsFrom>
       {wiki}
       {grades}
       {card}
+      {discussion}
     </NewsProvider>
   );
 });
