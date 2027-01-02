@@ -1,5 +1,5 @@
 import 'server-only';
-import { NO_ROLE, type Person, type Role } from '@open-lms/contracts';
+import { NO_ROLE, type ListedPerson, type Role } from '@open-lms/contracts';
 import type { ApiFailure } from '../../../../_api/admin-call';
 import { fetchPeople } from '../../../../_api/people';
 import { onlyTheCursor, problemOf, type ListProblem } from '../../../_list/problem';
@@ -7,7 +7,7 @@ import { ROLES_IN_ORDER } from '../../people/_copy/roles';
 import { countQuery, holdersQuery, showsUnits, type RoleChoice, type RolesState } from './address';
 import { hasNoUnits, loadUnit, type UnitView } from './load-unit';
 
-/** How many hold a role across the organisation, as far as one page can tell. */
+/** How many hold a role, over everything or over one team, as far as one page can tell. */
 export interface RoleCount {
   role: Role;
   /** Null when it could not be counted. */
@@ -17,7 +17,7 @@ export interface RoleCount {
 }
 
 export type HoldersView =
-  | { kind: 'people'; people: Person[]; next: string | null; recovered: boolean }
+  | { kind: 'people'; people: ListedPerson[]; next: string | null; recovered: boolean }
   | { kind: 'problem'; problem: ListProblem };
 
 export interface RolesView {

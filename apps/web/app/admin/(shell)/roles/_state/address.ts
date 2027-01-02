@@ -52,9 +52,12 @@ export function rolesHref(state: RolesState): string {
 /** The id of the part of the page that lists who manages one unit, so a link can land on it. */
 export const UNIT_MANAGERS_ID = 'managers-over-a-unit';
 
-/** The address of the managers of one unit, or of where a unit is chosen, for a link from elsewhere. */
-export const unitManagersHref = (unit: string | null): string =>
-  `${rolesHref({ role: MANAGER, after: null, unit })}#${UNIT_MANAGERS_ID}`;
+/**
+ * The address of the managers of one unit, or of where a unit is chosen. A link on the page itself
+ * keeps the page of the list it is on.
+ */
+export const unitManagersHref = (unit: string | null, after: string | null = null): string =>
+  `${rolesHref({ role: MANAGER, after, unit })}#${UNIT_MANAGERS_ID}`;
 
 const holdersOf = (role: RoleChoice, limit: number, after: string | null): string =>
   new URLSearchParams([
@@ -63,7 +66,7 @@ const holdersOf = (role: RoleChoice, limit: number, after: string | null): strin
     ['limit', String(limit)],
   ]).toString();
 
-/** The people list query for one page of who holds a role across the organisation. */
+/** The people list query for one page of who holds a role, managers of one team among them. */
 export function holdersQuery(state: RolesState): string {
   const query = holdersOf(state.role, PAGE_SIZE, state.after);
   return state.role === SHOWN_ADMIN || state.role === NO_ROLE ? query : query + '&roleReview=true';

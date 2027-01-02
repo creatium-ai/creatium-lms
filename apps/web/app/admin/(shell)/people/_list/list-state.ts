@@ -37,12 +37,15 @@ function shownFilter(role: RoleAsked): RoleAsked {
   }
   return role === ANY_MANAGER ? MANAGER : asShown(role);
 }
-/** What the API is asked for in its place: whoever holds either of the two. */
-export const askedFilter = <T extends RoleAsked>(role: T): T | typeof ANY_ADMIN =>
-  role === SHOWN_ADMIN ? ANY_ADMIN : role;
-/** In this list a manager of one team is a manager too. The roles page lists those by team. */
-const askedHere = (role: RoleAsked): RoleAsked =>
-  role === MANAGER ? ANY_MANAGER : askedFilter(role);
+/** What the API is asked for in its place: either admin role, and managers of one team too. */
+export function askedFilter<T extends RoleAsked>(
+  role: T,
+): T | typeof ANY_ADMIN | typeof ANY_MANAGER {
+  if (role === SHOWN_ADMIN) {
+    return ANY_ADMIN;
+  }
+  return role === MANAGER ? ANY_MANAGER : role;
+}
 
 export function parseListState(params: AddressParams): ListState {
   const { q, status, role, cursor } = PeopleQuery.shape;
@@ -73,7 +76,7 @@ export function listHref(state: ListState): string {
 /** The query the API is asked with: the same state, one page. */
 export function toApiQuery(state: ListState): string {
   return new URLSearchParams([
-    ...entries({ ...state, role: askedHere(state.role) }, 'cursor'),
+    ...entries({ ...state, role: askedFilter(state.role) }, 'cursor'),
     ['limit', String(PAGE_SIZE)],
   ]).toString();
 }

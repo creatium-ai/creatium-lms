@@ -84,6 +84,9 @@ export const holdersCaption = (role: RoleChoice): string =>
   role === NO_ROLE ? 'People with no role' : `People with the ${roleLabel(role)} role`;
 export const noHolders = (role: RoleChoice): string =>
   role === NO_ROLE ? 'Everyone has a role.' : `No one has the ${roleLabel(role)} role yet.`;
+export const MANAGER_OF = 'Manager of';
+export const ALSO_MANAGER_OF = 'Also manager of';
+export const andMore = (count: number): string => ` and ${count} more`;
 export const giveLabel = (role: Role): string => `Give the ${roleLabel(role)} role`;
 export const removeLabel = (role: Role, name: string): string =>
   `Remove the ${roleLabel(role)} role from ${name}`;

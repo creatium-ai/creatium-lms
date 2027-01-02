@@ -81,6 +81,9 @@ describe('the roles address', () => {
     const params = Object.fromEntries(new URL(href, 'http://web').searchParams);
     expect(parseRolesState(params)).toEqual(state({ role: 'manager', unit: UNIT }));
     expect(unitManagersHref(null)).toBe('/admin/roles?role=manager#managers-over-a-unit');
+    expect(unitManagersHref(UNIT, 'abc')).toBe(
+      `/admin/roles?role=manager&after=abc&unit=${UNIT}#managers-over-a-unit`,
+    );
   });
 
   it('asks for and counts every admin, whichever of the two roles they hold', () => {
@@ -91,9 +94,12 @@ describe('the roles address', () => {
     ]);
   });
 
-  it('asks for managers of everything only: those of a team are listed by team', () => {
+  it('asks for and counts every manager, of everything and of one team', () => {
     const asked = [holdersQuery(state({ role: 'manager' })), countQuery('manager')];
-    expect(asked).toEqual(['role=manager&limit=50&roleReview=true', 'role=manager&limit=100']);
+    expect(asked).toEqual([
+      'role=any_manager&limit=50&roleReview=true',
+      'role=any_manager&limit=100',
+    ]);
   });
 
   it('asks the API for one page of the role, from the cursor', () => {

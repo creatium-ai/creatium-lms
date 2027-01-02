@@ -485,6 +485,8 @@ it('only includes a reviewed grant on the opted-in holder page for its selected 
   expect(await read({ roleReview: 'true' })).toEqual(ordinary);
   expect(await read({ role: 'any_admin', roleReview: 'true' })).toEqual(ordinary);
   expect(await read({ role: 'author', roleReview: 'true' }, manager)).toEqual(ordinary);
+  const managers = await read({ role: 'any_manager', roleReview: 'true' });
+  expect(managers?.filter((role) => role.manualGrant).map(({ role }) => role)).toEqual(['manager']);
   expect(await read({ role: 'author', roleReview: 'true' })).toEqual(
     ordinary?.map((role) => (role.role === 'author' ? { ...role, manualGrant: author.id } : role)),
   );
