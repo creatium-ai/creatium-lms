@@ -254,6 +254,27 @@ Calls made, all under `/admin/realms/{realm}`: `GET /users?email=&exact=true`, `
   `conflict` with `ready`, and the page then offers sign-in. If the role could not be given, no
   password was set.
 
+## Inspecting pending CSV sign-in setup
+
+An interrupted import can leave a pending sign-in check even if the provider already applied the
+change. List the first 100 overdue person IDs for one company, then verify each person's current
+role and sign-in setup before acknowledging their record.
+
+```sh
+pnpm --filter @open-lms/db db:companies import-codes ADDRESS
+pnpm --filter @open-lms/db db:companies import-code-ack ADDRESS PERSON_ID
+```
+
+For a company without an address, use its exact organization UUID.
+
+```sh
+pnpm --filter @open-lms/db db:companies import-codes --organisation-id ORGANISATION_UUID
+pnpm --filter @open-lms/db db:companies import-code-ack PERSON_ID --organisation-id ORGANISATION_UUID
+```
+
+Acknowledgment asks you to enter the exact person ID again and clears only that overdue record
+for the selected company. It makes no changes to roles or sign-in accounts.
+
 ## Tests
 
 - **Unit.** The Keycloak client against a fake HTTP function: token reuse and renewal, exact
