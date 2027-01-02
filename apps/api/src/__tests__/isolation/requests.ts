@@ -14,7 +14,7 @@ import { DELETION, ENTRY_SEEN, JOIN_CODE, REMOVAL, type Things } from './things.
 type With = Ask['with'];
 
 const at =
-  (path: (ids: Things) => string, body?: (ids: Things) => object, type?: string): With =>
+  (path: (ids: Things) => string, body?: (ids: Things) => object | string, type?: string): With =>
   (ids) => ({ path: path(ids), ...(body && { body: body(ids) }), type });
 
 const LINK = { kind: 'link', url: 'https://learn.example.test/a' };

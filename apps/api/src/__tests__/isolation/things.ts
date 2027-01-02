@@ -186,6 +186,7 @@ type Found = Omit<
   | 'acceptedTerm'
   | 'questionAttempt'
   | 'questionTry'
+  | 'openAttempt'
   | 'teamRequest'
 >;
 
