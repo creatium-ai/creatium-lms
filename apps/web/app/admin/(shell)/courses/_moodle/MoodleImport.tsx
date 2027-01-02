@@ -4,6 +4,8 @@ import { MOODLE_FILE_TYPE } from '@open-lms/contracts';
 import type { JSX } from 'react';
 import { ImportedMoodleCourse } from '../../../../_api/course-file-answer';
 import { MOODLE_COPY } from '../_copy/moodle';
+import { stateOf } from '../_course/model';
+import { nextWay } from '../_course/ways';
 import { FileScreen } from '../_file/FileScreen';
 import { MadeCourse } from '../_file/Made';
 import { refusalText } from '../_file/refusals';
@@ -24,11 +26,16 @@ const WAY: FileWay<ImportedMoodleCourse> = {
   unclear: MOODLE_COPY.unclear,
 };
 
-const Made = ({ course, leftOut }: ImportedMoodleCourse): JSX.Element => (
-  <MadeCourse course={course}>
-    <LeftOut {...leftOut} />
-  </MadeCourse>
-);
+function Made({ course, leftOut }: ImportedMoodleCourse): JSX.Element {
+  const state = stateOf(course);
+  // Everything in the backup can be something that is no lesson here.
+  const way = state === 'no_content' ? nextWay(course, state) : null;
+  return (
+    <MadeCourse course={course} next={way ? { ...way, text: MOODLE_COPY.noLessons } : undefined}>
+      <LeftOut {...leftOut} />
+    </MadeCourse>
+  );
+}
 
 /** Makes a draft from the backup of a course in Moodle. */
 export const MoodleImport = (): JSX.Element => (

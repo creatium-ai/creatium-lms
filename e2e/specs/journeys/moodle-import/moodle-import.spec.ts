@@ -1,7 +1,7 @@
 import { expect, test } from '../../../fixtures/learner';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
-import { FROM_FILE, MOODLE_BACKUP } from '../../../mock-api/course-file';
+import { FROM_FILE, MOODLE_BACKUP, MOODLE_QUIZZES } from '../../../mock-api/course-file';
 import { CoursesPage } from '../../../pages/courses-page';
 import { MoodleImportPage } from '../../../pages/moodle-import-page';
 
@@ -40,4 +40,22 @@ test('an author makes a draft from a Moodle backup, and sees what was left out',
     await moodle.main.getByRole('link', { name: 'Go to the course' }).click();
     await expect(new CoursesPage(page).heading(FROM_FILE.title)).toBeVisible();
   });
+});
+
+test('a backup without one lesson says so, and leads to adding content', async ({
+  page,
+  signInAs,
+}, testInfo) => {
+  const moodle = new MoodleImportPage(page);
+  await signInAs('author');
+  await moodle.openFromNewCourse();
+  await moodle.choose('quizzes.mbz', MOODLE_QUIZZES);
+
+  await expect(moodle.heading('The course is saved as a draft')).toBeFocused();
+  await expect(moodle.main.getByText(/^It has no lessons yet/)).toBeVisible();
+  await expect(moodle.main.getByText(/then publish it/)).toHaveCount(0);
+  await expectSound(page);
+  await page.screenshot({ path: testInfo.outputPath('moodle-empty.png'), fullPage: true });
+  await moodle.main.getByRole('link', { name: 'Add content' }).click();
+  await page.waitForURL(/\/admin\/courses\/[^/]+\/content$/);
 });
