@@ -4,7 +4,9 @@ import { type CourseContentValues, type CourseRow } from '../content-values.js';
 import { type FileOfLesson } from './lesson-files.js';
 import { type NewCoursePicture } from '../cover.js';
 import { type Opening } from '../items/opening.js';
+import { type QuestionInFile } from './questions.js';
 import { type ItemContentValues } from '../modules/values.js';
+import { type SessionDateValues } from '../sessions/rows.js';
 import { type PackageFileRow } from '../package-files.js';
 import type { ScormOrder } from '../scorm/order.js';
 import { type ScormVersionName } from '../scorm/packages.js';
@@ -54,12 +56,16 @@ export interface NewCourseItem extends Partial<Opening> {
   title: string;
   description: string | null;
   content: ItemContentValues;
+  /** Only a classroom session has them. Those that have begun by now are left out. */
+  dates?: readonly SessionDateValues[];
 }
 
 /** Only an uploaded video has `videoId`, and no address. */
 type OwnContent = CourseContentValues & { videoId?: string | null };
 
 interface NewCourseModule extends Partial<Opening> {
+  /** Left out, it gets one. Its lessons can name it in what they wait for. */
+  id?: string;
   title: string;
   hidden?: boolean;
   items: NewCourseItem[];
@@ -86,6 +92,8 @@ export interface CourseFromFile {
   videos: NewVideoFile[];
   /** Each PDF, Word file and slide deck once, however many lessons are it. */
   lessonFiles: FileOfLesson[];
+  /** The questions its lessons ask, each once. They join the bank of the company. */
+  questions: QuestionInFile[];
   /** What the company stores more with it. */
   bytes: number;
 }

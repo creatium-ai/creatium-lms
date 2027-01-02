@@ -17,7 +17,6 @@ import {
   targetOf,
   type AttachRefusal,
   type CourseRow,
-  type Database,
   type ProbedVideo,
   type VideoCompletionClaim,
   type VideoRow,
@@ -84,12 +83,15 @@ interface Done {
   itemId: string | null;
 }
 
-async function toAnswer(db: Database, { course, itemId }: Done): Promise<CompletedVideoUpload> {
+async function toAnswer(
+  { db, sees }: UploadContext,
+  { course, itemId }: Done,
+): Promise<CompletedVideoUpload> {
   const described = await describeCourse(db, course);
   if (itemId === null) {
     return described;
   }
-  const modules = await modulesNow(db, course.organisationId, course.id);
+  const modules = await modulesNow(db, course.organisationId, course.id, sees);
   return { ...described, uploaded: { itemId, course: modules } };
 }
 
@@ -182,7 +184,7 @@ export async function completeUpload(
   const { db, store, actor } = context;
   const claimed = await claimCompletion(db, actor.organisationId, uploadId);
   if (!claimed) {
-    return toAnswer(db, await alreadyDone(context, uploadId));
+    return toAnswer(context, await alreadyDone(context, uploadId));
   }
   try {
     if (claimed.courseId === null) {
@@ -194,7 +196,7 @@ export async function completeUpload(
     if (result.status !== 'attached') {
       throw notAttached(result.status, video);
     }
-    return await toAnswer(db, result);
+    return await toAnswer(context, result);
   } catch (err) {
     const answer = await letGo(context, claimed, err);
     await removeIfForgotten(context, claimed);

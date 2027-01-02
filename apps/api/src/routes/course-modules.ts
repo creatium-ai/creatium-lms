@@ -1,7 +1,6 @@
 import {
   CourseModules,
   CourseParams,
-  type ItemContentInput,
   type SavedItem,
   type SavedModule,
   SaveModulesBody,
@@ -9,15 +8,14 @@ import {
 import {
   type Database,
   findCourseModules,
-  type ItemContentValues,
   type ItemFiles,
-  type KeptFile,
   type ReadModules,
   saveCourseModules,
   type SaveModulesResult,
   type SentCopy,
   type SentItem,
   type SentModule,
+  type SeesPeople,
   type ShownItem,
 } from '@open-lms/db';
 import { type ApiError } from '../errors.js';
@@ -27,13 +25,13 @@ import { type LtiContext } from '../lti/context.js';
 import { mayOpenAt, toolsAreOff } from '../lti/opens-at.js';
 import { actorOf } from '../people/answer.js';
 import { noFile, notOffered } from './course-modules-refusals.js';
-import { noSuchCourse, notOpenable, toContent, toContentValues } from './course-shapes.js';
+import { noSuchCourse, notOpenable, toContent } from './course-shapes.js';
 import { sentOpening, shownMarks } from './lesson-opening.js';
-import { fileGone, pageChangedSince, toFileValues } from './file-values.js';
+import { fileGone, pageChangedSince } from './file-values.js';
 import { REFUSALS } from './module-refusals.js';
-import { toPageValues } from './page-values.js';
-import { linkShown } from './link-shown.js';
 import { packageTeller } from './package-seen.js';
+import { peopleTeller, seesPeople, sentOpensFor } from './people-rules.js';
+import { toItemContent } from './sent-item-content.js';
 import { openedOverHttp, openedWhileOff, toolGone } from './tool-lesson-refusals.js';
 
 const ACCESS = 'courses.manage';
@@ -52,15 +50,23 @@ export async function toCourseModules(
   db: Database,
   organisationId: string,
   { modules, files, ...course }: ReadModules,
+  /** What its reader may see of the people of the company. Left out: nothing. */
+  sees?: SeesPeople,
 ): Promise<CourseModules> {
   const items = modules.flatMap((module) => module.items);
   const packageOf = await packageTeller(db, organisationId, course.courseId, items);
+  const whom = await peopleTeller(db, organisationId, modules, sees);
   return {
     ...course,
-    modules: modules.map(({ hidden, opensAt, opensAfterDays, ...module }) => ({
+    modules: modules.map(({ hidden, opensAt, opensAfterDays, opensWhen, opensFor, ...module }) => ({
       ...module,
-      ...shownMarks({ hidden, opensAt, opensAfterDays }),
-      items: module.items.map((item) => ({ ...toItem(item, files), package: packageOf(item) })),
+      ...shownMarks({ hidden, opensAt, opensAfterDays, opensWhen }),
+      ...whom(opensFor),
+      items: module.items.map((item) => ({
+        ...toItem(item, files),
+        ...whom(item.opensFor),
+        package: packageOf(item),
+      })),
     })),
   };
 }
@@ -68,27 +74,12 @@ export async function toCourseModules(
 // The database writes ids in lower case, and here they are compared as text.
 const known = (id: string | undefined) => (id === undefined ? {} : { id: id.toLowerCase() });
 
-function toItemContent(content: ItemContentInput): ItemContentValues | KeptFile {
-  if (content.kind === 'page' || content.kind === 'scorm') {
-    return toPageValues(content);
-  }
-  if (content.kind === 'file') {
-    return toFileValues(content);
-  }
-  const { kind, url } = content;
-  // Only a video may leave its address out to keep something: the file it has.
-  if (kind === 'video' && (url ?? null) === null) {
-    return { kind, completionPercent: content.completionPercent };
-  }
-  // A tool without an address takes that of the tool.
-  return { ...toContentValues(content), ...linkShown(content), kind, contentUrl: url ?? '' };
-}
-
 const toSentItem = ({ id, title = '', description, content, ...marks }: SavedItem): SentItem => ({
   ...known(id),
   optional: marks.optional,
   hidden: marks.hidden,
   ...sentOpening(marks.opens),
+  ...sentOpensFor(marks.opensFor),
   title,
   description: description || null,
   ...(content ? { content: toItemContent(content) } : {}),
@@ -96,21 +87,23 @@ const toSentItem = ({ id, title = '', description, content, ...marks }: SavedIte
 
 const toSentCopy = (
   libraryItemId: string,
-  { title, description, optional, hidden, opens }: SavedItem,
+  { title, description, optional, hidden, opens, opensFor }: SavedItem,
 ): SentCopy => ({
   optional,
   hidden,
   ...sentOpening(opens),
+  ...sentOpensFor(opensFor),
   libraryItemId: libraryItemId.toLowerCase(),
   ...(title === undefined ? {} : { title }),
   ...(description === undefined ? {} : { description: description || null }),
 });
 
-const toSentModule = ({ id, title, hidden, opens, items }: SavedModule): SentModule => ({
+const toSentModule = ({ id, title, hidden, opens, opensFor, items }: SavedModule): SentModule => ({
   ...known(id),
   title,
   hidden,
   ...sentOpening(opens),
+  ...sentOpensFor(opensFor),
   items: items.map((item) =>
     item.libraryItemId ? toSentCopy(item.libraryItemId, item) : toSentItem(item),
   ),
@@ -129,7 +122,7 @@ function registerRead(api: Api, db: () => Database): void {
       if (!found) {
         throw noSuchCourse();
       }
-      return toCourseModules(db(), principal.organisationId, found);
+      return toCourseModules(db(), principal.organisationId, found, seesPeople(principal));
     },
   });
 }
@@ -181,6 +174,7 @@ function registerSave(api: Api, db: () => Database, lti: () => LtiContext): void
         wasPublished: body.wasPublished,
         modules: body.modules.map(toSentModule),
         mayOpenAt: mayOpenAt(lti),
+        sees: seesPeople(principal),
       });
       if (result.status !== 'saved') {
         throw refusalOf(result, body.modules, lti);
@@ -190,7 +184,7 @@ function registerSave(api: Api, db: () => Database, lti: () => LtiContext): void
         log({ level: 'info', msg: 'course modules changed', courseId, revision, ...result.counts });
         logFinished(log, principal.organisationId, courseId, result.finished);
       }
-      return toCourseModules(db(), principal.organisationId, result.course);
+      return toCourseModules(db(), principal.organisationId, result.course, seesPeople(principal));
     },
   });
 }

@@ -1,16 +1,18 @@
 'use client';
 
 import type { PageBlock, PageButton, PageDoc, PagePicture } from '@open-lms/contracts';
-import { useEffect, useRef, type JSX, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type JSX, type ReactNode } from 'react';
 import { EmbedHere } from './EmbedHere';
 import { FoldOut, Note, TableHere } from './PageBoxes';
 import * as S from './page-styles';
 import { PageVideo } from './PageVideo';
 import { Footnotes, footnotesOf, NotesHere } from './Footnotes';
+import { PlacesHere, useTerms } from './GlossaryMarks';
 import { headingId, headingsOf } from './headings';
 import { placed } from './line-look';
 import { PageContents } from './PageContents';
 import { List, Paragraph, Parts, Words } from './PageWords';
+import { placesOf } from './term-places';
 import { isWeb } from './word-mark';
 
 export interface PageBodyProps {
@@ -194,19 +196,23 @@ function trackPictures(
 /** What someone wrote as a lesson, drawn part by part. Nothing in it is ever read as HTML. */
 export function PageBody({ doc, ...around }: PageBodyProps): JSX.Element {
   const page = useRef<HTMLDivElement>(null);
+  const terms = useTerms();
+  const places = useMemo(() => placesOf(doc, terms), [doc, terms]);
   useEffect(() => followHeading(page.current), []);
   return (
     <NotesHere value={footnotesOf(doc)}>
-      <S.PageText ref={page}>
-        {doc.content.map((block, at) =>
-          block.type === 'contents' ? (
-            <Contents key={at} doc={doc} />
-          ) : (
-            <Block key={at} at={at} block={block} {...around} />
-          ),
-        )}
-        <Footnotes />
-      </S.PageText>
+      <PlacesHere value={places}>
+        <S.PageText ref={page}>
+          {doc.content.map((block, at) =>
+            block.type === 'contents' ? (
+              <Contents key={at} doc={doc} />
+            ) : (
+              <Block key={at} at={at} block={block} {...around} />
+            ),
+          )}
+          <Footnotes />
+        </S.PageText>
+      </PlacesHere>
     </NotesHere>
   );
 }

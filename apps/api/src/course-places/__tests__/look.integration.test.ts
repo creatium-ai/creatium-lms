@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { schema } from '@open-lms/db';
 import {
   openTestDb,
@@ -72,6 +73,17 @@ it('tells those who can enroll people of requests, and nobody else', async () =>
   await lookAtPlaces(t.db, log);
   expect(await Promise.all(staff.map(told))).toEqual([1, 1, 0, 0]);
   expect(await told(asker)).toBe(0);
+});
+
+it('says when learners could not be counted again, without stopping the rest', async () => {
+  const lost = { courseId: randomUUID(), organisationId: org, enrolmentIds: ['no id'] };
+  const fine = { courseId: course, organisationId: org, enrolmentIds: [] };
+  const counts = await lookAtPlaces(t.db, log, () => Promise.resolve([lost, fine]));
+  expect(counts.failed).toBe(1);
+  const msg = 'learners not counted again, a later look tries again';
+  expect(log).toHaveBeenCalledWith(
+    expect.objectContaining({ level: 'error', msg, courseId: lost.courseId }),
+  );
 });
 
 it('never fails the change that it follows', async () => {

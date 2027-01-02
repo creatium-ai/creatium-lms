@@ -18,6 +18,7 @@ import { libraryContent } from './library.ts';
 import { publishedMeanwhile } from './published-meanwhile.ts';
 import { hasTool, toolsAreOff, withAddress } from './lti-tools.ts';
 import { seedModules } from './modules-data.ts';
+import { opensForOf, peopleRefusal } from './opens-for.ts';
 import { withPackages } from './packages-played.ts';
 import { findRemoved, rememberRemoved, takeRemoved } from './removed-items.ts';
 
@@ -63,12 +64,27 @@ function storedVideo(content: Video, before: Course['content']): CourseContent {
   return { ...content, file };
 }
 
+type Collection = Extract<CourseContent, { kind: 'collection' }>;
+
+/** How groups do it stays when a save does not say it, and null makes it for everybody again. */
+function storedCollection(
+  { groups, ...form }: Omit<Collection, 'groups'> & { groups?: Collection['groups'] | null },
+  before: Course['content'],
+): CourseContent {
+  const was = before?.kind === 'collection' ? before.groups : undefined;
+  const kept = groups === undefined ? was : groups;
+  return kept ? { ...form, groups: kept } : form;
+}
+
 export function stored(
   content: Course['content'] | undefined,
   before: Course['content'] = null,
 ): Course['content'] {
   if (content?.kind === 'lti') {
     return withAddress(content);
+  }
+  if (content?.kind === 'collection') {
+    return storedCollection(content, before);
   }
   return content?.kind === 'video' ? storedVideo(content, before) : (content ?? null);
 }
@@ -221,10 +237,11 @@ function contentRefusal(
 const openingOf = (saved: Pick<SavedItem, 'opens'>, known?: Pick<CourseItem, 'opens'>) =>
   (saved.opens === undefined ? known?.opens : saved.opens) ?? undefined;
 
-const markOf = (saved: SavedItem, known?: CourseItem) => ({
+const markOf = (token: string, saved: SavedItem, known?: CourseItem) => ({
   optional: saved.optional ?? known?.optional,
   hidden: saved.hidden ?? known?.hidden,
   opens: openingOf(saved, known),
+  opensFor: opensForOf(token, saved.opensFor, known?.opensFor),
 });
 
 /** The item as it is stored after a save. Null for an id the course does not have. */
@@ -240,7 +257,7 @@ function storedItem(
     ? {
         id: id ?? randomUUID(),
         ...wordsOf(saved),
-        ...markOf(saved, known),
+        ...markOf(token, saved, known),
         content,
         started: known?.started ?? false,
       }
@@ -261,7 +278,8 @@ function storedModules(
     const known = now.modules.find(({ id }) => id === module.id);
     const hidden = module.hidden ?? known?.hidden;
     const opens = openingOf(module, known);
-    return { id: module.id ?? randomUUID(), title: module.title, hidden, opens, items };
+    const opensFor = opensForOf(token, module.opensFor, known?.opensFor);
+    return { id: module.id ?? randomUUID(), title: module.title, hidden, opens, opensFor, items };
   });
   const isWhole = modules.every(({ items }) => !items.includes(null));
   return isWhole && sent.every(isKnown)
@@ -310,11 +328,12 @@ export function saveModules(
   if (read.data.wasPublished === false && course.published) {
     return publishedMeanwhile();
   }
-  const refused = contentRefusal(token, now, read.data.modules);
+  const { modules } = read.data;
+  const refused = peopleRefusal(token, modules) ?? contentRefusal(token, now, modules);
   if (refused) {
     return refused;
   }
-  const next = storedModules(token, now, read.data.modules);
+  const next = storedModules(token, now, modules);
   if (next === null) {
     return bad;
   }
@@ -324,7 +343,7 @@ export function saveModules(
   }
   return isRefused(course, now, next)
     ? failure('conflict')
-    : keep(token, course, { revision: now.revision + 1, modules: next });
+    : keepModules(token, course, { revision: now.revision + 1, modules: next });
 }
 
 /** Refuses to publish other modules than the ones that were seen. */
@@ -335,7 +354,7 @@ export function publishedUnseen(token: string, course: Course, given: unknown): 
   return isUnseen ? failure('modules_changed') : null;
 }
 
-function keep(token: string, course: Course, divided: Divided): Answer {
+export function keepModules(token: string, course: Course, divided: Divided): Answer {
   const kept = new Set(itemsOf(divided.modules).map(({ id }) => id));
   const before = itemsOf(dividedFor(token).get(course.id)?.modules ?? []);
   const gone = before.filter(({ id }) => !kept.has(id));
@@ -370,14 +389,14 @@ export function restoreItem(
   takeRemoved(token, course.id, id);
   const last = modules.pop() ?? { id: randomUUID(), title: course.title, items: [] };
   const next = [...modules, { ...last, items: [...last.items, item] }];
-  return keep(token, course, { revision: revision + 1, modules: next });
+  return keepModules(token, course, { revision: revision + 1, modules: next });
 }
 
 /** Another admin adds a module behind the page's back. */
 export function addModuleBehind(token: string, course: Course, title: string): void {
   const { revision, modules } = readModules(token, course, false);
   const added = { id: randomUUID(), title, items: [] };
-  keep(token, course, { revision: revision + 1, modules: [...modules, added] });
+  keepModules(token, course, { revision: revision + 1, modules: [...modules, added] });
 }
 
 /** What an item plays now. Nothing for a place in a module, which gets a new one. */
@@ -419,7 +438,7 @@ export function putPackage(
   } else {
     Object.assign(itemsOf(modules).find(({ id }) => id === place.id) ?? {}, { content });
   }
-  keep(token, course, { revision: revision + 1, modules });
+  keepModules(token, course, { revision: revision + 1, modules });
   return { itemId, course: readModules(token, course, false) };
 }
 
@@ -452,7 +471,7 @@ export function putLessons(
   const loose = packed.filter(({ title }) => title === null);
   modules[at]?.items.push(...itemsOf(loose));
   modules.splice(at + 1, 0, ...packed.filter(({ title }) => title !== null));
-  keep(token, course, { revision: revision + 1, modules });
+  keepModules(token, course, { revision: revision + 1, modules });
   const itemIds = itemsOf(packed).map(({ id }) => id);
   return { itemId: itemIds[0] ?? '', itemIds, course: readModules(token, course, false) };
 }

@@ -6,10 +6,15 @@ import { inSmallLetters, sameId } from '../../same-id.js';
 /**
  * The id the copy of one press has: the same person asking again for the same course with the same
  * key names the same copy. The company and the person are part of it, so a key sent by anybody
- * else finds nothing.
+ * else finds nothing. A copy for new people is another one than a plain copy.
  */
-export const copyIdOf = (actor: AuditActor, courseId: string, key: string): string => {
-  const sent = [courseId, key].map(inSmallLetters);
+export const copyIdOf = (
+  actor: AuditActor,
+  courseId: string,
+  key: string,
+  forNewPeople = false,
+): string => {
+  const sent = [courseId, key].map(inSmallLetters).concat(forNewPeople ? 'new-people' : []);
   return sameId('course-copy', actor.organisationId, actor.id ?? '', ...sent);
 };
 

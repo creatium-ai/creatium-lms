@@ -4,23 +4,12 @@ import { sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
+  migrationBefore,
   migrationsUpTo,
   removeMigrationFolders,
   seedLegacyPerson,
 } from '../../__tests__/migrations-up-to.js';
 import { MIGRATIONS_FOLDER, openTestDb, seedOrganisation } from '../../__tests__/test-db.js';
-
-// Found by its place in the journal, so a new number for this migration needs no change here.
-function migrationBefore(name: string): string {
-  const journal = JSON.parse(
-    readFileSync(join(MIGRATIONS_FOLDER, 'meta', '_journal.json'), 'utf8'),
-  ) as { entries: { tag: string }[] };
-  const at = journal.entries.findIndex((entry) => entry.tag.endsWith(name));
-  if (at < 1) {
-    throw new Error(`no migration ends in ${name} with one before it`);
-  }
-  return journal.entries[at - 1].tag;
-}
 
 afterAll(removeMigrationFolders);
 

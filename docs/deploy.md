@@ -242,6 +242,9 @@ Use the PostgreSQL connection URL from your provider, including its `sslmode`. W
 `sslmode=require`, both clients require encryption. Use `verify-full` to check the server's
 certificate and name as well.
 
+The API and its commands switch off PostgreSQL's just-in-time compilation (`set jit = off`) on their own
+connections. Nothing has to be set on the server, and other programs that use it are not affected.
+
 The platform handles HTTPS. Send HTTP to `PORT` (default `8080`). Caddy answers `/health` as
 soon as it starts. Allow a few minutes for migrations, sign-in at `/auth` and the web app at
 `/`. `/up` answers 200 only once the web app is there, and DigitalOcean waits for it before it
@@ -1717,7 +1720,8 @@ without `LMS_WEB_URL`.
 
 An admin can also [email learners about new courses](course-emails.md),
 [remind them of due dates](due-reminders.md), and
-[email team managers once a week](due-reminders.md#weekly-emails-to-team-managers).
+[email team managers once a week](due-reminders.md#weekly-emails-to-team-managers). Each person can
+[turn these emails off for themselves](notice-choices.md).
 
 An invite gives a person their place in the LMS. It makes their sign-in account too only when
 [that is set up](#accounts-made-by-an-invite). Otherwise, unless your organisation's own sign-in

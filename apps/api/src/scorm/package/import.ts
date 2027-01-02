@@ -12,6 +12,8 @@ export interface Launchable {
   launchFile: string | null;
   /** Those of its other lessons, when it has more than one. */
   otherLaunchFiles?: readonly string[];
+  /** Every page of the menu, when it is a content package. */
+  menuFiles?: readonly string[];
 }
 
 /** The file that describes a package of one kind, and how to read it. */
@@ -116,7 +118,8 @@ export async function checkPackage<L extends Launchable>(
 ): Promise<FoundPackage<L>> {
   const launch = await readManifest(manifest, listing, limits);
   const names = new Set(listing.files.map(({ name }) => name));
-  const starts = [launch.launchFile, ...(launch.otherLaunchFiles ?? [])];
+  const { otherLaunchFiles = [], menuFiles = [] } = launch;
+  const starts = [launch.launchFile, ...otherLaunchFiles, ...menuFiles];
   if (starts.some((file) => file !== null && !names.has(file))) {
     refuse('launch_file_missing', 'The file the content starts from is not in the package');
   }

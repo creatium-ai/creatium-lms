@@ -15,8 +15,15 @@ export const RETRY_AFTER_MS = 5000;
 export const TRIES_AFTER_LEAVING = 3;
 const MAX_UNANSWERED = 10;
 
-const missingTitle = (doc: PageDoc) =>
-  doc.book && chaptersOf(doc).some((entry) => !entry.title.trim());
+/** What the author still has to write in a book before it can be kept. */
+function missingIn(doc: PageDoc): SaveState | null {
+  const chapters = chaptersOf(doc);
+  if (chapters.some(({ title }) => !title.trim())) {
+    return 'missing_title';
+  }
+  const choices = chapters.flatMap((chapter) => chapter.choices ?? []);
+  return choices.some(({ label }) => !label.trim()) ? 'missing_choice' : null;
+}
 
 export interface SaverOptions {
   /** The page to write over. Null: the first save makes a new one. */
@@ -87,9 +94,10 @@ export class Saver {
   write(doc: PageDoc): void {
     this.onRead = undefined;
     this.waiting = doc;
-    if (missingTitle(doc)) {
+    const missing = missingIn(doc);
+    if (missing) {
       clearTimeout(this.timer);
-      this.trouble = 'missing_title';
+      this.trouble = missing;
       this.options.onState(this.trouble);
       return;
     }
@@ -173,8 +181,9 @@ export class Saver {
   }
 
   private async send(doc: PageDoc): Promise<SaveState | null> {
-    if (missingTitle(doc)) {
-      return 'missing_title';
+    const missing = missingIn(doc);
+    if (missing) {
+      return missing;
     }
     const checked = PageDocInput.safeParse(doc);
     if (!checked.success) {

@@ -1,11 +1,16 @@
+import { and, eq, inArray } from 'drizzle-orm';
 import { haveSkills } from '../../assessment-skills.js';
 import { type Transaction } from '../../audit.js';
 import { isWrittenSince } from '../../lesson-files/page-since.js';
 import { holdLessonFiles } from '../../lesson-files/read.js';
 import { holdPages } from '../../lesson-pages/hold.js';
 import { haveAllPages } from '../../lesson-pages/read.js';
+import { courseGroupSets } from '../../schema.js';
 import { type CourseRow } from '../authoring.js';
 import { shownIn } from '../items/shown.js';
+import { type SeesPeople } from '../people-rules/names.js';
+import { peopleRefusal } from '../people-rules/refusal.js';
+import { hasCircle, namesUnknown, type WaitingModules } from './circle.js';
 import { type HeldItems } from './fill.js';
 import { packageRefusal } from './own-packages.js';
 import { type ModulePlan } from './plan.js';
@@ -38,6 +43,32 @@ export function refusalOfItems(
   return published && !canBePublished(modules) ? { status: 'not_launchable' } : undefined;
 }
 
+/** Refuses conditions that name nothing in this course, and those that wait for each other. */
+function refusalOfConditions(
+  { modules }: Ready,
+  before: WaitingModules,
+): SaveModulesResult | undefined {
+  if (namesUnknown(modules, before)) {
+    return { status: 'unknown' };
+  }
+  return hasCircle(modules) ? { status: 'waits_in_circle' } : undefined;
+}
+
+/** Refuses a change of when something opens, or for whom, that cannot be or is not theirs to make. */
+export async function refusalOfOpening(
+  tx: Transaction,
+  { organisationId }: CourseRow,
+  ready: Ready,
+  { before, sees }: { before: WaitingModules; sees?: SeesPeople },
+): Promise<SaveModulesResult | undefined> {
+  const refused = refusalOfConditions(ready, before);
+  if (refused) {
+    return refused;
+  }
+  const status = await peopleRefusal(tx, organisationId, { now: ready.modules, before }, sees);
+  return status && { status };
+}
+
 /** Refuses an assessment of a skill that is gone. The others are held until it is saved. */
 export async function refusalOfSkills(
   tx: Transaction,
@@ -46,6 +77,24 @@ export async function refusalOfSkills(
 ): Promise<SaveModulesResult | undefined> {
   const areThere = await haveSkills(tx, organisationId, [...items.added, ...items.changed]);
   return areThere ? undefined : { status: 'no_such_skill' };
+}
+
+/** Refuses a lesson for groups of another course, or for a set that was deleted meanwhile. */
+export async function refusalOfGroups(
+  tx: Transaction,
+  { id: courseId, organisationId }: CourseRow,
+  { plan: { items } }: Ready,
+): Promise<SaveModulesResult | undefined> {
+  const named = [...items.added, ...items.changed].flatMap(({ groupSetId }) => groupSetId ?? []);
+  const ids = [...new Set(named)];
+  const areHere = and(
+    eq(courseGroupSets.courseId, courseId),
+    eq(courseGroupSets.organisationId, organisationId),
+    inArray(courseGroupSets.id, ids),
+  );
+  return ids.length === 0 || (await tx.$count(courseGroupSets, areHere)) === ids.length
+    ? undefined
+    : { status: 'no_such_group_set' };
 }
 
 /** Refuses an item that starts to play a package and has none. */

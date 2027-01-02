@@ -12,6 +12,7 @@ import { atMostAtOnce } from './at-once.js';
 import { serveFile } from './files.js';
 import { commonHeaders, pagePolicy } from './headers.js';
 import { logRequests } from './log-requests.js';
+import { noteOpened } from './opened.js';
 import { type PlayerScript } from './player-script.js';
 import { commitSession, openSession } from './session.js';
 import { type ContentSettings } from './settings.js';
@@ -80,7 +81,7 @@ export function createContentApp(options: ContentAppOptions): Express {
   const logSaves = logRequests(log, saveLine);
   app.post('/s/:token/session', logSaves, openSession(sessions));
   app.post('/s/:token/commit', logSaves, commitSession(sessions));
-  app.get('/s/:token/f/*path', serveFile(options, findScormFile));
+  app.get('/s/:token/f/*path', serveFile(options, findScormFile, noteOpened(db, log)));
   const preview = { read: readOnly(() => db), box, settings, store };
   mountPreview(app, { ...preview, html, logSaves });
   mountCmi5(app, options);

@@ -4,6 +4,7 @@ import { Cmi5Package } from './cmi5.js';
 import { CourseContent, ItemContentInput } from './content.js';
 import { Course, CourseParams, NO_CONTROL, oneLine, Title, YesOrNo } from './course.js';
 import { ItemPackage } from './item-package.js';
+import { OpensFor, ShownOpensFor } from './opens-for.js';
 import { ScormPackage } from './scorm.js';
 
 export const MAX_COURSE_MODULES = 50;
@@ -46,14 +47,40 @@ export type ItemParams = z.infer<typeof ItemParams>;
 /** The longest a lesson can stay closed after someone starts the course: two years. */
 export const MAX_OPENS_AFTER_DAYS = 730;
 
-/** When learners can open a lesson, or those of a module. When both say it, the later one counts. */
+/** The most things one lesson or module can wait for. */
+export const MAX_OPENING_CONDITIONS = 10;
+
+/** One thing of the same course that is done first. What is not there any more asks for nothing. */
+export const OpeningCondition = z.union([
+  /** A lesson is completed, or its score is at least so many percent. Then it need not be done. */
+  z.strictObject({ lesson: z.guid(), percent: z.int().min(1).max(100).optional() }),
+  /** Every required lesson of a module is completed. */
+  z.strictObject({ module: z.guid() }),
+]);
+export type OpeningCondition = z.infer<typeof OpeningCondition>;
+
+export const OpensWhen = z.strictObject({
+  /** All of the conditions, or any one of them. */
+  match: z.enum(['all', 'any']),
+  conditions: z.array(OpeningCondition).min(1).max(MAX_OPENING_CONDITIONS),
+});
+export type OpensWhen = z.infer<typeof OpensWhen>;
+
+const when = { when: OpensWhen.optional() };
+
+/**
+ * When learners can open a lesson, or those of a module: after a day, and when other things are
+ * done. What both the lesson and its module say must be met. Who started a lesson keeps it open.
+ */
 export const LessonOpening = z.union([
-  /** At this moment, for everyone. */
+  /** From this moment, for everyone. */
   z.strictObject({
     at: z.iso.datetime().refine(hasUsualYear, `The day has to be ${USUAL_YEARS}`),
+    ...when,
   }),
   /** So many days of 24 hours after the learner was enrolled. */
-  z.strictObject({ afterDays: z.int().min(0).max(MAX_OPENS_AFTER_DAYS) }),
+  z.strictObject({ afterDays: z.int().min(0).max(MAX_OPENS_AFTER_DAYS), ...when }),
+  z.strictObject({ when: OpensWhen }),
 ]);
 export type LessonOpening = z.infer<typeof LessonOpening>;
 
@@ -64,6 +91,8 @@ export const CourseItem = z.object({
   hidden: z.boolean().optional(),
   /** Left out when it is open from the start. */
   opens: LessonOpening.optional(),
+  /** Left out when it is for everyone in the course. */
+  opensFor: ShownOpensFor.optional(),
   id: z.guid(),
   title: z.string(),
   description: z.string().nullable(),
@@ -82,6 +111,7 @@ export const CourseModule = z.object({
   /** Learners see neither it nor the items in it. Left out when they do. */
   hidden: z.boolean().optional(),
   opens: LessonOpening.optional(),
+  opensFor: ShownOpensFor.optional(),
   items: z.array(CourseItem),
 });
 export type CourseModule = z.infer<typeof CourseModule>;
@@ -128,6 +158,8 @@ export const SavedItem = z
     hidden: z.boolean().optional(),
     /** The same. Null, it is open from the start. */
     opens: LessonOpening.nullable().optional(),
+    /** The same. Null, it is for everyone. */
+    opensFor: OpensFor.nullable().optional(),
     id: z.guid().optional(),
     /** Only a copy from the library can leave it out: it is then called what it is called there. */
     title: Title.optional(),
@@ -165,6 +197,7 @@ export const SavedModule = z.strictObject({
   title: Title,
   hidden: z.boolean().optional(),
   opens: LessonOpening.nullable().optional(),
+  opensFor: OpensFor.nullable().optional(),
   items: z.array(SavedItem).max(MAX_MODULE_ITEMS),
 });
 export type SavedModule = z.infer<typeof SavedModule>;

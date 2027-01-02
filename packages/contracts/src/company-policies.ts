@@ -3,6 +3,7 @@ import { CoachUrl } from './ai-coach.js';
 import { NO_CONTROL, oneLine } from './courses/course.js';
 import { ListTotal } from './list-total.js';
 import { MAX_POLICY_TEXT, PolicyDoc, PolicyDocInput } from './policy-page.js';
+import { searchText } from './search-text.js';
 import { canBeSeen, NOT_SEEN } from './seen-name.js';
 import { NO_HALF_CHARACTER, wholeCharacters } from './whole-characters.js';
 
@@ -193,6 +194,10 @@ export const MyCompanyPolicy = z.object({
   ...Accepted,
 });
 export type MyCompanyPolicy = z.infer<typeof MyCompanyPolicy>;
+
+/** `search` finds a few letters anywhere in the title or the words. */
+export const MyCompanyPoliciesQuery = z.object({ search: searchText(100).optional() });
+export type MyCompanyPoliciesQuery = z.infer<typeof MyCompanyPoliciesQuery>;
 
 export const MyCompanyPolicies = z.object({ items: z.array(MyCompanyPolicy) });
 export type MyCompanyPolicies = z.infer<typeof MyCompanyPolicies>;

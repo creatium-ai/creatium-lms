@@ -24,6 +24,9 @@ import {
   reportProgress,
   type Answer,
 } from './learning.ts';
+import { answerMySessions, joinRoom, markPresent, openRoom } from './classroom-sessions.ts';
+import { answerMyQuestion, answerMyTries } from './my-questions.ts';
+import { answerMyEntries, answerMyEntry } from './entries.ts';
 import { answerLearnerFile, LESSON_FILES } from './lesson-files.ts';
 import { searchLessons } from './lesson-search.ts';
 import { answerMedia } from './media.ts';
@@ -37,6 +40,7 @@ import {
   endCalendarLink,
   makeCalendarLink,
 } from './calendar-link.ts';
+import { chooseNotice, readNotices } from './notice-choices.ts';
 import { readOwnName, saveOwnName } from './own-name.ts';
 import {
   disconnectOwnGoogle,
@@ -58,6 +62,7 @@ import {
   type Session,
 } from './sessions.ts';
 import { certificateEnds, renewCourse } from './renewals.ts';
+import { mySkillCourses } from './skill-links.ts';
 import { answerTool } from './tool-page.ts';
 import { uploadedFile } from './uploaded-file.ts';
 
@@ -92,8 +97,36 @@ const CALENDAR_ROUTES: readonly Route[] = (
   ] as const satisfies readonly [Route['method'], Route['run']][]
 ).map(([method, run]) => ({ method, run, path: /^\/me\/calendar-link$/, name: 'calendarLink' }));
 
+const ENTRIES = `^/me/attempts/${ANY}/entries`;
+const ENTRY_ROUTES: readonly Route[] = (
+  [
+    ['GET', '$', (c) => answerMyEntries(c.session, c.id, { query: c.url.searchParams })],
+    ['POST', '$', (c) => answerMyEntries(c.session, c.id, { body: c.body })],
+    ['PUT', `/${ANY}$`, (c) => answerMyEntry(c.session, c.id, c.itemId, { body: c.body })],
+    ['DELETE', `/${ANY}$`, (c) => answerMyEntry(c.session, c.id, c.itemId)],
+  ] as const satisfies readonly [Route['method'], string, Route['run']][]
+).map(([method, end, run]) => ({
+  method,
+  run: withId(run),
+  path: new RegExp(`${ENTRIES}${end}`),
+  name: 'entries',
+}));
+
 const ROUTES: readonly Route[] = [
   ...CALENDAR_ROUTES,
+  {
+    method: 'GET',
+    path: /^\/me\/notice-choices$/,
+    name: 'noticeChoices',
+    run: (c) => readNotices(c.session),
+  },
+  {
+    method: 'PUT',
+    path: /^\/me\/notice-choices$/,
+    name: 'noticeChoices',
+    run: (c) => chooseNotice(c.session, c.body),
+  },
+  ...ENTRY_ROUTES,
   { method: 'GET', path: /^\/me\/name$/, name: 'readName', run: (c) => readOwnName(c.session) },
   {
     method: 'PUT',
@@ -142,6 +175,12 @@ const ROUTES: readonly Route[] = [
     path: /^\/me\/profile$/,
     name: 'profile',
     run: (c) => readProfile(c.session),
+  },
+  {
+    method: 'GET',
+    path: new RegExp(`^/me/skills/${ID}/courses$`),
+    name: 'skillCourses',
+    run: (c) => mySkillCourses(c.session, c.id),
   },
   {
     method: 'GET',
@@ -223,6 +262,42 @@ const ROUTES: readonly Route[] = [
     path: new RegExp(`^/me/attempts/${ANY}/complete$`),
     name: 'complete',
     run: withId((c) => confirmCompletion(c.session, c.id)),
+  },
+  {
+    method: 'GET',
+    path: new RegExp(`^/me/attempts/${ANY}/sessions$`),
+    name: 'classroom',
+    run: withId((c) => answerMySessions(c.session, c.id)),
+  },
+  {
+    method: 'PUT',
+    path: new RegExp(`^/me/attempts/${ANY}/sessions$`),
+    name: 'classroom',
+    run: withId((c) => answerMySessions(c.session, c.id, { body: c.body })),
+  },
+  {
+    method: 'POST',
+    path: new RegExp(`^/me/attempts/${ANY}/sessions/${ANY}/join$`),
+    name: 'classroom',
+    run: withId((c) => joinRoom(c.id, c.itemId)),
+  },
+  {
+    method: 'GET',
+    path: new RegExp(`^/me/attempts/${ANY}/question-tries$`),
+    name: 'questions',
+    run: withId((c) => answerMyTries(c.session, c.id, false)),
+  },
+  {
+    method: 'POST',
+    path: new RegExp(`^/me/attempts/${ANY}/question-tries$`),
+    name: 'questions',
+    run: withId((c) => answerMyTries(c.session, c.id, true)),
+  },
+  {
+    method: 'POST',
+    path: new RegExp(`^/me/attempts/${ANY}/question-tries/${ANY}/answers$`),
+    name: 'questions',
+    run: withId((c) => answerMyQuestion(c.session, [c.id, c.itemId], c.body)),
   },
   {
     method: 'POST',
@@ -325,6 +400,7 @@ interface Control {
   dueAt?: string;
   endsAt?: string | null;
   opensAt?: string;
+  waitsFor?: { id: string; percent?: number };
   title?: string;
 }
 
@@ -353,6 +429,7 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
   'fail-saves': (session, { count }) => void (session.failSaves = count ?? 1),
   'fail-names': (session, { count }) => void (session.failNames = count ?? 1),
   'fail-calendar': (session, { count }) => void (session.failCalendar = count ?? 1),
+  'fail-notices': (session, { count }) => void (session.failNotices = count ?? 1),
   'fail-choices': (session, { count }) => void (session.choice.fail = count ?? 1),
   'no-choices': (session) => void (session.choice.isKept = false),
   'short-launches': (session, { count }) => void (session.launchLastsSeconds = count ?? 1),
@@ -420,6 +497,18 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
       .flatMap((held) => itemsOf(held))
       .filter(({ course }) => course.id === itemId)
       .forEach(({ course }) => void (course.opensAt = opensAt)),
+  // An author says which lesson comes before another one.
+  'waits-for': (session, { courseId, itemId, waitsFor }) =>
+    heldIn(session, courseId)
+      .flatMap((held) => itemsOf(held))
+      .filter(({ course }) => course.id === itemId)
+      .forEach(({ course }) => void (course.waitsFor = waitsFor)),
+  // An author gives a lesson to a group that this learner is not in.
+  'for-others': (session, { courseId, itemId }) =>
+    heldIn(session, courseId)
+      .flatMap((held) => itemsOf(held))
+      .filter(({ course }) => course.id === itemId)
+      .forEach(({ course }) => Object.assign(course, { forOthers: true, optional: true })),
   'optional-item': (session, { courseId, itemId }) =>
     heldIn(session, courseId)
       .flatMap(({ modules }) => modules?.flatMap(({ items }) => items) ?? [])
@@ -427,6 +516,10 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
       .forEach(({ course }) => {
         course.optional = true;
       }),
+  // A trainer marks the learner at a classroom session.
+  'mark-present': (session, { itemId = '' }) => markPresent(session, itemId),
+  // The first date of a classroom session is in the meeting room, and goes on now.
+  'open-room': (session, { itemId = '' }) => openRoom(session, itemId),
   // An author takes one item out of a course.
   'remove-item': (session, { courseId, itemId }) =>
     heldIn(session, courseId)

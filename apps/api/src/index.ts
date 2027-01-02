@@ -25,6 +25,7 @@ import { savedMail } from './modules/mail-settings/settings.js';
 import { loadAiProviders, resealAiKeys } from './modules/ai-provider/settings.js';
 import { startCreatiumCourses } from './modules/creatium/course-work.js';
 import { creatiumOf, resealCreatiumKeys } from './modules/creatium/settings.js';
+import { meetingsOf, resealMeetingServers } from './modules/meetings/settings.js';
 import { startLaunchSigning } from './modules/context/launch-keys.js';
 import { contextInstallMode } from './modules/context/install-mode.js';
 import { pictureSettings, type PictureSettings } from './modules/course-picture/settings.js';
@@ -93,6 +94,7 @@ if (!lti.ok) {
 const connectors = await loadConnectors(process.env, logTo(logger));
 const aiProviders = await loadAiProviders(process.env, logTo(logger));
 const creatium = creatiumOf(process.env, aiProviders, logTo(logger));
+const meetings = meetingsOf(process.env, aiProviders);
 // The same install key opens mail passwords even when AI calls are switched off.
 const mail = { mailer, box: aiProviders.box };
 await mailer.start(savedMail(db, mail.box, logTo(logger)), logTo(logger));
@@ -133,6 +135,7 @@ const app = createApp({
   connectorsBroken: connectors.broken,
   aiProviders,
   creatium,
+  meetings,
   coursePictures,
   pushEnabled: !!push,
   scimBaseUrl: scimBaseUrl(process.env),
@@ -166,6 +169,8 @@ const workers = startJobs(jobWorkers, {
   pauseHours,
   storage,
   media,
+  packages: scorm?.store,
+  toolKey: lti.ok ? lti.settings.keyEncryptionKeys.current : undefined,
 });
 process.once('SIGTERM', () => {
   logger.info('api stopping');
@@ -180,6 +185,7 @@ process.once('SIGTERM', () => {
 void warnOfAccountsNotKept(db, logTo(logger));
 void resealAiKeys(db, aiProviders, logTo(logger));
 void resealCreatiumKeys(db, creatium, logTo(logger));
+void resealMeetingServers(db, meetings, logTo(logger));
 
 if (scorm && creatium.status === 'ready') {
   const assistantsWrite = mcp.access?.writes === true;

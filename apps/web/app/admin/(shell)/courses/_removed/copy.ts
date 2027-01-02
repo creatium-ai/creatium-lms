@@ -1,4 +1,9 @@
-import { MAX_COURSE_ITEMS, MAX_MODULE_ITEMS, REMOVED_ITEM_DAYS } from '@open-lms/contracts';
+import {
+  MAX_COURSE_ITEMS,
+  MAX_MODULE_ITEMS,
+  REMOVED_ITEM_DAYS,
+  type RemovedItem,
+} from '@open-lms/contracts';
 import type { Failure } from '../_actions/outcome';
 import { failureText } from '../_copy/reasons';
 import type { InTheWay, RestoreLessonResult } from './change';
@@ -17,6 +22,8 @@ export const REMOVED_COPY = {
   keptUntil: 'Kept until',
   started: 'What people did in it comes back too.',
   none: 'There is nothing to restore in this course now.',
+  session:
+    'Dates it had to come were canceled, and its people were told. Add new dates under Classroom sessions.',
   more: 'Show more',
   again: 'Try again',
   done: 'Done',
@@ -56,10 +63,16 @@ const listNow = (list: PageResult): string =>
   list.kind === 'read' ? 'The list is up to date now.' : listFailed(list, 'removed lessons');
 
 /** What came of it, in a few sentences. */
-export function answerText(lesson: string, result: RestoreLessonResult): string {
+export function answerText(
+  lesson: string,
+  result: RestoreLessonResult,
+  kind?: RemovedItem['kind'],
+): string {
   switch (result.kind) {
     case 'restored':
-      return isBack(lesson, result.module);
+      return kind === 'session'
+        ? `${isBack(lesson, result.module)} ${REMOVED_COPY.session}`
+        : isBack(lesson, result.module);
     case 'in_the_way':
       return `“${lesson}” was not restored. ${IN_THE_WAY[result.why]}`;
     case 'restore_needs_confirmation':

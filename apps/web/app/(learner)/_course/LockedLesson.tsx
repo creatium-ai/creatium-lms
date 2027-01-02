@@ -70,7 +70,7 @@ export function LockedLesson({
     go
   );
   return (
-    <Message tone="neutral" action={ways}>
+    <Message tone="neutral" action={ways} data-closed>
       <b>{closed ? 'This lesson is closed' : 'This lesson is not open yet'}</b>
       <br />
       {opensAt ? <Day iso={opensAt} isOwn={isOwn} /> : reason(after, condition, closed)}.

@@ -70,17 +70,18 @@
   }
 
   /* Keep the player's action first. The way on stays available below it. */
-  .column:has([data-variant='primary'], form, .stage):not(:has(article, .poster)) [data-in-reach] {
+  .column:has([data-variant='primary'], form, .stage):not(:has(article:not([data-task]), .poster))
+    [data-in-reach] {
     position: static;
     order: 1;
   }
 
-  .column:has([data-variant='primary'], form, .stage):not(:has(article, .poster))
+  .column:has([data-variant='primary'], form, .stage):not(:has(article:not([data-task]), .poster))
     [data-in-reach]::before {
     content: none;
   }
 
-  .column:has([data-variant='primary'], form, .stage):not(:has(article, .poster))
+  .column:has([data-variant='primary'], form, .stage):not(:has(article:not([data-task]), .poster))
     [data-in-reach]
     [data-main] {
     color: var(--teal);

@@ -1,7 +1,11 @@
-import { OWN_VALUE_PROBLEMS, type PersonChangesBody } from '@open-lms/contracts';
+import {
+  DIRECT_MANAGER_PROBLEMS,
+  OWN_VALUE_PROBLEMS,
+  type PersonChangesBody,
+} from '@open-lms/contracts';
 import { z } from 'zod';
 import type { Reason } from '../_person/rules';
-import { ownKey, type OwnKey } from './fields';
+import { isWorkKey, ownKey, type EditKey, type OwnKey } from './fields';
 
 // The API names a value by its place in what was sent.
 const PLACE = /^(?:body\.)?ownFields\.(\d+)(?:\.value)?$/;
@@ -31,14 +35,34 @@ const REASONS: Readonly<Record<string, Reason>> = {
 export interface OwnRefusal {
   reason: Reason;
   /** Where to say it. None when two people saved at one moment: then nobody knows which it was. */
-  keys: OwnKey[];
+  keys: EditKey[];
 }
 
-/** Why values were refused as things stand (409). Null: it was not about them. */
+const MANAGER_REASONS: ReadonlyMap<string, Reason> = new Map([
+  [DIRECT_MANAGER_PROBLEMS.self, 'manager_self'],
+  [DIRECT_MANAGER_PROBLEMS.loop, 'manager_loop'],
+  [DIRECT_MANAGER_PROBLEMS.gone, 'manager_gone'],
+]);
+
+/** Why their direct manager or start date was refused. Null: it was not about them. */
+function whyWorkRefused(paths: readonly string[]): OwnRefusal | null {
+  const reason = paths.flatMap((path) => MANAGER_REASONS.get(path) ?? [])[0];
+  if (reason) {
+    return { reason, keys: ['directManagerId'] };
+  }
+  const moved = paths.filter(isWorkKey);
+  return moved.length > 0 ? { reason: 'own_moved', keys: moved } : null;
+}
+
+/** Why what they have was refused as things stand (409). Null: it was the name or the email. */
 export function whyOwnRefused(
   changes: PersonChangesBody,
   paths: readonly string[],
 ): OwnRefusal | null {
+  const work = whyWorkRefused(paths);
+  if (work) {
+    return work;
+  }
   const keys = paths.flatMap((path) => ownKeyAt(path, changes) ?? []);
   const reason = paths.flatMap((path) => REASONS[path] ?? [])[0];
   if (reason) {

@@ -68,7 +68,10 @@ let adminId: string;
 async function seedToolLesson(): Promise<void> {
   toolId = (await seedLtiTool(old.db, oak, { deepLinkUrl })).id;
   const { items } = await seedInModules(old.db, oak, [
-    { ...toolItem(toolId), optional: true, hidden: true, opensAfterDays: 14 },
+    {
+      ...{ ...toolItem(toolId), optional: true, hidden: true, opensAfterDays: 14 },
+      opensWhen: { match: 'any', conditions: [{ module: crypto.randomUUID() }] },
+    },
     {},
   ]);
   [toolLesson] = items;
@@ -91,6 +94,19 @@ async function seedToolLesson(): Promise<void> {
     .where(eq(schema.libraryItems.id, library));
 }
 
+/** A lesson that each group does by itself. Its set is written after it. */
+async function seedGroupLesson(): Promise<void> {
+  const { courseId, items } = await seedInModules(old.db, oak, [{ title: 'In groups' }]);
+  const [set] = await old.db
+    .insert(schema.courseGroupSets)
+    .values({ organisationId: oak, courseId, name: 'Classes' })
+    .returning();
+  await old.db
+    .update(schema.courseItems)
+    .set({ groupMode: 'apart', groupSetId: set.id })
+    .where(eq(schema.courseItems.id, items[0]));
+}
+
 beforeAll(async () => {
   old = await openTestDb();
   await seedCompany(old.db);
@@ -105,6 +121,7 @@ beforeAll(async () => {
   await seedInModules(old.db, oak, [{ title: 'First call', ...FRAMED }]);
   await seedLibraryItem(old.db, oak, { title: 'First call', ...FRAMED });
   await seedToolLesson();
+  await seedGroupLesson();
   const pictureIds = [await seedPicture(old.db, oak)];
   await old.db
     .insert(schema.lessonPages)
@@ -167,6 +184,15 @@ describe('writing a company into a new LMS', () => {
     const shown = written.find(({ title }) => title === 'First call');
     expect(shown).toMatchObject({ activity: 'coach', open_in: 'frame' });
     expect(String(shown?.may_record)).toMatch(/^t/);
+  });
+
+  it('keeps which groups a lesson is for', async () => {
+    await arrive(t.db, adminId, copy);
+    const written = await copyOf(t.db, oak);
+    const [set] = written.course_group_sets.filter(({ name }) => name === 'Classes');
+    expect(written.course_items).toContainEqual(
+      expect.objectContaining({ title: 'In groups', group_mode: 'apart', group_set_id: set.id }),
+    );
   });
 
   it('refuses a lesson file that is kept in another place than its own', async () => {

@@ -30,7 +30,7 @@ export const DELETED_COPY = {
     'That search is too long, so every deleted course is shown. Search with up to 100 characters.',
   forGoodTitle: (course: string): string => `Delete ${course} for good?`,
   forGoodBody:
-    'Its modules, lessons and files go with it. This cannot be undone. Files it shares with other courses stay.',
+    'Its modules, lessons and files go with it. This cannot be undone. Files it shares with other courses stay. So do the automatic course files the LMS made of it, if there are any: they are in Settings > Course backups.',
   open: 'Open the course',
   /** After the message that the storage is full. */
   seeDeleted: 'See deleted courses',

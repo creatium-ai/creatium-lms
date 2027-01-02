@@ -37,6 +37,15 @@ function itemAt(path: string, sent: SaveModulesBody | undefined): SavedItem | un
 const titleAt = (path: string, sent: SaveModulesBody | undefined): string | null =>
   itemAt(path, sent)?.title ?? null;
 
+/** What the path of a refused save says, the first of them that is there. */
+const SAID_BY: readonly (readonly [string, Failure])[] = [
+  ['opens', { kind: 'waits_in_circle' }],
+  ['opensFor', { kind: 'people_gone' }],
+  ['modules', { kind: 'required_lesson' }],
+  ['group_set', { kind: 'no_such_group_set' }],
+  ['skillIds', { kind: 'no_such_skill' }],
+];
+
 function conflictOf(failure: ApiFailure): Failure | undefined {
   if (failure.kind !== 'conflict') {
     return undefined;
@@ -44,10 +53,7 @@ function conflictOf(failure: ApiFailure): Failure | undefined {
   if (nothingShown(failure)) {
     return { kind: 'nothing_shown' };
   }
-  if (failure.paths?.includes('modules')) {
-    return { kind: 'required_lesson' };
-  }
-  return failure.paths?.includes('skillIds') ? { kind: 'no_such_skill' } : undefined;
+  return SAID_BY.find(([path]) => failure.paths?.includes(path))?.[1];
 }
 
 /** The lesson whose tool the API refused. One from the library has its tool from there. */

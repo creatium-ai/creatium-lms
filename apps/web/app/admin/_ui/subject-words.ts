@@ -30,6 +30,7 @@ export const NAMELESS: Readonly<Record<string, string>> = {
   lesson_file: 'a file',
   course: 'a course',
   library_item: 'an item',
+  question: 'a question',
   lti_tool: 'an outside tool',
   lti_platform_key: 'the key that signs launches of outside tools',
   learning_path: 'a learning path',

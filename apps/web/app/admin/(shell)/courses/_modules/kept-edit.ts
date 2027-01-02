@@ -1,9 +1,10 @@
-import { ItemPackage, LessonOpening } from '@open-lms/contracts';
+import { ItemPackage } from '@open-lms/contracts';
 import { z } from 'zod';
 import { Content } from '../../../../_api/course-shape';
 import { ownName } from '../../../../_api/module-name';
 import type { Edit } from './edit';
 import { forgetKept, keep, readKept } from './kept';
+import { KeptOpening } from './opening';
 
 const Text = z.string();
 const Id = Text.nullable();
@@ -11,7 +12,7 @@ const Id = Text.nullable();
 const Name = Text.transform(ownName);
 
 const Hidden = z.boolean().optional();
-const Opens = LessonOpening.nullable().optional();
+const Opens = KeptOpening.nullable().optional();
 
 const Item = z.object({
   key: Text,

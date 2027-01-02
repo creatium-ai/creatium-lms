@@ -28,6 +28,10 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 - People enrolled in a course by hand or by a file, one record for each person and course, and enrollments
   taken back by hand
 - A course marked as completed for somebody by hand, and that completion undone
+- Dates of a classroom session that are added, changed or canceled, and who was marked present, absent
+  or excused
+- An entry of a collection that someone who manages courses approved or removed: whose it was and in which
+  lesson, never what was written in it
 - A person who began a course again to [renew their certificate](certificate-renewal.md)
 - Pictures made for a course by AI: who asked for one, or that it was made for a new course
 - Course packages (SCORM and cmi5), changes to a course's modules, lessons brought back into it, and

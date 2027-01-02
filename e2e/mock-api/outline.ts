@@ -28,6 +28,10 @@ import type { Session } from './sessions.ts';
 const linkShown = (content: CourseContent): Pick<MyItem, 'activity' | 'openIn'> =>
   content.kind === 'link' ? { activity: content.activity, openIn: content.openIn } : {};
 
+const hasRules = (course: MockEnrolment): boolean =>
+  course.course.prerequisite === true ||
+  itemsOf(course).some((item) => item.course.waitsFor !== undefined);
+
 function toItem(course: MockEnrolment, enrolment: MockEnrolment): MyItem {
   const { id, title, description, content } = enrolment.course;
   const completion = completionOf(content);
@@ -36,7 +40,7 @@ function toItem(course: MockEnrolment, enrolment: MockEnrolment): MyItem {
   }
   const after = opensAfter(course, id);
   return {
-    ...(course.course.prerequisite && { hasPrerequisites: true }),
+    ...(hasRules(course) && { hasPrerequisites: true }),
     ...(after && { opensAfter: after }),
     id,
     title,

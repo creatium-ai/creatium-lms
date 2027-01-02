@@ -56,6 +56,35 @@ describe.skipIf(!url)('giving a lesson a day at the same moment as', { timeout: 
     }
   });
 
+  it('another author who has it wait the other way round: no circle is ever saved', async () => {
+    const wait = (who: InModules, at: number) =>
+      saveCourseModules(db, unnamed(org), {
+        courseId: who.courseId,
+        revision: 0,
+        wasPublished: true,
+        modules: [
+          {
+            ...{ id: who.module.id, title: 'First' },
+            items: who.items.map((id, place) => ({
+              ...{ id, title: `Part ${place}`, description: null },
+              ...(place === at && {
+                opensAt: null,
+                opensWhen: { match: 'all', conditions: [{ lesson: who.items[1 - at] }] },
+              }),
+            })),
+          },
+        ],
+      });
+    for (let round = 0; round < ROUNDS; round += 1) {
+      const who = await seedInModules(db, org, [{}, {}]);
+      const saved = await Promise.all([wait(who, 0), wait(who, 1)]);
+      expect(saved.map(({ status }) => status).sort()).toEqual(['modules_changed', 'saved']);
+      const found = await findCourseModules(db, org, who.courseId);
+      const waiting = found?.modules[0].items.filter(({ opensWhen }) => opensWhen);
+      expect(waiting).toHaveLength(1);
+    }
+  });
+
   it('a learner who opens it: that goes first or is refused, and then it is closed', async () => {
     for (let round = 0; round < ROUNDS; round += 1) {
       const who = await seedInModules(db, org, [{}, {}]);

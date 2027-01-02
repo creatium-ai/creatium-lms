@@ -152,6 +152,16 @@ An older API does not know PDFs, Word files and slides as lessons either. It can
 course that has one, and saving them can end in an error. A file lesson that it takes out can keep its file
 in storage until the course is deleted for good.
 
+An older API does not know collections as lessons either. It cannot show the modules of a course that has
+one. **Don't add a collection to a course until no older API is running**, and don't go back to an older
+release once a course has one.
+
+An older API does not know that the groups of a course can do a lesson each by itself. It shows everyone
+what all groups added. **Choose no groups for a lesson until no older API is running.**
+
+What somebody added to such a lesson follows them: put in another group, that group reads it and the
+one before does not.
+
 For the release that adds lesson file upload retries, apply the database migration, roll out the new
 API, and drain the old API instances before deploying the new web app. A lost upload response can be
 retried without creating another file only if both requests reach an API that understands the upload
@@ -177,7 +187,8 @@ course can stay unfinished for somebody who has done every required lesson.
 **Don't hide a lesson or a module until no older API is running.** An older API still shows it to
 learners and counts it.
 
-**Don't set when a lesson or a module opens until no older API is running.** An older API opens it at once.
+**Don't set when a lesson or a module opens until no older API is running.** An older API opens it at once. This also
+goes for a lesson that waits for another one or for a score, and for one that opens for some people.
 
 **Don't send or schedule a notification for chosen people or a saved group, and don't send a
 reminder, until no older API is running.** An older API marks a scheduled one as sent, but nobody

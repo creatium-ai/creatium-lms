@@ -177,6 +177,7 @@ export type SaveState = keyof typeof STATE_TEXT;
 
 export const STATE_TEXT = {
   missing_title: 'Give every chapter a title to save.',
+  missing_choice: 'Write what every choice says to save.',
   now_book: 'Someone made this page a book. Copy your changes and reopen the book to edit it.',
   quiet: '',
   waiting: 'Saving…',

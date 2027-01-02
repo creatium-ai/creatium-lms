@@ -5,7 +5,7 @@ import {
   type LessonScore,
   type ReportedScore,
 } from '@open-lms/contracts';
-import { type Database, type GradedCourse } from '@open-lms/db';
+import { type Database, type GradedCourse, lessonsNotFor } from '@open-lms/db';
 import { withScores } from '../routes/reported-scores.js';
 
 export interface Graded {
@@ -36,6 +36,13 @@ export async function withGrades<T extends { enrolmentId: string }>(
   course: GradedCourse,
   people: readonly T[],
 ): Promise<(Omit<T, 'scores'> & Graded)[]> {
+  const ids = people.map(({ enrolmentId }) => enrolmentId);
+  const others = await lessonsNotFor(db, organisationId, ids);
   const scored = await withScores(db, organisationId, people);
-  return scored.map(({ scores, ...person }) => ({ ...person, ...gradedOf(course, scores) }));
+  return scored.map(({ scores, ...person }) => {
+    // A lesson for other people is no part of this grade, so it does not wait for one.
+    const isOther = (id: string) => others.get(person.enrolmentId)?.has(id) ?? false;
+    const lessons = course.lessons.filter(({ id }) => !isOther(id));
+    return { ...person, ...gradedOf({ ...course, lessons }, scores) };
+  });
 }

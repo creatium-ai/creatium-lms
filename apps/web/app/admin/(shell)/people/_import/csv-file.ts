@@ -1,6 +1,7 @@
 import {
   LEFT_OUT_COLUMNS,
   spreadsheetText,
+  WORK_COLUMNS,
   type ImportCheckResponse,
   type ImportRow,
 } from '@open-lms/contracts';
@@ -21,24 +22,31 @@ export const csvText = (rows: readonly (readonly string[])[]): string =>
 export const refusedRows = ({ rows }: Pick<ImportCheckResponse, 'rows'>): ImportRow[] =>
   rows.filter(({ outcome }) => outcome === 'refused');
 
+const WORK = ['directManager', 'startDate'] as const;
 type Left = Pick<ImportCheckResponse, 'rows' | 'ownColumns'>;
 
 /**
  * The lines that were left out, as a file that can be fixed and imported as it is: the import
  * does not use the columns it does not know.
  */
-export const leftOutRows = (check: Left): string[][] => [
-  [...LEFT_OUT_COLUMNS, 'name', 'email', 'team', 'role', ...(check.ownColumns ?? [])],
-  ...refusedRows(check).map((row) => [
-    String(row.line),
-    reasonText(row),
-    row.displayName,
-    row.email,
-    row.team,
-    row.role,
-    ...(row.ownFields ?? []),
-  ]),
-];
+export const leftOutRows = (check: Left): string[][] => {
+  const refused = refusedRows(check);
+  const work = WORK.filter((column) => refused.some((row) => row[column]));
+  const named = work.map((column) => WORK_COLUMNS[column]);
+  return [
+    [...LEFT_OUT_COLUMNS, 'name', 'email', 'team', 'role', ...named, ...(check.ownColumns ?? [])],
+    ...refused.map((row) => [
+      String(row.line),
+      reasonText(row),
+      row.displayName,
+      row.email,
+      row.team,
+      row.role,
+      ...work.map((column) => row[column] ?? ''),
+      ...(row.ownFields ?? []),
+    ]),
+  ];
+};
 
 /** Whether a cell of these lines gets the mark that keeps a spreadsheet from running it. */
 export const hasMarks = (check: Left): boolean =>

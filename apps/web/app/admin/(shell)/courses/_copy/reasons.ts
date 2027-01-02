@@ -48,6 +48,9 @@ export const LOOK_AGAIN = 'Someone changed the lessons. Look again, then publish
 
 export const SKILL_REMOVED = 'A skill was removed. Check the skills and save again.';
 
+export const GROUP_SET_REMOVED =
+  'A set of groups was deleted. Choose the groups of the lesson again, then save.';
+
 /** Nobody publishes what they could not look at. */
 export const UNREAD =
   'What is in this course could not be loaded, so it cannot be published right now. Nothing is lost.';
@@ -59,8 +62,16 @@ export const PUBLISHED_MEANWHILE =
 export const REQUIRED_LESSON = 'Keep at least one required lesson in the course.';
 export const NOTHING_SHOWN = 'Learners cannot see any lesson of this course. Show at least one.';
 
+export const WAITS_IN_CIRCLE =
+  'Some lessons or modules wait for each other, so nobody could open them. Change what one of them opens after, then save again.';
+
+export const PEOPLE_GONE =
+  'A lesson or module opens for a group or field that was removed, or that you cannot see. Choose another one, then save again.';
+
 const ALWAYS = {
   nothing_shown: NOTHING_SHOWN,
+  waits_in_circle: WAITS_IN_CIRCLE,
+  people_gone: PEOPLE_GONE,
   required_lesson: REQUIRED_LESSON,
   choice_expired: CHOICE_EXPIRED,
   signed_out: 'Your session has ended. Reload the page to sign in again.',
@@ -68,6 +79,7 @@ const ALWAYS = {
     'You can no longer do this. Your roles may have changed. Reload to see what you can do.',
   gone: 'This course no longer exists. It may have been deleted.',
   no_such_skill: SKILL_REMOVED,
+  no_such_group_set: GROUP_SET_REMOVED,
   changed_meanwhile: CHANGED_MEANWHILE,
   published_meanwhile: PUBLISHED_MEANWHILE,
   unreachable:

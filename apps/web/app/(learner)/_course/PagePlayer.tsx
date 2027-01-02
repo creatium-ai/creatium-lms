@@ -21,10 +21,12 @@ const wordsOf = ({ page }: LaunchResponse) => page;
 
 interface WrittenProps extends Pick<PlayerProps, 'live'>, Pick<PageBodyProps, 'doc' | 'packaged'> {
   children?: ReactNode;
+  /** The reader of a branching page came to an ending. */
+  onEnd?: () => void;
 }
 
 /** The words of a lesson on their sheet. */
-export function Written({ live, doc, packaged, children }: WrittenProps): JSX.Element {
+export function Written({ live, doc, packaged, children, onEnd }: WrittenProps): JSX.Element {
   const { pictureAddress } = useCalls();
   const isFramed = useLessonFrame() !== null;
   // A picture sends no header of ours, so its address names the LMS.
@@ -35,7 +37,7 @@ export function Written({ live, doc, packaged, children }: WrittenProps): JSX.El
         {/* The frame says it to a screen reader already. */}
         {isFramed ? <FrameTitle aria-hidden="true">{live.course.course.title}</FrameTitle> : null}
         {doc.book ? (
-          <Book doc={doc} pictureAt={pictureAt}>
+          <Book doc={doc} pictureAt={pictureAt} onEnd={onEnd}>
             {children}
           </Book>
         ) : (
@@ -54,10 +56,11 @@ export function PagePlayer({ live }: PlayerProps): JSX.Element {
   if (doc === null) {
     return <NotOpen what="page" failed={failed} again={again} />;
   }
+  const isOpen = live.course.state === 'in_progress';
   return (
     <Stage>
-      <Written live={live} doc={doc}>
-        {live.course.state === 'in_progress' ? (
+      <Written live={live} doc={doc} onEnd={isOpen ? finish.run : undefined}>
+        {isOpen ? (
           <Under>
             <Finish>
               <Button size="lg" loading={finish.status === 'pending'} onClick={finish.run}>

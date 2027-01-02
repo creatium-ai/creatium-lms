@@ -37,6 +37,7 @@ export {
 export {
   type CourseItemRow,
   type ItemContentValues,
+  type ItemGroups,
   type KeptFile,
   type NamedItem,
   OPENED_ITEM_KINDS,
