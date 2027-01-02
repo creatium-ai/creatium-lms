@@ -15,11 +15,14 @@ interface Running {
   /** Every other job that looks for work now and then. */
   stopSweeps?: () => Promise<void>;
   mailer: Mailer;
+  /** Sends what the work above has left for the collector. */
+  endTracing?: () => Promise<void>;
 }
 
 /**
- * Takes nothing new and lets what has begun end. The mail server comes last: a request that is
+ * Takes nothing new and lets what has begun end. The mail server comes after that: a request that is
  * still inviting people needs it to the end of its list, also when nobody waits for the answer.
+ * Tracing is the last, so the work that has just ended is in it.
  */
 export async function stopApi(what: Running): Promise<void> {
   const { http, running, stopMovingIn, stopMail, mailer } = what;
@@ -35,4 +38,5 @@ export async function stopApi(what: Running): Promise<void> {
   ]);
   await running.ended();
   closeMailer(mailer);
+  await what.endTracing?.();
 }

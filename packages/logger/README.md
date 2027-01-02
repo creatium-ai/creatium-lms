@@ -55,11 +55,18 @@ propagation and a batch OTLP/HTTP exporter. It exports no metrics or logs. The e
 and batch settings (`OTEL_TRACES_SAMPLER`, `OTEL_BSP_*`) do not: every span is sampled and
 batched with the defaults.
 
+`tracedWork` makes one span of work that no request asked for, such as a round of a background job.
+`stopTracing` sends the spans that still wait when a server stops. It waits two seconds at most.
+
 ## Redaction
 
 Spans lose the token in a `/media/videos/<token>` or `/s/<token>` address when they start
 (`src/span-redaction.ts`), because those addresses play a video or a SCORM course without signing
 in. Request log lines carry the route instead.
+
+An error in a span keeps its type or code and its stack frames, and loses its words
+(`src/error-redaction.ts`): a failed query quotes its values. The log line with the same `traceId`
+has the reason.
 
 The paths live in `src/redact-paths.ts`. Each is censored to `"[Redacted]"`, at the top level
 and one level down (`email` and `user.email`):

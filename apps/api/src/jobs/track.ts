@@ -7,11 +7,7 @@ import {
   type JobResult,
 } from '@open-lms/db';
 import type { Log } from '../http/request-context.js';
-
-interface Counts {
-  succeeded: number;
-  failed: number;
-}
+import { outcome, tracedRound, type Work } from './round.js';
 
 interface TrackingStore {
   start: (retry: boolean) => Promise<string | null>;
@@ -19,7 +15,6 @@ interface TrackingStore {
   finish: (run: string, result: JobResult) => Promise<void>;
 }
 
-type Work = () => Promise<Counts | void>;
 const HEARTBEAT_MS = 30_000;
 
 /** A slow tracking write must not build a queue of heartbeats for this run. */
@@ -34,14 +29,6 @@ function startHeartbeat(write: () => Promise<void>) {
       pending = false;
     });
   }, HEARTBEAT_MS);
-}
-
-function outcome(counts: Counts | void): JobResult {
-  const failures = counts?.failed ?? 0;
-  if (failures === 0) {
-    return { outcome: 'worked', failures };
-  }
-  return { outcome: counts?.succeeded ? 'partly' : 'failed', failures };
 }
 
 export function tracker(store: TrackingStore, log: Log, alreadyClaimed = false) {
@@ -73,8 +60,8 @@ export function tracker(store: TrackingStore, log: Log, alreadyClaimed = false) 
   };
 }
 
-export const trackJob = (db: Database, name: JobName, log: Log, alreadyClaimed = false) =>
-  tracker(
+export function trackJob(db: Database, name: JobName, log: Log, alreadyClaimed = false) {
+  const track = tracker(
     {
       start: (retry) => startJob(db, name, retry),
       beat: (run) => heartbeatJob(db, name, run),
@@ -83,6 +70,8 @@ export const trackJob = (db: Database, name: JobName, log: Log, alreadyClaimed =
     log,
     alreadyClaimed,
   );
+  return (work: Work, retry = false) => track(tracedRound(name, work), retry);
+}
 
 interface JobSchedule {
   db: Database;
