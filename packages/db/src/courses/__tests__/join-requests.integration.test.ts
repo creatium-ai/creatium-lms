@@ -3,13 +3,14 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { deactivate } from '../../__tests__/course-seeds.js';
 import { policy, seedActor } from '../../__tests__/people.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
-import { listNotifications } from '../../notifications/read.js';
+import { listNotifications, myNotifications } from '../../notifications/read.js';
 import * as schema from '../../schema.js';
 import { joinListedCourse, myCatalog } from '../catalog-join.js';
 import { saveCatalogSetting } from '../catalog-settings.js';
 import { deleteCourse } from '../delete.js';
 import { answerRequests } from '../answer-requests.js';
-import { readCourseRequests, takeBackRequest } from '../join-requests.js';
+import { tellOfRequests } from '../join-notices.js';
+import { readAskedCourses, readCourseRequests, takeBackRequest } from '../join-requests.js';
 import { saveJoinRules } from '../join-rules-save.js';
 import {
   asking,
@@ -177,6 +178,60 @@ describe('answering requests', () => {
       .where(eq(courses.id, course.courseId));
     await asking(t.db, course, 1);
     expect(await answer(false, { reason: 'y'.repeat(160) })).toMatchObject({ declined: 1 });
+  });
+});
+
+describe('where somebody has to say yes', () => {
+  const asked = (limit = 3, organisationId = org) =>
+    readAskedCourses(t.db, { organisationId, limit });
+
+  it('names each course with its requests, whoever waits longest first', async () => {
+    expect(await asked()).toEqual({ courses: [], more: 0 });
+    const later = await offeredCourse(t.db, org, { askFirst: true });
+    const last = await offeredCourse(t.db, org, { askFirst: true });
+    await asking(t.db, course, 1);
+    await asking(t.db, later, 2);
+    await asking(t.db, last, 1);
+    await asking(t.db, course, 1);
+    const title = 'Customer conversations';
+    const [first, second] = [
+      { id: course.courseId, title, requests: 2 },
+      { id: later.courseId, title, requests: 2 },
+    ];
+    expect(await asked(2)).toEqual({ courses: [first, second], more: 1 });
+    expect(await asked(3, await seedOrganisation(t.db))).toEqual({ courses: [], more: 0 });
+    await answer(true);
+    expect((await asked()).courses.map(({ id }) => id)).toEqual([later.courseId, last.courseId]);
+  });
+
+  it('leaves out who waits for a place, as nobody has to say yes to them', async () => {
+    const full = await offeredCourse(t.db, org, { askFirst: false, places: 1 });
+    await asking(t.db, full, 2);
+    expect((await readCourseRequests(t.db, full))?.waitlist.total).toBe(1);
+    expect(await asked()).toEqual({ courses: [], more: 0 });
+  });
+
+  it('is what the message in the inbox of an admin leads to', async () => {
+    await asking(t.db, course, 1);
+    await tellOfRequests(t.db, course, ['admin']);
+    const read = async (answersRequests?: boolean) =>
+      (await myNotifications(t.db, { ...course.admin, answersRequests }, { limit: 5 }))[0];
+    expect(await read(true)).toMatchObject({ requestsOf: course.courseId });
+    // Not enrolled, so there is no course to open either.
+    expect(await read(true)).not.toHaveProperty('courseId');
+    expect(await read(false)).not.toHaveProperty('requestsOf');
+    expect(await read()).not.toHaveProperty('requestsOf');
+    await deleteCourse(t.db, course.admin, course.courseId);
+    expect(await read(true)).not.toHaveProperty('requestsOf');
+  });
+
+  it('is nothing that the message about an answer leads to', async () => {
+    const [person] = await asking(t.db, course, 1);
+    await answer(false);
+    const reader = { ...person, answersRequests: true };
+    const [told] = await myNotifications(t.db, reader, { limit: 5 });
+    expect(told.title).toBe('Request declined');
+    expect(told).not.toHaveProperty('requestsOf');
   });
 });
 

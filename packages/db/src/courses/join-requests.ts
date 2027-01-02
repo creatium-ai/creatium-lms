@@ -10,6 +10,7 @@ import {
   readJoinRules,
   wayIn,
 } from './join-rules.js';
+import { notDeletedIn } from './not-deleted.js';
 import { rowsOf, timeText } from './raw.js';
 import { fillPlaces, type HeldCourse, stillAsks } from './waitlist.js';
 
@@ -126,4 +127,29 @@ export async function readCourseRequests(
       waitlist: await listOf(db, key, sql`not null`),
     }
   );
+}
+
+export interface AskedCourse {
+  id: string;
+  title: string;
+  requests: number;
+}
+
+/** Where somebody has to say yes to people, so that whoever may do that finds it. */
+export async function readAskedCourses(
+  db: Database,
+  { organisationId, limit }: { organisationId: string; limit: number },
+): Promise<{ courses: AskedCourse[]; more: number }> {
+  const rows = await rowsOf<AskedCourse & { total: number }>(
+    db,
+    sql`select c.id::text as id, c.title, count(*)::int as requests,
+      (count(*) over ())::int as total
+    from course_requests r join courses c
+      on c.id=r.course_id and c.organisation_id=r.organisation_id
+    where r.organisation_id=${organisationId} and r.waiting_since is null
+      and ${notDeletedIn('c')} and ${stillAsks}
+    group by c.id,c.title order by min(r.created_at),c.id limit ${limit}`,
+  );
+  const courses = rows.map(({ id, title, requests }) => ({ id, title, requests }));
+  return { courses, more: (rows[0]?.total ?? 0) - courses.length };
 }

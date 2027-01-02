@@ -1,5 +1,5 @@
 import { permissionsOf } from '@open-lms/contracts';
-import { schema } from '@open-lms/db';
+import { schema, tellOfRequests } from '@open-lms/db';
 import {
   openTestDb,
   seedCourse,
@@ -131,6 +131,33 @@ describe('requests', () => {
     });
     expect(await offerTo(ben)).toHaveProperty('join', 'waitlisted');
     expect(await requests()).toMatchObject({ taken: 1, waitlist: { total: 1 } });
+  });
+
+  it('are shown to who may answer, without opening each course', async () => {
+    const asked = (id: string, role: string, company = org) =>
+      as(id, role, company).get('/courses/join-requests');
+    await asked(admin, 'admin').expect(200, { courses: [], more: 0 });
+    await join(ada);
+    await join(ben);
+    const title = 'Leading a conversation';
+    await asked(admin, 'admin').expect(200, {
+      courses: [{ id: course, title, requests: 2 }],
+      more: 0,
+    });
+    for (const role of ['learner', 'manager', 'author']) {
+      await asked(ada, role).expect(403);
+    }
+    const other = await seedOrganisation(t.db);
+    await asked(admin, 'admin', other).expect(200, { courses: [], more: 0 });
+  });
+
+  it('are where the message about them leads, for who may answer', async () => {
+    await join(ada);
+    await tellOfRequests(t.db, { courseId: course, organisationId: org }, ['admin']);
+    const first = async (role: string) =>
+      (await as(admin, role).get('/me/notifications').expect(200)).body.items[0];
+    expect(await first('admin')).toMatchObject({ requestsOf: course });
+    expect(await first('learner')).not.toHaveProperty('requestsOf');
   });
 
   it('can be taken back, and say what is possible then', async () => {

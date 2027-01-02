@@ -71,7 +71,9 @@ function registerLists(api: Api, db: UseDb) {
     query: NotificationsQuery,
     response: LearnerNotifications,
     handler: async ({ principal, query }) => {
-      const rows = await myNotifications(db(), principal, page(query));
+      const answersRequests = principal.permissions.includes('enrolments.manage');
+      const person = { ...principal, answersRequests };
+      const rows = await myNotifications(db(), person, page(query));
       return answer(rows, query.limit, (item) => item.when);
     },
   });

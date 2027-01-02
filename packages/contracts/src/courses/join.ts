@@ -42,6 +42,18 @@ const RequestList = z.strictObject({
 export const CourseRequests = JoinRulesNow.extend({ requests: RequestList, waitlist: RequestList });
 export type CourseRequests = z.infer<typeof CourseRequests>;
 
+/** As many courses as are named of those that people ask for. */
+export const MAX_ASKED_COURSES = 3;
+
+/** The courses with people who ask for them, whoever waits longest first. `more`: how many others. */
+export const AskedCourses = z.strictObject({
+  courses: z
+    .array(z.strictObject({ id: z.guid(), title: z.string(), requests: z.int().positive() }))
+    .max(MAX_ASKED_COURSES),
+  more: z.int().nonnegative(),
+});
+export type AskedCourses = z.infer<typeof AskedCourses>;
+
 /** `reason`: for the people who asked, when they are declined. */
 export const AnswerRequestsBody = z
   .strictObject({

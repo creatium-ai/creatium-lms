@@ -44,9 +44,12 @@ const reasonsOf = (query: AddressParams | undefined) => ({
   refusedFile: typeof query?.download === 'string' ? query.download : null,
 });
 
-/** A later page of the learners, or a filter of them. */
+/** The people by name, a later page of the learners, or a filter of them. */
 const asksLearners = (query: AddressParams): boolean =>
-  typeof query.after === 'string' || statusOf(query.status) !== 'all' || amongOf(query) !== null;
+  query.tab === 'people' ||
+  typeof query.after === 'string' ||
+  statusOf(query.status) !== 'all' ||
+  amongOf(query) !== null;
 
 /** Who gets the course and who is on it, each only for someone who may see it. */
 function loadPeople({ id, published }: Course, abilities: Abilities, query: AddressParams) {

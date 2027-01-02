@@ -112,6 +112,17 @@ it('shows the message and marks one read before opening its course', async () =>
   expect(screen.queryByText(all)).toBeNull();
 });
 
+it('leads from a message about requests to the people of that course', async () => {
+  // They have the course themselves too: the message is about those who ask for it.
+  show([{ ...course, opened: true, requestsOf: 'abc' }]);
+  expect(screen.getByText('See requests')).toBeTruthy();
+  expect(screen.queryByText('Open course')).toBeNull();
+  press(/Fire safety/);
+  await waitFor(() =>
+    expect(navigation.push).toHaveBeenCalledWith('/admin/courses/abc?tab=people'),
+  );
+});
+
 it('ignores a course link if the inbox closed during the read', async () => {
   const reply = Promise.withResolvers<Response>();
   fetcher.mockReturnValue(reply.promise);
