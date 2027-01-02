@@ -47,9 +47,14 @@ const narrow: CSSObject = { minWidth: 0, '& > *': { minWidth: 0 } };
 
 const side = (name: 'left' | 'right'): string => `max(20px, env(safe-area-inset-${name}, 0px))`;
 
+/** The steps with a height of their own, which a phone on its side has no room for. */
+const PASTE = '&:has([data-paste])';
+const LIBRARY = '&:has([data-library]:not([hidden]))';
+
 /** A phone on its side: the way back, the title and the buttons are in one row. */
 const onItsSide: CSSObject = {
   height: WINDOW_HEIGHT,
+  [`${PASTE}, ${LIBRARY}`]: { height: WINDOW_HEIGHT },
   maxHeight: WINDOW_HEIGHT,
   borderRadius: 0,
   gridTemplate: `
@@ -76,16 +81,16 @@ export const AddPanel = styled(Dialog)(({ theme }) => ({
       '@media (min-height: 500px)': { height: 'min(540px,calc(100dvh - 64px))' },
     },
   },
-  '&:has([data-paste])': { height: 'min(628px,calc(100dvh - 64px))' },
+  [PASTE]: { height: 'min(628px,calc(100dvh - 64px))' },
   borderRadius: theme.maker.corner.container,
   [theme.breakpoints.down('sm')]: {
     ...phone,
-    '&:has([data-paste])': { height: WINDOW_HEIGHT },
+    [PASTE]: { height: WINDOW_HEIGHT },
     '@media (min-height:500px)': {
       '& [data-overlay="foot"]:has([data-initial])': { display: 'none' },
     },
   },
-  '&:has([data-library]:not([hidden]))': {
+  [LIBRARY]: {
     [theme.breakpoints.up('sm')]: { height: 'min(790px, calc(100dvh - 64px))' },
     '@media (min-height: 500px)': {
       '& [data-overlay="body"]': { display: 'flex', flexDirection: 'column', overflow: 'hidden' },
