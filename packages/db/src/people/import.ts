@@ -5,7 +5,7 @@ import { CompanyLimitError } from '../company-limits.js';
 import { lockedPeopleCapacity } from './capacity.js';
 import { type OwnValueRow } from '../own-fields/value.js';
 import { faultOf, FOREIGN_KEY_VIOLATION } from '../db-fault.js';
-import { orgUnitMembers, orgUnits, roleAssignments } from '../schema.js';
+import { orgUnits } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { mayImport, type ImportRules } from './import-allowed.js';
 import {
@@ -19,8 +19,11 @@ import {
 } from './import-changes.js';
 import { takenEmails } from './import-here.js';
 import { giveOwnValues, refusalOfValues } from './import-own-values.js';
+import { giveWork, WorkMoved, type ImportedWork, type WorkWritten } from './import-work.js';
 import { recordPendingImportCodes } from './pending-import-codes.js';
+import { placePeople } from './import-place.js';
 import { type PeopleActor } from './types.js';
+import { workRefusal } from './work-write.js';
 
 export interface UnitName {
   id: string;
@@ -43,6 +46,7 @@ export interface ImportedPerson {
   unitId?: string;
   /** What they have in the company's own fields, each field once. */
   ownFields?: readonly OwnValueRow[];
+  work?: ImportedWork;
 }
 
 export interface AddedPerson extends ImportedPerson {
@@ -84,31 +88,12 @@ async function addPeople(
   });
 }
 
-type Placed = Pick<AddedPerson, 'id' | 'role' | 'unitId'>;
-
-const idsWith = (placed: readonly Placed[], what: 'role' | 'unitId'): string =>
-  JSON.stringify(
-    placed.filter((person) => person[what]).map((person) => ({ id: person.id, is: person[what] })),
-  );
-
-// One statement each: the rules that enrol people run once for it, not once for every person.
-async function placePeople(tx: Transaction, organisationId: string, placed: readonly Placed[]) {
-  await tx.execute(sql`
-    insert into ${orgUnitMembers} (organisation_id, org_unit_id, user_id)
-    select ${organisationId}::uuid, given."is", given."id"
-    from jsonb_to_recordset(${idsWith(placed, 'unitId')}::jsonb) as given ("id" uuid, "is" uuid)`);
-  await tx.execute(sql`
-    insert into ${roleAssignments} (organisation_id, user_id, role)
-    select ${organisationId}::uuid, given."id", given."is"
-    from jsonb_to_recordset(${idsWith(placed, 'role')}::jsonb) as given ("id" uuid, "is" text)`);
-}
-
 // The records adding each person by hand leaves.
 const recordsOf =
-  (own: OwnFieldsWritten) =>
+  (own: OwnFieldsWritten, work: WorkWritten) =>
   ({ id, role, unitId }: AddedPerson): AuditEvent[] => [
     { action: 'person.created', targetId: id, details: {} },
-    ...updated(id, [], own.get(id)),
+    ...updated(id, work.get(id) ?? [], own.get(id)),
     ...(role ? [{ action: 'role.given', targetId: id, details: { role } } as const] : []),
     ...(unitId
       ? [{ action: 'unit.member_added', targetId: id, details: { unitId } } as const]
@@ -169,8 +154,13 @@ async function write(tx: Transaction, actor: PeopleActor, { added, changes, exis
   await placePeople(tx, actor.organisationId, [...added, ...here]);
   await leaveTeams(tx, actor.organisationId, changes);
   const ended = await endInvites(tx, changes);
-  const owners = changes.map(({ before, ownFields }) => ({ id: before.id, ownFields }));
+  const owners = changes.map(({ before, ownFields, work }) => ({
+    id: before.id,
+    ownFields,
+    work,
+  }));
   const own = await giveOwnValues(tx, actor.organisationId, [...added, ...owners]);
+  const work = await giveWork(tx, actor.organisationId, [...added, ...owners]);
   const details = {
     added: String(added.length),
     ...(changes.length > 0 && { updated: String(changes.length) }),
@@ -178,8 +168,8 @@ async function write(tx: Transaction, actor: PeopleActor, { added, changes, exis
   };
   await recordAudit(tx, actor, [
     { action: 'person.imported', targetId: actor.organisationId, details },
-    ...added.flatMap(recordsOf(own)),
-    ...changes.flatMap(changeRecords(ended, own)),
+    ...added.flatMap(recordsOf(own, work)),
+    ...changes.flatMap(changeRecords(ended, own, work)),
   ]);
 }
 
@@ -222,7 +212,8 @@ export async function importPeople(
     if (isBusy(err)) {
       return { ok: false, refused: 'busy' };
     }
-    const refused = refusalOfValues(err);
+    const isMoved = err instanceof WorkMoved || workRefusal(err) !== undefined;
+    const refused = isMoved ? 'changed_since' : refusalOfValues(err);
     if (refused) {
       return { ok: false, refused };
     }

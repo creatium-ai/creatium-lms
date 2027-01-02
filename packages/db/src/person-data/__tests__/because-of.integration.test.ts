@@ -32,7 +32,7 @@ afterAll(() => t.close());
 
 async function ofGroup(): Promise<RuleTargetValues> {
   const groupId = await seedGroup(t.db, organisationId, { name: 'Night shift' });
-  await joinGroup(t.db, { organisationId, userId }, groupId);
+  await joinGroup(t.db, { organisationId, userId, isOneself: true }, groupId);
   return { kind: 'group', groupId };
 }
 

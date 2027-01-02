@@ -4,7 +4,9 @@ export interface TextPart {
   href?: string;
 }
 
-const ADDRESS = /\b(?:https?:\/\/|mailto:)[^\s<>"]+/giu;
+/** An address ends at a space, a quote, a tag, or a mark that is not drawn. */
+const ADDRESS =
+  /\b(?:https?:\/\/|mailto:)[^\s<>"\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]+/giu;
 /** Ends a sentence, so it is not a part of the address before it. */
 const AFTER = new Set(".,;:!?'’”*");
 const ALLOWED = new Set(['http:', 'https:', 'mailto:']);

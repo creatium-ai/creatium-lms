@@ -4,6 +4,7 @@ import { readAiCoachToEdit } from '../../../../_api/ai-coach';
 import { fetchAiProviders } from '../../../../_api/ai-provider';
 import { fetchPolicies } from '../../../../_api/company-policies';
 import { fetchConnectorApps } from '../../../../_api/connector-apps';
+import { fetchCommunitySettings } from '../../../../_api/community';
 import { fetchCreatium } from '../../../../_api/creatium';
 import { fetchLtiTools } from '../../../../_api/lti-tools';
 import { loadMailSettings } from '../../../../_api/mail';
@@ -77,6 +78,11 @@ async function mcp(): Promise<string | null> {
   return settings.ok ? onOff(settings.data.serverEnabled && settings.data.enabled) : null;
 }
 
+async function community(): Promise<string | null> {
+  const settings = await fetchCommunitySettings();
+  return settings.ok ? onOff(settings.data.enabled) : null;
+}
+
 async function outsideTools(): Promise<string | null> {
   const tools = await fetchLtiTools();
   if (!tools.ok) {
@@ -101,6 +107,7 @@ async function policies(): Promise<string | null> {
 const READS: Readonly<Partial<Record<string, Read>>> = {
   general: company,
   policies,
+  community,
   email,
   ai: aiProvider,
   'ai-coach': aiCoach,

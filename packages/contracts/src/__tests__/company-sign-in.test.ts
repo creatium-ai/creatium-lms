@@ -2,12 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { CompanySignIn, CompanySlug } from '../index.js';
 
 describe('a company address', () => {
-  it.each(['123', 'a-1', '7-north-42', 'admin-school', 'notifications', 'catalog', 'a'.repeat(40)])(
-    'keeps %s as written',
-    (slug) => {
-      expect(CompanySlug.parse(slug)).toBe(slug);
-    },
-  );
+  it.each([
+    '123',
+    'a-1',
+    '7-north-42',
+    'admin-school',
+    'notifications',
+    'catalog',
+    'community',
+    'a'.repeat(40),
+  ])('keeps %s as written', (slug) => {
+    expect(CompanySlug.parse(slug)).toBe(slug);
+  });
 
   it.each([
     '',

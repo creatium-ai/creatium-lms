@@ -25,6 +25,7 @@ import { registerJobRoutes } from './routes/jobs.js';
 import { registerMailRoutes } from './routes/mail.js';
 import { registerCompanyPolicyRoutes } from './routes/company-policies.js';
 import { registerMyCompanyPolicyRoutes } from './routes/my-company-policies.js';
+import { registerCommunityRoutes } from './routes/community.js';
 import { registerNotificationRoutes } from './routes/notifications.js';
 import { registerMcpSettings } from './routes/mcp-settings.js';
 import { registerCreatiumRoutes } from './routes/creatium.js';
@@ -109,6 +110,7 @@ function registerDataRoutes(
   registerMailRoutes(api, db, options.mail, invites);
   registerJobRoutes(api, db, options.jobWorkers);
   registerNotificationRoutes(api, db, options.pushEnabled);
+  registerCommunityRoutes(api, db);
   registerCompanyPolicyRoutes(api, db);
   registerMyCompanyPolicyRoutes(api, db);
 }

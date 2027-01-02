@@ -1,4 +1,5 @@
 import { adminPage, adminTitle } from '../../_guard/admin-page';
+import { abilitiesOf } from '../courses/_course/abilities';
 import { seesPeopleOf } from '../people/_sections/scope';
 import { loadUnitView } from './_unit/load';
 import { UnitCard } from './_unit/UnitCard';
@@ -16,5 +17,6 @@ export default adminPage('organisation', async ({ me }, props: PageProps | undef
   // A manager over this unit opens its people too, as the people list lets them.
   const seesPeople = view.kind === 'unit' && seesPeopleOf(me, view.unit);
   const managesPeople = me.permissions.includes('people.manage');
-  return <UnitCard view={view} seesPeople={seesPeople} managesPeople={managesPeople} />;
+  const { enrol: givesCourses } = abilitiesOf(me.permissions);
+  return <UnitCard view={view} {...{ seesPeople, managesPeople, givesCourses }} />;
 });

@@ -11,6 +11,7 @@ import { CourseScreen, type Mark } from '../_course/CourseScreen';
 import { loadCountsOf } from '../_course/draft-counts';
 import { loadCourseView } from '../_course/load';
 import { courseName } from '../_course/title';
+import { loadDiscussionCard } from '../_discussion/load';
 import { loadFeedback } from '../_feedback/load';
 import { loadGradesCard } from '../_grades/load';
 import { ComingPicture } from '../_cover/ComingPicture';
@@ -23,6 +24,7 @@ import type { AddressParams } from '../_list/list-state';
 import { loadMayRead } from '../_mayread/load';
 import { loadModules } from '../_modules/load';
 import { loadRemoved } from '../_removed/load';
+import { loadSkillsCard } from '../_skills/load';
 import { loadOtherTools } from '../_tool/load';
 
 interface PageProps {
@@ -32,7 +34,7 @@ interface PageProps {
 
 export const generateMetadata = adminTitle('courses', { name: courseName });
 
-const MARKS = ['added', 'changed', 'copied', 'enrol'] as const;
+const MARKS = ['added', 'changed', 'copied', 'again', 'offered', 'enrol'] as const;
 
 function markOf(query: AddressParams | undefined): Mark {
   return MARKS.find((mark) => query?.[mark] === '1') ?? null;
@@ -75,17 +77,29 @@ async function loadNumbers(course: Course, abilities: Abilities) {
 
 /** What the page shows besides the course itself and its lessons. */
 async function loadParts(course: Course, abilities: Abilities, query: AddressParams, lms: string) {
-  const [people, address, tools, assistants, feedback, certificates, grades, announcements] =
-    await Promise.all([
-      loadPeople(course, abilities, query),
-      openAddress(),
-      loadOtherTools(course),
-      loadAssistants(course),
-      loadFeedback(course.id),
-      abilities.manageCourses ? loadCertificateCard(course, lms) : null,
-      abilities.manageCourses ? loadGradesCard(course.id) : null,
-      abilities.manageCourses ? loadAnnouncementsCard(course, abilities.sendAnnouncements) : null,
-    ]);
+  const [
+    people,
+    address,
+    tools,
+    assistants,
+    feedback,
+    certificates,
+    grades,
+    announcements,
+    discussion,
+    skills,
+  ] = await Promise.all([
+    loadPeople(course, abilities, query),
+    openAddress(),
+    loadOtherTools(course),
+    loadAssistants(course),
+    loadFeedback(course.id),
+    abilities.manageCourses ? loadCertificateCard(course, lms) : null,
+    abilities.manageCourses ? loadGradesCard(course.id) : null,
+    abilities.manageCourses ? loadAnnouncementsCard(course, abilities.sendAnnouncements) : null,
+    abilities.manageCourses ? loadDiscussionCard(course.id) : null,
+    abilities.manageCourses ? loadSkillsCard(course.id) : null,
+  ]);
   const [assigned, catalog, joining, learners] = people;
   const cards = (
     <>
@@ -93,7 +107,8 @@ async function loadParts(course: Course, abilities: Abilities, query: AddressPar
       {joining?.card}
     </>
   );
-  const own = { assigned, catalog: cards, joining, learners, certificates, grades, announcements };
+  const about = { certificates, grades, announcements, discussion, skills };
+  const own = { assigned, catalog: cards, joining, learners, ...about };
   return { ...own, address, tools, assistants, feedback };
 }
 

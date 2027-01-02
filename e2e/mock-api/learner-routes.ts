@@ -37,6 +37,7 @@ import {
   endCalendarLink,
   makeCalendarLink,
 } from './calendar-link.ts';
+import { chooseNotice, readNotices } from './notice-choices.ts';
 import { readOwnName, saveOwnName } from './own-name.ts';
 import {
   disconnectOwnGoogle,
@@ -58,6 +59,7 @@ import {
   type Session,
 } from './sessions.ts';
 import { certificateEnds, renewCourse } from './renewals.ts';
+import { mySkillCourses } from './skill-links.ts';
 import { answerTool } from './tool-page.ts';
 import { uploadedFile } from './uploaded-file.ts';
 
@@ -94,6 +96,18 @@ const CALENDAR_ROUTES: readonly Route[] = (
 
 const ROUTES: readonly Route[] = [
   ...CALENDAR_ROUTES,
+  {
+    method: 'GET',
+    path: /^\/me\/notice-choices$/,
+    name: 'noticeChoices',
+    run: (c) => readNotices(c.session),
+  },
+  {
+    method: 'PUT',
+    path: /^\/me\/notice-choices$/,
+    name: 'noticeChoices',
+    run: (c) => chooseNotice(c.session, c.body),
+  },
   { method: 'GET', path: /^\/me\/name$/, name: 'readName', run: (c) => readOwnName(c.session) },
   {
     method: 'PUT',
@@ -142,6 +156,12 @@ const ROUTES: readonly Route[] = [
     path: /^\/me\/profile$/,
     name: 'profile',
     run: (c) => readProfile(c.session),
+  },
+  {
+    method: 'GET',
+    path: new RegExp(`^/me/skills/${ID}/courses$`),
+    name: 'skillCourses',
+    run: (c) => mySkillCourses(c.session, c.id),
   },
   {
     method: 'GET',
@@ -353,6 +373,7 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
   'fail-saves': (session, { count }) => void (session.failSaves = count ?? 1),
   'fail-names': (session, { count }) => void (session.failNames = count ?? 1),
   'fail-calendar': (session, { count }) => void (session.failCalendar = count ?? 1),
+  'fail-notices': (session, { count }) => void (session.failNotices = count ?? 1),
   'fail-choices': (session, { count }) => void (session.choice.fail = count ?? 1),
   'no-choices': (session) => void (session.choice.isKept = false),
   'short-launches': (session, { count }) => void (session.launchLastsSeconds = count ?? 1),

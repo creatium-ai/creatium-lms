@@ -9,7 +9,7 @@ export function LinkedText({ parts }: { parts: readonly TextPart[] }): JSX.Eleme
         href === undefined ? (
           text
         ) : (
-          <a key={index} href={href} target="_blank" rel="noopener noreferrer nofollow">
+          <a key={index} dir="ltr" href={href} target="_blank" rel="noopener noreferrer nofollow">
             {text}
           </a>
         ),

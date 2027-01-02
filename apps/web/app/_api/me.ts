@@ -43,6 +43,7 @@ const MeBody = z.object({
   adminNeedsCode: z.string().optional(),
   manyLms: z.boolean().optional(),
   hasCatalog: z.boolean().optional(),
+  hasCommunity: z.boolean().optional(),
   catalogCheckFailed: z.boolean().optional(),
 });
 
@@ -86,6 +87,7 @@ function toMe(body: z.infer<typeof MeBody>): Me {
       : {}),
     ...(body.manyLms ? { manyLms: true as const } : {}),
     ...(body.hasCatalog ? { hasCatalog: true as const } : {}),
+    ...(body.hasCommunity ? { hasCommunity: true as const } : {}),
     ...(body.catalogCheckFailed ? { catalogCheckFailed: true as const } : {}),
   };
 }

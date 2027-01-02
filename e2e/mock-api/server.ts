@@ -12,6 +12,7 @@ import { answerBrand, isBrandPath, pendingReads } from './brand.ts';
 import { answerSignUp, isSignUpPath } from './company-sign-up.ts';
 import { answerCatalog, catalogMenu, isCatalogPath } from './catalog.ts';
 import { answerCaptions, isCaptionsPath } from './captions.ts';
+import { answerCommunity, communityMenu, isCommunityPath } from './community.ts';
 import { answerCompany, isCompanyPath } from './company.ts';
 import { allowed, SIGN_IN_PATH } from './connections.ts';
 import { answerConnectorApps, isConnectorAppsPath } from './connector-apps.ts';
@@ -33,6 +34,7 @@ import { answerMySignIn } from './my-sign-in.ts';
 import { answerLearner } from './learner-routes.ts';
 import { answerPaths, isPathsPath } from './learning-paths.ts';
 import { answerCompanyPolicies, isCompanyPoliciesPath } from './company-policies.ts';
+import { answerNotes, isNotesPath } from './notes.ts';
 import { answerNotifications, isNotificationsPath } from './notifications.ts';
 import { answerOrgTree, isOrgTreePath } from './org-tree.ts';
 import { answerOverview } from './overview.ts';
@@ -49,6 +51,7 @@ import {
   UNREACHABLE,
   type MockFailure,
 } from './personas.ts';
+import { answerCourseGroups, isCourseGroupsPath } from './course-groups.ts';
 import { answerSurvey, isSurveyPath } from './survey.ts';
 import { answerSetup } from './setup.ts';
 import { SIGN_IN_PAGE, SIGN_IN_PAGE_PATH } from './sign-in-page.ts';
@@ -95,7 +98,7 @@ function answerMe(req: IncomingMessage, res: ServerResponse): void {
     const persona = PEOPLE[key as keyof typeof PEOPLE];
     const displayName = sessionFor(token)?.displayName ?? persona.displayName;
     const person = personIn(token, { ...meNow(token, persona), displayName });
-    send(res, 200, { ...person, ...catalogMenu(token) });
+    send(res, 200, { ...person, ...catalogMenu(token), ...communityMenu(token) });
   } else if (Object.hasOwn(FAILURES, key)) {
     fail(res, FAILURES[key as keyof typeof FAILURES]);
   } else {
@@ -135,6 +138,7 @@ const AREAS: readonly Area[] = [
   { holds: isPeoplePath, answer: answerPeople },
   { holds: isAiCoachPath, answer: answerAiCoach },
   { holds: isBrandPath, answer: answerBrand },
+  { holds: isCommunityPath, answer: answerCommunity },
   { holds: isCompanyPath, answer: answerCompany },
   { holds: isUploadsPath, answer: answerUploads },
   { holds: isPackagesPath, answer: answerPackages },
@@ -149,6 +153,8 @@ const AREAS: readonly Area[] = [
   { holds: isPathsPath, answer: answerPaths },
   { holds: isSurveyPath, answer: answerSurvey },
   { holds: isAnnouncementsPath, answer: answerAnnouncements },
+  { holds: isNotesPath, answer: answerNotes },
+  { holds: isCourseGroupsPath, answer: answerCourseGroups },
   { holds: isCoursePreviewPath, answer: answerCoursePreview },
   { holds: isCatalogPath, answer: answerCatalog },
   { holds: isCoursesPath, answer: answerCourses },

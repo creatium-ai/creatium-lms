@@ -1,0 +1,274 @@
+/* White cards with rows of text in them, in the colors of the look around them. */
+.page {
+  min-width: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+
+.head > div {
+  min-width: 0;
+}
+
+.heading {
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 500;
+  color: var(--teal, var(--ink));
+}
+
+.card {
+  min-width: 0;
+  padding: 4px 16px;
+  background: var(--glass-solid);
+  border: 1px solid var(--glass-edge);
+  border-radius: 16px;
+}
+
+.card > .heading {
+  padding-top: 12px;
+}
+
+.empty {
+  display: grid;
+}
+
+.rows > li {
+  position: relative;
+}
+
+/* The line starts where the words do, beside the picture of who wrote them. */
+.rows > li + li::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 48px;
+  height: 1px;
+  content: '';
+  background: var(--line);
+}
+
+.row,
+.written,
+.report {
+  display: flex;
+  gap: 12px;
+  padding-block: 14px;
+}
+
+.face {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+
+.words {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  min-width: 0;
+}
+
+.row {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.row strong {
+  font-weight: 500;
+  color: var(--teal, var(--ink));
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-soft);
+}
+
+.facts strong {
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.soft {
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--ink-soft);
+}
+
+.soft:empty,
+.menu > p:empty {
+  display: none;
+}
+
+.link {
+  display: inline-grid;
+  align-items: center;
+  justify-self: start;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--teal, var(--ink));
+}
+
+.title {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 24px;
+  color: var(--ink);
+}
+
+.paging,
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.buttons {
+  justify-content: end;
+}
+
+.written header {
+  min-height: 36px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.menu {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.text {
+  font-size: 16px;
+  line-height: 24px;
+  /* Longer lines are hard to read. */
+  max-width: 75ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* As high as its line, so an address alone in a line is easy to hit. */
+.text a {
+  display: inline-block;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.write {
+  display: grid;
+  gap: 12px;
+  padding-block: 12px;
+}
+
+.report {
+  flex-wrap: wrap;
+}
+
+.report .buttons {
+  flex: 1 0 100%;
+}
+
+/* A long text is cut here: the post itself shows all of it. */
+.report .text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+/* On Room's dark glass a card is a lighter part of it. */
+:global([data-learner-theme='studio']) .card {
+  background: var(--row);
+  border-color: var(--line);
+}
+
+/* The three dots beside a text, light on Room's dark glass. */
+:global([data-learner-theme='studio']) .menu [aria-haspopup='menu'] {
+  color: var(--ink-soft);
+}
+
+:global([data-learner-theme='studio'])
+  .menu
+  [aria-haspopup='menu']:is(:hover, :focus-visible, [aria-expanded='true']) {
+  color: var(--ink);
+  background: var(--line);
+}
+
+/* The menu is outside the page's own part. Red does not read in Room's dark one. */
+:root:has([data-learner-theme='studio'] .page) [role='menuitem'][data-danger='true'] {
+  color: #fff;
+}
+
+/* What is under a field stands on Room's dark glass. */
+:global([data-learner-theme='studio']) .write [id$='-error'] {
+  color: var(--ink);
+}
+
+@media (width >= 700px) {
+  .card {
+    padding-inline: 20px;
+  }
+
+  /* On the line of the report. */
+  .report {
+    flex-wrap: nowrap;
+  }
+
+  .report .buttons {
+    flex: none;
+    flex-wrap: nowrap;
+    align-items: start;
+  }
+}
+
+@media (hover: hover) {
+  .report .link {
+    min-height: 24px;
+  }
+
+  .link:hover,
+  .row:hover strong {
+    text-decoration: underline;
+  }
+}
+
+/* On the page of a course, under everything else: a card with one line in it. */
+.entry {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  width: min(100%, 1200px);
+  min-height: 48px;
+  padding: 12px 16px;
+  margin-top: 24px;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+  color: var(--teal, var(--ink));
+  background: var(--glass);
+  border: 1px solid var(--glass-edge);
+  border-radius: 16px;
+}
+
+.entry:hover {
+  text-decoration: underline;
+}

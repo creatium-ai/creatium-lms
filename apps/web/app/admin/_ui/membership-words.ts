@@ -14,6 +14,7 @@ export const MEMBERSHIP_DID: Readonly<Record<string, string>> = {
   'group.person_added': 'added',
   'group.person_removed': 'removed',
   'enrolment.added': 'enrolled',
+  'enrolment.several_added': 'gave courses to people in',
   'enrolment.removed': 'took back the enrollment of',
   'enrolment.due_changed': 'changed the due date of',
   'enrolment.waitlisted': 'put on the waitlist',
@@ -26,6 +27,8 @@ export const MEMBERSHIP_DID: Readonly<Record<string, string>> = {
   'enrolment_rule.created': 'added an enrollment rule to',
   'enrolment_rule.deleted': 'removed an enrollment rule from',
   'enrolment_rule.due_changed': 'changed a due date of',
+  'enrolment_rule.category_added': 'assigned a course category in',
+  'enrolment_rule.category_removed': 'took back a course category in',
 };
 
 /** What follows the name of a person who was enrolled or put in a group. */

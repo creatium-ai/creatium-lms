@@ -22,9 +22,13 @@ export interface DetailsPanelProps {
   mayRead?: ReactNode;
   /** What the people in it are told. */
   announcements?: ReactNode;
+  /** Whether they can write to each other. */
+  discussion?: ReactNode;
   certificates?: ReactNode;
   /** Whether the course gives a grade, for someone who may change it. */
   grades?: ReactNode;
+  /** Which skills finishing it is shown for. */
+  skills?: ReactNode;
   /** What the course asks once it is finished. */
   feedback?: ReactNode;
   /** Only present for authors with catalog settings access. */
@@ -78,8 +82,10 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
           <Facts {...{ course, state, content, tool }} />
         </S.PanelCard>
         {props.announcements}
+        {props.discussion}
         {props.certificates}
         {props.grades}
+        {props.skills}
         {feedback}
         {mayRead}
         {props.catalog}

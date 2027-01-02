@@ -1,6 +1,7 @@
 import type { MyCourse } from '../../../../_api/my-course';
 import { NewsProvider } from '../../../_announcements/CourseNews';
 import { latestNews } from '../../../_announcements/latest';
+import { loadDiscussionLink } from '../../../_community/DiscussionLink';
 import { CourseView } from '../../../_course/CourseView';
 import { ItemView } from '../../../_course/ItemView';
 import { isSingle, itemsOf } from '../../../_course/outline-model';
@@ -42,7 +43,7 @@ async function sampleOf(courseId: string) {
 }
 
 /** A course of several items is a list to choose from; one of a single item opens as that item. */
-async function modulesOf({ course }: MyCourse, openFailed: boolean) {
+async function modulesOf({ course, groups }: MyCourse, openFailed: boolean) {
   const result = await readOutlineOnce(course.id);
   if (!result.ok) {
     return courseRefused(result.failure);
@@ -51,7 +52,7 @@ async function modulesOf({ course }: MyCourse, openFailed: boolean) {
   const { Course, Panel } = await currentTheme();
   const only = isSingle(outline) ? itemsOf(outline)[0] : undefined;
   if (only === undefined) {
-    return <Course course={toCourse(outline, course.description)} />;
+    return <Course course={{ ...toCourse(outline, course.description), groups }} />;
   }
   const about = course.description;
   return (
@@ -84,6 +85,7 @@ export default learnerPage<Props>(async ({ me }, { params, searchParams }) => {
   const course = result.data;
   // Asked for beside the lessons, and never fails.
   const grades = loadMyGrades(course.course.id);
+  const discussion = loadDiscussionLink(me, course.course.id);
   const openFailed = (await searchParams).open === 'failed';
   // One that closed still lists its lessons, which open nothing.
   const hasLessons = (course.itemCounts?.total ?? 0) > 0;
@@ -95,6 +97,7 @@ export default learnerPage<Props>(async ({ me }, { params, searchParams }) => {
     <NewsProvider news={news}>
       {await shown}
       {await grades}
+      {await discussion}
     </NewsProvider>
   );
 });

@@ -3,10 +3,13 @@
 import { ASSIGN_FILE_LIMITS } from '@open-lms/contracts';
 import { FileDrop } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX } from 'react';
+import { ActionLink } from '../../../_ui/parts';
 import { saveCsv } from '../../people/_import/csv-file';
 import { FileNeeds, FileProblem } from '../../people/_import/FileParts';
 import * as S from '../../people/_import/styles';
 import * as C from '../_copy/assign-file';
+import { FROM_LIST } from '../_copy/enrolment-list';
+import { ENROLMENT_LIST_PATH } from '../_list/list-state';
 import type { AssignRun } from './useAssignFile';
 
 const ACCEPT = '.csv,text/csv';
@@ -40,6 +43,9 @@ export function Choosing({ stage, problem, choose, checkAgain }: AssignRun): JSX
           value={null}
           onChange={(file) => (file ? choose(file) : undefined)}
         />
+        <div>
+          <ActionLink href={ENROLMENT_LIST_PATH}>{FROM_LIST}</ActionLink>
+        </div>
       </S.Panel>
       <FileNeeds
         title={C.COLUMNS_TITLE}

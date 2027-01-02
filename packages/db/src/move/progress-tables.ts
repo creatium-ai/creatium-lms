@@ -25,6 +25,12 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
     table: schema.courseRenewals,
     moves: columns('id organisation_id enrolment_id certificate_id started_at finished_at'),
   },
+  {
+    table: schema.learnerNotes,
+    moves: columns(
+      `id organisation_id user_id course_id item_id text at_seconds version created_at updated_at`,
+    ),
+  },
   { table: schema.surveyAsked, moves: columns('enrolment_id organisation_id outcome') },
   {
     table: schema.surveyAnswers,
@@ -84,10 +90,37 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
     ),
   },
   {
+    table: schema.communitySettings,
+    moves: columns('organisation_id enabled version'),
+  },
+  {
+    table: schema.communityCourses,
+    moves: columns('course_id organisation_id enabled version'),
+  },
+  {
+    table: schema.communityPosts,
+    moves: columns(
+      `id organisation_id course_id parent_id author_id title body version created_at edited_at
+       deleted_at closed_at pinned_at last_activity_at`,
+    ),
+    // A post before its replies: the database refuses a reply to a post it does not know.
+    order: [
+      { by: sql`(community_posts.parent_id is not null)`, type: 'boolean' },
+      { by: sql`community_posts.id`, type: 'uuid' },
+    ],
+  },
+  {
+    table: schema.communityReports,
+    moves: columns(
+      `id organisation_id post_id reporter_id created_at kept_title kept_body kept_author_id
+       kept_with_post`,
+    ),
+  },
+  {
     table: schema.notifications,
     moves: columns(
       `id organisation_id title message audience audience_name team_id audience_course_id
-       course_id send_at sent_at reminder reminded automatic`,
+       course_id send_at sent_at reminder reminded automatic community_post_id`,
     ),
   },
   {

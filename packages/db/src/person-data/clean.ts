@@ -79,6 +79,9 @@ export const cleanState = cleanColumn('state');
 export const cleanLive = cleanColumn('live');
 export const cleanRecord = cleanColumn('record');
 export const cleanAnswers = cleanColumn('answers');
+/** Both are text somebody typed. */
+export const cleanPost = (row: PersonRow, email: string): PersonRow =>
+  cleanColumn('title')(cleanColumn('body')(row, email), email);
 
 /** An object can be a person too. Only a thing to learn from is kept, by its id and its names. */
 function activityOf(object: unknown): unknown {

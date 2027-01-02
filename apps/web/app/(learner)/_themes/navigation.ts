@@ -1,5 +1,5 @@
-import { INBOX_PATH, LEARNER_HOME } from '../_ui/routes';
-import type { Section } from './types';
+import { COMMUNITY_PATH, INBOX_PATH, LEARNER_HOME, NOTES_PATH } from '../_ui/routes';
+import type { LearnerPerson, Section } from './types';
 
 /** The learner menu. Every theme draws these same items, in its own way. */
 export interface MenuItem {
@@ -13,7 +13,15 @@ export const NAVIGATION: readonly MenuItem[] = [
   { section: 'home', label: 'Home', href: LEARNER_HOME },
   { section: 'courses', label: 'Courses', href: '/courses' },
   { section: 'progress', label: 'Progress', href: '/analytics' },
+  { section: 'community', label: 'Community', href: COMMUNITY_PATH },
 ];
+
+/** The menu of one person: Community is there only while the company has it on. */
+export const menuFor = (
+  person: LearnerPerson,
+  menu: readonly MenuItem[] = NAVIGATION,
+): readonly MenuItem[] =>
+  menu.filter(({ section }) => section !== 'community' || person.hasCommunity === true);
 
 const SUBPAGE = 'true';
 export interface OpenSection {
@@ -23,7 +31,8 @@ export interface OpenSection {
 }
 
 /**
- * Which menu item an address belongs to. Skills open from the home. Settings opens from
+ * Which menu item an address belongs to. Skills open from the home, and the
+ * person's notes from their courses. Settings opens from
  * the account menu, so it marks nothing here.
  */
 export function openSection(
@@ -33,10 +42,16 @@ export function openSection(
   if (pathname === INBOX_PATH) {
     return null;
   }
+  if (pathname === NOTES_PATH) {
+    return { section: 'courses', current: SUBPAGE };
+  }
   if (pathname.startsWith('/skills/')) {
     return { section: 'home', current: SUBPAGE };
   }
-  const found = menu.find(({ href }) => pathname === href || pathname.startsWith(`${href}/`));
+  // The page of Community is under the home, and is no part of it: the longest address is the one.
+  const [found] = menu
+    .filter(({ href }) => pathname === href || pathname.startsWith(`${href}/`))
+    .sort((a, b) => b.href.length - a.href.length);
   return found
     ? { section: found.section, current: found.href === pathname ? 'page' : SUBPAGE }
     : null;

@@ -5,7 +5,7 @@ import { fetchMe } from '../me';
 
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 
-it.each([{}, { hasCatalog: true }, { catalogCheckFailed: true }])(
+it.each([{}, { hasCatalog: true }, { catalogCheckFailed: true }, { hasCommunity: true }])(
   'keeps catalog information alongside the account menu flag: %j',
   async (catalog) => {
     const me = { ...personWith(), manyLms: true, ...catalog };

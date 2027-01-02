@@ -7,6 +7,7 @@ import * as schema from '../schema.js';
 import { createScimToken } from '../scim-tokens.js';
 import { seedCompanyPolicy } from './company-policy-seeds.js';
 import { launchCmi5, seedCmi5Package } from './cmi5-seeds.js';
+import { seedCommunity } from './community-seeds.js';
 import { LINK_CONTENT, seedEnrolment } from './course-seeds.js';
 import { FILE_ITEM, seedLessonFile } from './file-seeds.js';
 import { seedEveryLtiTable } from './lti-seeds.js';
@@ -138,11 +139,32 @@ async function seedOwnField(db: TestDb, organisationId: string, userId: string):
     .values({ organisationId, userId, fieldId, kind, isUnique, optionId: option.id });
 }
 
+async function seedCourseGroup(db: TestDb, enrolment: typeof schema.enrolments.$inferSelect) {
+  const { organisationId, courseId, userId } = enrolment;
+  const place = { organisationId, courseId };
+  const [group] = await db
+    .insert(schema.courseGroups)
+    .values({ ...place, name: 'Real class' })
+    .returning();
+  await db.insert(schema.courseGroupMembers).values({ ...place, groupId: group.id, userId });
+  const [set] = await db
+    .insert(schema.courseGroupSets)
+    .values({ ...place, name: 'Real classes' })
+    .returning();
+  await db
+    .insert(schema.courseGroupSetGroups)
+    .values({ ...place, setId: set.id, groupId: group.id });
+}
+
 /** An organisation with at least one row in every table that belongs to one. */
 export async function seedEveryTable(db: TestDb): Promise<string> {
   const org = await seedOrganisation(db);
   await db.insert(schema.organisationSetups).values({ organisationId: org });
   const lead = await seedPerson(db, org, { externalId: `real-${org}`, status: 'active' });
+  const head = await seedPerson(db, org);
+  await db
+    .insert(schema.workDetails)
+    .values({ organisationId: org, userId: lead, directManagerId: head, startDate: '2024-03-01' });
   await db.insert(schema.companyMoves).values({
     organisationId: org,
     startedBy: lead,
@@ -187,6 +209,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     .values({ organisationId: org, userId: lead, courseId: course.id })
     .returning();
   await seedSurvey(db, enrolment);
+  await seedCourseGroup(db, enrolment);
   await seedCertificate(db, enrolment);
   const [attempt] = await db
     .insert(schema.attempts)
@@ -209,6 +232,10 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   const told = await seedEnrolment(db, org);
   await seedCmi5Package(db, org, told.courseId);
   await launchCmi5(db, told);
+  await seedCommunity(db, org, lead, told.userId);
+  await db
+    .insert(schema.communityCourses)
+    .values({ organisationId: org, courseId: told.courseId, enabled: false, version: 1 });
   await db
     .insert(schema.packageLeftovers)
     .values({ organisationId: org, storagePrefix: `scorm/${org}/deleted/` });
@@ -250,6 +277,9 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.enrolmentRules)
     .values({ organisationId: org, courseId: course.id, kind: 'organisation', dueDays: 30 });
+  await db
+    .insert(schema.categoryRules)
+    .values({ organisationId: org, category: 'Real category', kind: 'organisation' });
   const [path] = await db
     .insert(schema.learningPaths)
     .values({ organisationId: org, title: 'Real path' })
@@ -411,6 +441,14 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     userId: lead,
     keyHash: createHash('sha256').update(`calendar ${org}`).digest('hex'),
   });
+  await db.insert(schema.learnerNotes).values({
+    id: randomUUID(),
+    organisationId: org,
+    userId: lead,
+    courseId: course.id,
+    text: 'Real note',
+    atSeconds: 83,
+  });
   await db.insert(schema.personInvites).values({
     organisationId: org,
     userId: lead,
@@ -435,5 +473,8 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.assessmentSkills)
     .values({ organisationId: org, courseItemId: test, skillId: skill.id });
+  await db
+    .insert(schema.courseSkills)
+    .values({ organisationId: org, courseId: course.id, skillId: skill.id });
   return org;
 }

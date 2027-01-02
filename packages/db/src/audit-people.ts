@@ -8,6 +8,8 @@ const PERSON_FIELDS = [
   'externalId',
   'invite',
   'ownFields',
+  'directManager',
+  'startDate',
 ] as const;
 export type PersonField = (typeof PERSON_FIELDS)[number];
 

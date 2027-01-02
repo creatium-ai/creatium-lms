@@ -74,13 +74,15 @@ A day ends at midnight UTC, so an email can arrive in the evening of the day bef
 
 ## Weekly emails to team managers
 
-With **Due date reminders** on, check **Also email team managers once a week**. This option starts off unchecked. Turning reminders off stops both emails and keeps your choices.
+With **Due date reminders** on, choose what team managers hear once a week: **Who is late**, **Who finished a course**, or both. Both start off unchecked. Turning reminders off stops all of these emails and keeps your choices.
 
-Both settings must be on when the week starts on Monday at midnight UTC. In America that is Sunday evening. Each manager gets one email for all the teams they manage and the teams below them. Managers never appear on their own lists. If no one else is late, they get no email.
+The settings must be on when the week starts on Monday at midnight UTC. In America that is Sunday evening. Each manager gets one email of each kind for all the teams they manage and the teams below them. Managers never appear on their own lists. If there is no one to name, they get no email.
 
 If a sign-in group makes someone a manager, they get the email if they signed in on the web in the last 7 days. A manager role given directly always counts.
 
-The email lists up to 20 people with overdue courses, starting with those who are furthest behind, and up to 5 courses for each. It links to **Analytics**. A learning path's due date counts even if the course has no due date of its own.
+The email about who is late lists up to 20 people with overdue courses, starting with those who are furthest behind, and up to 5 courses for each. It links to **Analytics**. A learning path's due date counts even if the course has no due date of its own.
+
+The email about who finished a course lists the people who did from Monday to Sunday of the week before, with the course and the day. It also lists up to 20 people and 5 courses for each.
 
 ## If an email does not arrive
 

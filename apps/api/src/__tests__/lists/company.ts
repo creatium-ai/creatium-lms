@@ -3,6 +3,7 @@ import { schema } from '@open-lms/db';
 import { LINK_CONTENT, seedCompanyPolicy, seedCourse } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../world.js';
 import { ALIKE, at, each, idOf, idsOf, KEPT, nameOf, skillNameOf, uniqueNameOf } from './alike.js';
+import { seedCommunityLists } from './community-rows.js';
 import { enrol, giveCourse, givePaths, seedCourses, seedPaths } from './course-rows.js';
 import { seedNotifications } from './notification-rows.js';
 import { keepListSession } from './session.js';
@@ -21,6 +22,8 @@ export interface SeededRows {
   paths: string[];
   items: string[];
   events: string[];
+  notifications: string[];
+  posts: string[];
 }
 
 /** What the lists of the company are about: each has hundreds of rows with nothing to tell apart. */
@@ -41,6 +44,8 @@ export interface ListedCompany {
   path: string;
   group: string;
   unit: string;
+  /** A post of Community with hundreds of replies. */
+  post: string;
   job: string;
   rows: SeededRows;
 }
@@ -207,7 +212,11 @@ export async function openListedCompany(): Promise<ListedCompany> {
   const unit = await seedUnits(db, organisationId);
   const job = await seedJobTitlesAndSkills(db, organisationId, [learner.id, ...people]);
   const { items, events } = await seedLibraryAndLog(db, organisationId);
-  const rows = { people, groups, courses, deleted, enrolled, paths, items, events };
+  const posts = await seedCommunityLists(db, { organisationId, people });
+  const rows: SeededRows = {
+    ...{ people, groups, courses, deleted, enrolled, paths, items, events },
+    ...{ notifications: [], posts },
+  };
   const acceptedBy = people.filter((_, i) => i % 2 === 0);
   const policy = await seedCompanyPolicy(db, organisationId, { acceptedBy });
   const question = crypto.randomUUID();
@@ -216,6 +225,7 @@ export async function openListedCompany(): Promise<ListedCompany> {
     path: paths[KEPT],
     group: groups[KEPT],
     unit,
+    post: posts[KEPT],
     question,
     policy,
   };

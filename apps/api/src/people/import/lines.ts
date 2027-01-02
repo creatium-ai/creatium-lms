@@ -3,6 +3,7 @@ import { type OwnFieldRow } from '@open-lms/db';
 import { givenNames, readTable, type Columns } from './columns.js';
 import { decodeFile, type Encoding } from './decode.js';
 import { fileFault } from './fault.js';
+import { MANAGER, START_DATE, workHeadings } from './work-columns.js';
 
 type Column = 'email' | 'name' | 'team' | 'role';
 const COLUMNS: Columns<Column> = {
@@ -19,9 +20,11 @@ const COLUMNS: Columns<Column> = {
   ]),
   needed: ['email'],
 };
-// Every name above is reserved, so no field of the company can take the place of one.
+// Every name above is reserved, so no field of the company can take the place of one. Those of the
+// work columns give way to a field that had the name first.
 const columnsWith = (fields: readonly OwnFieldRow[]): Columns<string> => ({
   ...COLUMNS,
+  knownAs: new Map([...COLUMNS.knownAs, ...workHeadings(fields)]),
   given: givenNames(fields.map(({ name }) => name)),
 });
 
@@ -31,6 +34,8 @@ export interface ImportLine {
   cells: Record<Column, string>;
   /** The cells of the company's own fields, in the order of the file's `ownFields`. */
   own: string[];
+  /** The cells of the direct manager and the start date, in a file that has a column for one. */
+  work?: { manager: string; startDate: string };
   /** Set when the line can be read far enough to know who it is about. */
   email?: string;
   /** Why it cannot, when it cannot. */
@@ -69,6 +74,12 @@ const ownFieldsAt = (fields: readonly OwnFieldRow[], places: ReadonlyMap<string,
     .filter(({ at }) => at >= 0)
     .sort((one, other) => one.at - other.at);
 
+/** Where the work columns are, or undefined in a file without any. */
+function workAt(places: ReadonlyMap<string, number>) {
+  const [manager, startDate] = [places.get(MANAGER), places.get(START_DATE)];
+  return manager === undefined && startDate === undefined ? undefined : { manager, startDate };
+}
+
 /**
  * Reads the whole file, or throws what is wrong with it as a whole. Nothing is looked up: `fields`
  * are the company's own that a column may be for.
@@ -77,6 +88,7 @@ export function readFile(bytes: Buffer, fields: readonly OwnFieldRow[] = []): Im
   const { text, encoding } = decodeFile(bytes);
   const { places, width, ignored, records } = readTable(text, columnsWith(fields));
   const ownFields = ownFieldsAt(fields, places);
+  const work = workAt(places);
   const seen = new Set<string>();
   const lines: ImportLine[] = [];
   for (const { line, cells } of records) {
@@ -93,7 +105,13 @@ export function readFile(bytes: Buffer, fields: readonly OwnFieldRow[] = []): Im
     };
     const extra = cells.slice(width).some((more) => more.trim() !== '');
     const who = extra ? ({ problem: 'extra_cells' } as const) : whoIs(typed.email, seen);
-    lines.push({ line, cells: typed, own: ownFields.map(({ at }) => cellAt(at)), ...who });
+    lines.push({
+      ...{ line, cells: typed, own: ownFields.map(({ at }) => cellAt(at)) },
+      ...(work && {
+        work: { manager: cellAt(work.manager), startDate: cellAt(work.startDate) },
+      }),
+      ...who,
+    });
   }
   if (lines.length === 0) {
     throw fileFault('file.empty', 'The file names its columns but no people');

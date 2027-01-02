@@ -9,6 +9,7 @@ import { CHANGED, UNKNOWN } from './copy';
 const settingsOf = (now: Reminders): ReminderSettings => ({
   enabled: now.enabled,
   managers: now.managers,
+  completions: now.completions,
   daysBefore: now.daysBefore,
   daysAfter: now.daysAfter,
 });
@@ -18,6 +19,7 @@ const hasSameDays = (some: readonly number[], others: readonly number[]): boolea
 const isSame = (one: ReminderSettings, other: ReminderSettings): boolean =>
   one.enabled === other.enabled &&
   one.managers === other.managers &&
+  one.completions === other.completions &&
   hasSameDays(one.daysBefore, other.daysBefore) &&
   hasSameDays(one.daysAfter, other.daysAfter);
 

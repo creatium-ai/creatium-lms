@@ -1,7 +1,7 @@
 'use client';
 
 import { ThemeProvider, type ThemeOptions } from '@mui/material/styles';
-import { createMakerTheme, makerAdditiveTokens as extra } from '@open-lms/maker-ui';
+import { createMakerTheme, makerAdditiveTokens as extra, type MakerSkin } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
 
 const WHITE = '#ffffff';
@@ -23,6 +23,7 @@ const surface = {
   muted: GLASS,
   action: SOLID,
   actionPressed: PRESSED,
+  selected: SOLID,
   actionSecondary: CLEAR,
   tertiaryHover: GLASS,
   tertiaryPressed: LINE,
@@ -52,16 +53,23 @@ const noShadow = {
   actionSecondaryHover: 'none',
   actionSecondaryPressed: 'none',
 };
+/** Initials as in the corner of the frame: the pale circle of the light looks has dark words. */
+const skin: MakerSkin = {
+  avatar: () => ({ color: NIGHT, background: WHITE }),
+};
 const notice = { bg: 'rgb(0 0 0 / 42%)', bar: WHITE };
 
 /** The shared parts read Maker's tokens. These are the same tokens in Room's dark glass. */
 const colors = {
   maker: {
+    skin,
     surface,
     gradients: flat,
     shadows: noShadow,
     text: { primary: WHITE, secondary: SOFT, onAction: ON_SOLID, disabled: SOFT },
     border: { default: LINE, bold: WHITE, focused: WHITE },
+    // The fields stay white: only what stands on the glass itself is changed.
+    input: { color: { label: WHITE, toggleOnHover: PRESSED } },
     lozenge: { success: { bg: GLASS, fg: WHITE } },
     scale: {
       teal: { 500: 'rgb(255 255 255 / 88%)', 600: WHITE, 700: WHITE, 800: WHITE },

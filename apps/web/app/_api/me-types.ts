@@ -15,6 +15,8 @@ export interface Me {
   /** Set when the account has, or may make, more than this one LMS. */
   manyLms?: true;
   hasCatalog?: true;
+  /** Community is on in this LMS. */
+  hasCommunity?: true;
   catalogCheckFailed?: true;
 }
 

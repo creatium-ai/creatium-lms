@@ -14,6 +14,16 @@ export const LESSON_SECTIONS: Readonly<Record<string, Section>> = {
       ['completed_at', 'Completed'],
     ],
   },
+  lesson_notes: {
+    title: 'Your own notes',
+    columns: [
+      ['created_at', 'Written'],
+      COURSE,
+      ['lesson', 'Lesson'],
+      ['at_seconds', 'Second of the video'],
+      ['text', 'Note'],
+    ],
+  },
   practice_scores: {
     title: 'Scores with coaches and roleplays',
     columns: [

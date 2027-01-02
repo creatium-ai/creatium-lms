@@ -1,4 +1,10 @@
-import type { BrandLook, CalendarLink, LearnerThemeId, MyCompanyPolicy } from '@open-lms/contracts';
+import type {
+  BrandLook,
+  CalendarLink,
+  LearnerThemeId,
+  MyCompanyPolicy,
+  NoticeChoices,
+} from '@open-lms/contracts';
 import type { LmsRow } from '../../_lms/row';
 import type { ComponentType, ReactNode } from 'react';
 import type { MyCourse, MyCourseList } from '../../_api/my-course';
@@ -8,7 +14,7 @@ import type { Connector, Course, Learning, Upskill } from '../_learning/model';
 import type { LearnerPath } from '../_learning/paths';
 import type { Enroll, OfferList } from '../_courses/offers';
 
-export type Section = 'home' | 'courses' | 'progress' | 'settings';
+export type Section = 'home' | 'courses' | 'progress' | 'community' | 'settings';
 
 export interface LearnerPerson {
   name: string;
@@ -18,6 +24,8 @@ export interface LearnerPerson {
   canAssignCourses?: true;
   /** Set when their account has, or may make, more than this one LMS. */
   manyLms?: true;
+  /** Community is on, so the menu leads to it. */
+  hasCommunity?: true;
 }
 
 /** What the account menu shows of the person beside their name. */
@@ -101,6 +109,8 @@ export interface SettingsProps {
   calendar?: CalendarLink | 'failed';
   /** The company's published policies, once it has one. */
   policies?: readonly MyCompanyPolicy[];
+  /** The emails and alerts they get, and which of them they turned off. */
+  notices?: NoticeChoices['items'];
 }
 
 /**

@@ -4,6 +4,7 @@ import { readAiCoachToEdit } from '../../../../../_api/ai-coach';
 import { fetchAiProviders } from '../../../../../_api/ai-provider';
 import { fetchPolicies } from '../../../../../_api/company-policies';
 import { fetchConnectorApps } from '../../../../../_api/connector-apps';
+import { fetchCommunitySettings } from '../../../../../_api/community';
 import { fetchCreatium } from '../../../../../_api/creatium';
 import { fetchLtiTools } from '../../../../../_api/lti-tools';
 import { loadMailSettings } from '../../../../../_api/mail';
@@ -15,6 +16,7 @@ vi.mock('../../../../../_api/ai-coach', () => ({ readAiCoachToEdit: vi.fn() }));
 vi.mock('../../../../../_api/ai-provider', () => ({ fetchAiProviders: vi.fn() }));
 vi.mock('../../../../../_api/company-policies', () => ({ fetchPolicies: vi.fn() }));
 vi.mock('../../../../../_api/connector-apps', () => ({ fetchConnectorApps: vi.fn() }));
+vi.mock('../../../../../_api/community', () => ({ fetchCommunitySettings: vi.fn() }));
 vi.mock('../../../../../_api/creatium', () => ({ fetchCreatium: vi.fn() }));
 vi.mock('../../../../../_api/lti-tools', () => ({ fetchLtiTools: vi.fn() }));
 vi.mock('../../../../../_api/mail', () => ({ loadMailSettings: vi.fn() }));
@@ -24,6 +26,7 @@ vi.mock('../../../../../_api/setup', () => ({ fetchSetup: vi.fn() }));
 const READERS: Record<string, unknown> = {
   general: fetchSetup,
   policies: fetchPolicies,
+  community: fetchCommunitySettings,
   email: loadMailSettings,
   ai: fetchAiProviders,
   'ai-coach': readAiCoachToEdit,
@@ -47,6 +50,8 @@ describe('how a settings page stands', () => {
     ['policies', { items: [] }, 'None'],
     ['policies', { items: [{ version: 0 }, { version: 2 }] }, '1 published'],
     ['policies', { items: [{ version: 2, stoppedAt: '2027-01-01T10:00:00Z' }] }, 'None'],
+    ['community', { enabled: false }, 'Off'],
+    ['community', { enabled: true }, 'On'],
     ['email', { source: 'none' }, 'Not set up'],
     ['email', { source: 'server' }, 'Set on the server'],
     ['email', { source: 'saved', settings: { fromAddress: SENDER } }, SENDER],
