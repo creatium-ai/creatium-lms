@@ -21,6 +21,7 @@ import type { Api } from '../../http/route.js';
 import { registerCertificateDownloadRoutes } from '../certificate-download.js';
 import { registerCourseCertificateRoutes } from '../course-certificates.js';
 import { registerLearningRoutes } from '../learning.js';
+import { registerMyTimeZoneRoute } from '../my-time-zone.js';
 
 let t: OpenTestDb;
 let who: SeededEnrolment;
@@ -45,6 +46,7 @@ function register(api: Api) {
   });
   registerCourseCertificateRoutes(api, db);
   registerCertificateDownloadRoutes(api, db);
+  registerMyTimeZoneRoute(api, db);
 }
 
 function as(id = who.userId, organisationId = who.organisationId) {
@@ -211,51 +213,90 @@ describe('private course certificate', () => {
     await as().get(download(id)).expect(200);
   });
 
-  it('expires the same award on both reads and denies its PDF at UTC midnight', async () => {
-    await name();
-    await enable(1);
-    const actor = unnamed(who.organisationId);
-    await markComplete(t.db, actor, { ...who, day: '2020-01-31', reason: 'Completed in class' });
-    const [{ id }] = await awards();
-    const details = `/me/certificates/${id}`;
-    const url = download(id);
-    const snapshot = async () => {
-      const { rows } = await t.db.execute(
-        sql`select id, expires_on::text, withdrawn_at is not null as withdrawn
-            from course_certificates where enrolment_id = ${who.id}`,
-      );
-      return rows;
-    };
-    const dates = { completedOn: '2020-01-31', expiresOn: '2020-02-29' };
-    const issued = { id, expires_on: dates.expiresOn, withdrawn: false };
-    expect(await snapshot()).toEqual([issued]);
-    vi.useFakeTimers({ toFake: ['Date'] });
-    try {
-      const cases = [
-        ['2020-02-28T23:59:59.999Z', 'valid', 200],
-        ['2020-02-29T00:00:00.000Z', 'expired', 404],
-      ] as const;
-      for (const [instant, status, pdf] of cases) {
-        vi.setSystemTime(new Date(instant));
-        const courseAward = await as().get(lookup()).expect(200);
-        expect(courseAward.body).toMatchObject({ ...dates, certificateId: id, status });
-        const byId = await as().get(details).expect(200);
-        expect(byId.body).toMatchObject({ ...dates, status });
-        await as().get(url).expect(pdf);
-        expect(await snapshot()).toEqual([issued]);
+  it.each([
+    ['02:00 in India', 'Asia/Calcutta', '2026-01-01T20:30:00Z', '2026-01-02', '2 January 2026'],
+    [
+      '20:00 in New York',
+      'America/New_York',
+      '2026-01-02T01:00:00Z',
+      '2026-01-01',
+      '1 January 2026',
+    ],
+  ])(
+    'shows the own day of the learner on the page and in the PDF: %s',
+    async (_when, timeZone, finished, completedOn, printed) => {
+      await name();
+      await enable();
+      await as().put('/me/time-zone').send({ timeZone }).expect(200);
+      await t.db
+        .update(schema.enrolments)
+        .set({ completedAt: new Date(finished) })
+        .where(eq(schema.enrolments.id, who.id));
+      // Somebody who looks from another zone, and the learner after a journey, read the same day.
+      await as(admin).put('/me/time-zone').send({ timeZone: 'Pacific/Auckland' }).expect(200);
+      for (const next of [timeZone, 'Pacific/Auckland']) {
+        await as().put('/me/time-zone').send({ timeZone: next }).expect(200);
+        const { body } = await as().get(lookup()).expect(200);
+        expect(body).toMatchObject({ completedOn });
+        const file = await as().get(download(body.certificateId)).expect(200);
+        expect((file.body as Buffer).toString('latin1')).toContain(`(Completed ${printed})`);
       }
-    } finally {
-      vi.useRealTimers();
-    }
-    await takeBackMark(t.db, actor, who);
-    expect((await as().get(details).expect(200)).body).toMatchObject({
-      ...dates,
-      status: 'withdrawn',
-    });
-    expect(await snapshot()).toEqual([{ ...issued, withdrawn: true }]);
-    await as().get(lookup()).expect(404);
-    await as().get(url).expect(404);
-  });
+    },
+  );
+
+  it.each([
+    ['UTC without a zone', null, '2020-02-29T00:00:00.000Z'],
+    ['New York', 'America/New_York', '2020-02-29T05:00:00.000Z'],
+    ['India', 'Asia/Kolkata', '2020-02-28T18:30:00.000Z'],
+  ])(
+    'expires the same award on both reads and denies its PDF at midnight in %s',
+    async (_where, timeZone, midnight) => {
+      await t.db.update(schema.users).set({ timeZone }).where(eq(schema.users.id, who.userId));
+      await name();
+      await enable(1);
+      const actor = unnamed(who.organisationId);
+      await markComplete(t.db, actor, { ...who, day: '2020-01-31', reason: 'Completed in class' });
+      const [{ id }] = await awards();
+      const details = `/me/certificates/${id}`;
+      const url = download(id);
+      const snapshot = async () => {
+        const { rows } = await t.db.execute(
+          sql`select id, expires_on::text, withdrawn_at is not null as withdrawn
+            from course_certificates where enrolment_id = ${who.id}`,
+        );
+        return rows;
+      };
+      const dates = { completedOn: '2020-01-31', expiresOn: '2020-02-29' };
+      const issued = { id, expires_on: dates.expiresOn, withdrawn: false };
+      expect(await snapshot()).toEqual([issued]);
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        const cases = [
+          [Date.parse(midnight) - 1, 'valid', 200],
+          [Date.parse(midnight), 'expired', 404],
+        ] as const;
+        for (const [instant, status, pdf] of cases) {
+          vi.setSystemTime(new Date(instant));
+          const courseAward = await as().get(lookup()).expect(200);
+          expect(courseAward.body).toMatchObject({ ...dates, certificateId: id, status });
+          const byId = await as().get(details).expect(200);
+          expect(byId.body).toMatchObject({ ...dates, status });
+          await as().get(url).expect(pdf);
+          expect(await snapshot()).toEqual([issued]);
+        }
+      } finally {
+        vi.useRealTimers();
+      }
+      await takeBackMark(t.db, actor, who);
+      expect((await as().get(details).expect(200)).body).toMatchObject({
+        ...dates,
+        status: 'withdrawn',
+      });
+      expect(await snapshot()).toEqual([{ ...issued, withdrawn: true }]);
+      await as().get(lookup()).expect(404);
+      await as().get(url).expect(404);
+    },
+  );
 
   it('denies a deactivated account even with an old session and known award ID', async () => {
     const url = download(await earn());

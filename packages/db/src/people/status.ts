@@ -23,7 +23,8 @@ export const deactivate: Step<AccountScene> = async ({ tx, actor, policy }, targ
   }
   await tx
     .update(users)
-    .set({ status: 'deactivated', deactivatedAt: sql`now()` })
+    // The zone is kept only for certificates still to come.
+    .set({ status: 'deactivated', deactivatedAt: sql`now()`, timeZone: null })
     .where(eq(users.id, target.row.id));
   // Otherwise reactivating them would bring a link back that nobody sent again.
   await cancelLiveInvite(tx, target.row.id);

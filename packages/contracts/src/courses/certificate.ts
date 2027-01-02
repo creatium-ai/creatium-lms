@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MyNameBody } from '../people.js';
+import { dayIn } from '../time-zone.js';
 import type { Enrolment } from './enrolment.js';
 
 /** No policy means off. A null term gives a certificate that never expires. */
@@ -15,7 +16,7 @@ const Identity = z.strictObject({
   userId: z.guid().toLowerCase(),
 });
 
-/** The award follows the recorded completion instant. Calendar days always use UTC. */
+/** The award follows the recorded completion instant, as the day it is in UTC. */
 const CompletedAt = z.iso
   .datetime({ offset: true })
   .transform((value) => new Date(value).toISOString())
@@ -118,6 +119,11 @@ export function courseCertificate(
   return { status: last ? 'renewed' : 'issued', certificate };
 }
 
-export function certificateExpired(certificate: CourseCertificate, now: Date): boolean {
-  return certificate.expiresOn !== null && dayOf(now.toISOString()) >= certificate.expiresOn;
+/** From the start of that day for its holder, so never before the day printed on it. */
+export function certificateExpired(
+  { expiresOn }: Pick<CourseCertificate, 'expiresOn'>,
+  now: Date,
+  timeZone: string | null,
+): boolean {
+  return expiresOn !== null && dayIn(now, timeZone) >= expiresOn;
 }

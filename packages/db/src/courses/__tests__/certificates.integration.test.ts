@@ -42,6 +42,8 @@ beforeEach(async () => {
 
 const setName = (displayName: string | null) =>
   t.db.update(users).set({ displayName }).where(eq(users.id, who.userId));
+const setZone = (timeZone: string | null) =>
+  t.db.update(users).set({ timeZone }).where(eq(users.id, who.userId));
 const setTitle = (value: string) =>
   t.db.update(courses).set({ title: value }).where(eq(courses.id, who.courseId));
 const enable = (validForMonths: number | null = null) =>
@@ -165,6 +167,74 @@ describe('issuing certificates on completion', () => {
       ['2024-02-22', '2024-03-29'],
       ['2024-05-31', '2024-06-30'],
     ]);
+  });
+
+  it.each([
+    ['02:00 in India', 'Asia/Kolkata', '2026-01-01T20:30:00Z', '2026-01-02', '2026-02-02'],
+    ['20:00 in New York', 'America/New_York', '2026-01-02T01:00:00Z', '2026-01-01', '2026-02-01'],
+    [
+      'a minute before midnight in India',
+      'Asia/Kolkata',
+      '2026-01-31T18:29:00Z',
+      '2026-01-31',
+      '2026-02-28',
+    ],
+    ['midnight in India', 'Asia/Kolkata', '2026-01-31T18:30:00Z', '2026-02-01', '2026-03-01'],
+    [
+      'the last evening of a month in New York',
+      'America/New_York',
+      '2026-02-01T04:59:00Z',
+      '2026-01-31',
+      '2026-02-28',
+    ],
+    [
+      'summer time in New York',
+      'America/New_York',
+      '2026-07-01T03:30:00Z',
+      '2026-06-30',
+      '2026-07-30',
+    ],
+    ['no zone known', null, '2026-01-01T20:30:00Z', '2026-01-01', '2026-02-01'],
+    [
+      'a zone this server does not know',
+      'West/Nowhere',
+      '2026-01-01T20:30:00Z',
+      '2026-01-01',
+      '2026-02-01',
+    ],
+  ])(
+    'has the own day of the learner: %s',
+    async (_when, zone, finished, completedOn, expiresOn) => {
+      await enable(1);
+      await setZone(zone);
+      await complete(new Date(finished));
+      expect(await records()).toMatchObject([
+        { completedAt: new Date(finished), completedOn, expiresOn, recipient: name },
+      ]);
+    },
+  );
+
+  it('keeps the day when the learner travels later, and uses the new zone for the next one', async () => {
+    await enable(1);
+    await setZone('Asia/Kolkata');
+    await complete(new Date('2026-01-01T20:30:00Z'));
+    const first = await records();
+    await setZone('America/New_York');
+    expect(await records()).toEqual(first);
+    await complete(new Date('2026-06-02T01:00:00Z'));
+    expect((await records()).map((a) => a.completedOn)).toEqual(['2026-01-02', '2026-06-01']);
+  });
+
+  it('keeps a day an admin chose, whatever the zone of the learner', async () => {
+    await enable();
+    await setZone('Pacific/Auckland');
+    const actor = {
+      id: await seedPerson(t.db, who.organisationId),
+      organisationId: who.organisationId,
+      requestId: 'sample',
+    };
+    await markComplete(t.db, actor, { ...who, day, reason: 'In person' });
+    expect(await records()).toMatchObject([{ completedOn: day }]);
   });
 
   it('uses the marked day, withdraws on undo and can restore the mark without extending the term', async () => {

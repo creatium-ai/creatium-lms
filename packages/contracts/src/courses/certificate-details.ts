@@ -7,6 +7,8 @@ export interface CertificateRecord {
   company: string;
   withdrawn: boolean;
   shared: boolean;
+  /** Of the holder. UTC when it is not known. */
+  timeZone: string | null;
 }
 
 /** The only fields needed to render a certificate. No account or enrolment identifiers. */
@@ -23,7 +25,7 @@ function status(record: CertificateRecord, now: Date): CertificateDetails['statu
   if (record.withdrawn) {
     return 'withdrawn';
   }
-  return certificateExpired(record.award, now) ? 'expired' : 'valid';
+  return certificateExpired(record.award, now, record.timeZone) ? 'expired' : 'valid';
 }
 
 /** Only for the authenticated owner or an authorised admin. */

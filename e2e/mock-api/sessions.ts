@@ -30,6 +30,7 @@ export type CallName =
   | 'saveName'
   | 'ownSignIn'
   | 'choice'
+  | 'timeZone'
   | 'connections';
 
 export interface Session {
@@ -134,6 +135,7 @@ function newSession(person: PersonKey): Session {
       progress: 0,
       complete: 0,
       choice: 0,
+      timeZone: 0,
       connections: 0,
       certificate: 0,
       grades: 0,

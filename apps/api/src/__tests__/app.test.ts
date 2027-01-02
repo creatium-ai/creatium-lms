@@ -246,6 +246,7 @@ describe('the routes', () => {
       'get /me/profile': 'signed-in',
       'get /me/name': 'signed-in',
       'put /me/name': 'signed-in',
+      'put /me/time-zone': 'signed-in',
       'get /me/sign-in': 'signed-in',
       'put /me/password': 'signed-in',
       'put /me/two-step': 'signed-in',

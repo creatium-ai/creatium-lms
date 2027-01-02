@@ -1,4 +1,5 @@
 import {
+  certificateExpired,
   CertificateParams,
   ChangeCertificateSettings,
   CourseCertificateSettings,
@@ -19,11 +20,13 @@ import { noSuchCourse } from './course-shapes.js';
 
 const PATH = '/courses/:courseId/certificate-settings';
 
-function status(withdrawn: Date | null, expires: string | null): MyCourseCertificate['status'] {
-  if (withdrawn) {
+type Award = NonNullable<Awaited<ReturnType<typeof readMyCourseCertificate>>>;
+
+function status(record: Award): MyCourseCertificate['status'] {
+  if (record.withdrawnAt) {
     return 'withdrawn';
   }
-  return expires && new Date().toISOString().slice(0, 10) >= expires ? 'expired' : 'valid';
+  return certificateExpired(record, new Date(), record.timeZone) ? 'expired' : 'valid';
 }
 
 function registerPolicyRead(api: Api, db: () => Database): void {
@@ -91,8 +94,8 @@ export function registerCourseCertificateRoutes(api: Api, db: () => Database): v
       if (!record) {
         throw new ApiError('not_found', 'There is no such certificate');
       }
-      const { withdrawnAt, ...details } = record;
-      return { ...details, status: status(withdrawnAt, details.expiresOn) };
+      const { withdrawnAt: _withdrawn, timeZone: _zone, ...details } = record;
+      return { ...details, status: status(record) };
     },
   });
 }

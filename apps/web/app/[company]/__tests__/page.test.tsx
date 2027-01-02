@@ -8,6 +8,9 @@ import { loadMe } from '../../_api/me';
 import CompanyPage, { generateMetadata } from '../page';
 import Missing from '../not-found';
 
+// The learner frame says the browser's time zone by itself. Here only the company's address counts.
+vi.mock('../../(learner)/_ui/KeepTimeZone', () => ({ KeepTimeZone: () => null }));
+
 const slug = 'north-1';
 const notFound = 'NEXT_NOT_FOUND';
 const missing = 'This page does not exist';

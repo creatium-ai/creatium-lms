@@ -21,6 +21,7 @@ async function issued(db: Database, who: Request) {
       completedAt: awards.completedAt,
       completedOn: awards.completedOn,
       expiresOn: awards.expiresOn,
+      timeZone: users.timeZone,
       courseId: courses.id,
     })
     .from(awards)

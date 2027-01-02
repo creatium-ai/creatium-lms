@@ -21,6 +21,7 @@ import {
   sendProgress,
   startSignIn,
 } from '../learner-api';
+import { saveMyTimeZone } from '../time-zone';
 
 type Init = RequestInit & { headers?: Record<string, string> };
 const json = (status: number, body: unknown) => Response.json(body, { status });
@@ -111,6 +112,18 @@ describe('what the browser sends to its own web server', () => {
       '/learner-api/me/name',
       'POST',
       '{"displayName":"Li Wei"}',
+    ]);
+  });
+
+  it('says the time zone of the browser, naming nobody', async () => {
+    const answer = { timeZone: 'Asia/Kolkata' };
+    const fetcher = answerWith(json(200, answer));
+    expect(await saveMyTimeZone('Asia/Kolkata')).toEqual({ ok: true, data: answer });
+    const [url, init] = sent(fetcher);
+    expect([url, init.method, init.body]).toEqual([
+      '/learner-api/me/time-zone',
+      'POST',
+      JSON.stringify(answer),
     ]);
   });
 

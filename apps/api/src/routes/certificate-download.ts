@@ -45,6 +45,7 @@ async function owned(
     course: row.course,
     withdrawn: false,
     shared: false,
+    timeZone: row.timeZone,
   };
   return { certificateId: row.certificateId, record };
 }
