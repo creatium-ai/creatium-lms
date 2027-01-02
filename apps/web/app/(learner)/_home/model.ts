@@ -38,6 +38,8 @@ export interface CourseCard {
   href: string;
   /** By when it has to be done. Left out: there is no date, or it is done. */
   due?: PathDue;
+  /** Access may end while a due reminder is on screen. */
+  endsAt?: string;
   /** The moment it was completed. Left out while there is something to do in it. */
   completedAt?: string;
   /** Undefined while open, access dates when ended, null when taken offline with no page. */
