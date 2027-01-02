@@ -6,6 +6,7 @@ import { RetryButton } from '../../../admin/_ui/StateActions';
 import { AccessLine } from '../../_courses/AccessLine';
 import { addedText } from '../../_courses/course-row';
 import type { CourseCard, LearnerHome } from '../../_home/model';
+import { NextDay } from '../../_learning/LockReason';
 import { coursePath, MY_COURSES_PATH, upskillPath } from '../../_ui/routes';
 import { useCardTitle } from '../../_ui/useCardTitle';
 import { CardPages } from './CardPages';
@@ -37,22 +38,29 @@ function CourseState({ course }: { course: CourseCard }): JSX.Element {
   );
 }
 
-/** In the words of the page with all courses. */
-const Ended = ({ closed }: Pick<CourseCard, 'closed'>): JSX.Element | null =>
-  closed ? (
-    <p className={styles.ended}>
-      <AccessLine access={closed} />
-    </p>
-  ) : null;
+interface CardProps {
+  course: CourseCard;
+  /** When its next lesson opens, while everything left to do is still closed. */
+  opensAt?: string;
+}
 
-function Card({ course }: { course: CourseCard }): JSX.Element {
-  const action = ACTION[course.state];
+/** That access ended, or what it waits for: in the words of the page with all courses. */
+function Fact({ course: { closed }, opensAt }: CardProps): JSX.Element | null {
+  const words = opensAt ? <NextDay iso={opensAt} /> : null;
+  return closed || words ? (
+    <p className={styles.fact}>{closed ? <AccessLine access={closed} /> : words}</p>
+  ) : null;
+}
+
+function Card({ course, opensAt }: CardProps): JSX.Element {
+  // Nothing can be started or gone on with: its page tells what opens when.
+  const action = opensAt ? 'Open' : ACTION[course.state];
   const name = useCardTitle<HTMLHeadingElement>(course.title);
   return (
     <li className={styles.card}>
       {name.onTitle(<h2 {...name.title}>{course.title}</h2>)}
       <CourseState course={course} />
-      <Ended closed={course.closed} />
+      <Fact course={course} opensAt={opensAt} />
       <Score score={course.percent} none="Not started yet" />
       <div className={styles.actions}>
         {course.closed === null ? (
@@ -86,7 +94,7 @@ function Card({ course }: { course: CourseCard }): JSX.Element {
 
 type HomeCoursesProps = Pick<
   LearnerHome,
-  'courses' | 'hasFinishedAll' | 'hasHistory' | 'hasOffers'
+  'active' | 'courses' | 'hasFinishedAll' | 'hasHistory' | 'hasOffers'
 >;
 
 function NoOpenCourses({ hasFinishedAll, hasHistory, hasOffers }: HomeCoursesProps): JSX.Element {
@@ -107,7 +115,7 @@ function NoOpenCourses({ hasFinishedAll, hasHistory, hasOffers }: HomeCoursesPro
 
 /** The person's courses in the place of the skills, while no skills are connected. */
 export function HomeCourses(props: HomeCoursesProps): JSX.Element {
-  const { courses } = props;
+  const { active, courses } = props;
   if (courses === null) {
     return (
       <div className={styles.none}>
@@ -124,6 +132,13 @@ export function HomeCourses(props: HomeCoursesProps): JSX.Element {
       </div>
     );
   }
-  const cards = courses.map((course) => <Card key={course.id} course={course} />);
+  // Only the lessons of the active course are read for the home.
+  const cards = courses.map((course) => (
+    <Card
+      key={course.id}
+      course={course}
+      opensAt={course.id === active?.id ? active.opensAt : undefined}
+    />
+  ));
   return <CardPages label="Your courses" cards={cards} />;
 }

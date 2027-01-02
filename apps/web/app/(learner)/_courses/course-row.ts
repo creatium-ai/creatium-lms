@@ -24,6 +24,8 @@ export interface CourseRow {
   /** What it is, or how many lessons it has. Null for a course completed before it had content. */
   kind: string | null;
   duration: string | null;
+  /** It is made of lessons, so a page of it can say what opens when. */
+  hasLessons?: true;
   state: CourseState;
   /** The access ended before it was completed: no state's filter shows it, as no figure counts it. */
   isOver?: true;
@@ -149,6 +151,7 @@ export function toCourseRow(item: MyCourse): CourseRow {
     duration: durationText(item.course.durationSeconds),
     dueAt: item.ended || item.renewing ? null : soonestDueAt(item),
     ...standing,
+    ...(item.itemCounts?.total ? { hasLessons: true } : {}),
     ...(item.countedAs === 'ended' ? { isOver: true } : {}),
   };
 }

@@ -104,18 +104,18 @@
 }
 
 /* It belongs to the title, so no room is kept between them for a second line of it. */
-.card:has(> .ended) h2 {
+.card:has(> .fact) h2 {
   min-height: 0;
   margin-bottom: 4px;
 }
 
-.ended {
+.fact {
   margin-bottom: 8px;
   font-size: 13px;
   line-height: 18px;
 }
 
-.ended strong {
+.fact strong {
   font-weight: 300;
 }
 

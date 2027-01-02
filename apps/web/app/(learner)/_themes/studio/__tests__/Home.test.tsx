@@ -62,6 +62,26 @@ describe('the courses, while there are no skills', () => {
     expect(hrefOf('Upskill in Fire safety')).toBe('/courses/a/upskill');
   });
 
+  it('says when the next lesson of the active course opens, in place of Continue', () => {
+    const active: LearnerHome['active'] = {
+      ...courses[0]!,
+      action: 'Open',
+      upskillHref: '/upskill/a',
+      unit: 'Modules',
+      modules: [],
+    };
+    show({ courses, active: { ...active, opensAt: '2095-01-05T14:00:00.000Z' } });
+    const cards = () => screen.getAllByRole('listitem').map((card) => card.textContent);
+    expect(cards()).toEqual([
+      'Fire safetyNext lesson opens Jan 5, 209540%OpenUpskill',
+      'First aidStartUpskill',
+      'Ladders100%OpenUpskill',
+    ]);
+    cleanup();
+    show({ courses, active });
+    expect(cards()[0]).toBe('Fire safety40%ContinueUpskill');
+  });
+
   it('says on a finished one that access to it ended, and opens its page with nothing to train', () => {
     const closed = { endsAt: '2026-01-14T23:59:59.000Z', ended: true };
     show({ courses: [{ ...courses[2]!, closed }] });
