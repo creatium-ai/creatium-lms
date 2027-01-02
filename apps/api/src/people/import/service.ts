@@ -1,13 +1,13 @@
 import {
   IMPORT_CHANGED_SINCE,
   IMPORT_FIELDS_CHANGED,
+  needsCode,
   type ImportResponse,
 } from '@open-lms/contracts';
 import {
   CompanyLimitError,
   importPeople,
   type AddedPerson,
-  type Database,
   type ImportedChange,
   type ImportRefusal,
   type PeopleActor,
@@ -18,7 +18,7 @@ import { type RawBody } from '../../http/raw-body.js';
 import { refusalOf } from '../answer.js';
 import { readUpload } from './body.js';
 import { changesKey } from './changes.js';
-import { codesForImport, type ImportDeps } from './codes.js';
+import { codesForImport, importCodeProvider, type ImportDeps } from './codes.js';
 import { type ImportFile } from './lines.js';
 import { columnsKey, readPeople } from './own-columns.js';
 import { capacityRefusals, howMany, RULES, weighLines } from './weigh.js';
@@ -70,7 +70,7 @@ function onlyWhatWasSeen(changes: ImportedChange[], seen: string | undefined): I
 }
 
 async function importLines(
-  db: Database,
+  { db, setup }: ImportDeps,
   { principal, actor, skipRefused, updateExisting, changes: seen }: Asked,
   file: ImportFile,
 ): Promise<Imported | ImportRefusal> {
@@ -89,7 +89,13 @@ async function importLines(
   }
   const people = judged.flatMap(({ person }) => person ?? []);
   const known = howMany(judged, 'existing');
-  const batch = { people, changes, existing: known, skipRefused };
+  const batch = {
+    people,
+    changes,
+    existing: known,
+    skipRefused,
+    needsCode: importCodeProvider(setup) ? needsCode : undefined,
+  };
   const outcome = await importPeople(db, actor, RULES, batch);
   if (!outcome.ok) {
     return outcome.refused;
@@ -126,7 +132,7 @@ export async function importFile(
       throw fieldsChanged();
     }
     columns = now;
-    result = await importLines(db, asked, file);
+    result = await importLines(deps, asked, file);
   }
   if (typeof result === 'string') {
     throw REFUSALS[result]();
