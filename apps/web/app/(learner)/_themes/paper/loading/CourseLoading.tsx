@@ -3,7 +3,7 @@ import styles from '../course.module.css';
 import list from '../curriculum.module.css';
 import ui from '../ui.module.css';
 import { Times } from '../../_shared/pieces';
-import { Line, Shape } from '../parts';
+import { Line } from '../parts';
 
 const MODULES = 3;
 
@@ -34,7 +34,11 @@ function HeroShape(): JSX.Element {
 function ModuleShape(): JSX.Element {
   return (
     <div data-head>
-      <Shape className={list.number} />
+      <span className={list.number}>
+        <b>
+          <Line width="62px" />
+        </b>
+      </span>
       <span className={list.title}>
         <Line width="40%" />
       </span>
