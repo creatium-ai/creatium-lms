@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
-import type { CertificateRecord } from '@open-lms/contracts';
+import { certificateDetails, type CertificateRecord } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
-import { runs } from '../face.js';
+import type { Font } from 'fontkit';
+import { localFonts, runs } from '../face.js';
 import { certificatePdf } from '../pdf.js';
 import { tokens } from '../theme.js';
 
@@ -91,6 +92,21 @@ describe('local certificate PDF', () => {
     const bytes = pdf?.toString('latin1');
     expect(bytes?.match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
     expect(bytes).toContain('NotoEmoji');
+  });
+  it.each([
+    ['Chinese', '一'],
+    ['Korean', 'ㅡ'],
+  ])('draws %s as heavy as the other scripts, not in the thinnest weight', async (_, stroke) => {
+    const award = { ...record.award, recipient: stroke };
+    const details = certificateDetails({ ...record, award }, now);
+    if (details.status !== 'valid') {
+      throw new Error('The certificate should be valid.');
+    }
+    const fonts = await localFonts(details);
+    const font = fonts.get(runs(stroke, 500)[0].file) as unknown as Font;
+    // The letter is one flat line, so its height is how thick the pen is.
+    const { minY, maxY } = font.glyphForCodePoint(stroke.codePointAt(0) ?? 0).bbox;
+    expect(maxY - minY).toBeGreaterThan(80);
   });
   it('keeps emoji together without replacing ordinary digits or ignoring unsupported names', () => {
     for (const text of ['🚀', '👩🏽‍💻', '1️⃣', '❤️']) {
