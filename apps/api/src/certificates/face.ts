@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import type { CertificateDetails } from '@open-lms/contracts';
+import { create } from 'fontkit';
 import decompress from 'woff2-encoder/decompress';
 
 const local = createRequire(import.meta.url);
@@ -116,21 +117,33 @@ export function clusters(text: string) {
   return Array.from(units.segment(text), (unit) => unit.segment);
 }
 
-/** PDFKit needs the original TrueType tables to embed composite glyphs reliably. */
+/**
+ * What PDFKit draws with. It needs the original TrueType tables to embed composite glyphs reliably.
+ * A file that holds every weight would be drawn in its thinnest. PDFKit also takes an open font,
+ * which its types do not say, and that one can have its weight set.
+ */
+function inWeight(bytes: Buffer, weight: Weight): Buffer {
+  const font = create(bytes);
+  return 'variationAxes' in font && 'wght' in font.variationAxes
+    ? (font.getVariation({ wght: weight }) as unknown as Buffer)
+    : bytes;
+}
+
 export async function localFonts(award: CertificateDetails) {
-  const subset = new Set<string>();
+  const subset = new Map<string, Weight>();
   const labels = [award.company, award.course, award.recipient, 'Certificate of completion'];
   for (const label of labels) {
     for (const run of runs(label, 500)) {
-      subset.add(run.file);
+      subset.set(run.file, 500);
     }
   }
   for (const run of runs('completed the course', 400)) {
-    subset.add(run.file);
+    subset.set(run.file, 400);
   }
   const fonts = new Map<string, Buffer>();
-  for (const file of subset) {
-    fonts.set(file, Buffer.from(await decompress(readFileSync(file))));
+  for (const [file, weight] of subset) {
+    const bytes = Buffer.from(await decompress(readFileSync(file)));
+    fonts.set(file, inWeight(bytes, weight));
   }
   return fonts;
 }
