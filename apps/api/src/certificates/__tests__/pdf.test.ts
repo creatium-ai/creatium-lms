@@ -11,6 +11,7 @@ const record: CertificateRecord = {
   course: 'Leading customer conversations',
   shared: false,
   withdrawn: false,
+  timeZone: null,
   award: {
     organisationId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     courseId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',

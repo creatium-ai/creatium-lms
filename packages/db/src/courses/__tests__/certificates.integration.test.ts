@@ -172,20 +172,47 @@ describe('issuing certificates on completion', () => {
   it.each([
     ['02:00 in India', 'Asia/Kolkata', '2026-01-01T20:30:00Z', '2026-01-02', '2026-02-02'],
     ['20:00 in New York', 'America/New_York', '2026-01-02T01:00:00Z', '2026-01-01', '2026-02-01'],
-    ['a minute before midnight in India', 'Asia/Kolkata', '2026-01-31T18:29:00Z', '2026-01-31', '2026-02-28'],
+    [
+      'a minute before midnight in India',
+      'Asia/Kolkata',
+      '2026-01-31T18:29:00Z',
+      '2026-01-31',
+      '2026-02-28',
+    ],
     ['midnight in India', 'Asia/Kolkata', '2026-01-31T18:30:00Z', '2026-02-01', '2026-03-01'],
-    ['the last evening of a month in New York', 'America/New_York', '2026-02-01T04:59:00Z', '2026-01-31', '2026-02-28'],
-    ['summer time in New York', 'America/New_York', '2026-07-01T03:30:00Z', '2026-06-30', '2026-07-30'],
+    [
+      'the last evening of a month in New York',
+      'America/New_York',
+      '2026-02-01T04:59:00Z',
+      '2026-01-31',
+      '2026-02-28',
+    ],
+    [
+      'summer time in New York',
+      'America/New_York',
+      '2026-07-01T03:30:00Z',
+      '2026-06-30',
+      '2026-07-30',
+    ],
     ['no zone known', null, '2026-01-01T20:30:00Z', '2026-01-01', '2026-02-01'],
-    ['a zone this server does not know', 'West/Nowhere', '2026-01-01T20:30:00Z', '2026-01-01', '2026-02-01'],
-  ])('has the own day of the learner: %s', async (_when, zone, finished, completedOn, expiresOn) => {
-    await enable(1);
-    await setZone(zone);
-    await complete(new Date(finished));
-    expect(await records()).toMatchObject([
-      { completedAt: new Date(finished), completedOn, expiresOn, recipient: name },
-    ]);
-  });
+    [
+      'a zone this server does not know',
+      'West/Nowhere',
+      '2026-01-01T20:30:00Z',
+      '2026-01-01',
+      '2026-02-01',
+    ],
+  ])(
+    'has the own day of the learner: %s',
+    async (_when, zone, finished, completedOn, expiresOn) => {
+      await enable(1);
+      await setZone(zone);
+      await complete(new Date(finished));
+      expect(await records()).toMatchObject([
+        { completedAt: new Date(finished), completedOn, expiresOn, recipient: name },
+      ]);
+    },
+  );
 
   it('keeps the day when the learner travels later, and uses the new zone for the next one', async () => {
     await enable(1);

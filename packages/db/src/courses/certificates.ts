@@ -107,6 +107,7 @@ export async function readMyCourseCertificate(db: Database, who: OwnAward) {
       recipient: awards.recipient,
       completedOn: awards.completedOn,
       expiresOn: awards.expiresOn,
+      timeZone: users.timeZone,
       withdrawnAt: awards.withdrawnAt,
     })
     .from(awards)

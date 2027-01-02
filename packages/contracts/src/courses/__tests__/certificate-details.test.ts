@@ -14,6 +14,7 @@ const record = {
   company: 'Northwind',
   withdrawn: false,
   shared: false,
+  timeZone: null,
 };
 const now = new Date('2026-07-01');
 const shared = { ...record, shared: true };
@@ -38,6 +39,16 @@ describe('certificate details', () => {
 
   it.each(['course', 'company'])('prevents an address leaking via %s', (key) => {
     expect(publicCertificate({ ...shared, [key]: 'contact@example.org' }, now)).toBeNull();
+  });
+
+  it.each([
+    [null, '2027-06-01T00:00:00Z'],
+    ['West/Nowhere', '2027-06-01T00:00:00Z'],
+    ['America/New_York', '2027-06-01T04:00:00Z'],
+    ['Asia/Kolkata', '2027-05-31T18:30:00Z'],
+  ])('expires when the day begins for its holder, in %s', (timeZone, from) => {
+    const at = (ms: number) => certificateDetails({ ...record, timeZone }, new Date(ms)).status;
+    expect([at(Date.parse(from) - 1), at(Date.parse(from))]).toEqual(['valid', 'expired']);
   });
 
   it('shows withdrawals even after expiry', () => {

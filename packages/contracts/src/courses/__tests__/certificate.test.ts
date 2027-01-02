@@ -51,8 +51,8 @@ describe('certificates for completing a course', () => {
 
   it('starts from the completion day and expires at the first instant of the expiry day', () => {
     expect(courseCertificate(term, completion)).toEqual({ status: 'issued', certificate: first });
-    expect(certificateExpired(first, new Date('2026-06-30T23:59:59.999Z'))).toBe(false);
-    expect(certificateExpired(first, new Date('2026-07-01T00:00:00Z'))).toBe(true);
+    expect(certificateExpired(first, new Date('2026-06-30T23:59:59.999Z'), null)).toBe(false);
+    expect(certificateExpired(first, new Date('2026-07-01T00:00:00Z'), null)).toBe(true);
   });
 
   it('uses the UTC day through an offset and a leap day', () => {
@@ -114,7 +114,7 @@ describe('certificates for completing a course', () => {
       status: 'unchanged',
       certificate,
     });
-    expect(certificateExpired(certificate, new Date('2040-01-01T00:00:00Z'))).toBe(false);
+    expect(certificateExpired(certificate, new Date('2040-01-01T00:00:00Z'), null)).toBe(false);
   });
 
   it.each(Object.keys(holder))('rejects a prior award with another %s', (field) => {

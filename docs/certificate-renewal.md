@@ -8,15 +8,15 @@ button beside the certificate.
 
 ## The rules
 
-- **When:** from 60 days before the certificate expires, and any time after. This count, and the moment a
-  certificate expires, are in UTC.
+- **When:** from 60 days before the certificate expires, and any time after. These days are counted in UTC.
 - **The new certificate** comes when the course is finished again. Finished before the old one
   expires, it runs from that day. Finished on that day or later, it runs from the day of finishing. How
   long it runs is what the course says at that moment.
 - **The day on a certificate** is the learner's own, in the time zone of the browser they last learned
   in (`users.time_zone`, set by `PUT /me/time-zone`, which no route reads back). It is UTC when none
   is known, and the day an admin chose for a mark by hand. It is set when the course is finished and
-  stays: also for certificates from before the zone was kept.
+  stays: also for certificates from before the zone was kept. A certificate expires when its expiration
+  day begins for the learner, in the zone they were last in.
 - **The old certificate** stays as it is. Both can be downloaded.
 - **One at a time.** The next can begin when this one is finished and the new certificate is due.
 
