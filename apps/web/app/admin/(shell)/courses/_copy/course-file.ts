@@ -62,6 +62,9 @@ export const FILE_COPY = {
     'This course opened an outside tool. Each LMS has tools of its own, so the course has no content yet. Edit it to choose a tool.',
   toolsGone:
     'These lessons open an outside tool, and are not in the course. Each LMS has tools of its own. Add the lessons again with one of yours.',
+  roomsGone:
+    'These sessions had dates in an online meeting room, and your organization has none. The dates are in the course without it. Give each a place or a link.',
+  forEveryone: 'Lessons that were only for some people are open to everyone in this course.',
   toolLesson: ({ module, title }: { module: string | null; title: string }): string =>
     module === null ? title : `${title}, in ${module}`,
 } as const;

@@ -6,13 +6,16 @@ import { type CourseRow } from '../authoring.js';
 import { isRequired, THE_ITEM } from '../items/shown.js';
 import { settleCourse } from '../items/total.js';
 import { timeText } from '../raw.js';
+import { type OpensWhen } from '../items/opens-when.js';
+import { hasCircle, withoutLesson } from './circle.js';
+import { notForLearners } from './for-learners.js';
 import { itemsWhere } from './room.js';
 import { holdForItems } from './publish.js';
 import { readModules, type ReadModules } from './read.js';
 import { canComeBack } from './removed.js';
 import { nextRevision } from './revision.js';
-import { lessonsWithoutTool, overHttps, type MayOpenAt } from './tools.js';
-import { canLaunchItem, closedItem, type CourseItemRow, type NamedItem } from './values.js';
+import { overHttps, type MayOpenAt } from './tools.js';
+import { type CourseItemRow, type NamedItem } from './values.js';
 
 const { courseItems, courseModules, MAX_COURSE_ITEMS, MAX_MODULE_ITEMS } = schema;
 
@@ -79,28 +82,24 @@ async function lastModule(
   return made.id;
 }
 
-/** What learners could not do with it, asked only of a published course. */
-async function notForLearners(
-  tx: Transaction,
-  item: CourseItemRow,
-  mayOpenAt: MayOpenAt,
-): Promise<Exclude<RestoreItemResult, { status: 'restored' }> | undefined> {
-  const modules = [{ items: [item] }];
-  const closed = closedItem(modules);
-  if (closed) {
-    return { status: 'not_openable', item: closed };
+/**
+ * While it was away, others may have been set to wait for what it waits for. Then it comes back
+ * without its conditions, and nothing waits for it any more.
+ */
+async function dropCircle(tx: Transaction, course: CourseRow, itemId: string): Promise<void> {
+  const { modules } = await readModules(tx, { ...course, hasModules: true });
+  if (!hasCircle(modules)) {
+    return;
   }
-  if (!canLaunchItem(item)) {
-    return { status: 'not_launchable' };
+  const less = ({ id, opensWhen = null }: { id: string; opensWhen?: OpensWhen | null }) => ({
+    opensWhen: id === itemId ? null : withoutLesson(opensWhen, itemId),
+  });
+  for (const module of modules) {
+    await tx.update(courseModules).set(less(module)).where(eq(courseModules.id, module.id));
+    for (const item of module.items) {
+      await tx.update(courseItems).set(less(item)).where(eq(courseItems.id, item.id));
+    }
   }
-  const withoutTool = (await lessonsWithoutTool(tx, item.organisationId, modules)).at(0);
-  if (withoutTool) {
-    return { status: 'tool_removed', item: withoutTool };
-  }
-  if (item.kind === 'lti' && (!item.contentUrl || !mayOpenAt(item.contentUrl))) {
-    return { status: 'not_openable', item: { id: item.id, title: item.title } };
-  }
-  return undefined;
 }
 
 async function putBack(
@@ -127,6 +126,7 @@ async function putBack(
     .update(courseItems)
     .set({ moduleId, position, removedAt: null })
     .where(eq(courseItems.id, item.id));
+  await dropCircle(tx, course, item.id);
   if (published) {
     await settleCourse(tx, courseId);
   }
@@ -158,6 +158,6 @@ export const restoreItem = (
     if (course.published && place.wasPublished !== true) {
       return { status: 'published_meanwhile' };
     }
-    const refused = course.published ? await notForLearners(tx, item, mayOpenAt) : undefined;
+    const refused = course.published ? await notForLearners(tx, [item], mayOpenAt) : undefined;
     return refused ?? putBack(tx, actor, course, item);
   });

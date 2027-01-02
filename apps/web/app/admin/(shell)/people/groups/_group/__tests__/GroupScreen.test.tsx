@@ -424,6 +424,7 @@ describe('deleting', () => {
     await click('Delete group');
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog.textContent).toContain('2 people are in it. They stay in your organization.');
+    expect(dialog.textContent).toContain('only for this group then open for everyone');
     await confirm('Delete group');
     await waitFor(() => expect(router.push).toHaveBeenCalledWith('/admin/people/groups?deleted=1'));
   });
@@ -525,11 +526,13 @@ describe('giving the group a course', () => {
   it('is offered to someone who may assign courses, also where the members cannot be changed', () => {
     show({ view: view({ source: 'scim' }), canGiveCourse: true });
     expect(button('Give a course')).toBeTruthy();
+    expect(button('Give several courses')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Add people' })).toBeNull();
   });
 
   it('is not offered to anyone else', () => {
     show();
     expect(screen.queryByRole('button', { name: 'Give a course' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Give several courses' })).toBeNull();
   });
 });

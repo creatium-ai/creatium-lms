@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import type { LaunchResponse, MyCourse, ScormPlayerMessage } from '@open-lms/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { contentAnswer } from '../../../../test/content-package';
 import {
   attemptProgress,
   cmi5Answer,
@@ -13,7 +14,14 @@ import { renderInTheme } from '../../../../test/render';
 import { launch, readCourse } from '../../_client/learner-api';
 import { openTabChannel, type TabMessage } from '../../_player/takeover';
 import { CourseView } from '../CourseView';
-import { CLOSE_QUESTION, COVER_NOTE, LAUNCH_PROBLEM, LOADING, STAGE_NOTE } from '../package-copy';
+import {
+  CLOSE_QUESTION,
+  COVER_NOTE,
+  DONE_ON_OPEN,
+  LAUNCH_PROBLEM,
+  LOADING,
+  STAGE_NOTE,
+} from '../package-copy';
 
 vi.mock('next/navigation', async () => {
   const { navigation: one, navigationMock } = await import('../../../../test/next-navigation');
@@ -712,4 +720,40 @@ describe('a cmi5 course', () => {
     await start('Open it again');
     expect(launch).toHaveBeenCalledTimes(2);
   });
+});
+
+it('plays a content package with its menu, says when it counts and never that it saves', async () => {
+  const { course } = packageCourse('scorm');
+  const completion = { rule: 'on_open' as const };
+  const menu = [
+    { title: 'Start here', level: 1, href: 'index.html' },
+    { title: 'Alarms', level: 1, href: 'alarms.html' },
+  ];
+  launches(contentAnswer(menu));
+  show(packageCourse('scorm', { course: { ...course, completion } }));
+  expect(screen.getByText(DONE_ON_OPEN)).toBeTruthy();
+  await start();
+  expect(frame()?.getAttribute('src')).toBe(`${CONTENT_ORIGIN}/s/launch/f/index.html`);
+  fireEvent.click(button('Alarms'));
+  expect(frame()?.getAttribute('src')).toBe(`${CONTENT_ORIGIN}/s/launch/f/alarms.html`);
+  online(false);
+  expect(screen.queryByText(STAGE_NOTE.offline_untold)).toBeNull();
+});
+
+it('waits with a page for a new tab, and closes without a frame', async () => {
+  const menu = [
+    { title: 'Handout', level: 1, href: 'handout.pdf', newTab: true as const },
+    { title: 'Alarms', level: 1, href: 'alarms.html' },
+  ];
+  launches(contentAnswer(menu));
+  show(packageCourse('scorm'));
+  await start();
+  expect(frame()).toBeNull();
+  const open = screen.getByRole('link', { name: 'Open Handout' });
+  expect(open.getAttribute('href')).toBe(`${CONTENT_ORIGIN}/s/launch/f/handout.pdf`);
+  await pass(10_000);
+  expect(screen.queryByText(STAGE_NOTE.slow)).toBeNull();
+  fireEvent.click(button('Close the course'));
+  await pass(CLOSING);
+  expect(screen.getByText(COVER_NOTE.closed.text)).toBeTruthy();
 });

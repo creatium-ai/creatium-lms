@@ -4,10 +4,17 @@ export { type AttemptState } from './attempt-state.js';
 export { type LearningEvent, type OnLearned } from './events.js';
 export { assignByFile, type Assignment, type AssignByFileResult } from './assign-by-file.js';
 export * from './assign-file.js';
+export * from './enrolment-list.js';
 export * from './authoring.js';
 export { createCourseOnce, type CourseTryResult } from './create-try.js';
 export { type CourseSeen } from './changed-meanwhile.js';
 export { copyCourse } from './copy/index.js';
+export {
+  addCourseParts,
+  type CourseParts,
+  type PartsRefusal,
+  type PartsResult,
+} from './parts/index.js';
 export {
   deleteCourse,
   type CourseDeleteResult,
@@ -24,10 +31,13 @@ export * from './certificates.js';
 export * from './course-grades.js';
 export * from './gradebook.js';
 export { findGradedCourse, type GradedCourse } from './graded-lessons.js';
+export { readCourseSkills, saveCourseSkills } from './course-skills.js';
+export * from './skill-evidence.js';
 export * from './certificate-download.js';
 export * from './renew.js';
 export * from './catalog.js';
 export * from './catalog-settings.js';
+export * from './groups/index.js';
 export {
   type CourseKey,
   type JoinRules,
@@ -66,6 +76,18 @@ export { launchItem, type ItemLaunchRequest } from './items/launch.js';
 export { findActiveCourse, pickActiveCourse } from './active-course.js';
 export { findMyOutline, type MyItem, type MyModule, type MyOutline } from './items/outline.js';
 export { type Opening } from './items/opening.js';
+export { type OpensFor, type PeopleCondition } from './items/for-people.js';
+export { type OpeningCondition, type OpensWhen } from './items/opens-when.js';
+export { type NamedCondition, type Names, namesIn, type SeesPeople } from './people-rules/names.js';
+export {
+  type CountedUpTo,
+  countLearnersAgain,
+  type LearnersToCount,
+  learnersToCount,
+} from './people-rules/count-again.js';
+export { MOST_PEOPLE_CONDITIONS } from './people-rules/both.js';
+export { lessonsNotFor } from './people-rules/not-for.js';
+export { hasCircle, namesUnknown, type WaitingModules } from './modules/circle.js';
 export { shownIn } from './items/shown.js';
 export { settleCourse } from './items/total.js';
 export { type PublishResult } from './modules/publish.js';
@@ -78,6 +100,7 @@ export {
   type LaunchResult,
 } from './launch.js';
 export * from './launch-result.js';
+export * from './collections/index.js';
 export * from './learners-file.js';
 export * from './learners-of-all.js';
 export * from './lesson-report.js';
@@ -96,7 +119,9 @@ export * from './person-courses.js';
 export * from './preview/index.js';
 export * from './progress-counts.js';
 export * from './progress.js';
+export * from './question-tries/index.js';
 export { type AddSeen } from './seen.js';
+export * from './sessions/index.js';
 export { type KeptResult, listKeptResults } from './scores.js';
 export * from './give-ready-courses.js';
 export { addReadyCourses, type ReadyCourse } from './ready-courses.js';
@@ -112,3 +137,4 @@ export { addSampleCourse, sampleCourseId } from './sample.js';
 export * from './scorm/index.js';
 export * from './survey/index.js';
 export * from './announcements/index.js';
+export * from './glossary/index.js';

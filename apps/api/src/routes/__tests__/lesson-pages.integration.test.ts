@@ -31,7 +31,13 @@ async function readable(asBook = false) {
   const plain = pageDoc('Read me', [pictureId]);
   const doc = asBook
     ? bookDoc([
-        { id: 'start', title: 'Start', level: 1, content: [] },
+        {
+          id: 'start',
+          title: 'Start',
+          level: 1,
+          content: [],
+          choices: [{ label: 'Read on', to: 'details' }],
+        },
         {
           id: 'details',
           title: 'Details',
@@ -69,6 +75,21 @@ describe('a lesson that is a page', () => {
       error: { code: 'validation_failed', message: expect.stringContaining('book') },
     });
     expect((await author.call('get', path)).body).toMatchObject({ revision, doc });
+  });
+
+  it.each(['gone', 'first'])('refuses a choice that leads to "%s"', async (to) => {
+    const chapter = { id: 'first', title: 'One', level: 1 as const, content: [] };
+    const good = bookDoc([chapter, { ...chapter, id: 'last', title: 'Two' }]);
+    const added = await author.call('post', '/lesson-pages', { doc: good });
+    const { id, revision } = SavedPage.parse(added.body);
+    const doc = bookDoc([
+      { ...chapter, choices: [{ label: 'Go on', to }] },
+      { ...chapter, id: 'last', title: 'Two' },
+    ]);
+    expect((await author.call('post', '/lesson-pages', { doc })).status).toBe(400);
+    const path = `/lesson-pages/${id}`;
+    expect((await author.call('put', path, { revision, doc })).status).toBe(400);
+    expect((await author.call('get', path)).body).toMatchObject({ revision, doc: good });
   });
 
   it.each([false, true])(

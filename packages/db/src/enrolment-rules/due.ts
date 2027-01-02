@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
 import { dueColumns, dueMovedSince, dueOf, sameDue } from '../learning-paths/assignment-read.js';
 import { duePassed } from '../learning-paths/assignments.js';
@@ -17,19 +17,32 @@ export const lockRules = (tx: Transaction, organisationId: string) =>
   tx.execute(sql`select enrolment_rules_lock(${organisationId})`);
 
 export type RedateRuleResult =
-  { status: 'changed'; rule: RuleRecord } | { status: 'not_found' | 'due_passed' | 'due_moved' };
+  | { status: 'changed'; rule: RuleRecord }
+  | { status: 'not_found' | 'due_passed' | 'due_moved' | 'by_category' };
 
 export interface RuleDueChange extends DueRequest {
   courseId: string;
   ruleId: string;
 }
 
-const ofCourse = (organisationId: string, { courseId, ruleId }: RuleDueChange) =>
+type RuleId = Pick<RuleDueChange, 'courseId' | 'ruleId'>;
+
+const ofCourse = (organisationId: string, { courseId, ruleId }: RuleId) =>
   and(
     eq(enrolmentRules.id, ruleId),
     eq(enrolmentRules.courseId, courseId),
     eq(enrolmentRules.organisationId, organisationId),
   );
+
+/** The rule of a category gives this one. Changed here, the courses of it would no longer agree. */
+export async function isByCategory(
+  tx: Transaction,
+  organisationId: string,
+  rule: RuleId,
+): Promise<boolean> {
+  const given = and(ofCourse(organisationId, rule), isNotNull(enrolmentRules.categoryRuleId));
+  return (await tx.$count(enrolmentRules, given)) > 0;
+}
 
 /**
  * Whether it changed anything. The same date again still finds people an apply had missed. Another
@@ -61,6 +74,9 @@ export function changeRuleDue(
       return { status: 'due_passed' };
     }
     await lockRules(tx, actor.organisationId);
+    if (await isByCategory(tx, actor.organisationId, change)) {
+      return { status: 'by_category' };
+    }
     const [current] = await tx
       .select()
       .from(enrolmentRules)

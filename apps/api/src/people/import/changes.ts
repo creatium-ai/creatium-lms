@@ -10,13 +10,15 @@ export function changesKey(changes: readonly ImportedChange[]): string {
   const hash = createHash('sha256');
   // One at a time: together they are a text several times as long as the file.
   for (const [at, change] of changes.entries()) {
-    const { before, displayName, role, unitId, ownFields = [] } = change;
+    const { before, displayName, role, unitId, ownFields = [], work } = change;
     const said = [
       before.id,
       displayName === undefined ? null : [before.displayName, displayName],
       role === undefined ? null : [[...before.roles].sort(), role],
       unitId === undefined ? null : [before.unitIds, unitId],
       ...ownFields.map(({ id, was, value }) => [id, was, value]),
+      // Only then: a check made before there was such a column still stands for the same.
+      ...(work ? [[before.work ?? null, work]] : []),
     ];
     hash.update(`${at === 0 ? '[' : ','}${JSON.stringify(said)}`);
   }
@@ -41,11 +43,38 @@ export const ownChangesShown = (
       ]),
   );
 
+/** What becomes of the direct manager and the start date. `manager` is the cell of the line. */
+function workShown({ before, work }: ImportedChange, manager: string): ImportChange[] {
+  const has = before.work;
+  return [
+    ...(work?.manager
+      ? [
+          {
+            what: 'direct_manager' as const,
+            from: has?.manager ? [has.manager.name] : [],
+            to: [manager],
+          },
+        ]
+      : []),
+    ...(work?.startDate
+      ? [
+          {
+            what: 'start_date' as const,
+            from: has?.startDate ? [has.startDate] : [],
+            to: [work.startDate],
+          },
+        ]
+      : []),
+  ];
+}
+
 /** The same for a person to read, with every role they have before and after. */
 export function changesShown(
-  { before, displayName, role, unitId }: ImportedChange,
+  change: ImportedChange,
   teamName: (id: string) => string,
+  manager = '',
 ): ImportChange[] {
+  const { before, displayName, role, unitId } = change;
   const { roles } = before;
   const name = before.displayName === null ? [] : [before.displayName];
   return [
@@ -56,5 +85,6 @@ export function changesShown(
       ? [{ what: 'team' as const, from: before.unitIds.map(teamName), to: [teamName(unitId)] }]
       : []),
     ...(role ? [{ what: 'role' as const, from: roles, to: [...roles, role] }] : []),
+    ...workShown(change, manager),
   ];
 }

@@ -8,6 +8,7 @@ import type {
   BackgroundJob,
   CourseEmailsBody,
   MailSettings,
+  OwnField,
   Permission,
   Person,
   PersonRole,
@@ -28,6 +29,7 @@ import type { CodeState } from './people-import-code.ts';
 import { treeNow } from './org-tree.ts';
 import { OWN_FIELD_ROUTES, ownValuesOf, setOwnFields, type MockOwnFields } from './own-fields.ts';
 import { saveOwnValues, withoutOwnValues } from './own-values.ts';
+import { saveWork, shownWork, withoutWork, type MockWork } from './work.ts';
 import { newAdmin, seedPeople } from './people-data.ts';
 import { readChanges, readId, readNewPerson, readQuery, readRole } from './people-input.ts';
 import { learningNow } from './person-learning.ts';
@@ -90,6 +92,8 @@ export type PeopleControl =
   | { op: 'importCodes'; states: CodeState[] }
   /** The company has these fields of its own about people from now on. */
   | ({ op: 'ownFields' } & MockOwnFields)
+  /** Who these people report to and since when they work here, from now on. */
+  | { op: 'work'; work: MockWork }
   /** The list answers as if nobody had been added yet. */
   | { op: 'clear' };
 
@@ -116,6 +120,7 @@ export interface State {
   /** Nothing where the install does not manage its sign-in accounts. */
   importCodes: CodeState[] | null;
   ownFields?: MockOwnFields;
+  work?: MockWork;
   /** Every people request served, as "METHOD path?query". */
   log: string[];
 }
@@ -255,26 +260,34 @@ async function list(call: Call): Promise<Answer> {
 
 const MANAGE: Permission = 'people.manage';
 
-/** The name, the email and the values of the company's own fields, all of it or nothing. */
+/** The name, the email, the work and the company's own fields, all of it or nothing. */
 function change(call: Call, id: string): Answer {
-  const { rest, own } = withoutOwnValues(call.body);
+  const { rest: sentRest, work } = withoutWork(call.body);
+  const { rest, own } = withoutOwnValues(sentRest);
   const person = call.state.people.find((candidate) => candidate.id === id);
   const before = person && structuredClone(person);
   const save = (given: { email?: string; displayName?: string }): Answer =>
     answerOf(updatePerson(sceneOf(call, MANAGE), id, given));
-  const isOnlyOwn = own.ownFields !== undefined && Object.keys(rest).length === 0;
-  const saved = isOnlyOwn
-    ? save({})
-    : unlessMoved(person, rest, (sent) => withBody(readChanges(sent), save));
+  const isMore =
+    own.ownFields !== undefined || Object.values(work.given).some((value) => value !== undefined);
+  const saved =
+    isMore && Object.keys(rest).length === 0
+      ? save({})
+      : unlessMoved(person, rest, (sent) => withBody(readChanges(sent), save));
   if (saved.status !== 200) {
     return saved;
   }
-  const refused = saveOwnValues(call.state, id, own);
+  const refused = saveOwnValues(call.state, id, own) ?? saveWork(call.state, id, work);
   if (refused) {
     Object.assign(person ?? {}, before);
     return refused;
   }
-  return { status: 200, body: { ...(saved.body as Person), ...ownValuesOf(call, id) } };
+  const body = {
+    ...(saved.body as Person),
+    ...ownValuesOf(call, id),
+    ...shownWork(call.state, id),
+  };
+  return { status: 200, body };
 }
 
 const READ: Permission = 'people.read';
@@ -341,9 +354,12 @@ const ROUTES: Route[] = [
         const { teams } = listed(treeNow(call.token), unitsOf(callerOf(call.token)), person);
         const learning = learningNow(call.token, id);
         const ownFields = ownValuesOf(call, id);
+        const actor = call.state.people.find((one) => one.id === call.actorId);
+        const may = permissionsOf(actor?.roles.map(({ role }) => role) ?? []);
+        const work = may.includes(MANAGE) ? shownWork(call.state, id) : {};
         return {
           status: 200,
-          body: { ...shown(person, mayReview(call)), learning, teams, ...ownFields },
+          body: { ...shown(person, mayReview(call)), learning, teams, ...ownFields, ...work },
         };
       }),
   },
@@ -451,7 +467,9 @@ function control(state: State, command: PeopleControl): void {
   if (setAnswering(state, command)) {
     return;
   }
-  if (command.op === 'ownFields') {
+  if (command.op === 'work') {
+    state.work = command.work;
+  } else if (command.op === 'ownFields') {
     setOwnFields(state, command);
   } else if (command.op === 'remove') {
     state.people = state.people.filter((person) => person.id !== command.id);
@@ -579,6 +597,7 @@ export function meNow(token: string, persona: MockPerson): MockPerson {
 /** The people of one token's organisation, for the other routes that name people. */
 export const peopleNow = (token: string): Person[] => stateFor(token).people;
 export const groupsNow = (token: string): MockGroup[] => stateFor(token).groups;
+export const ownFieldsNow = (token: string): OwnField[] => stateFor(token).ownFields?.fields ?? [];
 
 /** What the signed-in person may do, as `/me` says it for this token. */
 export function permissionsNow(token: string): string[] {

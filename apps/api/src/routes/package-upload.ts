@@ -16,6 +16,7 @@ import { type ObjectStore } from '../storage/object-store.js';
 import { type PackageRow, type PackageUpload, type Taken, takeIn } from './package-import.js';
 import { askPlace, modulesNow, type Place } from './package-place.js';
 import { seenOf } from './package-seen.js';
+import { seesPeople } from './people-rules.js';
 
 const ERRORS: ErrorCode[] = [
   'not_found',
@@ -103,7 +104,9 @@ function registerItemUpload<L extends Launchable, R extends PackageRow, S, P, Q>
     handler: async (sent) => {
       const place = placeOf(sent.params, sent.query);
       const { package: row, itemIds } = await receive(sent, place);
-      const course = await modulesNow(db(), sent.principal.organisationId, place.courseId);
+      const { principal } = sent;
+      const sees = seesPeople(principal);
+      const course = await modulesNow(db(), principal.organisationId, place.courseId, sees);
       // The only item of a course without modules has the course's own id.
       const itemId = row.itemId ?? course.courseId;
       return { itemId, ...(itemIds ? { itemIds } : {}), package: toShape(row), course };

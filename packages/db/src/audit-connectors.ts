@@ -1,3 +1,8 @@
+import {
+  MEETING_SERVER_DETAILS,
+  MEETING_SERVER_TARGETS,
+  type MeetingServerAudit,
+} from './audit-meeting-server.js';
 import { count } from './audit-people.js';
 
 interface OfProvider {
@@ -8,7 +13,7 @@ interface OfProvider {
 type AppRemoved = OfProvider & { disconnected?: string };
 
 /** The connector records. Each keeps the provider's name and nothing about the account. */
-export interface ConnectorDetails {
+export interface ConnectorDetails extends MeetingServerAudit {
   'connector.connected': OfProvider;
   'connector.disconnected': OfProvider;
   'connector.own_connected': OfProvider;
@@ -45,6 +50,7 @@ export const CONNECTOR_DETAILS: {
   'connector_app.saved': provider,
   'connector_app.removed': appRemoved,
   'person.account_disconnected': provider,
+  ...MEETING_SERVER_DETAILS,
 };
 
 export const CONNECTOR_TARGETS: Record<ConnectorAction, string> = {
@@ -55,4 +61,5 @@ export const CONNECTOR_TARGETS: Record<ConnectorAction, string> = {
   'connector_app.saved': 'connector_app',
   'connector_app.removed': 'connector_app',
   'person.account_disconnected': 'person',
+  ...MEETING_SERVER_TARGETS,
 };

@@ -73,6 +73,7 @@ describe('making a course from a file', () => {
     expect(document.activeElement).toBe(done);
     expect(screen.getByText('2 modules, 3 lessons')).toBeTruthy();
     expect(screen.getByText('Look it over, then publish it.')).toBeTruthy();
+    expect(screen.getByText(/only for some people are open to everyone/)).toBeTruthy();
     expect(screen.queryByText(/Nobody is enrolled/)).toBeNull();
     const link = screen.getByRole('link', { name: 'Go to the course' });
     expect(link.getAttribute('href')).toBe(`/admin/courses/${COURSE_ID}`);
@@ -90,6 +91,17 @@ describe('making a course from a file', () => {
       'Ask the tool, in Practice',
       'Ask the tool, in Test',
     ]);
+  });
+
+  it('names the sessions whose dates came without their meeting room', async () => {
+    const roomsLeftOut = [{ module: 'Practice', title: 'Ask us anything' }];
+    const done = { course: COURSE, toolsLeftOut: [], roomsLeftOut };
+    vi.mocked(sendCourseFile).mockResolvedValue({ ok: true, made: done });
+    const { container } = renderInTheme(<CourseFileScreen />);
+    await choose(container);
+    expect(screen.getByText(/Give each a place or a link/)).toBeTruthy();
+    expect(screen.getByText('Ask us anything, in Practice')).toBeTruthy();
+    expect(screen.queryByText(/outside tool/)).toBeNull();
   });
 
   it('says that a course that was a tool has no content yet', async () => {

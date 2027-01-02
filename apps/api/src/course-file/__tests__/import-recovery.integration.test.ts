@@ -13,7 +13,7 @@ import { validEntries } from '../../scorm/package/__tests__/packages.js';
 import { buildZip, type ZipEntrySpec } from '../../scorm/package/__tests__/zip-builder.js';
 import { memoryMediaStore } from '../../storage/memory-multipart.js';
 import { mp4 } from '../../videos/probe/__tests__/media-bytes.js';
-import { HEADER } from '../format.js';
+import { HEADER } from '../version.js';
 import { VTT } from './course-world.js';
 
 const course = {

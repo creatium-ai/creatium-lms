@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { ltiAssessment } from './assessment.js';
+import { CollectionContent, CollectionInput } from './collection-form.js';
 import { LessonFile } from './lesson-file.js';
+import { QuestionSetContent, QuestionSetInput } from './question-set.js';
+import { SessionContent, SessionInput } from './session-content.js';
 
 export { COURSE_KINDS, CourseKind } from './course-kind.js';
 
@@ -169,6 +172,9 @@ export const ItemContentInput = z.discriminatedUnion('kind', [
   FileInput,
   PackagedPageInput,
   LtiInput,
+  SessionInput,
+  QuestionSetInput,
+  CollectionInput,
 ]);
 export type ItemContentInput = z.infer<typeof ItemContentInput>;
 
@@ -197,11 +203,19 @@ export const CourseContent = z.discriminatedUnion('kind', [
   launchedContent('coach'),
   launchedContent('roleplay'),
   z.object({ kind: z.literal('lti'), toolId: z.guid(), url: z.string(), ...ltiAssessment }),
-  /** An item can have a page around its package. */
-  z.object({ kind: z.literal('scorm'), pageId: z.guid().optional() }),
+  z.object({
+    kind: z.literal('scorm'),
+    /** An item can have a page around its package. */
+    pageId: z.guid().optional(),
+    /** A content package: it is done when opened, and never has a score. Left out for SCORM. */
+    untracked: z.literal(true).optional(),
+  }),
   z.object({ kind: z.literal('cmi5') }),
   /** Only an item can be one. What is written in it comes with a launch. */
   z.object({ kind: z.literal('page'), pageId: z.guid() }),
   FileContent,
+  SessionContent,
+  QuestionSetContent,
+  CollectionContent,
 ]);
 export type CourseContent = z.infer<typeof CourseContent>;

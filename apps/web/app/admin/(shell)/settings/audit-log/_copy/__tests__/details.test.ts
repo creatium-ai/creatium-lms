@@ -40,6 +40,10 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.calendar_link_made': ['person', {}],
   'person.calendar_link_renewed': ['person', {}],
   'person.calendar_link_ended': ['person', {}],
+  'person.notice_choice_changed': [
+    'person',
+    { notice: 'course_due', channel: 'email', choice: 'off' },
+  ],
   'person.removed': ['person', {}],
   'person.restored': ['person', {}],
   'person.created': ['person', {}],
@@ -47,7 +51,17 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.updated': [
     'person',
     {
-      changed: ['displayName', 'email', 'userName', 'name', 'externalId', 'invite', 'ownFields'],
+      changed: [
+        'displayName',
+        'email',
+        'userName',
+        'name',
+        'externalId',
+        'invite',
+        'ownFields',
+        'directManager',
+        'startDate',
+      ],
       ownFields: [ID],
     },
   ],
@@ -99,8 +113,15 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'course_emails.changed': ['organisation', { courseEmails: 'on' }],
   'reminders.changed': [
     'organisation',
-    { reminders: 'on', daysBefore: ['7', '1'], daysAfter: [], managerEmails: 'off' },
+    {
+      reminders: 'on',
+      daysBefore: ['7', '1'],
+      daysAfter: [],
+      managerEmails: 'off',
+      completionEmails: 'on',
+    },
   ],
+  'course_backups.changed': ['organisation', { courseFiles: 'weekly', filesKept: '4' }],
   'ai_coach.changed': [
     'organisation',
     { changed: ['coachOn', 'coachName', 'coachLink', 'coachPicture'] },
@@ -137,6 +158,10 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'course.announcement_added': ['course', { title: 'New lesson' }],
   'course.announcement_changed': ['course', { title: 'New lesson' }],
   'course.announcement_deleted': ['course', { title: 'New lesson' }],
+  'course.term_added': ['course', { title: 'Margin' }],
+  'course.term_changed': ['course', { title: 'Margin' }],
+  'course.term_deleted': ['course', { title: 'Margin' }],
+  'course.term_declined': ['course', {}],
   'course.modules_changed': [
     'course',
     {
@@ -148,14 +173,38 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
       itemsRemoved: '3',
     },
   ],
+  'course.backup_downloaded': ['course', {}],
+  'course.backup_deleted': ['course', { name: 'Fire safety' }],
   'course.exported': ['course', { modules: '2', lessons: '12' }],
   'course.learners_exported': ['course', { filter: 'late', rows: '3' }],
+  'course.group_added': ['course', { courseGroup: 'Morning class', people: '3' }],
+  'course.group_changed': [
+    'course',
+    {
+      courseGroup: 'Morning class',
+      previousCourseGroup: 'Early class',
+      peopleAdded: '2',
+      peopleRemoved: '1',
+    },
+  ],
+  'course.group_deleted': ['course', { courseGroup: 'Morning class', people: '3' }],
+  'course.group_set_added': ['course', { groupSet: 'Day classes', groups: '2' }],
+  'course.group_set_changed': [
+    'course',
+    { groupSet: 'Day classes', previousGroupSet: 'Classes', groups: '3' },
+  ],
+  'course.group_set_deleted': ['course', { groupSet: 'Day classes', groups: '3' }],
   'course.category_renamed': [
     'organisation',
     { category: 'Field sales', previousCategory: 'Sales', courses: '5' },
   ],
   'course.picture_ordered': ['course', { asked: 'new_course' }],
+  'course.session_date_added': ['course', { itemId: ID, startsAt: '2027-05-04T08:00:00.000Z' }],
+  'course.session_date_changed': ['course', { itemId: ID, startsAt: '2027-05-04T08:00:00.000Z' }],
+  'course.session_date_canceled': ['course', { itemId: ID, startsAt: '2027-05-04T08:00:00.000Z' }],
+  'enrolment.attendance_marked': ['person', { courseId: ID, mark: 'absent' }],
   'enrolment.added': ['person', { courseId: ID }],
+  'enrolment.several_added': ['organisation', { people: '12', courses: '3', enrolments: '30' }],
   'enrolment.removed': ['person', { courseId: ID, keptBy: 'rule' }],
   'enrolment.due_changed': ['person', { courseId: ID, due: 'fixed' }],
   'enrolment.waitlisted': ['person', { courseId: ID }],
@@ -163,11 +212,15 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'enrolment.marked_complete': ['person', { courseId: ID, day: '2026-12-01', reason: 'On site' }],
   'enrolment.mark_removed': ['person', { courseId: ID }],
   'enrolment.renewed': ['person', { courseId: ID }],
+  'enrolment.entry_approved': ['person', { courseId: ID, itemId: ID }],
+  'enrolment.entry_removed': ['person', { courseId: ID, itemId: ID }],
   'enrolment.end_changed': ['person', { courseId: ID, from: 'none', to: '2027-01-14' }],
   'enrolment.exported': ['organisation', { filter: 'late', lines: '3', unitId: ID }],
   'enrolment_rule.created': ['course', RULE],
   'enrolment_rule.deleted': ['course', RULE],
   'enrolment_rule.due_changed': ['course', { ...RULE, due: 'relative' }],
+  'enrolment_rule.category_added': ['organisation', { category: 'Safety', kind: 'group' }],
+  'enrolment_rule.category_removed': ['organisation', { category: 'Safety', kind: 'group' }],
   'learning_path.created': ['learning_path', {}],
   'learning_path.updated': ['learning_path', { changed: ['title', 'description'] }],
   'learning_path.deleted': ['learning_path', { name: 'Field sales' }],
@@ -182,6 +235,10 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   ],
   'library_item.archived': ['library_item', {}],
   'library_item.restored': ['library_item', {}],
+  'question.created': ['question', {}],
+  'question.updated': ['question', {}],
+  'question.archived': ['question', {}],
+  'question.restored': ['question', {}],
   'skill.created': ['skill', {}],
   'skill.renamed': ['skill', {}],
   'unit.created': ['unit', {}],
@@ -223,6 +280,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'creatium.key_saved': ['organisation', {}],
   'creatium.key_removed': ['organisation', {}],
   'creatium.course_asked': ['organisation', {}],
+  'meeting_server.saved': ['organisation', { changed: ['address', 'secret'] }],
+  'meeting_server.removed': ['organisation', {}],
   'background_job.retry_requested': ['organisation', { job: 'mail' }],
   'mail_settings.saved': ['organisation', { host: 'smtp.example.test', sender: 'a@example.test' }],
   'mail_settings.removed': [
@@ -285,6 +344,11 @@ describe('the details of a record', () => {
       'Changed: key',
     ]);
     expect(linesOf({ status: 'invited' })).toEqual(['Has not signed in yet']);
+    expect(linesOf({ notice: 'course_due', channel: 'email', choice: 'off' })).toEqual([
+      'About: Due dates',
+      'Sent by: email',
+      'Now: off',
+    ]);
     expect(linesOf({})).toEqual([]);
   });
 
@@ -486,9 +550,20 @@ describe('the details of a record', () => {
     ]);
   });
 
-  it.each(['on', 'off'])('says when weekly emails to team managers are %s', (managerEmails) => {
-    expect(linesOf({ managerEmails }, {}, 'organisation')).toEqual([
-      `Weekly emails to team managers: ${managerEmails}`,
+  it('says how often course files are made, and how many of each course stay', () => {
+    const said = (details: AuditEvent['details']) => linesOf(details, {}, 'organisation');
+    expect(said({ courseFiles: 'monthly', filesKept: '4' })).toEqual([
+      'Automatic course files: monthly',
+      'Files kept of each course: 4',
+    ]);
+    expect(said({ courseFiles: 'off' })).toEqual(['Automatic course files: off']);
+  });
+
+  it.each(['on', 'off'])('says when weekly emails to team managers are %s', (stands) => {
+    const details = { managerEmails: stands, completionEmails: stands };
+    expect(linesOf(details, {}, 'organisation')).toEqual([
+      `Weekly emails to team managers about who is late: ${stands}`,
+      `Weekly emails to team managers about who finished: ${stands}`,
     ]);
   });
 
@@ -583,6 +658,7 @@ describe('the details of a record', () => {
       'Package version 2',
       'SCORM 2004',
     ]);
+    expect(linesOf({ scormVersion: 'ims' }, {}, 'course')).toEqual(['IMS content package']);
     expect(linesOf({ itemId: ID, version: '1' }, {}, 'course')).toEqual([
       'For one item of the course',
       'Package version 1',

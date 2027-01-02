@@ -206,6 +206,10 @@ describe('a person', () => {
         ...{ acceptedVersion: 1, acceptedAt: expect.any(String) },
       },
     ]);
+    const found = (search: string) => as(learner).get('/me/company-policies').query({ search });
+    expect((await found('KIND').expect(200)).body).toEqual(mine);
+    expect((await found('nobody').expect(200)).body).toEqual({ items: [] });
+    await found('').expect(400);
     const { body: words } = await as(learner).get(`/me/company-policies/${made.id}`).expect(200);
     expect(words).toEqual({ title: GIVEN.title, version: 1, content: GIVEN.content });
   });

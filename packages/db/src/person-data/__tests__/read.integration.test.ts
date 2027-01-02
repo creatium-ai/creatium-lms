@@ -33,7 +33,7 @@ afterAll(() => t.close());
 
 it('orders rows by time, breaking ties by key across batches', async () => {
   const documents: unknown[] = [];
-  await readPersonData(t.db, owner, ({ as }, rows) => {
+  await readPersonData(t.db, { ...owner, isOneself: true }, ({ as }, rows) => {
     if (as === 'documents') {
       documents.push(...rows.map((row) => row.document_id));
     }
@@ -44,7 +44,7 @@ it('orders rows by time, breaking ties by key across batches', async () => {
 it('takes documents one at a time with a turn between rows', async () => {
   let ready = true;
   let taken = 0;
-  await readPersonData(t.db, owner, ({ as }, rows) => {
+  await readPersonData(t.db, { ...owner, isOneself: true }, ({ as }, rows) => {
     if (as === 'documents') {
       expect(rows).toHaveLength(1);
       expect(ready).toBe(true);

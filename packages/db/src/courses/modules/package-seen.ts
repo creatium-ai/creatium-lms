@@ -1,5 +1,6 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { type AuditActor, type Transaction } from '../../audit.js';
+import { cmi5Packages } from '../../schema.js';
 import type * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { isPackageKind, type PackageKind, packageNow, PACKAGES } from '../copy/contents.js';
@@ -8,6 +9,8 @@ type ScormPackages = typeof schema.scormPackages;
 
 export type ShownPackage = Pick<ScormPackages['$inferSelect'], 'id' | 'title' | 'createdAt'> & {
   prerequisiteNote?: string;
+  /** Cmi5 content that is over once it is finished, also without a pass: see `isOver`. */
+  finishIsEnough?: true;
 };
 /** The newest package of each kind a lesson had. It plays the one of its own kind. */
 export type ShownPackages = Partial<Record<PackageKind, ShownPackage>>;
@@ -47,6 +50,14 @@ export async function isPackageReplaced(
   return !now?.uploadedBy || now.uploadedBy !== actor?.id;
 }
 
+// Postgres refuses to take apart JSON with a zero character in it. Then it is not known.
+const NUL = '\\u0000';
+const finishIsEnough = sql<
+  boolean | null
+>`case when strpos(${cmi5Packages.structure}::text, ${NUL}) = 0
+  then ${cmi5Packages.structure}->'aus'->0->>'moveOn'
+    not in ('Passed', 'CompletedAndPassed') end`;
+
 const KINDS = Object.keys(PACKAGES) as PackageKind[];
 
 /** What the lessons of a course play, by their ids. A course that is one part has its own id. */
@@ -61,8 +72,9 @@ export async function packagesPlayed(
     const { itemId, id, title, createdAt } = packages;
     const note =
       kind === 'scorm' ? sql<string | null>`${packages.lessonOrder}->>'note'` : sql<null>`null`;
+    const enough = kind === 'cmi5' ? finishIsEnough : sql<null>`null`;
     const newest = await db
-      .selectDistinctOn([itemId], { itemId, note, played: { id, title, createdAt } })
+      .selectDistinctOn([itemId], { itemId, note, enough, played: { id, title, createdAt } })
       .from(packages)
       .where(and(eq(packages.organisationId, organisationId), eq(packages.courseId, courseId)))
       .orderBy(itemId, desc(packages.version));
@@ -71,7 +83,11 @@ export async function packagesPlayed(
       const prerequisiteNote = row.note;
       played.set(at, {
         ...played.get(at),
-        [kind]: { ...row.played, ...(prerequisiteNote && { prerequisiteNote }) },
+        [kind]: {
+          ...row.played,
+          ...(prerequisiteNote && { prerequisiteNote }),
+          ...(row.enough && { finishIsEnough: true as const }),
+        },
       });
     }
   }

@@ -1,7 +1,7 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
-import { MAX_CHAPTERS, numbered, type Chapter } from '@open-lms/contracts';
+import { MAX_CHAPTERS, numbered, withoutChapters, type Chapter } from '@open-lms/contracts';
 import {
   ArrowUpIcon,
   Button,
@@ -42,7 +42,7 @@ function Remove({ book }: Props): JSX.Element {
     .slice(at, at + lost.length)
     .map((e) => e.number + ' ' + (e.title.trim() || 'Missing title'));
   const remove = () => {
-    const next = entries.filter((e) => !lost.includes(e));
+    const next = withoutChapters(entries, lost);
     if (!next.length) {
       next.push(newChapter());
     }

@@ -1,15 +1,9 @@
 import { z } from 'zod';
-import {
-  COURSE_JSON,
-  CourseFile,
-  Header,
-  lessonsOf,
-  NEWEST_VERSION,
-  ORDER_VERSION,
-} from './format.js';
+import { COURSE_JSON, CourseFile, Header, lessonsOf } from './format.js';
 import { type Files } from './files.js';
 import { MAX_COURSE_JSON, MAX_IDENTIFIER } from './limits.js';
 import { refusedFile } from './refused.js';
+import { NEWEST_VERSION, ORDER_VERSION } from './version.js';
 
 const NOT_ONE = 'This is not the file of a course that was downloaded from this LMS';
 const NEWER = 'This file is from a newer version of the LMS. Update this one, then try again.';

@@ -20,7 +20,24 @@ function fromTool(kept: NonNullable<KeptResult['lti']>): Reported {
   return { scaled: scoreScaled, raw: kept.scoreGiven, verdict: null, final };
 }
 
-function reportedBy({ scorm: run, cmi5: played, lti: result, completedAt }: KeptResult) {
+const WHOLE = 100;
+
+/** It is final once the learner passed, or has no try left to do better. */
+function fromQuestions(kept: KeptResult): Reported | null {
+  if (!kept.questions || kept.questions.score === null) {
+    return null;
+  }
+  const { score, passed } = kept.questions;
+  return {
+    scaled: score / WHOLE,
+    raw: score,
+    verdict: passed ? 'passed' : 'failed',
+    final: kept.completedAt !== null || kept.outOfTries,
+  };
+}
+
+function reportedBy(kept: KeptResult): Reported | null {
+  const { scorm: run, cmi5: played, lti: result, completedAt } = kept;
   const completed = completedAt !== null;
   if (run) {
     return fromPackage(run, completed);
@@ -28,7 +45,7 @@ function reportedBy({ scorm: run, cmi5: played, lti: result, completedAt }: Kept
   if (played) {
     return fromPackage(outcomeOf(played.record as cmi5.Cmi5Registration), completed);
   }
-  return result && fromTool(result);
+  return result ? fromTool(result) : fromQuestions(kept);
 }
 
 function toScore(kept: KeptResult): ReportedScore[] {

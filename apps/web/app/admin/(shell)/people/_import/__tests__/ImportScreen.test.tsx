@@ -83,7 +83,7 @@ describe('choosing a file', () => {
   it('says what the file needs and gives an example to start from', () => {
     show();
     const terms = screen.getAllByRole('term').map((term) => term.textContent);
-    expect(terms).toEqual(['email', 'name', 'team', 'role']);
+    expect(terms).toEqual(['email', 'name', 'team', 'role', 'direct manager', 'start date']);
     fireEvent.click(button(C.GET_EXAMPLE));
     expect(saveCsv).toHaveBeenCalledWith(C.EXAMPLE_FILE, C.EXAMPLE_ROWS);
   });

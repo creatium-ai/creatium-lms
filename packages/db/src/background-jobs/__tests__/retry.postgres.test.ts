@@ -63,7 +63,7 @@ it.skipIf(!url)('a scheduled start and a retry poll launch only one pending retr
   );
 });
 
-it.skipIf(!url).each(['package-files', 'video-files', 'lesson-files'] as const)(
+it.skipIf(!url).each(['package-files', 'video-files', 'lesson-files', 'course-backups'] as const)(
   'keeps a healthy %s sweep and allows a stale sweep to be taken over',
   async (name) => {
     const original = await startJob(pg.db, name);

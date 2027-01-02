@@ -52,6 +52,9 @@ const conflict = (message: string, path?: string) => (): ApiError =>
 const invalid = (path: string, message: string) => (): ApiError =>
   new ApiError('validation_failed', 'Some of the input is not valid', [{ path, message }]);
 
+/** The question before something with people in it goes: what a rule asked for is then asked no more. */
+const OPENS = 'Lessons that are only for people with it then open for everyone.';
+
 const REFUSALS: Record<OwnFieldRefusal, () => ApiError> = {
   not_found: () => new ApiError('not_found', 'There is no such field'),
   name_taken: conflict('A field with this name already exists', 'body.name'),
@@ -66,8 +69,8 @@ const REFUSALS: Record<OwnFieldRefusal, () => ApiError> = {
   not_a_list: invalid(OPTIONS, 'Only a list has choices'),
   no_such_option: conflict('One of these choices is no longer there', OPTIONS),
   option_taken: conflict('A choice is in the list twice', OPTIONS),
-  in_use: conflict('People have a value in this field, so it was not deleted'),
-  option_in_use: conflict('People have a choice that is left out, so nothing was saved'),
+  in_use: conflict(`People have a value in this field, so it was not deleted. ${OPENS}`),
+  option_in_use: conflict(`People have a choice that is left out, so nothing was saved. ${OPENS}`),
   busy: conflict('Someone else is changing the fields right now. Try again.'),
 };
 const people = (count: number): string => `${count} ${count === 1 ? 'person has' : 'people have'}`;

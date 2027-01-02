@@ -7,6 +7,7 @@ import { contentOff } from '../scorm/off.js';
 import type { ObjectStore } from '../storage/object-store.js';
 import { REFUSALS } from './module-refusals.js';
 import { modulesNow, refusedPlace } from './package-place.js';
+import { seesPeople } from './people-rules.js';
 
 type AttachStatus = Awaited<ReturnType<typeof attachLibraryPackage>>['status'];
 
@@ -64,7 +65,7 @@ export function registerLibraryPackageAttach(
       if (result.status !== 'attached') {
         throw refused(result.status);
       }
-      return modulesNow(database, actor.organisationId, courseId);
+      return modulesNow(database, actor.organisationId, courseId, seesPeople(principal));
     },
   });
 }

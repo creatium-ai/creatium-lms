@@ -10,6 +10,7 @@ import { type Principal } from '../auth/principal.js';
 import { shownPeople } from '../invites/shown.js';
 import { learningFor } from './learning.js';
 import { ownFieldsOf } from './own-fields.js';
+import { workFor } from './work.js';
 
 interface Reader {
   principal: Principal;
@@ -41,6 +42,7 @@ export async function onePerson(
     learning: learningBy(record.id),
     teams: teamsBy(record.id),
     ...(await ownFieldsOf(db, principal, record.id)),
+    ...(await workFor(db, principal, record.id)),
   };
 }
 

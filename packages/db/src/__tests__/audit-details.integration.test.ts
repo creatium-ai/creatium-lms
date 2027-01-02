@@ -130,21 +130,28 @@ it.each([
   expect(await eventsAbout(person)).toEqual([]);
 });
 
-it('keeps only deletion names and the titles of announcements and notifications', () => {
+it('keeps only deletion names, groups of a course, and titles of announcements and notifications', () => {
   const name = 'Ada Lovelace';
   const role = 'manager';
-  const zeros = ['added', 'existing', 'people', 'members', ...MODULE_COUNTS].map((key) => [
-    key,
-    '0',
-  ]);
+  const inGroups = ['groups', 'peopleAdded', 'peopleRemoved'];
+  const counts = ['added', 'existing', 'people', 'members', 'rows', ...inGroups, ...MODULE_COUNTS];
+  const zeros = counts.map((key) => [key, '0']);
   // Everything any record can hold at once, so no action is left out for a missing detail.
   const everything = {
     ...Object.fromEntries(zeros),
     ...{ name, title: name, displayName: name, email: name, groupName: name },
+    ...{ courseGroup: name, groupSet: name },
     ...{ role, previousRole: role, groupPath, previousGroupPath: groupPath },
     ...Object.fromEntries(IDS.map((key) => [key, target])),
     ...{ changed: [], allowedFields: [], previousAllowedFields: [] },
-    ...{ kind: 'group', due: 'none', status: 'invited', reason: 'codec', provider: 'sample' },
+    ...{
+      filter: 'all',
+      kind: 'group',
+      due: 'none',
+      status: 'invited',
+      reason: 'codec',
+      provider: 'sample',
+    },
     ...{ keptBy: 'rule', version: '1', scormVersion: '1.2', contentType: 'video/mp4' },
   };
   const holding = RECORDED_ACTIONS.filter((action) =>
@@ -157,7 +164,20 @@ it('keeps only deletion names and the titles of announcements and notifications'
       'course.announcement_added',
       'course.announcement_changed',
       'course.announcement_deleted',
+      // The title of the course that the file was of.
+      'course.backup_deleted',
       'course.deleted_for_good',
+      'course.group_added',
+      'course.group_changed',
+      'course.group_deleted',
+      'course.group_set_added',
+      'course.group_set_changed',
+      'course.group_set_deleted',
+      // Of a file with the people of one group of the course.
+      'course.learners_exported',
+      'course.term_added',
+      'course.term_changed',
+      'course.term_deleted',
       'notification.created',
       'notification.reminded',
     ].sort(),

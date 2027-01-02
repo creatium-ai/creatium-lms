@@ -103,6 +103,14 @@ describe('what is copied', () => {
     expect(oakCopy.xapi_documents.map((row) => row.document_id)).toEqual(['bookmark']);
   });
 
+  it('reads every column that moves, also one with the name of something in the query', () => {
+    for (const { table, moves } of MOVED_TABLES) {
+      const name = getTableName(table);
+      expect(Object.keys(oakCopy[name][0]).sort(), name).toEqual([...moves].sort());
+    }
+    expect(oakCopy.session_dates[0].place).toEqual(expect.any(String));
+  });
+
   it('does not read a video that is still being uploaded', async () => {
     const org = await seedOrganisation(t.db);
     await seedVideo(t.db, org, await seedCourse(t.db, org));

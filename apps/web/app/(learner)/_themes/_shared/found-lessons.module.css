@@ -33,19 +33,30 @@
   color: var(--teal);
 }
 
+/* A policy is read in a window, so it is a button that looks like the links around it. */
+.read {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
 /* All of the row is the link. */
-.lesson h3 a::after {
+.lesson h3 :is(a, button)::after {
   position: absolute;
   inset: 0;
   content: '';
 }
 
-.lesson h3 a:focus-visible {
+.lesson h3 :is(a, button):focus-visible {
   outline: none;
   box-shadow: none;
 }
 
-.lesson:has(a:focus-visible) {
+.lesson:has(:is(a, button):focus-visible) {
   outline: 3px solid var(--teal);
   outline-offset: -3px;
   border-radius: var(--corner-small);
