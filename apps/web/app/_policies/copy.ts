@@ -22,20 +22,25 @@ export const MINE = {
   failed: 'We could not open this policy. Try again.',
 } as const;
 
-const DAY = { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' } as const;
-/** The same day for everyone, on the server and in the browser. */
-export const dayText = (at: string): string =>
-  new Intl.DateTimeFormat('en-US', DAY).format(new Date(at));
+const DAY = { day: 'numeric', month: 'short', year: 'numeric' } as const;
+/** Without a time zone: on the reader's own clock. A screen asks `useDayText` for it. */
+export const dayText = (at: string, timeZone?: string): string =>
+  new Intl.DateTimeFormat('en-US', { ...DAY, timeZone }).format(new Date(at));
+
+export type DayText = (at: string) => string;
 
 /** When a person accepted a policy, and that it has newer words since. Null: not (again) yet. */
-export function acceptedText({
-  acceptedAt,
-  acceptedVersion,
-  version,
-}: Pick<MyCompanyPolicy, 'acceptedAt' | 'acceptedVersion' | 'version'>): string | null {
+export function acceptedText(
+  {
+    acceptedAt,
+    acceptedVersion,
+    version,
+  }: Pick<MyCompanyPolicy, 'acceptedAt' | 'acceptedVersion' | 'version'>,
+  dayOf: DayText,
+): string | null {
   if (acceptedAt === null) {
     return null;
   }
-  const day = dayText(acceptedAt);
+  const day = dayOf(acceptedAt);
   return acceptedVersion === version ? `Accepted ${day}` : `Accepted an earlier version, ${day}`;
 }
