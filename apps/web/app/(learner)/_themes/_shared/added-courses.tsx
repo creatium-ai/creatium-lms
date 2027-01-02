@@ -50,9 +50,11 @@ export function useAdded(
 ): JSX.Element {
   useFocusAdded(root, own, ({ enrolmentId }) => enrolmentId);
   useFocusAdded(root, offers, ({ id }) => id);
+  // A search or a different filter can hide some or all of the page just loaded.
+  const count = own.items.length;
   const said = [
-    own.firstAdded >= 0 ? `Showing ${own.items.length} courses.` : '',
-    offers.firstAdded >= 0 ? 'More courses you can join are shown.' : '',
+    own.firstAdded >= 0 ? `Loaded ${count} enrolled ${count === 1 ? 'course' : 'courses'}.` : '',
+    offers.firstAdded >= 0 ? 'Loaded more courses you can join.' : '',
   ];
   return <VisuallyHidden role="status">{said.join(' ').trim()}</VisuallyHidden>;
 }
