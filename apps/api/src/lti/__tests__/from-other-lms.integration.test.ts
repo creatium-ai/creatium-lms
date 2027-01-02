@@ -248,7 +248,7 @@ describe('learning in the one course', () => {
     const { attemptId } = await begun(await idOf(visitor));
     const at = `/me/attempts/${attemptId}`;
     const id = randomUUID();
-    const answers = [{ words: 'Clear.' }];
+    const answers = [{ words: 'Clear.' }, { words: 'Short.' }];
     for (const [method, path, body] of [
       ['get', 'sessions'],
       ['put', 'sessions', { dateId: null }],

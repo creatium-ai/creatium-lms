@@ -74,6 +74,7 @@ describe('somebody who came from another LMS', () => {
       'post /me/attempts/:attemptId/progress',
       'post /me/attempts/:attemptId/question-tries',
       'post /me/attempts/:attemptId/question-tries/:tryId/answers',
+      'post /me/attempts/:attemptId/sessions/:dateId/join',
       'post /me/company-policies/:id/accept',
       'put /me/attempts/:attemptId/entries/:entryId',
       'put /me/attempts/:attemptId/hand-in-files/:fileId',
@@ -81,11 +82,10 @@ describe('somebody who came from another LMS', () => {
     ]);
   });
 
-  // These are there only on a server that keeps fonts, or has meetings, drives or practice.
+  // These are there only on a server that keeps fonts, or has drives or practice.
   it.each([
     { method: 'get', path: '/me/brand/fonts/:slot' },
     { method: 'post', path: '/me/launches/:launchId/result' },
-    { method: 'post', path: '/me/attempts/:attemptId/sessions/:dateId/join' },
     { method: 'post', path: '/me/attempts/:attemptId/hand-in-files/:fileId/copy' },
   ])('reaches $method $path where a server has it', (route) => {
     expect(opens(visitor, { ...route, access: 'signed-in' } as RouteInfo)).toBe(true);
