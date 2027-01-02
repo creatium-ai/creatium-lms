@@ -167,6 +167,12 @@ revision check. An older API accepts the request without checking `revision`. Af
 request that supplies a stale revision receives `409 modules_changed`. If an upload response was
 lost, review the refreshed course before adding the package again. This change requires no migration.
 
+Update all API instances before relying on conditional picture removal. Older instances ignore the
+query on `DELETE /courses/{courseId}/picture`. Send the uploaded picture's `coverVersion` and the
+course's `wasPublished` value. A different upload or a draft that went live returns `409`. Review the
+course before retrying. An already absent upload succeeds, and omitting both values keeps removal
+unconditional.
+
 **Don't delete a company's own fields for people, or a choice of one, until no older API is running.** An
 older API does not know that people have values in them. It deletes a field together with what everybody has
 in it, and does not say so. A choice that somebody has stays, but the answer is an error.

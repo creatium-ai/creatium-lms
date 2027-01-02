@@ -207,6 +207,10 @@ export const DeleteCourseQuery = SeenQuery;
 export type DeleteCourseQuery = z.infer<typeof DeleteCourseQuery>;
 /** In the address and not in the body, so that a server from before it still takes the picture. */
 export const CoursePictureQuery = SeenQuery;
+/** A seen version protects a replacement on retry. Omit both conditions for unconditional removal. */
+export const DeleteCoursePictureQuery = SeenQuery.extend({
+  coverVersion: z.guid().toLowerCase().optional(),
+});
 
 export const DeletedCourse = z.object({ id: z.guid() });
 export type DeletedCourse = z.infer<typeof DeletedCourse>;

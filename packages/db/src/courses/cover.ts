@@ -162,13 +162,28 @@ export async function saveCoursePicture(
   return changed ? { status: 'changed_meanwhile', fields: ['coverVersion'] } : saved;
 }
 
-/** Goes back to the default picture. Nothing changes when none was uploaded. */
-export const removeCoursePicture = (
+/** Check the version and publication under the same course lock as the removal. */
+export async function removeCoursePicture(
   db: Database,
   actor: AuditActor,
   courseId: string,
-): Promise<CourseRow | undefined> =>
-  changeCover(db, actor, courseId, async (tx, course) => {
-    await tx.delete(coursePictures).where(pictureOf(actor.organisationId, courseId));
-    return course.coverVersion === null ? {} : { coverVersion: null };
-  });
+  { coverVersion, wasPublished }: { coverVersion?: string; wasPublished?: boolean } = {},
+): Promise<CourseRow | ChangedMeanwhile | PublishedMeanwhile | undefined> {
+  let changed = false;
+  const saved = await unlessLive(db, (tx) =>
+    changeCoverIn(tx, actor, courseId, async (_, course) => {
+      // The first request may have succeeded even if its answer was lost.
+      if (course.coverVersion === null) {
+        return {};
+      }
+      refuseUnseen(course.published, wasPublished);
+      if (coverVersion !== undefined && course.coverVersion !== coverVersion) {
+        changed = true;
+        return {};
+      }
+      await tx.delete(coursePictures).where(pictureOf(actor.organisationId, courseId));
+      return { coverVersion: null };
+    }),
+  );
+  return changed ? { status: 'changed_meanwhile', fields: ['coverVersion'] } : saved;
+}

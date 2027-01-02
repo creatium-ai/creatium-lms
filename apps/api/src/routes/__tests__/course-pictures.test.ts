@@ -153,6 +153,78 @@ describe('who may change it', () => {
 });
 
 describe('going back', () => {
+  it('keeps a new upload when retrying a removal after a lost reply', async () => {
+    const { id, version } = await pictured();
+    const second = await w.actor(['author']);
+    const learner = await w.actor();
+    await enrol(id, learner);
+    const remove = () => author.call('delete', `${at(id)}?coverVersion=${version?.toUpperCase()}`);
+    expect((await remove()).status).toBe(200);
+    expect((await remove()).status).toBe(200);
+    expect(await changesOf(id)).toHaveLength(2);
+
+    const mine = bodyOf(JPEG, 'image/jpeg');
+    const fresh = Course.parse((await put(second, id, mine)).body);
+    const refused = await remove();
+    expect(refused.status).toBe(409);
+    expect(ErrorBody.parse(refused.body).error.details).toMatchObject([{ path: 'coverVersion' }]);
+    expect((await coverOf(id)).coverVersion).toBe(fresh.coverVersion);
+    expect((await learner.call('get', `/me${at(id)}`)).body).toEqual({
+      ...mine,
+      version: fresh.coverVersion,
+    });
+    expect(await changesOf(id)).toHaveLength(3);
+  });
+
+  it('requires review after publication but an already removed upload needs no review', async () => {
+    const { id, version } = await pictured({ published: false });
+    const second = await w.actor(['author']);
+    expect((await second.call('post', `/courses/${id}/publish`)).status).toBe(200);
+    const remove = (seen: boolean) => author.call('delete', `${at(id)}?wasPublished=${seen}`);
+    const before = await changesOf(id);
+    const refused = await remove(false);
+    expect(refused.status).toBe(409);
+    expect(ErrorBody.parse(refused.body).error.details).toMatchObject([{ path: 'wasPublished' }]);
+    expect((await coverOf(id)).coverVersion).toBe(version);
+    expect(await filesOf(id)).toHaveLength(1);
+    expect(await changesOf(id)).toEqual(before);
+    expect((await remove(true)).status).toBe(200);
+    expect((await remove(false)).status).toBe(200);
+    expect(await filesOf(id)).toEqual([]);
+    expect(await changesOf(id)).toHaveLength(before.length + 1);
+  });
+
+  it('requires publication review before the replacement version when both changed', async () => {
+    const { id, version } = await pictured({ published: false });
+    const other = await w.actor(['author']);
+    const replacement = { ...bodyOf(JPEG, 'image/jpeg'), coverVersion: version };
+    const fresh = Course.parse((await put(other, id, replacement)).body);
+    expect((await other.call('post', `/courses/${id}/publish`)).status).toBe(200);
+    const before = await changesOf(id);
+    for (const [seen, path] of [
+      [false, 'wasPublished'],
+      [true, 'coverVersion'],
+    ] as const) {
+      const url = `${at(id)}?coverVersion=${version}&wasPublished=${seen}`;
+      const refused = await author.call('delete', url);
+      expect(refused.status).toBe(409);
+      expect(ErrorBody.parse(refused.body).error.details).toMatchObject([{ path }]);
+    }
+    expect((await coverOf(id)).coverVersion).toBe(fresh.coverVersion);
+    expect(await changesOf(id)).toEqual(before);
+  });
+
+  it('rejects invalid removal conditions before deleting anything', async () => {
+    const { id, version } = await pictured();
+    for (const query of ['coverVersion=bad', 'wasPublished=no', 'version=unknown']) {
+      expect((await author.call('delete', `${at(id)}?${query}`)).status).toBe(400);
+    }
+    expect((await coverOf(id)).coverVersion).toBe(version);
+    expect(await changesOf(id)).toHaveLength(1);
+    const missing = `${at(crypto.randomUUID())}?coverVersion=${version}`;
+    expect((await author.call('delete', missing)).status).toBe(404);
+  });
+
   it('to the default picture deletes the file, once, and records it', async () => {
     const { id } = await pictured();
     const none = { thumbnailUrl: null, ...NO_COVER };
