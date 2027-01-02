@@ -11,7 +11,7 @@ import { schema } from '@open-lms/db';
 import { openRealPostgres, seedModule, startedAgo, type OpenTestDb } from '@open-lms/db/testing';
 import { POSTGRES_URL } from '../../__tests__/at-once.js';
 import { type Actor } from '../../__tests__/world.js';
-import { ageSession, cmi5Zip, start } from '../../cmi5/__tests__/cmi5-world.js';
+import { ageSession, cmi5Zip, start, type Au } from '../../cmi5/__tests__/cmi5-world.js';
 import {
   commit,
   newCourse,
@@ -77,7 +77,10 @@ async function finishScorm(seat: Seat, seconds: number) {
 }
 
 async function finishCmi5(seat: Seat, seconds: number) {
-  const au = await start(world, seat);
+  await completeSession(await start(world, seat), seconds);
+}
+
+async function completeSession(au: Au, seconds: number) {
   expect((await au.post(au.says('initialized'))).status).toBe(200);
   await ageSession(world, au.opened, seconds + 1);
   const duration = `PT${seconds}S`;
@@ -138,6 +141,36 @@ it.each([
     await checkActivity(left, 17);
   },
 );
+
+it('credits an interrupted cmi5 session on relaunch without changing the other course', async () => {
+  const id = await upload('cmi5', cmi5Zip());
+  const learner = await world.actor();
+  const admin = await world.actor(['admin']);
+  const left = await enrol(admin, learner, id);
+  const right = await enrol(admin, learner, id);
+  const first = await start(world, left);
+  expect((await first.post(first.says('initialized'))).status).toBe(200);
+  await checkActivity(left, 0, false);
+  await checkActivity(right, null);
+
+  expect((await world.author.call('post', `/library-items/${id}/archive`)).status).toBe(200);
+  await finishCmi5(right, 37);
+  const completedAt = await checkActivity(right, 37);
+
+  // An interrupted session ends at its last statement, not when the learner returns.
+  await ageSession(world, first.opened, 12);
+  const resumed = await start(world, left);
+  expect(resumed.opened.attemptId).toBe(first.opened.attemptId);
+  expect(resumed.opened.named('registration')).toBe(first.opened.named('registration'));
+  expect(resumed.opened.launchId).not.toBe(first.opened.launchId);
+  expect(resumed.opened.attempt.timeSpentSeconds).toBe(12);
+  await checkActivity(left, 12, false);
+  expect(await checkActivity(right, 37)).toBe(completedAt);
+
+  await completeSession(resumed, 19);
+  await checkActivity(left, 31);
+  expect(await checkActivity(right, 37)).toBe(completedAt);
+});
 
 it('counts a failed and resumed SCORM 2004 lesson once across reports and a repeated finish', async () => {
   const id = await upload('scorm', packageZip([], manifest2004()));
