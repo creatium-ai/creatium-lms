@@ -94,23 +94,27 @@ describe.skipIf(!url)('losing the first course at the moment it is finished', ()
   };
 
   it.each([
-    ['by hand', byHand],
-    ['with a rule', byGroup],
-  ])('counts as finishing it first, when the removal %s had to wait', async (_how, enrolled) => {
-    const remove = await enrolled();
-    const finish = await started();
+    ['by hand', byHand, true],
+    // Finished, it stays theirs: a rule takes only what is not.
+    ['with a rule', byGroup, null],
+  ])(
+    'counts as finishing it first, when the removal %s had to wait',
+    async (_how, enrolled, isInOrder) => {
+      const remove = await enrolled();
+      const finish = await started();
 
-    await whileItWaits(remove, finish);
+      await whileItWaits(remove, finish);
 
-    const mine = and(eq(enrolments.userId, userId), eq(enrolments.courseId, first));
-    const [row] = await pg.db
-      .select({ isInOrder: sql<boolean>`completed_at <= removed_at` })
-      .from(enrolments)
-      .where(mine);
-    expect(row).toEqual({ isInOrder: true });
-    await giveOwedCourses(db, org, { all: true });
-    expect(await standing(seeds, next)).toEqual([userId]);
-  });
+      const mine = and(eq(enrolments.userId, userId), eq(enrolments.courseId, first));
+      const [row] = await pg.db
+        .select({ isInOrder: sql<boolean | null>`completed_at <= removed_at` })
+        .from(enrolments)
+        .where(mine);
+      expect(row).toEqual({ isInOrder });
+      await giveOwedCourses(db, org, { all: true });
+      expect(await standing(seeds, next)).toEqual([userId]);
+    },
+  );
 
   it('is not finishing it, when an author’s change that began earlier finishes them after it', async () => {
     const who = await seedInModules(seeds, org, [{}, {}]);
