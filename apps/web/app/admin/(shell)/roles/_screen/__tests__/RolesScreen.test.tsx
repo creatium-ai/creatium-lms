@@ -322,7 +322,7 @@ describe('who holds a role', () => {
     it('is told apart from a manager of everything, who can be one of a team as well', () => {
       const both = aPerson({ roles: [held('manager')] });
       show('manager', people({ ...both, ...over(1, DOCKS) }, { ...NEWCOMER, ...over(1, YARD) }));
-      const [first, second] = list().getAllByRole('listitem');
+      const [first, second] = list().getAllByRole('listitem') as [HTMLElement, HTMLElement];
       expect(first.textContent).toContain('Also manager of Docks');
       expect(within(first).getByRole('button', { name: /^Remove the Manager role/ })).toBeTruthy();
       expect(second.textContent).toContain('Manager of Yard');
