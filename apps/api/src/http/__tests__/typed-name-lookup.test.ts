@@ -85,6 +85,20 @@ describe('looking up the name of a typed address', () => {
     expect(begun).toEqual(order);
   });
 
+  it('does an urgent one next, but lets another go between two of them', async () => {
+    const all = ['one.test', 'two.test', 'three.test'].map((name) => ask(name, { who: 'a' }));
+    for (const name of ['keys-1.test', 'keys-2.test']) {
+      all.push(ask(name, { who: 'b', isUrgent: true }));
+    }
+    const order = ['one.test', 'keys-1.test', 'two.test', 'keys-2.test', 'three.test'];
+    for (const name of order) {
+      expect(begun.at(-1)).toBe(name);
+      await answer(name);
+    }
+    await Promise.all(all);
+    expect(begun).toEqual(order);
+  });
+
   it('goes on after a lookup that could not even begin', async () => {
     const broken = () => {
       throw new Error('no name server');

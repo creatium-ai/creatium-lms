@@ -40,7 +40,7 @@ export function toolKeys(fetchFn: Fetch): ToolKeys {
         timeoutDuration: TIMEOUT_MS,
         cooldownDuration: COOLDOWN_MS,
         cacheMaxAge: CACHE_MAX_AGE_MS,
-        [customFetch]: cappedFetch(askedBy(tool.organisationId, fetchFn, 'tool-keys')),
+        [customFetch]: cappedFetch(askedBy(tool.organisationId, fetchFn, true)),
       });
       remote.set(id, keys);
     }

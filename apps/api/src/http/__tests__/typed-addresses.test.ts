@@ -90,21 +90,40 @@ describe('the names of addresses that somebody types in', () => {
     expect(names.underWay()).toEqual([own]);
   });
 
-  it('lets the key set of a tool come before the second name of another company', async () => {
+  it('looks the key set of a tool up next, and still leaves a place for any other call', async () => {
     const gone = new AbortController();
-    CALLS['a website or a tool'](gone.signal);
+    const { signal } = gone;
+    CALLS['a website or a tool'](signal);
+    const before = askedBy('c', toolFetch(RULES));
+    before('https://before.example.test/', { signal }).catch(nothing);
     const keys = askForKeys('b', 'typed.example.test');
     await soon();
-    expect(names.underWay()).toEqual(['sheet-0.example.test', 'typed.example.test']);
+    plainCall();
+    expect(names.underWay()).toEqual(['sheet-0.example.test', own]);
+    names.end(own);
 
-    gone.abort();
-    await soon();
-    expect(names.underWay()).toEqual(['sheet-0.example.test', 'typed.example.test']);
     names.end('sheet-0.example.test');
     await soon();
-    expect(names.underWay()).toEqual(['typed.example.test']);
+    plainCall();
+    expect(names.underWay()).toEqual(['typed.example.test', own]);
+    names.end(own);
     names.end('typed.example.test');
     await expect(keys).rejects.toThrow('not known');
+    await soon();
+    expect(names.underWay()).toEqual(['before.example.test']);
+    gone.abort();
+  });
+
+  it('ends the wait of an old LMS after its time, also when nobody stops it', async () => {
+    const website = askedBy('a', toolFetch(RULES))('https://slow.example.test/').catch(nothing);
+    await soon();
+    const sent = send(new URL('https://old.example.test/'), {}, { rules: RULES, silentMs: 50 });
+    await expect(sent).rejects.toThrow(/timeout/i);
+    expect(names.underWay()).toEqual(['slow.example.test']);
+    names.end('slow.example.test');
+    await website;
+    await soon();
+    expect(names.underWay()).toEqual([]);
   });
 
   it('gives another company a turn before a second key lookup for the first', async () => {

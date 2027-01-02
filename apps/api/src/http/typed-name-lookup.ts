@@ -8,15 +8,14 @@ export type Resolve = (name: string, options: LookupAllOptions, done: Done) => v
 export interface Asker {
   /** The company, or what asks. They take turns. */
   who?: string;
-  /** Token verification has a separate place so a slow website cannot hold it up. */
-  queue?: 'general' | 'tool-keys';
+  /** Somebody waits for it to sign in, so it goes next, before the names of websites and mail. */
+  isUrgent?: boolean;
   /** When it ends, a name that still waits is not looked up any more. */
   signal?: AbortSignal;
 }
 
-/** Ordinary typed addresses use only one of Node's two default lookup slots. */
+/** One for every kind of typed address, so one of Node's two places stays free for other calls. */
 const LINE = new OneAtATime();
-const TOOL_KEYS = new OneAtATime();
 
 const answerOf = (resolve: Resolve, name: string, options: LookupAllOptions) =>
   new Promise<LookupAddress[]>((give, fail) => {
@@ -24,11 +23,11 @@ const answerOf = (resolve: Resolve, name: string, options: LookupAllOptions) =>
   });
 
 /**
- * Each queue has at most one lookup under way. A lookup cannot be stopped, so it keeps its place
- * until it finishes, even if the caller has already left.
+ * `dns.lookup` for a name that somebody typed: at most one is under way. A lookup cannot be
+ * stopped, so it keeps its place until it finishes, even if the caller has already left.
  */
 export const typedNameLookup =
-  ({ who = '', signal, queue }: Asker = {}, resolve: Resolve = lookup): Resolve =>
+  ({ who = '', signal, isUrgent }: Asker = {}, resolve: Resolve = lookup): Resolve =>
   (name, options, done) => {
     if (signal?.aborted) {
       done(signal.reason as Error, []);
@@ -39,8 +38,7 @@ export const typedNameLookup =
       done(signal?.reason as Error, []);
     };
     signal?.addEventListener('abort', giveUp, { once: true });
-    const line = queue === 'tool-keys' ? TOOL_KEYS : LINE;
-    const leave = line.add(who, () => {
+    const work = () => {
       signal?.removeEventListener('abort', giveUp);
       const asked = answerOf(resolve, name, options);
       asked.then(
@@ -48,5 +46,6 @@ export const typedNameLookup =
         (error: Error) => done(error, []),
       );
       return asked;
-    });
+    };
+    const leave = LINE.add(who, work, isUrgent);
   };
