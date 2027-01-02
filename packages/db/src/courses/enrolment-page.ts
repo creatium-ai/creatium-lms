@@ -4,8 +4,8 @@ import { type AttemptState } from './attempt-state.js';
 import { toDue, type CourseDue, type DueJson } from './due.js';
 import { type EnrolmentRow } from './enrolments.js';
 import { toMark, type CompletionMark } from './mark-read.js';
-import { attemptStateOf } from './my-course.js';
 import { timeText } from './raw.js';
+import { attemptStateOf } from './state-of-attempt.js';
 
 /** The last enrolment of a page. `at` is its enrolment time as text, to the microsecond. */
 export interface EnrolmentKey {

@@ -7,7 +7,6 @@ import { type CourseKindName } from '../authoring.js';
 import { type LinkActivityName, type LinkOpeningName } from '../content-values.js';
 import { type LaunchRequest } from '../launch.js';
 import {
-  attemptStateOf,
   completionOf,
   findMyCourse,
   linkHostOf,
@@ -16,6 +15,7 @@ import {
   type MyCourse,
   type MyCourseResult,
 } from '../my-course.js';
+import { attemptStateOf } from '../state-of-attempt.js';
 import { videoBeforeOf, type VideoBefore } from '../video-before.js';
 import { currentPackage, ownRun, orderColumns, type OrderedLesson } from '../scorm/order.js';
 import { type LearnerState, type LessonBefore, rulesOf, waitingIn, stateOf } from './in-order.js';

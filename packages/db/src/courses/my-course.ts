@@ -15,6 +15,7 @@ import { type OwnMark, toOwnMark } from './mark-read.js';
 import { notDeleted } from './not-deleted.js';
 import { layoutOf } from './outline-layout.js';
 import { stateOf } from './renewing.js';
+import { attemptStateOf } from './state-of-attempt.js';
 import { videoBeforeOf, type VideoBefore } from './video-before.js';
 
 export { itemCounts, type ItemCounts };
@@ -50,22 +51,6 @@ export const currentAttempt = and(
   sql`${attempts.number} = (select max(n.number) from attempts n
     where n.enrolment_id = ${enrolments.id} and n.item_id is null)`,
 );
-
-export function attemptStateOf(attempt: AttemptRecord | null): AttemptState | null {
-  if (!attempt) {
-    return null;
-  }
-  const position = Number(attempt.state.positionSeconds ?? 0);
-  return {
-    id: attempt.id,
-    progress: attempt.progress,
-    timeSpentSeconds: attempt.timeSpentSeconds,
-    positionSeconds: Number.isFinite(position) ? position : 0,
-    startedAt: attempt.startedAt,
-    lastActivityAt: attempt.lastActivityAt,
-    completedAt: attempt.completedAt,
-  };
-}
 
 /** How a course is completed, in words a page can explain. */
 export type LearnerCompletion =
