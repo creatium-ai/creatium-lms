@@ -1,8 +1,9 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { recordAudit, type AuditActor, type Transaction } from './audit.js';
 import { changeTree, type UnitInUse, type UnitRefusal } from './org-tree-change.js';
 import {
+  categoryRules,
   enrolmentRules,
   groupRoleMappings,
   learningPathAssignments,
@@ -29,8 +30,10 @@ async function usesOf(tx: Transaction, id: string): Promise<UnitInUse> {
         where ${eq(roleAssignments.orgUnitId, id)})`,
       mappings: sql<number>`(select count(*)::int from ${groupRoleMappings}
         where ${eq(groupRoleMappings.orgUnitId, id)})`,
+      // The rule of a category counts once, not again for each of its courses.
       rules: sql<number>`(select count(*)::int from ${enrolmentRules}
-        where ${eq(enrolmentRules.orgUnitId, id)})`,
+        where ${eq(enrolmentRules.orgUnitId, id)} and ${isNull(enrolmentRules.categoryRuleId)})
+        + (select count(*)::int from ${categoryRules} where ${eq(categoryRules.orgUnitId, id)})`,
       paths: sql<number>`(select count(distinct ${sql`${learningPathAssignments.pathId}`})::int
         from ${learningPathAssignments} where ${eq(learningPathAssignments.orgUnitId, id)})`,
     })

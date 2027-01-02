@@ -1165,6 +1165,25 @@ at each start from 80% on: `companies near the limit` or `company limit reached,
 be made`, with both numbers. If you lower the limit below the present number, existing companies stay
 and new ones are refused.
 
+### Let people join a company with their work email
+
+An admin of a company turns this on under **Settings > Sign-in > Joining by work email**, and lists
+the email domains that the company owns. It is off until then. It needs `COMPANY_ADDRESSES=true` on the web
+app and API, `LMS_WEB_URL` on both, [mail](#email-invites) on the API and
+[account creation](#accounts-made-by-an-invite). It does not need `COMPANY_SIGN_UP`.
+
+People open `/<company>/join`, type their work email and then the code that was mailed to it. They
+join as a learner, never with a role. An admin approves each person first. That can only be turned
+off while every domain is the one of the admin's own work email. Domains of public mail services are refused, and `team.example.com` is not
+`example.com`. Where a company has its own sign-in service, people keep coming in through that.
+
+The page says the same whatever is typed, so nobody learns from it which domains or people a company
+has. Only an address that may join gets a code: six digits, or a longer code after several wrong tries. `COMPANY_SIGN_UP_CODE_MINUTES`,
+`COMPANY_SIGN_UP_CODE_TRIES`, `COMPANY_SIGN_UP_WINDOW_MINUTES`, `COMPANY_SIGN_UP_MAILS_PER_EMAIL`,
+`COMPANY_SIGN_UP_MAILS_PER_IP`, `COMPANY_SIGN_UP_CONFIRMS_PER_IP` and `COMPANY_SIGN_UP_MAILS_TOTAL`
+hold here too, each with its own count. A request waits 30 days for an admin. The audit log records
+each change of the setting, each person who joined and each request that was declined.
+
 ### An LMS that moves to its own server
 
 This is being built and cannot be used yet. An LMS is paused while it is copied, so that nothing
@@ -1413,6 +1432,11 @@ Let nginx keep its connections open too, as [for videos](#uploaded-videos).
 The API reads the type from the file and never from its name, and keeps nothing it refuses. A file that
 no lesson or library item has is removed after a day, and counts toward `COMPANY_MAX_STORAGE_MB` until
 then. The API does not look for viruses: scan files before they are uploaded if your rules ask for it.
+
+People can add certificates from elsewhere in their settings, each with a PDF, PNG or JPEG of up to 5 MB
+and 20 MB together. Those files are in the database, go when their person is deleted, and count toward
+`COMPANY_MAX_STORAGE_MB` too. The API reads their type from the file and does not look for viruses here
+either, so a reviewer always saves such a file and never opens it inside the LMS.
 
 ### Captions
 
@@ -1717,7 +1741,8 @@ without `LMS_WEB_URL`.
 
 An admin can also [email learners about new courses](course-emails.md),
 [remind them of due dates](due-reminders.md), and
-[email team managers once a week](due-reminders.md#weekly-emails-to-team-managers).
+[email team managers once a week](due-reminders.md#weekly-emails-to-team-managers). Each person can
+[turn these emails off for themselves](notice-choices.md).
 
 An invite gives a person their place in the LMS. It makes their sign-in account too only when
 [that is set up](#accounts-made-by-an-invite). Otherwise, unless your organisation's own sign-in

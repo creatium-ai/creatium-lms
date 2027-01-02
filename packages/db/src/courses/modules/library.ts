@@ -17,6 +17,8 @@ const MAX_DESCRIPTION = 500;
 export interface SentItem extends Partial<Opening> {
   optional?: boolean;
   hidden?: boolean;
+  /** What is left out stays, and null takes it away. */
+  textAbove?: string | null;
   id?: string;
   title: string;
   description: string | null;
@@ -27,6 +29,7 @@ export interface SentItem extends Partial<Opening> {
 export interface SentCopy extends Partial<Opening> {
   optional?: boolean;
   hidden?: boolean;
+  textAbove?: string | null;
   libraryItemId: string;
   title?: string;
   description?: string | null;
@@ -36,6 +39,7 @@ export interface SentModule extends Partial<Opening> {
   id?: string;
   title: string;
   hidden?: boolean;
+  textBelow?: string | null;
   items: (SentItem | SentCopy)[];
 }
 
@@ -180,8 +184,8 @@ export async function copiedIn(
         return { module, item };
       }
       const copy = 'item' in found ? copyOf(found.item, each) : copyOfUpload(found.course, each);
-      const { optional, hidden, opensAt, opensAfterDays } = each;
-      items.push({ ...copy, optional, hidden, opensAt, opensAfterDays });
+      const { optional, hidden, opensAt, opensAfterDays, textAbove } = each;
+      items.push({ ...copy, optional, hidden, opensAt, opensAfterDays, textAbove });
     }
     modules.push({ ...rest, items });
   }

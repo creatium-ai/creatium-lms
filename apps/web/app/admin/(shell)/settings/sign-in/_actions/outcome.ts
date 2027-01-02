@@ -29,7 +29,12 @@ const PLAIN: Readonly<Partial<Record<ApiFailure['kind'], ChangeReason>>> = {
 };
 
 // After these the list on the page is no longer what the API holds.
-const SHOWS_FRESH: ReadonlySet<ChangeReason> = new Set(['gone', 'moved', 'not_allowed']);
+const SHOWS_FRESH: ReadonlySet<ChangeReason> = new Set([
+  'gone',
+  'moved',
+  'joining_changed',
+  'not_allowed',
+]);
 
 function whyNot(failure: ApiFailure, conflict: ChangeReason): Refused {
   const plain = PLAIN[failure.kind];

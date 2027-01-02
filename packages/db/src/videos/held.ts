@@ -4,6 +4,7 @@ import { type CourseRow } from '../courses/authoring.js';
 import { type PackageTarget } from '../courses/modules/packages.js';
 import { notDeleted } from '../courses/not-deleted.js';
 import { written } from '../courses/opens-another.js';
+import { filesOfItem } from '../lesson-files/of-item.js';
 import * as schema from '../schema.js';
 import { captionsSavedAt } from './captions-seen.js';
 import { isForCourse, targetOf } from './place.js';
@@ -39,14 +40,14 @@ async function pageAsWritten(tx: Transaction, pageId: string): Promise<string | 
 }
 
 /**
- * The uploaded file or the page of an item, in one place as no item has both. With a place for each,
+ * The uploaded files or the page of an item, in one place as no item has both. With a place for each,
  * what an upload noted before files could be lessons would no longer be the same text.
  */
 async function fileOrPage(
   tx: Transaction,
-  { fileId, pageId }: Pick<typeof courseItems.$inferSelect, 'fileId' | 'pageId'>,
+  { pageId, ...item }: Pick<typeof courseItems.$inferSelect, 'fileId' | 'moreFileIds' | 'pageId'>,
 ) {
-  return fileId ?? (pageId && (await pageAsWritten(tx, pageId)));
+  return filesOfItem(item).join() || (pageId && (await pageAsWritten(tx, pageId)));
 }
 
 /** The captions of a video: the sweep takes them along with the file, so they are part of it. */

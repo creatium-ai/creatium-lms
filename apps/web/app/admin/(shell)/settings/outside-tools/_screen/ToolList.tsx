@@ -29,6 +29,7 @@ type ToolRowProps = Pick<ToolListProps, 'sharesPersonData' | 'canMakeCourse' | '
 function ToolRow(props: ToolRowProps): JSX.Element {
   const { tool, sharesPersonData, canMakeCourse, onAsk } = props;
   const router = useRouter();
+  const people = C.readsPeople(tool, sharesPersonData);
   const makeCourse = {
     id: 'course',
     label: C.MAKE_COURSE,
@@ -47,6 +48,7 @@ function ToolRow(props: ToolRowProps): JSX.Element {
         <Rows.Facts>
           <span>{new URL(tool.targetLinkUri).host}</span>
           <span>{C.toldAbout(tool, sharesPersonData)}</span>
+          {people ? <span>{people}</span> : null}
         </Rows.Facts>
       </Rows.TokenText>
       <Rows.RowActions>

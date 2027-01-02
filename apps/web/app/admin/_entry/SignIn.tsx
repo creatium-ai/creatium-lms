@@ -4,6 +4,7 @@ import { Button, TextField } from '@open-lms/maker-ui';
 import { usePathname } from 'next/navigation';
 import { Suspense, use, useRef, useState, type JSX, type ReactNode, type SubmitEvent } from 'react';
 import type { SignInProvider, SignInWays } from '../../_auth/sign-in-ways';
+import { JOIN_LINK } from '../../_join/copy';
 import { keepQuery } from '../_ui/StateActions';
 import { ENTRY_COPY as C, SIGN_UP_PATH } from './copy';
 import type { EntryBrand } from './BrandName';
@@ -72,6 +73,8 @@ export interface SignInProps extends Offered {
   learner?: boolean;
   /** Companies sign up by themselves here, so a phone says so too. */
   companies?: boolean;
+  /** Where people with a work address join this company by themselves, when it has that on. */
+  joinAt?: string;
   /** The install's own heading and line, in place of the usual ones. */
   own?: SignInWords;
   /** What this install offers. It appears when Keycloak has answered. */
@@ -112,7 +115,10 @@ function PasswordInstead({ ways: asked }: Pick<SignInProps, 'ways'>): JSX.Elemen
   ) : null;
 }
 
-interface OtherWaysProps extends Omit<SignInProps, 'brand' | 'learner' | 'companies' | 'own'> {
+interface OtherWaysProps extends Omit<
+  SignInProps,
+  'brand' | 'learner' | 'companies' | 'joinAt' | 'own'
+> {
   returnTo: string;
 }
 
@@ -124,6 +130,15 @@ const SetupInstead = ({ companies }: Pick<SignInProps, 'companies'>): JSX.Elemen
     </S.FootLink>
   </>
 );
+
+const NoAccount = ({ joinAt }: Pick<SignInProps, 'joinAt'>): ReactNode =>
+  joinAt ? (
+    <>
+      {JOIN_LINK.before} <S.FootLink href={joinAt}>{JOIN_LINK.link}</S.FootLink>
+    </>
+  ) : (
+    C.learnerNoAccount
+  );
 
 /** Only what is no email at all is stopped. An empty one is asked for on the next page. */
 function useEmailCheck() {
@@ -146,7 +161,7 @@ function useEmailCheck() {
  * address. Keycloak asks for the password or the emailed code, so neither is typed here.
  */
 export function SignIn(props: SignInProps): JSX.Element {
-  const { brand, path, learner = false, companies, own = {}, ways, google } = props;
+  const { brand, path, learner = false, companies, joinAt, own = {}, ways, google } = props;
   const returnTo = usePathname();
   const { input, isWrong, onSubmit, forget } = useEmailCheck();
   const words = { ...(learner && { lead: C.learnerLead }), ...own };
@@ -176,7 +191,9 @@ export function SignIn(props: SignInProps): JSX.Element {
       <Suspense fallback={null}>
         <OtherWays path={path} returnTo={returnTo} ways={ways} google={google} />
       </Suspense>
-      <S.Foot>{learner ? C.learnerNoAccount : <SetupInstead companies={companies} />}</S.Foot>
+      <S.Foot>
+        {learner ? <NoAccount joinAt={joinAt} /> : <SetupInstead companies={companies} />}
+      </S.Foot>
     </EntryPage>
   );
 }

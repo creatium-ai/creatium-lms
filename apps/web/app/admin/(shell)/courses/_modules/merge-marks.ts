@@ -1,5 +1,5 @@
 import type { Draft, DraftItem, DraftModule } from './draft';
-import type { Marked } from './marks';
+import { sameText, type Marked } from './marks';
 import { sameOpening, type DraftOpening } from './opening';
 
 /** When something opens: as it was changed here, or else as someone else saved it since. */
@@ -27,6 +27,7 @@ export const MODULE_ASPECTS: readonly ((one: DraftModule, other: DraftModule) =>
   sameTitle,
   sameHidden,
   sameOpens,
+  sameText,
 ];
 
 export const sameModule = (one: DraftModule, other: DraftModule): boolean =>

@@ -18,7 +18,7 @@ import {
   type VideoRow,
 } from '@open-lms/db';
 import { toAccessDay, toByHand, toPathDay } from './course-days.js';
-import { toLessonFile } from '../lesson-files/shape.js';
+import { toFileContent } from '../lesson-files/shape.js';
 import { toVideoFile } from '../videos/shape.js';
 import { toLinkShown, toolContent } from './link-shown.js';
 import { ApiError } from '../errors.js';
@@ -111,28 +111,28 @@ function contentAt(
   };
 }
 
-/** What is only there to be read: a page written here, or an uploaded file. */
-function readContent({ kind, pageId }: ContentColumns, file?: LessonFileRow): CourseContent | null {
+/** What is only there to be read: a page written here, or uploaded files. */
+function readContent({ kind, pageId }: ContentColumns, files?: readonly LessonFileRow[]) {
   if (kind === 'page') {
     return pageId ? { kind, pageId } : null;
   }
-  return file ? { kind: 'file', file: toLessonFile(file) } : null;
+  return toFileContent(files);
 }
 
 /**
  * What a course, or an item of one, plays. `file` is its uploaded video, when it has one, and
- * `lessonFile` the PDF, Word file or slide deck that it is.
+ * `lessonFiles` the PDFs, Word files and slide decks that it is, in order.
  */
 export function toContent(
   course: ContentColumns,
   file?: VideoRow,
-  lessonFile?: LessonFileRow,
+  lessonFiles?: readonly LessonFileRow[],
 ): CourseContent | null {
   if (course.kind === 'scorm' || course.kind === 'cmi5') {
     return { kind: course.kind, ...(course.pageId && { pageId: course.pageId }) };
   }
   if (course.kind === 'page' || course.kind === 'file') {
-    return readContent(course, lessonFile);
+    return readContent(course, lessonFiles);
   }
   if (course.kind === 'video') {
     return {
@@ -186,6 +186,7 @@ export const toAttemptProgressOrNull = (attempt: AttemptState | null): AttemptPr
   attempt === null ? null : toAttemptProgress(attempt);
 
 export function toMyCourse(item: MyCourseRow): MyCourse {
+  const { state, countedAs, available, course } = item;
   return {
     enrolmentId: item.enrolmentId,
     enrolledAt: iso(item.enrolledAt),
@@ -194,12 +195,11 @@ export function toMyCourse(item: MyCourseRow): MyCourse {
     dueAt: isoOrNull(item.dueAt),
     ...toPathDay(item),
     ...toAccessDay(item),
-    ...{ state: item.state, countedAs: item.countedAs },
+    ...{ state, countedAs, available, course },
     ...(item.renewing ? { renewing: true } : {}),
-    available: item.available,
-    course: item.course,
     attempt: toAttemptProgressOrNull(item.attempt),
     ...(item.itemCounts ? { itemCounts: item.itemCounts } : {}),
+    ...(item.groups ? { groups: item.groups } : {}),
   };
 }
 

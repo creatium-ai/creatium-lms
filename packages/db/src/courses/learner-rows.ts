@@ -110,7 +110,7 @@ export function learnerRows(
   return reviewFor ? rows.leftJoin(reviews, eq(reviews.id, enrolments.id)) : rows;
 }
 
-type LearnerRow = Awaited<ReturnType<typeof learnerRows>>[number];
+export type LearnerRow = Awaited<ReturnType<typeof learnerRows>>[number];
 
 export const toLearner = (row: LearnerRow): LearnerProgress => ({
   ...progressOf(row),

@@ -2,6 +2,42 @@ import { z } from 'zod';
 import { Title } from './courses/course.js';
 import { AddPageBody, LessonPage } from './courses/page.js';
 
+/** The page of one course that its authors write together, as its card tells them of it. */
+export const CourseWiki = z.object({
+  /** Written, saved and restored as a lesson's page is. Null until someone starts it. */
+  page: z
+    .object({
+      id: LessonPage.shape.id,
+      /** Nothing is written yet, so learners are not shown it. */
+      isEmpty: z.boolean(),
+      editedAt: z.iso.datetime(),
+      /** Null for someone who is gone. */
+      editedBy: z.string().nullable(),
+    })
+    .nullable(),
+});
+export type CourseWiki = z.infer<typeof CourseWiki>;
+
+/** The same page for someone who has the course. They only read it, and only as it is now. */
+export const MyCourseWiki = z.object({
+  page: z.object({ doc: LessonPage.shape.doc, editedAt: z.iso.datetime() }).nullable(),
+});
+export type MyCourseWiki = z.infer<typeof MyCourseWiki>;
+
+/** Left out: the whole page. `date`: only when it was last written on, for the way to it. */
+export const MyWikiQuery = z.strictObject({ only: z.literal('date').optional() });
+export const MyWikiDate = z.object({
+  page: MyCourseWiki.shape.page.unwrap().omit({ doc: true }).nullable(),
+});
+export type MyWikiDate = z.infer<typeof MyWikiDate>;
+/** Either of the two. */
+export const MyWikiAnswer = z.object({
+  page: MyCourseWiki.shape.page.unwrap().partial({ doc: true }).nullable(),
+});
+
+export const WikiPictureParams = z.object({ courseId: z.guid(), pictureId: z.guid() });
+export type WikiPictureParams = z.infer<typeof WikiPictureParams>;
+
 /** Identifies one wiki. The signed-in person supplies neither a company nor a role. */
 export const WikiScope = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('course'), courseId: z.guid() }),

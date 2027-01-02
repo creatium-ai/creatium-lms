@@ -3,40 +3,29 @@
 import type { BrandLook } from '@open-lms/contracts';
 import {
   AppShell,
-  ShellLockup,
   useShellLayout,
   type ShellNavGroup,
   type ShellNavMode,
 } from '@open-lms/maker-ui';
-import type { StaticImageData } from 'next/image';
 import { usePathname } from 'next/navigation';
-import {
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type JSX,
-  type MouseEvent,
-  type ReactNode,
-} from 'react';
-import { ADMIN_HOME } from '../_menu/menu';
+import { useEffect, useRef, useState, type CSSProperties, type JSX, type ReactNode } from 'react';
 import { ACCOUNT_PATH, CONNECT_PATH } from '../_menu/settings-entries';
 import { CoverLight } from '../../_brand/CoverLight';
 import { hasCompanyLook } from '../../_brand/palette';
 import { useShownLook } from '../../_brand/ShownLook';
-import { useIsOnLight } from '../../_brand/logo-ground';
-import { useLoadedIcon, useSquareMark } from '../../_brand/tab-logo';
-import { AccountMenu } from './AccountMenu';
+import { AdminSearch, SearchTile } from '../_search/AdminSearch';
+import { AccountMenu, type AccountMenuProps } from './AccountMenu';
 import { AdminIcon } from './AdminIcon';
 import { ADMIN_BAR_NAME } from './brand';
 import { DrawerAccount } from './DrawerAccount';
 import type { EntryBrand } from '../_entry/BrandName';
 import { CornerBrand } from './CornerBrand';
-import logoMark from './logo-mark.svg';
+import { closeDrawerAround, Lockup, MENU_LABELS } from './Lockup';
 import { ShellLink } from './parts';
 import { ShellMenuProvider } from './shell-menu';
 import {
   activeKeyFor,
+  isFullScreen,
   LAYOUT_COOKIE,
   MAIN_ID,
   rememberChoice,
@@ -46,8 +35,6 @@ import {
 } from './shell-model';
 import makerGround from './maker-ground.webp';
 
-/** A logo of any shape, inside the mark's tile. */
-const OWN_LOGO = { width: 32, height: 32, objectFit: 'contain' } as const;
 /** The places a phone keeps along its bottom edge; the rest are behind "More". */
 const PHONE_TABS = { keys: ['overview', 'courses', 'people'], more: 'More' };
 /** Opened from the person's picture, so they light nothing in the menu. */
@@ -55,9 +42,6 @@ const FROM_PICTURE = [
   { key: 'account', label: 'Your account', path: ACCOUNT_PATH },
   { key: 'connect', label: 'Claude and ChatGPT', path: CONNECT_PATH },
 ];
-/** Making a course fills the screen: its steps have their own way back and out. */
-const FULL_SCREEN = /^\/admin\/courses\/(new|[^/]+\/(content|publish))$/;
-const MENU_LABELS = { openMenu: 'Open menu', closeMenu: 'Close menu' };
 
 // One group needs no heading: it would only repeat the menu's own name.
 const toNavGroup = (group: ShellGroup, _index: number, all: readonly unknown[]): ShellNavGroup => ({
@@ -99,45 +83,6 @@ function useNavMode(initial: ShellNavMode): ShellNavMode {
   return mode;
 }
 
-// The design system closes its phone drawer for menu links only; the logo sits in it too.
-function closeDrawerAround(event: MouseEvent<HTMLElement>): void {
-  event.currentTarget
-    .closest('[role="dialog"]')
-    ?.querySelector<HTMLButtonElement>(`button[aria-label="${MENU_LABELS.closeMenu}"]`)
-    ?.click();
-}
-
-function Lockup({ logo = null, icon = null }: Pick<AdminShellProps, 'logo' | 'icon'>): JSX.Element {
-  const loaded = useLoadedIcon(icon);
-  const own = useSquareMark(logo, loaded.icon);
-  const isOnLight = useIsOnLight(own);
-  return (
-    <ShellLockup
-      href={ADMIN_HOME}
-      label="Admin home"
-      word=""
-      isOnLight={isOnLight}
-      mark={
-        own === null ? (
-          <img src={(logoMark as StaticImageData).src} alt="" />
-        ) : (
-          // An element of its own: the browser keeps the last picture where the next does not load.
-          <img
-            key={`${loaded.times} ${own}`}
-            src={own}
-            alt=""
-            ref={own === icon ? loaded.place : undefined}
-            style={OWN_LOGO}
-            onError={own === icon ? loaded.miss : undefined}
-          />
-        )
-      }
-      linkComponent={ShellLink}
-      onClick={closeDrawerAround}
-    />
-  );
-}
-
 export interface AdminShellProps {
   data: ShellData;
   /** The organisation's own logo; null shows the standard mark. */
@@ -168,13 +113,20 @@ const groundProps = (own: string | null) =>
         'data-picture': 'own',
       };
 
-/** The admin frame: the rail, the signed-in person at its foot, and the page. */
-export function AdminShell(props: AdminShellProps): JSX.Element {
+/** A phone has the search beside the picture; the rail has it under the logo. */
+const Account = (props: AccountMenuProps): JSX.Element => (
+  <>
+    <SearchTile place="phone" />
+    <AccountMenu {...props} />
+  </>
+);
+
+function Frame(props: AdminShellProps): JSX.Element {
   const { data, logo = null, brand = null, connect, children } = props;
   const look = useShownLook(props.look ?? null);
   const pathname = usePathname();
   const navMode = useNavMode(data.initialLayout);
-  const isFullScreen = FULL_SCREEN.test(pathname);
+  const fillsScreen = isFullScreen(pathname);
   const { person, signOutPath } = data;
   const entries = [...data.groups.flatMap((group) => [...group.entries]), ...FROM_PICTURE];
   const activeKey = activeKeyFor(pathname, entries);
@@ -186,14 +138,14 @@ export function AdminShell(props: AdminShellProps): JSX.Element {
       linkComponent={ShellLink}
       brand={<Lockup logo={logo} icon={props.icon} />}
       phoneTitle={section ?? ADMIN_BAR_NAME}
-      account={<AccountMenu person={person} signOutPath={signOutPath} connect={connect} />}
+      account={<Account person={person} signOutPath={signOutPath} connect={connect} />}
       accountPlacement="rail"
       drawerAccount={
         <DrawerAccount person={person} signOutPath={signOutPath} onLeave={closeDrawerAround} />
       }
       navMode={navMode}
       phoneTabs={PHONE_TABS}
-      chrome={isFullScreen ? 'none' : 'all'}
+      chrome={fillsScreen ? 'none' : 'all'}
       mainId={MAIN_ID}
       {...groundProps(props.background ?? null)}
       data-company-look={companyLook(look)}
@@ -201,8 +153,15 @@ export function AdminShell(props: AdminShellProps): JSX.Element {
     >
       <CoverLight look={look} />
       <ShellEffects pathname={pathname} />
-      {isFullScreen && brand ? <CornerBrand logo={logo} brand={brand} /> : null}
+      {fillsScreen && brand ? <CornerBrand logo={logo} brand={brand} /> : null}
       <ShellMenuProvider groups={data.groups}>{children}</ShellMenuProvider>
     </AppShell>
   );
 }
+
+/** The admin frame: the rail, the signed-in person at its foot, the page, and the search over it. */
+export const AdminShell = (props: AdminShellProps): JSX.Element => (
+  <AdminSearch menu={props.data.groups}>
+    <Frame {...props} />
+  </AdminSearch>
+);

@@ -4,6 +4,7 @@ import type { PeriodDays } from './address';
 import { LOW_PERCENT, NOT_CURRENT } from './numbers';
 
 export const TITLE = 'Analytics';
+export const LOG_LINK = 'Learning log';
 export const FOR_EVERYONE = 'How learning is going, across every team.';
 export const FOR_TEAMS = 'How learning is going in the teams you manage.';
 

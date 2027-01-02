@@ -97,7 +97,7 @@ export function completionOf(content: CourseContent | null): MyCourse['course'][
     return { rule: content.completionRule };
   }
   if (content.kind === 'file') {
-    return { rule: 'on_confirm' };
+    return { rule: content.more ? 'on_open' : 'on_confirm' };
   }
   // A package says so itself; a coach or roleplay completes on the result its server sends back.
   return { rule: isPackage(content) ? 'content_reports' : 'on_result' };
@@ -339,7 +339,7 @@ export function startLaunch(found: MockEnrolment, launchId: string): MockAttempt
   // A new player counts on from the credited time.
   Object.assign(attempt, { lastActivityAt: now, claimedSeconds: null, launchId });
   const { content } = found.course;
-  if (content?.kind === 'link' && content.completionRule === 'on_open') {
+  if (completionOf(content ?? null)?.rule === 'on_open') {
     complete(found, attempt, now);
   }
   return attempt;
@@ -401,7 +401,7 @@ export function launchFound(session: Session, found: MockEnrolment): Answer {
     resumePositionSeconds: attempt.positionSeconds,
     reportEverySeconds: session.reportEverySeconds,
     playback,
-    ...(content.kind === 'page' && { page: guide }),
+    ...(content.kind === 'page' && { page: guide, ...(session.explains && { canExplain: true }) }),
     ...openPackage(found.course, launchId, session.launchLastsSeconds),
     ...openTool(content, launchId),
   };

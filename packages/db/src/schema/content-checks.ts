@@ -32,6 +32,8 @@ type ContentColumns = Record<
 > & {
   /** Only an item of a course has one: its uploaded video. */
   videoId?: AnyPgColumn;
+  /** Only an item of a course can have files after its first. */
+  moreFileIds?: AnyPgColumn;
   /** Set on an item that left its course. It lets go of its file, so the clean-up can take it. */
   removedAt?: AnyPgColumn;
 };
@@ -73,6 +75,13 @@ const fileFitsKind = ({ kind, fileId, removedAt }: ContentColumns) =>
     ? sql`(${fileId} is null or ${kind} = 'file')
       and (${fileId} is not null or ${kind} <> 'file' or ${removedAt} is not null)`
     : sql`(${fileId} is not null) = (${kind} = 'file')`;
+
+/** What is there to read is done when someone says so, and one with several files when opened. */
+const readRule = ({ kind, completionRule, moreFileIds }: ContentColumns) =>
+  moreFileIds
+    ? sql`(${kind} in ('page', 'file') and ${completionRule} = 'on_confirm'
+      or ${kind} = 'file' and ${completionRule} = 'on_open')`
+    : sql`${kind} in ('page', 'file') and ${completionRule} = 'on_confirm'`;
 
 /** The tool an item opens is of the same organisation, and no other kind of item names one. */
 const toolOfOrganisation = (
@@ -123,7 +132,7 @@ export const contentChecks = (table: string, t: ContentColumns) => [
       and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)
     or (${t.kind} = 'lti' and ${t.completionRule} = 'tool_reports'
       and ${t.contentUrl} is not null and ${t.durationSeconds} is null and ${t.completionPercent} is null)
-    or (${t.kind} in ('page', 'file') and ${t.completionRule} = 'on_confirm'
+    or (${readRule(t)}
       and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)`,
   ),
   pageFitsKind(table, t),

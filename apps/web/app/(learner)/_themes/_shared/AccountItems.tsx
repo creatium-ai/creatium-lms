@@ -1,9 +1,9 @@
-import { BookIcon, createIcon, ShieldIcon } from '@open-lms/maker-ui';
+import { BookIcon, CalendarIcon, createIcon, ShieldIcon } from '@open-lms/maker-ui';
 import type { JSX, MouseEvent } from 'react';
 import { MY_LMS_PATH, MY_LMS_TITLE } from '../../../_lms/paths';
 import { ADMIN_HOME } from '../../../admin/_menu/menu';
 import { ShellLink } from '../../../admin/_ui/parts';
-import { LEARNER_HOME } from '../../_ui/routes';
+import { CALENDAR_PATH, CALENDAR_TITLE, LEARNER_HOME } from '../../_ui/routes';
 import type { LearnerPerson } from '../types';
 import { useLook } from './look';
 
@@ -36,6 +36,10 @@ export function Links({ person, signOutPath, onChosen }: LinksProps): JSX.Elemen
       <ShellLink className={styles.row} href={href} onClick={onChosen}>
         <Icon {...ICON} />
         {label}
+      </ShellLink>
+      <ShellLink className={styles.row} href={CALENDAR_PATH} onClick={onChosen}>
+        <CalendarIcon {...ICON} />
+        {CALENDAR_TITLE}
       </ShellLink>
       {person.hasAdminAccess ? (
         <ShellLink className={styles.row} href={ADMIN_HOME}>

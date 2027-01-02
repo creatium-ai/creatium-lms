@@ -45,6 +45,7 @@ export interface LtiContext {
   toolKeys: ToolKeys;
   tokenLimit: Limiter;
   checkLimit: Limiter;
+  rosterLimit: Limiter;
   installMode: InstallMode;
   log: Log;
 }
@@ -63,6 +64,8 @@ export const ltiFromEnv = (): LtiOptions => ({
 
 const TOKENS_PER_MINUTE = 30;
 const CHECKS_PER_MINUTE = 10;
+// Of a hundred people each: a tool reads the largest course within minutes.
+const ROSTER_PAGES_PER_MINUTE = 60;
 const MINUTE_MS = 60_000;
 
 function contextOf(
@@ -80,6 +83,7 @@ function contextOf(
     toolKeys: toolKeys(fetchTool),
     tokenLimit: windowLimiter(TOKENS_PER_MINUTE, MINUTE_MS),
     checkLimit: windowLimiter(CHECKS_PER_MINUTE, MINUTE_MS),
+    rosterLimit: windowLimiter(ROSTER_PAGES_PER_MINUTE, MINUTE_MS),
     installMode: options.installMode,
     log,
   };

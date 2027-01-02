@@ -23,8 +23,12 @@ import { registerPageDraft } from './routes/page-draft.js';
 import { startMail } from './mail/start.js';
 import { registerJobRoutes } from './routes/jobs.js';
 import { registerMailRoutes } from './routes/mail.js';
+import { registerSavedReportRoutes } from './routes/saved-reports.js';
+import { registerBadgeRoutes } from './routes/badges.js';
 import { registerCompanyPolicyRoutes } from './routes/company-policies.js';
+import { registerCompanyRegistration } from './routes/company-registration.js';
 import { registerMyCompanyPolicyRoutes } from './routes/my-company-policies.js';
+import { registerCompanyCalendarRoutes } from './routes/my-calendar.js';
 import { registerNotificationRoutes } from './routes/notifications.js';
 import { registerMcpSettings } from './routes/mcp-settings.js';
 import { registerCreatiumRoutes } from './routes/creatium.js';
@@ -73,6 +77,15 @@ function withMail(given: AppOptions): WithMail {
   return { ...given, mail, invites: { ...given.invites, mailer } };
 }
 
+/** What a company keeps beside its courses. */
+function registerCompanyOwnRoutes(api: Api, db: () => Database): void {
+  registerCompanyPolicyRoutes(api, db);
+  registerMyCompanyPolicyRoutes(api, db);
+  registerSavedReportRoutes(api, db);
+  registerCompanyCalendarRoutes(api, db);
+  registerBadgeRoutes(api, db);
+}
+
 function registerDataRoutes(
   api: Api,
   db: () => Database,
@@ -109,8 +122,7 @@ function registerDataRoutes(
   registerMailRoutes(api, db, options.mail, invites);
   registerJobRoutes(api, db, options.jobWorkers);
   registerNotificationRoutes(api, db, options.pushEnabled);
-  registerCompanyPolicyRoutes(api, db);
-  registerMyCompanyPolicyRoutes(api, db);
+  registerCompanyOwnRoutes(api, db);
 }
 
 /** The launch routes exist only on an install that holds a launch key. */
@@ -160,7 +172,8 @@ export function createApp(given: AppOptions = {}): Express {
   const lti = ltiContext(databaseOf(options), options.lti ?? ltiFromEnv(), log);
   const invites = registerWaysIn(api, databaseOf(options), options, { signUp, log });
   registerDataRoutes(api, databaseOf(options), { lti, invites }, options);
-  registerCompanyRoutes(api, databaseOf(options), app);
+  const joining = registerCompanyRegistration(api, databaseOf(options), { invites, log });
+  registerCompanyRoutes(api, databaseOf(options), app, joining);
   registerMoveOutRoutes(api, databaseOf(options), options.media);
   registerMoveInRoutes(api, options.moveIn);
   registerPausedMoveRoutes(app, databaseOf(options), options.authenticate, log);

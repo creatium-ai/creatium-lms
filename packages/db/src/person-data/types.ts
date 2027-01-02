@@ -32,6 +32,8 @@ export interface GivenTable {
   whose: (person: PersonKey) => SQL;
   /** Takes out of a row what is not the person's. `email` is their own address. */
   clean?: (row: PersonRow, email: string) => PersonRow;
+  /** Words nobody else may read, so an admin who asks for the file gets it without them. */
+  onlyForOneself?: true;
   /** Its rows can be large, so only this many are read at once. */
   large?: number;
 }

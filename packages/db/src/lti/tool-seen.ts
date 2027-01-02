@@ -9,6 +9,7 @@ const SEEN_FIELDS = [
   'loginUrl',
   'targetLinkUri',
   'deepLinkUrl',
+  'roster',
 ] as const;
 type SeenField = (typeof SEEN_FIELDS)[number];
 

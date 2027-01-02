@@ -2,6 +2,7 @@
 
 import { useContext, type JSX } from 'react';
 import type { Course } from '../_learning/model';
+import { EarnedBadges } from './EarnedBadges';
 import { EarnedCertificate } from './EarnedCertificate';
 import { Earns } from './earns';
 
@@ -13,6 +14,9 @@ export function CourseAward({ course }: { course: Course }): JSX.Element | null 
   const { id, finishedOn, renewing, access } = course;
   const earns = useContext(Earns);
   return earns && (finishedOn !== null || renewing) ? (
-    <EarnedCertificate courseId={id} renewing={renewing} opens={!access?.ended} />
+    <>
+      <EarnedCertificate courseId={id} renewing={renewing} opens={!access?.ended} />
+      <EarnedBadges courseId={id} />
+    </>
   ) : null;
 }

@@ -37,7 +37,7 @@ export const PAGE = { limit: 17 };
 
 export const LISTS: readonly List[] = [
   { route: '/admin/notifications/people', who: 'admin', filters: ['search=asha'] },
-  { route: '/admin/notifications', who: 'admin' },
+  { route: '/admin/notifications', who: 'admin', filters: ['search=asha'] },
   {
     route: '/audit-events',
     counted: 'when asked',
@@ -51,7 +51,9 @@ export const LISTS: readonly List[] = [
     filters: ['search=asha', 'search=आशा', 'published=true&kind=link', 'single=true&category='],
   },
   { route: '/courses/:courseId/announcements', who: 'admin', of: course },
+  { route: '/category-rules', who: 'admin' },
   { route: '/courses/:courseId/enrolment-rules', who: 'admin', of: course },
+  { route: '/courses/:courseId/group-people', who: 'admin', of: course },
   {
     route: '/courses/:courseId/removed-items',
     who: 'admin',
@@ -63,6 +65,7 @@ export const LISTS: readonly List[] = [
     of: ({ course, question }) => [course, question],
     key: 'text',
   },
+  { route: '/badges/:id/people', counted: 'always', who: 'admin', of: ({ badge }) => badge },
   {
     route: '/company-policies/:id/people',
     counted: 'always',
@@ -94,6 +97,7 @@ export const LISTS: readonly List[] = [
     key: 'skillId',
     cursor: 'targetCursor',
   },
+  { route: '/learning-events', who: 'admin', filters: ['kind=started'] },
   { route: '/learning-paths', who: 'admin', filters: ['search=emile'] },
   { route: '/learning-paths/:pathId/assignments', who: 'admin', of: path },
   {
@@ -107,7 +111,7 @@ export const LISTS: readonly List[] = [
   { route: '/me/courses', who: 'learner', key: 'enrolmentId' },
   { route: '/me/courses/:courseId/announcements', who: 'learner', of: course },
   { route: '/me/learning-paths', who: 'learner' },
-  { route: '/me/notifications', who: 'learner' },
+  { route: '/me/notifications', who: 'learner', filters: ['search=asha'] },
   {
     route: '/me/lesson-search',
     who: 'learner',
@@ -158,8 +162,15 @@ export const LISTS: readonly List[] = [
     filters: ['status=overdue'],
   },
   { route: '/progress/people/:id/courses', who: 'admin', of: learner, key: 'enrolmentId' },
+  { route: '/progress/at-risk', who: 'admin', key: 'enrolmentId' },
   { route: '/progress/units', who: 'admin', query: inUnit },
   { route: '/assessment-skills', who: 'admin' },
+  {
+    route: '/saved-reports/:id/rows',
+    who: 'admin',
+    of: ({ report }) => report,
+    key: 'enrolmentId',
+  },
   { route: '/skills', who: 'admin' },
 ];
 

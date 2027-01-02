@@ -10,22 +10,23 @@ import { TEAL } from '../_course/tones';
 const FROM_TABLET = '@media (width >= 700px)';
 const EDGE = '1px solid var(--line)';
 
-/** Glass of the theme, as its other cards. */
-const Root = styled('section')({
+/** Glass of the theme, as its other cards, and as wide as the course it stands under. */
+export const Root = styled('section')({
   boxSizing: 'border-box',
-  width: 'min(100%, 1200px)',
+  width: 'min(100%, var(--course-width, 1200px))',
   minWidth: 0,
   marginTop: 28,
   padding: 18,
   color: 'var(--ink)',
-  background: 'var(--glass)',
+  background: 'var(--under-course, var(--glass))',
+  backdropFilter: 'var(--under-course-blur, none)',
   border: '1px solid var(--glass-edge)',
   borderRadius: 'var(--corner)',
   fontVariantNumeric: 'tabular-nums',
   [FROM_TABLET]: { padding: '26px 28px' },
 });
 
-const Head = styled('div')({
+export const Head = styled('div')({
   display: 'flex',
   flexWrap: 'wrap',
   alignItems: 'baseline',

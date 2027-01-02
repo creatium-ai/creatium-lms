@@ -6,6 +6,8 @@ export interface CourseItem {
   optional?: boolean;
   id: string;
   title: string;
+  /** A text of the author that is shown before it. It is no lesson. */
+  textAbove?: string;
   /** What it is, in the learner's words: Video, Roleplay, Assessment. */
   kind: string;
   done: boolean;
@@ -38,6 +40,8 @@ export interface CourseModule {
   /** The module to finish first, or null when this one is open. */
   opensAfter: string | null;
   items: readonly CourseItem[];
+  /** A text that is shown after its last lesson. */
+  textBelow?: string;
 }
 
 export interface Course {
@@ -66,6 +70,8 @@ export interface Course {
   duration?: string | null;
   /** The score that earns the certificate, or null when there is none. */
   certificateAt: number | null;
+  /** The names of the person's own groups in the course. Left out for none. */
+  groups?: readonly string[];
   modules: readonly CourseModule[];
 }
 
@@ -182,10 +188,21 @@ export interface Upskill {
   /** Left out for a course: only a skill has a level. */
   standing?: Standing;
   courses: readonly UpskillItem[];
+  /** The courses could not be read, so nobody knows whether there are any. */
+  coursesFailed?: true;
   coaches: readonly UpskillItem[];
   roleplays: readonly UpskillItem[];
   assessments: readonly UpskillItem[];
 }
+
+/** What a kind without items says. */
+export const noneText = (
+  { coursesFailed }: Pick<Upskill, 'coursesFailed'>,
+  { key, empty }: { key: string; empty: string },
+): string =>
+  coursesFailed && key === 'courses'
+    ? 'Your courses for this skill could not be loaded. Reload to try again.'
+    : empty;
 
 export interface CourseProgress {
   done: number;

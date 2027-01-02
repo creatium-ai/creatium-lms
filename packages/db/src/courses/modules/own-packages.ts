@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray, isNull, notInArray, or } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import { courseItems, scormPackages } from '../../schema.js';
-import { type ModulePlan } from './plan.js';
+import { type PlacedItem } from './plan.js';
 import { canComeBack } from './removed.js';
 
 // Only new collisions matter. An unrelated edit must still work in a legacy course.
@@ -32,7 +32,7 @@ function collides(
 export async function packageRefusal(
   tx: Transaction,
   courseId: string,
-  { added, changed }: ModulePlan['items'],
+  { added, changed }: Record<'added' | 'changed', readonly Pick<PlacedItem, 'id' | 'kind'>[]>,
   playedBefore: (id: string) => boolean,
 ) {
   const ids = [...added, ...changed]

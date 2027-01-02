@@ -25,6 +25,7 @@ export type LtiToolValues = Pick<
   | 'deepLinkUrl'
   | 'custom'
   | 'allowedFields'
+  | 'roster'
 >;
 
 const FIELDS: readonly LtiToolField[] = [
@@ -37,6 +38,7 @@ const FIELDS: readonly LtiToolField[] = [
   'deepLinkUrl',
   'custom',
   'allowedFields',
+  'roster',
 ];
 const KEY_FIELDS: readonly LtiToolField[] = ['jwksUrl', 'publicJwk'];
 

@@ -1,7 +1,9 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { type AuditActor, type Transaction } from '../../audit.js';
+import { filesOfItem } from '../../lesson-files/of-item.js';
 import { type LessonFileTypeName } from '../../lesson-files/upload.js';
 import { lessonFiles } from '../../schema.js';
+import { type CourseItemRow } from '../modules/values.js';
 
 /** A PDF, Word file or slide deck that is in storage. */
 export interface FileOfLesson {
@@ -19,9 +21,9 @@ export interface FileOfLesson {
 export async function lessonFilesOf(
   tx: Transaction,
   organisationId: string,
-  items: readonly { fileId: string | null }[],
+  items: readonly Pick<CourseItemRow, 'fileId' | 'moreFileIds'>[],
 ): Promise<FileOfLesson[]> {
-  const ids = [...new Set(items.flatMap(({ fileId }) => fileId ?? []))];
+  const ids = [...new Set(items.flatMap(filesOfItem))];
   if (ids.length === 0) {
     return [];
   }

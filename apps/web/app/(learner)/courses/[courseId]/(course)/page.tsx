@@ -3,7 +3,7 @@ import { NewsProvider } from '../../../_announcements/CourseNews';
 import { latestNews } from '../../../_announcements/latest';
 import { CourseView } from '../../../_course/CourseView';
 import { ItemView } from '../../../_course/ItemView';
-import { isSingle, itemsOf } from '../../../_course/outline-model';
+import { opensAs } from '../../../_course/outline-model';
 import { readCourseOnce, readOutlineOnce } from '../../../_course/read';
 import { courseRefused, PATHS } from '../../../_course/refused';
 import { refusedOrElsewhere } from '../../../_course/refused-or-elsewhere';
@@ -14,6 +14,7 @@ import { toCourse } from '../../../_learning/from-outline';
 import { sampleCourse } from '../../../_learning/load';
 import { currentTheme } from '../../../_themes/current';
 import { LearnerMessage } from '../../../_ui/LearnerMessage';
+import { loadWikiLink } from '../../../_wiki/load';
 
 interface Props {
   params: Promise<{ courseId: string }>;
@@ -42,16 +43,16 @@ async function sampleOf(courseId: string) {
 }
 
 /** A course of several items is a list to choose from; one of a single item opens as that item. */
-async function modulesOf({ course }: MyCourse, openFailed: boolean) {
+async function modulesOf({ course, groups }: MyCourse, openFailed: boolean) {
   const result = await readOutlineOnce(course.id);
   if (!result.ok) {
     return courseRefused(result.failure);
   }
   const outline = result.data;
   const { Course, Panel } = await currentTheme();
-  const only = isSingle(outline) ? itemsOf(outline)[0] : undefined;
+  const only = opensAs(outline);
   if (only === undefined) {
-    return <Course course={toCourse(outline, course.description)} />;
+    return <Course course={{ ...toCourse(outline, course.description), groups }} />;
   }
   const about = course.description;
   return (
@@ -82,8 +83,8 @@ export default learnerPage<Props>(async ({ me }, { params, searchParams }) => {
     return refusedOrElsewhere(result.failure, me, courseId);
   }
   const course = result.data;
-  // Asked for beside the lessons, and never fails.
-  const grades = loadMyGrades(course.course.id);
+  // Asked for beside the lessons, and never fail.
+  const [wiki, grades] = [loadWikiLink(course.course.id), loadMyGrades(course.course.id)];
   const openFailed = (await searchParams).open === 'failed';
   // One that closed still lists its lessons, which open nothing.
   const hasLessons = (course.itemCounts?.total ?? 0) > 0;
@@ -94,6 +95,7 @@ export default learnerPage<Props>(async ({ me }, { params, searchParams }) => {
   return (
     <NewsProvider news={news}>
       {await shown}
+      {await wiki}
       {await grades}
     </NewsProvider>
   );

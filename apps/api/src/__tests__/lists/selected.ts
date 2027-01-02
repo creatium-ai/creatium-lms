@@ -29,6 +29,8 @@ export const SELECTED: readonly Selected[] = [
     rows: 'people',
     finds: (i) => i % 2 === 0 && personNamed(ASHA)(i),
   },
+  { route: '/admin/notifications', filter: 'search=asha', rows: 'notifications', finds: ASHA },
+  { route: '/me/notifications', filter: 'search=asha', rows: 'notifications', finds: ASHA },
   {
     route: '/audit-events',
     filter: 'action=person.created',
@@ -47,6 +49,12 @@ export const SELECTED: readonly Selected[] = [
   { route: '/groups', filter: 'q=asha', rows: 'groups', finds: ASHA },
   { route: '/groups', filter: 'q=अनिता', rows: 'groups', finds: named('अनिता') },
   { route: '/groups/:id/members', filter: 'q=asha', rows: 'people', finds: personNamed(ASHA) },
+  {
+    route: '/learning-events',
+    filter: 'kind=started',
+    rows: 'steps',
+    finds: (index) => index % 2 === 0,
+  },
   { route: '/learning-paths', filter: 'search=emile', rows: 'paths', finds: named('Émile') },
   { route: '/library-items', filter: 'search=asha', rows: 'items', finds: ASHA },
   { route: '/org-units/:id/members', filter: 'q=zoe', rows: 'people', finds: personNamed(ZOE) },

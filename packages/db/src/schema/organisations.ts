@@ -17,6 +17,8 @@ export const organisations = pgTable(
     readyCourses: text('ready_courses').array().notNull().default([]),
     /** The look of its learner app; null for the default. No check: an id that is gone means the default. */
     desktopApp: boolean('desktop_app').notNull().default(false),
+    /** Learners may have a written lesson explained by the company's AI provider. */
+    lessonExplanations: boolean('lesson_explanations').notNull().default(false),
     learnerTheme: text('learner_theme', { enum: LEARNER_THEME_IDS }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },

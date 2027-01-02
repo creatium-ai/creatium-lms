@@ -4,14 +4,17 @@ A course can be downloaded as one zip file and brought in again: in the same LMS
 It is for keeping a copy of one course, and for taking it along. To save the whole LMS, make a
 [backup](backup.md).
 
-Both need the permission to manage courses (`courses.manage`), and both are in the
+All of it needs the permission to manage courses (`courses.manage`). Downloads and imports are in the
 [audit log](audit-log.md): who did it, and how many modules and items it was.
 
-| What                      | In Admin                                 | In the API                                                   |
-| ------------------------- | ---------------------------------------- | ------------------------------------------------------------ |
-| Download a course         | The course, Details, **Download course** | `GET /courses/{id}/export`, answers `application/zip`        |
-| Make a course from a file | Courses, **New course**, **From a file** | `POST /courses/import`, takes the zip as the request's body  |
-| Make one from Moodle      | Courses, **New course**, **From Moodle** | `POST /courses/import/moodle`, takes the backup the same way |
+| What                      | In Admin                                 | In the API                                                        |
+| ------------------------- | ---------------------------------------- | ----------------------------------------------------------------- |
+| Download a course         | The course, Details, **Download course** | `GET /courses/{id}/export`, answers `application/zip`             |
+| See what is in a file     | Courses, **New course**, **From a file** | `POST /courses/import/check`, takes the zip as the request's body |
+| Make a course from a file | The same page, **Make a draft**          | `POST /courses/import`, takes the zip as the request's body       |
+| Make one from Moodle      | Courses, **New course**, **From Moodle** | `POST /courses/import/moodle`, takes the backup the same way      |
+
+A Moodle backup is not checked first: its draft is made at once, and the answer says what was left out.
 
 The file has the name of the course. The browser saves it while the LMS is still reading, so it can show
 how much is there, but not how much is left.
@@ -48,6 +51,21 @@ title heading. Use an LMS version that supports books to open or import one. A b
 - Lessons that open an outside tool (LTI). A tool is registered in each LMS, so the new course does not
   have them. The page names each with its module, so that someone can add them again. In the API it is
   `toolsLeftOut`.
+
+## Looking into it first
+
+The page checks a file before it makes anything. It shows the name of the course, its modules and
+lessons with their types and when they open, the texts between them, and the lessons that will be left out because they open an outside tool.
+
+- The check is the one an import makes, so a damaged file is refused here with the same reason. The
+  import checks again, as the LMS can change in between.
+- It looks into videos, PDFs, Word files and slide decks too. In a zip that was packed again by another
+  program these can be compressed. They are then checked for damage here, but what they are is only looked
+  at when the draft is made. The page says so, and in the API `uploadsLater` is `true`.
+- `POST /courses/import/check?key=<uuid>` takes the key of the import to come. If the course of that key
+  was made already, the company needs no room for it any more.
+- Nothing is made, and the LMS keeps nothing of the file. To make the draft the browser sends it again.
+- A company that has all its course categories is told when the draft is made, not before.
 
 ## Bringing it in
 
@@ -144,8 +162,9 @@ The LMS writes the lowest version that says what the course has, so that older i
 an update. Version 2 has a SCORM package inside a written lesson. Version 3 has an uploaded video as a
 lesson of a module. Version 4 has a PDF, Word file or slide deck as a lesson. Version 5 has a SCORM
 package that says which lessons to finish first. Version 6 has an optional lesson. Version 7 has a
-hidden lesson or module. Version 8 has a day that a lesson or a module opens. Other courses still use
-version 1. All eight can be imported.
+hidden lesson or module. Version 8 has a day that a lesson or a module opens. Version 9 has a lesson with
+several files. Version 16 has a text between lessons. Other courses still use version 1. All of these can
+be imported.
 
 A file in which every lesson is optional is refused. When the only required lesson opened an outside tool
 that is left out, the draft is made and the answer names the tool. Make another lesson required before you

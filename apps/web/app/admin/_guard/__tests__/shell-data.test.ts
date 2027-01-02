@@ -26,6 +26,7 @@ const ALL_SETTINGS = [
   'general',
   'people-fields',
   'policies',
+  'badges',
   'email',
   'jobs',
   'notifications',
@@ -75,6 +76,7 @@ describe('shellData', () => {
         'overview',
         'courses',
         'library',
+        'calendar',
         'people',
         'organisation',
         'analytics',
@@ -83,7 +85,7 @@ describe('shellData', () => {
         'settings',
       ],
     ],
-    ['author', ['overview', 'courses', 'library']],
+    ['author', ['overview', 'courses', 'library', 'calendar']],
     ['manager', ['overview', 'people', 'organisation', 'analytics']],
   ])('draws the rail of a person who is only %s', (role, expected) => {
     expect(keysOf(shellData(me([role]), OPTIONS))).toEqual(expected);

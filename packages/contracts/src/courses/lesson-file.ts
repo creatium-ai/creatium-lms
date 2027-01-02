@@ -17,6 +17,9 @@ export const DEFAULT_LESSON_FILE_MB = 100;
 export const UploadLessonFileQuery = z.object({ fileName: FileName, key: z.uuid().optional() });
 export type UploadLessonFileQuery = z.infer<typeof UploadLessonFileQuery>;
 
+/** How many files one lesson can hold. */
+export const MAX_FILES_OF_LESSON = 20;
+
 /** Name it in the `content` of an item within a day, or it is removed. */
 export const LessonFile = z.object({
   fileId: z.guid(),

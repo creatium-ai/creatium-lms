@@ -1,0 +1,20 @@
+/* The public page of a badge, under what the badge is for. */
+.about {
+  margin-top: 8px;
+  line-height: 22px;
+  color: var(--ink-soft);
+}
+
+/* Beside the name, however much is under it. */
+.badge > svg {
+  align-self: flex-start;
+}
+
+/* Each is slim to look at, with room for a thumb around it. */
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 24px;
+  align-items: baseline;
+  padding: 6px 0 10px;
+}

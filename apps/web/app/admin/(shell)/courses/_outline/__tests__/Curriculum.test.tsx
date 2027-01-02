@@ -196,3 +196,17 @@ describe('the heading of a module', () => {
     expect(practice).toBe('2Module 20 lessons');
   });
 });
+
+it('shows the texts between the lessons, without counting them', () => {
+  const data = theModules();
+  const [basics] = data.modules;
+  basics!.items[1]!.textAbove = 'Read on.';
+  basics!.textBelow = 'Well done.';
+  const modules = curriculumOfModules(draftOf(data));
+  renderInTheme(<Curriculum modules={modules} labelledBy="curriculum" />);
+  const head = screen.getByRole('button', { name: /The basics/ });
+  expect(head.textContent).toContain('2 lessons');
+  fireEvent.click(head);
+  expect(screen.getByText('Read on.')).toBeTruthy();
+  expect(screen.getByText('Well done.')).toBeTruthy();
+});

@@ -20,12 +20,13 @@ export interface Place {
 }
 
 /** The module an item belongs in, with what it needs in case it has to be made again. */
-export type Home = Pick<DraftModule, 'key' | 'title' | 'hidden' | 'opens'>;
+export type Home = Pick<DraftModule, 'key' | 'title' | 'hidden' | 'opens' | 'textBelow'>;
 
-export const homeOf = ({ key, title, hidden, opens }: DraftModule): Home => ({
+export const homeOf = ({ key, title, hidden, opens, textBelow }: DraftModule): Home => ({
   ...{ key, title },
   ...(hidden && { hidden }),
   ...(opens && { opens }),
+  ...(textBelow && { textBelow }),
 });
 
 /** One thing a person did to the list. Kept as data, so it can be done again on a newer list. */
@@ -37,6 +38,8 @@ export type Change =
   | { do: 'hide'; of: 'module' | 'item'; key: string; hidden: boolean }
   /** That of a lesson goes with its other settings. */
   | { do: 'open_module'; key: string; opens?: DraftOpening }
+  /** The text before a lesson, or after the last one of a module. Null: none any more. */
+  | { do: 'write_text'; of: 'module' | 'item'; key: string; text: string | null }
   /** `holding`: the items it had, which go with it. */
   | { do: 'remove_module'; key: string; holding: readonly DraftItem[] }
   | { do: 'add_item'; home: Home; item: DraftItem }
@@ -148,15 +151,17 @@ function changeItem(draft: Draft, home: Home, item: DraftItem): Draft {
 }
 
 /** A module and its lesson can have one key: the id of a course that was divided. */
-function hide(draft: Draft, { of, key, hidden }: Extract<Change, { do: 'hide' }>): Draft {
-  if (of === 'module') {
-    return changeModule(draft, key, (module) => ({ ...module, hidden }));
-  }
-  return draft.map((module) => ({
-    ...module,
-    items: module.items.map((item) => (item.key === key ? { ...item, hidden } : item)),
-  }));
-}
+const mark = (
+  draft: Draft,
+  { of, key }: { of: 'module' | 'item'; key: string },
+  now: { module: Partial<DraftModule>; item: Partial<DraftItem> },
+): Draft =>
+  of === 'module'
+    ? changeModule(draft, key, (module) => ({ ...module, ...now.module }))
+    : draft.map((module) => ({
+        ...module,
+        items: module.items.map((item) => (item.key === key ? { ...item, ...now.item } : item)),
+      }));
 
 /** A full module takes no more. */
 function moveItem(draft: Draft, key: string, { moduleKey, index }: Place): Draft {
@@ -171,42 +176,32 @@ function moveItem(draft: Draft, key: string, { moduleKey, index }: Place): Draft
   }));
 }
 
-type LessonChange = Extract<
-  Change,
-  { do: 'add_item' | 'change_item' | 'move_item' | 'remove_item' }
->;
+type Doing<Kind extends Change['do']> = Extract<Change, { do: Kind }>;
 
-function applyToLesson(draft: Draft, change: LessonChange): Draft {
-  switch (change.do) {
-    case 'add_item':
-      return addItem(draft, change.home, change.item);
-    case 'change_item':
-      return changeItem(draft, change.home, change.item);
-    case 'move_item':
-      return moveItem(draft, change.key, change.place);
-    case 'remove_item':
-      return withoutItem(draft, change.item.key);
-  }
-}
+const APPLY: { [Kind in Change['do']]: (draft: Draft, change: Doing<Kind>) => Draft } = {
+  add_module: (draft, { module }) => [...draft, module],
+  rename_module: (draft, { key, title }) =>
+    changeModule(draft, key, (module) => ({ ...module, title })),
+  move_module: (draft, { key, index }) => moveModule(draft, key, index),
+  hide: (draft, change) => {
+    const { hidden } = change;
+    return mark(draft, change, { module: { hidden }, item: { hidden } });
+  },
+  open_module: (draft, { key, opens }) =>
+    changeModule(draft, key, (module) => ({ ...module, opens })),
+  write_text: (draft, change) => {
+    const now = { module: { textBelow: change.text }, item: { textAbove: change.text } };
+    return mark(draft, change, now);
+  },
+  remove_module: (draft, { key, holding }) => removeModule(draft, key, holding),
+  add_item: (draft, { home, item }) => addItem(draft, home, item),
+  change_item: (draft, { home, item }) => changeItem(draft, home, item),
+  move_item: (draft, { key, place }) => moveItem(draft, key, place),
+  remove_item: (draft, { item }) => withoutItem(draft, item.key),
+};
 
-export function applyChange(draft: Draft, change: Change): Draft {
-  switch (change.do) {
-    case 'add_module':
-      return [...draft, change.module];
-    case 'rename_module':
-      return changeModule(draft, change.key, (module) => ({ ...module, title: change.title }));
-    case 'move_module':
-      return moveModule(draft, change.key, change.index);
-    case 'hide':
-      return hide(draft, change);
-    case 'open_module':
-      return changeModule(draft, change.key, (module) => ({ ...module, opens: change.opens }));
-    case 'remove_module':
-      return removeModule(draft, change.key, change.holding);
-    default:
-      return applyToLesson(draft, change);
-  }
-}
+export const applyChange = (draft: Draft, change: Change): Draft =>
+  (APPLY[change.do] as (draft: Draft, change: Change) => Draft)(draft, change);
 
 const isRename = (one: Change | undefined, key: string): boolean =>
   one?.do === 'rename_module' && one.key === key;

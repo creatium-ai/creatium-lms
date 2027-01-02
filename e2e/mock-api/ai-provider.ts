@@ -23,6 +23,7 @@ export type AiProviderControl =
 
 const PATTERN = /^\/admin\/ai-provider(?:\/([^/]+)(?:\/(use|check))?)?$/;
 const PICTURES_PATH = '/admin/course-picture-settings';
+const EXPLANATIONS_PATH = '/admin/lesson-explanations';
 const PER_DAY = 50;
 const CONTROL_PATH = '/__ai-provider/control';
 const MODELS: Record<AiProviderId, string> = {
@@ -34,6 +35,9 @@ const MODELS: Record<AiProviderId, string> = {
 const states = new Map<string, AiProviderSettings>();
 /** The tokens that want a picture for each new course. */
 const wanting = new Set<string>();
+
+/** The tokens whose learners may have a lesson explained. */
+const explaining = new Set<string>();
 
 const empty = (provider: AiProviderId): AiProviderState => ({
   provider,
@@ -68,6 +72,20 @@ async function answerPictures(req: IncomingMessage, token: string): Promise<Answ
   const forNewCourses = wanting.has(token);
   return ok({ forNewCourses, available: hasOpenAiKey(token), perDay: PER_DAY });
 }
+
+async function answerExplanations(req: IncomingMessage, token: string): Promise<Answer> {
+  if (req.method === 'PUT') {
+    const { forLearners } = (await readJson(req)) as { forLearners: boolean };
+    explaining[forLearners ? 'add' : 'delete'](token);
+  }
+  return ok({ forLearners: explaining.has(token), available: stateFor(token).inUse !== null });
+}
+
+type AnswerSwitch = (req: IncomingMessage, token: string) => Promise<Answer>;
+const SWITCHES: Partial<Record<string, AnswerSwitch>> = {
+  [PICTURES_PATH]: answerPictures,
+  [EXPLANATIONS_PATH]: answerExplanations,
+};
 
 const wrong = (field: string): Answer =>
   failure('validation_failed', [{ path: `body.${field}`, message: 'mock: bad field' }]);
@@ -160,8 +178,9 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
   if (!permissionsNow(caller.token).includes('platform.manage')) {
     return failure('forbidden');
   }
-  if (url.pathname === PICTURES_PATH) {
-    return answerPictures(req, caller.token);
+  const answerSwitch = SWITCHES[url.pathname];
+  if (answerSwitch) {
+    return answerSwitch(req, caller.token);
   }
   const settings = stateFor(caller.token);
   const [, id, action] = PATTERN.exec(url.pathname) ?? [];
@@ -193,7 +212,7 @@ function control(settings: AiProviderSettings, command: AiProviderControl): void
 }
 
 export const isAiProviderPath = (pathname: string): boolean =>
-  PATTERN.test(pathname) || [CONTROL_PATH, PICTURES_PATH].includes(pathname);
+  PATTERN.test(pathname) || [CONTROL_PATH, PICTURES_PATH, EXPLANATIONS_PATH].includes(pathname);
 
 /** Answers one call about the providers, or one of a test's control requests. */
 export async function answerAiProvider(

@@ -134,3 +134,25 @@ describe.each(ROOM)('the lessons of a course, in $name', ({ Course }) => {
     expect(screen.getByText('No roleplays available for this course yet')).toBeTruthy();
   });
 });
+
+it.each(THEMES)('shows the texts between lessons in $name, and counts none', ({ Course, id }) => {
+  const data = changed(outline(), (item) =>
+    item.id === ITEMS.objections ? { ...item, textAbove: 'Read on.' } : item,
+  );
+  data.modules[0]!.textBelow = 'Well done.';
+  const course = toCourse(data, null);
+  expect(progressOf(course).total).toBe(4);
+  renderInTheme(<Course course={course} />);
+  if (id !== 'studio') {
+    fireEvent.click(module(MODULES[0]!));
+  }
+  const text = document.body.textContent;
+  const places = ['Read on.', 'Well done.'].map((one) => text.indexOf(one));
+  expect(text.lastIndexOf('Welcome', places[0])).toBeGreaterThan(-1);
+  expect(places[1]).toBeGreaterThan(places[0]!);
+  expect(screen.getByText('Read on.').closest('a')).toBeNull();
+  if (id === 'studio') {
+    fireEvent.click(screen.getByRole('button', { name: 'Coaches' }));
+    expect(screen.queryByText('Read on.')).toBeNull();
+  }
+});

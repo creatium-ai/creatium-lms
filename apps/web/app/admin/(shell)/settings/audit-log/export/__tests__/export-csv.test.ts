@@ -43,6 +43,11 @@ describe('the file of the audit log', () => {
     expect(fetchAuditCsv).toHaveBeenCalledWith(`subjectType=course&subjectId=${COURSE_ID}`);
   });
 
+  it('exports the one action on the page and no other of its group', async () => {
+    await get('?group=enrolment&action=enrolment.removed');
+    expect(fetchAuditCsv).toHaveBeenCalledWith('action=enrolment.removed');
+  });
+
   it('takes the first of a repeated filter, as the page does', async () => {
     await get('?who=directory&who=person');
     expect(vi.mocked(fetchAuditCsv).mock.calls[0]?.[0]).toBe('actorType=scim_token');

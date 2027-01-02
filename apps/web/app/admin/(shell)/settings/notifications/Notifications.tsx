@@ -9,6 +9,7 @@ import { useCleanAddress, usePaging } from '../../../_list/paging';
 import { ProblemCard } from '../../../_list/ProblemCard';
 import { searchHref, type SearchState } from '../../../_list/search-state';
 import { SearchPager } from '../../../_list/SearchPager';
+import { useOpened } from '../../../_list/useOpened';
 import { ListStack } from '../../../_list/styles';
 import { VisuallyHidden } from '../../../_ui/parts';
 import { Back } from '../../../_ui/settings-styles';
@@ -105,8 +106,26 @@ function useCancel(say: (value: Outcome) => void, reload: () => void) {
   return { ask, dialog };
 }
 
-export function Notifications({ view }: { view: View }) {
+/** Shows what is scheduled where it stands in the list, with its details open. */
+function reveal(id: string) {
+  requestAnimationFrame(() => {
+    const row = document.getElementById('notice-' + id);
+    row?.setAttribute('open', '');
+    row?.querySelector('summary')?.focus();
+  });
+}
+
+interface ScreenProps {
+  view: View;
+  /** The address asked for this one. */
+  opened?: AdminNotification;
+}
+
+export function Notifications({ view, opened }: ScreenProps) {
   const [result, show] = useState<AdminNotification | null>(null);
+  useOpened(opened, hrefOf(view.state), (row) =>
+    row.state === 'sent' ? show(row) : reveal(row.id),
+  );
   function close() {
     const id = result?.id;
     show(null);

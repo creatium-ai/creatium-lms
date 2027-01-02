@@ -49,6 +49,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the analytics page', () => {
+  it('leads to the learning log', () => {
+    show();
+    const link = screen.getByRole('link', { name: 'Learning log' });
+    expect(link.getAttribute('href')).toBe('/admin/analytics/log');
+  });
+
   it('shows the figures, and each course with the way to its learners', () => {
     show();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Analytics');

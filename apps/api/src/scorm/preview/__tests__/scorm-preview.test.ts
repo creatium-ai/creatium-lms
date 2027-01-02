@@ -92,6 +92,7 @@ describe('a SCORM lesson in the preview', () => {
       'attempts',
       'enrolments',
       'learner_activity',
+      'learning_events',
       'scorm_attempts',
       'scorm_launches',
     ]);

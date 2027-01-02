@@ -3,6 +3,7 @@
 import type { JSX } from 'react';
 import type { MyOutline } from '../../_api/my-outline';
 import { CourseNews } from '../_announcements/CourseNews';
+import { EarnedBadges } from '../_certificates/EarnedBadges';
 import { EarnedCertificate } from '../_certificates/EarnedCertificate';
 import { SurveyCard } from '../_survey/SurveyCard';
 import { useCalls } from './calls';
@@ -22,7 +23,10 @@ function useCertificate(outline: MyOutline): JSX.Element | null {
   const { courseId, available } = outline;
   const renewing = outline.renewing === true && isSingle(outline);
   return earns && (renewing || isCourseDone(outline)) ? (
-    <EarnedCertificate {...{ courseId, renewing }} opens={available} />
+    <>
+      <EarnedCertificate {...{ courseId, renewing }} opens={available} />
+      <EarnedBadges courseId={courseId} />
+    </>
   ) : null;
 }
 

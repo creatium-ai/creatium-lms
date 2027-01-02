@@ -42,6 +42,26 @@ export async function enrol(db: Db, organisationId: string, courses: string[], p
   return [...idsOf(made).slice(mine.length), made[KEPT].id];
 }
 
+/** Courses that everyone else has and that are due soon, so nobody finishes them in time. */
+export async function enrolSoonDue(db: Db, organisationId: string, people: string[]) {
+  const titles = ['Due soon', 'Due soon as well'];
+  const made = await db
+    .insert(s.courses)
+    .values(titles.map((title) => ({ ...LINK_CONTENT, organisationId, title, published: true })))
+    .returning({ id: s.courses.id });
+  const dueAt = sql`now() + interval '5 days'`;
+  for (const courseId of idsOf(made)) {
+    const rows = people.map((userId, i) => ({
+      organisationId,
+      courseId,
+      userId,
+      dueAt,
+      createdAt: at(i),
+    }));
+    await db.insert(s.enrolments).values(rows);
+  }
+}
+
 export async function seedPaths(db: Db, organisationId: string, courseId: string) {
   const rows = each((i) => ({
     id: idOf(i),
@@ -96,4 +116,7 @@ export async function giveCourse(
     createdAt: at(i),
   }));
   await db.insert(s.enrolmentRules).values(rows);
+  // No course is in it, so it gives nobody anything.
+  const ofCategory = rows.map(({ courseId: _course, ...row }) => ({ ...row, category: 'Listed' }));
+  await db.insert(s.categoryRules).values(ofCategory);
 }

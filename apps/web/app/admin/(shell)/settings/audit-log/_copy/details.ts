@@ -1,16 +1,23 @@
 import { JOB_LABELS, JobKey, type AuditEvent, type AuditParty } from '@open-lms/contracts';
-import { placeName } from '../../../../_ui/place-name';
 import { providerDetail } from '../../../../_ui/providers';
 import { roleLabel } from '../../../people/_copy/roles';
+import { BADGE_FIELDS } from './badge-fields';
 import { CATEGORY_DETAILS } from './category-details';
+import { COURSE_FIELDS } from './course-fields';
+import { COURSE_GROUP_DETAILS } from './course-group-details';
 import { coversText } from './covers';
 import { EMAIL_DETAILS } from './email-details';
+import { EVENT_FIELDS } from './event-fields';
 import { languageName } from './language-name';
+import { learnerFields } from './learner-fields';
 import { MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
 import { MODULE_COUNTS, moduleLines } from './module-details';
 import { OWN_FIELD_PARTS } from './own-field-parts';
 import { PACKAGE_DETAILS } from './package-details';
+import { placeLine } from './place-line';
 import { POLICY_DETAILS, POLICY_FIELDS } from './policy-details';
+import { REGISTRATION_FIELDS } from './registration-fields';
+import { REPORT_FIELDS } from './report-details';
 import { TOOL_FIELDS } from './tool-fields';
 import { TOOL_GROUP_DETAILS } from './tool-group-details';
 import { UNIT_FIELDS } from './unit-fields';
@@ -24,23 +31,8 @@ const FIELDS: Readonly<Record<string, string>> = {
   externalId: 'directory id',
   invite: 'invitation',
   ownFields: 'your own fields',
-};
-const COURSE_FIELDS: Readonly<Record<string, string>> = {
-  title: 'name',
-  description: 'description',
-  objectives: 'learning objectives',
-  category: 'category',
-  thumbnailUrl: 'picture',
-  content: 'content',
-  inOrder: 'lesson order',
-  certificates: 'certificate settings',
-  grades: 'grade settings',
-  catalog: 'whether people can enroll themselves',
-  joining: 'how people join',
-  joinCode: 'the code to join',
-  enabled: 'whether it asks for feedback',
-  withNames: 'whether answers show names',
-  questions: 'feedback questions',
+  directManager: 'direct manager',
+  startDate: 'start date',
 };
 const GROUP_FIELDS: Readonly<Record<string, string>> = { name: 'name', externalId: 'directory id' };
 const LIBRARY_FIELDS: Readonly<Record<string, string>> = { title: 'name', thumbnail: 'picture' };
@@ -50,6 +42,7 @@ const ORGANISATION_FIELDS: Readonly<Record<string, string>> = {
   name: 'organization name',
   signIn: 'sign-in',
   enabled: 'access for the organization',
+  ...REGISTRATION_FIELDS,
   write: 'Create drafts',
   chatgpt: 'ChatGPT',
   claude: 'Claude',
@@ -69,19 +62,11 @@ const FIELDS_OF: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   organisation: ORGANISATION_FIELDS,
   own_field: OWN_FIELD_PARTS,
   company_policy: POLICY_FIELDS,
+  saved_report: REPORT_FIELDS,
+  calendar_event: EVENT_FIELDS,
+  badge: BADGE_FIELDS,
   ai_provider: { endpoint: 'address' },
 };
-const LEARNER_FIELDS: Readonly<Record<string, string>> = {
-  role: 'job role',
-  team: 'teams',
-  skills: 'skills to work on',
-  docs: 'documents',
-  tickets: 'support tickets',
-};
-const learnerFields = (fields: string[]): string =>
-  fields.length === 0
-    ? 'nothing'
-    : fields.map((field) => LEARNER_FIELDS[field] ?? field).join(', ');
 // Only of use to a machine. A kept name is said already, as what the record is about.
 const UNSAID: readonly string[] = [
   'fontVersion',
@@ -94,6 +79,7 @@ const UNSAID: readonly string[] = [
   'assignmentId',
   'videoId',
   'replacedVideoId',
+  'priorLearningId',
   'contentType',
 ];
 const DUE: Readonly<Record<string, string>> = {
@@ -158,6 +144,8 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   ...POLICY_DETAILS,
   asked: ([asked]) => (asked === 'new_course' ? 'Made for a new course' : 'Asked for by hand'),
   pictures: ([pictures]) => `Pictures for new courses: ${pictures}`,
+  explanations: ([explanations]) => `Lesson explanations: ${explanations}`,
+  ...COURSE_GROUP_DETAILS,
   ...MEMBERSHIP_DETAILS,
   ...PACKAGE_DETAILS,
   ...TOOL_GROUP_DETAILS,
@@ -199,14 +187,9 @@ export function detailLines(
     if (key === 'kind') {
       return coversText(list(value), subject);
     }
-    if (key === 'courseId') {
-      return `Course: ${placeName('course', within)}`;
-    }
-    if (key === 'copiedFrom') {
-      return `Copied from: ${placeName('course', within)}`;
-    }
-    if (key === 'groupId') {
-      return `Group: ${placeName('group', within)}`;
+    const place = placeLine(key, within);
+    if (place) {
+      return place;
     }
     // Somebody's own words, not one of the codes a video is refused with.
     if (key === 'reason' && subject.type === 'person') {

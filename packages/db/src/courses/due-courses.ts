@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { stillOpen } from './access.js';
@@ -41,3 +41,9 @@ export const withDueDate = (rows: readonly UnfinishedCourse[]): DueCourse[] =>
       dueAt: toDue(due).dueAt,
       ...(pathDay === null ? {} : { pathDueAt: new Date(pathDay) }),
     }));
+
+/** What a person has to finish by a day, for a page of their own. */
+export async function myDueCourses(db: Database, learner: Learner): Promise<DueCourse[]> {
+  const course = unfinishedCourses(db, learner);
+  return withDueDate(await db.select().from(course).orderBy(asc(course.id)));
+}

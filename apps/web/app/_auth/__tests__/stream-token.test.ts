@@ -77,6 +77,7 @@ describe('what the proxy runs before', () => {
     '/admin-api/video-uploads/u1/parts/7',
     '/admin-api/courses/c1/package/scorm',
     '/admin-api/courses/from-file',
+    '/admin-api/courses/from-file/check',
     '/admin-api/courses/from-moodle',
     '/auth/callback',
     '/health',

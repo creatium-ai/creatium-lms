@@ -897,6 +897,153 @@
       "when": 1798797859579,
       "tag": "0129_pending_import_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1798797919579,
+      "tag": "0130_completion_emails",
+      "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1798797979579,
+      "tag": "0131_muted_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1798798039579,
+      "tag": "0132_enroll_ways",
+      "breakpoints": true
+    },
+    {
+      "idx": 133,
+      "version": "7",
+      "when": 1798798099579,
+      "tag": "0133_learner_notes",
+      "breakpoints": true
+    },
+    {
+      "idx": 134,
+      "version": "7",
+      "when": 1798798159579,
+      "tag": "0134_course_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1798798219579,
+      "tag": "0135_course_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "7",
+      "when": 1798798279579,
+      "tag": "0136_work_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 137,
+      "version": "7",
+      "when": 1798798339579,
+      "tag": "0137_company_registrations",
+      "breakpoints": true
+    },
+    {
+      "idx": 138,
+      "version": "7",
+      "when": 1798798399579,
+      "tag": "0138_lesson_folders",
+      "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1798798459579,
+      "tag": "0139_lesson_explanations",
+      "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1798798519579,
+      "tag": "0140_learning_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1798798579579,
+      "tag": "0141_saved_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1798798639579,
+      "tag": "0142_report_schedules",
+      "breakpoints": true
+    },
+    {
+      "idx": 143,
+      "version": "7",
+      "when": 1798798699579,
+      "tag": "0143_calendar_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1798798759579,
+      "tag": "0144_prior_learning",
+      "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1798798819579,
+      "tag": "0145_lti_roster",
+      "breakpoints": true
+    },
+    {
+      "idx": 146,
+      "version": "7",
+      "when": 1798798879579,
+      "tag": "0146_course_wikis",
+      "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1798798939579,
+      "tag": "0147_course_text",
+      "breakpoints": true
+    },
+    {
+      "idx": 148,
+      "version": "7",
+      "when": 1798798999579,
+      "tag": "0148_badges",
+      "breakpoints": true
+    },
+    {
+      "idx": 149,
+      "version": "7",
+      "when": 1798799059579,
+      "tag": "0149_badge_pages",
+      "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1798799119579,
+      "tag": "0150_calendar_import",
+      "breakpoints": true
     }
   ]
 }

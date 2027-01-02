@@ -2,6 +2,7 @@ import { oneOf } from './audit-roles.js';
 import { AI_KEY_PROVIDERS } from './schema/ai-provider.js';
 
 const FIELDS = ['key', 'model', 'endpoint'] as const;
+const SWITCHED = ['on', 'off'] as const;
 
 interface OfProvider {
   provider: (typeof AI_KEY_PROVIDERS)[number];
@@ -14,6 +15,8 @@ export interface AiProviderDetails {
   'ai_provider.chosen': OfProvider;
   /** Whether new courses get a made picture. */
   'ai_provider.new_course_pictures_set': { pictures: 'on' | 'off' };
+  /** Whether learners may have a written lesson explained. */
+  'ai_provider.lesson_explanations_set': { explanations: 'on' | 'off' };
 }
 
 const provider = (given: OfProvider): OfProvider => ({
@@ -30,7 +33,12 @@ export const AI_PROVIDER_DETAILS = {
   'ai_provider.new_course_pictures_set': ({
     pictures,
   }: AiProviderDetails['ai_provider.new_course_pictures_set']) => ({
-    pictures: oneOf(['on', 'off'] as const, pictures, 'on or off'),
+    pictures: oneOf(SWITCHED, pictures, 'on or off'),
+  }),
+  'ai_provider.lesson_explanations_set': ({
+    explanations,
+  }: AiProviderDetails['ai_provider.lesson_explanations_set']) => ({
+    explanations: oneOf(SWITCHED, explanations, 'on or off'),
   }),
 };
 
@@ -40,4 +48,5 @@ export const AI_PROVIDER_TARGETS: Record<keyof AiProviderDetails, string> = {
   'ai_provider.removed': TARGET,
   'ai_provider.chosen': TARGET,
   'ai_provider.new_course_pictures_set': 'organisation',
+  'ai_provider.lesson_explanations_set': 'organisation',
 };

@@ -19,12 +19,13 @@ import * as S from './parts/setup';
 const VIDEO = 'Product tour, new';
 const BY_CREATOR = 'Greeting a guest';
 // Their own account opens from their picture, so only who runs the install has Settings.
-const CREATOR_MENU = ['Home', 'Courses', 'Library'];
+const CREATOR_MENU = ['Home', 'Courses', 'Library', 'Calendar'];
 const MANAGER_MENU = ['Home', 'People', 'Teams', 'Analytics'];
 const FULL_MENU = [
   'Home',
   'Courses',
   'Library',
+  'Calendar',
   'People',
   'Teams',
   'Analytics',

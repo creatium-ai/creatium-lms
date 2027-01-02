@@ -1,7 +1,7 @@
 'use client';
 
 import { ChevronDownIcon } from '@open-lms/maker-ui';
-import { useId, useState, type JSX, type ReactNode } from 'react';
+import { Fragment, useId, useState, type JSX, type ReactNode } from 'react';
 import { moduleName, placeName } from '../../../../_api/module-name';
 import { usePageLms } from '../../../../_lms/use-page-lms';
 import { forLms } from '../../../../_lms/page-param';
@@ -167,8 +167,12 @@ function Module({ module, place, alone, look }: ModuleProps): JSX.Element {
       <S.ModuleBody id={list} hidden={!isOpen} data-named={title !== null && look === 'cards'}>
         <Items>
           {items.map((item) => (
-            <Item key={item.key} item={item} look={look} inHidden={module.hidden} />
+            <Fragment key={item.key}>
+              {item.textAbove && <S.Between>{item.textAbove}</S.Between>}
+              <Item item={item} look={look} inHidden={module.hidden} />
+            </Fragment>
           ))}
+          {module.textBelow && <S.Between>{module.textBelow}</S.Between>}
         </Items>
         {items.length === 0 ? <EmptyModule>{COPY.emptyModule}</EmptyModule> : null}
       </S.ModuleBody>

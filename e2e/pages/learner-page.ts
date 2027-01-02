@@ -12,6 +12,15 @@ export class LearnerPage {
     return this.page.goto(`/courses/${courseId}`);
   }
 
+  /** A finished course asks for its badges: they are here before the test goes on to another page. */
+  async openFinishedCourse(courseId: string): Promise<void> {
+    const badges = new RegExp(`/me/courses/${courseId}/badges`);
+    await Promise.all([
+      this.page.waitForEvent('requestfinished', (request) => badges.test(request.url())),
+      this.openCourse(courseId),
+    ]);
+  }
+
   get main(): Locator {
     return this.page.getByRole('main');
   }

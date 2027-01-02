@@ -15,6 +15,8 @@ export const ANY_PROBLEM = {
   'file.encoding':
     'It is not a text file. In Excel or Google Sheets, save or download it as CSV, then choose that.',
   'file.quotes': 'A quote in it is opened and never closed. Fix that line, then choose it again.',
+  'file.xml':
+    'Its XML cannot be read. Export it again from the other system as IMS Enterprise, without a DOCTYPE.',
 } as const;
 const FILE_PROBLEMS: Readonly<Record<ImportFileProblem, string>> = {
   ...ANY_PROBLEM,

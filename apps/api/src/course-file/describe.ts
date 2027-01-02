@@ -1,9 +1,9 @@
 import { type CaptionLanguage, type CoverPhoto } from '@open-lms/contracts';
-import { type CourseContents, type Opening, type PlayedPackage } from '@open-lms/db';
+import { type CourseContents, filesOfItem, type PlayedPackage } from '@open-lms/db';
 import { seal } from '../lti/sealing.js';
-import { shownOpening } from '../routes/lesson-opening.js';
 import { toLinkShown } from '../routes/link-shown.js';
 import { type ContentInFile, type CourseFile, headerOf, type ItemContentInFile } from './format.js';
+import { marked } from './marked.js';
 import {
   foldersOf,
   type NamedFile,
@@ -94,9 +94,12 @@ function uploadedVideo({ completionPercent }: Row, video: NamedVideo): InFile {
 
 /** A video, PDF, Word file or slide deck that someone uploaded. */
 function uploaded(row: Row, names: Names): InFile | undefined {
-  const file = 'fileId' in row ? names.files.get(row.fileId ?? '') : undefined;
-  if (file) {
-    return { kind: 'file', file: file.file, name: file.fileName };
+  const ids = 'fileId' in row ? filesOfItem(row) : [];
+  const [first, ...more] = ids
+    .flatMap((id) => names.files.get(id) ?? [])
+    .map(({ file, fileName: name }) => ({ file, name }));
+  if (first) {
+    return { kind: 'file', ...first, ...(more.length > 0 && { more }) };
   }
   const video = names.videos.get(row.videoId ?? '');
   return video && uploadedVideo(row, video);
@@ -160,15 +163,6 @@ interface FoundOut {
   cover?: string;
   identifiers?: Identifiers;
 }
-
-type Marked = { title: string; optional?: boolean; hidden?: boolean };
-
-const marked = ({ title, optional, hidden, ...opening }: Marked & Partial<Opening>) => ({
-  title,
-  ...(optional && { optional }),
-  ...(hidden && { hidden }),
-  ...shownOpening(opening),
-});
 
 /** What `course.json` says. */
 export function describe(

@@ -39,6 +39,7 @@ const NOT_FROM_THE_FILE = {
     pageId: 'the page comes along, under an id of its own',
     videoId: 'the video comes along, under an id of its own',
     fileId: 'the file comes along, under an id of its own',
+    moreFileIds: 'they come along, under ids of their own',
     removedAt: 'what was taken out is not in the file',
     createdAt: 'its own',
     updatedAt: 'its own',

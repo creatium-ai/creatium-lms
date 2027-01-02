@@ -11,17 +11,26 @@ import { PACKAGE_COPY } from '../_package/package-copy';
 import { Reasons } from '../_package/styles';
 import * as U from '../_upload/styles';
 
+interface ToolsLeftOutProps extends Pick<ImportedCourse, 'toolsLeftOut'> {
+  /** What is said of a course that was one tool, and of lessons that open one. */
+  words?: { course: string; lessons: string };
+}
+const MADE = { course: C.toolGone, lessons: C.toolsGone };
+
 /** The lessons that opened a tool, by name, so that someone can add them again. */
-function ToolsLeftOut({ toolsLeftOut }: Pick<ImportedCourse, 'toolsLeftOut'>): JSX.Element | null {
+export function ToolsLeftOut({
+  toolsLeftOut,
+  words = MADE,
+}: ToolsLeftOutProps): JSX.Element | null {
   const [first] = toolsLeftOut;
   if (!first) {
     return null;
   }
   return first.module === null ? (
-    <Notice tone="warning">{C.toolGone}</Notice>
+    <Notice tone="warning">{words.course}</Notice>
   ) : (
     <Notice tone="warning">
-      {C.toolsGone}
+      {words.lessons}
       <Reasons>
         {toolsLeftOut.map((lesson, at) => (
           // Two lessons can have one name, and their order never changes.

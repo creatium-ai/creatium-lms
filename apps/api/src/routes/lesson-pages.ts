@@ -61,7 +61,7 @@ export function saved(result: SavePageResult): SavedPage {
   return result.page;
 }
 
-function answered(row: LessonPictureRow | undefined): BrandPicture {
+export function answered(row: LessonPictureRow | undefined): BrandPicture {
   if (!row) {
     throw new ApiError('not_found', 'There is no such picture');
   }

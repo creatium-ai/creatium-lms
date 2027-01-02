@@ -170,11 +170,8 @@ function registerAuthorFile(api: Api, context: Context): void {
   });
 }
 
-async function learnersFile(
-  db: Database,
-  asked: LessonFileRequest,
-  fileId?: string,
-): Promise<FileToSend> {
+async function learnersFile(db: Database, asked: LessonFileRequest): Promise<FileToSend> {
+  const { organisationId, userId, fileId } = asked;
   const file = await lessonFileFor(db, asked);
   // One answer for every reason, so it tells nobody which courses or lessons there are.
   if (!file) {
@@ -183,7 +180,6 @@ async function learnersFile(
   if (fileId !== undefined && file.id !== fileId.toLowerCase()) {
     throw new ApiError('conflict', 'This lesson has another file now. Load it again.');
   }
-  const { organisationId, userId } = asked;
   return { ...file, organisationId, userId, contentType: LessonFileType.parse(file.contentType) };
 }
 
@@ -191,8 +187,8 @@ function registerLearnerFile(api: Api, context: Context): void {
   const { db, store } = context;
   /**
    * The file of a lesson I may open right now. It is no launch: no attempt starts, and the lesson
-   * is done only when I say so. With `fileId` it answers `conflict` when the lesson has another
-   * file by now, so the page can load the lesson again.
+   * is not done by it. With `fileId` it is that one of several files, and it answers `conflict`
+   * when the lesson does not have it any more, so the page can load the lesson again.
    */
   api.route({
     ...sending,
@@ -206,12 +202,12 @@ function registerLearnerFile(api: Api, context: Context): void {
     handler: ({ principal, params, query }) => {
       store();
       const { organisationId, id: userId } = principal;
-      return learnersFile(db(), { organisationId, userId, ...params }, query.fileId);
+      return learnersFile(db(), { organisationId, userId, ...params, fileId: query.fileId });
     },
     send: (file, req, res) => {
       const { organisationId, userId } = file;
-      const asked = { organisationId, userId, ...ItemParams.parse(req.params) };
-      return send(context, file, () => learnersFile(db(), asked, file.id), [req, res]);
+      const asked = { organisationId, userId, ...ItemParams.parse(req.params), fileId: file.id };
+      return send(context, file, () => learnersFile(db(), asked), [req, res]);
     },
   });
 }

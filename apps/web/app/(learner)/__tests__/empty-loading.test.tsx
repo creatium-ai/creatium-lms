@@ -23,8 +23,10 @@ vi.mock(
 );
 vi.mock('next/headers', async () => (await import('../../../test/next-headers')).headersMock);
 vi.mock('../../_api/brand', () => ({ loadBrand: vi.fn() }));
+vi.mock('../../_api/my-notes', () => ({ readMyNotes: async () => ({ ok: false }) }));
 vi.mock('../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../_api/connections', () => ({ listMyConnections: vi.fn() }));
+vi.mock('../../_prior-learning/mine', () => ({ loadMyPriorLearning: vi.fn() }));
 vi.mock('../../_api/calendar-link', () => ({
   readCalendarLink: vi.fn(async () => ({ ok: true, data: undefined })),
 }));

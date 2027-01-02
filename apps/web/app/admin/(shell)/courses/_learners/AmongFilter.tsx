@@ -19,6 +19,8 @@ function useRenames(chosen: ChosenAmong | null): number {
 }
 
 export interface AmongFilterProps {
+  /** Lists the groups of this course too. Left out where people of any course are shown. */
+  courseId?: string;
   chosen: ChosenAmong | null;
   /** False for who may see teams alone, such as a manager of some teams. */
   groups: boolean;
@@ -26,8 +28,8 @@ export interface AmongFilterProps {
 }
 
 /** Whose people the list shows: those of one team or group, found by part of its name. */
-export function AmongFilter({ chosen, groups, onChoose }: AmongFilterProps): JSX.Element {
-  const pages = useAmongPages(chosen, groups);
+export function AmongFilter({ courseId, chosen, groups, onChoose }: AmongFilterProps): JSX.Element {
+  const pages = useAmongPages(chosen, groups, courseId);
   const renames = useRenames(chosen);
   const words = groups ? C.both : C.teams;
   const choose = (value: string): void => {

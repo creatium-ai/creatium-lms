@@ -282,9 +282,36 @@ carries the request's `reqId`.
 person never opened; what the tool sent is never repeated. A body
 that is not JSON or is too large is refused before it is read, and has the request's line only.
 
+## Who is in a course
+
+A tool can read the people of a course it is used in, with Names and Role Provisioning Services 2.0:
+`GET /lti/contexts/:courseId/memberships`. This is off for every tool.
+
+- **The choice.** An admin (`platform.manage`) turns it on for one tool: `roster` is `off`, `names`
+  or `emails`. Email addresses are a second choice. It is apart from what a launch says of the one
+  person who opens the tool. An `internal-only` install gives no tool anything, whatever is chosen.
+- **Turning it off** works at once. The choice is read again for every page, so a token from
+  before does not help. What the tool has read already stays with it.
+- **Which courses.** Only published ones where a learner can open this tool now: as a lesson that
+  is not hidden, not taken out and not still waiting for its day, or as the whole course. Any other is
+  answered 404.
+- **Who.** The people who can open the tool there now: enrolled, access not ended, active, and the
+  day of the lesson has come for them. All of
+  them are told of as learners: who teaches or manages is not said. `user_id` is the `sub` of their
+  launches. Someone who never opened the tool gets that id here.
+- **Scope.** `contextmembership.readonly`, left out of a token when the tool may not have it. The
+  address is in the launch only when it may.
+- **Pages.** 100 people at most, fewer with `limit`, and the next page in a `Link` header. The
+  address of a page holds an enrolment's id, never a name. `role` and `rlid` are understood. The
+  changes since an earlier read (`differences`) are not offered.
+- **Limit.** 60 pages a minute for each tool, counted per API process.
+- **Records.** The audit log keeps who changed the choice, and once a day for each course that the
+  tool read it (`lti_tool.roster_read`). Each request has a log line, `lti roster read` or
+  `lti roster refused`, with ids and the number of people.
+
 ## Out of scope
 
-Names and Role Provisioning Services, multiple selections, non-resource Deep Linking items, line item create, change and delete
+Multiple selections, non-resource Deep Linking items, line item create, change and delete
 (`lineitem` scope), and the results service. Tools are registered by hand; dynamic registration
 is not offered.
 

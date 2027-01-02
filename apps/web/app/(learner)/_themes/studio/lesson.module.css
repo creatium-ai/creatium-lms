@@ -17,9 +17,9 @@
   overflow-y: auto;
 }
 
-/* The questions are taller than the room left under the panel. The panel keeps its height, and the
-   whole screen scrolls. */
-.lesson:has([data-survey]) {
+/* The questions, and open notes, are taller than the room left under the panel. The panel keeps its
+   height, and the whole screen scrolls. */
+.lesson:has([data-survey], [data-notes][open]) {
   grid-template-rows: minmax(0, 1fr) var(--tall) auto;
   padding-block: 16px;
 }
@@ -205,6 +205,30 @@
   font-size: 14px;
   font-weight: 600;
   border-radius: 40px;
+}
+
+/* One more quiet word beside the line, and as high as it: a finger finds more than is drawn. */
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  align-items: center;
+  justify-content: center;
+  justify-self: stretch;
+}
+
+.line [data-notes] > summary {
+  margin-block: -12px;
+  font-size: 13px;
+  color: #cfcfcf;
+}
+
+.line [data-notes][open] {
+  flex: 1 0 100%;
+}
+
+.line [data-notes] > div {
+  margin-inline: auto;
 }
 
 .standing p {

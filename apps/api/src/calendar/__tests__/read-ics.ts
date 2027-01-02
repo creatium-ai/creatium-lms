@@ -12,6 +12,9 @@ export interface Entry {
   title: string;
   description?: string;
   url?: string;
+  place?: string;
+  /** Its number of changes. */
+  revision?: string;
   /** Every property it has, in order. */
   names: string[];
 }
@@ -80,25 +83,30 @@ function toEntry(lines: Line[]): Entry {
     }
     return found[0];
   };
-  const day = (name: string): string => {
+  const time = (name: string): string => {
     const line = only(name);
-    if (line?.params.VALUE !== 'DATE' || !/^\d{8}$/.test(line.value)) {
-      throw new Error(`${name} is not a day`);
+    const meant = line?.params.VALUE === 'DATE' ? /^\d{8}$/ : /^\d{8}T\d{6}Z$/;
+    if (!line || !meant.test(line.value)) {
+      throw new Error(`${name} is neither a day nor a moment`);
     }
     return line.value;
   };
   const description = only('DESCRIPTION', false);
   const url = only('URL', false);
+  const place = only('LOCATION', false);
+  const revision = only('SEQUENCE', false);
   if (!/^\d{8}T\d{6}Z$/.test(only('DTSTAMP')?.value ?? '')) {
     throw new Error('DTSTAMP is not a time in UTC');
   }
   return {
     uid: only('UID')!.value,
-    start: day('DTSTART'),
-    end: day('DTEND'),
+    start: time('DTSTART'),
+    end: time('DTEND'),
     title: textOf(only('SUMMARY')!.value),
     ...(description && { description: textOf(description.value) }),
     ...(url && { url: url.value }),
+    ...(place && { place: textOf(place.value) }),
+    ...(revision && { revision: revision.value }),
     names: lines.map(({ name }) => name),
   };
 }

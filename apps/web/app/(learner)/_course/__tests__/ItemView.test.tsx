@@ -137,6 +137,14 @@ describe('the list of a course', () => {
     expect(screen.getByText(/^It opens in a new tab at/)).toBeTruthy();
   });
 
+  it('leads back to the list of a course of one item with a text around it', () => {
+    const source = changed(only(ITEMS.pricing), (item) => ({ ...item, textAbove: 'Read on.' }));
+    show(ITEMS.pricing, source);
+    expect(goesTo('Sales onboarding')).toBe(COURSE);
+    expect(heading()).not.toBe('Sales onboarding');
+    expect(list().getByText('Read on.')).toBeTruthy();
+  });
+
   it('says what the course teaches only where the item reads as the course', () => {
     const source = outline({ objectives: ['Agree on the next step'] });
     show(ITEMS.pricing, only(ITEMS.pricing, source));
