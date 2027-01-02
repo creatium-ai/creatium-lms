@@ -305,6 +305,36 @@ describe.each(THEMES)('due dates in your calendar, in $name', ({ Settings }) => 
         expect(card().getByRole('status').textContent).toBe('Your calendar link is ready.');
       };
 
+      it('removes a link turned off on a second visit while the first read is pending', async () => {
+        const reading = readsLater();
+        makes('one');
+        open(null);
+        await press('Make a link');
+        keepsTheLink();
+        comeBack();
+        fireEvent.blur(window);
+        nowThere(null);
+        comeBack();
+        expect(readCalendarLink).toHaveBeenCalledTimes(1);
+        await reading.answer(read(SINCE));
+        await says(/turned off meanwhile/);
+        expect(field()).toBeNull();
+        expect(button('Make a link')).not.toBeNull();
+      });
+
+      it('cancels a queued return when the learner makes a link here', async () => {
+        const reading = readsLater();
+        makes('one');
+        open(null);
+        comeBack();
+        fireEvent.blur(window);
+        comeBack();
+        await press('Make a link');
+        await reading.answer(read(null));
+        expect(readCalendarLink).toHaveBeenCalledTimes(1);
+        keepsTheLink();
+      });
+
       it('keeps a new link when it was asked before the making and answers after it', async () => {
         const reading = readsLater();
         makes('one');
