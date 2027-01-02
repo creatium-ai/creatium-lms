@@ -106,7 +106,7 @@ follows from how the route was declared, and each lists its codes in `x-error-co
 | 401    | `unauthenticated`                                     | The route is not public                             |
 | 403    | `not_registered`, `email_not_verified`, `deactivated` | The route is not public                             |
 | 403    | `forbidden`                                           | The route needs a permission, or one of several     |
-| 503    | `auth_unavailable`                                    | The route is not public                             |
+| 503    | `auth_unavailable`, `database_unavailable`            | The route is not public                             |
 | any    | whatever the route lists in `errors`                  | The handler answers them, for example `not_found`   |
 | other  | any code                                              | Always: the `default` answer is the error shape     |
 

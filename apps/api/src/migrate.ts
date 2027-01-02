@@ -18,16 +18,9 @@ export async function migrate(db: Db): Promise<void> {
   await runMigrations(db);
 }
 
-/** For an installation without a separate step for migrations. */
-export async function migrateOnStart(env: NodeJS.ProcessEnv, db: Db): Promise<void> {
-  if (env.MIGRATE_ON_START === 'true') {
-    await migrate(db);
-    logger.info('migrations applied');
-  }
-}
-
-async function main(): Promise<void> {
-  const db = createDb();
+/** On connections of their own, as the limits on those of the API could cut a migration short. */
+async function migrateAlone(url: string | undefined): Promise<void> {
+  const db = createDb(url);
   try {
     await migrate(db);
   } finally {
@@ -35,9 +28,17 @@ async function main(): Promise<void> {
   }
 }
 
+/** For an installation without a separate step for migrations. */
+export async function migrateOnStart(env: NodeJS.ProcessEnv): Promise<void> {
+  if (env.MIGRATE_ON_START === 'true') {
+    await migrateAlone(env.DATABASE_URL);
+    logger.info('migrations applied');
+  }
+}
+
 if (import.meta.main) {
   try {
-    await main();
+    await migrateAlone(process.env.DATABASE_URL);
     logger.info('migrations applied');
   } catch (error) {
     logger.error({ reason: reasonOf(error) }, 'migrations failed');

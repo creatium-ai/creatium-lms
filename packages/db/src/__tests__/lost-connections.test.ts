@@ -17,7 +17,7 @@ describe('a lost connection', () => {
 
   it('is outlived when it was in use, and told once', () => {
     const onLost = vi.fn();
-    const { $client: pool } = createDb(NOWHERE, onLost);
+    const { $client: pool } = createDb(NOWHERE, { onLost });
     const inUse = new EventEmitter();
     pool.emit('connect', inUse);
 
@@ -39,7 +39,7 @@ describe('the pool', () => {
   beforeEach(async () => {
     onLost.mockClear();
     postgres = await openCutPostgres();
-    db = createDb(postgres.url, onLost);
+    db = createDb(postgres.url, { onLost });
   });
 
   // The database goes first: a pool that never got a connection back would wait here forever.

@@ -14,12 +14,16 @@ export type AttachLibraryPackageAnswer =
   | { kind: 'refused'; failure: ApiFailure }
   | { kind: 'uncertain'; modules: CourseModules | null };
 
+const MAY_FOLLOW_A_COMMIT: ReadonlySet<string> = new Set([
+  'unreachable',
+  'internal',
+  'database_unavailable',
+]);
+
 /** The server might have committed before the connection, response, or readback failed. */
 function mayHaveAttached({ code, status }: ApiFailure): boolean {
   const canBeAfterCommit = (status >= 200 && status < 300) || status >= 500;
-  return (
-    code === 'unreachable' || code === 'internal' || (code === 'unexpected' && canBeAfterCommit)
-  );
+  return MAY_FOLLOW_A_COMMIT.has(code) || (code === 'unexpected' && canBeAfterCommit);
 }
 
 /** Attaches one package to a stored module using the revision and publication state just reviewed. */

@@ -43,6 +43,13 @@ describe('why no course was made', () => {
     expect(said('unreachable', [], false)).toMatch(/could not be reached/);
   });
 
+  it.each(['internal', 'database_unavailable'])(
+    'says the same when the server failed after saving (%s)',
+    (code) => {
+      expect(said(code, [], false)).toMatch(/may be in your list already/);
+    },
+  );
+
   it('says that the same file can be sent again without making the course twice', () => {
     expect(said('unreachable')).toContain(
       'Choose the same file again on this page so you do not get the course twice.',

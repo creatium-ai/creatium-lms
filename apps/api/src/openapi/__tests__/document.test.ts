@@ -533,7 +533,7 @@ describe('the failures', () => {
       'company_closed',
     ]);
     expect(codes('409')).toEqual(['company_changed']);
-    expect(codes('503')).toEqual(['auth_unavailable']);
+    expect(codes('503')).toEqual(['auth_unavailable', 'database_unavailable']);
   });
 
   it('of a route behind a permission add lacking the permission', () => {
@@ -660,7 +660,7 @@ describe('the failures', () => {
       expect.objectContaining({ type: 'object' }),
       ERROR,
     ]);
-    expect(codes('503')).toEqual(['auth_unavailable']);
+    expect(codes('503')).toEqual(['auth_unavailable', 'database_unavailable']);
   });
 });
 

@@ -3,7 +3,7 @@ import { entityKind, sql } from 'drizzle-orm';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import { outliveLostConnections, type OnLost } from './lost-connections.js';
+import { openPool, type PoolOptions } from './connection-pool.js';
 import { migrateOnlineIndex } from './online-index.js';
 import * as schema from './schema.js';
 
@@ -28,8 +28,10 @@ export * from './brand-fonts/index.js';
 export * from './calendar-links.js';
 export * from './connectors/index.js';
 export * from './consents.js';
+export { hadNoConnection, type OnNoConnection } from './connection-pool.js';
 export * from './context-policies.js';
 export * from './courses/index.js';
+export * from './database-limits.js';
 export * from './db-fault.js';
 export * from './enrolment-rules/index.js';
 export * from './learning-paths/index.js';
@@ -89,15 +91,12 @@ export * from './unit-scope.js';
 
 export type Db = ReturnType<typeof createDb>;
 
-export function createDb(url = process.env.DATABASE_URL, onLost?: OnLost) {
+/** Without `limits` nothing is cut short, as migrations and the commands of an operator need. */
+export function createDb(url = process.env.DATABASE_URL, options: PoolOptions = {}) {
   if (!url) {
     throw new Error('DATABASE_URL is not set');
   }
-  // A connection that nobody uses does not keep a process from ending.
-  const connection = { connectionString: url, allowExitOnIdle: true };
-  const db = drizzle({ connection, schema });
-  outliveLostConnections(db.$client, onLost);
-  return db;
+  return drizzle({ client: openPool(url, options), schema });
 }
 
 /** Folder with the generated SQL migrations; shipped with the package. */
@@ -158,10 +157,12 @@ export async function ensureSchemas(db: Db, names: string[]): Promise<void> {
   }
 }
 
-/** True when the database answers a trivial query. */
-export async function ping(db: Db): Promise<boolean> {
+/** True when the database answers a trivial query in time. */
+export async function ping(db: Db, patienceMs = 3000): Promise<boolean> {
   try {
-    await db.execute(sql`select 1`);
+    // Out of time, pg closes the connection too. Else each ping of a database that hangs keeps one.
+    const question = { text: 'select 1', query_timeout: patienceMs };
+    await db.$client.query(question);
     return true;
   } catch {
     return false;

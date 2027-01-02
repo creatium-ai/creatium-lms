@@ -57,6 +57,9 @@ webInternalIssuer: ''
 # Public API ConfigMap entries. Keep credentials in the API Secret.
 config:
   # DB_EXTRA_SCHEMAS: 'keycloak,audit' # Optional schemas the Job creates before migrations.
+  # DB_POOL_SIZE: '10' # Most database connections of each API pod.
+  # DB_CONNECTION_WAIT_SECONDS: '5' # How long a request waits for one before it answers 503.
+  # DB_STATEMENT_LIMIT_SECONDS: '60' # Ends longer statements, also of long jobs. See docs/deploy.md.
   S3_ENDPOINT: https://s3.example.com # Reachable from the API. Used by /ready.
   S3_BUCKET: lms # Pre-provisioned S3-compatible bucket.
   # Per organisation. Empty means unlimited. Use quoted positive whole numbers.

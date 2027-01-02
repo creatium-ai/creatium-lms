@@ -2085,6 +2085,44 @@ In one container the file store and sign-in stop last, but after 7 seconds at th
 can close properly when the host gives only 10. An upload that is still running then fails,
 and so do sign-in accounts that a list of invites has yet to make.
 
+## When the database is slow
+
+When the database is slow, full or away, the API answers 503 with `Retry-After` and the code
+`database_unavailable`. `/ready` answers 503 within about three seconds.
+
+These are settings of the API, for each process. Empty is the default. A wrong value stops the start.
+
+| Setting                      | Default | What it does                                                            |
+| ---------------------------- | ------- | ----------------------------------------------------------------------- |
+| `DB_POOL_SIZE`               | 10      | Most connections to the database, from 1 to 1000                        |
+| `DB_CONNECTION_WAIT_SECONDS` | 5       | How long a request or job waits for a connection, from 1 to 300 seconds |
+| `DB_STATEMENT_LIMIT_SECONDS` | Off     | PostgreSQL ends a statement that runs longer, from 1 to 3600 seconds    |
+
+- **Pool size.** Requests and background jobs share these connections. Multiply the number by your
+  API processes, add Keycloak and your backups, and stay below `max_connections` of PostgreSQL.
+- **Connection wait.** The web app gives up on most requests after 8 seconds, so a longer wait hides the 503
+  from it. A background job that gets no connection tries again in a later round. Set more if your database
+  sleeps when nobody uses it and takes longer than 5 seconds to wake up, or the API may not start.
+- **Statement limit.** It also counts the time a statement waits for a lock. Long jobs are held to
+  it too, such as exports and moving a company, and fail when one statement takes longer. Migrations
+  are not, and the audit log keeps its own limits. Start with 60 seconds or more.
+
+**PgBouncer and other poolers.** The statement limit is sent as the startup parameter
+`statement_timeout`. PgBouncer refuses a connection with a startup parameter it does not know. With
+`statement_timeout` in its `ignore_startup_parameters` it lets the connection in, but the limit then
+does nothing. Behind a pooler, leave the setting empty and set the limit on the database user instead:
+`ALTER ROLE lms SET statement_timeout = '60s'`. That limit holds for migrations too, so take it away
+before an upgrade.
+
+The log warns `no database connection for a request or job` at most once a minute. `open` is how many
+connections there were, `waiting` how many others waited, and `notLogged` how many went without since
+the last warning. When `open` is the pool size, the pool was busy. When it is lower, the database did
+not answer or refused, and `reason` says which.
+
+**What this does not cover.** If the database server stops answering in the middle of a statement but
+its network stays up, that request waits until the connection ends. Only requests that
+still need a connection get the 503. TCP keep-alive closes a connection whose other end is gone.
+
 ## Two-step sign-in for admins
 
 **Nobody is asked for a code from an authenticator app unless you

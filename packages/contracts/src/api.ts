@@ -59,6 +59,8 @@ export const ERROR_CODES = [
   'video_unreadable',
   'playback_expired',
   'auth_unavailable',
+  /** The database is too busy, or away. An earlier step of a change may be saved already. */
+  'database_unavailable',
   'provider_unavailable',
   'lti_unavailable',
   'internal',

@@ -6,11 +6,15 @@ const FIRST_MS = 5_000;
 const EVERY_MS = 10_000;
 const UNTIL_MS = 3 * 60_000;
 
+const CANNOT_TELL: ReadonlySet<string> = new Set([
+  ...NO_ANSWER,
+  'auth_unavailable',
+  'database_unavailable',
+]);
+
 /** Whether the first save may still be running, or be done without this page knowing. */
 export const mayBeSaved = ({ code, problems }: Refused): boolean =>
-  NO_ANSWER.has(code) ||
-  code === 'auth_unavailable' ||
-  (code === 'conflict' && !problems.includes(IMPORT_CHANGED_SINCE));
+  CANNOT_TELL.has(code) || (code === 'conflict' && !problems.includes(IMPORT_CHANGED_SINCE));
 
 export interface Saving<Answer> {
   /** Sends the very same save. The API has to do nothing twice. */

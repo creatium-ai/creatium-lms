@@ -1,5 +1,12 @@
 import './instrument.js';
-import { companyLimits, createDb, ping, type JobName } from '@open-lms/db';
+import {
+  companyLimits,
+  createDb,
+  databaseLimits,
+  ping,
+  type DatabaseLimits,
+  type JobName,
+} from '@open-lms/db';
 import { createApp } from './app.js';
 import { drainingHttp } from './draining-http.js';
 import { startSignIn } from './auth/authenticate.js';
@@ -30,6 +37,7 @@ import { contextInstallMode } from './modules/context/install-mode.js';
 import { pictureSettings, type PictureSettings } from './modules/course-picture/settings.js';
 import { movePauseHours } from './move/settings.js';
 import { queueMail } from './mail-queue/writers.js';
+import { noConnectionLog } from './no-connection-log.js';
 import { storageAnswers } from './readiness.js';
 import { loadSampleCourses } from './sample-courses/settings.js';
 import { runningWork } from './running-work.js';
@@ -50,8 +58,10 @@ logMistypedSettings(process.env, logTo(logger));
 // logged as one line, so the process ends without a stack trace on top of it.
 let push: ReturnType<typeof pushSettings>;
 let coursePictures: PictureSettings;
+let limits: DatabaseLimits;
 try {
   companyLimits();
+  limits = databaseLimits(process.env);
   push = pushSettings(process.env);
   coursePictures = pictureSettings(process.env);
 } catch (error) {
@@ -70,10 +80,12 @@ const tiedTo = askTiedTo(invites.accounts.own);
 
 // A wrong value stops the start before anything is written.
 const pauseHours = movePauseHours(process.env);
-const db = createDb(process.env.DATABASE_URL, (reason) =>
-  logger.warn({ reason: reasonOf(reason) }, 'a database connection was lost'),
-);
-await migrateOnStart(process.env, db);
+const db = createDb(process.env.DATABASE_URL, {
+  limits,
+  onLost: (reason) => logger.warn({ reason: reasonOf(reason) }, 'a database connection was lost'),
+  onNoConnection: noConnectionLog(logTo(logger)),
+});
+await migrateOnStart(process.env);
 await ensureFirstAdmin(db, process.env, logTo(logger));
 
 const mcp = startAssistantAccess(
