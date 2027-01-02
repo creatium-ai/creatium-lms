@@ -1,4 +1,5 @@
-import { useState, type JSX } from 'react';
+import type { JSX } from 'react';
+import { usePathExpansion } from '../_shared/use-path-expansion';
 import { ShellLink } from '../../../admin/_ui/parts';
 import type { CourseRow } from '../../_courses/course-row';
 import { LocalDate } from '../../_courses/LocalDate';
@@ -66,23 +67,27 @@ interface PathProps extends Omit<StepProps, 'step'> {
 }
 
 function Path({ group, ...rest }: PathProps): JSX.Element {
-  const [all, setAll] = useState(false);
+  const { list, expanded, showAll } = usePathExpansion();
   const { id, title, steps } = group;
-  const shown = all ? steps : steps.slice(0, SHOWN_FIRST);
+  const shown = expanded ? steps : steps.slice(0, SHOWN_FIRST);
   return (
     <section className={styles.path} aria-labelledby={`path-${id}`}>
       <div className={styles.pathHead}>
         <h3 id={`path-${id}`}>{title}</h3>
         <Standing group={group} />
       </div>
-      <ol className={`${ui.rows} ${styles.rows}`} aria-label={`Courses of ${title}, in order`}>
+      <ol
+        ref={list}
+        className={`${ui.rows} ${styles.rows}`}
+        aria-label={`Courses of ${title}, in order`}
+      >
         {shown.map((step) => (
           <Step key={step.id} step={step} {...rest} />
         ))}
       </ol>
       {shown.length < steps.length ? (
         <div className={styles.more}>
-          <button type="button" className={ui.button} onClick={() => setAll(true)}>
+          <button type="button" className={ui.button} onClick={showAll}>
             Show all {steps.length} in this path
           </button>
         </div>

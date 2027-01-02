@@ -63,8 +63,11 @@ describe('learning paths on My courses', () => {
   it('opens a long path a few courses at a time', () => {
     show(8, [aLearnerPath('Everything', numbers(8).map(named))]);
     expect(stepsOf('Everything')).toHaveLength(5);
-    fireEvent.click(screen.getByRole('button', { name: 'Show all 8 in this path' }));
+    const more = screen.getByRole('button', { name: 'Show all 8 in this path' });
+    more.focus();
+    fireEvent.click(more);
     expect(stepsOf('Everything')).toHaveLength(8);
+    expect(document.activeElement).toBe(stepsOf('Everything')[5]?.querySelector('a'));
   });
 
   it('starts with the next course also when it is further down the list', () => {
