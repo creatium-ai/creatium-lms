@@ -237,7 +237,8 @@ describe('what the regular look does', () => {
     await t.db.insert(enrolments).values(key);
     await t.db.insert(courseRequests).values(key);
     expect((await readCourseRequests(t.db, course))?.requests.total).toBe(1);
-    await dropEndedRequests(t.db);
+    expect(await dropEndedRequests(t.db)).toBe(true);
+    expect(await dropEndedRequests(t.db)).toBe(false);
     expect((await requestsOf(t.db, course)).map(({ userId }) => userId)).toEqual([stays.id]);
   });
 });

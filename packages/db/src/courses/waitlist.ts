@@ -101,6 +101,14 @@ export const coursesWithFreePlaces = (db: Database): Promise<CourseKey[]> =>
   );
 
 /** Left behind by somebody who asked at the very moment they got the course or were deactivated. */
-export const dropEndedRequests = (db: Database) =>
-  db.execute(sql`delete from course_requests r
-    where not (${stillAsks}) and ${openOrganisation(sql`r.organisation_id`)}`);
+export async function dropEndedRequests(db: Database): Promise<boolean> {
+  const [result] = await rowsOf<{ changed: boolean }>(
+    db,
+    sql`with dropped as (
+      delete from course_requests r
+      where not (${stillAsks}) and ${openOrganisation(sql`r.organisation_id`)}
+      returning 1
+    ) select exists (select 1 from dropped) as changed`,
+  );
+  return result.changed;
+}

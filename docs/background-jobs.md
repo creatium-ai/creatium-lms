@@ -34,6 +34,8 @@ The `notifications` job checks at startup and every 30 seconds. Each run process
 
 The `course-places` job runs at startup and every minute. It gives free places in a course to the people on its waitlist, in the order they came, and tells the people who can answer requests about new ones, at most once a day for each course. Each course is locked while it is looked after, so several servers can run it at once. Most places are given at once when somebody is removed. The job finds the rest, such as access that ended by itself.
 
+If a step fails, the run counts as partly worked only if it also cleared an ended request, granted a place or marked a course’s requests as announced. Searches and empty checks leave a failed run eligible for retry. A run with nothing to do and no errors succeeds.
+
 The `package-files` job runs at startup and every 15 minutes, with up to 50 storage prefixes per round. Other replicas skip their scheduled round while the current sweep is healthy. A stale heartbeat still allows takeover. Ordinary rounds continue if job tracking is unavailable, so an older worker may still finish an in-flight deletion during takeover or a tracking outage.
 
 The `video-files` job uses the same healthy-run guard. One round claims up to 50 video rows and still checks for stray multipart uploads and expired playback grants. Other replicas skip their round while the current worker is healthy, so adding replicas does not increase the video row limit for that round.
