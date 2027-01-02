@@ -100,6 +100,7 @@ describe('a cmi5 lesson in the preview', () => {
       'cmi5_registrations',
       'enrolments',
       'learner_activity',
+      'learning_events',
       'xapi_documents',
       'xapi_statements',
     ]);

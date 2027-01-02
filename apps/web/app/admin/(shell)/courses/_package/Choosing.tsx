@@ -94,7 +94,7 @@ export function Choosing(props: ChoosingProps): JSX.Element {
 
 /** What a screen reader hears: each tenth of the way, and every change of state. Not each percent. */
 export function saidOf(
-  stage: UploadState<{ kind: 'done' | 'uncertain' }>['stage'],
+  stage: UploadState<{ kind: 'done' | 'uncertain' | 'ready' }>['stage'],
   said: string,
   checking: string = C.checkingTitle,
 ): string {

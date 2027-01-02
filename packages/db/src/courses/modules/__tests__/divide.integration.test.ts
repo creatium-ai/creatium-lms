@@ -61,6 +61,7 @@ describe('a course from before modules', () => {
               id,
               title: 'Film',
               description: null,
+              textAbove: null,
               optional: false,
               hidden: false,
               opensAt: null,

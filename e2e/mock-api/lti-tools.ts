@@ -39,6 +39,7 @@ function made(input: LtiToolInput, id: string = crypto.randomUUID()): LtiTool {
   const { key } = input;
   return {
     ...input,
+    roster: input.roster ?? 'off',
     id,
     // As the real one does, this gives back the parts of a pasted key and not its text.
     key: key.kind === 'jwks_url' ? key : { kind: key.kind, key: { kty: 'RSA' } },

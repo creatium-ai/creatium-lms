@@ -34,7 +34,11 @@ function mayaChosen() {
   act(() => result.current.choice?.choose(['maya']));
   const chosen = () => [...(result.current.choice?.chosen.keys() ?? [])];
   expect(chosen()).toEqual(['maya']);
-  return { chosen, goTo: (change: Partial<ListState>) => rerender(listAt(change)) };
+  return {
+    chosen,
+    adder: () => result.current.choice?.add,
+    goTo: (change: Partial<ListState>) => rerender(listAt(change)),
+  };
 }
 
 describe('the choice in a list', () => {
@@ -56,5 +60,23 @@ describe('the choice in a list', () => {
     expect(chosen()).toEqual(['maya']);
     goTo({});
     expect(chosen()).toEqual(['maya']);
+  });
+});
+
+describe('everyone of the list at once', () => {
+  const ARI = { id: 'ari', name: 'Ari Chen' };
+
+  it('comes on top of who is chosen', () => {
+    const { chosen, adder } = mayaChosen();
+    act(() => adder()?.([ARI]));
+    expect(chosen()).toEqual(['maya', 'ari']);
+  });
+
+  it('is dropped when the search changed while they were looked up', () => {
+    const { chosen, adder, goTo } = mayaChosen();
+    const late = adder();
+    goTo({ q: 'maya' });
+    act(() => late?.([ARI]));
+    expect(chosen()).toEqual([]);
   });
 });

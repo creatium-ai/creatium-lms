@@ -7,7 +7,7 @@ import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type NamedRuleTarget, type RuleKey, type RuleRecord } from './types.js';
 
-const { courses, enrolmentRules, groups, orgUnits } = schema;
+const { categoryRules, courses, enrolmentRules, groups, orgUnits } = schema;
 
 type RuleRow = typeof enrolmentRules.$inferSelect;
 
@@ -16,6 +16,7 @@ interface NamedRow {
   groupName: string | null;
   unitName: string | null;
   afterTitle: string | null;
+  category: string | null;
   at: string;
 }
 
@@ -28,7 +29,9 @@ function targetOf({ rule, groupName, unitName, afterTitle }: NamedRow): NamedRul
     return { kind: 'unit', orgUnitId, includeDescendants, name: unitName ?? '' };
   }
   if (rule.afterCourseId !== null) {
-    return { kind: 'course', afterCourseId: rule.afterCourseId, name: afterTitle ?? '' };
+    const { afterCourseId, onEnrolled } = rule;
+    const enrolled = onEnrolled && { enrolled: true as const };
+    return { kind: 'course', afterCourseId, ...enrolled, name: afterTitle ?? '' };
   }
   return { kind: 'organisation' };
 }
@@ -38,6 +41,7 @@ const toRule = (row: NamedRow): RuleRecord => ({
   courseId: row.rule.courseId,
   target: targetOf(row),
   due: dueOf(row.rule),
+  ...(row.category !== null && { category: row.category }),
   createdAt: row.rule.createdAt,
 });
 
@@ -48,12 +52,14 @@ function namedRules(db: Database, where: SQL | undefined) {
       groupName: groups.name,
       unitName: orgUnits.name,
       afterTitle: courses.title,
+      category: categoryRules.category,
       at: timeText(sql`${enrolmentRules.createdAt}`),
     })
     .from(enrolmentRules)
     .leftJoin(groups, eq(groups.id, enrolmentRules.groupId))
     .leftJoin(orgUnits, eq(orgUnits.id, enrolmentRules.orgUnitId))
     .leftJoin(courses, eq(courses.id, enrolmentRules.afterCourseId))
+    .leftJoin(categoryRules, eq(categoryRules.id, enrolmentRules.categoryRuleId))
     .where(where);
 }
 

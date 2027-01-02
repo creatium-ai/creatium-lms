@@ -3,7 +3,12 @@ import { createServer, type RequestListener, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { aCourse, COURSE_ID } from '../../../test/courses';
-import { forwardCourseFile, forwardMoodleFile, openCourseFile } from '../course-file';
+import {
+  forwardCourseFile,
+  forwardFileToCheck,
+  forwardMoodleFile,
+  openCourseFile,
+} from '../course-file';
 
 let server: Server | undefined;
 afterEach(() => server?.close());
@@ -58,6 +63,20 @@ describe('the file of a course', () => {
     });
     expect(await forwardCourseFile(sent(), context)).toEqual({ ok: true, data: made });
     expect(seen).toBe('POST /courses/import application/zip');
+  });
+
+  it('is handed on to be looked into', async () => {
+    const checked = { title: 'Fire safety', kind: null, modules: [], toolsLeftOut: [] };
+    let seen = '';
+    const context = await api((req, res) => {
+      seen = `${req.method} ${req.url} ${req.headers['content-type']}`;
+      req.resume().on('end', () => res.end(JSON.stringify(checked)));
+    });
+    const key = crypto.randomUUID();
+    expect(await forwardFileToCheck(sent(`?key=${key}&more=1`), context)).toEqual({
+      ...{ ok: true, data: checked },
+    });
+    expect(seen).toBe(`POST /courses/import/check?key=${key} application/zip`);
   });
 
   it('is handed on with its key, and with nothing else from the address', async () => {

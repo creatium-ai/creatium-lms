@@ -1,5 +1,5 @@
 import { CheckIcon, LockIcon } from '@open-lms/maker-ui';
-import { useId, useState, type JSX } from 'react';
+import { Fragment, useId, useState, type JSX } from 'react';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
 import { lessonsText } from '../../_learning/lessons-text';
 import { LockReason } from '../../_learning/LockReason';
@@ -106,6 +106,31 @@ interface ModuleProps {
   isClosed: boolean;
 }
 
+type LessonsProps = Pick<ModuleProps, 'module' | 'nextId' | 'isClosed'> & {
+  id: string;
+  hidden: boolean;
+};
+
+/** Its lessons, with what the author wrote between them. */
+function Lessons({ module, nextId, isClosed, ...list }: LessonsProps): JSX.Element {
+  return (
+    <ul {...list}>
+      {module.items.map((item) => (
+        <Fragment key={item.id}>
+          {item.textAbove && <li className={styles.between}>{item.textAbove}</li>}
+          <Lesson
+            item={item}
+            isNext={item.id === nextId}
+            opensAfter={module.opensAfter}
+            isClosed={isClosed}
+          />
+        </Fragment>
+      ))}
+      {module.textBelow && <li className={styles.between}>{module.textBelow}</li>}
+    </ul>
+  );
+}
+
 function Module({ module, number, nextId, alone, isClosed }: ModuleProps): JSX.Element {
   const list = useId();
   const [open, setOpen] = useState(alone);
@@ -131,17 +156,7 @@ function Module({ module, number, nextId, alone, isClosed }: ModuleProps): JSX.E
           </svg>
         </button>
       </h3>
-      <ul id={list} hidden={!open}>
-        {module.items.map((item) => (
-          <Lesson
-            key={item.id}
-            item={item}
-            isNext={item.id === nextId}
-            opensAfter={module.opensAfter}
-            isClosed={isClosed}
-          />
-        ))}
-      </ul>
+      <Lessons {...{ module, nextId, isClosed }} id={list} hidden={!open} />
     </section>
   );
 }

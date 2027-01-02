@@ -21,4 +21,10 @@ export const VERSION_COPY = {
   lost: 'This version could not be restored. Try again.',
   restored: (when: string) => `Version from ${when} restored.`,
   showing: (when: string) => `Showing ${when}.`,
+  compare: 'Show changes',
+  compared: 'Hide changes',
+  same: 'The content is the same as the page now.',
+  only: { version: 'Only in this version', now: 'Only in the page now' },
+  differs: (then: number, now: number) =>
+    `${then} ${then === 1 ? 'part' : 'parts'} only in this version, ${now} only in the page now.`,
 } as const;

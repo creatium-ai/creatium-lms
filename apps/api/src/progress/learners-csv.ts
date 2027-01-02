@@ -1,9 +1,11 @@
 import {
   DEFAULT_LEARNER_FIELDS,
   LEARNER_FIELD_LABELS,
+  REPORT_FIELD_LABELS,
   scorePercent,
   type LearnerFileField,
   type LearnerProgress,
+  type ReportField,
   type ReportedScore,
 } from '@open-lms/contracts';
 import { toCsv } from '../http/csv.js';
@@ -91,6 +93,26 @@ export const learnersCsv = (
   learners: readonly LearnerOfFile[],
   fields: readonly LearnerFileField[] = DEFAULT_LEARNER_FIELDS,
 ): string => fileOf(fields.map(columnOf), learners);
+
+const REPORT_CELLS: Record<ReportField, (learner: LearnerOfAllFile) => string | null> = {
+  ...CELLS,
+  course: COURSE[1],
+};
+
+/** One line of a saved report. The screen and the file both have these words. */
+export const reportCells = (
+  learner: LearnerOfAllFile,
+  fields: readonly ReportField[],
+): (string | null)[] => fields.map((field) => REPORT_CELLS[field](learner));
+
+export const reportCsv = (
+  learners: readonly LearnerOfAllFile[],
+  fields: readonly ReportField[],
+): string =>
+  toCsv(
+    fields.map((field) => REPORT_FIELD_LABELS[field]),
+    learners.map((learner) => reportCells(learner, fields)),
+  );
 
 /** The learners of every course, a line for each person and course. */
 export const allLearnersCsv = (learners: readonly LearnerOfAllFile[]): string => {

@@ -56,6 +56,12 @@ export function companyWords(
   };
 }
 
+/** A person in an email to somebody else. A directory can put an address in the display name too. */
+export function learnerName(value: string | null): string {
+  const name = plainName(value ?? '');
+  return name && !name.normalize('NFKC').includes('@') ? name : 'Learner';
+}
+
 export const withPlainTitles = <T extends { title: string }>(courses: readonly T[]): T[] =>
   courses.map((course) => ({ ...course, title: plainName(course.title) || 'a course' }));
 

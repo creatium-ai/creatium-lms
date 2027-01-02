@@ -21,9 +21,10 @@ use MIT.
 None is called until an admin sets it up. Each is the customer's own account, under that
 provider's terms.
 
-| Service                                   | Called when                                                                                                           |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| OpenAI, Anthropic, Google or Azure OpenAI | An admin saved a key for it, and checks it or puts it in use ([AI provider](ai-provider.md))                          |
-| OpenAI, for course pictures               | An admin saved an OpenAI key, and an author presses **Make a picture** or an admin turned on pictures for new courses |
-| The company's own website                 | An admin asks for the brand of that address; its pages, style sheets and pictures are read once, and nothing is saved |
-| Creatium                                  | An admin saved a key for it, and checks it or an author asks for a course ([Creatium](creatium.md))                   |
+| Service                                   | Called when                                                                                                                |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| OpenAI, Anthropic, Google or Azure OpenAI | An admin saved a key for it, and checks it or puts it in use ([AI provider](ai-provider.md))                               |
+| The same, for lessons in short            | An admin turned on explanations, and a learner asks for one ([what is sent](ai-provider.md#explain-a-lesson-to-a-learner)) |
+| OpenAI, for course pictures               | An admin saved an OpenAI key, and an author presses **Make a picture** or an admin turned on pictures for new courses      |
+| The company's own website                 | An admin asks for the brand of that address; its pages, style sheets and pictures are read once, and nothing is saved      |
+| Creatium                                  | An admin saved a key for it, and checks it or an author asks for a course ([Creatium](creatium.md))                        |

@@ -7,6 +7,7 @@ const MENU = [
   'Home',
   'Courses',
   'Library',
+  'Calendar',
   'People',
   'Teams',
   'Analytics',

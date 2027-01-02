@@ -1,10 +1,20 @@
 import { inArray, sql, type SQL } from 'drizzle-orm';
 import { isDeleted, notDeleted } from '../courses/not-deleted.js';
-import { courseItems, courses, lessonPages, lessonPictures, libraryItems } from '../schema.js';
+import {
+  courseItems,
+  courses,
+  courseWikis,
+  lessonPages,
+  lessonPictures,
+  libraryItems,
+} from '../schema.js';
 
+/** As one of its lessons, or as the page its authors write together. */
 const isInCourse = (which: SQL): SQL =>
-  sql`exists (select 1 from ${courseItems} join ${courses} on ${courses.id} = ${courseItems.courseId}
-    where ${courseItems.pageId} = ${lessonPages.id} and ${which})`;
+  sql`(exists (select 1 from ${courseItems} join ${courses} on ${courses.id} = ${courseItems.courseId}
+    where ${courseItems.pageId} = ${lessonPages.id} and ${which})
+  or exists (select 1 from ${courseWikis} join ${courses} on ${courses.id} = ${courseWikis.courseId}
+    where ${courseWikis.pageId} = ${lessonPages.id} and ${which}))`;
 
 const IS_IN_LIBRARY = sql`exists (
   select 1 from ${libraryItems} where ${libraryItems.pageId} = ${lessonPages.id})`;

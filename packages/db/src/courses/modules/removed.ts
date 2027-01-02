@@ -130,7 +130,7 @@ async function cleanOne(tx: Transaction, one: OldItem) {
   }
   const released = await tx
     .update(courseItems)
-    .set({ fileId: null, videoId: null })
+    .set({ fileId: null, moreFileIds: [], videoId: null })
     .where(and(named, exists(startedBy(tx)), hasMedia))
     .returning({ id: courseItems.id });
   return released.length ? ('released' as const) : undefined;

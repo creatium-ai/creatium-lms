@@ -5,7 +5,7 @@ Who changed what, and when. Records cannot be changed or deleted in the LMS.
 ## Find a change
 
 1. Open **Settings**, then **Audit log**.
-2. Filter by action, by the person who made the change, by the person it was made to, or by time.
+2. Filter by action, and then by one kind of change in it. You can also filter by the person who made the change, by the person it was made to, or by time.
 
 If a search takes too long, choose a shorter time.
 

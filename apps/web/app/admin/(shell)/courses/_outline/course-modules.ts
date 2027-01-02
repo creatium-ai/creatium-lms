@@ -16,9 +16,13 @@ export interface CurriculumItem {
   activity?: LinkShown['activity'];
   /** What a file is. */
   fileType?: FileShown['fileType'];
+  /** How many files it has, when it is more than one. */
+  fileCount?: FileShown['fileCount'];
   /** What it is called: its title, or where it has none its file or its address without the scheme. */
   name: string;
   description?: string;
+  /** What is written before it. */
+  textAbove?: string;
   /** Its length when it has one, and when it is done. */
   about: string;
   /** Set when it can be opened from here. */
@@ -33,6 +37,8 @@ export interface CurriculumModule {
   title: string | null;
   hidden?: boolean;
   opens?: DraftOpening;
+  /** What is written after its last lesson. */
+  textBelow?: string;
   items: readonly CurriculumItem[];
 }
 
@@ -63,7 +69,7 @@ function nameOf(content: ShownContent): string {
     : kindLabel(content.kind);
 }
 
-type Facts = Pick<CurriculumItem, 'kind' | 'activity' | 'fileType' | 'about' | 'href' | 'preview'>;
+type Facts = Pick<CurriculumItem, 'kind' | 'activity' | 'about' | 'href' | 'preview'> & FileShown;
 
 /** What only a link has: what it is, when it is more than a page, and whether it shows here. */
 const linkFacts = (content: ShownContent): Pick<Facts, 'activity' | 'preview'> =>
@@ -80,8 +86,9 @@ function factsOf(content: ShownContent): Facts {
     return { kind, about: completionOf(content) };
   }
   if (content.kind === 'file') {
-    const href = authorFilePath(content.file.fileId);
-    return { kind, ...fileShownOf(content), about: completionOf(content), href };
+    // Several files have no one address: each opens from the dialog with all of them.
+    const href = content.more?.length ? undefined : authorFilePath(content.file.fileId);
+    return { kind, ...fileShownOf(content), about: completionOf(content), ...(href && { href }) };
   }
   if (!('url' in content)) {
     return { kind, about: isPackageKind(kind) ? ON_REPORT : UNKNOWN };
@@ -111,10 +118,12 @@ interface Module {
   title: string;
   hidden?: boolean;
   opens?: DraftOpening;
+  textBelow?: string | null;
   items: readonly {
     key: string;
     title: string;
     description: string | null;
+    textAbove?: string | null;
     optional?: boolean;
     hidden?: boolean;
     opens?: DraftOpening;
@@ -124,18 +133,20 @@ interface Module {
 
 /** What a course of modules is made of, saved or still being made. */
 export const curriculumOfModules = (modules: readonly Module[]): CurriculumModule[] =>
-  modules.map(({ key, title, hidden: isHidden, opens: first, items }) => ({
+  modules.map(({ key, title, hidden: isHidden, opens: first, textBelow, items }) => ({
     key,
     title,
     ...(isHidden && { hidden: true }),
     ...(first && { opens: first }),
-    items: items.map(({ key: itemKey, title: name, description, content, ...marks }) => ({
-      key: itemKey,
-      ...(marks.optional && { optional: true }),
-      ...(marks.hidden && { hidden: true }),
-      ...(marks.opens && { opens: marks.opens }),
-      name,
-      ...(description ? { description } : {}),
-      ...factsOf(content),
+    ...(textBelow && { textBelow }),
+    items: items.map((item) => ({
+      key: item.key,
+      ...(item.optional && { optional: true }),
+      ...(item.hidden && { hidden: true }),
+      ...(item.opens && { opens: item.opens }),
+      name: item.title,
+      ...(item.description ? { description: item.description } : {}),
+      ...(item.textAbove ? { textAbove: item.textAbove } : {}),
+      ...factsOf(item.content),
     })),
   }));

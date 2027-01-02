@@ -82,6 +82,14 @@ export default {
       source: '/learner-api/calendar/:file',
       headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
     },
+    // A badge its owner made public. Whoever has the address sees it, and nobody finds it.
+    {
+      source: '/public/:path*',
+      headers: [
+        { key: 'Referrer-Policy', value: 'no-referrer' },
+        { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
+      ],
+    },
     // No other site may show the app in a frame. The bare address has its own, stricter policy.
     {
       source: '/:path+',

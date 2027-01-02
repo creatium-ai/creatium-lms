@@ -10,6 +10,8 @@ export interface Section {
 export const SINCE: Column = ['created_at', 'Since'];
 export const HOW: Column = ['source', 'How'];
 export const COURSE: Column = ['course', 'Course'];
+export const SKILL: Column = ['skill', 'Skill'];
+export const LEVEL: Column = ['level', 'Level'];
 export const DUE: Column = ['due_at', 'Due'];
 export const PATH: Column = ['path', 'Learning path'];
 export const CHANGED: Column = ['updated_at', 'Last changed'];

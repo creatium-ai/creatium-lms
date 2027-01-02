@@ -1,3 +1,5 @@
+import { id } from './audit-roles.js';
+
 const LTI_TOOL_FIELDS = [
   'name',
   'loginUrl',
@@ -8,6 +10,7 @@ const LTI_TOOL_FIELDS = [
   'deepLinkUrl',
   'custom',
   'allowedFields',
+  'roster',
 ] as const;
 export type LtiToolField = (typeof LTI_TOOL_FIELDS)[number];
 type ToolChange = { changed: LtiToolField[] };
@@ -16,6 +19,8 @@ export interface LtiAuditDetails {
   'lti_tool.registered': Record<string, never>;
   'lti_tool.changed': ToolChange;
   'lti_tool.removed': Record<string, never>;
+  /** The tool asked who is in this course. Kept once a day for each course. */
+  'lti_tool.roster_read': { courseId: string };
   'lti_key.rotated': Record<string, never>;
 }
 
@@ -36,6 +41,7 @@ export const LTI_DETAILS: {
   'lti_tool.registered': none,
   'lti_tool.changed': (given) => ({ changed: given.changed.map(toolField) }),
   'lti_tool.removed': none,
+  'lti_tool.roster_read': ({ courseId }) => ({ courseId: id(courseId) }),
   'lti_key.rotated': none,
 };
 
@@ -43,5 +49,6 @@ export const LTI_TARGETS: Record<keyof LtiAuditDetails, string> = {
   'lti_tool.registered': 'lti_tool',
   'lti_tool.changed': 'lti_tool',
   'lti_tool.removed': 'lti_tool',
+  'lti_tool.roster_read': 'lti_tool',
   'lti_key.rotated': 'lti_platform_key',
 };

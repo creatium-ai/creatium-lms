@@ -5,9 +5,11 @@ import { navigation, resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
 import { MY_LMS_PATH, MY_LMS_TITLE } from '../../../_lms/paths';
 import { LeaveUnsaved } from '../../(shell)/courses/_leave/LeaveQuestion';
+import { AdminSearch } from '../../_search/AdminSearch';
 import { AccountMenu } from '../AccountMenu';
 import type { ShellPerson } from '../shell-model';
 
+vi.mock('../../_search/actions', () => ({ searchAction: vi.fn() }));
 vi.mock(
   'next/navigation',
   async () => (await import('../../../../test/next-navigation')).navigationMock,
@@ -42,7 +44,10 @@ async function show(isUnsaved: boolean): Promise<void> {
 }
 
 beforeEach(() => resetNavigation('/admin/brand'));
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 it.each(ITEMS)('asks before %s takes unsaved work, and then goes there', async (name, path) => {
   await show(true);
@@ -61,6 +66,21 @@ it('closes for the question, and is where the focus is for who stays', async () 
   await waitFor(() => expect(question()).toBeNull());
   expect(document.activeElement).toBe(button());
   expect(navigation.push).not.toHaveBeenCalled();
+});
+
+it('has the search while a low window has no room for it under the logo', async () => {
+  const matchMedia = (query: string) =>
+    Object.assign(new EventTarget(), { media: query, matches: query.includes('max-height: 669') });
+  vi.stubGlobal('matchMedia', matchMedia);
+  renderInTheme(
+    <AdminSearch menu={[]}>
+      <AccountMenu person={PERSON} signOutPath={null} />
+    </AdminSearch>,
+  );
+  await userEvent.click(button());
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Search Ctrl K' }));
+  expect(screen.queryByRole('menu')).toBeNull();
+  expect(screen.getByRole('dialog', { name: 'Search' })).toBeTruthy();
 });
 
 it('asks nothing while everything is saved', async () => {

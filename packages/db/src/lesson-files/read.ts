@@ -77,11 +77,14 @@ export type StoredLessonFile = Pick<
 
 export interface LessonFileRequest extends LaunchRequest {
   itemId: string;
+  /** Which one, of a lesson with several. */
+  fileId?: string;
 }
 
 /**
- * The file of an item, for someone who may open that item right now: the rule of a launch, also of a
- * lesson with a date and in a course that opens in order. It starts nothing. Undefined for every reason why not. The course is
+ * The file that was asked for, or the first one of an item that does not have it. Only for someone
+ * who may open that item right now: the rule of a launch, also of a lesson with a date and in a
+ * course that opens in order. It starts nothing. Undefined for every reason why not. The course is
  * held as for a launch, so no lesson is taken out or moved between the questions.
  */
 export const lessonFileFor = (
@@ -105,9 +108,13 @@ async function findFile(
         join courses c on c.id = e.course_id
         join users u on u.id = e.user_id and u.organisation_id = e.organisation_id
         join course_items i on i.course_id = c.id and ${isShown()}
-        join lesson_files f on f.id = i.file_id and f.organisation_id = e.organisation_id
+        join lesson_files f on f.id = any(array_append(i.more_file_ids, i.file_id))
+          and f.organisation_id = e.organisation_id
         where ${mayStart(request)} and i.id = ${request.itemId} and f.state = 'ready'
-          and ${openOrganisation(sql`e.organisation_id`)}`,
+          and ${openOrganisation(sql`e.organisation_id`)}
+        order by f.id is not distinct from ${request.fileId ?? null}::uuid desc,
+          f.id = i.file_id desc
+        limit 1`,
   );
   if (!found) {
     return undefined;

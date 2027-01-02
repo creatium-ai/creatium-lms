@@ -1,5 +1,10 @@
 /** Course changes, followed by the name of the course or company. */
 export const COURSE_DID: Readonly<Record<string, string>> = {
+  'course.survey_changed': 'changed the feedback asked for in',
+  'course.announcement_added': 'added an announcement to',
+  'course.announcement_changed': 'changed an announcement in',
+  'course.announcement_deleted': 'deleted an announcement from',
+  'course.picture_ordered': 'had a picture made for',
   'course.created': 'created',
   'course.updated': 'changed',
   'course.published': 'published',
@@ -11,7 +16,14 @@ export const COURSE_DID: Readonly<Record<string, string>> = {
   'course.cmi5_package_added': 'added a cmi5 package to',
   'course.modules_changed': 'changed the modules of',
   'course.item_restored': 'brought a lesson back into',
+  'course.wiki_started': 'started the wiki of',
   'course.exported': 'exported',
   'course.learners_exported': 'exported the learners of',
+  'course.group_added': 'added a group to',
+  'course.group_changed': 'changed a group of',
+  'course.group_deleted': 'deleted a group of',
+  'course.group_set_added': 'added a set of groups to',
+  'course.group_set_changed': 'changed a set of groups of',
+  'course.group_set_deleted': 'deleted a set of groups of',
   'course.category_renamed': 'renamed a course category of',
 };

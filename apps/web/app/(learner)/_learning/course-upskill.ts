@@ -15,7 +15,8 @@ interface Held extends LinkShown {
   state: CourseState;
 }
 
-const ACTION: Readonly<Record<CourseState, UpskillItem['action']>> = {
+/** What the button of a course says. Left out: Start. */
+export const ACTION: Readonly<Record<CourseState, UpskillItem['action']>> = {
   not_started: undefined,
   in_progress: 'Continue',
   completed: 'Open',

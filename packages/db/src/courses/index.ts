@@ -4,17 +4,24 @@ export { type AttemptState } from './attempt-state.js';
 export { type LearningEvent, type OnLearned } from './events.js';
 export { assignByFile, type Assignment, type AssignByFileResult } from './assign-by-file.js';
 export * from './assign-file.js';
+export * from './enrolment-list.js';
 export * from './authoring.js';
 export { createCourseOnce, type CourseTryResult } from './create-try.js';
 export { type CourseSeen } from './changed-meanwhile.js';
 export { copyCourse } from './copy/index.js';
+export {
+  addCourseParts,
+  type CourseParts,
+  type PartsRefusal,
+  type PartsResult,
+} from './parts/index.js';
 export {
   deleteCourse,
   type CourseDeleteResult,
   type CourseSeenToDelete,
   type DeleteSeenResult,
 } from './delete.js';
-export { type DueCourse } from './due-courses.js';
+export { myDueCourses, type DueCourse } from './due-courses.js';
 export * from './delete-for-good.js';
 export * from './deleted-list.js';
 export { lastDeletionOf } from './last-deletion.js';
@@ -22,12 +29,16 @@ export { restoreCourse, type CourseRestoreResult, type NotRestored } from './res
 export * from './categories.js';
 export * from './certificates.js';
 export * from './course-grades.js';
+export * from './at-risk.js';
 export * from './gradebook.js';
 export { findGradedCourse, type GradedCourse } from './graded-lessons.js';
+export { readCourseSkills, saveCourseSkills } from './course-skills.js';
+export * from './skill-evidence.js';
 export * from './certificate-download.js';
 export * from './renew.js';
 export * from './catalog.js';
 export * from './catalog-settings.js';
+export * from './groups/index.js';
 export {
   type CourseKey,
   type JoinRules,
@@ -80,6 +91,7 @@ export {
 export * from './launch-result.js';
 export * from './learners-file.js';
 export * from './learners-of-all.js';
+export * from './report-page.js';
 export * from './lesson-report.js';
 export { type LearnerStatus } from './learner-status.js';
 export { lessonHistory } from './lesson-history.js';
@@ -112,3 +124,4 @@ export { addSampleCourse, sampleCourseId } from './sample.js';
 export * from './scorm/index.js';
 export * from './survey/index.js';
 export * from './announcements/index.js';
+export * from './wiki/index.js';

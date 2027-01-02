@@ -18,6 +18,8 @@ interface ShowOptions {
   canManage?: boolean;
   /** Whether the viewer may place people in units and remove them. */
   managesPeople?: boolean;
+  /** Whether the viewer may give people courses. */
+  givesCourses?: boolean;
   unit?: OrgUnit;
   members?: OrgUnitMember[];
   /** Who manages the chosen unit, for a viewer who may see that; left out, they may not. */
@@ -60,7 +62,8 @@ function Page({ onLeave, children }: { onLeave: () => void; children: ReactNode 
 
 /** The whole section over a fake tree: choosing a unit changes the address and the page, as Next.js does. */
 export function show(units: OrgUnit[], options: ShowOptions = {}): Shown {
-  const { canManage = true, managesPeople = false, unit, members, managers, progress } = options;
+  const { managesPeople = false, givesCourses } = options;
+  const { canManage = true, unit, members, managers, progress } = options;
   const api = fakeTreeApi(units, members, progress);
   navigation.search = unit ? `unit=${unit.id}` : '';
   const top = units.filter(({ parentId }) => !units.some(({ id }) => id === parentId));
@@ -72,7 +75,7 @@ export function show(units: OrgUnit[], options: ShowOptions = {}): Shown {
   const ui = () => (
     <Page onLeave={() => void (isShown = false)}>
       <OrgScreen title="Teams" first={first} canManage={canManage}>
-        <UnitCard view={viewOf(api, managers)} seesPeople managesPeople={managesPeople} />
+        <UnitCard view={viewOf(api, managers)} seesPeople {...{ managesPeople, givesCourses }} />
       </OrgScreen>
     </Page>
   );

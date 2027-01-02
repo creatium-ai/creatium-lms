@@ -6,11 +6,16 @@ import { useState, type JSX } from 'react';
 import { unlessOld } from '../../../../_update/old-page';
 import { addMembersAction } from '../groups/_actions/actions';
 import { BulkDialog } from './BulkDialog';
+import type { Chosen } from './choice';
 import { CHOOSE_COPY as C, groupTitle } from './copy';
-import type { ChosenDialogProps } from './EnrollChosen';
 import { ADDED, groupAnswers, type Answer } from './results';
 import { useGroupPages } from './useGroupPages';
 import { useSend, type Send } from './useSend';
+
+export interface ChosenDialogProps {
+  chosen: Chosen;
+  onClose: (allDone: boolean) => void;
+}
 
 const UNCONFIRMED = { kind: 'refused', reason: 'unconfirmed', requestId: null } as const;
 

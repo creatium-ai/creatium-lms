@@ -1,4 +1,4 @@
-import type { LessonFile } from '@open-lms/contracts';
+import { MAX_FILES_OF_LESSON, type LessonFile } from '@open-lms/contracts';
 import { FILE_LABEL } from '../../../../_api/lesson-file';
 import { readableSize } from '../_upload/amounts';
 
@@ -32,6 +32,17 @@ export const FILE_COPY = {
   replace: 'Replace the file',
   replaceButton: 'Replace',
   replacing: 'Replacing…',
+  addMore: 'Add more files',
+  changeFiles: 'Change the files',
+  several: {
+    title: 'Files',
+    lead: 'Learners see them in this order, and open or download each one.',
+    done: 'With more than one file, the lesson is done as soon as the learner opens it.',
+    full: `A lesson holds at most ${MAX_FILES_OF_LESSON} files.`,
+    actions: (fileName: string): string => `Actions for ${fileName}`,
+    remove: 'Remove',
+    save: 'Use these files',
+  },
 } as const;
 
 /** "PDF, 2.4 MB". */

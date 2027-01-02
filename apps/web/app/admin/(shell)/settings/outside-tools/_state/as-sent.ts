@@ -38,6 +38,7 @@ const partsOf = (tool: AddLtiToolBody | LtiTool): string =>
     listed(tool.redirectUris),
     lines(tool.custom),
     listed(tool.allowedFields),
+    tool.roster ?? 'off',
     tool.key.kind === 'jwks_url' ? tool.key.url : tool.key.kind,
   ]);
 

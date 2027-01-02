@@ -7,6 +7,8 @@ import { isBlank, nameOfNew } from './adding';
 import { KindIcon } from '../../_outline/KindIcon';
 import { aboutFile } from '../../_lesson-file/file-copy';
 import { LessonIcon } from './ChooseStep';
+import { PARTS_COPY as P } from './parts/parts-copy';
+import type { CourseParts } from './parts/useCourseParts';
 import { isLinked, TO_PRACTICE, type Choice, type Tiled } from './choices';
 import type { AddForm } from './useAddForm';
 import type { AddTool } from './useAddTool';
@@ -22,6 +24,7 @@ interface ReceiptProps {
   direct: DirectState;
   tool: AddTool;
   file: NewFile;
+  parts: CourseParts;
   library: LibraryPackage;
   /** The module it goes to. */
   into: string;
@@ -59,11 +62,26 @@ function aboutLesson({ choice, form, tool, file, library, into }: ReceiptProps):
   return { what: '', where: '' };
 }
 
+/** Modules stay modules, and single lessons go in the module that was opened. */
+function aboutParts({ parts: { ticked, count }, into }: ReceiptProps): About {
+  if (count === 0) {
+    return { what: P.choose, where: '' };
+  }
+  const lessons = ticked.modules.length > 0 ? P.mixed(into) : P.only(into);
+  return {
+    what: R.chosen(count),
+    where: ticked.lessons.length > 0 ? lessons : P.atTheEnd,
+  };
+}
+
 /** What is about to be added, and where. */
 function about(props: ReceiptProps): About {
   const { choice, picking, direct, into } = props;
   if (choice === null) {
     return { what: into, where: direct.review ? '' : 'What you add belongs to this course only' };
+  }
+  if (choice === 'course') {
+    return aboutParts(props);
   }
   if (choice === 'library') {
     const { chosen } = picking;
@@ -75,7 +93,7 @@ function about(props: ReceiptProps): About {
 }
 
 const isTiled = (choice: Choice | null): choice is Tiled =>
-  choice !== null && choice !== 'tool' && choice !== 'library';
+  choice !== null && !['tool', 'library', 'course'].includes(choice);
 
 const isPractice = (choice: Choice | null): boolean =>
   TO_PRACTICE.some((practice) => practice === choice);
@@ -94,7 +112,8 @@ function saidOf(props: ReceiptProps): string {
   if (choice === 'library' && picking.chosen.length > 0) {
     return limit ?? (picking.overLimit ? R.overLimit(picking.room) : '');
   }
-  return limit ?? (isTypingIn(props) ? '' : (form.added.at(-1) ?? ''));
+  const isChoosing = choice === 'course' && props.parts.count > 0;
+  return limit ?? (isChoosing || isTypingIn(props) ? '' : (form.added.at(-1) ?? ''));
 }
 
 function Sign({ choice }: Pick<ReceiptProps, 'choice'>): JSX.Element | null {

@@ -13,6 +13,11 @@
   overflow-wrap: anywhere;
 }
 
+/* Opens the plan for the skill, under where the person stands. */
+.plan {
+  margin-top: 12px;
+}
+
 /* All four fit on one line of a normal phone. A narrow one shows two by two. */
 .tabs {
   flex-wrap: wrap;

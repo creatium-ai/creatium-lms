@@ -3,6 +3,7 @@ import { useEffect, useRef, type JSX, type ReactNode, type RefObject } from 'rea
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
 import { keyOfLesson, type LessonsFound } from '../../_courses/use-found-lessons';
 import { coursePath, itemPath } from '../../_ui/routes';
+import { FoundElsewhere } from './FoundElsewhere';
 import styles from './found-lessons.module.css';
 import { useLook } from './look';
 
@@ -122,6 +123,7 @@ export function FoundLessons({ found, search }: ResultsProps): JSX.Element {
         </section>
       ) : null}
       <More found={found} button={button} more={more} />
+      <FoundElsewhere words={found.words} isSearching={found.isSearching} />
     </>
   );
 }

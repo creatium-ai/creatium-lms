@@ -4,7 +4,7 @@ import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { Menu, MoreIcon, type MenuEntry } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import { COPY_COURSE } from '../_copy/copy';
+import { COPY_COURSE, START_AGAIN } from '../_copy/copy';
 import { DOWNLOAD_COPY } from '../_copy/course-file';
 import { PUBLISH_COPY } from '../_copy/courses';
 import { DELETE_COPY } from '../_copy/delete';
@@ -16,6 +16,7 @@ interface CourseMenuProps {
   busy: boolean;
   manage: boolean;
   onCopy: () => void;
+  onStartAgain?: () => void;
   onDownload?: () => void;
   onChangeTool?: () => void;
   onUnpublish?: () => void;
@@ -24,10 +25,14 @@ interface CourseMenuProps {
 }
 
 function itemsOf(props: CourseMenuProps): MenuEntry[] {
-  const { manage, onCopy, onDownload, onChangeTool, onUnpublish, onAudit, onDelete } = props;
+  const { manage, onCopy, onStartAgain, onDownload, onChangeTool } = props;
+  const { onUnpublish, onAudit, onDelete } = props;
   const items: MenuEntry[] = [];
   if (manage) {
     items.push({ id: 'copy', label: COPY_COURSE.action, onSelect: onCopy });
+    if (onStartAgain) {
+      items.push({ id: 'again', label: START_AGAIN.action, onSelect: onStartAgain });
+    }
     if (onDownload) {
       items.push({ id: 'download', label: DOWNLOAD_COPY.action, onSelect: onDownload });
     }

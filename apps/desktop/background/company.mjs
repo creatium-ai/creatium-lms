@@ -30,6 +30,7 @@ const shared = new Set([
   'llms.txt',
   'maker-icon.svg',
   'play',
+  'public',
   'robots.txt',
   'settings',
   'sign-in',

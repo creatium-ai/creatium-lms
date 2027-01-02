@@ -22,7 +22,7 @@ function keptOver(now: ToolValues, typed: ToolValues): ToolValues {
     ),
   );
   const keyKind = typed.keyUrl || typed.keyText ? typed.keyKind : now.keyKind;
-  return { ...now, ...mine, keyKind, allowedFields: now.allowedFields };
+  return { ...now, ...mine, keyKind, allowedFields: now.allowedFields, roster: now.roster };
 }
 
 /** What the tool has otherwise than the form. It can be empty there. */
@@ -38,6 +38,7 @@ function differences(now: ToolValues, values: ToolValues): string {
 }
 
 const isOtherTicks = (one: ToolValues, other: ToolValues): boolean =>
+  one.roster !== other.roster ||
   String([...one.allowedFields].sort()) !== String([...other.allowedFields].sort());
 
 export function movedTool(tool: OutsideTool, typed: ToolValues, isOtherKey: boolean) {

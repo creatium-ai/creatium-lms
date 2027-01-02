@@ -15,6 +15,9 @@ export const CHANGE_REASONS = {
   not_allowed:
     'You are not allowed to make this change. A change that takes away your own access to roles is refused too.',
   moved: movedText('this group'),
+  joining_changed: 'Someone else changed this, so nothing was saved. This is how it is now.',
+  joining_blocked: 'This cannot be turned on here right now.',
+  no_places: 'Your plan has no place left for another person.',
   gone: 'This no longer exists. Someone else may have removed it.',
   unreachable:
     'We could not reach the server, so we do not know whether this was saved. Reload the page to check.',

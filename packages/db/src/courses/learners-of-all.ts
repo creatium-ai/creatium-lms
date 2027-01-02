@@ -1,15 +1,16 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, type SQL } from 'drizzle-orm';
 import { courses, enrolments, personSortName, users } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type UnitScope } from '../unit-scope.js';
-import { enrolledIn } from './course-scope.js';
-import { learnerRows, toLearner, type LearnerProgress } from './learner-rows.js';
+import { enrolledAmong, type Among } from './course-scope.js';
+import { learnerRows, toLearner, type LearnerProgress, type LearnerRow } from './learner-rows.js';
 import { standsAs, type LearnerStatus } from './learner-status.js';
 
-export interface AllLearnersRequest {
+/** Only the people of a unit and the units below it, or of a group. */
+export interface AllLearnersRequest extends Among {
   scope: UnitScope;
-  /** Only the people of this unit and the units below it. */
-  unitId?: string;
+  /** Every course without it. */
+  courseId?: string;
   /** Everyone without it. */
   status?: LearnerStatus;
   limit: number;
@@ -19,12 +20,31 @@ export interface LearnerOfCourse extends LearnerProgress {
   course: { id: string; title: string };
 }
 
-const onePersonAfterTheOther = [
+export const onePersonAfterTheOther = [
   asc(personSortName),
   asc(users.id),
   asc(courses.title),
   asc(courses.id),
 ];
+
+/** For a read of `enrolments`. */
+export const ofAllCourses = ({
+  scope,
+  courseId,
+  status,
+  ...among
+}: Omit<AllLearnersRequest, 'limit'>): SQL | undefined =>
+  and(
+    eq(enrolments.organisationId, scope.organisationId),
+    courseId === undefined ? undefined : eq(enrolments.courseId, courseId),
+    enrolledAmong(scope, among),
+    standsAs(status),
+  );
+
+export const toLearnerOfCourse = (row: LearnerRow): LearnerOfCourse => ({
+  ...toLearner(row),
+  course: row.course,
+});
 
 /**
  * How each person in scope stands in each course they are or were enrolled in. Which ones are left
@@ -32,13 +52,9 @@ const onePersonAfterTheOther = [
  */
 export async function listAllLearners(
   db: Database,
-  { scope, unitId, status, limit }: AllLearnersRequest,
+  { limit, ...asked }: AllLearnersRequest,
 ): Promise<LearnerOfCourse[]> {
-  const where = and(
-    eq(enrolments.organisationId, scope.organisationId),
-    enrolledIn(scope, unitId),
-    standsAs(status),
-  );
+  const where = ofAllCourses(asked);
   const rows = await learnerRows(db, { where, limit }, onePersonAfterTheOther);
-  return rows.map((row) => ({ ...toLearner(row), course: row.course }));
+  return rows.map(toLearnerOfCourse);
 }

@@ -16,7 +16,7 @@ import { toPageValues } from '../routes/page-values.js';
 
 import { type CheckedFile } from './check-file.js';
 import { type CheckedPackage } from './check-packages.js';
-import { type ComingAlong, type CourseFile, isTool } from './format.js';
+import { type ComingAlong, type CourseFile, isTool, type NamedFile } from './format.js';
 import { type UploadedVideo } from './check-videos.js';
 import { type Place, type Places, type Uploaded } from './store-uploads.js';
 
@@ -64,10 +64,16 @@ class Lessons {
       case 'video-file':
         return this.videoValues(content);
       case 'file':
-        return toFileValues({ fileId: placeOf(this.made.places.lessonFiles, content.file).id });
+        return this.fileValues(content);
       default:
         return toValues(content) as ItemContentValues;
     }
+  }
+
+  private fileValues({ file, more }: { file: string; more?: NamedFile[] }) {
+    const idOf = (one: { file: string }) => placeOf(this.made.places.lessonFiles, one.file).id;
+    const fileId = idOf({ file });
+    return toFileValues({ fileId, ...(more && { moreFileIds: more.map(idOf) }) });
   }
 
   private videoValues({ file, completionPercent }: UploadedVideo): ItemContentValues {
@@ -126,9 +132,8 @@ function contentOf({ content }: CourseFile, lessons: Lessons): CourseFromFile['c
 }
 
 const modulesOf = ({ modules }: CourseFile, lessons: Lessons): CourseFromFile['modules'] =>
-  modules?.map(({ title, hidden, opens, lessons: all }) => ({
-    title,
-    ...(hidden && { hidden }),
+  modules?.map(({ lessons: all, opens, ...module }) => ({
+    ...module,
     ...sentOpening(opens),
     items: all.flatMap(({ content, title, description, opens: own, ...marks }): NewCourseItem[] => {
       const id = randomUUID();

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { Course } from './course.js';
+import { CourseKind } from './course-kind.js';
+import { LessonOpening } from './modules.js';
 
 /** The file of a whole course, as it is downloaded and taken in again. */
 export const COURSE_FILE_TYPE = 'application/zip';
@@ -15,13 +17,52 @@ export const ImportCourseQuery = z.object({
 });
 export type ImportCourseQuery = z.infer<typeof ImportCourseQuery>;
 
+/**
+ * What opened an outside tool. A tool is registered in each LMS, so these lessons are not in the
+ * new course. `module` is null for a course that was one tool itself: it has no content yet.
+ */
+const ToolsLeftOut = z.array(z.object({ module: z.string().nullable(), title: z.string() }));
+
+const CheckedLesson = z.object({
+  title: z.string(),
+  kind: CourseKind,
+  optional: z.boolean().optional(),
+  hidden: z.boolean().optional(),
+  /** When learners can open it. Left out when that is from the start. */
+  opens: LessonOpening.optional(),
+  /** Set for a lesson with several files. */
+  fileCount: z.int().min(2).optional(),
+  /** Shown before it in the outline. */
+  textAbove: z.string().optional(),
+});
+
+/** What a course file would make. Nothing is made, and nothing of the file is kept. */
+export const CheckedCourseFile = z.object({
+  title: z.string(),
+  /** What a course without modules opens. Null when it has modules, or nothing that comes along. */
+  kind: CourseKind.nullable(),
+  /** The modules with the lessons that come along, in their order. Null for a course without. */
+  modules: z
+    .array(
+      z.object({
+        title: z.string(),
+        hidden: z.boolean().optional(),
+        opens: LessonOpening.optional(),
+        /** Shown after its last lesson. */
+        textBelow: z.string().optional(),
+        lessons: z.array(CheckedLesson),
+      }),
+    )
+    .nullable(),
+  toolsLeftOut: ToolsLeftOut,
+  /** Its videos or documents are packed, so what they are is only seen when the draft is made. */
+  uploadsLater: z.boolean().optional(),
+});
+export type CheckedCourseFile = z.infer<typeof CheckedCourseFile>;
+
 /** A new draft that was made from a file. */
 export const ImportedCourse = z.object({
   course: Course,
-  /**
-   * What opened an outside tool. A tool is registered in each LMS, so these lessons are not in the
-   * new course. `module` is null for a course that was one tool itself: it has no content yet.
-   */
-  toolsLeftOut: z.array(z.object({ module: z.string().nullable(), title: z.string() })),
+  toolsLeftOut: ToolsLeftOut,
 });
 export type ImportedCourse = z.infer<typeof ImportedCourse>;

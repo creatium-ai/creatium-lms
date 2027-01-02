@@ -1,9 +1,22 @@
 import { sql } from 'drizzle-orm';
 import { schema } from '@open-lms/db';
-import { LINK_CONTENT, seedCompanyPolicy, seedCourse } from '@open-lms/db/testing';
+import {
+  LINK_CONTENT,
+  seedBadge,
+  seedCompanyPolicy,
+  seedCourse,
+  seedSavedReport,
+} from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../world.js';
 import { ALIKE, at, each, idOf, idsOf, KEPT, nameOf, skillNameOf, uniqueNameOf } from './alike.js';
-import { enrol, giveCourse, givePaths, seedCourses, seedPaths } from './course-rows.js';
+import {
+  enrol,
+  enrolSoonDue,
+  giveCourse,
+  givePaths,
+  seedCourses,
+  seedPaths,
+} from './course-rows.js';
 import { seedNotifications } from './notification-rows.js';
 import { keepListSession } from './session.js';
 
@@ -21,6 +34,9 @@ export interface SeededRows {
   paths: string[];
   items: string[];
   events: string[];
+  /** What people did in their courses. */
+  steps: string[];
+  notifications: string[];
 }
 
 /** What the lists of the company are about: each has hundreds of rows with nothing to tell apart. */
@@ -36,8 +52,11 @@ export interface ListedCompany {
   removedItemsCourse: string;
   /** Asked after that course. Everybody wrote something. */
   question: string;
+  /** Everybody has it. */
+  badge: string;
   /** Published, and accepted by every second person. */
   policy: string;
+  report: string;
   path: string;
   group: string;
   unit: string;
@@ -189,6 +208,20 @@ async function seedLibraryAndLog(db: Db, organisationId: string) {
   };
 }
 
+/** One step of each person in the shared course. */
+async function seedLearningLog(db: Db, organisationId: string, courseId: string, people: string[]) {
+  const rows = people.map((userId, i) => ({
+    organisationId,
+    userId,
+    courseId,
+    kind: i % 2 === 0 ? ('started' as const) : ('course_completed' as const),
+    happenedAt: at(i),
+  }));
+  return idsOf(
+    await db.insert(s.learningEvents).values(rows).returning({ id: s.learningEvents.id }),
+  );
+}
+
 /**
  * One company where every list has hundreds of rows, many with one name and one time. Its people
  * stay signed in for as long as all lists take on a slow machine.
@@ -203,13 +236,23 @@ export async function openListedCompany(): Promise<ListedCompany> {
   const { courses, deleted } = await seedCourses(db, organisationId);
   const removedItemsCourse = await seedRemovedItems(db, organisationId);
   const enrolled = await enrol(db, organisationId, courses, [learner.id, ...people]);
+  await enrolSoonDue(db, organisationId, people);
   const paths = await seedPaths(db, organisationId, courses[KEPT]);
   const unit = await seedUnits(db, organisationId);
   const job = await seedJobTitlesAndSkills(db, organisationId, [learner.id, ...people]);
   const { items, events } = await seedLibraryAndLog(db, organisationId);
-  const rows = { people, groups, courses, deleted, enrolled, paths, items, events };
+  const steps = await seedLearningLog(db, organisationId, courses[KEPT], people);
+  const rows: SeededRows = {
+    ...{ people, groups, courses, deleted, enrolled, paths, items, events, steps },
+    notifications: [],
+  };
   const acceptedBy = people.filter((_, i) => i % 2 === 0);
   const policy = await seedCompanyPolicy(db, organisationId, { acceptedBy });
+  const report = await seedSavedReport(db, organisationId, admin.id, {
+    status: 'all',
+    courseId: courses[KEPT],
+  });
+  const badge = await seedBadge(db, organisationId, { heldBy: people });
   const question = crypto.randomUUID();
   const about = {
     course: courses[KEPT],
@@ -217,7 +260,9 @@ export async function openListedCompany(): Promise<ListedCompany> {
     group: groups[KEPT],
     unit,
     question,
+    badge,
     policy,
+    report,
   };
   const company = {
     world,

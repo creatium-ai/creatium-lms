@@ -95,8 +95,6 @@ interface Rules {
   launch: SQL;
   /** Whether it is of the file the attempt plays now. One of an older file changes nothing. */
   file?: SQL;
-  /** The write reads the attempt first, so it is held also when it is at the course itself. */
-  readsFirst?: boolean;
 }
 
 // Only after a write that touched nothing. A finished attempt answers what is stored, and so does
@@ -162,9 +160,11 @@ async function change(
     return attempt ? { status: 'ok', attempt } : unchangedOrWhy(on, owner, content, rules);
   };
   const content = await contentOf(db, owner);
-  if (!content || (content === THE_COURSE && !rules.readsFirst)) {
+  if (!content) {
     return attemptAt(db, THE_COURSE);
   }
+  // Held at the course itself too. Two reports of one moment follow one another then, so the
+  // learner comes back once.
   return db.transaction(async (tx) => {
     await holdAttempt(tx, sql`${owner.attemptId}::uuid`);
     // A renewal can have set the lesson aside while this waited. It is looked up as it is now.
@@ -173,7 +173,9 @@ async function change(
 }
 
 const isVideo = ({ row }: Content): SQL => sql`${row}.kind = 'video'`;
-const isConfirmed = ({ row }: Content): SQL => sql`${row}.completion_rule = 'on_confirm'`;
+/** Files too: with a second one a lesson is done by opening it, and some began it before that. */
+const isConfirmed = ({ row }: Content): SQL =>
+  sql`(${row}.completion_rule = 'on_confirm' or ${row}.kind = 'file')`;
 
 const isCurrent = ({ launchId }: ProgressReport): SQL =>
   sql`attempts.state->>'launchId' = ${launchId}::text`;
@@ -222,7 +224,6 @@ export async function reportProgress(db: Database, report: ProgressReport): Prom
     fits: isVideo,
     launch: isCurrent(report),
     file: isOfFile(report),
-    readsFirst: add !== undefined,
   };
   return change(db, report, rules, async (content, on) => {
     const durationSeconds = sql`${content.row}.duration_seconds`;
@@ -232,7 +233,7 @@ export async function reportProgress(db: Database, report: ProgressReport): Prom
   });
 }
 
-/** The learner says they are done. Only for content whose rule is the learner's confirmation. */
+/** The learner says they are done. Not for content that says so itself. */
 export async function confirmCompletion(db: Database, owner: AttemptOwner): Promise<AttemptResult> {
   return change(
     db,

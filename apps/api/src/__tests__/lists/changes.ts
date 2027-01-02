@@ -26,7 +26,8 @@ const removePath = (id: string) => sql`
   delete from learning_paths where id = ${id}`;
 const removeGroup = (id: string) => sql`
   with paths as (delete from learning_path_assignments where group_id = ${id}),
-    rules as (delete from enrolment_rules where group_id = ${id})
+    rules as (delete from enrolment_rules where group_id = ${id}),
+    categories as (delete from category_rules where group_id = ${id})
   delete from groups where id = ${id}`;
 
 /** The same row again with another id, and with what is given in `other`. */
@@ -109,6 +110,13 @@ const oneMoreOffer = (company: ListedCompany, title: string) => sql`
   insert into course_catalog_settings (organisation_id, course_id, enabled)
   select ${company.organisationId}, id, true from made`;
 
+/** One more person with the badge, before or after all others. */
+const oneMoreHolder = (company: ListedCompany, name: string) => sql`
+  with made as (${copyOf('users', oneOf('users', company), { display_name: name, ...person() })}
+    returning id)
+  insert into badge_awards (organisation_id, badge_id, user_id)
+  select ${company.organisationId}, ${company.badge}, id from made`;
+
 const TARGETS: Changes = {
   move: rename('skills', 'name'),
   remove: (id, { job }) =>
@@ -134,12 +142,20 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
   },
   // Nothing in the log is ever changed or removed.
   '/audit-events': addTimed('audit_events'),
+  '/learning-events': addTimed('learning_events', 'happened_at'),
   '/courses': {
     ...COURSES,
     remove: (id) => sql`update courses set deleted_at = now(), published = false where id = ${id}`,
   },
   '/courses/:courseId/announcements': ANNOUNCEMENTS,
+  '/category-rules': { remove: removeFrom('category_rules') },
   '/courses/:courseId/enrolment-rules': { remove: removeFrom('enrolment_rules') },
+  '/courses/:courseId/group-people': {
+    ...PEOPLE,
+    startsAgain: true,
+    remove: (id, { course }) =>
+      sql`update enrolments set removed_at = now() where course_id = ${course} and user_id = ${id}`,
+  },
   '/courses/:courseId/removed-items': {
     remove: (id) =>
       sql`update course_items set removed_at = now() - interval '31 days' where id = ${id}`,
@@ -150,6 +166,12 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
     remove: (text, { question }) =>
       sql`delete from survey_answers where answers -> ${question}::text ->> 'text' = ${text}`,
     add: addTexts,
+  },
+  '/badges/:id/people': {
+    ...PEOPLE,
+    startsAgain: true,
+    remove: (id) => sql`update badge_awards set taken_back_at = now() where user_id = ${id}`,
+    add: (company) => Object.values(PLACE).map((name) => oneMoreHolder(company, name)),
   },
   '/company-policies/:id/people': {
     ...PEOPLE,
@@ -230,6 +252,7 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
   },
   '/people/:id/groups': GROUPS,
   '/people/:id/job-title': TARGETS,
+  '/progress/at-risk': ENROLMENTS,
   '/progress/courses': COURSES,
   '/progress/courses/:courseId/gradebook': ENROLMENTS,
   '/progress/courses/:courseId/learners': ENROLMENTS,
@@ -243,6 +266,12 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
   },
   '/progress/people/:id/courses': ENROLMENTS,
   '/progress/units': UNITS,
+  '/saved-reports/:id/rows': {
+    move: (id, to) => sql`update users set display_name = ${PLACE[to]}
+      where id = (select user_id from enrolments where id = ${id})`,
+    startsAgain: true,
+    ...ENROLMENTS,
+  },
   '/assessment-skills': renamed('skills'),
   '/skills': renamed('skills'),
 };

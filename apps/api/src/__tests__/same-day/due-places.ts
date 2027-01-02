@@ -113,6 +113,13 @@ export const DUE_PLACES: Record<string, (asked: Asked) => Promise<Days>> = {
       async (_, title) => theirs.find(({ Course }) => Course === title)?.['Due (UTC)'],
     );
   },
+  'the calendar page': async (a) => {
+    const { items } = await read<{ items: { id: string; day?: string }[] }>(
+      a.learner,
+      '/me/calendar',
+    );
+    return eachCourse(a, (id) => Promise.resolve(items.find((item) => item.id === id)?.day));
+  },
   'the calendar': async (a) => {
     const days = await inCalendar(a);
     return eachCourse(a, async (id) => days.get(id));

@@ -3,6 +3,7 @@
 import { useState, type JSX } from 'react';
 import { CourseNews } from '../../_announcements/CourseNews';
 import { CourseAward } from '../../_certificates/CourseAward';
+import { YourGroups } from '../../_course/YourGroups';
 import { ITEM_KIND_LABEL } from '../../_courses/course-row';
 import { AndAccess } from '../../_courses/AccessLine';
 import { AndDueDay } from '../../_courses/DueDay';
@@ -34,8 +35,11 @@ const TABS = [
 /** One flat list, with the name of a module over its first lesson. */
 const rowsOf = (course: CourseData): RowData[] =>
   course.modules
-    .flatMap(({ items, title, opensAfter }) =>
-      items.map((item, index) => ({ item, opensAfter, module: index === 0 ? title : null })),
+    .flatMap(({ items, title, opensAfter, textBelow }) =>
+      items.map((item, index) => ({
+        ...{ item, opensAfter, module: index === 0 ? title : null },
+        ...(index === items.length - 1 && { below: textBelow }),
+      })),
     )
     .map((row, index) => ({ ...row, number: index + 1, isClosed: course.access?.ended }));
 
@@ -62,40 +66,55 @@ function Standing({ course }: { course: CourseData }): JSX.Element {
   );
 }
 
+type Tab = (typeof TABS)[number];
+
+function Tabs({ tab, onPick }: { tab: Tab; onPick: (tab: Tab) => void }): JSX.Element {
+  return (
+    <div className={styles.tabs} role="group" aria-label="Show">
+      {TABS.map((each) => (
+        <button
+          key={each.key}
+          type="button"
+          aria-pressed={each === tab}
+          onClick={() => onPick(each)}
+        >
+          {each.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Everything in one course, in one list. */
 export function Course({ course }: { course: CourseData }): JSX.Element {
-  const [tab, setTab] = useState<(typeof TABS)[number]>(TABS[0]);
+  const [tab, setTab] = useState<Tab>(TABS[0]);
   const rows = rowsOf(course).filter(tab.holds);
-  const named = course.modules.length > 1 && tab.key === 'all';
+  const whole = tab.key === 'all';
+  const named = course.modules.length > 1 && whole;
   return (
     <div className={`${ui.pane} ${styles.course}`}>
       <header className={styles.head}>
         <div className={styles.name}>
           <h1>{course.title}</h1>
           <Standing course={course} />
+          <YourGroups groups={course.groups} />
           <CourseNews line />
           <NextOpening course={course} />
           <CourseAward course={course} />
         </div>
-        <div className={styles.tabs} role="group" aria-label="Show">
-          {TABS.map((each) => (
-            <button
-              key={each.key}
-              type="button"
-              aria-pressed={each === tab}
-              onClick={() => setTab(each)}
-            >
-              {each.label}
-            </button>
-          ))}
-        </div>
+        <Tabs tab={tab} onPick={setTab} />
       </header>
       {rows.length === 0 ? (
         <p className={styles.empty}>{tab.empty}</p>
       ) : (
         <ol className={styles.rows}>
           {rows.map((row) => (
-            <CourseRow key={row.item.id} {...row} module={named ? row.module : null} />
+            <CourseRow
+              key={row.item.id}
+              {...row}
+              module={named ? row.module : null}
+              withTexts={whole}
+            />
           ))}
         </ol>
       )}

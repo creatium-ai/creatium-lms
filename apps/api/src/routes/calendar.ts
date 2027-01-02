@@ -1,8 +1,14 @@
 import { CALENDAR_FILE_TYPE } from '@open-lms/contracts';
-import { calendarOwner, listDueCourses, type CalendarOwner, type Database } from '@open-lms/db';
+import {
+  calendarOwner,
+  eventsForCalendar,
+  listDueCourses,
+  type CalendarOwner,
+  type Database,
+} from '@open-lms/db';
 import { type Response } from 'express';
 import { z } from 'zod';
-import { dueCalendar } from '../calendar/due-calendar.js';
+import { learningCalendar } from '../calendar/due-calendar.js';
 import { calendarLimits, type CalendarLimits } from '../calendar/limits.js';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
@@ -66,13 +72,15 @@ export function registerCalendarRoute(
     handler: async ({ params, clientAddress, log }) => {
       const asked = { key: params.key, address: clientAddress };
       const { owner, keyHash } = await ownerOf(db(), limits, asked);
+      // Before the courses, which ask for the link once more.
+      const events = await eventsForCalendar(db(), owner);
       const courses = await listDueCourses(db(), owner, keyHash);
       if (!courses) {
         throw noCalendar();
       }
       const { userId, organisationId } = owner;
       log({ level: 'info', msg: 'calendar read', userId, organisationId, courses: courses.length });
-      return dueCalendar(courses, webOf(webOrigin, owner), new Date());
+      return learningCalendar({ courses, events }, webOf(webOrigin, owner), new Date());
     },
     send: (file, _req, res) => sendCalendar(file, res),
   });

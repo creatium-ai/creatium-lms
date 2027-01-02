@@ -92,6 +92,24 @@ page says it, and "No" for everyone else. **Finished** is then the day that was 
 Both stay so when the person later does every lesson themselves, until the mark is undone. Who marked
 it and why is on the page and in the audit log, not in the file.
 
+## The learning log
+
+**Learning log**, at the top of the page, lists what people did, newest first: who started a course or
+a lesson, came back to it on a later day, completed a lesson, or completed a course. Filter it by
+person, by course, by step and by day. The filters are in the address.
+
+- It starts with the update that brought it. What people did before is not in it.
+- Coming back is kept once a day (UTC) for each lesson, so a long lesson does not fill the log.
+- A grade that an outside tool sends is not coming back: it can be a teacher's, days later.
+- It has who, where, what and when. Answers, notes, messages and scores are never in it.
+- A course counts as completed once. Who takes it again to renew a certificate has the lessons of that
+  round in the log, and no second completion of the course.
+- A course marked as completed by hand is in the [audit log](audit-log.md), not here.
+- Nobody sees more here than on the rest of this page: a manager of some teams finds only the people
+  in those teams now. A deleted course is left out until it is brought back.
+- Nothing is deleted by itself.
+- A search that takes longer than 3 seconds stops, and the page asks to narrow it.
+
 ## Export
 
 **Export** opens a menu with two kinds of CSV file.
@@ -115,18 +133,81 @@ The period does not count here: the file says how people stand at the moment it 
 holds up to 10,000 lines. With more, no file is made, and the page asks to choose one team or only
 Overdue. Each export is in the audit log, with the filter, the team and how many lines the file holds.
 
+## Saved reports
+
+**Saved reports** at the top of the page keeps a list of people and courses to open again, such as
+everyone who is overdue in one team. A report has a name, whom it shows (the status, and a team or a
+group), one course or all of them, and its columns. It keeps these choices, never the people: each time it
+is opened it says how things stand at that moment.
+
+- **Whoever opens a report sees only the people they may see**, also in a report that somebody else
+  made, on the screen and in the file. Both have the same words in the same order.
+- **Only the person who made it can change it.** Shared, it can be opened by everyone with
+  `progress.read` who may see its team or group. To others it does not exist. Somebody with
+  `platform.manage` can delete a shared report of another person, also of one who has left.
+- **When its team, group or course is gone**, or is no longer theirs to see, a report lists nobody.
+  It never turns into one about everyone.
+- An auditor opens what others share, and saves nothing.
+
+**Email it to me** on a report sends it every Monday, or on the 1st of each month, in UTC. Everyone
+chooses this for themselves, never for others, for up to 10 reports.
+
+- All reports of one person that are due come in one email, each with its first 20 lines, how many
+  there are, the report's own columns and a link to it. It is sent as well when nobody is in a report.
+- **What somebody may see is checked again right before each email is sent**: their account, their
+  roles, their teams, and whether they can still open the report. Without that, nothing is sent. What
+  they see in the email is what they would see on the page at that moment.
+- A role that comes from a sign-in group counts for 7 days after the last sign-in, because the LMS
+  does not hear sooner that somebody left the group.
+- The emails go through the [mail queue](mail-queue.md). When no mail could be sent for some weeks,
+  one goes out and not one for each of them. After a backup is put back they go on with the next
+  Monday or 1st.
+
+A person can have 50 reports, and a company 200 shared ones. A report goes away with the account of who
+made it. Making, changing, deleting and exporting one is in the audit log, without its name.
+
+## May not finish in time
+
+**May not finish in time**, at the top of Analytics, lists people with a course due in the next 30
+days, the soonest first. The due date is the soonest one that asks for the course: their own, that of
+a rule, or that of a learning path. Someone is in the list for one or more of these reasons, and the
+reason stands beside the name:
+
+- **No activity**: nothing done in the course for 14 days, counted from the last time they got the
+  course if that is later: by hand, by a rule or by a learning path.
+- **Little done**: seven days or fewer are left, and less than half is done.
+- **Failed a lesson**: the latest SCORM or cmi5 result of a lesson they still have to finish is failed.
+- **Late for a learning path**: the path's due date has passed and they have not finished the course.
+
+A lesson that is not open yet never counts against anyone: what is done is a share of the lessons that
+are open, and no activity counts from the day there is something open to do.
+
+These are fixed rules. No model and no AI provider is used, and nothing is stored: the list is worked
+out each time it is opened. Whoever is late for the course itself is not here but under Overdue, and
+neither is anybody who finished, lost access, or renews a certificate.
+
+It is for people with `progress.read`. A manager of some teams gets only the people in those teams.
+Readers never find themselves in it, no learner page shows it, and the LMS sends nothing because of it.
+
 ## API
 
-| Route                                                    | Gives                                                                         |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `GET /progress/summary?days=30&unit=<id>`                | The figures, each day, and the period before                                  |
-| `GET /progress/units?parentId=<id>&q=`                   | Teams, with enrollments and how many are completed                            |
-| `GET /progress/courses?unit=<id>`                        | Courses, with learners and how many have completed                            |
-| `GET /progress/courses/<id>/learners?status=late`        | Filter learners by `all`, `finished`, `late`, `not_finished` or `not_started` |
-| `GET /progress/courses/<id>/learners/export?status=late` | The same people as a CSV file                                                 |
-| `GET /progress/courses/<id>/gradebook?search=ada`        | Everyone who has the course now, with their scores and course grade           |
-| `GET /progress/courses/<id>/gradebook/export`            | The whole gradebook as a CSV file                                             |
-| `GET /progress/learners/export?status=late&unit=<id>`    | The people of every course as a CSV file                                      |
+| Route                                                     | Gives                                                                         |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `GET /progress/summary?days=30&unit=<id>`                 | The figures, each day, and the period before                                  |
+| `GET /progress/units?parentId=<id>&q=`                    | Teams, with enrollments and how many are completed                            |
+| `GET /learning-events?personId=<id>&courseId=<id>`        | The learning log, by page. Also `kind`, `from`, `to`, `limit` and `cursor`    |
+| `GET /progress/courses?unit=<id>`                         | Courses, with learners and how many have completed                            |
+| `GET /progress/courses/<id>/learners?status=late`         | Filter learners by `all`, `finished`, `late`, `not_finished` or `not_started` |
+| `GET /progress/courses/<id>/learners/export?status=late`  | The same people as a CSV file                                                 |
+| `GET /progress/courses/<id>/gradebook?search=ada`         | Everyone who has the course now, with their scores and course grade           |
+| `GET /progress/courses/<id>/gradebook/export`             | The whole gradebook as a CSV file                                             |
+| `GET /progress/learners/export?status=late&unit=<id>`     | The people of every course as a CSV file                                      |
+| `GET /progress/at-risk?unit=<id>`                         | Who may not finish in time, each with the reasons                             |
+| `GET /saved-reports` and `/saved-reports/<id>`            | The reports the caller can open, and the choices of one                       |
+| `GET /saved-reports/<id>/rows`                            | What it says now, a page at a time                                            |
+| `GET /saved-reports/<id>/export`                          | The same lines as a CSV file                                                  |
+| `PUT /me/saved-reports/<id>/email`                        | `{ "every": "week" }`, `"month"`, or `null` to stop                           |
+| `POST /me/saved-reports`, `PUT` and `DELETE` with `/<id>` | Makes, changes or deletes a report                                            |
 
 The gradebook has the latest score of each lesson. A course grade is final once every lesson that
 counts has reported a percentage, so a new lesson, or one that only says passed or failed, puts it back

@@ -24,6 +24,13 @@ export function finishedIn({ token, enrolments }: Book, courseId: string): Perso
   return peopleNow(token).filter(({ id }) => done.has(id));
 }
 
+/** Whoever is in a course now. */
+export function inCourse({ token, enrolments }: Book, courseId: string): Person[] {
+  const now = enrolments.filter((row) => row.courseId === courseId && row.removedAt === null);
+  const ids = new Set(now.map((row) => row.userId));
+  return peopleNow(token).filter(({ id }) => ids.has(id));
+}
+
 /** The courses from one to another over the rules, with both ends. */
 function wayBetween(book: Book, from: string, to: string, seen: string[] = []): string[] | null {
   if (from === to) {

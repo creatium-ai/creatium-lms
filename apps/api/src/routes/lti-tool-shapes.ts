@@ -83,6 +83,7 @@ export function toLtiTool(row: LtiToolRow, settings: LtiSettings): LtiTool {
       : { kind: 'jwks_url', url: row.jwksUrl as string },
     custom: row.custom,
     allowedFields: row.allowedFields,
+    roster: row.roster,
     platform: {
       issuer: publicUrl,
       clientId: row.clientId,

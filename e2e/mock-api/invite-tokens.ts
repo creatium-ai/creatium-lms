@@ -17,6 +17,8 @@ export const INVITE_TOKENS = {
   passwordRequired: 'mock-invite-password-required',
   /** From a company with an address and a photo of its own (see company.ts). */
   company: 'mock-invite-company',
+  /** From the company that people join by themselves. */
+  joining: 'mock-invite-joining',
   // Each of these opens like `password`; something happens before the password is sent.
   passwordSet: 'mock-invite-password-set',
   passwordNone: 'mock-invite-password-none',

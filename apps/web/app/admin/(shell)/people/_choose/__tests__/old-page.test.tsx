@@ -3,11 +3,12 @@ import { GROUP_LIMITS } from '@open-lms/contracts';
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { giveCounted } from '../../../../../../test/give-courses';
 import { renderInTheme } from '../../../../../../test/render';
 import { forgetOldPage, markOld } from '../../../../../_update/old-page';
+import { GiveDialog } from '../../../courses/_give/GiveDialog';
 import { AddChosenToGroup } from '../AddChosenToGroup';
 import type { Chosen } from '../choice';
-import { EnrollChosen } from '../EnrollChosen';
 
 const refresh = vi.fn();
 vi.mock('next/navigation', async (original) => ({
@@ -17,6 +18,7 @@ vi.mock('next/navigation', async (original) => ({
 const actions = vi.hoisted(() => ({
   enrol: vi.fn(),
   courses: vi.fn(),
+  count: vi.fn(),
   add: vi.fn(),
   groups: vi.fn(),
 }));
@@ -24,6 +26,7 @@ vi.mock('../../../courses/_actions/actions', () => ({
   enrolRoundAction: actions.enrol,
   findCoursesAction: actions.courses,
 }));
+vi.mock('../../../courses/_give/actions', () => ({ countChoiceAction: actions.count }));
 vi.mock('../../groups/_actions/actions', () => ({
   addMembersAction: actions.add,
   findHandGroupsAction: actions.groups,
@@ -56,10 +59,13 @@ async function addToSales(count: number): Promise<void> {
   await pick(/^Group/, /Sales/, 'Add to group');
 }
 async function enrolInFireSafety(): Promise<void> {
-  renderInTheme(<EnrollChosen chosen={people(2)} onClose={vi.fn()} />);
+  renderInTheme(<GiveDialog people={people(2)} onClose={vi.fn()} />);
+  await userEvent.click(await screen.findByRole('checkbox', { name: 'Fire safety' }));
   await userEvent.click(screen.getByRole('checkbox', { name: 'Set a due date' }));
   await userEvent.type(screen.getByLabelText('Due date'), '2999-01-12');
-  await pick(/^Course/, /Fire safety/, 'Enroll');
+  await userEvent.click(button('Continue'));
+  await userEvent.click(await screen.findByRole('checkbox', { name: /^Give the new date/ }));
+  await userEvent.click(button('Give courses'));
 }
 
 beforeEach(() => {
@@ -67,6 +73,7 @@ beforeEach(() => {
   forgetOldPage();
   const course = { id: 'fire', title: 'Fire safety', published: true };
   actions.courses.mockResolvedValue({ kind: 'found', items: [course], next: null });
+  actions.count.mockResolvedValue(giveCounted({ courses: 1, new: 1, haveIt: ['p0'] }));
   const group = { id: 'sales', name: 'Sales', memberCount: 2 };
   actions.groups.mockResolvedValue({ kind: 'found', items: [group], next: null });
 });
@@ -76,9 +83,11 @@ describe('several people chosen on a page from before an update', () => {
   it('keeps the course and the date that was typed', async () => {
     actions.enrol.mockImplementation(refusedAsOld);
     await enrolInFireSafety();
-    await waitFor(() => expect(button('Enroll')).toBeTruthy());
+    await waitFor(() => expect(button('Give courses')).toHaveProperty('disabled', false));
     expect(actions.enrol).toHaveBeenCalledTimes(1);
-    expect(button(/^Course/).textContent).toContain('Fire safety');
+    await userEvent.click(button('Back'));
+    const course = await screen.findByRole('checkbox', { name: 'Fire safety' });
+    expect(course).toHaveProperty('checked', true);
     expect(screen.getByLabelText<HTMLInputElement>('Due date').value).toBe('2999-01-12');
     expect(refresh).not.toHaveBeenCalled();
   });

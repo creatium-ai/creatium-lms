@@ -5,20 +5,26 @@ import { initialsOf } from '@open-lms/maker-ui';
 import { useContext, useState, type JSX, type ReactNode } from 'react';
 import { DesktopLink } from '../../../_desktop/DesktopLink';
 import { MY_LMS_PATH, MY_LMS_TITLE } from '../../../_lms/paths';
+import { MINE as MY_BADGES } from '../../../_badges/copy';
 import { MINE } from '../../../_policies/copy';
+import { PRIOR } from '../../../_prior-learning/copy';
 import { ADMIN_HOME } from '../../../admin/_menu/menu';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
 import { LEARNER_HOME, SETTINGS_TITLE } from '../../_ui/routes';
 import { useSelf } from '../_shared/account-context';
 import { ConnectedCount } from '../_shared/ConnectorNews';
+import { NOTICES_COPY } from '../_shared/notice-copy';
 import { RememberEmpty } from '../known-empty';
 import {
   CalendarCard,
   Connectors,
   DownloadMyData,
   GoogleSignIn,
+  MyBadges,
   MyLms,
   MyPolicies,
+  PriorLearning,
+  NoticeSwitches,
 } from '../paper/parts';
 import { Profile } from '../paper/Profile';
 import paper from '../paper/settings.module.css';
@@ -87,17 +93,46 @@ function AccountLinks({ download, hasMessage }: LinksProps): JSX.Element | null 
 
 type Parts = SettingsProps & { phone: boolean };
 
-function Services({ google, lms, calendar, desktopApp, policies, phone }: Parts): JSX.Element {
+/** What the person has from the company, and what it tells them. */
+function FromCompany({ badges, notices, policies, priorLearning, phone }: Parts): JSX.Element {
+  return (
+    <>
+      {badges && (
+        <Disclosure label={MY_BADGES} inline={!phone} titled>
+          <MyBadges {...badges} />
+        </Disclosure>
+      )}
+      {notices && (
+        <Disclosure label={NOTICES_COPY.title} inline={!phone} titled>
+          <NoticeSwitches items={notices} />
+        </Disclosure>
+      )}
+      {policies && (
+        <Disclosure label={MINE.title} inline={!phone} titled>
+          <MyPolicies items={policies} />
+        </Disclosure>
+      )}
+      {priorLearning && (
+        <Disclosure label={PRIOR.title} inline={!phone} titled>
+          <PriorLearning items={priorLearning} />
+        </Disclosure>
+      )}
+    </>
+  );
+}
+
+function Services(parts: Parts): JSX.Element {
+  const { google, lms, calendar, desktopApp, phone } = parts;
   const showSignIn = useShowsApps(google ? 1 : 0);
   return (
     <div className={styles.services}>
       {showSignIn && (
-        <Disclosure label="Sign-in" inline={!phone}>
+        <Disclosure label="Sign-in" inline={!phone} titled>
           <GoogleSignIn since={google} />
         </Disclosure>
       )}
       {lms && (
-        <Disclosure label={MY_LMS_TITLE} inline={!phone}>
+        <Disclosure label={MY_LMS_TITLE} inline={!phone} titled>
           <MyLms items={lms} />
         </Disclosure>
       )}
@@ -106,11 +141,7 @@ function Services({ google, lms, calendar, desktopApp, policies, phone }: Parts)
           <CalendarCard calendar={calendar} />
         </Disclosure>
       )}
-      {policies && (
-        <Disclosure label={MINE.title} inline={!phone}>
-          <MyPolicies items={policies} />
-        </Disclosure>
-      )}
+      <FromCompany {...parts} />
       {desktopApp && <DesktopLink />}
     </div>
   );

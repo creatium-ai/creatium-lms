@@ -53,6 +53,16 @@ export function toldAbout({ allowedFields }: OutsideTool, sharesPersonData: bool
     : 'Is not told who the learner is';
 }
 
+/** Said of a tool that may read who is in a course. Nothing for one that may not. */
+export function readsPeople({ roster }: OutsideTool, sharesPersonData: boolean): string | null {
+  if (!sharesPersonData || roster === 'off') {
+    return null;
+  }
+  return roster === 'emails'
+    ? 'Reads the names and email addresses in a course'
+    : 'Reads the names in a course';
+}
+
 export const removeTitle = (name: string): string => `Remove ${name}?`;
 export const REMOVE_TEXT =
   'It can no longer send results, and no course can open it. If you add it again, both sides need new addresses. What learners finished is kept.';

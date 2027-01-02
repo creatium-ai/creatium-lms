@@ -1,7 +1,12 @@
 /** An in-process Postgres with every migration applied, for tests in other packages. */
 export * from './__tests__/test-db.js';
 export { seedEvent, seedToken, type SeededEvent } from './__tests__/audit-log.js';
+export { seedCalendarEvent } from './__tests__/calendar-event-seeds.js';
+export { seedBadge } from './__tests__/badge-seeds.js';
 export { seedCompanyPolicy } from './__tests__/company-policy-seeds.js';
+export { seedReportEmail, seedSavedReport } from './__tests__/saved-report-seeds.js';
+export { PDF_BYTES, seedPriorLearning } from './__tests__/prior-learning-seeds.js';
+export { seedSkillPlan } from './__tests__/skill-plan-seeds.js';
 export * from './__tests__/course-seeds.js';
 export {
   finishedAt,

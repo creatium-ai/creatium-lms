@@ -54,13 +54,17 @@ describe('the unsaved changes this tab keeps', () => {
       anItem(1, 'Lab', {
         optional: true,
         hidden: true,
+        textAbove: 'Read this first.',
         content: { kind: 'scorm' },
         package: shown,
       }),
     ];
-    const modules = [{ id: moduleId(1), title: 'One', hidden: true, items }];
+    const modules = [
+      { id: moduleId(1), title: 'One', hidden: true, textBelow: 'Well done.', items },
+    ];
     const show = { do: 'hide', of: 'item', key: items[0]!.id, hidden: false } as const;
-    const edit = withChange(editOf(theModules({ modules })), show);
+    const write = { do: 'write_text', of: 'module', key: moduleId(1), text: null } as const;
+    const edit = [show, write].reduce(withChange, editOf(theModules({ modules })));
     keepEdit(ADMIN, course(1), edit);
     expect(readKeptEdit(ADMIN, course(1))).toEqual(edit);
   });

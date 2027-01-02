@@ -38,4 +38,9 @@ export class CourseFilePage {
   async choose(path: string): Promise<void> {
     await this.main.locator('input[type="file"]').setInputFiles(path);
   }
+
+  /** Makes the draft of a file that was chosen and is good. */
+  async make(): Promise<void> {
+    await this.button('Make a draft').click();
+  }
 }

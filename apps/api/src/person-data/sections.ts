@@ -1,4 +1,7 @@
+import { COMPANY_SECTIONS } from './company-sections.js';
 import { LESSON_SECTIONS } from './lesson-sections.js';
+import { PRIOR_SECTIONS } from './prior-sections.js';
+import { REPORT_SECTIONS } from './report-sections.js';
 import {
   SINCE,
   HOW,
@@ -30,6 +33,10 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
     title: 'Details your company added',
     columns: [['field', 'Field'], ['value', 'Value'], CHANGED],
   },
+  work: {
+    title: 'Work',
+    columns: [['direct_manager', 'Direct manager'], ['start_date', 'Start date'], CHANGED],
+  },
   roles: { title: 'Roles', columns: [['role', 'Role'], ['team', 'Only for team'], HOW, SINCE] },
   teams: { title: 'Teams', columns: [['team', 'Team'], HOW, SINCE] },
   groups: { title: 'Groups', columns: [['group', 'Group'], HOW, SINCE] },
@@ -44,6 +51,7 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
     title: 'Survey answers sent with your name',
     columns: [COURSE, ['answered_at', 'Answered']],
   },
+  ...PRIOR_SECTIONS,
   enrollments: {
     title: 'Enrollments',
     columns: [
@@ -53,6 +61,10 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['completed_at', 'Completed'],
       ['removed_at', 'Removed'],
     ],
+  },
+  course_groups: {
+    title: 'Groups in courses',
+    columns: [COURSE, ['group', 'Group'], SINCE],
   },
   course_requests: {
     title: 'Courses asked for',
@@ -115,16 +127,18 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
     title: 'Consent answers',
     columns: [SERVICE, ANSWER, ['by', 'By'], ['recorded_at', 'When']],
   },
-  accepted_policies: {
-    title: 'Accepted policies',
-    columns: [
-      ['policy', 'Policy'],
-      ['version', 'Version'],
-      ['accepted_at', 'Accepted'],
-    ],
-  },
+  ...COMPANY_SECTIONS,
+  ...REPORT_SECTIONS,
   notification_groups: { title: 'Notification groups', columns: [['group', 'Group'], SINCE] },
   notification_people: { title: 'Chosen for notifications', columns: [['created_at', 'Chosen']] },
+  notices_off: {
+    title: 'Emails and alerts you turned off',
+    columns: [
+      ['notice', 'About'],
+      ['channel', 'Sent by'],
+      ['created_at', 'Turned off'],
+    ],
+  },
   devices: {
     title: 'Phones for alerts',
     columns: [
