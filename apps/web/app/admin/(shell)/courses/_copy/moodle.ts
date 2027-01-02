@@ -32,7 +32,8 @@ export const WHY: Readonly<Record<MoodleLeftOut['why'], string>> = {
   too_long: 'These are too long for one page:',
   no_place: 'There was no more room for these. A course holds up to 50 modules and 200 lessons:',
   parts: 'These are in the course, without some pictures, links, media or words:',
-  restriction: 'These were limited to some people or days in Moodle, and are not here:',
+  restriction:
+    'These were limited to some people or days in Moodle. What is here of them is open to everyone in the course:',
 };
 
 const KINDS: Readonly<Record<string, string>> = {
