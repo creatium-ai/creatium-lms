@@ -126,7 +126,7 @@ test.describe('changing pages', () => {
     await change(request, token, { action: 'no-connectors' });
     await change(request, token, SLOW);
     await learner.open('/learner');
-    await expect(learner.main.getByRole('heading', { name: /^Welcome/ })).toBeVisible();
+    await expect(learner.main.getByRole('heading', { name: 'No courses yet' })).toBeVisible();
     const first = await shapesOnTheWayTo(page, 'Settings');
     await expect(
       page.getByRole('heading', { name: 'What coaches and roleplays remember' }),
