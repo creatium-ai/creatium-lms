@@ -71,7 +71,7 @@ import { answerHandIns, isHandInsPath } from './hand-ins-trainer.ts';
 import { answerCourseGroups, isCourseGroupsPath } from './course-groups.ts';
 import { answerSurvey, isSurveyPath } from './survey.ts';
 import { answerSetup } from './setup.ts';
-import { SIGN_IN_PAGE, SIGN_IN_PAGE_PATH } from './sign-in-page.ts';
+import { afterSignOut, SIGN_IN_PAGE, SIGN_IN_PAGE_PATH } from './sign-in-page.ts';
 import { answerUploads, isUploadsPath } from './video-uploads.ts';
 import { answerTeamRequests, isTeamRequestPath } from './team-requests.ts';
 
@@ -129,10 +129,13 @@ function answerMe(req: IncomingMessage, res: ServerResponse): void {
 }
 
 function answerRest(req: IncomingMessage, res: ServerResponse, url: URL): void {
+  const signedOut = afterSignOut(url);
   if (url.pathname === '/me') {
     answerMe(req, res);
   } else if (url.pathname === SIGN_IN_PATH) {
     res.writeHead(302, { location: allowed(url) }).end();
+  } else if (signedOut !== null) {
+    res.writeHead(302, { location: signedOut }).end();
   } else if (url.pathname === SIGN_IN_PAGE_PATH) {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(SIGN_IN_PAGE);
   } else if (url.pathname === '/__calls') {

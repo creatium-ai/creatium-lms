@@ -33,6 +33,9 @@ function added(token: string, sent: unknown): Answer {
   if (!course) {
     return failure('not_found');
   }
+  if (!course.published) {
+    return failure('conflict');
+  }
   const list = listOf(token);
   const shared = madeOnce(list, addKey, () => {
     const id = crypto.randomUUID();

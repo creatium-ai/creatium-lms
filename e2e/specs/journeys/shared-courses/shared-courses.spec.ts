@@ -10,7 +10,7 @@ import { AdminShellPage } from '../../../pages/admin-shell-page';
 const PATH = '/admin/settings/outside-tools';
 const TITLE = 'Courses for another LMS (LTI 1.3)';
 const NAME = 'Partner campus';
-const COURSE = 'Product tour';
+const COURSE = 'Handling price objections';
 const OTHER = 'https://campus.example.org';
 
 test.skip(noMockApi, 'the courses for another LMS are made in the mock API');
