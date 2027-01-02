@@ -21,8 +21,12 @@ function accessRefusal(answer: ClientResult<Playable>): Stopped | null {
   return ACCESS_REFUSED.has(failure.code) || isForTheGuard(failure) ? failure : null;
 }
 
-function elapsedTotal(answer: ClientResult<Playable>): number | null {
-  return answer.ok ? (answer.data.attempt?.timeSpentSeconds ?? null) : null;
+function currentAttempt(answer: ClientResult<Playable>, id: string, attemptId: string) {
+  if (!answer.ok || !answer.data.available || answer.data.course.id !== id) {
+    return null;
+  }
+  const { attempt } = answer.data;
+  return attempt?.attemptId === attemptId ? attempt : null;
 }
 
 function missedProgress({ retrying, waiting }: ReporterView): true | undefined {
@@ -31,7 +35,7 @@ function missedProgress({ retrying, waiting }: ReporterView): true | undefined {
 
 /** The existing read on return can catch lost access even when a paused player has nothing to save. */
 export function useVideoReturn(
-  read: LivePlayable['read'],
+  live: LivePlayable,
   session: RefObject<VideoSession | null>,
   latest: RefObject<ReporterView>,
   flag: SessionHooks['flag'],
@@ -42,16 +46,24 @@ export function useVideoReturn(
     const mine = ++turn.current;
     const player = session.current;
     const before = latest.current.server;
-    const answer = await read();
+    const answer = await live.read();
     if (player === null || session.current !== player || mine !== turn.current) {
       return null;
     }
     const stopped = accessRefusal(answer);
-    if (stopped && latest.current.server === before) {
-      denied.current = player;
-      flag({ refused: { ...stopped, unsaved: missedProgress(latest.current) } });
+    if (stopped) {
+      if (latest.current.server === before) {
+        denied.current = player;
+        flag({ refused: { ...stopped, unsaved: missedProgress(latest.current) } });
+      }
+      return null;
     }
-    return stopped ? null : elapsedTotal(answer);
+    const attempt = currentAttempt(answer, live.course.course.id, before.attemptId);
+    if (!attempt) {
+      return null;
+    }
+    player.confirm(attempt);
+    return attempt.timeSpentSeconds;
   });
   return { total, denied };
 }

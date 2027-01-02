@@ -1380,6 +1380,49 @@ describe('turning the phone', () => {
   });
 });
 
+describe('a video report whose reply was lost before returning to the tab', () => {
+  const attempt = attemptProgress({
+    progress: 650 / 720,
+    timeSpentSeconds: 650,
+    completedAt: DONE,
+  });
+  const completed = myCourse({ state: 'completed', completedAt: DONE, attempt });
+  const returned = async (course: MyCourse) => {
+    const earlier = attemptProgress({ progress: 620 / 720, timeSpentSeconds: 620 });
+    launches({ ok: true, data: launchAnswer({ attempt: earlier }) });
+    vi.mocked(sendProgress).mockResolvedValue(refused('offline', 0));
+    show();
+    await begin();
+    await play(30);
+    expect(screen.getByText(NOT_SAVED)).toBeTruthy();
+    readCourseAnswers(course);
+    await returnToVideo();
+    expect(readCourse).toHaveBeenCalledOnce();
+  };
+
+  it('accepts confirmed completion for this attempt without sending the report again', async () => {
+    await returned(completed);
+    expect(screen.queryByText(NOT_SAVED)).toBeNull();
+    expect(screen.getByText(COMPLETED)).toBeTruthy();
+    expect(bar().getAttribute('aria-valuenow')).toBe('100');
+    expect(document.activeElement).toBe(video());
+    await pass(35_000);
+    expect(sendProgress).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['another attempt', { ...completed, attempt: { ...attempt, attemptId: LAUNCH_ID } }],
+    ['another course', { ...completed, course: { ...completed.course, id: LAUNCH_ID } }],
+    ['an incomplete attempt', myCourse({ attempt: { ...attempt, completedAt: null } })],
+  ] as const)('keeps the retry after reading %s', async (_why, course) => {
+    await returned(course);
+    expect(screen.queryByText(COMPLETED)).toBeNull();
+    expect(screen.getByText(NOT_SAVED)).toBeTruthy();
+    await pass(3000);
+    expect(sendProgress).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('how much is left, once the course is completed', () => {
   // The server forgives the last second, so a completed course can hold a little under its target.
   const DONE_SHORT = attemptProgress({ progress: 0.89, completedAt: DONE });

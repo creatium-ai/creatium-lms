@@ -230,6 +230,31 @@ describe('what a player shows', () => {
 });
 
 describe('completion arriving while the video still plays', () => {
+  it('ignores a late report failure once a read confirms completion', async () => {
+    const player = setUp();
+    player.reporter.now();
+    player.reporter.confirm(attemptProgress({ completedAt: DONE }));
+    await player.answer(OFFLINE);
+    await player.pass(EVERY);
+    expect(player.view()).toMatchObject({
+      server: { completedAt: DONE },
+      waiting: false,
+      retrying: false,
+    });
+    expect(player.sent).toHaveLength(1);
+  });
+
+  it.each(['unauthenticated', 'launch_superseded'])(
+    'keeps a %s refusal on return',
+    async (code) => {
+      const player = setUp();
+      player.reporter.now();
+      await player.answer(refused(code, code === 'unauthenticated' ? 401 : 409));
+      player.reporter.confirm(attemptProgress({ completedAt: DONE }));
+      expect(player.view()).toMatchObject({ server: { completedAt: null }, stopped: { code } });
+    },
+  );
+
   it('shows the completion the server recorded', async () => {
     const player = setUp();
     player.reporter.wake();
