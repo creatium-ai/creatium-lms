@@ -240,6 +240,10 @@ export const ENGLISH_BEFORE = {
       title: 'Sign-in did not finish',
       body: 'It may have taken too long, or been opened in another tab. Sign in again. If it keeps happening, tell your administrator.',
     },
+    other_lms_failed: {
+      title: 'The course did not open',
+      body: 'Go back to your other LMS and open the course again, in a new window. If it keeps happening, tell your administrator there.',
+    },
     sign_in_unavailable: {
       title: 'The sign-in server is not answering',
       body: 'Wait a minute, then sign in again.',
