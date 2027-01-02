@@ -1,40 +1,38 @@
 import { nobodyIn } from '../audit-actor.js';
 import { recordAudit, type Transaction } from '../audit.js';
 import { openOrganisation } from '../company-access.js';
-import { and, eq, exists, inArray, isNotNull, isNull, lt, notInArray, sql } from 'drizzle-orm';
-import { connectorConnections, users } from '../schema.js';
+import { and, inArray, isNotNull, isNull, lt, notInArray, sql } from 'drizzle-orm';
+import { rowsOf } from '../courses/raw.js';
+import { connectorConnections } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { type SealedKey } from './connections.js';
-
-export interface EndedConnection extends SealedKey {
-  organisationId: string;
-  userId: string | null;
-  provider: string;
-  readyMadeClientId: string | null;
-}
 
 /** Long enough to put back a setting that was lost by mistake. */
 export const DAYS_WITHOUT_APP = 7;
 
-const deleteEnded = async (tx: Transaction) => {
-  const ended = tx
-    .select({ id: users.id })
-    .from(users)
-    .where(and(eq(users.id, connectorConnections.userId), eq(users.status, 'deactivated')));
-  return tx
-    .delete(connectorConnections)
-    .where(and(exists(ended), openOrganisation(connectorConnections.organisationId)))
-    .returning({
-      organisationId: connectorConnections.organisationId,
-      userId: connectorConnections.userId,
-      provider: connectorConnections.provider,
-      sealedKey: connectorConnections.sealedKey,
-      sealedWith: connectorConnections.sealedWith,
-      readyMadeClientId: connectorConnections.readyMadeClientId,
-    });
-};
+interface EndedAccount {
+  organisationId: string;
+  userId: string | null;
+  provider: string;
+}
 
-type EndedAccount = Pick<EndedConnection, 'organisationId' | 'userId' | 'provider'>;
+/** One statement, so no key is gone without waiting to be revoked. */
+const moveKeys = (tx: Transaction): Promise<EndedAccount[]> =>
+  rowsOf<EndedAccount>(
+    tx,
+    sql`
+    with ended as (
+      delete from connector_connections c using users u
+      where u.id = c.user_id and u.status = 'deactivated'
+        and ${openOrganisation(sql`c.organisation_id`)}
+      returning c.*
+    ), waiting as (
+      insert into ended_connector_keys
+        (id, organisation_id, user_id, provider, sealed_key, sealed_with, ready_made_client_id)
+      select id, organisation_id, user_id, provider, sealed_key, sealed_with, ready_made_client_id
+      from ended
+    )
+    select organisation_id as "organisationId", user_id as "userId", provider from ended`,
+  );
 
 /** A record of each, about the person whose account it was. Nobody did it. */
 async function recordEnded(tx: Transaction, ended: readonly EndedAccount[]): Promise<void> {
@@ -53,15 +51,12 @@ async function recordEnded(tx: Transaction, ended: readonly EndedAccount[]): Pro
 }
 
 /**
- * Deletes the own accounts of everyone who was deactivated or removed, with what was read from
- * them. The sealed keys are returned, to be revoked. Two servers never get the same one.
+ * Disconnects the own accounts of everyone who was deactivated or removed. What was read from them
+ * is deleted, and their keys wait to be revoked. All of them at once: whoever is active again while
+ * the first key is revoked is disconnected already, and connects again.
  */
-export function removeEndedConnections(db: Database): Promise<EndedConnection[]> {
-  return db.transaction(async (tx) => {
-    const gone = await deleteEnded(tx);
-    await recordEnded(tx, gone);
-    return gone;
-  });
+export function endConnections(db: Database): Promise<void> {
+  return db.transaction(async (tx) => recordEnded(tx, await moveKeys(tx)));
 }
 
 /**

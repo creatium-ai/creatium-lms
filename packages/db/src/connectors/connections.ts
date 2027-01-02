@@ -6,6 +6,7 @@ import { connectorApps, connectorConnections, connectorRecords } from '../schema
 import { type Database } from '../sign-in.js';
 import { whyNotThrough, type MadeThrough } from './app-connections.js';
 import { appOf } from './apps.js';
+import { finishRefusal } from './sign-ins.js';
 import { settleConsents, stillStands, type CoachSource, type CoachYes } from './coach-use.js';
 
 export interface SealedKey {
@@ -27,10 +28,8 @@ const summary = {
   lastSyncedAt: connectorConnections.lastSyncedAt,
   coachesMayUse: connectorConnections.coachesMayUse,
 };
-export type ConnectorConnection = Pick<
-  typeof connectorConnections.$inferSelect,
-  keyof typeof summary
-> & { records: number };
+type ConnectionRow = typeof connectorConnections.$inferSelect;
+export type ConnectorConnection = Pick<ConnectionRow, keyof typeof summary> & { records: number };
 
 const ownedBy = ({ organisationId, userId }: ConnectionOwner) =>
   and(
@@ -43,14 +42,9 @@ const ownedBy = ({ organisationId, userId }: ConnectionOwner) =>
 const connectionOf = (owner: ConnectionOwner, provider: string) =>
   and(ownedBy(owner), eq(connectorConnections.provider, provider));
 
-export async function listConnections(
-  db: Database,
-  owner: ConnectionOwner,
-): Promise<ConnectorConnection[]> {
-  const count = db.$count(
-    connectorRecords,
-    eq(connectorRecords.connectionId, connectorConnections.id),
-  );
+export async function listConnections(db: Database, owner: ConnectionOwner) {
+  const linked = eq(connectorRecords.connectionId, connectorConnections.id);
+  const count = db.$count(connectorRecords, linked);
   return db
     .select({ ...summary, records: count })
     .from(connectorConnections)
@@ -124,7 +118,8 @@ export function saveOwnConnection(
   actor: PeopleActor,
   policy: PeoplePolicy,
   { agreed, ...connection }: OwnConnection,
-): Promise<'saved' | 'not_allowed' | 'no_app' | 'other_app'> {
+  finishId?: string,
+): Promise<'saved' | 'not_allowed' | 'no_app' | 'other_app' | 'revoking' | 'invalidated'> {
   return db.transaction(async (tx) => {
     if (!(await openScene(tx, actor, policy))) {
       return 'not_allowed';
@@ -141,6 +136,10 @@ export function saveOwnConnection(
       return problem;
     }
     const person = { organisationId, userId };
+    const refused = await finishRefusal(tx, person, connection.provider, finishId);
+    if (refused) {
+      return refused;
+    }
     // They may have said no in the meantime, on another page.
     const mayUse = agreed?.to.length ? await stillStands(tx, person, agreed) : null;
     const { id: targetId, coachesMayUse } = await putConnection(tx, person, connection, mayUse);

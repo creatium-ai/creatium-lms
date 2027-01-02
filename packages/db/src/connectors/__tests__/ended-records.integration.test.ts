@@ -1,5 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { withStatus } from '../../__tests__/enrolment-rules.js';
 import { auditAbout } from '../../__tests__/people.js';
 import {
@@ -8,8 +8,8 @@ import {
   seedPerson,
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
-import { connectorConnections } from '../../schema.js';
-import { DAYS_WITHOUT_APP, removeEndedConnections, removeLeftBehind } from '../ended.js';
+import { connectorConnections, endedConnectorKeys } from '../../schema.js';
+import { DAYS_WITHOUT_APP, endConnections, removeLeftBehind } from '../ended.js';
 
 let t: OpenTestDb;
 let org: string;
@@ -36,7 +36,7 @@ const providersOf = async (userId: string) =>
 it('records whose account was disconnected and at which provider, by nobody', async () => {
   const left = await personWith('deactivated', 'google_drive');
 
-  await removeEndedConnections(t.db);
+  await endConnections(t.db);
 
   expect(await auditAbout(t.db, left)).toEqual([
     {
@@ -54,11 +54,39 @@ it('records each account once, and nothing of somebody who is still here', async
   const left = await personWith('deactivated', 'google_drive', 'linear');
   const here = await personWith('active', 'google_drive');
 
-  await removeEndedConnections(t.db);
-  await removeEndedConnections(t.db);
+  await endConnections(t.db);
+  await endConnections(t.db);
 
   expect((await providersOf(left)).sort()).toEqual(['google_drive', 'linear']);
   expect(await providersOf(here)).toEqual([]);
+});
+
+describe('a stop before the record is written', () => {
+  const removeTrigger = sql`drop trigger if exists refuse on audit_events`;
+  beforeEach(async () => {
+    await t.db.execute(sql`create or replace function refuse() returns trigger language plpgsql as
+      $$ begin raise exception 'no record'; end $$`);
+    await t.db.execute(sql`create trigger refuse before insert on audit_events
+      for each row execute function refuse()`);
+  });
+  afterEach(() => t.db.execute(removeTrigger));
+
+  it('leaves the account connected, and the next run ends it with one record', async () => {
+    const left = await personWith('deactivated', 'google_drive');
+    const stored = async () => ({
+      connections: await t.db.$count(connectorConnections, eq(connectorConnections.userId, left)),
+      keys: await t.db.$count(endedConnectorKeys, eq(endedConnectorKeys.userId, left)),
+      records: (await providersOf(left)).length,
+    });
+
+    await expect(endConnections(t.db)).rejects.toThrow();
+    expect(await stored()).toEqual({ connections: 1, keys: 0, records: 0 });
+
+    await t.db.execute(removeTrigger);
+    await endConnections(t.db);
+    await endConnections(t.db);
+    expect(await stored()).toEqual({ connections: 0, keys: 1, records: 1 });
+  });
 });
 
 describe('the server no longer has its ready-made app', () => {

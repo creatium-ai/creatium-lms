@@ -1,6 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
-  type BeforeRequest,
   type PersonalProvider,
   type ProviderApp,
   type RecordConnector,
@@ -8,6 +7,7 @@ import {
 } from '@open-lms/connectors';
 import {
   findApp,
+  finishSignIn,
   resealApp,
   startSignIn,
   takeSignIn,
@@ -18,7 +18,7 @@ import {
 import { type Connectors } from './settings.js';
 
 const FINISH_MS = 25_000;
-const REVOKE_MS = 5000;
+export const REVOKE_MS = 5000;
 // An admin waits for this one.
 const ASK_ABOUT_APP_MS = 8000;
 
@@ -155,6 +155,7 @@ export interface Finished {
   /** They were told that coaches may use what is read, and went on. */
   coachesMayUse: boolean;
   beganAt: Date;
+  finishId: string;
   readyMadeClientId: string | null;
   /** The organisation's own app the token is made through. Null for the ready-made one. */
   ownClientId: string | null;
@@ -169,9 +170,13 @@ export async function resumeSignIn(
   person: SignInOwner,
   { state, code }: { state: string; code: string },
 ): Promise<Finished | undefined> {
-  const taken = await takeSignIn(db, person, sha256(state).digest('hex'));
+  const finishId = randomBytes(32).toString('hex');
+  const taken = await takeSignIn(db, person, sha256(state).digest('hex'), finishId);
   const provider = taken && personalProvider(connectors, taken.provider);
   if (!provider || !connectors.personal) {
+    if (taken) {
+      await finishSignIn(db, person, finishId);
+    }
     return undefined;
   }
   const owner = { ...person, provider: provider.id, use: 'sign_in' } as const;
@@ -179,6 +184,7 @@ export async function resumeSignIn(
   const verifier = verifierOf(connectors.box.open(taken, owner), used?.app);
   const { readyMadeClientId, coachesMayUse, beganAt } = taken;
   if (!verifier || !used || used.readyMadeClientId !== readyMadeClientId) {
+    await finishSignIn(db, person, finishId);
     return undefined;
   }
   const { app } = used;
@@ -193,7 +199,7 @@ export async function resumeSignIn(
     return lasting;
   };
   const ownClientId = readyMadeClientId === null ? app.clientId : null;
-  return { provider, coachesMayUse, beganAt, readyMadeClientId, ownClientId, token };
+  return { provider, coachesMayUse, beganAt, readyMadeClientId, ownClientId, finishId, token };
 }
 
 /**
@@ -206,14 +212,16 @@ export async function forgetToken(
   connectors: Connectors,
   { organisationId, provider: id, readyMadeClientId }: AccountOf,
   token: string | undefined,
-  beforeRequest?: BeforeRequest,
+  mayRevoke?: (token: string) => Promise<boolean>,
 ): Promise<boolean> {
   const provider = personalProvider(connectors, id);
   if (!provider || token === undefined || readyMadeClientId !== null) {
     return false;
   }
   const used = await appFor(db, connectors, organisationId, id);
-  await beforeRequest?.();
+  if (mayRevoke && !(await mayRevoke(token))) {
+    return false;
+  }
   return provider.revoke(token, AbortSignal.timeout(REVOKE_MS), used?.app).then(
     () => true,
     () => false,

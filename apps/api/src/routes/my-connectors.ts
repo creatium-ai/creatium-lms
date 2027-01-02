@@ -9,6 +9,7 @@ import {
   FinishSignInBody,
 } from '@open-lms/contracts';
 import {
+  finishSignIn,
   listApps,
   listConnections,
   removeConnection,
@@ -40,9 +41,9 @@ import {
   PATH,
   personOf,
   refused,
+  saveRefusal,
+  tooLate,
 } from './my-connector-parts.js';
-
-const tooLate = () => refused('This sign-in is no longer valid. Connect again');
 
 async function tokenOf({ provider: { name }, token }: Finished): Promise<string> {
   try {
@@ -102,21 +103,24 @@ function registerFinish(api: Api, db: () => Database, connectors: Connectors): v
       if (!finished) {
         throw tooLate();
       }
-      const { id, name } = finished.provider;
-      const token = await tokenOf(finished);
-      const sealed = connectors.box.seal(token, { ...person, provider: id });
-      const actor = actorOf(principal, requestId);
-      const { readyMadeClientId, ownClientId, coachesMayUse, beganAt: at } = finished;
-      const agreed = coachesMayUse ? { to: coachSourcesOf(connectors, id), at } : undefined;
-      const connection = { provider: id, ...sealed, agreed, readyMadeClientId, ownClientId };
-      const result = await saveOwnConnection(db(), actor, OWN, connection);
-      if (result === 'other_app') {
-        throw tooLate();
+      try {
+        const { id, name } = finished.provider;
+        const token = await tokenOf(finished);
+        const sealed = connectors.box.seal(token, { ...person, provider: id });
+        const actor = actorOf(principal, requestId);
+        const { readyMadeClientId, ownClientId, coachesMayUse, beganAt: at } = finished;
+        const agreed = coachesMayUse ? { to: coachSourcesOf(connectors, id), at } : undefined;
+        const connection = { provider: id, ...sealed, agreed, readyMadeClientId, ownClientId };
+        const result = await saveOwnConnection(db(), actor, OWN, connection, finished.finishId);
+        if (result !== 'saved') {
+          throw saveRefusal(result);
+        }
+        return { provider: id, name };
+      } catch (err) {
+        // A later sign-in can already own this row. Cleanup only our marker.
+        await finishSignIn(db(), person, finished.finishId).catch(() => undefined);
+        throw err;
       }
-      if (result !== 'saved') {
-        throw result === 'no_app' ? notOffered() : forbidden();
-      }
-      return { provider: id, name };
     },
   });
 }

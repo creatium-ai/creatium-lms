@@ -82,6 +82,36 @@ export const connectorConnections = pgTable(
   ],
 );
 
+/**
+ * The key of an own connection that ended because the person was deactivated or removed, until its
+ * provider was asked to forget it. Kept apart from the connections, so nothing reads with it and
+ * the person can connect again meanwhile.
+ */
+export const endedConnectorKeys = pgTable(
+  'ended_connector_keys',
+  {
+    /** The id the connection had. */
+    id: uuid('id').primaryKey(),
+    organisationId: uuid('organisation_id').notNull(),
+    userId: uuid('user_id').notNull(),
+    provider: text('provider').notNull(),
+    sealedKey: text('sealed_key').notNull(),
+    sealedWith: text('sealed_with').notNull(),
+    readyMadeClientId: text('ready_made_client_id'),
+    /** When a server may next take it. While one has it, when its turn is over. */
+    nextTryAt: timestamp('next_try_at', { withTimezone: true }).notNull().defaultNow(),
+    /** How often a server took it. */
+    tries: integer('tries').notNull().default(0),
+  },
+  (t) => [
+    foreignKey({
+      name: 'ended_connector_keys_user_fk',
+      columns: [t.userId, t.organisationId],
+      foreignColumns: [users.id, users.organisationId],
+    }).onDelete('cascade'),
+  ],
+);
+
 /** The title, link and readers of one record at the source. There is no column for its content. */
 export const connectorRecords = pgTable(
   'connector_records',

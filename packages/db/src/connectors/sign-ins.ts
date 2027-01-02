@@ -1,7 +1,10 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, ne, sql, type SQL } from 'drizzle-orm';
+import { type Transaction } from '../audit.js';
 import { connectorSignIns } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type SealedKey } from './connections.js';
+import { revoking } from './ended-keys.js';
+import { finishSignIn } from './finish-marker.js';
 
 const SIGN_IN_MINUTES = 10;
 const SIGN_IN_TIME = sql`make_interval(mins => ${SIGN_IN_MINUTES})`;
@@ -49,30 +52,60 @@ export async function takeSignIn(
   db: Database,
   { organisationId, userId }: SignInOwner,
   stateHash: string,
+  finishId: string,
 ): Promise<BegunSignIn | undefined> {
-  const [taken] = await db
-    .delete(connectorSignIns)
-    .where(
-      and(
-        eq(connectorSignIns.organisationId, organisationId),
-        eq(connectorSignIns.userId, userId),
-        eq(connectorSignIns.stateHash, stateHash),
-      ),
-    )
-    .returning({
-      provider: connectorSignIns.provider,
-      sealedKey: connectorSignIns.sealedKey,
-      sealedWith: connectorSignIns.sealedWith,
-      coachesMayUse: connectorSignIns.coachesMayUse,
-      readyMadeClientId: connectorSignIns.readyMadeClientId,
-      beganAt: sql<Date>`${connectorSignIns.expiresAt} - ${SIGN_IN_TIME}`.mapWith(
-        connectorSignIns.expiresAt,
-      ),
-      inTime: sql<boolean>`${connectorSignIns.expiresAt} > now()`,
-    });
-  if (!taken?.inTime) {
-    return undefined;
+  const table = connectorSignIns;
+  const matches = and(
+    eq(table.organisationId, organisationId),
+    eq(table.userId, userId),
+    eq(table.stateHash, stateHash),
+    ne(table.sealedKey, ''),
+    sql`${table.expiresAt} > clock_timestamp()`,
+  );
+  return db.transaction(async (tx) => {
+    const [attempt] = await tx.select({ provider: table.provider }).from(table).where(matches);
+    if (!attempt || (await revoking(tx, { organisationId, userId }, attempt.provider))) {
+      return undefined;
+    }
+    const [taken] = await tx
+      .select({
+        provider: table.provider,
+        sealedKey: table.sealedKey,
+        sealedWith: table.sealedWith,
+        coachesMayUse: table.coachesMayUse,
+        readyMadeClientId: table.readyMadeClientId,
+        beganAt: sql<Date>`${table.expiresAt} - ${SIGN_IN_TIME}`.mapWith(table.expiresAt),
+      })
+      .from(table)
+      .where(matches)
+      .for('update');
+    return taken && (await markFinished(tx, matches, finishId)) ? taken : undefined;
+  });
+}
+
+/** The original browser state is gone. Retain only a server-side finish marker. */
+async function markFinished(tx: Transaction, matches: SQL | undefined, finishId: string) {
+  const table = connectorSignIns;
+  const [marked] = await tx
+    .update(table)
+    .set({ stateHash: finishId, sealedKey: '', sealedWith: '' })
+    .where(matches)
+    .returning({ stateHash: table.stateHash });
+  return Boolean(marked);
+}
+
+/** Check the grant family before accepting a provider response. */
+export async function finishRefusal(
+  tx: Transaction,
+  person: SignInOwner,
+  provider: string,
+  finishId: string | undefined,
+) {
+  if (await revoking(tx, person, provider)) {
+    return 'revoking' as const;
   }
-  const { inTime: _, ...signIn } = taken;
-  return signIn;
+  if (finishId && !(await finishSignIn(tx, person, finishId, true))) {
+    return 'invalidated' as const;
+  }
+  return undefined;
 }
