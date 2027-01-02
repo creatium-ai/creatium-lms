@@ -34,14 +34,15 @@ it('serves only the logo through the same picture handler as the signed-in pages
   expect(result.status).toBe(200);
   expect(await result.text()).toBe('picture');
   expect(result.headers.get('content-type')).toBe('image/png');
-  expect(result.headers.get('cache-control')).toContain('private');
+  // Long enough for the next step of a sign-in to have it at once.
+  expect(result.headers.get('cache-control')).toBe('private, max-age=60');
   expect(result.headers.get('x-content-type-options')).toBe('nosniff');
   const [url, options] = send.mock.calls[0]!;
   expect(url).toBe('https://api.example.org/companies/north-1/logo');
   expect(new Headers(options?.headers).has('authorization')).toBe(false);
 });
 
-it('checks a saved link after closure while the other company still has its logo', async () => {
+it('answers no longer after closure while the other company still has its logo', async () => {
   let closed = false;
   send.mockImplementation(async (url) => {
     if (closed && String(url).endsWith('/acme/logo')) {
@@ -55,9 +56,9 @@ it('checks a saved link after closure while the other company still has its logo
   });
   const before = await logo('acme');
   expect(before.status).toBe(200);
-  expect(before.headers.get('cache-control')).toContain('no-store');
   closed = true;
-  expect((await logo('acme')).status).toBe(404);
+  const after = await logo('acme');
+  expect([after.status, after.headers.get('cache-control')]).toEqual([404, 'no-store']);
   expect((await logo('birch')).status).toBe(200);
 });
 
