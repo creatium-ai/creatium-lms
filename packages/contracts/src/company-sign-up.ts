@@ -3,6 +3,7 @@ import { CompanySlug } from './company-sign-in.js';
 import { NO_INVISIBLE_CHARACTERS } from './groups.js';
 import { InvitePasswordBody } from './invites.js';
 import { NewPersonBody } from './people.js';
+import { canBeSeen, NOT_SEEN } from './seen-name.js';
 import { CompleteSetup } from './setup.js';
 
 export const CompanySignUpStatus = z.object({
@@ -17,7 +18,10 @@ export type CompanyAddressSuggestion = z.infer<typeof CompanyAddressSuggestion>;
 
 /** A password never travels with the request for a code, including a resend. */
 export const CompanySignUpBody = z.strictObject({
-  name: CompleteSetup.shape.name.regex(NO_INVISIBLE_CHARACTERS).regex(/^[^\p{Zl}\p{Zp}]*$/u),
+  name: CompleteSetup.shape.name
+    .regex(NO_INVISIBLE_CHARACTERS)
+    .regex(/^[^\p{Zl}\p{Zp}]*$/u)
+    .refine(canBeSeen, NOT_SEEN),
   email: NewPersonBody.shape.email,
   slug: CompanySlug,
 });
