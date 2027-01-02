@@ -1,6 +1,6 @@
 # Connectors
 
-Let learners connect the tools they already use. The LMS then sees the names of their files, meetings, tickets and deals. It only reads, and it never keeps what is inside them.
+Let learners connect the tools they already use. The LMS then sees the names of their files, meetings, tickets and deals. It only reads, and it never keeps what is inside them, except a file that an author copies into a course.
 
 **Status:** built and tested with stand-ins. Not yet tried with a real account at each provider.
 
@@ -41,6 +41,10 @@ The API also needs the web address of your LMS in `LMS_WEB_URL`, starting with h
 3. Choose **Connect** on the tool's card, then enter the client ID and the client secret.
 
 Learners only see the tools you added.
+
+## Copy a file into a course
+
+With Google Drive or OneDrive set up, people who make courses can copy a PDF, Word or PowerPoint file from it. They sign in for that one file, and the LMS keeps its own copy. `docs/connectors.md` says what to add at Google.
 
 ## Take it away
 

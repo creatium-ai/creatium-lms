@@ -10,6 +10,8 @@ export type FileStage =
   | { kind: 'choosing' }
   | ({ kind: 'sending'; fileName: string } & Moving)
   | { kind: 'checking'; fileName: string }
+  /** From where the author picked it. Its name may only be known once it is here. */
+  | { kind: 'copying'; fileName: string | null; from: string }
   /** The LMS keeps it for a day, until something that has it is saved. */
   | { kind: 'ready'; file: LessonFile };
 

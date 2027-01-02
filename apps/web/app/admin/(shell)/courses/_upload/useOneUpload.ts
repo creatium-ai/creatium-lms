@@ -2,26 +2,26 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-export interface UploadRun<State> {
-  file: File;
+export interface UploadRun<State, Source = File> {
+  file: Source;
   now: () => number;
   signal: AbortSignal;
   /** Hears every change, and nothing more once the run is stopped. */
   onChange: (state: State) => void;
 }
 
-export interface OneUploadOptions<State> {
+export interface OneUploadOptions<State, Source = File> {
   /** Nothing is chosen. */
   start: State;
-  run: (run: UploadRun<State>) => Promise<void>;
+  run: (run: UploadRun<State, Source>) => Promise<void>;
   /** For a screen reader, when nothing else on the page says it. */
   words: { cancelled: string; next: string };
 }
 
-export interface OneUpload {
+export interface OneUpload<Source = File> {
   /** What just happened, when nothing else on the page says it. */
   said: string;
-  choose: (file: File) => void;
+  choose: (file: Source) => void;
   /** Another file was chosen that is not sent, so why the last one was refused is over. */
   forget: () => void;
   /** Sends the same file again, from its start. */
@@ -32,15 +32,19 @@ export interface OneUpload {
 }
 
 /** One upload at a time, in one piece, so stopping means starting again. */
-export function useOneUpload<State>({ start, run, words }: OneUploadOptions<State>) {
+export function useOneUpload<State, Source = File>({
+  start,
+  run,
+  words,
+}: OneUploadOptions<State, Source>) {
   const [state, setState] = useState(start);
   const [said, setSaid] = useState('');
   const current = useRef<AbortController | null>(null);
-  const chosen = useRef<File | null>(null);
+  const chosen = useRef<Source | null>(null);
   // Leaving the page ends the sending.
   useEffect(() => () => current.current?.abort(), []);
 
-  const choose = (file: File) => {
+  const choose = (file: Source) => {
     current.current?.abort();
     const mine = new AbortController();
     current.current = mine;
@@ -63,6 +67,6 @@ export function useOneUpload<State>({ start, run, words }: OneUploadOptions<Stat
     setSaid(words.next);
   };
   const forget = () => setState(start);
-  const upload: OneUpload = { said, choose, forget, retry, cancel, again };
+  const upload: OneUpload<Source> = { said, choose, forget, retry, cancel, again };
   return { state, ...upload };
 }

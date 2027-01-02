@@ -43,17 +43,22 @@ const tooLarge = (maxBytes: number): ApiError =>
     `The file is larger than the ${Math.floor(maxBytes / 1024 ** 2)} MB allowed`,
   );
 
-/** Only what the sender announced can be held against the limits before any of it is read. */
-function announced({ length }: RawBody, maxBytes: number): number {
-  if (length === undefined) {
-    throw new ApiError('validation_failed', 'The upload has to say its size (Content-Length)');
-  }
+/** Refuses a size that no lesson file can have. */
+export function checkSize(length: number, maxBytes: number): void {
   if (length === 0) {
     throw unsupportedFile();
   }
   if (length > maxBytes) {
     throw tooLarge(maxBytes);
   }
+}
+
+/** Only what the sender announced can be held against the limits before any of it is read. */
+function announced({ length }: RawBody, maxBytes: number): number {
+  if (length === undefined) {
+    throw new ApiError('validation_failed', 'The upload has to say its size (Content-Length)');
+  }
+  checkSize(length, maxBytes);
   return length;
 }
 

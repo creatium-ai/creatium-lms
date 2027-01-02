@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { type AddressInfo } from 'node:net';
+import { sendContent, type FakeContent } from './testing-content.js';
 import { asksOf, reroute, type Asks, type FakeProvider } from './testing-routes.js';
 
 /**
@@ -28,6 +29,8 @@ export interface FakeAccounts {
   requests: string[];
   /** Answers a request for an account's data. `search` is what a search was sent. */
   data: (account: string, url: URL, search?: unknown) => unknown;
+  /** Answers a request that is not for JSON, before `data` is asked. */
+  content?: (account: string, url: URL) => FakeContent | undefined;
   /** Who a token belongs to, at a provider that tells its app. */
   person: (account: string) => unknown;
   /** What came with the last request to take a token back. */
@@ -47,10 +50,15 @@ interface Pending {
 }
 interface Answer {
   status: number;
-  body: unknown;
+  body?: unknown;
+  content?: FakeContent;
 }
 
-const send = (res: ServerResponse, { status, body }: Answer) => {
+const send = (res: ServerResponse, { status, body, content }: Answer) => {
+  if (content) {
+    sendContent(res, content);
+    return;
+  }
   res.writeHead(status, { 'content-type': 'application/json' });
   res.end(body === undefined ? '' : JSON.stringify(body));
 };
@@ -144,6 +152,10 @@ async function dataAnswer(fake: FakeAccounts, req: IncomingMessage, url: URL): P
     return { status: fake.fail.status, body: fake.fail.body ?? {} };
   }
   const account = req.headers.authorization?.replace('Bearer read-', '') ?? '';
+  const content = fake.content?.(account, url);
+  if (content) {
+    return { status: 200, content };
+  }
   const search: unknown = req.method === 'POST' ? JSON.parse(await textOf(req)) : undefined;
   return { status: 200, body: fake.data(account, url, search) };
 }
