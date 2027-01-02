@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+import { readMyNotes } from '../../../_api/my-notes';
 import { VisuallyHidden } from '../../../admin/_ui/parts';
 import { RetryButton } from '../../../admin/_ui/StateActions';
 import { hasNoCourses } from '../../_courses/no-courses';
@@ -7,6 +9,7 @@ import { ACTIVE_COURSE } from '../../_courses/active-course';
 import { askedCourse } from '../../_courses/asked-course';
 import { findCourse } from '../../_home/active-course';
 import { learnerFailure, learnerPage, learnerTitle } from '../../_guard/learner-page';
+import { NotesLink } from '../../_notes/NotesLink';
 import { loadCourses, loadDueDates } from '../../_learning/load';
 import { currentTheme } from '../../_themes/current';
 import { RememberEmpty } from '../../_themes/known-empty';
@@ -15,6 +18,12 @@ import { MY_COURSES_TITLE } from '../../_ui/routes';
 import { WithCodes } from '../../_courses/WithCodes';
 import { enroll, joinWithCode } from './actions';
 import { OffersFocus } from './OffersFocus';
+
+/** Somebody taken off all their courses still has what they wrote there. */
+async function wayToNotes(hasNoCourse: boolean): Promise<ReactNode> {
+  const notes = hasNoCourse ? await readMyNotes() : null;
+  return notes?.ok && notes.data.items.length > 0 ? <NotesLink /> : null;
+}
 
 interface Props {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
@@ -67,6 +76,7 @@ export default learnerPage<Props>(async ({ me }, { searchParams }) => {
           />
         </WithCodes>
       )}
+      {await wayToNotes(empty)}
       <OffersFocus failed={offers === null} />
       <RememberEmpty screen="courses" isEmpty={offers !== null && empty} />
     </>

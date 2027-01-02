@@ -1,6 +1,7 @@
 import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { lockFollowers } from './followers.js';
 import { notDeleted, notDeletedIn } from './not-deleted.js';
 import { rowsOf, timeText } from './raw.js';
 import { matchesRemovalReview } from './removal-review.js';
@@ -104,7 +105,13 @@ const toRow = (written: WrittenEnrolment): EnrolmentRow => ({
  * One person into one course, by hand. Again changes nothing; a removed row comes back, without
  * the due date it had.
  */
-export async function enrol(db: Database, target: EnrolmentTarget): Promise<EnrolResult> {
+export const enrol = (db: Database, target: EnrolmentTarget): Promise<EnrolResult> =>
+  db.transaction(async (tx) => {
+    await lockFollowers(tx, target);
+    return write(tx, target);
+  });
+
+async function write(db: Database, target: EnrolmentTarget): Promise<EnrolResult> {
   const written = await rowsOf<WrittenEnrolment>(
     db,
     sql`insert into enrolments (organisation_id, user_id, course_id)

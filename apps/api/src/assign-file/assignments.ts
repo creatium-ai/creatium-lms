@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { type Assignment } from '@open-lms/db';
+import { type Assignment, type PersonAndCourse } from '@open-lms/db';
 import { type Judged } from './judge.js';
 import { instantOf } from './line-days.js';
 
@@ -16,6 +16,12 @@ export const assignmentsOf = (judged: readonly Judged[]): Assignment[] =>
           },
         ]
       : [],
+  );
+
+/** Who has the course of their line already. */
+export const keptOf = (judged: readonly Judged[]): PersonAndCourse[] =>
+  judged.flatMap(({ outcome, person, course }) =>
+    outcome === 'existing' && person && course ? [{ userId: person.id, courseId: course.id }] : [],
   );
 
 const sha256 = (what: string | Buffer): string => createHash('sha256').update(what).digest('hex');

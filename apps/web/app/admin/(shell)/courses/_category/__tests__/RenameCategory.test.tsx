@@ -115,6 +115,13 @@ describe('the dialog', () => {
     ).toBeTruthy();
   });
 
+  it('says whom the courses go to, and which due date counts for both', async () => {
+    await open();
+    expect(dialog().getByText(/they get these courses too/)).toBeTruthy();
+    await type('marketing');
+    expect(await dialog().findByText(/the due date of Marketing counts/)).toBeTruthy();
+  });
+
   it('counts one course as one', async () => {
     inUse.mockResolvedValue([
       { name: 'Marketing', count: 1 },

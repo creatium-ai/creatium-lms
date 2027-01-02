@@ -10,6 +10,7 @@ interface Visible {
   roles: Record<string, string[]>;
   /** By the id of the field. */
   own: Record<string, OwnValue['value'] | null>;
+  work: { managerId: string | null; startDate: string | null };
 }
 
 const visible = (person: Person): Visible => ({
@@ -19,7 +20,13 @@ const visible = (person: Person): Visible => ({
   hasSignedIn: person.hasSignedIn,
   roles: Object.fromEntries(person.roles.map(({ role, sources }) => [role, [...sources].sort()])),
   own: Object.fromEntries((person.ownFields ?? []).map(({ id, value }) => [id, value])),
+  work: {
+    managerId: person.work?.directManager?.id ?? null,
+    startDate: person.work?.startDate ?? null,
+  },
 });
+
+const orElse = <T>(change: T | undefined, before: T): T => (change === undefined ? before : change);
 
 function withRole(
   roles: Record<string, string[]>,
@@ -45,6 +52,10 @@ function expected(shown: Visible, action: PersonAction): Visible {
         displayName: action.changes.displayName?.trim() ?? shown.displayName,
         email: action.changes.email?.trim().toLowerCase() ?? shown.email,
         own: withValues(shown.own, action.changes.ownFields),
+        work: {
+          managerId: orElse(action.changes.directManagerId, shown.work.managerId),
+          startDate: orElse(action.changes.startDate, shown.work.startDate),
+        },
       };
     case 'deactivate':
       return { ...shown, status: 'deactivated' };
@@ -75,8 +86,12 @@ export function changedBehindYou(
 ): boolean {
   const before = visible(shown);
   const after = visible(fresh);
-  // Only some answers tell of the company's own fields.
-  const own = fresh.ownFields === undefined ? {} : null;
   const wanted = action ? expected(before, action) : before;
-  return sorted(own ? { ...wanted, own } : wanted) !== sorted(after);
+  // Only some answers tell of the company's own fields and of their work.
+  const told = {
+    ...wanted,
+    ...(fresh.ownFields === undefined ? { own: {} } : {}),
+    ...(fresh.work === undefined ? { work: after.work } : {}),
+  };
+  return sorted(told) !== sorted(after);
 }

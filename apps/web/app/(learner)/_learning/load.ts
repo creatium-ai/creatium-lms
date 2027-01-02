@@ -1,11 +1,13 @@
 import 'server-only';
 import { cache } from 'react';
-import type { CalendarLink } from '@open-lms/contracts';
+import type { CalendarLink, NoticeChoices } from '@open-lms/contracts';
 import type { MyCourseList } from '../../_api/my-course';
 import type { ApiResult } from '../../_api/call';
 import { readCalendarLink } from '../../_api/calendar-link';
 import { listMyConnections } from '../../_api/connections';
 import { listMyCourses, readMyProfile, readMySummary } from '../../_api/learning';
+import { readMySkillCourses } from '../../_api/my-skill-courses';
+import { readNoticeChoices } from '../../_api/notice-choices';
 import { connectorOf } from '../_connections/connection-copy';
 import { usesSample } from '../_home/uses-sample';
 import type { Connector, Course, CourseTotals, Learning, Upskill } from './model';
@@ -33,14 +35,21 @@ export const sampleCourse = (id: string): Course | undefined =>
 
 // The page and its browser-tab title both need the profile; one request asks the API once.
 export const loadProfile = cache(() => readMyProfile());
+const loadSkillCourses = cache(readMySkillCourses);
 
 /** One skill of the person's profile. `undefined` says there is no such skill in it. */
 export async function loadUpskill(skillId: string): Promise<ApiResult<Upskill | undefined>> {
   if (usesSample()) {
     return { ok: true, data: SAMPLE_UPSKILL.find(({ id }) => id === skillId) };
   }
-  const profile = await loadProfile();
-  return profile.ok ? { ok: true, data: upskillOf(profile.data, skillId) } : profile;
+  const [profile, found] = await Promise.all([loadProfile(), loadSkillCourses(skillId)]);
+  if (!profile.ok) {
+    return profile;
+  }
+  const upskill = upskillOf(profile.data, skillId, found.ok ? found.data.courses : []);
+  // An id of no skill has no courses either, and the profile says there is no such skill.
+  const coursesFailed = !found.ok && found.failure.code !== 'not_found';
+  return { ok: true, data: upskill && coursesFailed ? { ...upskill, coursesFailed } : upskill };
 }
 
 /** What the person's courses add up to. */
@@ -85,3 +94,9 @@ export async function loadConnectors(): Promise<ApiResult<readonly Connector[]>>
 /** Since when the person's calendar app may read their due dates. Sample courses have no calendar. */
 export const loadCalendarLink = async (): Promise<ApiResult<CalendarLink | undefined>> =>
   usesSample() ? { ok: true, data: undefined } : readCalendarLink();
+
+/** The emails and alerts the person gets. None when they cannot be read: the page stands without. */
+export async function loadNoticeChoices(): Promise<NoticeChoices['items'] | undefined> {
+  const answer = usesSample() ? null : await readNoticeChoices().catch(() => null);
+  return answer?.ok && answer.data.items.length > 0 ? answer.data.items : undefined;
+}

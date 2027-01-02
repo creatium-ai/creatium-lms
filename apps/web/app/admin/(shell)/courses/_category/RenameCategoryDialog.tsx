@@ -6,7 +6,13 @@ import { useId, type JSX } from 'react';
 import { VisuallyHidden } from '../../../_ui/parts';
 import { Problem } from '../_form/CourseForm';
 import { Form } from '../_form/styles';
-import { changesText, mergeText, RENAME_COPY as C, renameTitle } from './category-copy';
+import {
+  changesText,
+  mergedDueText,
+  mergeText,
+  RENAME_COPY as C,
+  renameTitle,
+} from './category-copy';
 import { useRenameForm, type RenameEnd } from './useRenameForm';
 
 export interface RenameCategoryDialogProps {
@@ -24,7 +30,10 @@ function Effect({ effect }: Pick<FormState, 'effect'>): JSX.Element {
   return (
     <div role="status">
       {effect?.other ? (
-        <Notice tone="warning">{mergeText(effect.other, effect.count)}</Notice>
+        <>
+          <Notice tone="warning">{mergeText(effect.other, effect.count)}</Notice>
+          <p>{mergedDueText(effect.other)}</p>
+        </>
       ) : null}
       {effect && !effect.other ? changesText(effect.count) : null}
     </div>
@@ -60,6 +69,7 @@ function CategoryName({ form }: { form: FormState }): JSX.Element {
         onChange={(event) => form.type(event.target.value)}
       />
       <p>{C.scope}</p>
+      <p>{C.assigned}</p>
     </>
   );
 }

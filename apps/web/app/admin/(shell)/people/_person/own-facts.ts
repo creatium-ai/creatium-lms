@@ -8,6 +8,8 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'UTC',
 });
 
+export const dayText = (day: string): string => DAY.format(new Date(day));
+
 export interface OwnFact {
   id: string;
   name: string;
@@ -25,7 +27,7 @@ export function ownText({ kind, options }: OwnField, value: OwnValue['value']): 
   if (kind === 'choice') {
     return options.find(({ id }) => id === value)?.name;
   }
-  return kind === 'date' ? DAY.format(new Date(value)) : String(value);
+  return kind === 'date' ? dayText(String(value)) : String(value);
 }
 
 /** What a person has in the company's own fields, in the company's order. */
