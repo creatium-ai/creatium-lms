@@ -12,9 +12,16 @@ export function MoreCourses({ pages, more }: MoreCoursesProps): JSX.Element | nu
   const { courses: styles, ui } = useLook();
   const failed = pages.status === 'failed';
   const button = useRef<HTMLButtonElement>(null);
+  const pager = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    // The warning can push the focused button behind the phone navigation.
-    if (failed && button.current === document.activeElement) {
+    // The warning can push the button behind phone navigation. Keep it visible
+    // unless the learner scrolled back to earlier courses without moving focus.
+    if (
+      failed &&
+      button.current === document.activeElement &&
+      pager.current &&
+      pager.current.getBoundingClientRect().top < window.innerHeight
+    ) {
       button.current?.scrollIntoView?.({ block: 'nearest' });
     }
   }, [failed]);
@@ -23,7 +30,7 @@ export function MoreCourses({ pages, more }: MoreCoursesProps): JSX.Element | nu
   }
   // Keep the retry button mounted while it loads, so it retains keyboard focus.
   return (
-    <div className={styles.more} role={failed ? 'alert' : undefined}>
+    <div ref={pager} className={styles.more} role={failed ? 'alert' : undefined}>
       {failed ? <p>More courses could not load.</p> : null}
       <button
         ref={button}
