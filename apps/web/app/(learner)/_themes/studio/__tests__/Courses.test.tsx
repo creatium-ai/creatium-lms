@@ -124,9 +124,9 @@ describe('a finished course with a lesson added since', () => {
     itemCounts: { total: 3, completed: 2 },
   };
 
-  it('is to do again, says there is a new lesson, and is no longer under Finished', () => {
+  it('says how many required lessons are left and leaves Finished', () => {
     show(list([course(1, 'First'), course(2, SECOND, grown)]));
-    expect(within(row(SECOND)).getByText('1 new lesson')).toBeTruthy();
+    expect(within(row(SECOND)).getByText('1 required lesson left')).toBeTruthy();
     expect(row(SECOND).textContent).toContain('Completed Dec 5, 2026');
     showFinished();
     expect(screen.getByText('Courses you finish show here.')).toBeTruthy();
@@ -139,7 +139,7 @@ describe('a finished course with a lesson added since', () => {
     cleanup();
     show(list([course(2, SECOND, grown)]));
     expect(active().getByRole('link', { name: `Continue ${SECOND}` })).toBeTruthy();
-    expect(active().getByText('1 new lesson')).toBeTruthy();
+    expect(active().getByText('1 required lesson left')).toBeTruthy();
   });
 });
 
@@ -271,7 +271,7 @@ describe('Show more courses', () => {
     show(list([course(1, 'First')], 'cursor-2'));
     fireEvent.click(more());
     await waitFor(() => expect(document.activeElement).toBe(within(row(SECOND)).getByRole('link')));
-    expect(screen.getByRole('status').textContent).toBe('Showing 2 courses.');
+    expect(screen.getByRole('status').textContent).toBe('Loaded 2 enrolled courses.');
   });
 
   it('takes focus to the page when what it added is under the other filter', async () => {
@@ -279,7 +279,7 @@ describe('Show more courses', () => {
     show(list([course(1, 'First')], 'cursor-2'));
     fireEvent.click(more());
     await waitFor(() => expect(document.activeElement).not.toBe(document.body));
-    expect(screen.getByRole('status').textContent).toBe('Showing 2 courses.');
+    expect(screen.getByRole('status').textContent).toBe('Loaded 2 enrolled courses.');
   });
 
   it('keeps focus in the list when the first course added cannot be opened', async () => {

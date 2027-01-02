@@ -79,6 +79,7 @@ const mine = (owner: AttemptOwner, content: Content, rule: SQL): SQL => sql`
   where ${isOpenAndMine(owner, content)} and ${rule}`;
 
 interface Standing extends AttemptRow {
+  setAside: boolean;
   removed: boolean;
   published: boolean;
   open: boolean;
@@ -108,7 +109,8 @@ async function unchangedOrWhy(
 ): Promise<AttemptResult> {
   const [found] = await rowsOf<Standing>(
     db,
-    sql`select ${ATTEMPT_COLUMNS}, e.removed_at is not null as "removed",
+    sql`select ${ATTEMPT_COLUMNS}, attempts.number < 0 as "setAside",
+               e.removed_at is not null as "removed",
                ${stillOpen()} as "open", c.published as "published", ${content.isThere} as "there", coalesce(${fits(content)}, false) as "fits",
                coalesce(${launch}, false) as "current", coalesce(${file}, false) as "ofFile"
         from attempts, enrolments e, ${content.tables}
@@ -120,6 +122,8 @@ async function unchangedOrWhy(
     return { status: 'not_found' };
   }
   const closed: [boolean, AttemptRefusal][] = [
+    // The course was begun again since, to renew the certificate.
+    [found.setAside, 'superseded'],
     [found.removed, 'not_enrolled'],
     [!found.published, 'not_published'],
     [!found.open, 'access_ended'],
@@ -163,7 +167,8 @@ async function change(
   }
   return db.transaction(async (tx) => {
     await holdAttempt(tx, sql`${owner.attemptId}::uuid`);
-    return attemptAt(tx, content);
+    // A renewal can have set the lesson aside while this waited. It is looked up as it is now.
+    return attemptAt(tx, (await contentOf(tx, owner)) ?? content);
   });
 }
 

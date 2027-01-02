@@ -85,13 +85,20 @@ function learnPublication(
   }
 }
 
+function useSaveFailure(changes: number) {
+  const [failed, setFailed] = useState<{ why: SaveProblem; at: number } | null>(null);
+  // Merged changes remain relevant until the next save, even if the form changes.
+  const holds = ['merged', 'met'].includes(failed?.why.kind ?? '') || failed?.at === changes;
+  return { failed: holds ? (failed?.why ?? null) : null, setFailed };
+}
+
 /** Saves the new course with what is in it, one save at a time. */
 function useSaving(course: NewCourseState) {
   const [saving, setSaving] = useState<Saving | null>(null);
-  const [failed, setFailed] = useState<{ why: SaveProblem; at: number } | null>(null);
+  const { failed, setFailed } = useSaveFailure(course.changes);
   const sending = useRef(false);
   const met = useRef<SeenForm | null>(null);
-  const { isLive: wasLive, learn, reset } = useLive(false);
+  const { isLive: wasLive, learn, reset, onPublished } = useLive(false);
   const isLive = wasLive || met.current?.published === true;
   const over = () => {
     sending.current = false;
@@ -99,8 +106,8 @@ function useSaving(course: NewCourseState) {
   };
   /** Busy until `over`, as what comes next belongs to it. */
   const run = async (how: Saving): Promise<Ended> => {
-    if (sending.current) {
-      return { ok: false, tell: NOTHING };
+    if (sending.current || course.needsRequired) {
+      return { ok: false, tell: sending.current ? NOTHING : course.askRequired };
     }
     sending.current = true;
     setSaving(how);
@@ -118,26 +125,31 @@ function useSaving(course: NewCourseState) {
     }
     return { ok: false, tell: () => setFailed({ why: problemOf(end), at: course.changes }) };
   };
-  // What went wrong is about what was sent: once that changes, it no longer holds.
-  // What is taken over from somebody else changes it too, so that is said until the next save.
-  const holds = ['merged', 'met'].includes(failed?.why.kind ?? '') || failed?.at === course.changes;
   const startAgain = () => {
     met.current = null;
     reset();
     setFailed(null);
     course.startAgain();
   };
-  return { run, over, saving, isLive, startAgain, failed: holds ? (failed?.why ?? null) : null };
+  return { run, over, saving, isLive, onPublished, startAgain, failed };
 }
 
-const noteOf = ({ courseId, edit }: NewCourseState, isLive: boolean): string | null =>
-  courseId === null ? NEW_COPY.draftFirst : packageNote(isStored(edit), isLive);
+function noteOf({ courseId, edit, needsRequired }: NewCourseState, isLive: boolean): string | null {
+  if (needsRequired) {
+    return NEW_COPY.requiredFirst;
+  }
+  return courseId === null ? NEW_COPY.draftFirst : packageNote(isStored(edit), isLive);
+}
 
 /** Lets a package go in: the course is saved as a draft first, with the module it goes to. */
-function packagesOf(course: NewCourseState, { run, over, isLive }: ReturnType<typeof useSaving>) {
+function packagesOf(
+  course: NewCourseState,
+  { run, over, isLive, onPublished }: ReturnType<typeof useSaving>,
+) {
   const { courseId, edit } = course;
   const packages: PackageHost = {
     note: noteOf(course, isLive),
+    onPublished,
     isDraft: !isLive,
     isLive,
     ready: async () => {

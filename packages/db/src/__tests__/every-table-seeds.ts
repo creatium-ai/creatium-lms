@@ -5,6 +5,7 @@ import { recordConsent } from '../consents.js';
 import { type PeoplePolicy } from '../people/index.js';
 import * as schema from '../schema.js';
 import { createScimToken } from '../scim-tokens.js';
+import { seedCompanyPolicy } from './company-policy-seeds.js';
 import { launchCmi5, seedCmi5Package } from './cmi5-seeds.js';
 import { LINK_CONTENT, seedEnrolment } from './course-seeds.js';
 import { FILE_ITEM, seedLessonFile } from './file-seeds.js';
@@ -31,6 +32,12 @@ export const tokenFor = (label: string) => ({
   tokenHash: createHash('sha256').update(label).digest('hex'),
   label,
 });
+
+const JOIN_CODE = {
+  joinCode: 'ABCD2345',
+  joinCodeUntil: new Date('2999-01-14T23:59:59Z'),
+  joinCodeListed: false,
+};
 
 // Someone watching an uploaded file: a course that plays it, and an address it loads from.
 async function someoneWatching(db: TestDb, org: string): Promise<void> {
@@ -72,16 +79,22 @@ async function seedCertificate(db: TestDb, enrolment: typeof schema.enrolments.$
     .insert(schema.courseCertificateSettings)
     .values({ courseId, organisationId, enabled: true });
   const completedAt = new Date('2026-12-08T09:00:00Z');
-  await db.insert(schema.courseCertificates).values({
-    organisationId,
-    enrolmentId,
-    completedAt,
-    completedOn: '2026-12-08',
-    company: 'Northwind',
-    course: 'Listening and feedback',
-    recipient: 'Amelia Rose',
-    issuedAt: completedAt,
-  });
+  const [award] = await db
+    .insert(schema.courseCertificates)
+    .values({
+      organisationId,
+      enrolmentId,
+      completedAt,
+      completedOn: '2026-12-08',
+      company: 'Northwind',
+      course: 'Listening and feedback',
+      recipient: 'Amelia Rose',
+      issuedAt: completedAt,
+    })
+    .returning();
+  await db
+    .insert(schema.courseRenewals)
+    .values({ organisationId, enrolmentId, certificateId: award.id, finishedAt: new Date() });
   // After the award, which is then the one of this completion.
   await db
     .update(schema.enrolments)
@@ -161,7 +174,14 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await seedCoursePicture(db, org, course.id);
   await db
     .insert(schema.courseCatalogSettings)
-    .values({ organisationId: org, courseId: course.id });
+    .values({ organisationId: org, courseId: course.id, ...JOIN_CODE });
+  await db.insert(schema.courseAnnouncements).values({
+    id: randomUUID(),
+    organisationId: org,
+    courseId: course.id,
+    title: 'Real news',
+    text: 'The second lesson has a new video.',
+  });
   const [enrolment] = await db
     .insert(schema.enrolments)
     .values({ organisationId: org, userId: lead, courseId: course.id })
@@ -175,11 +195,17 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.launchResults)
     .values({ launchId: randomUUID(), organisationId: org, attemptId: attempt.id, score: 0.8 });
+  // One that a renewal set aside.
+  const setAside = { organisationId: org, enrolmentId: enrolment.id, number: -1_999_000_001 };
+  await db.insert(schema.attempts).values(setAside);
   await someoneWatching(db, org);
   await seedVideo(db, org, course.id, { uploadedBy: lead, storageUploadId: 'open' });
   const played = await seedEnrolment(db, org);
   await seedScormPackage(db, org, played.courseId);
   await launchScorm(db, played);
+  await db
+    .insert(schema.courseRequests)
+    .values({ organisationId: org, userId: lead, courseId: played.courseId });
   const told = await seedEnrolment(db, org);
   await seedCmi5Package(db, org, told.courseId);
   await launchCmi5(db, told);
@@ -246,6 +272,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     .insert(schema.roleSkillTargets)
     .values({ organisationId: org, jobRoleId: job.id, skillId: skill.id, targetLevel: 3 });
   await seedOwnField(db, org, lead);
+  await seedCompanyPolicy(db, org, { acceptedBy: [lead] });
   await db.insert(schema.learnerProfiles).values({ organisationId: org, userId: lead });
   await db
     .insert(schema.learnerSkillLevels)
@@ -342,6 +369,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.mailQueue)
     .values({ organisationId: org, userId: lead, kind: 'news', courseId: course.id, key: 'one' });
+  await db.insert(schema.pendingImportCodes).values({ organisationId: org, personId: lead });
   const picture = {
     organisationId: org,
     contentType: 'image/png',

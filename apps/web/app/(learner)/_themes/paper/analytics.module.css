@@ -11,6 +11,7 @@
 /* One line that scrolls to the edge of the screen, and fades there. */
 .head > div {
   position: relative;
+  align-items: center;
   padding: 6px 16px;
   margin: -6px -16px -2px;
   overflow-x: auto;
@@ -22,6 +23,12 @@
     transparent
   );
   scrollbar-width: none;
+}
+
+.head > div > button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .stats {

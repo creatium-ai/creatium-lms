@@ -81,11 +81,24 @@ async function writeModules(tx: Transaction, course: Owner, plan: ModulePlan): P
       target: courseModules.id,
       set: {
         title: sent(courseModules.title),
+        hidden: sent(courseModules.hidden),
+        opensAt: sent(courseModules.opensAt),
+        opensAfterDays: sent(courseModules.opensAfterDays),
         position: sent(courseModules.position),
         updatedAt: sql`now()`,
       },
     });
 }
+
+/** Where an item is, and what learners get of it. */
+const PLACED = {
+  moduleId: sent(courseItems.moduleId),
+  position: sent(courseItems.position),
+  optional: sent(courseItems.optional),
+  hidden: sent(courseItems.hidden),
+  opensAt: sent(courseItems.opensAt),
+  opensAfterDays: sent(courseItems.opensAfterDays),
+};
 
 async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Promise<void> {
   const rows = [...plan.items.added, ...plan.items.changed];
@@ -103,8 +116,7 @@ async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Pro
     .onConflictDoUpdate({
       target: courseItems.id,
       set: {
-        moduleId: sent(courseItems.moduleId),
-        position: sent(courseItems.position),
+        ...PLACED,
         kind: sent(courseItems.kind),
         title: sent(courseItems.title),
         description: sent(courseItems.description),
@@ -127,7 +139,7 @@ async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Pro
     });
 }
 
-/** Hidden, not deleted: `restoreItem` can bring them back. */
+/** Kept, not deleted: `restoreItem` can bring them back. */
 async function removeItems(
   tx: Transaction,
   course: Owner,

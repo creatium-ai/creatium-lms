@@ -33,7 +33,7 @@ const PATH = '/courses/:courseId/preview';
 
 const noSuchItem = REFUSED.item_not_found;
 
-const toOutline = ({ course, modules }: PreviewOutline): MyOutline => ({
+const toOutline = ({ course, inOrder, modules }: PreviewOutline): MyOutline => ({
   courseId: course.id,
   title: course.title,
   objectives: course.objectives,
@@ -43,8 +43,12 @@ const toOutline = ({ course, modules }: PreviewOutline): MyOutline => ({
   completedAt: null,
   dueAt: null,
   available: true,
-  itemCounts: { total: modules.flatMap(({ items }) => items).length, completed: 0 },
+  itemCounts: {
+    total: modules.flatMap(({ items }) => items).filter((item) => !item.optional).length,
+    completed: 0,
+  },
   attempt: null,
+  ...(inOrder && { inOrder }),
   modules: modules.map((module) => ({
     ...module,
     items: module.items.map((item) => ({ ...item, attempt: null })),

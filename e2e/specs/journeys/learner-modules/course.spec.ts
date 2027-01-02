@@ -149,7 +149,7 @@ test.describe('a course made of modules', () => {
     await signInAs('modules-learner');
     await learner.openCourse(MODULE_COURSES.grown);
     await expect(learner.details).toContainText('Completed Dec 8, 2026');
-    await expect(learner.details).toContainText('1 lesson was added since then.');
+    await expect(learner.details).toContainText('1 required lesson left.');
     await expectNoA11yViolations(page);
     await learner.link('Start New rules for photos').click();
     await expect(learner.main).toContainText('your course stays completed');

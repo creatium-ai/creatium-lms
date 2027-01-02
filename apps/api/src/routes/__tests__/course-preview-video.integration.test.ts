@@ -2,7 +2,12 @@ import { Readable } from 'node:stream';
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { Captions, ItemLaunchResponse } from '@open-lms/contracts';
+import {
+  CAPTIONS_MEDIA_TYPE,
+  Captions,
+  CaptionsList,
+  ItemLaunchResponse,
+} from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import {
   fileItem,
@@ -90,6 +95,22 @@ describe.each([
     expect([part.status, (part.body as Buffer).toString()]).toEqual([206, 'video-bytes-']);
     expect(words).toEqual({ language: 'en', vtt });
     expect(changedIn(before, await everyRow(w))).toEqual([]);
+  });
+
+  it('changes the caption revision when the preview reopens the same video', async () => {
+    const { at, videoId, vtt } = await seeded();
+    const open = async () =>
+      ItemLaunchResponse.parse((await author.call('post', `${at}/open`)).body);
+    const before = await open();
+    expect(before.playback?.captionSavedAt?.en).toBeTruthy();
+    const upload = await author.upload(
+      `/videos/${videoId}/captions/en`,
+      Buffer.from(vtt.trimEnd() + ' again\n'),
+      CAPTIONS_MEDIA_TYPE,
+    );
+    const { savedAt } = CaptionsList.parse(upload.body);
+    expect(savedAt.en).not.toBe(before.playback?.captionSavedAt?.en);
+    expect((await open()).playback).toMatchObject({ videoId, captionSavedAt: savedAt });
   });
 
   it('has an address that is of no use to anybody else', async () => {

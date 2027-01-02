@@ -813,6 +813,90 @@
       "when": 1798726192952,
       "tag": "0117_course_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1798745766973,
+      "tag": "0118_optional_lessons",
+      "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1798751094256,
+      "tag": "0119_hidden_lessons",
+      "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1798770489003,
+      "tag": "0120_company_policies",
+      "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1798771621367,
+      "tag": "0121_course_announcements",
+      "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1798771850852,
+      "tag": "0122_gradebook",
+      "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1798776860295,
+      "tag": "0123_course_renewals",
+      "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1798788015442,
+      "tag": "0124_policy_pages",
+      "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1798788019679,
+      "tag": "0125_policy_stopped",
+      "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1798788070233,
+      "tag": "0126_course_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1798788117678,
+      "tag": "0127_opening_dates",
+      "breakpoints": true
+    },
+    {
+      "idx": 128,
+      "version": "7",
+      "when": 1798788588571,
+      "tag": "0128_join_code",
+      "breakpoints": true
+    },
+    {
+      "idx": 129,
+      "version": "7",
+      "when": 1798797859579,
+      "tag": "0129_pending_import_codes",
+      "breakpoints": true
     }
   ]
 }

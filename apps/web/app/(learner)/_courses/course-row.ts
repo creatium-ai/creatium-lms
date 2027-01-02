@@ -31,7 +31,7 @@ export interface CourseRow {
   percent: number | null;
   /** Kept from the first time every lesson was done, also when one is added later. */
   completedAt: string | null;
-  /** Lessons still to do that were added after the person completed the course. */
+  /** Required lessons still to do after the person completed the course. */
   added: number;
   /** The moment it has to be done by, or null. */
   dueAt: string | null;
@@ -106,12 +106,13 @@ const addedTo = ({ state, available, completedByHand, itemCounts }: MyCourse): n
     : 0;
 
 export const addedText = (added: number): string =>
-  added === 1 ? '1 new lesson' : `${added} new lessons`;
+  added === 1 ? '1 required lesson left' : `${added} required lessons left`;
 
 function kindOf({ course, itemCounts }: MyCourse, state: CourseState): string | null {
   if (itemCounts !== undefined) {
-    const { completed, total } = itemCounts;
-    const lessons = total === 1 ? '1 lesson' : `${total} lessons`;
+    const { completed, total, optional } = itemCounts;
+    const lesson = optional ? 'required lesson' : 'lesson';
+    const lessons = total === 1 ? `1 ${lesson}` : `${total} ${lesson}s`;
     return state === IN_PROGRESS ? `${completed} of ${lessons}` : lessons;
   }
   return course.kind === null ? null : KIND_LABEL[course.kind];
@@ -120,7 +121,7 @@ function kindOf({ course, itemCounts }: MyCourse, state: CourseState): string | 
 type Standing = Pick<CourseRow, 'state' | 'percent' | 'completedAt' | 'added'>;
 
 // The state is the server's word; the page only adds how far, or when. The one exception is a
-// finished course with lessons added since: there is something to do in it again.
+// finished course with required lessons left.
 function stateOf(item: MyCourse): Standing {
   const { state, itemCounts } = item;
   const started = state === IN_PROGRESS;
@@ -146,7 +147,7 @@ export function toCourseRow(item: MyCourse): CourseRow {
     access: accessOf(item),
     kind: kindOf(item, standing.state),
     duration: durationText(item.course.durationSeconds),
-    dueAt: item.ended ? null : soonestDueAt(item),
+    dueAt: item.ended || item.renewing ? null : soonestDueAt(item),
     ...standing,
     ...(item.countedAs === 'ended' ? { isOver: true } : {}),
   };

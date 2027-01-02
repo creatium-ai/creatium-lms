@@ -44,35 +44,46 @@ const messages = {
 type Answer = keyof typeof messages | { later: string };
 const textOf = (answer: Answer) => (typeof answer === 'string' ? messages[answer] : answer.later);
 
-function Retry({ item }: { item: BackgroundJob }) {
-  const [answer, setAnswer] = useState<Answer>('idle');
-  const [busy, setBusy] = useState(false);
-  const { runId, job, name } = item;
-  // Fresh results say more than the last answer: a retried run may have failed again.
-  useEffect(() => setAnswer('idle'), [item]);
-  const said = useRef<HTMLDivElement>(null);
-  // The button is gone by now, and focus with it.
+function useRetry(item: BackgroundJob) {
+  const { runId, job } = item;
+  const [retry, setRetry] = useState<{ id: string; answer: Answer | null } | null>(null);
+  const current = retry?.id === runId ? retry : null;
+  const busy = current?.answer === null;
+  const answer = current?.answer ?? 'idle';
+  // A refresh replaces an answer but must not unlock a pending request for the same run.
   useEffect(() => {
-    if (answer !== 'idle' && document.activeElement === document.body) {
+    setRetry((previous) => (previous?.id === runId && previous.answer === null ? previous : null));
+  }, [item, runId]);
+  async function send(id: string) {
+    const request = { id, answer: null };
+    setRetry(request);
+    const result = await askAgain(job, id).catch(() => 'unavailable' as const);
+    setRetry((previous) => (previous === request ? { id, answer: result } : previous));
+  }
+  return { answer, busy, send };
+}
+
+function Retry({ item }: { item: BackgroundJob }) {
+  const { runId, name } = item;
+  const { answer, busy, send } = useRetry(item);
+  const button = useRef<HTMLButtonElement>(null);
+  const said = useRef<HTMLDivElement>(null);
+  const message = item.retryRequested ? messages.requested : textOf(answer);
+  // A refresh can clear a focused receipt and bring back the button.
+  useEffect(() => {
+    if (!message && document.activeElement === said.current) {
+      button.current?.focus();
+    } else if (answer !== 'idle' && document.activeElement === document.body) {
       said.current?.focus();
     }
-  }, [answer]);
-  async function send(id: string) {
-    setBusy(true);
-    try {
-      setAnswer(await askAgain(job, id));
-    } catch {
-      setAnswer('unavailable');
-    } finally {
-      setBusy(false);
-    }
-  }
+  }, [answer, message]);
   // Nothing was asked when it has to wait, so the button stays.
   const open = answer === 'idle' || typeof answer === 'object';
   return (
     <>
       {item.canRetry && !item.retryRequested && runId && open ? (
         <Button
+          ref={button}
           variant="secondary"
           loading={busy}
           aria-label={`Try again for ${name}`}
@@ -82,7 +93,7 @@ function Retry({ item }: { item: BackgroundJob }) {
         </Button>
       ) : null}
       <Status ref={said} role="status" tabIndex={-1} aria-label={name}>
-        {item.retryRequested ? messages.requested : textOf(answer)}
+        {message}
       </Status>
     </>
   );

@@ -282,7 +282,7 @@ describe('Show more courses', () => {
     show(list([course(1, 'First')], 'cursor-2'));
     fireEvent.click(more());
     await waitFor(() => expect(document.activeElement).toBe(within(row(SECOND)).getByRole('link')));
-    expect(screen.getByRole('status').textContent).toBe('Showing 2 courses.');
+    expect(screen.getByRole('status').textContent).toBe('Loaded 2 enrolled courses.');
   });
 
   it('takes focus to the page when what it added is under the other filter', async () => {
@@ -291,7 +291,7 @@ describe('Show more courses', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Not started' }));
     fireEvent.click(more());
     await waitFor(() => expect(document.activeElement).not.toBe(document.body));
-    expect(screen.getByRole('status').textContent).toBe('Showing 2 courses.');
+    expect(screen.getByRole('status').textContent).toBe('Loaded 2 enrolled courses.');
   });
 
   it('keeps focus in the list when the first course added cannot be opened', async () => {
@@ -433,7 +433,7 @@ it('shows a lesson added to a finished course as something to do, with how far i
   };
   show(list([course(2, SECOND, grown)]));
   fireEvent.click(screen.getByRole('button', { name: 'In progress' }));
-  expect(within(row(SECOND)).getByText('1 new lesson')).toBeTruthy();
+  expect(within(row(SECOND)).getByText('1 required lesson left')).toBeTruthy();
   expect(within(row(SECOND)).getByText('66%')).toBeTruthy();
   showDone();
   expect(screen.getByText('Courses you finish show here.')).toBeTruthy();

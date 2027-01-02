@@ -1,7 +1,7 @@
 import type { AssignFileNote, AssignFileReason, AssignFileRow } from '@open-lms/contracts';
 import { lineLabel, number } from '../../people/_copy/import';
 import { readableDate } from '../_course/model';
-import { dueOn } from '../_due/due-copy';
+import { assignedDue, dueOn } from '../_due/due-copy';
 import { quoted } from '../_form/their-changes';
 
 /** The days a line gives, in words, so that a day and a month in the wrong order are seen. */
@@ -12,7 +12,7 @@ export const daysText = ({ due, ends }: Pick<AssignFileRow, 'due' | 'ends'>): st
 
 /** Under the day of the file, when that is saved but another one is earlier. */
 export const earlierDueText = (day: string): string =>
-  `A group, a team, another course or a learning path makes this due on ${readableDate(day)}, so that date counts now. The date in your file is saved too, and counts once the other one no longer does.`;
+  `${assignedDue(day)}, so that date counts now. The date in your file is saved too, and counts once the other one no longer does.`;
 
 export const NO_EMAIL = 'No email';
 export const ALSO_NOTE =

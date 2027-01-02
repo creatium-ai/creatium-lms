@@ -31,6 +31,12 @@ describe('the page that says a course is live', () => {
     expect(screen.getByRole('button', { name: 'Assign people' })).toBeTruthy();
   });
 
+  it('shows how many of the lessons are optional', () => {
+    const counts = { modules: 1, items: 1, optional: 2 };
+    renderInTheme(<LiveScreen course={toCard(aCourse())} counts={counts} canEnrol />);
+    expect(screen.getByText('1 module, 3 lessons, 2 optional')).toBeTruthy();
+  });
+
   it.each([
     [null, ''],
     ['north-1', '/north-1'],

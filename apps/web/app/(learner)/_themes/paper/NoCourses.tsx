@@ -4,8 +4,11 @@ import type { JSX } from 'react';
 import { ADMIN_HOME } from '../../../admin/_menu/menu';
 import { ShellLink } from '../../../admin/_ui/parts';
 import type { Coach } from '../../_home/model';
+import { CAN_JOIN, SEE_COURSES } from '../../_courses/no-courses';
 import { MY_COURSES_PATH } from '../../_ui/routes';
+import { useHasCodes } from '../../_courses/join-code';
 import { useSelf } from '../_shared/account-context';
+import { HaveCode } from '../_shared/JoinCode';
 import { EmptyCard, TalkButton } from './parts';
 import styles from './no-courses.module.css';
 import ui from './ui.module.css';
@@ -15,6 +18,8 @@ interface NoCoursesProps {
   /** They had courses and finished every one, and none is left to open. */
   hasFinishedAll?: boolean;
   hasHistory?: boolean;
+  /** They never had one, and there are some they can join. */
+  hasOffers?: boolean;
 }
 
 /** Someone who gave no name goes by their email, which is no way to greet them. */
@@ -36,17 +41,19 @@ export function useAdminAction(
 }
 
 /** What a person with no course can do from here: talk to a connected coach, or give out courses. */
-function Actions({ coach, hasHistory }: NoCoursesProps): JSX.Element | null {
+function Actions({ coach, hasHistory, hasOffers }: NoCoursesProps): JSX.Element | null {
   const admin = useAdminAction(hasHistory);
   const talks = coach !== null && coach.href !== null;
-  if (!hasHistory && !talks && !admin) {
+  const toCourses = hasHistory || hasOffers;
+  const hasCodes = useHasCodes();
+  if (![toCourses, talks, admin, hasCodes].some(Boolean)) {
     return null;
   }
   return (
     <div className={styles.actions}>
-      {hasHistory ? (
+      {toCourses ? (
         <ShellLink href={MY_COURSES_PATH} className={ui.button}>
-          View my courses
+          {hasHistory ? 'View my courses' : SEE_COURSES}
         </ShellLink>
       ) : null}
       {talks ? <TalkButton coach={coach} className={ui.button} /> : null}
@@ -55,6 +62,7 @@ function Actions({ coach, hasHistory }: NoCoursesProps): JSX.Element | null {
           {admin.label}
         </ShellLink>
       ) : null}
+      <HaveCode className={ui.button} />
     </div>
   );
 }
@@ -71,9 +79,15 @@ export const EmptyPlaces = (): JSX.Element => (
 );
 
 /** For someone who never had a course: one card, which says so once. */
-function NoneAssigned({ coach }: Pick<NoCoursesProps, 'coach'>): JSX.Element {
+function NoneAssigned({
+  coach,
+  hasOffers,
+}: Pick<NoCoursesProps, 'coach' | 'hasOffers'>): JSX.Element {
   const welcome = useWelcome();
   const canAdd = useAdminAction()?.add;
+  const hint = canAdd
+    ? 'Assign yourself a course to see it here.'
+    : 'Your courses show up here once they are assigned to you.';
   return (
     <div className={styles.page} data-shows-picture data-empty>
       <section className={styles.top}>
@@ -81,12 +95,8 @@ function NoneAssigned({ coach }: Pick<NoCoursesProps, 'coach'>): JSX.Element {
         <div className={styles.words}>
           <span>{welcome}</span>
           <h2>No courses yet</h2>
-          <p>
-            {canAdd
-              ? 'Assign yourself a course to see it here.'
-              : 'Your courses show up here once they are assigned to you.'}
-          </p>
-          <Actions coach={coach} />
+          <p>{hasOffers ? CAN_JOIN : hint}</p>
+          <Actions coach={coach} hasOffers={hasOffers} />
         </div>
       </section>
     </div>
@@ -98,10 +108,11 @@ export function NoCourses({
   coach,
   hasFinishedAll = false,
   hasHistory = hasFinishedAll,
+  hasOffers,
 }: NoCoursesProps): JSX.Element {
   const welcome = useWelcome();
   if (!hasHistory) {
-    return <NoneAssigned coach={coach} />;
+    return <NoneAssigned coach={coach} hasOffers={hasOffers} />;
   }
   return (
     <div className={styles.page} data-shows-picture>

@@ -52,6 +52,12 @@ describe('doing it again on what someone else saved in between', () => {
   const again = (stored: Draft, log: readonly Change[]): Draft =>
     redo({ base: STORED, stored }, log).draft;
 
+  it('keeps a concurrent optional mark when the author only renamed the lesson', () => {
+    const stored = theirs({ do: 'change_item', home, item: item('a', { optional: true }) });
+    const mine = again(stored, [{ do: 'change_item', home, item: item('a', { title: 'Guide' }) }]);
+    expect(mine[0]?.items[0]).toMatchObject({ title: 'Guide', optional: true });
+  });
+
   it('keeps what they added, renamed and moved, and what was done here', () => {
     const stored = theirs(
       { do: 'add_item', home, item: item('d', PACKAGE) },

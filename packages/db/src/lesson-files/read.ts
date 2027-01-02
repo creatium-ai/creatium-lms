@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { openOrganisation } from '../company-access.js';
 import { opensLater } from '../courses/items/in-order.js';
+import { isShown } from '../courses/items/shown.js';
 import { holdCourse, mayStart, type LaunchRequest } from '../courses/launch.js';
 import { rowsOf } from '../courses/raw.js';
 import { lessonFiles } from '../schema.js';
@@ -79,8 +80,8 @@ export interface LessonFileRequest extends LaunchRequest {
 }
 
 /**
- * The file of an item, for someone who may open that item right now: the rule of a launch, also in a
- * course that opens in order. It starts nothing. Undefined for every reason why not. The course is
+ * The file of an item, for someone who may open that item right now: the rule of a launch, also of a
+ * lesson with a date and in a course that opens in order. It starts nothing. Undefined for every reason why not. The course is
  * held as for a launch, so no lesson is taken out or moved between the questions.
  */
 export const lessonFileFor = (
@@ -103,7 +104,7 @@ async function findFile(
         from enrolments e
         join courses c on c.id = e.course_id
         join users u on u.id = e.user_id and u.organisation_id = e.organisation_id
-        join course_items i on i.course_id = c.id and i.removed_at is null
+        join course_items i on i.course_id = c.id and ${isShown()}
         join lesson_files f on f.id = i.file_id and f.organisation_id = e.organisation_id
         where ${mayStart(request)} and i.id = ${request.itemId} and f.state = 'ready'
           and ${openOrganisation(sql`e.organisation_id`)}`,
@@ -112,7 +113,7 @@ async function findFile(
     return undefined;
   }
   const { isInOrder, ...file } = found;
-  return isInOrder && (await opensLater(tx, request, isInOrder))
+  return (await opensLater(tx, request, isInOrder))
     ? undefined
     : { ...file, byteSize: Number(file.byteSize) };
 }

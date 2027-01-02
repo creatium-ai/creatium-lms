@@ -17,7 +17,8 @@
   --step-hover: rgb(255 255 255 / 10%);
 }
 
-/* A lesson has a panel of its own, over the whole screen. */
-.panel:has([data-lesson])::before {
+/* A lesson has a panel of its own, over the whole screen, and a message that takes the place of the
+   page is a sheet of glass itself. */
+.panel:has([data-lesson], [data-midway])::before {
   content: none;
 }

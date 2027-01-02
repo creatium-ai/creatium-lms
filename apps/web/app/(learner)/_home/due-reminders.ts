@@ -17,6 +17,7 @@ export interface Reminder {
   action: 'Start' | 'Continue';
   href: string;
   due: string;
+  endsAt?: string;
 }
 
 function pending(
@@ -58,6 +59,7 @@ export function dueCourses(courses: readonly CourseCard[], active: HomeCourse | 
         title,
         cover,
         due: due.at,
+        endsAt: course.endsAt,
         action: state === 'not_started' ? 'Start' : 'Continue',
         href: active?.id === id ? active.href : coursePath(id),
       },
@@ -75,11 +77,16 @@ function when(days: number, late: boolean) {
   return days === 1 ? 'Due tomorrow,' : `Due in ${days} days,`;
 }
 
+const endOf = ({ endsAt }: Reminder) => (endsAt ? Date.parse(endsAt) : Infinity);
+
+export const accessEnded = (course: Reminder, now: number) => endOf(course) <= now;
+
 /** The first three by deadline. A course inherited through several paths appears once. */
 export function remindersFor(courses: readonly Reminder[], now: number) {
   const today = utcDay(now);
   const seen = new Set<string>();
   return courses
+    .filter((course) => !accessEnded(course, now))
     .map((course) => {
       const time = Date.parse(course.due);
       return { ...course, time, days: utcDay(time) - today, late: time < now };
@@ -100,11 +107,18 @@ export function remindersFor(courses: readonly Reminder[], now: number) {
     }));
 }
 
-/** Revisit a timed deadline as soon as it becomes overdue, or at the next UTC day. */
+/** Access closes at the end instant. A course becomes overdue just after its deadline. */
 export function nextChange(courses: readonly Reminder[], now: number) {
   let wait = nextMidnight(now);
-  for (const { due } of courses) {
-    const at = Date.parse(due);
+  for (const course of courses) {
+    const end = endOf(course);
+    if (end <= now) {
+      continue;
+    }
+    if (Number.isFinite(end)) {
+      wait = Math.min(wait, end - now);
+    }
+    const at = Date.parse(course.due);
     if (at >= now) {
       wait = Math.min(wait, at - now + 1);
     }

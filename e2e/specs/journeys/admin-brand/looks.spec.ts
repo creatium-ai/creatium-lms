@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
-import { publishBrand, setColor } from '../../../helpers/brand';
+import { expectSaved, setColor } from '../../../helpers/brand';
 import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
 import { colorAt, distance, fillOf } from '../../../helpers/pixels';
@@ -73,7 +73,8 @@ for (const { name, across, down } of BUTTONS) {
     await brand.look(name).check({ force: true });
     const drawn = await sample();
     expect(distance(drawn, before), 'it follows the chosen color at once').toBeGreaterThan(NEAR);
-    await publishBrand(page);
+    // Paper is what they have already.
+    await expectSaved(page, name === 'Paper' ? 'colors' : 'theme');
 
     await signInAs('modules-learner');
     await page.goto('/learner');

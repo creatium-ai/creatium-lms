@@ -1,40 +1,14 @@
 'use client';
 
 import { Button, Dialog } from '@open-lms/maker-ui';
-import { useCallback, useEffect, useRef, useState, type ComponentType, type JSX } from 'react';
+import { useEffect, useRef, type JSX } from 'react';
 import { markOld, timesClosed, useOldPage } from '../../../../_update/old-page';
+import { lateScreen } from './late-screen';
 import { loadScreen } from './load-screen';
 import type { PageWriterProps } from './PageWriter';
 import { WRITER_COPY as C } from './write-copy';
 
-type Screen = ComponentType<PageWriterProps>;
-// Kept for the next time it opens.
-let loaded: Screen | null = null;
-
-/**
- * The writing screen, once its script is there. `next/dynamic` keeps a failure for good and hands it
- * to the error screen, which would take the whole course away.
- */
-function useScreen() {
-  const [screen, setScreen] = useState<Screen | null>(() => loaded);
-  const [failedAt, setFailedAt] = useState<number | null>(null);
-  const load = useCallback(async () => {
-    const step = timesClosed();
-    setFailedAt(null);
-    try {
-      loaded = (await loadScreen()).default;
-      setScreen(() => loaded);
-    } catch {
-      setFailedAt(step);
-    }
-  }, []);
-  useEffect(() => {
-    if (loaded === null) {
-      void load();
-    }
-  }, [load]);
-  return { screen, failedAt, load };
-}
+const useScreen = lateScreen<PageWriterProps>(() => loadScreen());
 
 interface NotOpenedProps {
   failedAt: number;

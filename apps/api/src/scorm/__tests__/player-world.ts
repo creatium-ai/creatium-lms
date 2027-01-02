@@ -34,7 +34,7 @@ export async function openPlayerWorld(
     ...options
   }: Pick<
     NonNullable<Parameters<typeof openWorld>[0]>,
-    'launchKey' | 'contextInstallMode' | 'on'
+    'launchKey' | 'contextInstallMode' | 'libraryPackages' | 'on'
   > & { box?: SecretBox } = {},
 ): Promise<PlayerWorld> {
   const store = memoryStore();

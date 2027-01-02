@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
-import { setColor } from '../../../helpers/brand';
+import { expectSaved, pickIcon, setColor } from '../../../helpers/brand';
 import { atSize, type Size } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
 import { EDGE_SIZES, SIZES } from '../../../helpers/sizes';
@@ -9,7 +9,7 @@ import { BrandPage } from '../../../pages/brand-page';
 
 test.skip(noMockApi, 'signs in through the mock API');
 
-const ONE = '1 change is not live yet: Learner theme';
+const ONE = '1 change is not live yet: Tab icon';
 /** A small phone, and a window of 1280 × 720 at 200% zoom. */
 const TIGHT: readonly Size[] = [
   { name: 'small phone', width: 360, height: 640, shell: 'phone' },
@@ -39,7 +39,7 @@ async function expectCalmBar(brand: BrandPage, page: Page): Promise<void> {
   const waiting = brand.bar.getByText('Not live yet', { exact: true });
   await expect(waiting).toHaveCount(0);
   const before = await brand.cardTops();
-  await brand.look('Room').check({ force: true });
+  await pickIcon(page);
   await expect(brand.state).toHaveText(ONE);
   await expect(waiting).toBeVisible();
   const note = await waiting.boundingBox();
@@ -51,7 +51,7 @@ async function expectCalmBar(brand: BrandPage, page: Page): Promise<void> {
   } else {
     expect(note!.x + note!.width).toBeLessThanOrEqual(undo!.x);
   }
-  expect(await brand.cardTops(), 'nothing jumps as Undo appears').toEqual(before);
+  expect(await brand.cardTops(), 'nothing jumps as the buttons appear').toEqual(before);
   await brand.scrollTo('top');
   const title = await boxOf(brand.title);
   const publish = await boxOf(brand.publish);
@@ -66,8 +66,8 @@ async function expectCalmBar(brand: BrandPage, page: Page): Promise<void> {
   await expectSound(page);
   await brand.undo.click();
   await expect(brand.said('Undone.')).toBeFocused();
-  await expect(brand.look('Paper')).toBeChecked();
-  await expect(brand.publish).toBeDisabled();
+  await expect(page.locator('[data-kind="icon"] img[src^="data:"]')).toHaveCount(0);
+  await expect(brand.publish).toHaveCount(0);
   await expect(brand.undo).toHaveCount(0);
   const after = await brand.cardTops();
   expect(after.map((top) => top - after[0])).toEqual(before.map((top) => top - before[0]));
@@ -75,7 +75,7 @@ async function expectCalmBar(brand: BrandPage, page: Page): Promise<void> {
 
 // One test for each size: all of them together take longer than a slow machine gives one test.
 for (const size of [...EDGE_SIZES, ...SIZES, ...TIGHT]) {
-  test(`the header stays in place as Undo appears, at ${size.width} x ${size.height}`, async ({
+  test(`the header stays in place as its buttons appear, at ${size.width} x ${size.height}`, async ({
     page,
     signInAs,
   }) => {
@@ -95,7 +95,7 @@ for (const size of [EDGE_SIZES[0], ...TIGHT, { width: 1280, height: 720 }]) {
     await page.setViewportSize(size);
     await signInAs('it-admin');
     await brand.open();
-    await brand.look('Room').check({ force: true });
+    await pickIcon(page);
     await expect(brand.publish).toBeVisible();
     for (const key of ['Tab', 'Shift+Tab']) {
       await brand.scrollTo(key === 'Tab' ? 'top' : 'foot');
@@ -111,10 +111,11 @@ for (const size of [EDGE_SIZES[0], ...TIGHT, { width: 1280, height: 720 }]) {
     await page.setViewportSize(size);
     await signInAs('it-admin');
     await brand.open();
-    await brand.look('Room').check({ force: true });
+    await pickIcon(page);
     // Each press lands on the window itself, not on the bar.
     await setColor(page, '#7A1F2B');
-    await expect(brand.state).toHaveText('2 changes are not live yet: Learner theme, Color');
+    await expectSaved(page, 'colors');
+    await expect(brand.state).toHaveText(ONE);
     await expect(brand.bar.getByText('Not live yet', { exact: true })).toBeVisible();
     await expectSound(page);
   });
@@ -127,20 +128,21 @@ test('what is not published is not live, and is gone after a reload', async ({
   const brand = new BrandPage(page);
   await signInAs('it-admin');
   await brand.open();
+  const icon = page.locator('[data-kind="icon"] img');
   await expect(brand.state).toHaveText('');
-  await expect(brand.publish).toBeDisabled();
+  await expect(brand.publish).toHaveCount(0);
   await expect(brand.undo).toHaveCount(0);
-  await brand.look('Room').check({ force: true });
+  await pickIcon(page);
   await expect(brand.state).toHaveText(ONE);
   await expect(brand.publish).toBeEnabled();
   await page.reload();
-  await expect(brand.look('Paper')).toBeChecked();
+  await expect(icon).not.toHaveAttribute('src', /^data:/);
 
-  await brand.look('Room').check({ force: true });
+  await pickIcon(page);
   await brand.publish.click();
   await expect(brand.said('Published. People see it')).toBeFocused();
   await page.reload();
-  await expect(brand.look('Room')).toBeChecked();
+  await expect(icon).toHaveAttribute('src', /\/me\/icon\?v=/);
   await expect(brand.state).toHaveText('');
-  await expect(brand.publish).toBeDisabled();
+  await expect(brand.publish).toHaveCount(0);
 });

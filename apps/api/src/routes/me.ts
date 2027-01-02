@@ -1,5 +1,6 @@
 import { MeResponse } from '@open-lms/contracts';
 import { hasCatalog, type Database } from '@open-lms/db';
+import { reasonOf } from '../errors.js';
 import type { Log } from '../http/request-context.js';
 import { type Api } from '../http/route.js';
 import { type Principal } from '../auth/principal.js';
@@ -13,7 +14,7 @@ async function catalogMenu(db: (() => Database) | undefined, principal: Principa
   try {
     return db && (await hasCatalog(db(), principal)) ? { hasCatalog: true as const } : {};
   } catch (err) {
-    log({ level: 'warn', msg: 'Could not check catalog availability', err });
+    log({ level: 'warn', msg: 'Could not check catalog availability', error: reasonOf(err) });
     return { catalogCheckFailed: true as const };
   }
 }

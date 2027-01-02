@@ -39,7 +39,7 @@ function prepare(
   sent: readonly CopiedModule[],
   held: HeldItems,
 ): Ready | 'unknown' | 'kind_in_use' {
-  const modules = allFilledIn(sent, held);
+  const modules = allFilledIn(sent, held, current);
   // The one part of a course that was never divided gets its name now, which is a change.
   const stored = current.map((module) => ({ ...module, title: module.title ?? '' }));
   const plan = modules && planModules(stored, modules);
@@ -112,7 +112,7 @@ async function completed(
 const playable = async (tx: Transaction, course: CourseRow, ready: Ready, held: HeldItems) =>
   refusalOfItems(course, ready) ??
   (await refusalOfSkills(tx, course, ready)) ??
-  (await refusalOfPackages(tx, ready, held)) ??
+  (await refusalOfPackages(tx, course, ready, held)) ??
   (await refusalOfParts(tx, course, ready, held)) ??
   // The pages last: they are copied there, and a refusal after that would leave a copy behind.
   (await withOwnPages(tx, ready.plan)) ?? { status: 'no_such_page' as const };

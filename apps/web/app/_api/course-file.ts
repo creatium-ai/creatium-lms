@@ -1,9 +1,14 @@
 import 'server-only';
-import { CourseParams, ImportCourseQuery } from '@open-lms/contracts';
+import {
+  COURSE_FILE_MAX_BYTES,
+  CourseParams,
+  ImportCourseQuery,
+  MOODLE_FILE_TYPE,
+} from '@open-lms/contracts';
 import { z } from 'zod';
 import { askApi, readAnswer, type ApiCallContext, type ApiResult } from './call';
-import { ImportedCourse } from './course-file-answer';
-import { HOUR_MS } from './forward-upload';
+import { ImportedCourse, ImportedMoodleCourse } from './course-file-answer';
+import { failed, forwardUpload, HOUR_MS } from './forward-upload';
 import { forwardZip } from './packages';
 
 /** The file of a course, as it comes: it is never held here as a whole. */
@@ -20,17 +25,38 @@ export async function openCourseFile(
   return asked.ok && !asked.data.ok ? readAnswer(asked.data, z.never()) : asked;
 }
 
+/** The address on the API with the key of this try, or null when that is none. */
+function pathWithKey(request: Request, path: string): string | null {
+  const { searchParams } = new URL(request.url);
+  const query = ImportCourseQuery.safeParse({ key: searchParams.get('key') ?? undefined });
+  if (!query.success) {
+    return null;
+  }
+  const { key } = query.data;
+  return key ? `${path}?key=${key}` : path;
+}
+
 /** Hands on the file of a course, and waits while the API makes a draft of it. */
 export async function forwardCourseFile(
   request: Request,
   context?: ApiCallContext,
 ): Promise<ApiResult<ImportedCourse>> {
-  const { searchParams } = new URL(request.url);
-  const query = ImportCourseQuery.safeParse({ key: searchParams.get('key') ?? undefined });
-  if (!query.success) {
-    return { ok: false, failure: { code: 'validation_failed', status: 400, requestId: null } };
+  const path = pathWithKey(request, '/courses/import');
+  return path === null
+    ? failed('validation_failed', 400)
+    : forwardZip(request, { path, method: 'POST' }, ImportedCourse, context);
+}
+
+/** The same for the backup of a course in Moodle. */
+export async function forwardMoodleFile(
+  request: Request,
+  context?: ApiCallContext,
+): Promise<ApiResult<ImportedMoodleCourse>> {
+  const path = pathWithKey(request, '/courses/import/moodle');
+  if (path === null) {
+    return failed('validation_failed', 400);
   }
-  const { key } = query.data;
-  const path = `/courses/import${key ? `?key=${key}` : ''}`;
-  return forwardZip(request, { path, method: 'POST' }, ImportedCourse, context);
+  const target = { path, method: 'POST', type: MOODLE_FILE_TYPE } as const;
+  const shape = ImportedMoodleCourse;
+  return forwardUpload(request, { ...target, maxBytes: COURSE_FILE_MAX_BYTES, shape }, context);
 }

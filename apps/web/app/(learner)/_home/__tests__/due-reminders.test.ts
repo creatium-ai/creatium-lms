@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SUMMARY_DUE_SOON_DAYS } from '@open-lms/contracts';
+import { myCourse } from '../../../../test/learning';
+import { courseCards } from '../course-cards';
 import { dueCourses, remindersFor, utcDay, nextMidnight, nextChange } from '../due-reminders';
 import type { CourseCard, HomeCourse } from '../model';
 
@@ -84,6 +86,16 @@ describe('reminders on Home', () => {
     const row = dueCourses([card('A', late)], null);
     expect(remindersFor(row, now + 1)[0]?.description).toBe('2 days late, was due December 30');
   });
+});
+
+it('replaces a reminder at the exact end of access, before limiting the list', () => {
+  const endsAt = new Date(now + 1000).toISOString();
+  const expiring = courseCards([myCourse({ dueAt: late, endsAt })]);
+  const list = dueCourses([...expiring, ...['A', 'B', 'C'].map((id) => card(id, tomorrow))], null);
+  expect(remindersFor(list, now + 999).map(({ id }) => id)).toEqual([expiring[0]?.id, 'A', 'B']);
+  expect(nextChange(list, now)).toBe(1000);
+  expect(remindersFor(list, now + 1000).map(({ id }) => id)).toEqual(['A', 'B', 'C']);
+  expect(nextChange(list, now + 1000)).toBe(nextMidnight(now + 1000));
 });
 
 it('orders deadlines by time and turns late immediately after a timed deadline', () => {

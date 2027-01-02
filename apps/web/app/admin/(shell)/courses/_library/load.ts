@@ -12,6 +12,7 @@ import {
   withFilters,
   type LibraryState,
 } from './library-state';
+import { packageInfo } from './package-label';
 
 export type ShownLibraryKind = LibraryItem['content']['kind'];
 
@@ -21,6 +22,7 @@ export interface LibraryCard {
   title: string;
   description: string | null;
   kind: ShownLibraryKind;
+  packageInfo?: string;
   /** What is written in it, for a page: the card opens it to go on writing. */
   pageId?: string;
   /** What the generic form can edit. Packages have their own upload flow. */
@@ -76,6 +78,9 @@ export const toLibraryCard = (item: LibraryItem): LibraryCard => ({
   title: item.title,
   description: item.description?.trim() || null,
   kind: item.content.kind,
+  ...(item.content.kind === 'scorm' || item.content.kind === 'cmi5'
+    ? { packageInfo: packageInfo(item) }
+    : {}),
   ...contentOf(item),
   ...(item.content.kind === 'link' && item.content.activity
     ? { activity: item.content.activity }

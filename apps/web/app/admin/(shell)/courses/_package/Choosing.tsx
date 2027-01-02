@@ -53,10 +53,16 @@ interface ChoosingProps {
   onWrong: () => void;
   label?: string;
   hint?: string;
+  /** What the drop area asks for, when it is not any zip. */
+  drop?: string;
+  /** The names and types to choose from, when it is not any zip. */
+  accept?: string;
   /** For a file of another kind. */
   notZip?: (fileName: string) => string;
   /** The button that had focus went with the upload that was cancelled. */
   takeFocus: boolean;
+  /** Something else is on its way in here first. */
+  disabled?: boolean;
 }
 
 /** Where a zip is dropped or chosen. */
@@ -73,11 +79,12 @@ export function Choosing(props: ChoosingProps): JSX.Element {
       <FileDrop
         label={label}
         hint={hint}
-        dropText={C.drop}
+        dropText={props.drop ?? C.drop}
         buttonLabel={C.choose}
-        accept={ACCEPT}
+        accept={props.accept ?? ACCEPT}
         messages={{ type: (file) => notZip(file.name) }}
         value={null}
+        disabled={props.disabled}
         onChange={(file) => (file ? onChoose(file) : undefined)}
         onReject={onWrong}
       />
@@ -87,7 +94,7 @@ export function Choosing(props: ChoosingProps): JSX.Element {
 
 /** What a screen reader hears: each tenth of the way, and every change of state. Not each percent. */
 export function saidOf(
-  stage: UploadState<{ kind: 'done' }>['stage'],
+  stage: UploadState<{ kind: 'done' | 'uncertain' }>['stage'],
   said: string,
   checking: string = C.checkingTitle,
 ): string {

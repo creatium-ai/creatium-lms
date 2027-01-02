@@ -1,7 +1,9 @@
 import type { Access } from '../_courses/access';
+import { openFirst } from './open-first';
 
 /** What the learner's other screens show. Themes decide how it looks, never what it holds. */
 export interface CourseItem {
+  optional?: boolean;
   id: string;
   title: string;
   /** What it is, in the learner's words: Video, Roleplay, Assessment. */
@@ -17,8 +19,18 @@ export interface CourseItem {
   href: string;
   /** Set while it is locked: the title of the lesson to finish first. */
   opensAfter?: string;
+  /** The ids of the lessons that can open it, set with `opensAfter`. */
+  waitsFor?: readonly string[];
   condition?: string;
+  /** The moment it waits for. Alone, in a preview: it is open there, and this is when it does. */
+  opensAt?: string;
+  /** That moment is its own, not that of a lesson before it. */
+  ownDay?: boolean;
 }
+
+/** Whether it cannot be opened now. What was done stays open to its learner, but not before a day. */
+export const isLocked = ({ done, opensAfter, opensAt }: CourseItem): boolean =>
+  opensAfter !== undefined && (!done || opensAt !== undefined);
 
 export interface CourseModule {
   id: string;
@@ -44,6 +56,8 @@ export interface Course {
   overdue?: boolean;
   /** The moment it was completed. It stays, also when an item is added later. */
   finishedOn: string | null;
+  /** It is taken again for a new certificate, so it is to do. */
+  renewing?: true;
   /** Somebody marked it as completed: what is not done was there before, and not added later. */
   marked?: boolean;
   /** How far, 0 to 100, as the server counts it. Left out: the share of items done. */
@@ -183,13 +197,16 @@ export function progressOf({
   modules,
   percent: counted,
 }: Pick<Course, 'modules' | 'percent'>): CourseProgress {
-  const items = modules.flatMap((module) => module.items);
+  const items = modules.flatMap((module) => module.items).filter((item) => !item.optional);
   const done = items.filter((item) => item.done).length;
   const share = items.length === 0 ? 0 : Math.round((done / items.length) * 100);
   return { done, total: items.length, percent: counted ?? share };
 }
 
-/** The item to carry on with, else the first one still to do, in a module that is open. */
+/**
+ * The item to carry on with, else the first one still to do, in a module that is open. An optional
+ * one only when a required one waits for it.
+ */
 export function nextItemOf({
   modules,
   access,
@@ -197,12 +214,31 @@ export function nextItemOf({
   if (access?.ended) {
     return undefined;
   }
-  const toDo = modules
+  const items = modules
     .filter((module) => module.opensAfter === null)
-    .flatMap((module) => module.items)
-    .filter((item) => !item.done && item.opensAfter === undefined);
-  return toDo.find((item) => item.started) ?? toDo[0];
+    .flatMap((module) => module.items);
+  const steps = items.map((item) => {
+    const { id, optional, started, done, opensAfter } = item;
+    const waitsFor = opensAfter === undefined ? undefined : (item.waitsFor ?? []);
+    return { id, optional, started, done, waitsFor, item };
+  });
+  return openFirst(steps)?.item;
 }
+
+/** When the first of what is left to do opens, while none of it can be opened yet. */
+export function nextOpening(course: Pick<Course, 'modules' | 'access'>): string | undefined {
+  if (course.access?.ended || nextItemOf(course)) {
+    return undefined;
+  }
+  const left = course.modules.flatMap(({ items }) => items).filter((item) => !item.done);
+  const required = left.filter((item) => !item.optional);
+  const times = (required.length > 0 ? required : left).flatMap(({ opensAt }) => opensAt ?? []);
+  return times.sort((one, other) => Date.parse(one) - Date.parse(other))[0];
+}
+
+/** Any lesson was opened, also an optional one, which does not count for how far the course is. */
+export const isBegun = ({ modules }: Pick<Course, 'modules'>): boolean =>
+  modules.some(({ items }) => items.some(({ started, done }) => started || done));
 
 const longDate = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',

@@ -83,6 +83,7 @@ export type Refusal =
   | 'email_fixed'
   /** It is another one than the sender saw. */
   | 'email_moved'
+  | 'name_moved'
   /** The next directory sync would undo it. */
   | 'name_from_directory'
   | OwnValueRefusal;

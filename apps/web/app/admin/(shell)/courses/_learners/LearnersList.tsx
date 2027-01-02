@@ -35,11 +35,12 @@ function Progress({ row }: { row: LearnerRow }): JSX.Element {
   const { word, tone, signal } = standingOf(row);
   const Icon = signal && SIGNAL[signal];
   return (
-    <S.Progress>
+    <S.Progress data-also={row.renewing || undefined}>
       <S.Word data-tone={tone} data-signal={signal}>
         {Icon ? <Icon size={14} aria-hidden="true" /> : null}
         {word}
       </S.Word>
+      {row.renewing ? <S.Also>{C.renewing}</S.Also> : null}
       {isPartWay(row) ? <Meter value={row.share} /> : null}
     </S.Progress>
   );

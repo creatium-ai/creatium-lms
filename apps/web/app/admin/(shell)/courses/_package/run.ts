@@ -4,7 +4,7 @@ import { follow, teller, type UploadRun, type UploadState } from './follow';
 import { lookAt } from './look';
 import { lessonsOf, type AddedLessons } from './lessons';
 import { PACKAGE_COPY } from './package-copy';
-import { lookText, ONLY_SCORM, refusalTexts } from './refusals';
+import { lookText, ONLY_SCORM, publishedMeanwhile, refusalTexts } from './refusals';
 import type {
   AddedPackage,
   PackageTarget,
@@ -36,6 +36,7 @@ export interface PackageUse {
   onLost?: (signal: AbortSignal) => Promise<void>;
   /** Someone else changed the package there since the one that was shown. */
   onReplaced?: () => void;
+  onPublished?: () => void;
 }
 
 export type PackageRun = PackageUse & UploadRun<PackageDone> & { send: SendPackage };
@@ -51,6 +52,9 @@ export const isLost = (code: string): boolean => code === 'unreachable' || code 
 /** The page around the upload hears what this says about the place, before anything is shown. */
 async function tellPlace(run: PackageRun, end: NotAdded, needsRead: boolean): Promise<void> {
   if (needsRead && !run.signal.aborted) {
+    if (publishedMeanwhile(run.into, end)) {
+      run.onPublished?.();
+    }
     await run.onLost?.(run.signal);
   }
   if (end.problems.includes(REPLACED)) {
@@ -66,7 +70,9 @@ interface PackageRefusal {
 
 async function refusedAt(run: PackageRun, what: PackageToSend, end: NotAdded, allSent: boolean) {
   const lost = isLost(end.code);
-  const requiresReview = run.into === 'module' && (lost || end.code === 'modules_changed');
+  const requiresReview =
+    publishedMeanwhile(run.into, end) ||
+    (run.into === 'module' && (lost || end.code === 'modules_changed'));
   await tellPlace(run, end, requiresReview || (allSent && lost));
   const changesType = run.has !== 'nothing' && run.has !== what.kind;
   const reasons = refusalTexts({

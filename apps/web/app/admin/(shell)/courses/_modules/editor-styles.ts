@@ -86,6 +86,9 @@ export const Head = styled('div')({
   },
 });
 
+/** The menu of a module, after the word that says it is hidden. */
+export const HeadMenu = styled('span')({ display: 'flex', alignItems: 'center', gap: 6 });
+
 /**
  * The name reads as a heading, and is a field: the line under it waits for the pointer.
  */
@@ -103,6 +106,7 @@ export const NameField = styled('input')(({ theme }) => ({
   borderRadius: 0,
   fontSize: 20,
   textOverflow: 'ellipsis',
+  '&[data-quiet]': { color: theme.maker.text.secondary },
   '&::placeholder': { color: theme.maker.text.secondary, fontWeight: 400, opacity: 1 },
   // An empty name has to look like a field also where the pointer is elsewhere.
   '&:hover, &:placeholder-shown': { borderBottomColor: theme.maker.border.focused },
@@ -153,6 +157,7 @@ export const ItemText = styled('div')({ display: 'grid', gap: 2, minWidth: 0 });
 export const ItemName = styled('span')(({ theme }) => ({
   ...theme.typography.body1,
   color: theme.maker.text.primary,
+  '&[data-quiet]': { color: theme.maker.text.secondary },
   fontSize: 16,
   fontWeight: theme.typography.fontWeightMedium,
   lineHeight: 1.3,
@@ -164,6 +169,11 @@ export const Soft = styled('span')(({ theme }) => ({
   color: theme.maker.text.secondary,
   overflowWrap: 'anywhere',
 }));
+
+/** Under the name of the module, and clear of its first lesson. */
+export const Opens = styled(Soft)({ paddingBottom: 10, [L]: { paddingLeft: 30 } });
+
+export const Description = styled('span')({ display: 'none', [M]: { display: 'inline' } });
 
 export const Empty = styled('div')(({ theme }) => ({
   display: 'grid',

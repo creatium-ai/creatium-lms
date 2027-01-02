@@ -1,11 +1,17 @@
-import { type AuditActor, checkCompanyStorage, type CourseRow, type Database } from '@open-lms/db';
+import {
+  type AuditActor,
+  checkCompanyStorage,
+  type CourseRow,
+  type Database,
+  shownIn,
+} from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type RawBody } from '../http/raw-body.js';
 import { type Log } from '../http/request-context.js';
 import { uploadRules } from '../routes/package-import.js';
 import { PackageRefused } from '../scorm/package/problems.js';
 import { receiveUpload } from '../scorm/package/receive.js';
-import { listZip } from '../scorm/package/zip.js';
+import { listZip, type ZipListing } from '../scorm/package/zip.js';
 import { addCourse } from './add-course.js';
 import { checkFile } from './check-file.js';
 import { type TakenHere } from './check-videos.js';
@@ -16,7 +22,7 @@ import { restoreChoices } from './tool-choices.js';
 import { toolsIn } from './format.js';
 import { COURSE_FILE_LIMITS } from './limits.js';
 import { idOfTry } from './once.js';
-import { InnerPackageRefused, refusedZip } from './refused.js';
+import { InnerPackageRefused, refusedFile, refusedZip } from './refused.js';
 import { requireStores } from './store-uploads.js';
 
 export interface ImportContext {
@@ -51,29 +57,42 @@ export interface MadeFromFile {
 
 async function fromFile(
   context: ImportContext,
-  path: string,
+  files: Files,
   { id, before }: Awaited<ReturnType<typeof idOfTry>>,
 ): Promise<MadeFromFile> {
   const { db, stores, here, actor } = context;
-  const checked = await checkFile(new Files(await listZip(path, COURSE_FILE_LIMITS)), here);
+  const checked = await checkFile(files, here);
   checked.tools = await restoreChoices(context, checked.course);
   const toolsLeftOut = toolsIn(checked.course, checked.tools);
   if (before) {
     return { course: before, toolsLeftOut, isNew: false };
+  }
+  // A tool may be left out. Its lesson counts here: the course had one, and the answer names it.
+  const lessons = shownIn(
+    checked.course.modules?.map(({ hidden, lessons: items }) => ({ hidden, items })) ?? [],
+  );
+  if (lessons.length > 0 && lessons.every((lesson) => lesson.optional)) {
+    throw refusedFile('Keep at least one required lesson in the course.');
   }
   requireStores(stores, checked);
   await checkCompanyStorage(db, actor.organisationId, checked.bytes);
   return { ...(await addCourse(context, id, checked)), toolsLeftOut };
 }
 
+/** What is in an upload, as the files of a course file. */
+type ListUpload = (path: string) => Promise<ZipListing>;
+const listCourseFile: ListUpload = (path) => listZip(path, COURSE_FILE_LIMITS);
+
 /**
  * Makes a new draft from the file of a course. Whatever is wrong with the file, nothing stays.
  * `key` stands for one press: asked again with it, the answer is the course that was made.
+ * `list` can read a file of another LMS as one of ours: every check of ours then holds for it.
  */
 export async function importCourse(
   context: ImportContext,
   raw: RawBody,
   key?: string,
+  list = listCourseFile,
 ): Promise<MadeFromFile> {
   const { db, log, actor } = context;
   const { organisationId } = actor;
@@ -84,7 +103,7 @@ export async function importCourse(
   try {
     const received = await receiveUpload(raw, uploadRules(organisationId));
     try {
-      return await fromFile(context, received.path, asked);
+      return await fromFile(context, new Files(await list(received.path)), asked);
     } finally {
       await received.discard();
     }

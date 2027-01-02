@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { attemptProgress } from '../../../../test/learning';
-import { changed, done, ITEMS, only, outline } from '../../../../test/outline';
+import { changed, done, inOrder, ITEMS, only, outline } from '../../../../test/outline';
 import type { MyOutline } from '../../../_api/my-outline';
 import { toCourse } from '../../_learning/from-outline';
 import { homeModules } from '../home-modules';
@@ -14,6 +14,46 @@ const cardsOf = (from: MyOutline) =>
   ]);
 
 describe('the modules beside the course', () => {
+  it('keeps a module current when its optional lesson unlocks the next module', () => {
+    const data = changed(inOrder(), (item) => ({
+      ...item,
+      optional: item.id === ITEMS.objections,
+    }));
+    expect(cardsOf(data)[0]?.slice(1)).toEqual(['current', 100, ITEMS.objections]);
+  });
+
+  it('gives full credit when only an optional video is left in a module', () => {
+    const data = changed(outline(), (item) => ({
+      ...item,
+      optional: item.id === ITEMS.objections,
+    }));
+    expect(cardsOf(data)[0]?.slice(1, 3)).toEqual(['done', 100]);
+    expect(cardsOf(data)[1]?.[1]).toBe('current');
+  });
+
+  it('counts the lessons of a module that has only optional ones, and says so', () => {
+    const cards = (from: MyOutline) => homeModules(toCourse(from, null)).modules;
+    const data = changed(outline(), (item) => ({
+      ...item,
+      optional: item.id === ITEMS.welcome || item.id === ITEMS.objections,
+    }));
+    expect(cards(data)?.[0]).toMatchObject({ optional: true, state: 'started', percent: 50 });
+    expect(cardsOf(data)[0]?.[3]).toBe(ITEMS.objections);
+    expect(cards(data)?.[1]).not.toHaveProperty('optional');
+    const all = changed(data, (item) => (item.optional ? done(item) : item));
+    expect(cards(all)?.[0]).toMatchObject({ optional: true, state: 'done', percent: 100 });
+  });
+
+  it('opens the second optional lesson when another module needs it', () => {
+    const data = changed(inOrder(), (item) => ({
+      ...item,
+      optional: item.id === ITEMS.welcome || item.id === ITEMS.objections,
+      state: 'not_started',
+      attempt: null,
+    }));
+    expect(cardsOf(data)[0]).toEqual(['The basics', 'current', 0, ITEMS.objections]);
+  });
+
   it('has one current module, and each leads to its next lesson', () => {
     expect(cardsOf(outline())).toEqual([
       ['The basics', 'current', 50, ITEMS.objections],

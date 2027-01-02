@@ -1,6 +1,7 @@
 import type { LearningSummary, ReportCourse, UnitProgress } from '@open-lms/contracts';
 import { percentDone } from '../../../_ui/percent';
 import type { PeriodDays } from './address';
+import { teamLabels } from './team-labels';
 
 /** Below this share the bar is lighter, as the note beside the bars says. */
 export const LOW_PERCENT = 60;
@@ -97,6 +98,12 @@ const shareOf = (completed: number, all: number): Pick<ProgressBar, 'percent' | 
   const percent = percentOf(completed, all);
   return { percent, low: percent !== null && percent < LOW_PERCENT };
 };
+
+/** A bar has no path, so the name alone must distinguish it from the other links. */
+export function teamBars(teams: UnitProgress[]): ProgressBar[] {
+  const label = teamLabels(teams);
+  return teams.map((team) => teamBarOf({ ...team, name: label(team) }));
+}
 
 /** One team's bar: how many of the courses its people are enrolled in now are finished. */
 export const teamBarOf = ({ id, name, enrolments, completed }: UnitProgress): ProgressBar => ({

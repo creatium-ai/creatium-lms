@@ -1,16 +1,17 @@
 'use client';
 
-import { useRef, useState, type JSX, type ReactNode } from 'react';
+import { useRef, useState, type ComponentProps, type JSX } from 'react';
 import { VisuallyHidden } from '../../../admin/_ui/parts';
 import type { CourseRow } from '../../_courses/course-row';
 import { hasNoCourses } from '../../_courses/no-courses';
 import type { ShownOffer } from '../../_courses/offers';
 import type { Offers } from '../../_courses/use-offers';
 import { reopenedIn, type Grouped, type PathDue } from '../../_courses/path-groups';
-import { useListed } from '../../_courses/use-listed';
+import { useListed, type MoreOf } from '../../_courses/use-listed';
 import { MY_COURSES_TITLE } from '../../_ui/routes';
-import { Shown, useFocusAdded } from '../_shared/added-courses';
+import { useAdded } from '../_shared/added-courses';
 import { ChoiceDoubt } from '../_shared/ChoiceDoubt';
+import { CoursesTitle } from '../_shared/JoinCode';
 import type { CoursesProps } from '../types';
 import { ActiveCourse } from './ActiveCourse';
 import { CourseFilter, Empty, type Tab } from './CourseFilter';
@@ -24,11 +25,9 @@ interface AssignedProps extends Grouped {
   active: CourseRow | undefined;
   dueOf: (row: CourseRow) => PathDue | undefined;
   onMakeActive: (row: CourseRow) => void;
-  moreToLoad: boolean;
   offers: readonly ShownOffer[];
   offered: Offers;
-  /** The way to more of the person's own courses. */
-  more: ReactNode;
+  moreOf: (which: MoreOf) => ComponentProps<typeof MoreCourses>;
 }
 
 const NOT_ENROLLED = 'not_enrolled';
@@ -60,8 +59,9 @@ function useTab({ groups, singles, offered }: AssignedProps) {
 
 /** What is to do or what is finished: the learning paths first, then the other courses. */
 function Assigned(props: AssignedProps): JSX.Element {
-  const { active, dueOf, onMakeActive, moreToLoad, offered } = props;
+  const { active, dueOf, onMakeActive, offered } = props;
   const [tab, setTab] = useTab(props);
+  const more = props.moreOf(tab === NOT_ENROLLED ? 'offers' : 'own');
   const { paths, rows, offers } = shownIn(tab, props);
   const others = rows.length + offers.length;
   const change = (next: Tab): void => {
@@ -78,13 +78,13 @@ function Assigned(props: AssignedProps): JSX.Element {
       </div>
       <PathList groups={paths} activeKey={active?.key} onMakeActive={onMakeActive} />
       {paths.length + others === 0 ? (
-        <Empty tab={tab} active={active !== undefined} moreToLoad={moreToLoad} />
+        <Empty tab={tab} active={active !== undefined} moreToLoad={more.pages.cursor !== null} />
       ) : null}
       {paths.length > 0 && others > 0 ? <h3 className={styles.others}>Other courses</h3> : null}
       {others === 0 ? null : (
         <CourseList {...{ rows, offers, dueOf, onMakeActive }} onEnroll={offered.join} />
       )}
-      {tab === NOT_ENROLLED ? null : props.more}
+      <MoreCourses {...more} />
     </>
   );
 }
@@ -93,8 +93,8 @@ function Assigned(props: AssignedProps): JSX.Element {
 function Listed(props: CoursesProps): JSX.Element {
   const { paths } = props;
   const root = useRef<HTMLDivElement>(null);
-  const { pages, active, offered, lists, showMore, dueOf } = useListed({ ...props, root });
-  useFocusAdded(root, pages);
+  const { pages, active, offered, lists, moreOf, dueOf } = useListed({ ...props, root });
+  const added = useAdded(root, pages, offered.pages);
   return (
     <div ref={root} className={styles.listed}>
       <ChoiceDoubt isUnsure={active.isUnsure} className={ui.empty} />
@@ -113,11 +113,10 @@ function Listed(props: CoursesProps): JSX.Element {
           active={active.row}
           dueOf={dueOf}
           onMakeActive={active.pick}
-          moreToLoad={pages.cursor !== null}
-          more={<MoreCourses pages={pages} more={showMore} />}
+          moreOf={moreOf}
         />
       </section>
-      <Shown pages={pages} />
+      {added}
     </div>
   );
 }
@@ -133,7 +132,7 @@ export function Courses(props: CoursesProps): JSX.Element {
   }
   return (
     <div className={`${ui.pane} ${styles.courses}`}>
-      <h1 className={ui.title}>{MY_COURSES_TITLE}</h1>
+      <CoursesTitle title={MY_COURSES_TITLE} className={ui.title} button={ui.button} />
       <Listed {...props} />
     </div>
   );

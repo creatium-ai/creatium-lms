@@ -17,6 +17,10 @@
     letter-spacing: var(--title-spacing);
   }
 
+  .course [data-news] {
+    margin-bottom: 16px;
+  }
+
   .facts {
     margin: 6px 4px 0;
     font-size: 0.875rem;

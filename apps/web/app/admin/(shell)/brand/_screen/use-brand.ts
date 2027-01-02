@@ -1,32 +1,31 @@
 'use client';
 
 import type { BrandLook, LearnerThemeId } from '@open-lms/contracts';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import type { BrandView, PictureKind } from '../../../../_api/brand';
 import { STANDARD_LOOK } from '../../../../_brand/palette';
-import { useFontDraft, type FontDraft } from '../_font/use-font-draft';
+import type { FontDraft } from '../_font/use-font-draft';
 import {
-  changedPictures,
   changesIn,
   stateOf,
   lookFor,
-  choiceAfter,
   choiceOf,
-  partsOf,
-  picturesAfter,
+  ownBeside,
   picturesOf,
   type Choice,
-  type OnSaved,
-  type Part,
   type Picked,
 } from './brand-parts';
 import { COPY } from './copy';
 import type { Message } from './Outcome';
-import type { PartOf } from './unpublished';
+import type { SavesItself } from './last-change';
 import type { ColorEdits } from './palettes';
-import { useChoice } from './use-choice';
-import { usePictures, type Say } from './use-pictures';
-import { usePublish, usePublishEdits } from './use-publish';
+import type { PartOf } from './unpublished';
+import type { NotSaved, SaveState } from './use-autosave';
+import { useChosen, type Chosen } from './use-chosen';
+import type { useChoice } from './use-choice';
+import type { usePictures } from './use-pictures';
+import { usePublishEdits } from './use-publish';
+import { useSaves, type SaveOptions } from './use-saves';
 
 /** What was changed here and not saved. */
 export interface Unsaved {
@@ -46,6 +45,22 @@ export interface BrandDraft {
   changed: boolean;
   /** What was changed here and not published. */
   changes: readonly PartOf[];
+  /** Those of them that wait for Publish. The others save themselves. */
+  toPublish: readonly PartOf[];
+  /** What came of what saves itself. Null: nothing to say. */
+  saving: SaveState | null;
+  /** Why the colors or the theme are not saved. */
+  whyNotSaved: NotSaved;
+  /** Colors that may be shown on the whole page: not those a website only suggested. */
+  shownLook: BrandLook | null;
+  /** Saves now what saves itself. False when it did not work. */
+  saveNow: () => Promise<boolean>;
+  /** The same after it failed. */
+  saveAgain: (of: SavesItself) => Promise<boolean>;
+  /** Takes back the last change that saved itself, and saves that. */
+  undoSaved: () => void;
+  /** Begins a visit to the color picker. What it gives puts these colors back. */
+  keepColors: () => () => void;
   /** The theme learners see now. */
   liveTheme: LearnerThemeId;
   getLiveLook: () => BrandLook;
@@ -79,46 +94,6 @@ export interface BrandDraft {
   putBack: (unsaved: Unsaved) => void;
 }
 
-type PartsNow = () => readonly Part[];
-
-/** The brand in use, and what was chosen here since. */
-function useChosen(current: BrandView, fallback: LearnerThemeId, say: Say) {
-  const [saved, setSaved] = useState(current);
-  const live = useRef(current);
-  const chosen = useChoice(choiceOf(current, fallback), say);
-  const pictures = usePictures(say);
-  const font = useFontDraft(live, () => say(null));
-  const partsIn = (choice: Choice, picked: Picked, inUse: BrandView) =>
-    partsOf(choice, choiceOf(inUse, fallback), changedPictures(picked, inUse), inUse.iconVersion);
-  const onSaved: OnSaved = ({ picture, of }, brand, sent) => {
-    if (of === 'font') {
-      return;
-    }
-    const [before, now] = [choiceOf(live.current, fallback), choiceOf(brand, fallback)];
-    chosen.change(choiceAfter(chosen.now.current, before, now, sent));
-    pictures.change(picturesAfter(pictures.now.current, live.current, sent));
-    // A different save must not silently rebase an unsaved icon, even on a retry.
-    if (of !== 'icon' && pictures.editingIcon()) {
-      brand = { ...brand, icon: live.current.icon, iconVersion: live.current.iconVersion };
-    }
-    live.current = brand;
-    setSaved(brand);
-    if (picture) {
-      pictures.discard(picture.kind, picture.body);
-    }
-  };
-  const partsNow: PartsNow = () => {
-    const parts = partsIn(chosen.now.current, pictures.now.current, live.current);
-    const pending = font.now();
-    return pending ? [...parts, pending] : parts;
-  };
-  const waiting = partsIn(chosen.choice, pictures.picked, saved);
-  if (font.part) {
-    waiting.push(font.part);
-  }
-  return { saved, live, chosen, pictures, waiting, partsNow, onSaved, font };
-}
-
 /**
  * The brand in use, what was changed here and not published, and what came of publishing.
  * `fallback` is the theme learners see while none was picked.
@@ -126,41 +101,38 @@ function useChosen(current: BrandView, fallback: LearnerThemeId, say: Say) {
 export function useBrand(
   current: BrandView,
   fallback: LearnerThemeId,
-  options: { waitForPictures?: boolean; discardConflictingIcon?: boolean } = {},
+  options: SaveOptions = {},
 ): BrandDraft {
   const [message, setMessage] = useState<Message>(null);
   const edits = usePublishEdits(setMessage);
   const draft = useChosen(current, fallback, edits.say);
-  const { saved, chosen, pictures, waiting, partsNow, onSaved, font } = draft;
-  const { busy, onWay, unsure, publish } = usePublish({
-    setMessage,
-    partsNow,
-    onSaved,
-    onIconChanged: options.discardConflictingIcon ? () => pictures.discard('icon') : undefined,
-    beforeSend: options.waitForPictures ? edits.waitFor(pictures.pendingReads) : undefined,
-  });
+  const { saved, chosen, pictures, waiting, partsNow, font } = draft;
+  const saves = useSaves(draft, { ...options, fallback, setMessage, edits });
+  const { own, onWay, unsure } = saves;
   const inUse = choiceOf(saved, fallback);
   return {
     ...chosen.choice,
     font,
-    busy,
+    busy: saves.busy,
     ...stateOf(chosen.choice, inUse, pictures.picked, changesIn(onWay, waiting)),
+    toPublish: changesIn(onWay, own.without(waiting, ownBeside(chosen.choice, inUse.look))),
     message: message ?? unsure,
     pictures: picturesOf(pictures.picked, saved),
-    ...brandActions(draft, edits, inUse, unsure),
-    publish,
+    ...brandActions(draft, edits, () => own.withoutWaiting(inUse), unsure),
+    ...own.brand,
+    publish: saves.publish,
     isAllLive: () => partsNow().length === 0,
   };
 }
 
 function brandActions(
-  { chosen, pictures, font, saved, live }: ReturnType<typeof useChosen>,
+  { chosen, pictures, font, saved, live }: Chosen,
   edits: ReturnType<typeof usePublishEdits>,
-  inUse: Choice,
+  before: () => Choice,
   unsure: Message,
 ) {
   const goBack = (next: Message) => {
-    chosen.change(inUse);
+    chosen.change(before());
     pictures.clear();
     font.clear();
     edits.track(edits.say)(next);
@@ -171,9 +143,7 @@ function brandActions(
     setColor: (mainColor: string) => chosen.edit({ look: lookFor(mainColor, saved.look) }),
     reading: pictures.reading,
     isReading: pictures.isReading,
-    setLook: chosen.setLook,
     suggestLook: edits.track(chosen.suggestLook),
-    setTheme: (theme: LearnerThemeId) => chosen.edit({ theme }),
     pick: pictures.pick,
     prepare: (kind: PictureKind, file: File) =>
       edits.prepare(pictures.prepare(kind, file, saved.iconVersion ?? 'none')),

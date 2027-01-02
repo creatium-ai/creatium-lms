@@ -81,7 +81,7 @@ test.describe('My courses', () => {
     await expect(learner.rows).toHaveCount(BUSY_COURSES);
     await expect(learner.courseLink(`Toolbox talk ${FIRST_PAGE + 1}`)).toBeFocused();
     await expect(
-      page.getByRole('status').filter({ hasText: `Showing ${BUSY_COURSES} courses.` }),
+      page.getByRole('status').filter({ hasText: `Loaded ${BUSY_COURSES} enrolled courses.` }),
     ).toHaveCount(1);
     await expect(learner.button('Show more courses')).toHaveCount(0);
   });

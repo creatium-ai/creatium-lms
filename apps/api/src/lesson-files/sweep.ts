@@ -12,6 +12,11 @@ import { type MediaStore } from '../storage/media-store.js';
 
 const EVERY_MS = 15 * 60 * 1000;
 
+function failedSweep(log: Log, err: unknown, earlierFailures: number) {
+  log({ level: 'error', msg: 'lesson file sweep failed', error: reasonOf(err) });
+  return { succeeded: 0, failed: earlierFailures + 1 };
+}
+
 /**
  * Removes the files no lesson had for a day and the uploads that never ended, from storage first
  * and then our record of them. One storage would not remove keeps its row for the next sweep.
@@ -32,7 +37,12 @@ export async function sweepLessonFiles(db: Database, store: MediaStore, log: Log
       }
     }
   }
-  await forgetLessonFiles(db, removed);
+  try {
+    await forgetLessonFiles(db, removed);
+  } catch (err) {
+    // A failed batch leaves all rows for retry, including files already gone from storage.
+    return failedSweep(log, err, failed);
+  }
   if (removed.length > 0) {
     log({ level: 'info', msg: 'unused lesson files removed', files: removed.length });
   }
@@ -45,8 +55,7 @@ export function startLessonFileSweep(db: Database, store: MediaStore, log: Log) 
     try {
       return await sweepLessonFiles(db, store, log);
     } catch (err) {
-      log({ level: 'error', msg: 'lesson file sweep failed', error: reasonOf(err) });
-      return { succeeded: 0, failed: 1 };
+      return failedSweep(log, err, 0);
     }
   };
   return jobSchedule({ db, name: 'lesson-files', log, work, everyMs: EVERY_MS });

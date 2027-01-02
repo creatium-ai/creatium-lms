@@ -7,6 +7,8 @@ import type { MyItem } from '../../_api/my-outline';
 import { VisuallyHidden } from '../../admin/_ui/parts';
 import { durationText, itemLabel, percentOf } from '../_courses/course-row';
 import { Aside, Facts, KindBox, Name, Row, Tick, Waiting, Words } from './Curriculum.styles';
+import { OpeningDay } from '../../_ui/OpeningDay';
+import { isOwnDay } from './outline-model';
 import { iconOf } from './LessonMark';
 import { shareOf } from './use-course';
 
@@ -15,10 +17,12 @@ const CHECK = 18;
 
 export type Lesson = Pick<MyItem, 'title' | 'kind' | 'state' | 'attempt' | 'durationSeconds'> &
   Pick<LinkShown, 'activity'> &
-  Pick<MyItem, 'opensAfter'>;
+  Pick<MyItem, 'opensAfter' | 'opensAt' | 'optional'>;
 
 const kindOf = (lesson: Lesson, between: string): string =>
-  [itemLabel(lesson), durationText(lesson.durationSeconds)].filter(Boolean).join(between);
+  [itemLabel(lesson), durationText(lesson.durationSeconds), lesson.optional && 'Optional']
+    .filter(Boolean)
+    .join(between);
 
 /** All of it for a screen reader, which sees no mark and no color. */
 function factsOf(lesson: Lesson): string {
@@ -63,7 +67,10 @@ function LockedRow({ lesson, isCurrent }: Omit<CurriculumRowProps, 'href'>): JSX
         </KindBox>
         <Words>
           <Name>{lesson.title}</Name> <VisuallyHidden>Locked.</VisuallyHidden>{' '}
-          <Facts>{waitingFor(lesson.opensAfter)}</Facts>
+          <Facts>
+            {lesson.optional && 'Optional. '}
+            {waitingFor(lesson.opensAfter)}
+          </Facts>
         </Words>
       </Waiting>
     </li>
@@ -86,6 +93,11 @@ export function CurriculumRow(props: CurriculumRowProps): JSX.Element {
         <Words>
           <Name>{lesson.title}</Name> <VisuallyHidden>{factsOf(lesson)}</VisuallyHidden>
           <Facts aria-hidden="true">{kindOf(lesson, ', ')}</Facts>
+          {lesson.opensAt ? (
+            <Facts>
+              Opens <OpeningDay iso={lesson.opensAt} />
+            </Facts>
+          ) : null}
         </Words>
         {isOnly && lesson.state !== 'completed' ? null : (
           <Standing lesson={lesson} isCurrent={isCurrent} />
@@ -96,6 +108,13 @@ export function CurriculumRow(props: CurriculumRowProps): JSX.Element {
 }
 
 function waitingFor(after: MyItem['opensAfter']) {
+  if (after?.opensAt) {
+    return (
+      <>
+        {isOwnDay(after) ? 'Opens' : 'Opens after'} <OpeningDay iso={after.opensAt} />
+      </>
+    );
+  }
   if (after?.alternatives?.length === 0) {
     return after.condition;
   }

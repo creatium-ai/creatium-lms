@@ -210,7 +210,13 @@ it.each(['scorm', 'cmi5'])('forwards a reviewed module revision for %s', async (
   const showing = (query: string) =>
     new Request(`http://lms.test/x?${query}`, upload(CHUNK).request);
   const to = { ...TO, moduleId, kind };
-  for (const query of ['revision=-1', 'revision=1.5', 'revision=1&revision=2']) {
+  for (const query of [
+    'revision=-1',
+    'revision=1.5',
+    'revision=1&revision=2',
+    'wasPublished=1',
+    'wasPublished=false&wasPublished=true',
+  ]) {
     expect(await forwardItemPackage(showing(query), to, context)).toMatchObject({
       failure: { code: 'validation_failed' },
     });
@@ -223,6 +229,12 @@ it.each(['scorm', 'cmi5'])('forwards a reviewed module revision for %s', async (
     'POST',
     `/courses/${COURSE}/modules/${moduleId}/${kind}-package?revision=0`,
   ]);
+  for (const state of ['false', 'true']) {
+    await forwardItemPackage(showing(`revision=0&wasPublished=${state}`), to, context);
+    expect(seen.url).toBe(
+      `/courses/${COURSE}/modules/${moduleId}/${kind}-package?revision=0&wasPublished=${state}`,
+    );
+  }
 });
 
 describe('a package that is refused here, without calling the API', () => {

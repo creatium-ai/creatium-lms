@@ -24,6 +24,7 @@ import { pathDayOf } from './my-paths.ts';
 import { isPackage, openPackage } from './packages.ts';
 import { playbackOf } from './playback.ts';
 import type { MockFailure } from './personas.ts';
+import { endRenewal } from './renewals.ts';
 import type { Session } from './sessions.ts';
 import { openTool } from './tool-launch.ts';
 import { countedOf, isOfFile } from './video-credit.ts';
@@ -125,8 +126,8 @@ export function videoBefore({ course, attempt }: MockEnrolment): Pick<MyCourse['
 
 /** The attempt of a course or an item; a course made of modules follows from its items. */
 export function attemptOf(enrolment: MockEnrolment): AttemptProgress | null {
-  const items = itemsOf(enrolment);
-  const attempts = items.flatMap(({ attempt }) => (attempt === null ? [] : [attempt]));
+  const items = itemsOf(enrolment).filter((item) => !item.course.optional);
+  const attempts = itemsOf(enrolment).flatMap(({ attempt }) => (attempt === null ? [] : [attempt]));
   const [first] = attempts;
   if (first === undefined) {
     return enrolment.attempt ? shown(enrolment.attempt) : null;
@@ -136,22 +137,27 @@ export function attemptOf(enrolment: MockEnrolment): AttemptProgress | null {
   return {
     ...shown(first),
     attemptId: enrolment.enrolmentId,
-    progress: Math.min(1, sum(({ progress }) => progress) / items.length),
+    progress:
+      items.reduce((value, item) => value + (item.attempt?.progress ?? 0), 0) / (items.length || 1),
     timeSpentSeconds: sum(({ timeSpentSeconds }) => timeSpentSeconds),
-    completedAt: enrolment.completedAt,
+    completedAt: enrolment.renewing ? null : enrolment.completedAt,
   };
 }
 
 // The course is done once every item is, and stays done when one is added later.
 function settle(enrolment: MockEnrolment): void {
-  const items = itemsOf(enrolment);
+  const items = itemsOf(enrolment).filter((item) => !item.course.optional);
   if (items.length > 0 && items.every(({ completedAt }) => completedAt !== null)) {
     enrolment.completedAt ??= new Date().toISOString();
+    endRenewal(enrolment);
   }
 }
 
 export function stateOf(enrolment: MockEnrolment): MyCourse['state'] {
   settle(enrolment);
+  if (enrolment.renewing) {
+    return 'in_progress';
+  }
   if (enrolment.completedAt !== null) {
     return 'completed';
   }
@@ -173,7 +179,7 @@ export const countedAs = (enrolment: MockEnrolment): NonNullable<MyCourse['count
 function toMyCourse(enrolment: MockEnrolment): MyCourse {
   const { course } = enrolment;
   const { content } = course;
-  const items = itemsOf(enrolment);
+  const items = itemsOf(enrolment).filter((item) => !item.course.optional);
   const state = stateOf(enrolment);
   const completed = items.filter(({ completedAt }) => completedAt !== null).length;
   return {
@@ -184,6 +190,7 @@ function toMyCourse(enrolment: MockEnrolment): MyCourse {
     completedDay: enrolment.completedDay,
     dueAt: enrolment.dueAt,
     state,
+    renewing: enrolment.renewing,
     countedAs: countedAs(enrolment),
     ...accessOf(enrolment),
     course: {
@@ -306,6 +313,7 @@ export function complete(enrolment: MockEnrolment, attempt: MockAttempt, now: st
   }
   attempt.completedAt ??= now;
   enrolment.completedAt ??= now;
+  endRenewal(enrolment);
 }
 
 function newAttempt(now: string): MockAttempt {

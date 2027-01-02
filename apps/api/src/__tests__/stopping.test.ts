@@ -8,8 +8,10 @@ import {
   type ServerResponse,
 } from 'node:http';
 import { connect, type AddressInfo, type Socket } from 'node:net';
+import { setImmediate } from 'node:timers/promises';
 import { afterEach, expect, it, vi } from 'vitest';
 import { drainingHttp } from '../draining-http.js';
+import { stopAll } from '../jobs/stop-all.js';
 import { fakeMailer } from '../mail/mailer.js';
 import { runningWork } from '../running-work.js';
 import { stopApi } from '../stopping.js';
@@ -53,6 +55,23 @@ async function listening(answer: RequestListener) {
 const nothing = () => Promise.resolve();
 const mailServer = () => ({ ...fakeMailer(), close: vi.fn() });
 
+it('keeps the mail server until a busy sweep drains even when a sibling fails', async () => {
+  const { http, server } = await listening((_req, res) => res.end());
+  const closed = once(server, 'close');
+  const round = gate();
+  const mailer = mailServer();
+  const stopSweeps = () => stopAll([() => Promise.reject(new Error('failed')), () => round.passed]);
+
+  const stopped = stopApi({ http, running: runningWork(), stopMail: nothing, stopSweeps, mailer });
+  await closed;
+  await setImmediate();
+  expect(mailer.close).not.toHaveBeenCalled();
+
+  round.open();
+  await stopped;
+  expect(mailer.close).toHaveBeenCalledOnce();
+});
+
 it('keeps the mail server until a request that still sends has its answer', async () => {
   const [begun, sent] = [gate(), gate()];
   const { http, ask } = await listening((_req, res) => {
@@ -83,6 +102,26 @@ it('keeps the mail server until the email on its way has gone', async () => {
   expect(mailer.close).not.toHaveBeenCalled();
 
   mail.open();
+  await stopped;
+  expect(mailer.close).toHaveBeenCalledOnce();
+});
+
+it.each([
+  ['a job that looks for work now and then', 'stopSweeps'],
+  ['the connector sync', 'stopSync'],
+])('starts no new round of %s, and waits for the one that is running', async (_what, name) => {
+  const { http } = await listening((_req, res) => res.end());
+  const round = gate();
+  const stop = vi.fn(() => round.passed);
+  const mailer = mailServer();
+  const running = runningWork();
+
+  const stopped = stopApi({ http, running, stopMail: nothing, mailer, [name]: stop });
+  expect(stop).toHaveBeenCalledOnce();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(mailer.close).not.toHaveBeenCalled();
+
+  round.open();
   await stopped;
   expect(mailer.close).toHaveBeenCalledOnce();
 });

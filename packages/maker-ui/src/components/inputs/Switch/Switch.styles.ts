@@ -1,6 +1,6 @@
 import { styled } from '@mui/material/styles';
 import type { CSSObject, Theme } from '@mui/material/styles';
-import { focusRing, quick, resetButton, touchTarget } from '../../internal';
+import { ChoiceRoot, focusRing, quick, resetButton, touchTarget } from '../../internal';
 
 function track(theme: Theme): CSSObject {
   const { input, controlHeight, corner, border } = theme.maker;
@@ -53,6 +53,9 @@ function onAndOff(theme: Theme): CSSObject {
 }
 
 // v14 `.switch`: 40 x 24 pill, 18px thumb, cream off, teal on.
+/** Without words beside it, it keeps no room for them: its edge is the edge of what it is in. */
+export const SwitchRoot = styled(ChoiceRoot)({ '&:has(> :only-child)': { columnGap: 0 } });
+
 export const SwitchTrack = styled('button')(({ theme }) => ({
   ...track(theme),
   ...touchTarget(theme.maker.controlHeight.xs),

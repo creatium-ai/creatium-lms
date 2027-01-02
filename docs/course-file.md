@@ -7,10 +7,11 @@ It is for keeping a copy of one course, and for taking it along. To save the who
 Both need the permission to manage courses (`courses.manage`), and both are in the
 [audit log](audit-log.md): who did it, and how many modules and items it was.
 
-| What                      | In Admin                                 | In the API                                                  |
-| ------------------------- | ---------------------------------------- | ----------------------------------------------------------- |
-| Download a course         | The course, Details, **Download course** | `GET /courses/{id}/export`, answers `application/zip`       |
-| Make a course from a file | Courses, **New course**, **From a file** | `POST /courses/import`, takes the zip as the request's body |
+| What                      | In Admin                                 | In the API                                                   |
+| ------------------------- | ---------------------------------------- | ------------------------------------------------------------ |
+| Download a course         | The course, Details, **Download course** | `GET /courses/{id}/export`, answers `application/zip`        |
+| Make a course from a file | Courses, **New course**, **From a file** | `POST /courses/import`, takes the zip as the request's body  |
+| Make one from Moodle      | Courses, **New course**, **From Moodle** | `POST /courses/import/moodle`, takes the backup the same way |
 
 The file has the name of the course. The browser saves it while the LMS is still reading, so it can show
 how much is there, but not how much is left.
@@ -66,6 +67,39 @@ title heading. Use an LMS version that supports books to open or import one. A b
 - A company can have up to 200 course categories. A file that would bring another one is refused with `409` and
   `company_categories_limit`. The categories of deleted courses count until those are gone for good.
 
+## From Moodle
+
+The backup of a Moodle course (`.mbz`) becomes a new draft. Make it in Moodle with **Backup** in the
+course, without enrolled users: learners and their results are never read. Older backups that are a zip
+work too. The type of the body is `application/vnd.moodle.backup`.
+
+| In Moodle                                 | Here                                                 |
+| ----------------------------------------- | ---------------------------------------------------- |
+| Section                                   | Module. Its summary is the first lesson, as a page   |
+| Page, text and media area                 | Written lesson, with its PNG, JPEG and WebP pictures |
+| URL                                       | Link                                                 |
+| File: PDF, Word, PowerPoint, MP4 and WebM | Lesson with that file                                |
+| Hidden section or activity                | Hidden module or lesson                              |
+
+Everything else is left out and named: quizzes, forums, assignments, SCORM packages and other
+activities, files of other types, sound and video inside a page, and who could open something and when.
+The page lists it by why, and the API answers it in `leftOut`: `count` says how many there are, and
+`first` names up to 200.
+
+- The text of a page is rebuilt from what a page here can hold. Scripts, styles and forms are never
+  taken over. Links and frames have to go to web pages.
+- A hidden section and what is in it: only what was hidden by itself is still hidden once the module is
+  shown.
+- A section inside a section comes at the end of the course, as Moodle counts it after the others.
+- A backup may list up to 500 sections and 2,000 activities, each once. What has no room in a course
+  here is left out and named.
+- A picture over 600 KB is made smaller, for up to 100 pictures in a course.
+- `key` works as for a course file, and so do the checks, the room of the company and the audit log.
+- The backup may be up to **512 MiB once unpacked**, with 20,000 files. What describes the course in it
+  may be 4 MiB for each file and 32 MiB in all. An activity with a larger file, such as a page with
+  many pictures pasted into its text, is left out and named. A backup with links in it, or with names
+  that lead out of it, is refused.
+
 ## Limits
 
 - **512 MiB** for one file, with 20,000 files and 20,000 folders in it. A course that would be larger is
@@ -109,8 +143,13 @@ When an author puts a SCORM package inside a written lesson, the same lesson als
 The LMS writes the lowest version that says what the course has, so that older installations can ask for
 an update. Version 2 has a SCORM package inside a written lesson. Version 3 has an uploaded video as a
 lesson of a module. Version 4 has a PDF, Word file or slide deck as a lesson. Version 5 has a SCORM
-package that says which lessons to finish first. Other courses still use version 1. All five can be
-imported.
+package that says which lessons to finish first. Version 6 has an optional lesson. Version 7 has a
+hidden lesson or module. Version 8 has a day that a lesson or a module opens. Other courses still use
+version 1. All eight can be imported.
+
+A file in which every lesson is optional is refused. When the only required lesson opened an outside tool
+that is left out, the draft is made and the answer names the tool. Make another lesson required before you
+publish.
 
 A file may be unpacked, changed and packed again, as long as `course.json` names every file that is in
 it.

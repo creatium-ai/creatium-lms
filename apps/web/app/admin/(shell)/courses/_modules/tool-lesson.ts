@@ -2,12 +2,15 @@ import { cutText, LtiInput, MAX_TITLE_LENGTH } from '@open-lms/contracts';
 import { isTooLongAddress } from '../_form/course-form';
 import { FIELD_ERRORS } from '../_form/form-copy';
 import { CHANGE_COPY } from '../_tool/change-copy';
-import { changedTo, oneLine, type DraftItem } from './draft';
+import { itemOf, oneLine, type DraftItem } from './draft';
 import { ITEM_ERRORS } from './editor-copy';
 import { isUnseen } from './item-form';
+import { checkOpening, openingError, openingValues, type OpeningValues } from './opening';
 
 /** What is typed about a lesson that opens an outside tool. */
 export interface ToolValues {
+  optional?: boolean;
+  opens?: OpeningValues;
   choiceId?: string;
   toolId: string | null;
   assessment?: boolean;
@@ -21,16 +24,19 @@ export interface ToolErrors {
   tool?: true;
   title?: string;
   url?: string;
+  opens?: string;
 }
 
 export type ToolCheck = { ok: true; item: DraftItem } | { ok: false; errors: ToolErrors };
 
 export const EMPTY_TOOL: ToolValues = { toolId: null, title: '', url: '' };
 
-export const toolValuesOf = ({ title, content }: DraftItem): ToolValues =>
+export const toolValuesOf = ({ title, content, optional, opens }: DraftItem): ToolValues =>
   content.kind === 'lti'
     ? {
         toolId: content.toolId,
+        ...(optional && { optional }),
+        ...(opens && { opens: openingValues(opens) }),
         ...(content.choiceId && { choiceId: content.choiceId }),
         title,
         url: content.url,
@@ -74,6 +80,9 @@ const readTool = (values: ToolValues, url: string) =>
     ...assessmentOf(values),
   });
 
+const openingIn = ({ opens = openingValues(null) }: ToolValues, was: DraftItem | null) =>
+  checkOpening(opens, was?.opens);
+
 /** The lesson as typed: a new one, or what it becomes. */
 export function checkTool({ values, tool, was, key }: ToCheck): ToolCheck {
   const url = values.url.trim();
@@ -85,10 +94,17 @@ export function checkTool({ values, tool, was, key }: ToCheck): ToolCheck {
   if (isUnseen(title, was)) {
     return { ok: false, errors: { title: ITEM_ERRORS.title } };
   }
+  const opening = openingIn(values, was);
+  if (!opening.ok) {
+    return { ok: false, errors: openingError(opening) };
+  }
   const content = { ...read.data, url };
-  const typed = { title, description: was?.description ?? null, content };
-  return {
-    ok: true,
-    item: was ? changedTo(was, typed) : { key, id: null, started: false, ...typed },
+  const typed = {
+    optional: values.optional,
+    opens: opening.opens,
+    title,
+    description: was?.description ?? null,
+    content,
   };
+  return { ok: true, item: itemOf(was, typed, key) };
 }
