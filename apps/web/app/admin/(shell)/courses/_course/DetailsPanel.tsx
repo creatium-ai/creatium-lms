@@ -1,6 +1,6 @@
 'use client';
 
-import type { JSX, ReactNode } from 'react';
+import { Fragment, type JSX, type ReactNode } from 'react';
 import type { Course } from '../../../../_api/course-shape';
 import { STATE_COPY } from '../_copy/courses';
 import type { ModulesView } from '../_modules/load';
@@ -56,6 +56,20 @@ export type AuthorCards = Pick<
   | 'skills'
 >;
 
+/**
+ * In the order of the page. Each has a place of its own: several of them are keyed by the course,
+ * and side by side React would leave dead copies of them behind when the page is read again.
+ */
+const AUTHOR_CARDS = [
+  'announcements',
+  'discussion',
+  'glossary',
+  'wiki',
+  'certificates',
+  'grades',
+  'skills',
+] as const satisfies readonly (keyof AuthorCards)[];
+
 function Facts({
   course,
   state,
@@ -98,13 +112,9 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
           <S.About>{course.description?.trim() || DETAILS_COPY.none}</S.About>
           <Facts {...{ course, state, content, tool }} />
         </S.PanelCard>
-        {props.announcements}
-        {props.discussion}
-        {props.glossary}
-        {props.wiki}
-        {props.certificates}
-        {props.grades}
-        {props.skills}
+        {AUTHOR_CARDS.map((card) => (
+          <Fragment key={card}>{props[card]}</Fragment>
+        ))}
         {feedback}
         {mayRead}
         {props.catalog}
