@@ -81,7 +81,7 @@ function roleFilter(role: PeopleQuery['role']): RoleFilter {
 }
 
 function reviewedRole(query: PeopleQuery, permissions: readonly Permission[]): string | undefined {
-  const { role } = query;
+  const role = query.role === ANY_MANAGER ? 'manager' : query.role;
   if (
     query.roleReview === 'true' &&
     permissions.includes('roles.manage') &&

@@ -72,6 +72,20 @@ describe('loading the roles page', () => {
     expect(view.unit).toBeNull();
   });
 
+  it('counts and lists someone who manages one team only', async () => {
+    const colm = aListedPerson({
+      unitRoles: [{ role: 'manager', items: [{ id: UNIT_ID, name: 'Docks' }], total: 1 }],
+    });
+    people.mockImplementation(async (query) =>
+      query.includes('role=any_manager')
+        ? { ok: true, data: { items: [colm], nextCursor: null } }
+        : page(0),
+    );
+    const view = await loadRoles(state({ role: 'manager' }));
+    expect(view.counts.find(({ role }) => role === 'manager')?.count).toBe(1);
+    expect(view.holders).toMatchObject({ kind: 'people', people: [colm] });
+  });
+
   it('counts as learners the people with no role, as the people list does', async () => {
     people.mockImplementation(async (query) => page(query.includes('role=none') ? 3 : 1));
     expect((await loadRoles(state())).learners).toMatchObject({ count: 3, more: false });

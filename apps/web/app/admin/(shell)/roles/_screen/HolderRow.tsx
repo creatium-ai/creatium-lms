@@ -1,6 +1,6 @@
 'use client';
 
-import type { Person, Role } from '@open-lms/contracts';
+import { NO_ROLE, type ListedPerson, type Person, type Role } from '@open-lms/contracts';
 import type { JSX } from 'react';
 import { SHOWN_ADMIN } from '../../../../_api/one-admin';
 import { nameOf } from '../../people/_copy/people';
@@ -12,7 +12,9 @@ import type { PersonAction, Viewer } from '../../people/_person/rules';
 import { usePersonChanges } from '../../people/_person/usePersonChanges';
 import { BLOCK_COPY, goneCopy, removeLabel } from '../_copy/screen';
 import { removeBlocked, type HolderBlock } from '../_rules/holders';
+import type { RoleChoice } from '../_state/address';
 import { AdminRemoveButton } from './AdminRemoveButton';
+import { ManagerOf } from './ManagerOf';
 import { RemoveButton } from './RemoveButton';
 import * as S from './styles';
 import { WhoLine } from './WhoLine';
@@ -29,15 +31,21 @@ function noteFor(person: Person, role: Role, block: HolderBlock | null): string 
 }
 
 export interface HolderRowProps {
-  person: Person;
-  role: Role;
+  person: ListedPerson;
+  role: RoleChoice;
+  /** The page of the list this row is on. */
+  after: string | null;
   viewer: Viewer;
   /** Said by the list, since this row leaves the page once the role or the person is gone. */
   onDone: (message: string) => void;
 }
 
-/** One person who holds the role: who they are, where the role came from, and Remove. */
-export function HolderRow({ person, role, viewer, onDone }: HolderRowProps): JSX.Element {
+interface HeldProps extends Pick<HolderRowProps, 'person' | 'viewer' | 'onDone'> {
+  role: Role;
+}
+
+/** The role over everything: who has it, where it came from, and Remove. */
+function HeldOverall({ person, role, viewer, onDone }: HeldProps): JSX.Element {
   const changes = usePersonChanges(person);
   const name = nameOf({ name: person.displayName, email: person.email });
   const block = removeBlocked(viewer, person, role);
@@ -51,7 +59,7 @@ export function HolderRow({ person, role, viewer, onDone }: HolderRowProps): JSX
     }
   };
   return (
-    <S.Holder>
+    <>
       <S.HolderTop>
         <WhoLine person={person} />
         {block === null && (
@@ -70,11 +78,31 @@ export function HolderRow({ person, role, viewer, onDone }: HolderRowProps): JSX
       {changes.outcome?.result.kind === 'done' ? null : (
         <ActionMessage changes={changes} place={`role:${role}`} />
       )}
+    </>
+  );
+}
+
+/**
+ * One person in the list. Remove is for the role over everything: nobody is given "no role", and a
+ * manager of one team is removed where that team is.
+ */
+export function HolderRow({ role, after, ...props }: HolderRowProps): JSX.Element {
+  const { person } = props;
+  const overall = person.roles.some((held) => held.role === role);
+  const teams = person.unitRoles.find((held) => held.role === role);
+  return (
+    <S.Holder>
+      {overall && role !== NO_ROLE ? (
+        <HeldOverall role={role} {...props} />
+      ) : (
+        <WhoLine person={person} />
+      )}
+      {teams ? <ManagerOf teams={teams} also={overall} after={after} /> : null}
     </S.Holder>
   );
 }
 
-interface HolderRemoveProps extends Pick<HolderRowProps, 'role' | 'person' | 'viewer'> {
+interface HolderRemoveProps extends Pick<HeldProps, 'role' | 'person' | 'viewer'> {
   label: string;
   loading: boolean;
   blocked: boolean;

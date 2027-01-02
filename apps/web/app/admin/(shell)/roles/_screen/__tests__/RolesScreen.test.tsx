@@ -3,7 +3,7 @@ import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lesserAdmin, personWith } from '../../../../../../test/me';
-import { aPerson, held } from '../../../../../../test/people';
+import { aListedPerson, aPerson, held } from '../../../../../../test/people';
 import { matchFor } from '../../../../../../test/picker';
 import { renderInTheme } from '../../../../../../test/render';
 import { changePersonAction } from '../../../people/_actions/actions';
@@ -53,7 +53,7 @@ const counts = (author = 2) =>
   }));
 const people = (...list: Person[]): HoldersView => ({
   kind: 'people',
-  people: list,
+  people: list.map((person) => aListedPerson(person)),
   next: null,
   recovered: false,
 });
@@ -300,6 +300,44 @@ describe('who holds a role', () => {
     expect(list.queryByRole('button', { name: /from Rosa Lind/ })).toBeNull();
     expect(getComputedStyle(list.getByText('rosa.lind@example.org')).whiteSpace).toBe('nowrap');
     expect(list.getByText(/Given by your directory sync/)).toBeTruthy();
+  });
+
+  describe('a manager of one team', () => {
+    const DOCKS = { id: '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a03', name: 'Docks' };
+    const YARD = { id: '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a04', name: 'Yard' };
+    const over = (total: number, ...items: (typeof DOCKS)[]) => ({
+      unitRoles: [{ role: 'manager', items, total }],
+    });
+    const list = () => within(screen.getByRole('list', { name: 'People with the Manager role' }));
+
+    it('is listed with the team, which leads to where its managers are changed', () => {
+      show('manager', people({ ...NEWCOMER, ...over(1, DOCKS) }), ADMIN, 'c1');
+      expect(list().getByRole('listitem').textContent).toContain('Manager of Docks');
+      expect(list().getByRole('link', { name: 'Docks' }).getAttribute('href')).toBe(
+        `/admin/roles?role=manager&after=c1&unit=${DOCKS.id}#managers-over-a-unit`,
+      );
+      expect(list().queryByRole('button')).toBeNull();
+    });
+
+    it('is told apart from a manager of everything, who can be one of a team as well', () => {
+      const both = aPerson({ roles: [held('manager')] });
+      show('manager', people({ ...both, ...over(1, DOCKS) }, { ...NEWCOMER, ...over(1, YARD) }));
+      const [first, second] = list().getAllByRole('listitem') as [HTMLElement, HTMLElement];
+      expect(first.textContent).toContain('Also manager of Docks');
+      expect(within(first).getByRole('button', { name: /^Remove the Manager role/ })).toBeTruthy();
+      expect(second.textContent).toContain('Manager of Yard');
+      expect(within(second).queryByRole('button')).toBeNull();
+    });
+
+    it('has the first teams named and the others counted', () => {
+      show('manager', people({ ...NEWCOMER, ...over(6, DOCKS, YARD) }));
+      expect(list().getByText(/^Manager of/).textContent).toBe('Manager of Docks, Yard and 4 more');
+    });
+
+    it('is not told of under another role', () => {
+      show('author', people({ ...AUTHOR, ...over(1, DOCKS) }));
+      expect(screen.queryByText(/anager of/)).toBeNull();
+    });
   });
 
   it('says so when no one holds the role', () => {

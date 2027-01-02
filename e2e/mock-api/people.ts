@@ -40,6 +40,7 @@ import {
   unitsOf,
 } from './people-teams.ts';
 import {
+  ANY_MANAGER,
   adminReviewOf,
   createPerson,
   deactivatePerson,
@@ -239,7 +240,8 @@ async function list(call: Call): Promise<Answer> {
   if (call.state.slow && call.state.slow.q === filter.value.q) {
     await wait(call.state.slow.ms);
   }
-  const reviewRole = mayReview(call) ? filter.value.role : undefined;
+  const askedRole = filter.value.role === ANY_MANAGER ? 'manager' : filter.value.role;
+  const reviewRole = mayReview(call) ? askedRole : undefined;
   const people = call.state.nobodyListed
     ? []
     : call.state.people.map((person) => shown(person, reviewRole));

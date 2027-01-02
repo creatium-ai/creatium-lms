@@ -1,6 +1,5 @@
 'use client';
 
-import { NO_ROLE } from '@open-lms/contracts';
 import { Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { useListNavigation, usePreviousPage } from '../../../_list/navigation';
@@ -15,7 +14,6 @@ import type { HoldersView } from '../_state/load';
 import { AdminReviewScope } from './AdminRemoveButton';
 import { HolderRow } from './HolderRow';
 import * as S from './styles';
-import { WhoLine } from './WhoLine';
 
 const TRAIL_KEY = 'lms_role_holders_trail';
 
@@ -34,22 +32,9 @@ function OnePage({ state, view, viewer, onDone }: HoldersListProps): JSX.Element
   return (
     <AdminReviewScope>
       <S.HolderList aria-label={C.holdersCaption(role)}>
-        {view.people.map((person) =>
-          // Nobody is given "no role", so there is nothing to take away either.
-          role === NO_ROLE ? (
-            <S.Holder key={person.id}>
-              <WhoLine person={person} />
-            </S.Holder>
-          ) : (
-            <HolderRow
-              key={person.id}
-              person={person}
-              role={role}
-              viewer={viewer}
-              onDone={onDone}
-            />
-          ),
-        )}
+        {view.people.map((person) => (
+          <HolderRow key={person.id} {...{ person, role, after, viewer, onDone }} />
+        ))}
       </S.HolderList>
     </AdminReviewScope>
   );
