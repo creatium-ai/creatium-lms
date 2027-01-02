@@ -23,7 +23,7 @@ const chooseDownload = async (page: Page) => {
 const FILE = ['course.json', 'pages/1.json'];
 const DONE = 'The course is saved as a draft';
 const answered = (status: number): RegExp[] => [
-  new RegExp(String.raw`^HTTP ${status}: .*/admin-api/courses/from-file\?key=`),
+  new RegExp(String.raw`^HTTP ${status}: .*/admin-api/courses/from-file(?:/check|\?key=)`),
   new RegExp(`status of ${status}`),
 ];
 
@@ -62,6 +62,11 @@ test('a course is saved as a file, and the file makes a new draft', async ({
     const kept = testInfo.outputPath(saved.suggestedFilename());
     await saved.saveAs(kept);
     await file.choose(kept);
+    await expect(file.heading('The file is good')).toBeFocused();
+    await expect(file.main.getByText('1 module, 1 lesson')).toBeVisible();
+    await expect(file.main.getByText(FROM_FILE.firstLesson)).toBeVisible();
+    await expectSound(page);
+    await file.make();
     await expect(file.heading(DONE)).toBeFocused();
     await expect(file.main.getByText('1 module, 1 lesson')).toBeVisible();
     await expectSound(page);
@@ -106,6 +111,8 @@ test('names what is wrong with a file, and takes the next one', async ({
   await expect(file.main.getByText(/must never reach the page/)).toHaveCount(0);
   await controlCourseFile(request, token, { refuse: null });
   await file.choose(await aZip(testInfo, 'fire.zip', FILE));
+  await expect(file.main.getByText(/will not be in the draft/)).toBeVisible();
+  await file.make();
   await expect(file.heading(DONE)).toBeFocused();
   await expect(file.main.getByText('Ask the tool, in Practice')).toBeVisible();
 });
@@ -123,10 +130,12 @@ test('a file sent again after a lost answer makes no second course', async ({
   await file.open();
   const zip = await aZip(testInfo, 'fire.zip', FILE);
   await file.choose(zip);
+  await file.make();
   await expect(file.heading(/^It is not clear whether fire\.zip was added/)).toBeFocused();
   await expect(file.main.getByText(/you do not get the course twice/)).toBeVisible();
   await expectSound(page);
   await file.choose(zip);
+  await file.make();
   await expect(file.heading(DONE)).toBeFocused();
   await courses.open();
   await expect(courses.main.getByRole('link', { name: FROM_FILE.title })).toHaveCount(1);
@@ -146,11 +155,13 @@ test('says that the course a file made was deleted, and makes a new one from it'
   await file.open();
   const zip = await aZip(testInfo, 'fire.zip', FILE);
   await file.choose(zip);
+  await file.make();
   await expect(file.main.getByText(/has been deleted since/)).toBeVisible();
   await expect(file.main.getByText(/query\.key/)).toHaveCount(0);
   await expectSound(page);
   await controlCourseFile(request, token, { refuse: null });
   await file.choose(zip);
+  await file.make();
   await expect(file.heading(DONE)).toBeFocused();
 });
 
@@ -171,6 +182,8 @@ test('both pages fit every size', async ({ page, signInAs, request, isMobile }, 
   const toolsLeftOut = [{ module: 'Practice', title: 'Ask the tool' }];
   await controlCourseFile(request, token, { hold: true, toolsLeftOut });
   await file.choose(await aZip(testInfo, 'fire.zip', FILE));
+  await atEverySize(page, () => expect(file.button('Make a draft')).toBeVisible());
+  await file.make();
   await atEverySize(page, () => expect(file.heading('Making the course')).toBeVisible());
   await controlCourseFile(request, token, { hold: false });
   await expect(file.heading(DONE)).toBeVisible();

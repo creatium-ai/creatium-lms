@@ -29,6 +29,17 @@ export const visibleModules = (modules: MyModule[]): MyModule[] =>
 /** A course of one item is drawn as a course that was never divided: without a list of one line. */
 export const isSingle = (outline: MyOutline): boolean => itemsOf(outline).length === 1;
 
+/** What its author wrote between the lessons. */
+const hasTexts = ({ modules }: MyOutline): boolean =>
+  modules.some(({ items, textBelow }) => textBelow || items.some(({ textAbove }) => textAbove));
+
+/** The lesson that a course opens as. With a text around it, the course shows its list. */
+export const opensAs = (outline: MyOutline): MyItem | undefined =>
+  isSingle(outline) && !hasTexts(outline) ? itemsOf(outline)[0] : undefined;
+
+/** Its only lesson reads as the course itself. */
+export const isWhole = (outline: MyOutline): boolean => opensAs(outline) !== undefined;
+
 /** Someone marked the course as completed for the learner, whatever they opened. */
 export const isMarkedDone = (outline: MyOutline): boolean =>
   outline.state === 'completed' && outline.completedByHand === true;
@@ -64,6 +75,22 @@ export function placeOf(outline: MyOutline, itemId: string): Place | null {
     next: all[at + 1] ?? null,
   };
 }
+
+/** What is played has its title under it. What is read, or still locked, begins with it. */
+const READ: readonly MyItem['kind'][] = [
+  'page',
+  'session',
+  'questions',
+  'collection',
+  'assignment',
+  'poll',
+];
+export const isRead = ({ kind, hasPage, opensAfter }: MyItem): boolean =>
+  READ.includes(kind) || hasPage === true || opensAfter !== undefined;
+
+/** What is said of a lesson under it. A collection says itself what to add, over its form. */
+export const textUnder = ({ kind, description, opensAfter }: MyItem): string | null =>
+  kind === 'collection' && opensAfter === undefined ? null : description;
 
 /** The item as the players take a course: they play either. */
 export const playableOf = (outline: MyOutline, item: MyItem): Playable => ({

@@ -1,5 +1,6 @@
 import 'server-only';
 import {
+  CheckedCourseFile,
   COURSE_FILE_MAX_BYTES,
   CourseParams,
   ImportCourseQuery,
@@ -36,16 +37,32 @@ function pathWithKey(request: Request, path: string): string | null {
   return key ? `${path}?key=${key}` : path;
 }
 
-/** Hands on the file of a course, and waits while the API makes a draft of it. */
-export async function forwardCourseFile(
+/** Hands on the file of a course with its key, and with nothing else from the address. */
+async function forwardWithKey<T>(
   request: Request,
+  to: string,
+  shape: z.ZodType<T>,
   context?: ApiCallContext,
-): Promise<ApiResult<ImportedCourse>> {
-  const path = pathWithKey(request, '/courses/import');
+): Promise<ApiResult<T>> {
+  const path = pathWithKey(request, to);
   return path === null
     ? failed('validation_failed', 400)
-    : forwardZip(request, { path, method: 'POST' }, ImportedCourse, context);
+    : forwardZip(request, { path, method: 'POST' }, shape, context);
 }
+
+/** To be looked into. Nothing is made of it. */
+export const forwardFileToCheck = (
+  request: Request,
+  context?: ApiCallContext,
+): Promise<ApiResult<CheckedCourseFile>> =>
+  forwardWithKey(request, '/courses/import/check', CheckedCourseFile, context);
+
+/** Waits while the API makes a draft of it. */
+export const forwardCourseFile = (
+  request: Request,
+  context?: ApiCallContext,
+): Promise<ApiResult<ImportedCourse>> =>
+  forwardWithKey(request, '/courses/import', ImportedCourse, context);
 
 /** The same for the backup of a course in Moodle. */
 export async function forwardMoodleFile(

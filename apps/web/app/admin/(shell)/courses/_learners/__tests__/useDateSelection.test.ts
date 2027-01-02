@@ -35,3 +35,15 @@ it.each([
   act(selectBoth);
   expect(result.current.chosen).toEqual([returned, second]);
 });
+
+it('keeps somebody whose due date comes from a rule when the list is refreshed', () => {
+  const byRule = aLearner({ byHand: false });
+  const row = toRow(byRule);
+  const { result, rerender } = renderHook(useDateSelection, { initialProps: [row, second] });
+  act(() => result.current.selection?.onChange([row.key]));
+  expect(result.current.chosen).toEqual([row]);
+  expect(result.current.hasDates).toBe(false);
+
+  rerender([toRow({ ...byRule, dueAt: later }), second]);
+  expect(result.current.chosen).toEqual([row]);
+});

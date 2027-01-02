@@ -47,6 +47,12 @@ These need no sign-in. A test compares this list with the routes themselves.
 - `/media/videos/{token}`, where the token in the address is the credential
 - `/calendar/{key}`, a person's due dates for their calendar app: the key in the address is the
   credential
+- `/public/badges/{key}`, a badge its owner made public: the key in the address is the credential,
+  and it ends when the owner turns the page off
+- `/public/badges/{key}/logo`, the company's logo on that page, with the same key
+- `/from-other-lms/{sharedId}/start`, asked for somebody who opens a course from another LMS: it
+  checks which LMS says so
+- `/from-other-lms/{sharedId}/finish`, the signed answer of that LMS, which is the credential
 
 With [company addresses](deploy.md#company-addresses) turned on, two more public routes
 serve the sign-in page. `/companies/{slug}` gives the name, colours and logo version.

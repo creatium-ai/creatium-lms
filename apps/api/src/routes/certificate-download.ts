@@ -3,9 +3,9 @@ import {
   CertificateParams,
   CourseCertificate,
   CourseParams,
-  MyCourseCertificate,
+  MyEarnedCertificate,
 } from '@open-lms/contracts';
-import { ownCompletedCertificate, type Database } from '@open-lms/db';
+import { hasFilesNotHandedIn, ownCompletedCertificate, type Database } from '@open-lms/db';
 import { z } from 'zod';
 import type { Principal } from '../auth/principal.js';
 import { printBrand } from '../certificates/brand.js';
@@ -20,11 +20,11 @@ const fileType = 'application/pdf';
 
 async function owned(
   db: Database,
-  { id: userId, organisationId }: Principal,
+  { id: userId, organisationId, onlyCourse }: Principal,
   key: { courseId: string } | { certificateId: string },
 ) {
   const row = await ownCompletedCertificate(db, { ...key, userId, organisationId });
-  if (!row) {
+  if (!row || (onlyCourse !== undefined && row.courseId !== onlyCourse)) {
     throw missing();
   }
   const award = CourseCertificate.safeParse({
@@ -93,12 +93,22 @@ export function registerCertificateDownloadRoutes(api: Api, db: () => Database):
     path: '/me/courses/:courseId/certificate',
     access: 'signed-in',
     params: CourseParams,
-    response: MyCourseCertificate.extend(CertificateParams.shape),
+    response: MyEarnedCertificate,
     errors: ['not_found'],
     cacheControl: 'private, no-store',
     handler: async ({ principal, params }) => {
       const { certificateId, record } = await owned(db(), principal, params);
-      return { certificateId, ...certificateDetails(record, new Date()) };
+      const { id: userId, organisationId } = principal;
+      const filesNotHandedIn = await hasFilesNotHandedIn(db(), {
+        organisationId,
+        userId,
+        courseId: params.courseId,
+      });
+      return {
+        certificateId,
+        ...certificateDetails(record, new Date()),
+        ...(filesNotHandedIn && { filesNotHandedIn }),
+      };
     },
   });
   registerDownload(api, db);

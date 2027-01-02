@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isTime } from './audit-time.js';
+import { searchText } from './search-text.js';
 import { canBeSeen, NOT_SEEN } from './seen-name.js';
 
 const id = z.guid();
@@ -71,11 +72,16 @@ export const NotificationReach = z.object({
 export type NotificationReach = z.infer<typeof NotificationReach>;
 
 export const NotificationParams = z.object({ id });
+/** `search` finds a few letters anywhere in the title or the message. */
 export const NotificationsQuery = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).default(25),
   cursor: z.string().min(1).max(512).optional(),
+  search: searchText(100).optional(),
 });
 export type NotificationsQuery = z.infer<typeof NotificationsQuery>;
+/** `id`: only that one. */
+export const AdminNotificationsQuery = NotificationsQuery.extend({ id: id.optional() });
+export type AdminNotificationsQuery = z.infer<typeof AdminNotificationsQuery>;
 
 export const AdminNotification = z.object({
   id,
@@ -99,13 +105,18 @@ export const LearnerNotification = z.object({
   when: z.string(),
   opened: z.boolean(),
   courseId: id.optional(),
+  /** For a new message of somebody: the conversation it is in. */
+  conversationId: id.optional(),
+  /** A post of Community with a new reply, while the person may read it. */
+  communityPostId: id.optional(),
 });
 export type LearnerNotification = z.infer<typeof LearnerNotification>;
 
 const nextCursor = z.string().nullable();
 export const AdminNotifications = z.object({ items: z.array(AdminNotification), nextCursor });
 export const LearnerNotifications = z.object({ items: z.array(LearnerNotification), nextCursor });
-export const UnopenedNotifications = z.object({ count });
+/** `messages`: people here can write to each other. Left out while an admin has that off. */
+export const UnopenedNotifications = z.object({ count, messages: z.literal(true).optional() });
 
 export const RenameNotificationGroup = z.strictObject({ name });
 export const SaveNotificationGroup = RenameNotificationGroup.extend({ ids });

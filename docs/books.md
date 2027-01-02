@@ -12,6 +12,24 @@ You can’t turn a book back into a plain page. Switching chapters clears your u
 - **Make subchapter** puts a chapter under the one above it. Move or promote any children first.
   **Make chapter** brings a subchapter back to the top level.
 
+## Let learners choose the next chapter
+
+Under the words of a chapter, choose **Add a choice**. Write what learners press and pick the
+chapter it goes to. A chapter holds up to 6 choices.
+
+With one choice anywhere, the lesson is a branching page:
+
+- Learners start at the first chapter and see only its choices. There is no list of chapters and no
+  Previous or Next. **Back** and **Start again** let them try another route.
+- A chapter without choices is an ending. The lesson is done when a learner gets there by choosing.
+  One who opens an ending from an address confirms it instead.
+- The editor says when no choice leads to a chapter, and when no ending can be reached. A learner
+  who cannot reach an ending can always confirm.
+- Deleting a chapter deletes the choices that led to it.
+- Printing includes all chapters in order, without the choices.
+
+Remove every choice to make it a book again.
+
 A book has room for 100 titles of up to 200 characters each. Chapters share the usual page limits
 for words and media. Keep SCORM packages in separate lessons.
 

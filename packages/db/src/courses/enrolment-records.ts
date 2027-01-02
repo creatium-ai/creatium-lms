@@ -7,10 +7,13 @@ const kindOf = (dueAt: Date | null): 'none' | 'fixed' => (dueAt === null ? 'none
 const dayOf = (at: Date | null): string => at?.toISOString().slice(0, 10) ?? 'none';
 
 /** The records of an enrolment by hand, whether it was made on a page or by a file. */
-export const addedRecord = ({ courseId, userId, dueAt }: OfPerson): AuditEvent => ({
+export const addedRecord = (
+  { courseId, userId, dueAt }: OfPerson,
+  givenBy?: 'list',
+): AuditEvent => ({
   action: 'enrolment.added',
   targetId: userId,
-  details: { courseId, ...(dueAt ? { due: kindOf(dueAt) } : {}) },
+  details: { courseId, ...(dueAt ? { due: kindOf(dueAt) } : {}), ...(givenBy && { givenBy }) },
 });
 
 export const dueRecord = ({ courseId, userId, dueAt }: OfPerson): AuditEvent => ({

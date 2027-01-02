@@ -1,14 +1,25 @@
-import type { BrandLook, CalendarLink, LearnerThemeId, MyCompanyPolicy } from '@open-lms/contracts';
+import type {
+  AppLanguage,
+  BrandLook,
+  CalendarLink,
+  CoachMemory,
+  LearnerThemeId,
+  MyCompanyPolicy,
+  MyLanguage,
+  NoticeChoices,
+  PriorLearning,
+} from '@open-lms/contracts';
 import type { LmsRow } from '../../_lms/row';
 import type { ComponentType, ReactNode } from 'react';
 import type { MyCourse, MyCourseList } from '../../_api/my-course';
+import type { OwnBadges } from '../../_badges/my-badges';
 import type { Brand, Ground } from '../_home/brand';
 import type { Coach, LearnerHome } from '../_home/model';
 import type { Connector, Course, Learning, Upskill } from '../_learning/model';
 import type { LearnerPath } from '../_learning/paths';
 import type { Enroll, OfferList } from '../_courses/offers';
 
-export type Section = 'home' | 'courses' | 'progress' | 'settings';
+export type Section = 'home' | 'courses' | 'progress' | 'community' | 'settings';
 
 export interface LearnerPerson {
   name: string;
@@ -18,6 +29,8 @@ export interface LearnerPerson {
   canAssignCourses?: true;
   /** Set when their account has, or may make, more than this one LMS. */
   manyLms?: true;
+  /** Community is on, so the menu leads to it. */
+  hasCommunity?: true;
 }
 
 /** What the account menu shows of the person beside their name. */
@@ -88,19 +101,34 @@ export interface LoadingProps {
   hasCoach?: boolean;
 }
 
+/** What the person and their company chose, and what there is to choose from. */
+export interface LanguageSetting extends MyLanguage {
+  offered: readonly AppLanguage[];
+}
+
 export interface SettingsProps {
+  /** Left out where the install has one language. */
+  language?: LanguageSetting;
   desktopApp?: boolean;
   connectors: readonly Connector[];
   /** The name of the account the person just came back from connecting. */
   justConnected?: string;
+  /** What coaches remember of the person. Left out where there is nothing to switch. */
+  coachMemory?: CoachMemory;
   /** When Google last became a way into their account. */
   google?: string;
   /** Their account's LMSs, once there are two or more. */
   lms?: readonly LmsRow[];
   /** Left out with an API that has no calendar links yet, and `failed` when it could not be read. */
   calendar?: CalendarLink | 'failed';
+  /** The badges they were given, once they have one. */
+  badges?: OwnBadges;
   /** The company's published policies, once it has one. */
   policies?: readonly MyCompanyPolicy[];
+  /** What the person learned elsewhere. Left out with an API that does not know of it yet. */
+  priorLearning?: readonly PriorLearning[] | 'failed';
+  /** The emails and alerts they get, and which of them they turned off. */
+  notices?: NoticeChoices['items'];
 }
 
 /**

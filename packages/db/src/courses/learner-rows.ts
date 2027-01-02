@@ -6,6 +6,7 @@ import { dueOfEnrolment } from './due.js';
 import { enrolledAtText, progressOf, type EnrolmentProgress } from './enrolment-page.js';
 import { membershipEvents, removalReviewOf } from './removal-review.js';
 import { markedByName } from './mark-read.js';
+import { unopened } from './unopened.js';
 import { timeOfAllRounds } from './played.js';
 import { renewing } from './renewing.js';
 
@@ -94,6 +95,7 @@ export function learnerRows(
       email: sql<string | null>`case when ${users.displayName} is null then ${users.email} end`,
       status: users.status,
       attempt: attempts,
+      unopened,
       due: dueOfEnrolment,
       markedByName,
       renewing,
@@ -110,7 +112,7 @@ export function learnerRows(
   return reviewFor ? rows.leftJoin(reviews, eq(reviews.id, enrolments.id)) : rows;
 }
 
-type LearnerRow = Awaited<ReturnType<typeof learnerRows>>[number];
+export type LearnerRow = Awaited<ReturnType<typeof learnerRows>>[number];
 
 export const toLearner = (row: LearnerRow): LearnerProgress => ({
   ...progressOf(row),

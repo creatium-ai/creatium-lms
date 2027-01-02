@@ -15,7 +15,12 @@ export async function libraryPackage(
     dataFromLms: null,
     masteryScore: null,
   };
-  const entry = { title: 'Ladders', scormVersion: '1.2', launchHref: 'index.html', settings };
+  const entry = {
+    title: 'Ladders',
+    scormVersion: '1.2' as const,
+    launchHref: 'index.html',
+    settings,
+  };
   const stored = await storeLibraryPackage(
     db,
     { organisationId, id: userId, requestId: null },

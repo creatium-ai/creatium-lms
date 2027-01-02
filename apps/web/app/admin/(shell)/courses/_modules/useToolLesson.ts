@@ -87,6 +87,7 @@ export function useToolLesson({ was, isWanted }: ToolLessonOptions) {
     choose,
     check,
     name: nameOfTool(values, tool),
+    toolName: tool,
     isTyped: typed.title.trim() !== '' || typed.url.trim() !== '',
   };
 }

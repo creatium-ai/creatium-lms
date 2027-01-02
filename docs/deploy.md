@@ -242,6 +242,9 @@ Use the PostgreSQL connection URL from your provider, including its `sslmode`. W
 `sslmode=require`, both clients require encryption. Use `verify-full` to check the server's
 certificate and name as well.
 
+The API and its commands switch off PostgreSQL's just-in-time compilation (`set jit = off`) on their own
+connections. Nothing has to be set on the server, and other programs that use it are not affected.
+
 The platform handles HTTPS. Send HTTP to `PORT` (default `8080`). Caddy answers `/health` as
 soon as it starts. Allow a few minutes for migrations, sign-in at `/auth` and the web app at
 `/`. `/up` answers 200 only once the web app is there, and DigitalOcean waits for it before it
@@ -1165,6 +1168,25 @@ at each start from 80% on: `companies near the limit` or `company limit reached,
 be made`, with both numbers. If you lower the limit below the present number, existing companies stay
 and new ones are refused.
 
+### Let people join a company with their work email
+
+An admin of a company turns this on under **Settings > Sign-in > Joining by work email**, and lists
+the email domains that the company owns. It is off until then. It needs `COMPANY_ADDRESSES=true` on the web
+app and API, `LMS_WEB_URL` on both, [mail](#email-invites) on the API and
+[account creation](#accounts-made-by-an-invite). It does not need `COMPANY_SIGN_UP`.
+
+People open `/<company>/join`, type their work email and then the code that was mailed to it. They
+join as a learner, never with a role. An admin approves each person first. That can only be turned
+off while every domain is the one of the admin's own work email. Domains of public mail services are refused, and `team.example.com` is not
+`example.com`. Where a company has its own sign-in service, people keep coming in through that.
+
+The page says the same whatever is typed, so nobody learns from it which domains or people a company
+has. Only an address that may join gets a code: six digits, or a longer code after several wrong tries. `COMPANY_SIGN_UP_CODE_MINUTES`,
+`COMPANY_SIGN_UP_CODE_TRIES`, `COMPANY_SIGN_UP_WINDOW_MINUTES`, `COMPANY_SIGN_UP_MAILS_PER_EMAIL`,
+`COMPANY_SIGN_UP_MAILS_PER_IP`, `COMPANY_SIGN_UP_CONFIRMS_PER_IP` and `COMPANY_SIGN_UP_MAILS_TOTAL`
+hold here too, each with its own count. A request waits 30 days for an admin. The audit log records
+each change of the setting, each person who joined and each request that was declined.
+
 ### An LMS that moves to its own server
 
 This is being built and cannot be used yet. An LMS is paused while it is copied, so that nothing
@@ -1414,6 +1436,16 @@ The API reads the type from the file and never from its name, and keeps nothing 
 no lesson or library item has is removed after a day, and counts toward `COMPANY_MAX_STORAGE_MB` until
 then. The API does not look for viruses: scan files before they are uploaded if your rules ask for it.
 
+People can add certificates from elsewhere in their settings, each with a PDF, PNG or JPEG of up to 5 MB
+and 20 MB together. Those files are in the database, go when their person is deleted, and count toward
+`COMPANY_MAX_STORAGE_MB` too. The API reads their type from the file and does not look for viruses here
+either, so a reviewer always saves such a file and never opens it inside the LMS.
+
+Learners can add files to their work for an assignment where its author allows it: PDF, Word, PowerPoint,
+Excel, PNG or JPEG, up to 5 MB each, 5 with each version and 50 MB together for each person. These are in
+the database, go when their person is deleted, and count toward `COMPANY_MAX_STORAGE_MB`. The API reads
+their type from the file and does not look for viruses here either.
+
 ### Captions
 
 Captions are `.vtt` or `.srt` files of up to 1 MB, in up to 10 languages for each video. They are kept
@@ -1556,6 +1588,7 @@ A course can open an outside tool, such as an AI coach, over LTI 1.3. This is of
 | `LTI_KEY_ENCRYPTION_KEY`          | 32 random bytes in base64. A secret: it encrypts the LMS's signing keys                          | None                           |
 | `LTI_KEY_ENCRYPTION_KEY_PREVIOUS` | The key before, only while [changing it](#change-the-lti-key). A secret                          | None                           |
 | `LTI_FRAME_ANCESTORS`             | Web app's origin, such as `https://learn.example.org`. More than one are separated by commas     | The origin of `LMS_PUBLIC_URL` |
+| `LTI_ADDON_HOSTS`                 | Host names of the [add-ons](add-ons.md) an admin may install, separated by commas                | None                           |
 | `CONTEXT_INSTALL_MODE`            | `connected` lets names, emails and roles reach a tool whose admin allows each. Otherwise none do | `internal-only`                |
 
 1. Send `/lti` and everything under it to the API at the address you choose. That can be the web
@@ -1598,6 +1631,12 @@ stop once the old one is gone.
    use this key, so this call works only while `LTI_KEY_ENCRYPTION_KEY_PREVIOUS` is set.
 3. Ten minutes later the new signing key is in use. Empty `LTI_KEY_ENCRYPTION_KEY_PREVIOUS` and
    restart the API.
+
+## Coach memory
+
+Set `COACH_MEMORY_ORIGINS` on the API to a comma-separated list of HTTPS origins allowed to use memory.
+This enables memory by default for all companies and learners. Both coaches and roleplays can
+receive the last five lessons with summaries and scores. An empty list disables memory. See [coach memory](architecture/context-launch.md#what-coaches-remember).
 
 ## AI assistants (MCP)
 
@@ -1717,7 +1756,8 @@ without `LMS_WEB_URL`.
 
 An admin can also [email learners about new courses](course-emails.md),
 [remind them of due dates](due-reminders.md), and
-[email team managers once a week](due-reminders.md#weekly-emails-to-team-managers).
+[email team managers once a week](due-reminders.md#weekly-emails-to-team-managers). Each person can
+[turn these emails off for themselves](notice-choices.md).
 
 An invite gives a person their place in the LMS. It makes their sign-in account too only when
 [that is set up](#accounts-made-by-an-invite). Otherwise, unless your organisation's own sign-in
@@ -2035,10 +2075,10 @@ stays.
 An install has two keys of its own, apart from its passwords. Each is needed only for what it
 protects, and each is made with `openssl rand -base64 32`. Use a different value for each.
 
-| Variable on the API      | What it encrypts in the database                    | Needed for                                                                             |
-| ------------------------ | --------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `LTI_KEY_ENCRYPTION_KEY` | The keys the LMS signs LTI launches with            | [Learning tools](#learning-tools-lti)                                                  |
-| `CONNECTOR_SECRETS_KEY`  | Saved mail password, AI provider and connector keys | [Email](#email-invites), [an AI provider](ai-provider.md), [connectors](connectors.md) |
+| Variable on the API      | What it encrypts in the database                                     | Needed for                                                                                                      |
+| ------------------------ | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `LTI_KEY_ENCRYPTION_KEY` | The keys the LMS signs LTI launches with                             | [Learning tools](#learning-tools-lti)                                                                           |
+| `CONNECTOR_SECRETS_KEY`  | Saved mail password, AI provider and connector keys, webhook secrets | [Email](#email-invites), [an AI provider](ai-provider.md), [connectors](connectors.md), [webhooks](webhooks.md) |
 
 A new install on Render, Railway, CapRover, Coolify or Dokploy makes `CONNECTOR_SECRETS_KEY` itself.
 Read it in the environment variables of `api`. On Coolify and Dokploy it is

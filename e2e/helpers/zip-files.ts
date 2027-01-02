@@ -8,6 +8,7 @@ const END = 0x06054b50;
 export const LARGE_BYTES = 48 * 1024 * 1024;
 
 export const SCORM = ['imsmanifest.xml', 'index.html', 'media/ladder.png'];
+export const H5P = ['h5p.json', 'content/content.json', 'H5P.Quiz-1.0/library.json'];
 export const CMI5 = ['cmi5.xml', 'index.html'];
 /** What the file of one person's data holds. */
 export const PERSON_DATA_FILES = [

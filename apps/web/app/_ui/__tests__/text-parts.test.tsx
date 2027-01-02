@@ -18,6 +18,21 @@ describe('the addresses in a plain text', () => {
     expect(links(text).map(([first]) => first)).toEqual([shown]);
   });
 
+  it.each(
+    [0x200b, 0x200f, 0x202a, 0x202e, 0x2060, 0x2066, 0x2069, 0xfeff].map((code) => [
+      code.toString(16),
+      String.fromCodePoint(code),
+    ]),
+  )('end at the mark U+%s', (_code, mark) => {
+    const text = `See https://example.test/a${mark}b/c and more`;
+    expect(links(text)).toEqual([['https://example.test/a', 'https://example.test/a']]);
+    expect(
+      textParts(text)
+        .map((part) => part.text)
+        .join(''),
+    ).toBe(text);
+  });
+
   it.each([
     'javascript:alert(1)',
     'data:text/html,<script>alert(1)</script>',
@@ -55,6 +70,7 @@ describe('the addresses in a plain text', () => {
     expect(container.textContent).toContain('<img src=x onerror=alert(1)>');
     const link = container.querySelector('a');
     expect(link?.getAttribute('href')).toBe('https://example.test/a');
+    expect(link?.dir).toBe('ltr');
     expect(link?.target).toBe('_blank');
     expect(link?.rel).toContain('noopener');
   });

@@ -3,6 +3,7 @@ import { preload } from 'react-dom';
 import { loadBrand, type BrandView } from '../_api/brand';
 import type { Me } from '../_api/me';
 import { OrganizationIcon } from '../_brand/TabIcon';
+import { LearnerLayoutScope } from '../_brand/LearnerLayoutScope';
 import { companyFrame, companyPictures } from '../_brand/company-frame';
 import { PhoneCode } from '../_phone/Code';
 import { phoneHome } from '../_phone/home';
@@ -20,11 +21,12 @@ import { decideLearner, type LearnerState } from './_guard/decide';
 import { loadLearner } from './_guard/who';
 import { brandOf } from './_home/brand';
 import { loadCoach } from './_home/coach';
+import { UnsavedNote } from './_notes/UnsavedNote';
 import { BarPhone } from './_themes/_shared/BarPhone';
 import { currentTheme } from './_themes/current';
 import { KeepTheme } from './_themes/kept-theme';
 import { FrameTheme } from './_themes/same-theme';
-import type { LearnerPerson, LearnerTheme } from './_themes/types';
+import type { LearnerPerson, LearnerTheme, ShellProps } from './_themes/types';
 import { LearnerStateScreen } from './_ui/LearnerMessage';
 import { NoConnection } from './_ui/NoConnection';
 
@@ -38,7 +40,8 @@ function loadEarly(picture: string | null): void {
 /** Public theme pictures can load before the company is known. */
 async function brandWithPicture() {
   const [brand, theme] = await Promise.all([loadBrand(), currentTheme()]);
-  if (!brand.background) {
+  // A plain background has no picture to wait for.
+  if (!brand.background && brand.layout?.ground !== 'plain') {
     loadEarly(theme.picture);
   }
   return { brand, theme };
@@ -76,6 +79,7 @@ const personOf = (me: Me): LearnerPerson => ({
       ? true
       : undefined,
   manyLms: me.manyLms,
+  hasCommunity: me.hasCommunity,
 });
 
 /** Why the page cannot be shown to someone who is known, as a page of its own. Null: in the frame. */
@@ -98,6 +102,7 @@ const Unseen = ({
     <OrganizationIcon icon={icon} logo={logo} />
     <KeepTheme id={id} />
     <NoConnection />
+    <UnsavedNote />
   </>
 );
 
@@ -119,42 +124,65 @@ const PHONE = (
   </Suspense>
 );
 
+interface InFrame extends Pick<LearnerTheme, 'Shell'> {
+  state: LearnerState;
+  frame: Pick<ShellProps, 'account' | 'brand' | 'signOutPath'>;
+}
+
+/** Why the page cannot be shown, in the frame of the theme. */
+const StateInFrame = ({ state, Shell, frame }: InFrame) => (
+  <Shell person={null} look={null} background={null} {...frame}>
+    <LearnerStateScreen {...state} signInPath={SIGN_IN_PATH} signOutPath={SIGN_OUT_PATH} />
+  </Shell>
+);
+
+/** Nothing to choose while a policy waits, nor for who came from another LMS for one course. */
+const isAlone = (me: Me, policy: unknown): boolean =>
+  policy !== null || me.onlyCourse !== undefined;
+
+/** The pictures of the company, with the one behind everything asked for at once. */
+function earlyPictures(...of: Parameters<typeof companyPictures>) {
+  const pictures = companyPictures(...of);
+  loadEarly(pictures.background);
+  return pictures;
+}
+
 /** The theme's frame, and the page or why it cannot be shown. Each page checks again for itself. */
 export default async function LearnerLayout({ children }: { children: ReactNode }) {
   const { decision, account, brand: view, theme, coach, policy } = await loadFrame();
   const { Shell, ground, id } = theme;
   const frame = { account, brand: brandOf(ground), signOutPath: SIGN_OUT_PATH };
   if (decision.kind === 'state') {
-    const { state } = decision;
     return (
-      (await pageInstead(state)) ?? (
-        <Shell person={null} look={null} background={null} {...frame}>
-          <LearnerStateScreen {...state} signInPath={SIGN_IN_PATH} signOutPath={SIGN_OUT_PATH} />
-        </Shell>
+      (await pageInstead(decision.state)) ?? (
+        <StateInFrame {...decision} Shell={Shell} frame={frame} />
       )
     );
   }
   const { me } = decision;
-  const { logo, icon, background } = companyPictures(view, me.organisationId);
-  loadEarly(background);
-  const brand = brandOf(ground, view.name);
-  // Before the frame, so that it is there before anything in the page asks the server.
+  const { logo, icon, background } = earlyPictures(view, me.organisationId);
+  const alone = isAlone(me, policy);
   return companyFrame(
     me.organisationId,
     <>
+      {/* First, so that it is there before anything in the page asks the server. */}
       <LmsTab id={me.organisationId} />
-      <Shell
-        {...frame}
-        person={policy ? null : personOf(me)}
-        brand={{ ...brand, picture: logo ?? brand.picture }}
-        look={view.look}
-        background={background}
-        coach={policy ? null : coach}
-        phone={policy ? undefined : PHONE}
-      >
-        <Unseen key={me.organisationId} icon={icon} logo={logo} id={id} />
-        <FrameTheme value={id}>{policy ? <LearnerPolicy policy={policy} /> : children}</FrameTheme>
-      </Shell>
+      <LearnerLayoutScope layout={view.layout}>
+        <Shell
+          {...frame}
+          person={alone ? null : personOf(me)}
+          brand={{ ...brandOf(ground, view.name), ...(logo ? { picture: logo } : {}) }}
+          look={view.look}
+          background={background}
+          coach={alone ? null : coach}
+          phone={alone ? undefined : PHONE}
+        >
+          <Unseen key={me.organisationId} icon={icon} logo={logo} id={id} />
+          <FrameTheme value={id}>
+            {policy ? <LearnerPolicy policy={policy} /> : children}
+          </FrameTheme>
+        </Shell>
+      </LearnerLayoutScope>
     </>,
   );
 }

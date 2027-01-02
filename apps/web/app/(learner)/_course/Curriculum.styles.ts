@@ -103,6 +103,17 @@ export const Rows = styled('ul')({
   '&[hidden]': { display: 'none' },
 });
 
+/** What the author wrote between two lessons: text and thin lines, nothing to press. */
+export const BetweenLessons = styled('li')(({ theme }) => ({
+  ...SMALL,
+  margin: '6px 10px',
+  padding: '12px 0',
+  color: theme.maker.text.secondary,
+  borderBlock: '1px solid var(--line)',
+  whiteSpace: 'pre-line',
+  overflowWrap: 'anywhere',
+}));
+
 /** The name of a module, which opens and closes its list, and how many of its lessons are done. */
 export const ModuleTitle = styled('h3')(({ theme }) => ({
   margin: 0,

@@ -13,6 +13,10 @@ interface RenewCertificateProps {
   courseId: string;
   expiresOn: string;
   isValid: boolean;
+  /** Files wait that were not handed in, and go as the lessons start again. */
+  removesFiles: boolean;
+  /** Looks again before the question: a file can have been added since the page opened. */
+  onAsk: () => Promise<void>;
   onRenewing: (busy: boolean) => void;
 }
 
@@ -50,31 +54,51 @@ function useRenewal(courseId: string, onRenewing: RenewCertificateProps['onRenew
   return { busy, problem, renew, forget: () => setProblem(null) };
 }
 
+type MeaningProps = Pick<RenewCertificateProps, 'expiresOn' | 'isValid' | 'removesFiles'>;
+
+/** What a renewal does to what is there now. */
+const Meaning = ({ expiresOn, isValid, removesFiles }: MeaningProps): JSX.Element => (
+  <>
+    {isValid ? (
+      <>
+        The lessons start again. Your current certificate stays valid until{' '}
+        <LocalDate iso={expiresOn} />, and your earlier results are kept.
+      </>
+    ) : (
+      'The lessons start again. Your earlier results are kept.'
+    )}
+    {removesFiles ? (
+      <>
+        <br />
+        Files you added but did not hand in will be removed.
+      </>
+    ) : null}
+  </>
+);
+
 /** Takes the course again for a new certificate, after one question. */
 export function RenewCertificate(props: RenewCertificateProps): JSX.Element {
-  const { courseId, expiresOn, isValid } = props;
+  const { courseId, expiresOn, isValid, removesFiles, onAsk } = props;
   const [asking, setAsking] = useState(false);
+  const [looking, setLooking] = useState(false);
   const { busy, problem, renew, forget } = useRenewal(courseId, props.onRenewing);
-  const open = (): void => {
+  const open = async (): Promise<void> => {
     forget();
+    setLooking(true);
+    await onAsk();
+    setLooking(false);
     setAsking(true);
   };
-  const message = isValid ? (
-    <>
-      The lessons start again. Your current certificate stays valid until{' '}
-      <LocalDate iso={expiresOn} />, and your earlier results are kept.
-    </>
-  ) : (
-    'The lessons start again. Your earlier results are kept.'
-  );
   return (
     <>
-      <Button onClick={open}>Renew</Button>
+      <Button onClick={() => void open()} loading={looking} busyLabel="Checking">
+        Renew
+      </Button>
       <ConfirmDialog
         open={asking}
         phone="sheet"
         title="Renew your certificate?"
-        message={message}
+        message={<Meaning {...{ expiresOn, isValid, removesFiles }} />}
         confirmLabel="Renew"
         loading={busy}
         onConfirm={() => void renew()}

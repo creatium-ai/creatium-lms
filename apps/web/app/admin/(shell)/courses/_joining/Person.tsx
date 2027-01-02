@@ -3,6 +3,7 @@
 import type { CourseRequest } from '@open-lms/contracts';
 import { Checkbox } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { asksManager } from './copy';
 import * as S from './requests-styles';
 
 interface PersonProps {
@@ -16,14 +17,21 @@ interface PersonProps {
 export function Person({ person, ticked, onTick }: PersonProps): JSX.Element {
   const name = person.name ?? person.email;
   const email = person.name === null ? undefined : person.email;
+  const about = [email, person.manager && asksManager(person.manager)].filter(Boolean).join(' · ');
   return (
     <li>
       {onTick ? (
-        <Checkbox row label={name} description={email} checked={ticked} onChange={onTick} />
+        <Checkbox
+          row
+          label={name}
+          description={about || undefined}
+          checked={ticked}
+          onChange={onTick}
+        />
       ) : (
         <S.One>
           <span>{name}</span>
-          <S.Small>{email}</S.Small>
+          <S.Small>{about}</S.Small>
         </S.One>
       )}
     </li>

@@ -1,0 +1,71 @@
+import { lookup } from 'node:dns';
+import { allWebhookSecrets, resealWebhookSecret, type Database } from '@open-lms/db';
+import { ApiError, reasonOf } from '../errors.js';
+import { type Log } from '../http/request-context.js';
+import { checkedLookup, mayCall } from '../lti/tool-address.js';
+import { INSTALL_KEY_VAR } from '../modules/secrets/install-key.js';
+import { type SecretBox } from '../modules/secrets/secret-box.js';
+import { hostAsNumbers, WEBHOOK_RULES, type Post } from './post.js';
+import { sealedAgain } from './secrets.js';
+
+export interface Webhooks {
+  /** Keeps the secrets. Without it no webhook can be added and nothing is sent. */
+  box?: SecretBox;
+  /** The hosts of the add-ons that may be told something. Left out: none is. */
+  addonHosts?: readonly string[];
+  /** Stand in for the network in tests. */
+  post?: Post;
+  resolve?: typeof lookup;
+  /** Stands in for the clock in tests. */
+  now?: () => number;
+}
+
+export function webhookBox({ box }: Webhooks): SecretBox {
+  if (!box) {
+    const message = `Ask whoever runs this install to set ${INSTALL_KEY_VAR} before you add a webhook.`;
+    throw new ApiError('conflict', message, [{ path: INSTALL_KEY_VAR, message }]);
+  }
+  return box;
+}
+
+const refused = (message: string) =>
+  new ApiError('validation_failed', message, [{ path: 'body.url', message }]);
+
+/**
+ * The address as it is kept. One answer for an address that cannot be used. Every message checks it
+ * again.
+ */
+export async function checkedWebhookUrl(text: string, resolve = lookup): Promise<string> {
+  const url = new URL(text);
+  const numbers = hostAsNumbers(url.href);
+  const allowed =
+    numbers === undefined
+      ? await leadsOutside(url.hostname, resolve)
+      : mayCall(numbers, WEBHOOK_RULES);
+  if (!allowed) {
+    throw refused('This address cannot be reached from the internet');
+  }
+  return url.href;
+}
+
+const leadsOutside = (host: string, resolve: typeof lookup): Promise<boolean> =>
+  new Promise((answer) => {
+    checkedLookup(WEBHOOK_RULES, resolve)(host, { all: true }, (error) => answer(!error));
+  });
+
+/** Seals every secret again after the install key changed, so the previous one can go. */
+export async function resealWebhooks(db: Database, { box }: Webhooks, log: Log): Promise<void> {
+  if (!box) {
+    return;
+  }
+  try {
+    for (const row of await allWebhookSecrets(db)) {
+      const again = sealedAgain(box, { ...row, webhookId: row.id });
+      if (again.secret || again.oldSecret) {
+        await resealWebhookSecret(db, row, again);
+      }
+    }
+  } catch (err) {
+    log({ level: 'error', msg: 'webhook secrets not sealed again', error: reasonOf(err) });
+  }
+}

@@ -30,6 +30,8 @@ export const CourseRequest = z.strictObject({
   name: z.string().nullable(),
   email: z.string(),
   since: z.iso.datetime(),
+  /** The direct manager who was asked to answer. Left out when that is nobody. */
+  manager: z.string().optional(),
 });
 export type CourseRequest = z.infer<typeof CourseRequest>;
 
@@ -42,23 +44,29 @@ const RequestList = z.strictObject({
 export const CourseRequests = JoinRulesNow.extend({ requests: RequestList, waitlist: RequestList });
 export type CourseRequests = z.infer<typeof CourseRequests>;
 
+/** In the admin's own words, for whoever is declined. */
+export const RequestReason = z
+  .string()
+  .trim()
+  .max(MAX_REQUEST_REASON)
+  .refine((value) => !value.includes('\u0000'));
+/** For a body with `approve` and `reason`. */
+export const reasonOnlyToDecline = ({ approve, reason }: { approve: boolean; reason?: string }) =>
+  !(approve && reason);
+export const REASON_WITH_YES = {
+  path: ['reason'],
+  message: 'A reason goes with declining only',
+};
+
 /** `reason`: for the people who asked, when they are declined. */
 export const AnswerRequestsBody = z
   .strictObject({
     ids: z.array(z.guid()).min(1).max(MAX_REQUESTS_ANSWERED),
     from: z.enum(['requests', 'waitlist']),
     approve: z.boolean(),
-    reason: z
-      .string()
-      .trim()
-      .max(MAX_REQUEST_REASON)
-      .refine((value) => !value.includes('\u0000'))
-      .optional(),
+    reason: RequestReason.optional(),
   })
-  .refine(({ approve, reason }) => !(approve && reason), {
-    path: ['reason'],
-    message: 'A reason goes with declining only',
-  });
+  .refine(reasonOnlyToDecline, REASON_WITH_YES);
 export type AnswerRequestsBody = z.infer<typeof AnswerRequestsBody>;
 
 /** `gone`: answered by somebody else, taken back, or over. Nothing was done about those. */

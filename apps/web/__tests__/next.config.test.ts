@@ -62,6 +62,16 @@ it('tells no site at all about the address of a calendar, which is a key', async
   expect(rules[calendar]?.headers).toEqual([{ key: 'Referrer-Policy', value: 'no-referrer' }]);
 });
 
+it('tells search engines and other sites nothing about the public page of a badge', async () => {
+  const rules = (await config.headers?.()) ?? [];
+  const badges = rules.findIndex(({ source }) => source === '/public/:path*');
+  expect(badges).toBeGreaterThan(rules.findIndex(({ source }) => source === '/:path*'));
+  expect(rules[badges]?.headers).toEqual([
+    { key: 'Referrer-Policy', value: 'no-referrer' },
+    { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
+  ]);
+});
+
 it('lets a course in a frame save as it unloads', async () => {
   expect(await onEveryPage()).toContainEqual({ key: 'Permissions-Policy', value: 'unload=*' });
 });

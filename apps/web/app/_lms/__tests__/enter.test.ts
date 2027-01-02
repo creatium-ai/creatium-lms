@@ -126,6 +126,16 @@ it('opens Analytics for a manager in the company named by the weekly email', asy
   expect((await opening(WEEKLY)).headers.get(LOCATION)).toBe(LEARNER);
 });
 
+it('opens the saved report an email names, and nothing else a link could', async () => {
+  api.fetchMe.mockResolvedValue({ kind: 'ok', me: { ...managerOfATeam(), organisationId: PINE } });
+  const at = async (report: string) =>
+    (await opening(`${WEEKLY}&report=${report}`)).headers.get(LOCATION);
+  expect(await at(PINE)).toBe(`/admin/analytics/reports/${PINE}`);
+  expect(await at('..%2F..%2Fpeople')).toBe('/admin/analytics');
+  api.fetchMe.mockResolvedValue(personIn(PINE));
+  expect(await at(PINE)).toBe(LEARNER);
+});
+
 it.each(['analytics', '/learner/catalog'])(
   'opens no other company if membership changes on the way to %s',
   async (to) => {

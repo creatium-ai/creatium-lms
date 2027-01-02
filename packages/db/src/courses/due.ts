@@ -14,11 +14,11 @@ export interface CourseDue {
 export type DueJson = { at: string; overdue: boolean } | null;
 
 /** Each rule that gives somebody a course now. */
-const RULES = sql`enrolment_rule_coverage c
+export const RULES = sql`enrolment_rule_coverage c
   join enrolment_rules r on r.id = c.rule_id and c.ended_at is null`;
 
 // A rule's fixed date that had passed when the rule began to cover the person is no due date.
-const DAY_BY_RULE = sql`case when r.due_at >= c.since then r.due_at
+export const DAY_BY_RULE = sql`case when r.due_at >= c.since then r.due_at
   else c.since + r.due_days * interval '24 hours' end`;
 
 const BY_RULES = sql`(select min(${DAY_BY_RULE}) from ${RULES}
@@ -31,6 +31,15 @@ const BY_HAND = sql`case when ${enrolments.byHand} then ${enrolments.dueAt} end`
  * `enrolments` that stand: for a removed one it still says a day.
  */
 export const dueAtOfEnrolment = sql`least(${BY_HAND}, ${BY_RULES})`;
+
+/**
+ * Whether a group, team or finished course still makes it due earlier once `dueAt` is the person's
+ * own date, or makes it due at all when that is none. For a read of `enrolments`.
+ */
+export const dueEarlierByRules = (dueAt: Date | null): SQL<boolean> =>
+  dueAt === null
+    ? sql<boolean>`${BY_RULES} is not null`
+    : sql<boolean>`coalesce(${BY_RULES} < ${dueAt.toISOString()}::timestamptz, false)`;
 
 /**
  * That due date, and whether it has passed. Late only by
@@ -55,7 +64,7 @@ export const isLateAt = (clock: SQL): SQL<boolean> =>
 export const isLate = isLateAt(sql`now()`);
 
 /** Each course of each learning path, with the day by which the person has to complete the path. */
-const PATH_DAYS = sql`learning_path_learners l
+export const PATH_DAYS = sql`learning_path_learners l
   join learning_path_courses pc on pc.path_id = l.path_id and l.removed_at is null`;
 
 const BY_PATHS = sql`(select min(l.due_at) from ${PATH_DAYS}

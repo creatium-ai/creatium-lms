@@ -22,6 +22,8 @@ import {
 import { type CourseItemRow } from '../modules/values.js';
 import { notDeleted } from '../not-deleted.js';
 import { rowsOf } from '../raw.js';
+import { unopened } from '../unopened.js';
+import { waitsForTab } from '../scorm/tab-pages.js';
 import { opensLater } from './in-order.js';
 import { isShown, THE_ITEM } from './shown.js';
 
@@ -57,6 +59,8 @@ async function holdEnrolment(tx: Transaction, request: LaunchRequest): Promise<s
         join users u on u.id = e.user_id
         where ${mayStart(request)}
         on conflict (enrolment_id, number) do update set
+          -- Where only marks by hand had made it, this is the start.
+          started_at = case when ${unopened} then now() else attempts.started_at end,
           last_activity_at = greatest(attempts.last_activity_at, now())
         returning enrolment_id::text as "enrolmentId"`,
   );
@@ -64,12 +68,14 @@ async function holdEnrolment(tx: Transaction, request: LaunchRequest): Promise<s
 }
 
 // Numbers only keep the rows of one enrolment apart. The course's row is held, so none is taken.
-function writeAttempt(
+async function writeAttempt(
   tx: Transaction,
   enrolmentId: string,
   item: CourseItemRow,
   launchId: string,
 ): Promise<AttemptState | undefined> {
+  const waits = await waitsForTab(tx, { ...item, itemId: item.id });
+  const opens = sql`i.completion_rule = 'on_open' and not ${waits}::boolean`;
   const launch = sql`jsonb_strip_nulls(jsonb_build_object('launchId', ${launchId}::text, 'videoId', i.video_id::text))`;
   return changeAttempt(
     tx,
@@ -78,8 +84,8 @@ function writeAttempt(
         select i.organisation_id, ${enrolmentId}::uuid, i.id,
                (select max(a.number) + 1 from attempts a where a.enrolment_id = ${enrolmentId}),
                ${launch},
-               case when i.completion_rule = 'on_open' then 1 else 0 end,
-               case when i.completion_rule = 'on_open' then now() end
+               case when ${opens} then 1 else 0 end,
+               case when ${opens} then now() end
         from course_items i
         where i.id = ${item.id}
         on conflict (enrolment_id, item_id) where item_id is not null

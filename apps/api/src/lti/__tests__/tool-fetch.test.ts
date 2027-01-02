@@ -7,6 +7,10 @@ import { toolFetch } from '../tool-fetch.js';
 const PAGES: Record<string, RequestListener> = {
   '/keys': ({ headers }, res) =>
     res.end(JSON.stringify({ accept: headers.accept, packed: headers['accept-encoding'] })),
+  '/said': (req, res) => {
+    res.write(`${req.method} `);
+    req.pipe(res);
+  },
   '/moved': (_req, res) => res.writeHead(302, { Location: '/keys' }).end(),
   '/connection': ({ socket }, res) => res.end(String(socket.remotePort)),
   '/empty': (_req, res) => res.writeHead(204).end(),
@@ -48,6 +52,14 @@ describe('calling a tool', () => {
       accept: 'application/json',
       packed: 'identity',
     });
+  });
+
+  it('sends what it is given to send', async () => {
+    const response = await developing(`http://127.0.0.1:${port}/said`, {
+      method: 'POST',
+      body: 'a score',
+    });
+    await expect(response.text()).resolves.toBe('POST a score');
   });
 
   it('hands a redirect back without following it', async () => {

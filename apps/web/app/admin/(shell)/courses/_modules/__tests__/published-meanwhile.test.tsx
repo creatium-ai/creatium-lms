@@ -97,7 +97,7 @@ describe('a draft whose page is read again, and is published by then', () => {
   });
 
   it.each([
-    ['added', () => press(E.addItemTo('Practice')).then(() => press(/^SCORM or cmi5/))],
+    ['added', () => press(E.addItemTo('Practice')).then(() => press(/^SCORM, cmi5 or H5P/))],
     [
       'replaced',
       async () => {
@@ -130,7 +130,7 @@ describe('a draft whose page is read again, and is published by then', () => {
     const { rerender } = show(false);
     rerender(page(true));
     await press(E.addItemTo('Practice'));
-    await press(/^SCORM or cmi5/);
+    await press(/^SCORM, cmi5 or H5P/);
     expect(said()).toContain(E.uploadLive);
   });
 });

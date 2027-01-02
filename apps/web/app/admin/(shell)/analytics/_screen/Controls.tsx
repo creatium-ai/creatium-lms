@@ -22,13 +22,22 @@ export interface ControlsProps {
   onTotalsSubmit: () => void;
 }
 
-/** Which team is counted. A search among the teams was for another place, so it is dropped. */
-export function TeamFilter({ team, go }: Pick<ControlsProps, 'team' | 'go'>): JSX.Element {
+export interface TeamFilterProps {
+  team: TeamPick | null;
+  /** Null: every team. */
+  onTeam: (team: string | null) => void;
+}
+
+/** Another team. A search among the teams was for another place, so it is dropped. */
+export const toTeam =
+  (go: ControlsProps['go']): TeamFilterProps['onTeam'] =>
+  (team) =>
+    go((asked) => withTeam(asked, team), 'push');
+
+/** Which team is counted. */
+export function TeamFilter({ team, onTeam }: TeamFilterProps): JSX.Element {
   const loadPage = useTeamPages();
-  const choose = (value: string): void => {
-    const chosen = value === EVERY_TEAM ? null : value;
-    go((asked) => withTeam(asked, chosen), 'push');
-  };
+  const choose = (value: string): void => onTeam(value === EVERY_TEAM ? null : value);
   return (
     <S.TeamField data-part="team">
       <RemoteSearchSelect
@@ -68,7 +77,7 @@ export function Controls({
             onChange={(value) => go((asked) => ({ ...asked, days: periodOf(value) }), 'push')}
           />
         </div>
-        {teams ? <TeamFilter team={team} go={go} /> : null}
+        {teams ? <TeamFilter team={team} onTeam={toTeam(go)} /> : null}
         <S.ExportField>
           <ExportMenu
             counted={{ days: state.days, team: state.team }}

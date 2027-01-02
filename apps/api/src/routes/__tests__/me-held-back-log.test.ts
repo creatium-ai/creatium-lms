@@ -1,3 +1,4 @@
+import { type Database } from '@open-lms/db';
 import { DrizzleQueryError } from 'drizzle-orm';
 import express from 'express';
 import request from 'supertest';
@@ -17,7 +18,7 @@ const LOST = new Error('Connection lost');
 const HOUR_MS = 3_600_000;
 
 /** `/me` for one signed-in person at a time, with every domain line it writes. */
-function meApp(clock: { now: number } = { now: 0 }, db?: () => never) {
+function meApp(clock: { now: number } = { now: 0 }, db?: () => Database) {
   const logged: LogEntry[] = [];
   let principal = PERSON;
   const app = express();
@@ -46,10 +47,16 @@ it('documents both optional catalog flags in the OpenAPI response', () => {
   }
 });
 
+/** A database where the catalog can't be read. Community can: nobody turned it on. */
+function withoutCatalog(): Database {
+  const where = () => Promise.resolve([]);
+  const execute = () =>
+    Promise.reject(new DrizzleQueryError('select from course_catalog_settings', [PERSON.id], LOST));
+  return { select: () => ({ from: () => ({ where }) }), execute } as unknown as Database;
+}
+
 it('warns and still answers when the catalog check fails', async () => {
-  const { me, logged } = meApp(undefined, () => {
-    throw new DrizzleQueryError('select from course_catalog_settings', [PERSON.id], LOST);
-  });
+  const { me, logged } = meApp(undefined, withoutCatalog);
   const res = await me(PERSON);
   expect(res.status).toBe(200);
   expect(res.body).toEqual({ ...PERSON, catalogCheckFailed: true });

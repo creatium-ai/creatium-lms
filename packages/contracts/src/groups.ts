@@ -25,7 +25,7 @@ const CONTROL_MESSAGE = 'Control characters are not allowed';
 
 // A name is told apart by eye in a picker, so it is stored one way. Only white space is then
 // nothing, and refused.
-const GroupName = z
+export const GroupName = z
   .string()
   .transform(oneSpelling)
   .pipe(

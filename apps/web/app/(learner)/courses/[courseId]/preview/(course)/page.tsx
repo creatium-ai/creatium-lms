@@ -1,4 +1,4 @@
-import { isSingle, itemsOf } from '../../../../_course/outline-model';
+import { opensAs } from '../../../../_course/outline-model';
 import { PATHS } from '../../../../_course/refused';
 import { learnerPage, learnerTitle } from '../../../../_guard/learner-page';
 import { aboutOf, previewRefused, readPreviewOnce, titleOf } from '../../../../_preview/load';
@@ -24,7 +24,7 @@ export default learnerPage<Props>(async (_who, { params }) => {
   }
   const outline = result.data;
   const [{ Course, Panel }, about] = await Promise.all([currentTheme(), aboutOf(courseId)]);
-  const only = isSingle(outline) ? itemsOf(outline)[0] : undefined;
+  const only = opensAs(outline);
   return only === undefined ? (
     <PreviewCourse outline={outline} about={about} screen={Course} />
   ) : (

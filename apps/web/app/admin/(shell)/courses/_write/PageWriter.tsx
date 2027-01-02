@@ -21,6 +21,8 @@ export interface PageWriterProps {
   savedPageId?: string | null;
   /** The page is that of something else, such as the library: a change goes into a new one. */
   isCopy?: boolean;
+  /** What holds it knows this very page: it keeps its title, and never goes on as a new one. */
+  isInPlace?: boolean;
   /** False while the course does not have it yet: the words are kept, and the course is not. */
   isInCourse?: boolean;
   /** "Done" saves the course too, with everything that was changed in it. */
@@ -57,11 +59,11 @@ function useOpened(pageId: string | null, round: number): Opened {
 type OpenProps = PageWriterProps & { page: LessonPage | null; onReread: () => void };
 
 function Open(props: OpenProps): JSX.Element {
-  const { title, isCopy = false, packing, onWritten, savedPageId } = props;
+  const { title, isCopy = false, isInPlace = false, packing, onWritten, savedPageId } = props;
   const [page] = useState(
     () => props.page && { ...props.page, doc: placed(props.page.doc, packing?.has === true) },
   );
-  const writing = useWriting({ title, page, savedPageId, isCopy, onWritten });
+  const writing = useWriting({ title, page, savedPageId, isCopy, isInPlace, onWritten });
   const hasSavedPage = page !== null && !isCopy && writing.title === title;
   return (
     <WritingScreen

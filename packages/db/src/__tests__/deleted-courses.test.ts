@@ -23,14 +23,20 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/modules/own-packages.ts packageRefusal',
     'courses/modules/own-pages.ts withOwnPages',
     'courses/modules/publish.ts publishModules',
+    'courses/modules/restore.ts dropCircle',
     'courses/modules/restore.ts lastModule',
     'courses/modules/restore.ts putBack',
     'courses/modules/restore.ts removedItem',
     'courses/modules/revision.ts nextRevision',
+    'courses/groups/sets.ts requireUnused',
     'courses/modules/room.ts roomIn',
+    'courses/modules/totals.ts moduleTotals',
     'courses/modules/write.ts divide',
     'courses/modules/write.ts removeItems',
     'courses/modules/write.ts writePlan',
+    'courses/people-rules/taken-out.ts keepRules',
+    'courses/people-rules/taken-out.ts rulesToKeep',
+    'courses/sessions/gone.ts cancelDatesOf',
     'courses/cmi5/packages.ts nextVersion',
     'courses/scorm/insert.ts nextVersion',
     'lesson-files/page-since.ts isWrittenSince',
@@ -45,6 +51,12 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'videos/held.ts newestPackage',
     'videos/held.ts pageAsWritten',
   ],
+  'the hand-in was found, or the course held and looked at, with the condition': [
+    'courses/peer-reviews/settle.ts completeIfDone',
+    'courses/peer-reviews/settle.ts countReviews',
+    'courses/peer-reviews/taking.ts holdItem',
+    'courses/peer-reviews/trainer.ts peersOf',
+  ],
   'ofOrganisation checks the page in the same query': [
     'lesson-pages/versions.ts findPageVersion',
     'lesson-pages/versions.ts pageVersions',
@@ -56,6 +68,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-pages/hold.ts holdPages',
   ],
   'it looks for the course first, with the condition': [
+    'courses/grade-corrections/rows.ts isOpenWork',
     'courses/modules/removed.ts listRemovedItems',
   ],
   'the destination is held and checked by holdForItems before writing an attachment': [
@@ -63,6 +76,10 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   ],
   'the package belongs to a library item, independently of any course': [
     'library/attach-package.ts entriesOf',
+    'library/read.ts madeWithH5p',
+  ],
+  'its callers found the courses with the condition, or just brought them back': [
+    'courses/scorm/h5p-courses.ts coursesOfH5p',
   ],
   'part of a launch, which holds the course and needs an enrolment': [
     'courses/attempt-content.ts AN_ITEM',
@@ -73,6 +90,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/cmi5/launch.ts newestPackage',
     'courses/items/launch.ts findItem',
     'courses/items/launch.ts writeAttempt',
+    // An answer: the poll of an attempt in an enrolment, once its course is held.
+    'courses/poll/answer.ts heldPoll',
     'courses/scorm/launch.ts keptData',
     'courses/scorm/launch.ts newestPackage',
   ],
@@ -84,9 +103,19 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/preview/packages.ts previewScormFile',
     'courses/preview/packages.ts previewScormPackage',
   ],
+  'the caller holds the course, or looked for it with the condition': [
+    'courses/items/total.ts requiredOf',
+  ],
   'part of a read of an enrolment, or after one': [
+    // Before a launch or an outline, and it only says which kinds of rules there are.
+    'courses/items/rules-in.ts rulesIn',
     'courses/due.ts dueOfEnrolmentAt',
     'courses/item-counts.ts itemCounts',
+    'courses/wiki/mine.ts findMyWiki',
+    'courses/wiki/mine.ts findMyWikiDate',
+    'courses/wiki/mine.ts findMyWikiPicture',
+    // A mark by hand looks for the enrolment first.
+    'courses/items/lesson-mark-rows.ts findLesson',
     // The preview reads it without an enrolment, once it found the course with the condition.
     'courses/items/outline.ts rowsOf',
     // findMyCourse checks the course, enrolment and availability before reading the item.
@@ -95,14 +124,26 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-search/search.ts found',
   ],
   'part of a condition on a lesson, in a statement that finds its course itself': [
+    'courses/at-risk-facts.ts FAILED_LESSONS',
+    'courses/items/for-people.ts rulesOn',
     'courses/items/opening.ts opensAt',
+    'courses/items/opens-when.ts lessonAsked',
+    'courses/items/opens-when.ts moduleAsked',
+    'courses/items/opens-when.ts waitsFor',
     'courses/items/shown.ts THE_ITEM',
     'courses/items/shown.ts isShown',
+    'lti/roster.ts opensTool',
   ],
   'the join to the newest package, `currentPackage`, has the condition': [
     'lesson-search/searched.ts withRules',
   ],
+  'the condition comes with `ofLesson`, which finds a classroom session': [
+    'courses/sessions/for-trainers.ts courseSessions',
+    'courses/sessions/plan.ts holdLesson',
+    'courses/sessions/room.ts roomOf',
+  ],
   'only published courses, and the database lets no deleted one be published': [
+    'courses/sessions/remind.ts dueDates',
     'learning-paths/mine.ts NEXT_COURSE',
     'learning-paths/mine.ts findMyPath',
     'learning-paths/standing.ts PROGRESS',
@@ -112,6 +153,20 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'videos/watchable.ts WAITS',
     'videos/watchable.ts WATCHABLE',
     'videos/watchable.ts watchableInItem',
+  ],
+  'it reads the week of `finishedLastWeek`, which has the condition': [
+    'due-reminders/finished-letter.ts finishedPeople',
+  ],
+  'its own SQL leaves deleted courses out': [
+    'category-rules/count.ts countCategoryRule',
+    'category-rules/read.ts namedRules',
+  ],
+  'it only locks, and what comes after it looks whether the course is there': [
+    'category-rules/lock.ts lockBeforeMove',
+    'category-rules/lock.ts lockBeforePublishing',
+    'enrolment-rules/change.ts holdEnrolling',
+    // `openEnrolment` has the condition, and nothing is read from the lock itself.
+    'courses/glossary/suggest.ts holdCourse',
   ],
   'only courses that a rule names, and a deleted one took its rules along': [
     'enrolment-rules/circle.ts circleOf',
@@ -148,6 +203,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   ],
   'a reservation must find even a hidden attempt to prevent reuse. Replay checks fileCanBeFound before reading and returning it':
     ['lesson-files/upload.ts claimLessonUpload'],
+  'a page made in the same step, which nothing names': ['courses/wiki/start.ts addWiki'],
   'an upload that no lesson names yet': [
     'lesson-files/upload.ts dropLessonFile',
     'lesson-files/upload.ts finishLessonFile',
@@ -157,12 +213,19 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   ],
   'its callers leave deleted courses out with SQL of their own': ['move/ready-made.ts touched'],
   'it is about deleted courses, too': [
+    // One that comes back has to open at the address its add-on has by then.
+    'addons/move-lessons.ts atItsAddress',
+    'addons/move-lessons.ts holdWhatOpens',
+    'addons/move-lessons.ts moveLessons',
+    'addons/move-lessons.ts movedTo',
     // The expiry job also handles a lesson whose course was deleted after removal.
     'courses/modules/removed.ts cleanOne',
     'courses/modules/removed.ts oldOnes',
     // Its files must stay when it was made and deleted before anyone heard of it.
     'courses/file/once.ts courseAfterFailure',
     'courses/import-drafts.ts importAll',
+    // Its automatic files say whether it is gone for good. One that can come back is still there.
+    'course-backups/list.ts listCourseBackups',
     'courses/delete-for-good.ts hideFilesOf',
     'courses/delete-for-good.ts removeHeld',
     'lesson-pages/gone.ts pagesAreGone',
@@ -179,6 +242,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     // What happened to a person keeps its name in the file of their data.
     'person-data/names.ts courseTitle',
     'person-data/names.ts itemTitle',
+    'person-data/result-tables.ts RESULT_TABLES',
+    'person-data/result-tables.ts pollAnswersOf',
   ],
 };
 

@@ -11,6 +11,7 @@ admins and auditors can read it. Nobody can change or delete a record from the L
   person next opens **Your account**
 - People who connected or disconnected a Google account to sign in with, or their own account at a connector
 - People who made, renewed or turned off the link that shows their due dates in a calendar. Never the link
+- People who made a badge of theirs public, or took its page away again. Never the address of the page
 - Every file made of [a person's data](#the-file-of-a-persons-data), by an admin or by the person
 - Roles: given and removed, for the whole organization or for one unit. That includes the
   [first admin](deploy.md#create-the-first-admin) of an install, and a role taken back with that setting
@@ -28,7 +29,13 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 - People enrolled in a course by hand or by a file, one record for each person and course, and enrollments
   taken back by hand
 - A course marked as completed for somebody by hand, and that completion undone
+- Dates of a classroom session that are added, changed or canceled, and who was marked present, absent
+  or excused
+- An entry of a collection that someone who manages courses approved or removed: whose it was and in which
+  lesson, never what was written in it
 - A person who began a course again to [renew their certificate](certificate-renewal.md)
+- Certificates from elsewhere: added, given a file, removed, accepted and declined. The record has the id of the
+  certificate, never its title
 - Pictures made for a course by AI: who asked for one, or that it was made for a new course
 - Course packages (SCORM and cmi5), changes to a course's modules, lessons brought back into it, and
   enrollment rules
@@ -38,10 +45,11 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 - Items in the content library
 - Someone's own account at a connector, when it ends because they left or because the server has had no app for it for a week
 - What a coach or roleplay may read about a learner
-- LTI tools and keys, directory sync tokens, Claude and ChatGPT settings, and the first setup
+- LTI tools and keys, add-ons and what each was allowed, directory sync tokens, Claude and ChatGPT settings, and the first setup
 - The brand: its look, logo, pictures and learner theme
 - The AI coach, and the AI provider and model. Never the key
 - Connectors, and the apps people connect through. Never a key or a secret
+- Webhooks: added, changed, removed, tested and given a new secret, with the host of the address. Never the secret
 - The mail server, course emails, due date reminders, and weekly emails to team managers
 - The organization itself: created, renamed, closed, reopened, and moved to or from another server
 - The sign-in service that opens the organization, set or removed by whoever runs the server. The record
@@ -94,7 +102,7 @@ account removes their name from the history.
 
 ## Find a record
 
-Filter by kind of action, by who made the change, by who it was made to, and by day. The filters
+Filter by kind of action, then by one action of that kind, by who made the change, by who it was made to, and by day. The filters
 are in the address, so you can send a filtered view to another admin. A search that takes too long
 stops and offers the last 7 days.
 

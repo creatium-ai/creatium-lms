@@ -5,10 +5,12 @@ import * as Card from '../../_library/pick/styles';
 import { Thumbnail } from '../../_library/pick/Thumbnail';
 import { KindIcon } from '../../_outline/KindIcon';
 import { useTakesPackages } from '../../_package/PackagesStatus';
-import { ROW, TILE } from './add-copy';
+import { AddonIcon } from '../../_addons/AddonIcon';
+import { useLessonAddons, type LessonAddon } from '../../_addons/LessonAddons';
+import { ADDON, ROW, TILE } from './add-copy';
 import * as S from './add-styles';
 import { Chooser, MoreChoices } from './choose-styles';
-import type { Choice, Tiled } from './choices';
+import { addonChoice, type Choice, type Tiled } from './choices';
 import { AddIcon } from './icons';
 
 export interface ChooseStepProps {
@@ -41,11 +43,29 @@ const OPTIONS: readonly Option[] = [
   { choice: 'tool', name: ROW.tool, format: 'Connected service', icon: <KindIcon kind="lti" /> },
   lesson('coach'),
   lesson('roleplay'),
+  lesson('poll'),
   { choice: 'library', name: ROW.library, format: 'Use again', icon: <AddIcon name="library" /> },
 ];
 
-// Each goes in by its link, so the field above takes it too.
-const secondary = ['link', 'assessment', 'simulation'] as const;
+// The first three go in by their link, so the field above takes them too.
+const SECONDARY: readonly { choice: Choice; name: string }[] = [
+  { choice: 'link', name: TILE.link.name },
+  { choice: 'assessment', name: TILE.assessment.name },
+  { choice: 'simulation', name: TILE.simulation.name },
+  { choice: 'session', name: TILE.session.name },
+  { choice: 'questions', name: TILE.questions.name },
+  { choice: 'collection', name: TILE.collection.name },
+  { choice: 'assignment', name: TILE.assignment.name },
+  { choice: 'course', name: ROW.course },
+];
+
+/** Each add-on is a kind of its own, after ours. */
+const ofAddon = (addon: LessonAddon): Option => ({
+  choice: addonChoice(addon.toolId),
+  name: addon.name,
+  format: ADDON.by(addon.maker),
+  icon: <AddonIcon addon={addon} size={32} />,
+});
 
 function CardButton({
   option,
@@ -74,24 +94,26 @@ function CardButton({
 /** The same cards and breakpoints as the library, with an icon for each way to add. */
 export function ChooseStep(props: ChooseStepProps): JSX.Element {
   const takesPackages = useTakesPackages();
+  const ours = OPTIONS.filter(({ choice }) => takesPackages || choice !== 'package');
+  const addons = useLessonAddons().filter(({ isStopped }) => !isStopped);
   return (
     <Chooser>
       {props.limit ? <S.Note>{props.limit}</S.Note> : null}
       <MoreChoices>
         <span>Or choose what to add</span>
-        {secondary.map((choice) => (
+        {SECONDARY.map(({ choice, name }) => (
           <S.TextButton
             key={choice}
             type="button"
             data-choice={choice}
             onClick={() => props.onChoose(choice)}
           >
-            {TILE[choice].name}
+            {name}
           </S.TextButton>
         ))}
       </MoreChoices>
       <Card.Items>
-        {OPTIONS.filter(({ choice }) => takesPackages || choice !== 'package').map((option) => (
+        {[...ours, ...addons.map(ofAddon)].map((option) => (
           <CardButton key={option.choice} {...props} option={option} />
         ))}
       </Card.Items>

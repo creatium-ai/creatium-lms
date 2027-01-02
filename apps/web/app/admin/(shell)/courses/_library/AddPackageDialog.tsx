@@ -72,7 +72,7 @@ export interface AddPackageDialogProps {
   returnFocus: RefObject<HTMLElement | null>;
 }
 
-/** Adds a SCORM or cmi5 package to the library: it is sent as soon as it is chosen. */
+/** Adds a SCORM, cmi5 or H5P package to the library: it is sent as soon as it is chosen. */
 export function AddPackageDialog(props: AddPackageDialogProps): JSX.Element {
   const { session, onAdded, onClose, returnFocus } = props;
   const upload = useLibraryPackageUpload(session);

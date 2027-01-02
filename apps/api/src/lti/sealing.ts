@@ -19,6 +19,9 @@ export interface SealingKeys {
 const fingerprintOf = (key: Buffer): string =>
   createHash('sha256').update(key).digest('base64url').slice(0, 8);
 
+/** How everything sealed under this key starts. */
+export const sealedUnder = (key: Buffer): string => `${VERSION}.${fingerprintOf(key)}.`;
+
 export function seal(plaintext: string, kid: string, key: Buffer): string {
   const iv = randomBytes(IV_BYTES);
   const cipher = createCipheriv('aes-256-gcm', key, iv, { authTagLength: TAG_BYTES });

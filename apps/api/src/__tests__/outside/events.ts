@@ -8,7 +8,15 @@ interface Happening {
   happens: (company: Company) => Promise<unknown>;
   /** Reads that an admin gets another answer to after it. */
   tells: string[];
+  /** Reads that everybody who has a course with them gets another answer to, by what they are for. */
+  mates?: string[];
 }
+
+/**
+ * Real course is for the whole company, so who joins has it at once, and the callers have it too.
+ * People who have the same course may write to each other, and find each other there by name.
+ */
+const MATES = ['GET /me/messages/people (2)'];
 
 const LATE = new Date('2026-01-15');
 
@@ -28,6 +36,7 @@ export const EVENTS: Record<string, Happening> = {
       await db.insert(schema.orgUnitMembers).values({ organisationId: org, orgUnitId, userId });
     },
     tells: ['GET /people', 'GET /org-units'],
+    mates: MATES,
   },
   'a team is made below the other one': {
     happens: ({ db, org, outside }) =>
@@ -87,6 +96,20 @@ export const EVENTS: Record<string, Happening> = {
       'GET /admin/overview',
     ],
   },
+  'others are put in a group of a course': {
+    happens: ({ db, org, things, outside }) =>
+      db.insert(schema.courseGroupMembers).values({
+        organisationId: org,
+        courseId: things.course,
+        groupId: things.courseGroup,
+        userId: outside.sue,
+      }),
+    tells: [
+      'GET /courses/:courseId/groups',
+      'GET /courses/:courseId/group-people',
+      'GET /courses/:courseId/group-sets',
+    ],
+  },
   "others get the learning path the caller's people have": {
     happens: ({ db, org, things, outside }) =>
       db.insert(schema.learningPathAssignments).values(
@@ -112,5 +135,6 @@ export const EVENTS: Record<string, Happening> = {
       await db.update(groups).set({ name: 'Aa group' }).where(eq(groups.id, outside.group));
     },
     tells: ['GET /people', 'GET /org-units', 'GET /groups', 'GET /progress/units'],
+    mates: MATES,
   },
 };

@@ -26,9 +26,13 @@ const ALL_SETTINGS = [
   'general',
   'people-fields',
   'policies',
+  'badges',
   'email',
+  'course-files',
   'jobs',
   'notifications',
+  'messages',
+  'community',
   'audit',
   'sign-in',
   'ai',
@@ -36,7 +40,9 @@ const ALL_SETTINGS = [
   'creatium',
   'connectors',
   'mcp',
+  'meetings',
   'outside-tools',
+  'webhooks',
 ];
 
 const settingsOf = (person: Me) =>
@@ -75,6 +81,7 @@ describe('shellData', () => {
         'overview',
         'courses',
         'library',
+        'calendar',
         'people',
         'organisation',
         'analytics',
@@ -83,7 +90,7 @@ describe('shellData', () => {
         'settings',
       ],
     ],
-    ['author', ['overview', 'courses', 'library']],
+    ['author', ['overview', 'courses', 'library', 'calendar']],
     ['manager', ['overview', 'people', 'organisation', 'analytics']],
   ])('draws the rail of a person who is only %s', (role, expected) => {
     expect(keysOf(shellData(me([role]), OPTIONS))).toEqual(expected);

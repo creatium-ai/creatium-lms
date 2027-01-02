@@ -1,8 +1,16 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { endOverdueEmails, endRestoredEmails, takeEmail } from '../index.js';
-import { courses, dueReminderSettings, mailQueue, mailQueueLook } from '../../schema.js';
+import { queueReportEmails } from '../../saved-reports/index.js';
+import {
+  courses,
+  dueReminderSettings,
+  mailQueue,
+  mailQueueLook,
+  reportSchedules,
+} from '../../schema.js';
 import { seedCourse } from '../../__tests__/course-seeds.js';
+import { seedReportEmail, seedSavedReport } from '../../__tests__/saved-report-seeds.js';
 import {
   openTestDb,
   seedOrganisation,
@@ -109,4 +117,20 @@ it('resumes at Monday midnight UTC after a Sunday restore when local clocks fall
     clock.mockRestore();
     await t.db.execute(sql`reset time zone`);
   }
+});
+
+it('sends no report again that may have gone out since the dump was made', async () => {
+  const { organisationId } = await rowOf();
+  const reportId = await seedSavedReport(t.db, organisationId, someone);
+  await seedReportEmail(t.db, { organisationId, userId: someone, reportId });
+  await look();
+  expect(await queueReportEmails(t.db)).toBe(1);
+  const due = { nextAt: new Date(Date.now() - 1000) };
+  await t.db.update(reportSchedules).set(due);
+  const [row] = await t.db.delete(mailQueueLook).returning();
+  await t.db.insert(mailQueueLook).values(row);
+  await look();
+  const [{ nextAt }] = await t.db.select().from(reportSchedules);
+  expect(nextAt.getTime()).toBeGreaterThan(Date.now());
+  expect(await queueReportEmails(t.db)).toBe(0);
 });

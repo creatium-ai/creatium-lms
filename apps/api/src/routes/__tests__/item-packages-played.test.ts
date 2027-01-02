@@ -13,18 +13,24 @@ import {
 } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import {
+  ASSIGNMENT_ITEM,
   COACH_ITEM,
+  collectionItem,
   expiresIn,
   FILE_ITEM,
   giveCertificates,
   PAGE_ITEM,
   openRealPostgres,
+  questionsItem,
   ROLEPLAY_ITEM,
   seedCourse,
   seedItem,
+  pollItem,
+  pollOf,
   seedLessonFile,
   seedModule,
   seedPage,
+  SESSION_ITEM,
   type OpenTestDb,
   VIDEO_ITEM,
 } from '@open-lms/db/testing';
@@ -466,6 +472,11 @@ describe('a course with one item, for every kind that needs no outside tool', ()
     cmi5: cmi5Zip(),
     page: PAGE_ITEM,
     file: FILE_ITEM,
+    session: SESSION_ITEM,
+    questions: questionsItem({ category: 'Safety', count: 1 }),
+    collection: collectionItem(),
+    assignment: ASSIGNMENT_ITEM,
+    poll: pollItem(pollOf()),
   };
 
   /** What a page and a file have in place of an address. */

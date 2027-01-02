@@ -9,6 +9,7 @@ export const DATES_COPY = {
   ended: 'Access ended',
   endsHint: 'They can open lessons until the end of this day.',
   lastDay: 'Last day of access',
+  change: 'Change due dates',
   changeDates: 'Change dates',
   changeEnd: 'Change when access ends',
   endWrong: DUE_COPY.dateWrong,

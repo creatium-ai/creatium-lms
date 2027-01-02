@@ -69,16 +69,22 @@ export function cleanSaved(value: unknown, email: string, depth = 0): unknown {
   return Object.fromEntries(cleaned);
 }
 
-const cleanColumn =
-  (column: string) =>
+/** For words that somebody typed or a lesson saved: these columns, without the email of anybody else. */
+export const cleanColumns =
+  (...names: readonly string[]) =>
   (row: PersonRow, email: string): PersonRow => ({
     ...row,
-    [column]: cleanSaved(row[column], email),
+    ...Object.fromEntries(names.map((name) => [name, cleanSaved(row[name], email)])),
   });
-export const cleanState = cleanColumn('state');
-export const cleanLive = cleanColumn('live');
-export const cleanRecord = cleanColumn('record');
-export const cleanAnswers = cleanColumn('answers');
+export const cleanState = cleanColumns('state');
+export const cleanLive = cleanColumns('live');
+export const cleanRecord = cleanColumns('record');
+export const cleanAnswers = cleanColumns('answers');
+export const cleanNote = cleanColumns('text');
+export const cleanTerm = cleanColumns('term', 'meaning');
+export const cleanBody = cleanColumns('body');
+/** Both are text somebody typed. */
+export const cleanPost = cleanColumns('title', 'body');
 
 /** An object can be a person too. Only a thing to learn from is kept, by its id and its names. */
 function activityOf(object: unknown): unknown {
@@ -108,7 +114,10 @@ const isId = (value: unknown): boolean =>
     : typeof value === 'string' && UUID.test(value);
 
 /** Notes the staff wrote for each other, by the action that keeps them. */
-const FOR_STAFF: Readonly<Record<string, string>> = { 'enrolment.marked_complete': 'reason' };
+const FOR_STAFF: Readonly<Record<string, string>> = {
+  'enrolment.marked_complete': 'reason',
+  'enrolment.lesson_marked': 'reason',
+};
 
 /** A record's details by the rules of its action, without ids: what they name has its own field. */
 export function cleanLogRecord(row: PersonRow): PersonRow {

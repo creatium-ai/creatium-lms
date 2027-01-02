@@ -3,23 +3,14 @@
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { initialsOf } from '@open-lms/maker-ui';
 import { useContext, useState, type JSX, type ReactNode } from 'react';
-import { DesktopLink } from '../../../_desktop/DesktopLink';
 import { MY_LMS_PATH, MY_LMS_TITLE } from '../../../_lms/paths';
-import { MINE } from '../../../_policies/copy';
 import { ADMIN_HOME } from '../../../admin/_menu/menu';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
 import { LEARNER_HOME, SETTINGS_TITLE } from '../../_ui/routes';
 import { useSelf } from '../_shared/account-context';
 import { ConnectedCount } from '../_shared/ConnectorNews';
 import { RememberEmpty } from '../known-empty';
-import {
-  CalendarCard,
-  Connectors,
-  DownloadMyData,
-  GoogleSignIn,
-  MyLms,
-  MyPolicies,
-} from '../paper/parts';
+import { Connectors, DownloadMyData } from '../paper/parts';
 import { Profile } from '../paper/Profile';
 import paper from '../paper/settings.module.css';
 import ui from '../paper/ui.module.css';
@@ -28,6 +19,7 @@ import type { SettingsProps } from '../types';
 import { PHONE } from './CourseSearch';
 import { Disclosure } from './Disclosure';
 import { SignOutPath } from './Frame';
+import { Services, type Parts } from './Services';
 import styles from './account.module.css';
 import glass from './disclosure.module.css';
 
@@ -85,37 +77,6 @@ function AccountLinks({ download, hasMessage }: LinksProps): JSX.Element | null 
   );
 }
 
-type Parts = SettingsProps & { phone: boolean };
-
-function Services({ google, lms, calendar, desktopApp, policies, phone }: Parts): JSX.Element {
-  const showSignIn = useShowsApps(google ? 1 : 0);
-  return (
-    <div className={styles.services}>
-      {showSignIn && (
-        <Disclosure label="Sign-in" inline={!phone}>
-          <GoogleSignIn since={google} />
-        </Disclosure>
-      )}
-      {lms && (
-        <Disclosure label={MY_LMS_TITLE} inline={!phone}>
-          <MyLms items={lms} />
-        </Disclosure>
-      )}
-      {calendar !== undefined && (
-        <Disclosure label="Calendar" inline={!phone} initiallyOpen={calendar === 'failed'}>
-          <CalendarCard calendar={calendar} />
-        </Disclosure>
-      )}
-      {policies && (
-        <Disclosure label={MINE.title} inline={!phone}>
-          <MyPolicies items={policies} />
-        </Disclosure>
-      )}
-      {desktopApp && <DesktopLink />}
-    </div>
-  );
-}
-
 function Apps({ connectors, justConnected, phone }: Parts): JSX.Element {
   const [count, setCount] = useState<number>();
   return (
@@ -162,7 +123,7 @@ export function Settings(props: SettingsProps): JSX.Element {
           </>
         )}
       </DownloadMyData>
-      <RememberEmpty screen="settings" isEmpty={!apps} />
+      <RememberEmpty screen="settings" isEmpty={!props.coachMemory && !apps} />
     </div>
   );
 }

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   AddWikiPageBody,
   ChangeWikiPageBody,
+  CourseWiki,
   initialWikiSettings,
+  MyCourseWiki,
   restoredWikiRevision,
   SaveWikiPageBody,
   wikiEditConflict,
@@ -132,5 +134,21 @@ describe('wiki revisions', () => {
 
   it('offers a copy if the page was deleted while open', () => {
     expect(wikiEditConflict(edit, { revision: 2, deleted: true })).toEqual(page);
+  });
+});
+
+describe('the page that the authors of a course write', () => {
+  const at = '2027-01-01T09:00:00.000Z';
+
+  it('is null until someone starts it', () => {
+    expect(CourseWiki.parse({ page: null })).toEqual({ page: null });
+    expect(MyCourseWiki.parse({ page: null })).toEqual({ page: null });
+  });
+
+  it('tells its authors who wrote last, and its learners only the words and the time', () => {
+    const card = { id, isEmpty: false, editedAt: at, editedBy: null };
+    expect(CourseWiki.parse({ page: card })).toEqual({ page: card });
+    const mine = MyCourseWiki.parse({ page: { doc: page.doc, editedAt: at, editedBy: 'Alice' } });
+    expect(mine).toEqual({ page: { doc: page.doc, editedAt: at } });
   });
 });

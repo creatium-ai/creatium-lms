@@ -74,10 +74,16 @@ export default defineConfig({
           timeout: 60_000,
         },
         // And one whose sign-in server has no Google of its own, so the LMS shows its button.
+        // It has two languages as well.
         {
           command: `${START} -p ${GOOGLE_PORT}`,
           cwd: REPO_ROOT,
-          env: { ...WEB_ENV, LMS_WEB_URL: GOOGLE_URL, OIDC_ISSUER: MOCK_API_URL + GOOGLE_REALM },
+          env: {
+            ...WEB_ENV,
+            LMS_WEB_URL: GOOGLE_URL,
+            OIDC_ISSUER: MOCK_API_URL + GOOGLE_REALM,
+            LMS_LANGUAGES: 'en,es',
+          },
           url: `${GOOGLE_URL}/health`,
           reuseExistingServer,
           timeout: 60_000,

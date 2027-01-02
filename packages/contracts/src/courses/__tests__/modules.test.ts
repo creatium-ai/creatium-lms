@@ -7,6 +7,7 @@ import {
   MAX_COURSE_MODULES,
   MAX_ITEM_DESCRIPTION_LENGTH,
   MAX_MODULE_ITEMS,
+  OutlineText,
   PublishCourseBody,
   SaveModulesBody,
   shownModules,
@@ -173,4 +174,14 @@ it('leaves out hidden modules and hidden lessons, and nothing else', () => {
     { title: 'Two', hidden: true, items: [open] },
   ];
   expect(shownModules(modules)).toEqual([{ title: 'One', items: [open] }]);
+});
+
+it('takes a text between lessons with its line breaks, and none that is empty', () => {
+  expect(OutlineText.parse(' Read on.\nThen talk. ')).toBe('Read on.\nThen talk.');
+  expect(OutlineText.parse(null)).toBeNull();
+  for (const text of ['', ' \n ', '\u200b', 'a\u0000b', 'x'.repeat(1001), undefined]) {
+    expect(OutlineText.safeParse(text).success).toBe(false);
+  }
+  const texts = { textBelow: 'Well done.', items: [{ ...item, textAbove: null }] };
+  expect(save({ title: 'M', ...texts }).data?.modules).toMatchObject([texts]);
 });

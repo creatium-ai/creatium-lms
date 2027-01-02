@@ -1,7 +1,7 @@
 import { styled } from '@mui/material/styles';
 import type { CSSObject, Theme } from '@mui/material/styles';
 import { focusRing, quick, visuallyHidden } from '../../internal';
-import { railSpace } from './railRoom';
+import { LOWEST, railSpace } from './railRoom';
 import { skin } from '../../internal/skin';
 
 const RAIL = '[data-layout="rail"] &';
@@ -36,6 +36,8 @@ export function navRowStyles({ theme }: { theme: Theme }): CSSObject {
       gap: railSpace(2, space.xxs),
       width: additive.shell.railItemWidth,
       padding: `${railSpace(2, space.xs)} 0`,
+      // 44px with its tile and its name.
+      [LOWEST]: { paddingBlock: 1.5 },
       fontSize: additive.shell.railLabel.fontSize,
       lineHeight: additive.shell.railLabel.lineHeight,
       textAlign: 'center',

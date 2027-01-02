@@ -47,13 +47,13 @@ const SAYS_ROLE: ReadonlySet<string> = new Set([
   'unit.role_removed',
   'group_role_mapping.created',
 ]);
-const SAYS_PLACE = /^(enrolment|group\.person_)/;
+const SAYS_PLACE = /^(enrolment|group\.person_|badge\.(given|taken_back))/;
 
 const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
 const joined = (parts: (string | null | undefined)[]): string | null =>
   parts.filter(Boolean).join(', ') || null;
 
-/** The team, course or group the sentence ends with, if this record names one. */
+/** The team, course, group or badge the sentence ends with, if this record names one. */
 function placeOf(
   { within, details }: AuditEvent,
   units: UnitNames,
@@ -81,7 +81,7 @@ function splitPlace(after: string, place: Place | null): Pick<AuditRow, 'after' 
 function saidKeys({ action, details, subject }: AuditEvent, place: Place | null): string[] {
   const said: [boolean, string[]][] = [
     [SAYS_ROLE.has(action), ['role']],
-    [SAYS_PLACE.test(action), ['courseId', 'groupId']],
+    [SAYS_PLACE.test(action), ['courseId', 'groupId', 'badgeId']],
     [place !== null, ['unitId', 'orgUnitId']],
     [countedPeople(action, details) !== undefined, ['people']],
     [details.groupPath === (subject.name ?? details.groupPath), ['groupPath']],

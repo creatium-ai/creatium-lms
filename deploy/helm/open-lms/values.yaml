@@ -94,7 +94,9 @@ config:
   # SMTP_SECURE: 'false' # Optional. 'true' or 'false' overrides what the port says.
   # MAIL_FROM: 'Example School <no-reply@example.org>' # Sender of every email. See docs/deploy.md.
   # LMS_PUBLIC_URL: https://lms.example.com # Where tools reach /lti. Its key goes in the API Secret.
+  # LTI_ADDON_HOSTS: quiz.example.com # Hosts of the add-ons an admin may install. Empty: none.
   # LTI_FRAME_ANCESTORS: https://lms.example.com # The web app's origin, if LMS_PUBLIC_URL has another.
+  # COACH_MEMORY_ORIGINS: https://coach.example.com # Your own coaches, which remember a learner.
   # MCP_ENABLED: 'true' # Quoted. Lets AI assistants read a learner's own data. See docs/deploy.md.
   # MCP_WRITE_ENABLED: 'true' # Quoted. Also lets them create draft courses. See docs/deploy.md first.
   # MCP_RESOURCE_URL: https://lms.example.com/mcp # The address people enter in the assistant.
@@ -128,6 +130,7 @@ learner:
     hostedPrice: '' # What you charge to run it, as in '$3 per learner per year'. Empty says no price.
   signInTitle: '' # The heading of the sign-in page. Empty shows the usual one.
   signInText: '' # The line under it. Give Keycloak both too, see docs/learner-themes.md.
+  languages: '' # Such as en,es. Empty is English only, see docs/languages.md.
   coach: # The coach on the home, the same for every learner.
     url: '' # The https address that opens it. Empty shows the coach as not connected yet.
     name: ''

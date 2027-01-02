@@ -1,5 +1,8 @@
 import { sql } from 'drizzle-orm';
 import * as schema from '../schema.js';
+import { CALENDAR_TABLES } from './calendar-tables.js';
+import { COMMUNITY_TABLES } from './community-tables.js';
+import { MESSAGE_TABLES } from './message-tables.js';
 import { columns, type MovedTable } from './types.js';
 
 /** For rows that hold what a course itself saved, which can be large. */
@@ -8,10 +11,38 @@ const LARGE = 20;
 /** What people did, and the record of who changed what. */
 export const PROGRESS_TABLES: readonly MovedTable[] = [
   {
+    table: schema.badgeGoals,
+    moves: columns('badge_id organisation_id course_id path_id'),
+  },
+  {
     table: schema.attempts,
     moves: columns(
       `id organisation_id enrolment_id item_id past_item_id number started_at last_activity_at progress
        time_spent_seconds state completed_at`,
+    ),
+  },
+  {
+    table: schema.sessionDates,
+    moves: columns(
+      `id organisation_id item_id starts_at ends_at time_zone place link in_meeting_room places
+       leader revision canceled_at reminded_at created_at`,
+    ),
+  },
+  {
+    table: schema.sessionSignUps,
+    moves: columns(
+      `id organisation_id date_id attempt_id state signed_up_at joined_at mark marked_at
+       marked_by lesson_done_at course_done_at`,
+    ),
+  },
+  {
+    table: schema.learningEvents,
+    moves: columns('id organisation_id user_id course_id item_id kind happened_at'),
+  },
+  {
+    table: schema.lessonMarks,
+    moves: columns(
+      'id organisation_id enrolment_id item_id reason marked_by marked_at set_aside_at',
     ),
   },
   {
@@ -21,9 +52,20 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
        issued_at withdrawn_at shared`,
     ),
   },
+  // As they are: without names, the new LMS shows no more of them than this one.
+  {
+    table: schema.pollAnswers,
+    moves: columns('attempt_id organisation_id option_ids counted_option_ids'),
+  },
   {
     table: schema.courseRenewals,
     moves: columns('id organisation_id enrolment_id certificate_id started_at finished_at'),
+  },
+  {
+    table: schema.learnerNotes,
+    moves: columns(
+      `id organisation_id user_id course_id item_id text at_seconds version created_at updated_at`,
+    ),
   },
   { table: schema.surveyAsked, moves: columns('enrolment_id organisation_id outcome') },
   {
@@ -32,7 +74,48 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
   },
   {
     table: schema.launchResults,
-    moves: columns('launch_id organisation_id attempt_id score recorded_at'),
+    moves: columns('launch_id organisation_id attempt_id score recorded_at note_forgotten'),
+    leaves: columns('coach_note'),
+  },
+  {
+    table: schema.questionTries,
+    moves: columns(
+      `id organisation_id attempt_id number questions answers pass_percent score passed started_at
+       finished_at`,
+    ),
+    atATime: LARGE,
+  },
+  {
+    table: schema.collectionEntries,
+    moves: columns(
+      `id organisation_id attempt_id answers approved_at only_authors own_group own_group_set_id
+       created_at updated_at`,
+    ),
+    atATime: LARGE,
+  },
+  {
+    table: schema.handIns,
+    moves: columns(
+      `id organisation_id attempt_id number format body handed_in_at decision comment score
+       reviewed_at reviewed_by peers_done_at peer_score`,
+    ),
+    atATime: LARGE,
+  },
+  {
+    table: schema.gradeCorrections,
+    moves: columns('id organisation_id attempt_id number score reason corrected_at corrected_by'),
+  },
+  {
+    table: schema.handInFiles,
+    moves: columns('id organisation_id attempt_id hand_in_id name content_type bytes created_at'),
+    atATime: 2,
+  },
+  {
+    table: schema.peerReviews,
+    moves: columns(
+      `id organisation_id hand_in_id reviewer_attempt_id given_at answers sent_at taken_away_at
+       taken_away_by`,
+    ),
   },
   {
     table: schema.scormAttempts,
@@ -83,11 +166,14 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
        activity_progress grading_progress scored_at updated_at`,
     ),
   },
+  ...MESSAGE_TABLES,
+  ...COMMUNITY_TABLES,
   {
     table: schema.notifications,
     moves: columns(
       `id organisation_id title message audience audience_name team_id audience_course_id
-       course_id send_at sent_at reminder reminded automatic`,
+       course_id send_at sent_at reminder reminded automatic conversation_id
+       community_post_id`,
     ),
   },
   {
@@ -106,6 +192,7 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
     table: schema.notificationReceipts,
     moves: columns('organisation_id notification_id user_id sent_at opened_at pushed_at'),
   },
+  ...CALENDAR_TABLES,
   {
     table: schema.auditEvents,
     moves: columns(

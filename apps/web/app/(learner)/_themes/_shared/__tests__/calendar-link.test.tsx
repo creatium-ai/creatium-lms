@@ -24,7 +24,7 @@ vi.mock('../../../_client/calendar-link', () => ({
 const SINCE = '2026-12-05T09:00:00.000Z';
 const LATER = '2026-12-20T09:00:00.000Z';
 const linkTo = (key: string) => `https://lms.example.org/learner-api/calendar/${key}.ics`;
-const ANYONE = 'Anyone with the link can see the course titles and dates.';
+const ANYONE = 'Anyone with the link can see your events, course titles and dates.';
 
 /** An answer that comes when the test says so. */
 function later<T>() {

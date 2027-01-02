@@ -11,6 +11,7 @@ import {
   type Database,
   readCourseRequests,
   readJoinRules,
+  type RequestList,
   saveJoinRules,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
@@ -65,6 +66,12 @@ function registerRules(api: Api, db: () => Database): void {
   });
 }
 
+/** Who of them goes to a direct manager, named only then. */
+const listed = ({ total, people }: RequestList) => ({
+  total,
+  people: people.map(({ manager, ...person }) => ({ ...person, ...(manager && { manager }) })),
+});
+
 function notAnswered(status: 'not_allowed' | 'not_found' | 'busy'): ApiError {
   if (status === 'not_allowed') {
     return refusalOf(status);
@@ -90,7 +97,8 @@ export function registerJoinRequestRoutes(api: Api, db: () => Database): void {
       if (!found) {
         throw noSuchCourse();
       }
-      return found;
+      const { requests, waitlist, ...rules } = found;
+      return { ...rules, requests: listed(requests), waitlist: listed(waitlist) };
     },
   });
 

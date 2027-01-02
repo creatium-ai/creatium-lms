@@ -11,8 +11,10 @@ import {
   CONTINUE_HERE,
   COVER_NOTE,
   DONE_BY_TOOL,
+  DONE_ON_OPEN,
   HOW_IT_COUNTS,
   LAUNCH_PROBLEM,
+  opensAddon,
   START_LABEL,
   type CoverNote,
 } from './package-copy';
@@ -53,12 +55,21 @@ interface CoverHere {
   inPage: boolean;
 }
 
+function countsBy({ kind, completion }: Playable['course']): string {
+  if (kind === 'lti') {
+    return DONE_BY_TOOL;
+  }
+  return completion?.rule === 'on_open' ? DONE_ON_OPEN : HOW_IT_COUNTS;
+}
+
 /** What says how it counts, until it is done. */
 function Counts({ course }: { course: Playable }): JSX.Element | null {
   const say = useWords();
+  const { addon } = course.course;
   return course.state === 'completed' ? null : (
     <Lines>
-      <p>{say(course.course.kind === 'lti' ? DONE_BY_TOOL : HOW_IT_COUNTS)}</p>
+      {addon ? <p>{opensAddon(addon)}</p> : null}
+      <p>{say(countsBy(course.course))}</p>
     </Lines>
   );
 }

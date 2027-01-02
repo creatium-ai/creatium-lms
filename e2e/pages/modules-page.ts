@@ -67,7 +67,7 @@ export class ModulesPage {
 
   /** Opens the dialog where a package for a module is chosen. */
   async startPackage(module: string): Promise<void> {
-    await this.courses.startItem(module, 'SCORM or cmi5');
+    await this.courses.startItem(module, 'SCORM, cmi5 or H5P');
   }
 
   /** Adds an item of the library to a module, and closes the dialog. */

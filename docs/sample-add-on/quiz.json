@@ -1,0 +1,20 @@
+{
+  "client_name": "Example quiz",
+  "initiate_login_uri": "https://quiz.example.com/login",
+  "redirect_uris": ["https://quiz.example.com/launch"],
+  "jwks_uri": "https://quiz.example.com/keys",
+  "scope": "https://purl.imsglobal.org/spec/lti-ags/scope/score",
+  "https://purl.imsglobal.org/spec/lti-tool-configuration": {
+    "domain": "quiz.example.com",
+    "description": "One question after a lesson.",
+    "target_link_uri": "https://quiz.example.com/launch",
+    "claims": ["sub"]
+  },
+  "open_lms_addon": {
+    "maker": "Example Learning",
+    "webhook": {
+      "url": "https://quiz.example.com/hook",
+      "events": ["course.completed"]
+    }
+  }
+}

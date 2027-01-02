@@ -32,6 +32,9 @@ export type {
   Registration,
 } from './login.js';
 
+export { asksForLearners, membershipContainer, RosterQuery } from './roster.js';
+export type { RosterMember } from './roster.js';
+
 export { readTokenRequest, TOKEN_ERROR_STATUS } from './token-request.js';
 export type { TokenError, TokenRequestResult } from './token-request.js';
 
@@ -40,3 +43,5 @@ export type { ToolKeyRefusal, ToolKeyResult, ToolPublicJwk } from './tool-key.js
 
 export * from './vocabulary.js';
 export * from './deep-link.js';
+export * from './visit.js';
+export * from './send-score.js';

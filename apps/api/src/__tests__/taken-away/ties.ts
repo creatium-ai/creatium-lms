@@ -128,7 +128,12 @@ async function settings({ sure, db, org }: UndoableWorld, { units }: Made) {
     claude: true,
     version: 0,
   });
-  await sure('ada', 'put', '/admin/ai-coach', { isOn: true, name: 'Coach Cora', url: null });
+  await sure('ada', 'put', '/admin/ai-coach', {
+    isOn: true,
+    remembers: true,
+    name: 'Coach Cora',
+    url: null,
+  });
   const mapping = { groupPath: '/North leads', role: 'manager', orgUnitId: units.North };
   return (await sure('ada', 'post', '/admin/group-role-mappings', mapping)).id;
 }

@@ -11,7 +11,7 @@ import {
   type NewGroup,
 } from './types.js';
 
-const { enrolmentRules, groups, learningPathAssignments } = schema;
+const { categoryRules, enrolmentRules, groups, learningPathAssignments } = schema;
 
 const MANUAL = 'manual';
 const NAME_INDEX = 'groups_org_name';
@@ -59,6 +59,12 @@ const rulesOf = (db: Database) =>
     .from(enrolmentRules)
     .where(eq(enrolmentRules.groupId, groups.id));
 
+const categoriesOf = (db: Database) =>
+  db
+    .select({ id: categoryRules.id })
+    .from(categoryRules)
+    .where(eq(categoryRules.groupId, groups.id));
+
 const pathsOf = (db: Database) =>
   db
     .select({ id: learningPathAssignments.id })
@@ -73,7 +79,12 @@ async function whyNotDeleted(db: Database, organisationId: string, id: string) {
   const [held] = await db
     .select({ id: groups.id })
     .from(groups)
-    .where(and(eq(groups.id, id), or(exists(rulesOf(db)), exists(pathsOf(db)))));
+    .where(
+      and(
+        eq(groups.id, id),
+        or(exists(rulesOf(db)), exists(categoriesOf(db)), exists(pathsOf(db))),
+      ),
+    );
   // Neither: it was deleted by someone else since the delete above.
   return held ? 'in_use' : 'not_found';
 }
@@ -123,7 +134,12 @@ export async function deleteGroup(
       tx
         .delete(groups)
         .where(
-          and(ownedBy(organisationId, id, MANUAL), notExists(rulesOf(tx)), notExists(pathsOf(tx))),
+          and(
+            ownedBy(organisationId, id, MANUAL),
+            notExists(rulesOf(tx)),
+            notExists(categoriesOf(tx)),
+            notExists(pathsOf(tx)),
+          ),
         )
         .returning({ id: groups.id }),
     );

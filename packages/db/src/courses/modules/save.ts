@@ -2,7 +2,9 @@ import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
 import { countsToRecord } from '../../audit-courses.js';
 import { type Database } from '../../sign-in.js';
 import { type CourseRow } from '../authoring.js';
+import { settleNewForms } from '../collections/new-form.js';
 import { settleCourse } from '../items/total.js';
+import { cancelDatesOf } from '../sessions/gone.js';
 import { recordLetGo, withoutFile } from './files.js';
 import { copiedIn, type CopiedModule, type ItemAt } from './library.js';
 import { countsOf, isUnchanged, type ModuleCounts, type ModulePlan, planModules } from './plan.js';
@@ -10,8 +12,17 @@ import { allFilledIn, type HeldItems } from './fill.js';
 import { holdForItems } from './publish.js';
 import { type ReadItem, type ReadModule, readModules, type ReadModules } from './read.js';
 import { withOwnPages } from './own-pages.js';
-import { refusalOfItems, refusalOfPackages, refusalOfParts, refusalOfSkills } from './refusals.js';
+import { breaksPoll, breaksReviews } from './answered-poll.js';
+import {
+  refusalOfGroups,
+  refusalOfItems,
+  refusalOfOpening,
+  refusalOfPackages,
+  refusalOfParts,
+  refusalOfSkills,
+} from './refusals.js';
 import { overHttps, withLiveTools } from './tools.js';
+import { refusalOfQuestions } from './questions.js';
 import { nextRevision } from './revision.js';
 import { requireSeenTitles } from './seen-titles.js';
 import { canBeFirstItem, canBeItem, type IncomingModule } from './values.js';
@@ -38,7 +49,7 @@ function prepare(
   current: readonly HeldModule[],
   sent: readonly CopiedModule[],
   held: HeldItems,
-): Ready | 'unknown' | 'kind_in_use' {
+): Ready | 'unknown' | 'kind_in_use' | 'poll_answered' | 'reviews_begun' {
   const modules = allFilledIn(sent, held, current);
   // The one part of a course that was never divided gets its name now, which is a change.
   const stored = current.map((module) => ({ ...module, title: module.title ?? '' }));
@@ -50,7 +61,15 @@ function prepare(
     const item = held.get(id);
     return item?.started === true && item.kind !== kind;
   });
-  return kindFixed ? 'kind_in_use' : { plan, modules };
+  if (kindFixed) {
+    return 'kind_in_use';
+  }
+  if (plan.items.changed.some((item) => breaksPoll(item, held))) {
+    return 'poll_answered';
+  }
+  return plan.items.changed.some((item) => breaksReviews(item, held))
+    ? 'reviews_begun'
+    : { plan, modules };
 }
 
 function refusalBefore(
@@ -81,6 +100,7 @@ async function write(
     await divide(tx, course, held.get(course.id));
   }
   await writePlan(tx, course, plan);
+  await settleNewForms(tx, plan.items.changed, held);
   const finished = course.published ? await settleCourse(tx, course.id) : 0;
   const saved = await readModules(tx, await nextRevision(tx, course.id));
   return { course: saved, ...(finished > 0 && { finished }) };
@@ -112,6 +132,8 @@ async function completed(
 const playable = async (tx: Transaction, course: CourseRow, ready: Ready, held: HeldItems) =>
   refusalOfItems(course, ready) ??
   (await refusalOfSkills(tx, course, ready)) ??
+  (await refusalOfQuestions(tx, course, ready, held)) ??
+  (await refusalOfGroups(tx, course, ready)) ??
   (await refusalOfPackages(tx, course, ready, held)) ??
   (await refusalOfParts(tx, course, ready, held)) ??
   // The pages last: they are copied there, and a refusal after that would leave a copy behind.
@@ -138,7 +160,9 @@ async function saveInto(
   if (typeof ready === 'string') {
     return { status: ready };
   }
-  const plan = await playable(tx, course, ready, held);
+  const plan =
+    (await refusalOfOpening(tx, course, ready, { before: modules, sees: saved.sees })) ??
+    (await playable(tx, course, ready, held));
   if ('status' in plan) {
     return plan;
   }
@@ -148,6 +172,7 @@ async function saveInto(
   const written = await write(tx, course, plan, held);
   const counts = countsOf(plan);
   await recordChange(tx, actor, course.id, counts);
+  await cancelDatesOf(tx, actor, { ...course, courseId: course.id }, plan.items.removed);
   await recordLetGo(tx, actor, course.id, plan, held);
   return { status: 'saved', ...written, counts };
 }

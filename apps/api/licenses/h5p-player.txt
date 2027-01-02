@@ -1,0 +1,61 @@
+The player for H5P content
+
+This LMS plays H5P content with h5p-standalone 3.8.2. It is served as it was published, without
+changes. The parts of it have these licenses.
+
+1. The H5P core: most of frame.bundle.js, the styles, the images and the h5p-* fonts
+   By Joubel and the H5P contributors, https://h5p.org
+   License: GPL-3.0, as its source names it. The text is in GPL-3.0.txt beside this file.
+   It comes without any warranty.
+   Source, as it was made:
+   https://github.com/h5p/h5p-php-library/tree/1b96ce377147f084a4f2ae36a9542fdc561e9cfa
+   Source, as it was built into this package, with what builds it:
+   https://github.com/tunapanda/h5p-standalone/tree/v3.8.2/vendor/h5p
+
+2. h5p-standalone: main.bundle.js, and how the parts are put together
+   Copyright (c) 2015 Tunapanda
+   License: MIT, below
+   Source, with what builds it: https://github.com/tunapanda/h5p-standalone/tree/v3.8.2
+
+3. jQuery 3.5.1, with Sizzle.js, in frame.bundle.js
+   Copyright JS Foundation and other contributors, https://js.foundation/
+   License: MIT, below
+
+4. toposort 2.0.2, in main.bundle.js
+   Copyright (c) 2012 by Marcel Klehr <mklehr@gmx.net>
+   License: MIT, below
+
+5. Helpers of Babel, with regenerator-runtime, in main.bundle.js
+   Copyright (c) 2014-present Sebastian McKenzie and other contributors
+   Copyright (c) 2014-present, Facebook, Inc. (ONLY ./src/helpers/regenerator* files)
+   License: MIT, below
+
+6. The Inter font
+   Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
+   License: SIL Open Font License 1.1, in ../fonts/inter/LICENSE.txt
+
+7. The Open Sans font
+   Copyright 2020 The Open Sans Project Authors (https://github.com/googlefonts/opensans)
+   License: SIL Open Font License 1.1, in ../fonts/open-sans/OFL.txt
+
+The content types inside an .h5p file come with that file, each under its own license.
+
+The MIT license
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

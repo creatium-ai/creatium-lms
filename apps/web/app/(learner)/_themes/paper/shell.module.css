@@ -92,6 +92,13 @@
     var(--picture) center / cover;
 }
 
+/* A company can leave the picture out. It counts over every picture above and below. */
+:global([data-ground='plain']) .shell.shell.shell::before,
+:global([data-ground='plain']) .shell.shell.shell .main::after {
+  background: var(--paper);
+  filter: none;
+}
+
 .shell *,
 .shell *::before,
 .shell *::after {

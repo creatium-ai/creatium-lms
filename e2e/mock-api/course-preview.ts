@@ -33,9 +33,12 @@ const HOUR_MS = 60 * 60 * 1000;
 /** The later of the dates of a lesson and its module, for who starts now. Null when it has come. */
 function opensAtOf(item: CourseItem, module: CourseModule): string | null {
   const now = Date.now();
-  const times = [item.opens, module.opens].flatMap((opens) =>
-    opens ? ['at' in opens ? Date.parse(opens.at) : now + opens.afterDays * 24 * HOUR_MS] : [],
-  );
+  const times = [item.opens, module.opens].flatMap((opens) => {
+    if (opens && 'at' in opens) {
+      return [Date.parse(opens.at)];
+    }
+    return opens && 'afterDays' in opens ? [now + opens.afterDays * 24 * HOUR_MS] : [];
+  });
   const latest = Math.max(...times, now);
   return latest > now ? new Date(latest).toISOString() : null;
 }
@@ -53,6 +56,7 @@ function toItem(item: CourseItem, module: CourseModule): MyItem {
     title,
     description,
     optional: item.optional,
+    textAbove: item.textAbove,
     kind: content.kind,
     durationSeconds: content.kind === 'video' ? content.durationSeconds : null,
     linkHost: content.kind === 'link' ? new URL(content.url).hostname : null,
@@ -81,9 +85,11 @@ function outlineOf(course: Course, held: CourseModules): MyOutline {
     itemCounts: { total: lessons.filter((lesson) => !lesson.optional).length, completed: 0 },
     attempt: null,
     ...(course.inOrder && { inOrder: true }),
+    outlineLayout: course.outlineLayout,
     modules: shownModules(held.modules).map((module) => ({
       id: module.id,
       title: module.title,
+      textBelow: module.textBelow,
       items: module.items.map((item) => toItem(item, module)),
     })),
   };
@@ -114,7 +120,7 @@ function served(content: CourseContent, id: string): CourseContent | null {
   if (content.kind === 'link') {
     return { ...content, url: `${MOCK}/__pages/${id}` };
   }
-  if (content.kind === 'scorm' || content.kind === 'cmi5') {
+  if (content.kind === 'scorm' || content.kind === 'cmi5' || content.kind === 'poll') {
     return content;
   }
   return content.kind === 'video' && content.file === null
@@ -146,6 +152,7 @@ function open(course: Course, item: CourseItem): Answer {
     reportEverySeconds: REPORT_EVERY_SECONDS,
     launchId: randomUUID(),
     playback: null,
+    ...(content.kind === 'poll' && { poll: { optionIds: [], results: null } }),
     ...packageOf(item),
   };
   return { status: 200, body };

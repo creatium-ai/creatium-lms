@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
+import { unreadableOnLayers } from './on-layers';
 import { cutByBar, isBehindBar, isFreeOnceScrolled, type Edges } from './under-bar';
 
 /** WCAG 2.2 level AA, including the A and AA rules carried over from 2.0 and 2.1. */
@@ -92,5 +93,6 @@ export async function expectNoA11yViolations(page: Page): Promise<void> {
   const summary = violations.map(
     (violation) => `${violation.id} (${violation.nodes.length}): ${violation.help}`,
   );
+  summary.push(...(await unreadableOnLayers(page, found.incomplete)));
   expect(summary, 'axe WCAG 2.2 AA violations').toEqual([]);
 }

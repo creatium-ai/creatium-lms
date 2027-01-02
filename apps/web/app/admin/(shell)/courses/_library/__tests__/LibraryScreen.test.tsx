@@ -449,3 +449,26 @@ it('keeps four columns for links and retries a tool with the same key', async ()
   expect(keys[1]).toBe(keys[0]);
   expect(across).not.toBe('3');
 });
+
+describe('the item the address asked for', () => {
+  const card = (changes: object) => {
+    const view = rows({ state: { ...FIRST, q: 'pricing' } });
+    const [first] = view.kind === 'rows' ? view.rows : [];
+    if (!first) {
+      throw new Error('no row');
+    }
+    return renderInTheme(<LibraryScreen view={view} opened={{ ...first, ...changes }} />);
+  };
+  const content = { kind: 'link', url: 'https://a.example/', completionRule: 'on_confirm' };
+
+  it('is open to change, over the list of its name', async () => {
+    card({ content });
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    expect(window.location.search).toBe('?q=pricing');
+  });
+
+  it('is only in the list when there is nothing to fill in', () => {
+    card({ kind: 'scorm' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});

@@ -2,7 +2,8 @@
 
 AI features use the organization's own account at a provider. An admin picks the provider and
 saves its key in **Settings > AI > AI provider**. An OpenAI key also makes [course pictures](#course-pictures).
-On a connected server, authors can use the selected provider to draft a written lesson.
+On a connected server, authors can use the selected provider to draft a written lesson, and, when
+an admin allows it, learners can ask it to explain one.
 
 | Provider     | Where requests go                                                      |
 | ------------ | ---------------------------------------------------------------------- |
@@ -72,6 +73,20 @@ The provider receives the topic and writing instructions. It may charge the comp
 Review the text, then choose **Discard** to try again or **Insert draft** to edit and save it
 like any other text. The title and existing page content stay private.
 
+### Explain a lesson to a learner
+
+A learner can choose **Explain this lesson** above a written lesson, and gets its main points in a few
+short paragraphs. The provider receives the words of the lesson, what its pictures are said to show, and
+writing instructions. It gets no addresses of links or videos, no pictures, and nothing about the learner.
+It may charge the company's account. The LMS does not save the explanation. It stays while the learner has
+the site open, so opening the lesson again asks nothing. After that it is written again.
+
+This is off until an admin turns it on in **Settings > AI > AI provider**. Turning it on or off is in the
+audit log. It also needs a provider in use and a server that allows AI features that write text
+(`CONTEXT_INSTALL_MODE=connected`). The button is missing for a lesson of a line or two and for one too long to send
+whole. Only somebody who can open the lesson can ask, up to 10 times in 10 minutes. All learners of a
+company together can ask 300 times an hour.
+
 ## Course pictures
 
 With an OpenAI key saved, the LMS can make the picture of a course: a calm photo about its subject, in a
@@ -130,8 +145,9 @@ Compose does not pass these on. Add them to `api` in a Compose file of your own.
 2. With more than one API server, wait until all of them are new, then restart them once more with
    both keys still set. This also covers a key that was saved through an old server meanwhile. Until
    then an old server may say that a key can no longer be read. Do not replace it: that passes.
-3. Look in the log for `ai provider keys sealed again` and, with a [Creatium key](creatium.md) saved,
-   `creatium keys sealed again`. `lost` must be `0` in both. A start that finds nothing to do for one
+3. Look in the log for `ai provider keys sealed again` and, with a [Creatium key](creatium.md) or a
+   [meeting server](online-meetings.md) saved, `creatium keys sealed again` and
+   `meeting server secrets sealed again`. `lost` must be `0` in each. A start that finds nothing to do for one
    of them writes no line for it.
 4. With connectors on, wait until [each of them](connectors.md#change-the-encryption-key) has the
    new key too.

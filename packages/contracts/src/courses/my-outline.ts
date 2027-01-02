@@ -5,8 +5,10 @@ import {
   ItemCounts,
   LaunchResponse,
   LearnerCompletion,
+  SeenAddon,
 } from './attempt.js';
 import { Renewing } from './certificate-renewal.js';
+import { OutlineLayout } from './outline-layout.js';
 import { CompletedDay } from './completion-mark.js';
 import { CourseKind, LinkActivity, LinkOpening } from './content.js';
 import { CourseCover } from './cover.js';
@@ -22,10 +24,13 @@ export const MyItem = z.object({
   id: z.guid(),
   title: z.string(),
   description: z.string().nullable(),
+  /** A text of the author that is shown before it. It is no lesson, and nothing counts it. */
+  textAbove: z.string().optional(),
   kind: CourseKind,
   durationSeconds: z.int().nullable(),
   /** The site a link opens, for the page to name before the click. Null for other kinds. */
   linkHost: z.string().nullable(),
+  addon: SeenAddon.optional(),
   /** What a link is, and where it opens. Left out for a plain web page in a new tab. */
   activity: LinkActivity.optional(),
   openIn: LinkOpening.optional(),
@@ -70,6 +75,8 @@ export const MyModule = z.object({
   id: z.guid(),
   /** Null for the one part of a course that was never divided. */
   title: z.string().nullable(),
+  /** The same, shown after its last item. */
+  textBelow: z.string().optional(),
   items: z.array(MyItem),
 });
 export type MyModule = z.infer<typeof MyModule>;
@@ -104,6 +111,8 @@ export const MyOutline = z.object({
    * packages alone: the page works out the order from what was done in it.
    */
   inOrder: z.boolean().optional(),
+  /** How its author wants the modules and lessons shown. Left out: a list of modules. */
+  outlineLayout: OutlineLayout.optional().catch(undefined),
   /** The course as a whole: the average of its required items. Nothing is reported to its id. */
   attempt: AttemptProgress.nullable(),
   modules: z.array(MyModule),

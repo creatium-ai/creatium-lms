@@ -25,11 +25,15 @@ describe('the modules of a course', () => {
   it('are saved all at once, with the revision they started from', async () => {
     const call = answers(200, theModules({ revision: 5 }));
     const body = { revision: 4, modules: [] };
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
     expect(await saveModules(COURSE_ID, body, SESSION)).toMatchObject({ ok: true });
     const [address, init] = call.mock.calls[0] ?? [];
     expect(String(address)).toBe(`http://api.test/courses/${COURSE_ID}/modules`);
     expect(init?.method).toBe('PUT');
     expect(JSON.parse(String(init?.body))).toEqual(body);
+    // A large course takes longer, and a save nobody waits for is made all the same.
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(30_000);
+    timeout.mockRestore();
   });
 
   it.each([

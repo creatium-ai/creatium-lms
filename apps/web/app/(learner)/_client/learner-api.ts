@@ -21,6 +21,7 @@ import { pageLms } from '../../_lms/page-lms';
 import { forLms } from '../../_lms/page-param';
 import { MyCourse, MyCourseList } from '../../_api/my-course';
 import { MyOutline } from '../../_api/my-outline';
+import { sendReport } from '../_practice/skills';
 
 /**
  * The browser's calls for a learner. Each goes to this site's own `/learner-api` handlers, which
@@ -48,9 +49,11 @@ const FINISH_TIMEOUT_MS = 35_000;
 const ROOT = '/learner-api';
 
 interface ClientCall<T> {
-  method: 'GET' | 'POST' | 'DELETE';
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE';
   path: string;
   body?: unknown;
+  /** Sent as it is, in place of a body. */
+  file?: Blob;
   shape: ZodType<T>;
   /** Lets the request finish after the page has gone. */
   keepalive?: boolean;
@@ -82,12 +85,11 @@ function refusal<T>(status: number, body: unknown): ClientResult<T> {
 
 function send(call: ClientCall<unknown>): Promise<Response> {
   const hasBody = call.body !== undefined;
+  const type = hasBody ? 'application/json' : call.file && 'application/octet-stream';
   return fetch(`${ROOT}${call.path}`, {
     method: call.method,
-    headers: hasBody
-      ? { accept: 'application/json', 'content-type': 'application/json' }
-      : { accept: 'application/json' },
-    body: hasBody ? JSON.stringify(call.body) : undefined,
+    headers: { accept: 'application/json', ...(type && { 'content-type': type }) },
+    body: hasBody ? JSON.stringify(call.body) : call.file,
     credentials: 'same-origin',
     cache: 'no-store',
     keepalive: call.keepalive,
@@ -189,17 +191,16 @@ export const launchPractice = (courseId: string): Promise<ClientResult<ContextLa
   });
 
 /** The session of that launch is over. It still arrives when the page is being left. */
-export const sendLaunchResult = (
-  launchId: string,
-  body: LaunchResultBody,
-): Promise<ClientResult<LaunchResultResponse>> =>
-  callLearnerApi({
-    method: 'POST',
-    path: `/me/launches/${launchId}/result`,
-    body,
-    shape: LaunchResultResponse,
-    keepalive: true,
-  });
+export const sendLaunchResult = (launchId: string, body: LaunchResultBody) =>
+  sendReport(body, (report) =>
+    callLearnerApi({
+      method: 'POST',
+      path: `/me/launches/${launchId}/result`,
+      body: report,
+      shape: LaunchResultResponse,
+      keepalive: true,
+    }),
+  );
 
 /** `coachesNotice` is the version of the line about coaches that the person saw beside Connect. */
 export const startSignIn = (

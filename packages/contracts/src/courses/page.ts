@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { validRoutes } from './book-routes.js';
 import { Book, validBook } from './book.js';
+export * from './book-routes.js';
 export * from './book.js';
 import { ContentUrl } from './content.js';
 import { blockWith, type PageBlock } from './page-blocks.js';
@@ -61,6 +63,10 @@ const docWith = (
       book: Book.optional(),
     })
     .refine(validBook, 'Check the chapter titles and order')
+    .refine(
+      ({ book }) => !book || validRoutes(book.chapters),
+      'A choice leads to a chapter that is not there',
+    )
     .refine(
       (doc) => !doc.book || countOf(doc, 'package') === 0,
       'Books cannot contain SCORM packages',
@@ -165,6 +171,10 @@ export const PageDraft = z.object({
   paragraphs: z.array(PageText.max(2000).regex(/\S/)).min(1).max(40),
 });
 export type PageDraft = z.infer<typeof PageDraft>;
+
+/** A written lesson in short, for whoever is reading it. Nobody keeps it. */
+export const PageExplanation = PageDraft;
+export type PageExplanation = z.infer<typeof PageExplanation>;
 
 export const LessonPictureParams = z.object({ pictureId: z.guid() });
 export type LessonPictureParams = z.infer<typeof LessonPictureParams>;

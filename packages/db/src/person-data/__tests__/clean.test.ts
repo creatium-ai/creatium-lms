@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { cleanSaved } from '../clean.js';
 import { cleanDocument } from '../clean-document.js';
+import { PERSON_TABLES } from '../person-tables.js';
+import { PRIOR_LEARNING_TABLES } from '../prior-learning-tables.js';
+import { REPORT_TABLES } from '../report-tables.js';
+import { SKILL_PLAN_TABLES } from '../skill-plan-tables.js';
 
 const OWN = 'paula@corp.test';
 const TEXT = 'Ask otto@corp.test about /scorm/play/launch-id.';
@@ -129,6 +133,28 @@ describe('addresses in saved text', () => {
       [OWN]: 4,
     });
   });
+});
+
+it.each([
+  ['learning_from_elsewhere', ['title', 'issuer', 'link', 'reason']],
+  ['files_from_elsewhere', ['title']],
+  ['saved_reports', ['name']],
+  ['skill_plan_history', ['note', 'courses']],
+  ['badges', ['badge', 'for']],
+])('takes the addresses of others out of what was typed in %s', (as, typed) => {
+  const tables = [
+    ...PERSON_TABLES,
+    ...PRIOR_LEARNING_TABLES,
+    ...REPORT_TABLES,
+    ...SKILL_PLAN_TABLES,
+  ];
+  const clean = tables.find((table) => table.as === as)?.clean;
+  const row = Object.fromEntries(typed.map((name) => [name, `${OWN} asked otto@corp.test`]));
+  expect(clean?.({ ...row, state: 'waiting' }, OWN)).toEqual({
+    ...Object.fromEntries(typed.map((name) => [name, `${OWN} asked [left out]`])),
+    state: 'waiting',
+  });
+  expect(clean?.({ [typed[0]]: null }, OWN)[typed[0]]).toBeNull();
 });
 
 it.each(['a', 'a.', '%40', '"', '\\/'])(

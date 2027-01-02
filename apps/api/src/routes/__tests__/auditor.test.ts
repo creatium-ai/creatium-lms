@@ -41,12 +41,15 @@ describe('an auditor', () => {
     },
   );
 
-  // A write anyone may make is about their own learning, or proved by the token in an invite link.
+  // A write anyone may make is about their own learning, or proved by the token in an invite link,
+  // or by the signed answer of another LMS.
   it('writes only what everyone may: their own learning and the first password of an invite', () => {
     const open = writes.filter((route) => allows(route.access, AUDITOR));
     expect(open.map(nameOf)).toEqual(writes.filter(forEveryone).map(nameOf));
     expect(open.filter(({ path }) => !path.startsWith('/me/')).map(nameOf)).toEqual([
       'post /invites/open/:token/password',
+      'post /from-other-lms/:sharedId/start',
+      'post /from-other-lms/:sharedId/finish',
     ]);
   });
 
@@ -65,10 +68,14 @@ describe('an auditor', () => {
       '/admin/overview',
       '/audit-events',
       '/audit-events/export',
+      '/courses/:courseId/groups',
       '/courses/:courseId/picture',
+      '/courses/:courseId/session-dates/:dateId/people',
+      '/courses/:courseId/sessions',
       '/groups',
       '/groups/:id',
       '/groups/:id/members',
+      '/learning-events',
       '/org-units',
       '/org-units/:id',
       '/org-units/:id/members',
@@ -78,21 +85,37 @@ describe('an auditor', () => {
       '/people/:id',
       '/people/:id/groups',
       '/people/:id/job-title',
+      '/progress/at-risk',
       '/progress/courses',
       // The scores of the lesson lists below, side by side.
       '/progress/courses/:courseId/gradebook',
+      '/progress/courses/:courseId/gradebook/:userId/lessons/:lessonId',
       '/progress/courses/:courseId/gradebook/export',
+      '/progress/courses/:courseId/hand-ins',
+      '/progress/courses/:courseId/hand-ins/:handInId',
+      '/progress/courses/:courseId/hand-ins/:handInId/files/:fileId',
       '/progress/courses/:courseId/learners',
       '/progress/courses/:courseId/learners/:userId/lessons',
       '/progress/courses/:courseId/learners/export',
       '/progress/courses/:courseId/lessons',
+      '/progress/courses/:courseId/polls/:itemId',
+      '/progress/courses/:courseId/polls/:itemId/export',
       '/progress/learners/export',
       '/progress/learning-paths',
       '/progress/learning-paths/:pathId',
       '/progress/learning-paths/:pathId/learners',
       '/progress/people/:id/courses',
+      '/progress/people/:id/prior-learning',
+      '/progress/people/:id/prior-learning/:priorLearningId/file',
+      '/progress/people/:id/skill-evidence',
+      '/progress/people/:id/skill-plans',
+      '/progress/people/:id/skill-plans/:skillId',
       '/progress/summary',
       '/progress/units',
+      '/saved-reports',
+      '/saved-reports/:id',
+      '/saved-reports/:id/export',
+      '/saved-reports/:id/rows',
     ]);
   });
 });

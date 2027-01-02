@@ -2,43 +2,22 @@
 
 import type { CoursePictureSettings } from '@open-lms/contracts';
 import { Notice, SectionCard, Switch } from '@open-lms/maker-ui';
-import { useState, type JSX } from 'react';
-import { UNSURE_MESSAGE } from '../../../../_ui/state-copy';
-import { picturesAction, type PicturesAnswer } from './actions';
+import type { JSX } from 'react';
+import { NOT_SAVED, useSavedSwitch } from '../_shared/use-saved-switch';
+import { picturesAction } from './actions';
 
 export const PICTURES_COPY = {
   title: 'Course pictures',
   label: 'Make a picture for new courses',
   uses: (perDay: number): string => `Uses your OpenAI key. Up to ${perDay} a day.`,
   noKey: 'Add an OpenAI key first.',
-  failed: 'That was not saved. Try again.',
+  failed: NOT_SAVED,
 } as const;
 
-const PROBLEMS: Readonly<Record<Exclude<PicturesAnswer, 'saved'>, string>> = {
-  unsure: UNSURE_MESSAGE,
-  failed: PICTURES_COPY.failed,
-};
-
-/** The one switch there is: each new course gets its own picture, made with the company's key. */
+/** Each new course gets its own picture, made with the company's key. */
 export function PicturesCard({ settings }: { settings: CoursePictureSettings }): JSX.Element {
   const { available, perDay } = settings;
-  const [isOn, setIsOn] = useState(settings.forNewCourses);
-  const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const change = async (next: boolean) => {
-    if (saving) {
-      return;
-    }
-    setSaving(true);
-    setProblem(null);
-    setIsOn(next);
-    const answer = await picturesAction(next).catch((): PicturesAnswer => 'unsure');
-    setSaving(false);
-    if (answer !== 'saved') {
-      setIsOn(!next);
-      setProblem(PROBLEMS[answer]);
-    }
-  };
+  const { isOn, saving, problem, change } = useSavedSwitch(settings.forNewCourses, picturesAction);
   return (
     <SectionCard title={PICTURES_COPY.title}>
       <Switch

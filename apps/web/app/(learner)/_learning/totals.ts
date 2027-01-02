@@ -1,8 +1,16 @@
-import type { LearnerProfile, MyLearningSummary } from '@open-lms/contracts';
+import type {
+  LearnerProfile,
+  MyLearningSummary,
+  MySkillCourses,
+  SkillPlan,
+} from '@open-lms/contracts';
 import { percentSoFar } from '../../admin/_ui/percent';
-import type { CourseTotals, SkillProgress, Upskill } from './model';
+import { coursePath } from '../_ui/routes';
+import { ACTION } from './course-upskill';
+import type { CourseTotals, SkillProgress, Upskill, UpskillItem } from './model';
 
 const monthName = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' });
+const day = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
 
 /**
  * What a person's courses add up to, as the page shows it. Every figure is the server's. A course
@@ -50,12 +58,40 @@ export const skillsOf = ({ skills }: Pick<LearnerProfile, 'skills'>): SkillProgr
     practice: null,
   }));
 
-/** One skill of a profile. Nothing in the API says yet which courses or practice help with it. */
+type SkillCourse = MySkillCourses['courses'][number];
+
+function progressText({ state, completedOn }: SkillCourse): string {
+  if (completedOn !== null) {
+    return `Completed ${day.format(new Date(completedOn))}`;
+  }
+  return state === 'in_progress' ? 'In progress' : 'Not started';
+}
+
+const toItem = (course: SkillCourse): UpskillItem => ({
+  id: course.id,
+  title: course.title,
+  text: progressText(course),
+  href: coursePath(course.id),
+  action: ACTION[course.state],
+});
+
+/** A plan stays when the job of the person no longer asks for the skill. */
+const skillOfPlan = ({ skill, level }: SkillPlan) => ({
+  id: skill.id,
+  title: skill.name,
+  level,
+  target: null,
+});
+
+/** One skill of a profile with the person's courses for it. A finished one changes no level. */
 export function upskillOf(
   profile: Pick<LearnerProfile, 'skills'>,
   skillId: string,
+  courses: readonly SkillCourse[] = [],
+  plan?: SkillPlan | null,
 ): Upskill | undefined {
-  const skill = skillsOf(profile).find(({ id }) => id === skillId);
+  const skill =
+    skillsOf(profile).find(({ id }) => id === skillId) ?? (plan ? skillOfPlan(plan) : undefined);
   if (skill === undefined) {
     return undefined;
   }
@@ -64,7 +100,8 @@ export function upskillOf(
     id,
     title,
     standing: { level, target },
-    courses: [],
+    plan,
+    courses: courses.map(toItem),
     coaches: [],
     roleplays: [],
     assessments: [],

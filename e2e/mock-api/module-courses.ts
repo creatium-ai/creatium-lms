@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type { CourseContent, LessonFile } from '@open-lms/contracts';
 import type { MockAttempt, MockCourse, MockEnrolment } from './courses.ts';
 import { LESSON_FILES } from './lesson-files.ts';
+import { helpPoll } from './poll-content.ts';
 import { MOCK_API_PORT } from './personas.ts';
 import { uploadedFile } from './uploaded-file.ts';
 
@@ -37,6 +38,18 @@ export const MODULE_COURSES = {
   files: course('10'),
   /** A page written as a book. */
   book: course('11'),
+  /** A classroom session, then a page. */
+  session: course('14'),
+  /** Questions to answer, then a page. */
+  questions: course('15'),
+  /** A list everyone adds to, then a page. */
+  collection: course('16'),
+  /** Work to hand in, then a page. */
+  assignment: course('13'),
+  /** A poll, then a page elsewhere. */
+  poll: course('17'),
+  /** Work that other learners review. */
+  peers: course('18'),
 } as const;
 
 const NUMBER = {
@@ -51,6 +64,12 @@ const NUMBER = {
   filmed: 9,
   files: 10,
   book: 11,
+  session: 14,
+  questions: 15,
+  collection: 16,
+  assignment: 13,
+  poll: 17,
+  peers: 18,
 } as const;
 /** The id of an item by its place in the course, counted from 1 over all modules. */
 export const itemId = (key: keyof typeof NUMBER, place: number): string =>
@@ -265,6 +284,13 @@ const linked = (): MockEnrolment =>
 
 const kept = ({ file }: { file: LessonFile }): CourseContent => ({ kind: 'file', file });
 
+/** A lesson with several files, which is done once it is opened. */
+const folder: CourseContent = {
+  kind: 'file',
+  file: LESSON_FILES.pdf.file,
+  more: [LESSON_FILES.word.file, LESSON_FILES.slides.file],
+};
+
 const files = (): MockEnrolment =>
   made('files', { title: 'Renewal calls' }, [
     {
@@ -273,6 +299,7 @@ const files = (): MockEnrolment =>
         { title: 'Price list 2027', content: kept(LESSON_FILES.pdf) },
         { title: 'Call notes template', content: kept(LESSON_FILES.word) },
         { title: 'The renewal deck', content: kept(LESSON_FILES.slides) },
+        { title: 'Everything for a call', content: folder },
       ],
     },
   ]);
@@ -306,6 +333,141 @@ export const bookCourses = (): MockEnrolment[] => [
     {
       title: 'Reading',
       items: [{ title: 'Trees', content: { kind: 'page', pageId: course('12') } }],
+    },
+  ]),
+];
+
+export const sessionCourses = (): MockEnrolment[] => [
+  made('session', { title: 'Speaking with confidence' }, [
+    {
+      title: 'Practice',
+      items: [
+        { title: 'Practice day', content: { kind: 'session' } },
+        { title: 'After the day', content: page('after-the-day') },
+      ],
+    },
+  ]),
+];
+
+export const questionCourses = (): MockEnrolment[] => [
+  made('questions', { title: 'Talking about price' }, [
+    {
+      title: 'What you know',
+      items: [
+        {
+          title: 'Check what you know',
+          content: {
+            kind: 'questions',
+            questionIds: [],
+            category: 'Sales',
+            count: 3,
+            passPercent: 60,
+            tries: 2,
+            showAnswers: true,
+          },
+        },
+        { title: 'Before you go on', content: page('before-you-go-on') },
+      ],
+    },
+  ]),
+];
+
+const field = (place: number): string =>
+  `8a8a8a8a-0000-4000-8000-${String(place).padStart(12, '0')}`;
+
+const plants = (): CourseContent => ({
+  kind: 'collection',
+  fields: [
+    { id: field(1), label: 'Plant', type: 'short_text', required: true },
+    { id: field(2), label: 'Where to read more', type: 'link', required: false },
+    {
+      id: field(3),
+      label: 'Season',
+      type: 'choice',
+      required: false,
+      options: ['Spring', 'Summer'],
+    },
+  ],
+  seenBy: 'everyone',
+  approval: false,
+  entriesNeeded: 2,
+});
+
+/** A collection in which groups look at each other's. The learner is in the first of them. */
+export const GROUP_LESSON = itemId('collection', 3);
+export const LESSON_GROUPS = [
+  { id: field(11), name: 'North garden', mine: true as const },
+  { id: field(12), name: 'South garden' },
+];
+
+export const collectionCourses = (): MockEnrolment[] => [
+  made('collection', { title: 'Garden basics' }, [
+    {
+      title: 'What grows here',
+      items: [
+        {
+          title: 'Plants we know',
+          content: plants(),
+        },
+        { title: 'Before you plant', content: page('before-you-plant') },
+        { title: 'Plants of each garden', content: plants() },
+      ],
+    },
+  ]),
+];
+
+export const pollCourses = (): MockEnrolment[] => [
+  made('poll', { title: 'Better sales calls' }, [
+    {
+      title: 'Before you start',
+      items: [
+        { title: 'What helps you', content: helpPoll() },
+        { title: 'How a call goes', content: page('a-call') },
+      ],
+    },
+  ]),
+];
+
+const SHORT_NOTE: CourseContent = {
+  kind: 'assignment',
+  instructions: 'Write a note to a colleague.',
+  accepts: ['text'],
+  peerReview: {
+    reviews: 1,
+    questions: [
+      { text: 'What is good?', answer: 'words' },
+      { text: 'How clear is it?', answer: 'points' },
+    ],
+  },
+};
+
+export const assignmentCourses = (): MockEnrolment[] => [
+  made('assignment', { title: 'Speaking up' }, [
+    {
+      title: 'Your talk',
+      items: [
+        {
+          title: 'Plan a talk',
+          content: {
+            kind: 'assignment',
+            instructions: 'Plan a talk of ten minutes. Say how it starts and how it ends.',
+            accepts: ['text', 'link'],
+            files: true,
+          },
+        },
+        { title: 'Before you go on', content: page('before-you-go-on') },
+      ],
+    },
+  ]),
+  made('peers', { title: 'Giving feedback' }, [
+    {
+      title: 'Each other',
+      items: [
+        {
+          title: 'A short note',
+          content: SHORT_NOTE,
+        },
+      ],
     },
   ]),
 ];

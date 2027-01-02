@@ -10,6 +10,7 @@ import { type Principal } from '../../auth/principal.js';
 import { testAccess } from '../../mcp/__tests__/access-fixture.js';
 import { secretBox as connectorBox } from '../../modules/connectors/secret-box.js';
 import { NO_CREATIUM } from '../../modules/creatium/settings.js';
+import { NO_MEETINGS } from '../../modules/meetings/settings.js';
 import { secretBox } from '../../modules/secrets/secret-box.js';
 import { memoryMediaStore } from '../../storage/memory-multipart.js';
 import { memoryStore } from '../../storage/memory-store.js';
@@ -17,6 +18,7 @@ import { testLaunchKey } from '../launch-key.js';
 import { ltiOptions } from '../lti-tool.js';
 import { asBytes, readZip } from '../read-zip.js';
 import { signedInAs } from '../test-app.js';
+import { outsideAddress } from '../webhooks.js';
 import {
   openUpload,
   seedThings,
@@ -32,7 +34,7 @@ export interface Ask {
   /** `GET /courses/:courseId`, the way the route is registered. */
   route: string;
   /** The request, given one of each thing. Each id is then swapped for another organisation's. */
-  with: (ids: Things) => { path: string; body?: object | Buffer; type?: string };
+  with: (ids: Things) => { path: string; body?: object | string | Buffer; type?: string };
   headers?: Record<string, string>;
 }
 export interface Reply {
@@ -59,18 +61,21 @@ const RECORDED = new Set([
   'GET /progress/courses/:courseId/learners/export',
   'GET /progress/courses/:courseId/gradebook/export',
   'GET /company-policies/:id/people/export',
+  'GET /saved-reports/:id/export',
   'GET /people/:id/data-export',
   'GET /me/data-export',
   'GET /progress/learners/export',
+  'GET /course-backups/:id/file',
+  'GET /progress/courses/:courseId/polls/:itemId/export',
 ]);
 export const writesRows = (ask: Ask): boolean => !isRead(ask) || RECORDED.has(ask.route);
 
 class Undo extends Error {}
 
 const INSTALL_KEY = Buffer.alloc(32, 7);
-/** Different in every answer, whoever asks. */
+/** Different in every answer, whoever asks. A calendar file says when it was made. */
 const CHANGES =
-  /"(requestId|asOf|from|to|updatedAt|lastModified|created)":"[^"]*"|, as of [^.]*\./g;
+  /"(requestId|asOf|from|to|updatedAt|lastModified|created)":"[^"]*"|, as of [^.]*\.|DTSTAMP:\w+/g;
 /** They refuse an update. None of them holds a setting that is read as one row. */
 const FIXED = new Set([
   'audit_events',
@@ -78,6 +83,7 @@ const FIXED = new Set([
   'company_policy_versions',
   'consent_events',
   'org_unit_ancestors',
+  'skill_plan_entries',
 ]);
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 
@@ -86,8 +92,9 @@ const callerOf = (organisationId: string, { lead }: Things): Principal => ({
   organisationId,
   email: 'caller@example.test',
   displayName: 'Caller',
-  roles: ['it_admin'],
-  permissions: permissionsOf(['it_admin']),
+  // The lead holds the second one. Some changes count only roles that are both held and signed in with.
+  roles: ['it_admin', 'admin'],
+  permissions: permissionsOf(['it_admin', 'admin']),
 });
 
 /** The app keeps one database for its life. This one is whichever `now` says. */
@@ -123,12 +130,22 @@ export async function serverWith(
       },
     },
     creatium: { ...NO_CREATIUM, status: 'ready', box: secretBox(INSTALL_KEY) },
+    meetings: { ...NO_MEETINGS, status: 'ready', box: secretBox(INSTALL_KEY) },
     aiProviders: {
       status: 'ready',
       box: secretBox(INSTALL_KEY),
       fetch: () => Promise.reject(new Error('no network in this test')),
     },
-    lti: ltiOptions({ fetch: () => Promise.reject(new Error('no network in this test')) }),
+    webhooks: {
+      box: secretBox(INSTALL_KEY),
+      post: () => Promise.resolve({ httpStatus: 204 }),
+      resolve: outsideAddress,
+    },
+    lti: ltiOptions({
+      fetch: () => Promise.reject(new Error('no network in this test')),
+      // Also that of the tool in every organisation, which is an add-on: unlisted, it does nothing.
+      addonHosts: ['addon.example.test', 'tool.example.test'],
+    }),
     mcp: testAccess(authenticate),
     media,
     scorm: {
@@ -277,6 +294,10 @@ export async function openTwoOrganisations(
   await setApart(t.db, lastOrg);
   const theirRows = await rowsOf(t.db, tables, theirOrg);
   const theirIds = new Set(theirRows.join('\n').match(UUID));
+  const pointingAtThem = (rows: string[]) =>
+    rows.filter((row) => row.match(UUID)?.some((id) => theirIds.has(id)));
+  /** None, or what a request leaves behind could not be told from what was there before it. */
+  const sharedAtFirst = pointingAtThem(await rowsOf(t.db, tables, mineOrg));
 
   const ask = (one: Ask, things: Things = mine): Promise<Outcome> =>
     undone(server, one, things, async (reply) => {
@@ -321,8 +342,8 @@ export async function openTwoOrganisations(
     swapEach,
     theirRows,
     /** The caller's rows that hold an id only the other organisation has. */
-    pointingAtThem: (rows: string[]) =>
-      rows.filter((row) => row.match(UUID)?.some((id) => theirIds.has(id))),
+    pointingAtThem,
+    sharedAtFirst,
     close: () => t.close(),
   };
 }

@@ -195,6 +195,9 @@ services:
       LTI_KEY_ENCRYPTION_KEY: ${LTI_KEY_ENCRYPTION_KEY:-}
       LTI_KEY_ENCRYPTION_KEY_PREVIOUS: ${LTI_KEY_ENCRYPTION_KEY_PREVIOUS:-}
       LTI_FRAME_ANCESTORS: ${LTI_FRAME_ANCESTORS:-}
+      # Hosts of the add-ons an admin may install. Empty: none (docs/add-ons.md).
+      LTI_ADDON_HOSTS: ${LTI_ADDON_HOSTS:-}
+      COACH_MEMORY_ORIGINS: ${COACH_MEMORY_ORIGINS:-}
       # Only `connected` lets names, emails and roles leave this install.
       CONTEXT_INSTALL_MODE: ${CONTEXT_INSTALL_MODE:-internal-only}
       MIGRATE_ON_START: 'true'
@@ -304,6 +307,7 @@ services:
       LMS_HOSTED_PRICE: ${LMS_HOSTED_PRICE:-}
       LMS_SIGN_IN_TITLE: ${LMS_SIGN_IN_TITLE:-}
       LMS_SIGN_IN_TEXT: ${LMS_SIGN_IN_TEXT:-}
+      LMS_LANGUAGES: ${LMS_LANGUAGES:-}
       LMS_COACH_URL: ${LMS_COACH_URL:-}
       LMS_COACH_NAME: ${LMS_COACH_NAME:-}
       LMS_COACH_IMAGE: ${LMS_COACH_IMAGE:-}

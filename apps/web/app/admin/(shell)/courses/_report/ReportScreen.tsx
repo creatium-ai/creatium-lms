@@ -15,8 +15,12 @@ import { MissingCourse } from '../_course/CourseScreen';
 import { Wrap } from '../_course/styles';
 import { gradebookPath } from '../_gradebook/address';
 import { GRADEBOOK_COPY } from '../_gradebook/copy';
+import { HandInsSection } from '../_hand-ins/HandInsSection';
+import type { HandInsView } from '../_hand-ins/load';
 import { LearnersSection } from '../_learners/LearnersSection';
 import type { LearnersView } from '../_learners/load';
+import { SessionsSection } from '../_sessions/SessionsSection';
+import type { SessionsView } from '../_sessions/load';
 import { reportPath } from '../_list/areas';
 import { PROGRESS_PATH } from '../_list/list-state';
 import { LessonReport } from './LessonReport';
@@ -28,6 +32,8 @@ export interface ReportScreenProps {
     title: string | null;
     view: LearnersView;
     lessons: Promise<Report | null> | null;
+    sessions?: SessionsView;
+    handIns?: HandInsView;
   } | null;
   abilities: Abilities;
   /** False for a manager of some teams, whom the API gives only their own people. */
@@ -39,7 +45,7 @@ export function ReportScreen({ report, abilities, everyone }: ReportScreenProps)
   if (report === null || report.view.kind === 'missing') {
     return <MissingCourse back={PROGRESS_PATH} />;
   }
-  const { id, view } = report;
+  const { id, view, sessions, handIns } = report;
   const title = report.title ?? REPORT_TITLE;
   const trail = [{ label: 'Analytics', href: PROGRESS_PATH }, { label: title }];
   const base =
@@ -59,7 +65,11 @@ export function ReportScreen({ report, abilities, everyone }: ReportScreenProps)
         abilities={abilities}
         everyone={everyone}
       >
-        {report.lessons && <LessonReport lessons={report.lessons} />}
+        {sessions === undefined ? null : <SessionsSection courseId={id} view={sessions} />}
+        {handIns === undefined ? null : <HandInsSection courseId={id} view={handIns} />}
+        {report.lessons && (
+          <LessonReport lessons={report.lessons} course={{ id, title: report.title }} />
+        )}
       </LearnersSection>
     </PageStack>
   );

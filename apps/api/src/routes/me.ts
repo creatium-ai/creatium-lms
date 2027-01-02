@@ -1,5 +1,5 @@
 import { MeResponse } from '@open-lms/contracts';
-import { hasCatalog, type Database } from '@open-lms/db';
+import { getCommunitySettings, hasCatalog, type Database } from '@open-lms/db';
 import { reasonOf } from '../errors.js';
 import type { Log } from '../http/request-context.js';
 import { type Api } from '../http/route.js';
@@ -16,6 +16,23 @@ async function catalogMenu(db: (() => Database) | undefined, principal: Principa
   } catch (err) {
     log({ level: 'warn', msg: 'Could not check catalog availability', error: reasonOf(err) });
     return { catalogCheckFailed: true as const };
+  }
+}
+
+/**
+ * Left out when it can't be told: a menu without one entry is better than no page. Somebody from
+ * another LMS is here for one course only, so Community is not for them.
+ */
+async function communityMenu(db: (() => Database) | undefined, principal: Principal, log: Log) {
+  if (principal.onlyCourse !== undefined) {
+    return {};
+  }
+  try {
+    const on = db && (await getCommunitySettings(db(), principal.organisationId)).enabled;
+    return on ? { hasCommunity: true as const } : {};
+  } catch (err) {
+    log({ level: 'warn', msg: 'Could not check Community', error: reasonOf(err) });
+    return {};
   }
 }
 
@@ -52,6 +69,7 @@ export function registerMeRoutes(
         ...principal,
         ...(showsMyLms(principal) ? { manyLms: true as const } : {}),
         ...(await catalogMenu(db, principal, log)),
+        ...(await communityMenu(db, principal, log)),
       };
     },
   });

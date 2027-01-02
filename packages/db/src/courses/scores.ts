@@ -1,8 +1,24 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, type SQL, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { isNewestCorrection } from './grade-corrections/rows.js';
+import { decisionOf, isNewestAnswer, scoreOf } from './hand-ins/rows.js';
 import { currentAttempt } from './my-course.js';
 import { attemptItemId, itemOfAttempt, reportedKind } from './played.js';
+import { isBestTry, isOutOfTries } from './question-tries/rows.js';
 
 const {
   attempts,
@@ -11,9 +27,12 @@ const {
   courseModules,
   courses,
   enrolments,
+  gradeCorrections,
+  handIns,
   ltiEarlierResults,
   ltiLineItems,
   ltiResults,
+  questionTries,
   scormAttempts,
 } = schema;
 
@@ -30,6 +49,14 @@ export interface KeptResult {
     typeof ltiResults.$inferSelect,
     'scoreGiven' | 'scoreMaximum' | 'activityProgress' | 'gradingProgress'
   > | null;
+  /** The best try at a lesson of questions. */
+  questions: Pick<typeof questionTries.$inferSelect, 'score' | 'passed'> | null;
+  /** Whether a lesson of questions gives no more tries. */
+  outOfTries: boolean;
+  /** What a trainer or other learners gave for the work handed in. A trainer can still change it until they accept. */
+  handIn: Pick<typeof handIns.$inferSelect, 'score' | 'decision'> | null;
+  /** From 0 to 100: what a trainer made of it. It counts in the place of all the others. */
+  corrected: number | null;
 }
 
 /** The course's own attempt, one for each item that was started, and those a renewal set aside. */
@@ -38,7 +65,15 @@ const playedAttempt = and(
   or(isNotNull(attempts.itemId), currentAttempt, lt(attempts.number, 0)),
 );
 
-const plays = (kind: 'scorm' | 'cmi5' | 'lti'): SQL => eq(reportedKind, kind);
+/** `this_round` leaves out what is from before someone began to renew their certificate. */
+export type Rounds = 'all' | 'this_round';
+
+/** What a tool gave in this attempt, for the line item it has now. */
+const ofLine = (table: typeof ltiResults | typeof ltiEarlierResults): SQL | undefined =>
+  and(eq(table.attemptId, attempts.id), eq(table.lineItemId, ltiLineItems.id));
+
+const plays = (kind: 'scorm' | 'cmi5' | 'lti' | 'questions' | 'assignment'): SQL =>
+  eq(reportedKind, kind);
 
 const saidByTool = <T extends typeof ltiResults | typeof ltiEarlierResults>(table: T) => ({
   scoreGiven: table.scoreGiven as T['scoreGiven'],
@@ -59,6 +94,13 @@ const RESULT = {
   cmi5: { record: cmi5Registrations.record },
   lti: saidByTool(ltiResults),
   earlierLti: saidByTool(ltiEarlierResults),
+  questions: { score: questionTries.score, passed: questionTries.passed },
+  outOfTries: isOutOfTries(attempts.id),
+  handIn: {
+    score: scoreOf,
+    decision: decisionOf,
+  },
+  corrected: gradeCorrections.score,
 };
 
 const reported = or(
@@ -66,6 +108,15 @@ const reported = or(
   isNotNull(cmi5Registrations.id),
   isNotNull(ltiResults.lineItemId),
   isNotNull(ltiEarlierResults.lineItemId),
+  isNotNull(questionTries.id),
+  isNotNull(scoreOf),
+  isNotNull(gradeCorrections.score),
+);
+
+const bestTry = and(
+  eq(questionTries.attemptId, attempts.id),
+  plays('questions'),
+  isBestTry(attempts.id),
 );
 
 /** That of the lesson, or of the course that is the tool as a whole, for the tool it opens now. */
@@ -78,6 +129,23 @@ const currentLineItem = and(
   plays('lti'),
 );
 
+const answeredWork = and(
+  eq(handIns.attemptId, attempts.id),
+  isNewestAnswer(attempts.id),
+  plays('assignment'),
+);
+
+/** Of a lesson the course still has, whatever it plays. */
+const ofLesson = and(
+  eq(gradeCorrections.attemptId, attempts.id),
+  isNewestCorrection,
+  isNotNull(reportedKind),
+);
+
+/** Its fields are worked out, so they are read as an object of nulls where no work was answered. */
+const ifAnswered = <T extends { decision: unknown }>(handIn: T | null): T | null =>
+  handIn?.decision ? handIn : null;
+
 /**
  * What the content of these enrolments reported, items in the order of their course. Whoever asks
  * has already checked that the enrolments may be read. Nothing of an item that was taken out, of
@@ -88,6 +156,7 @@ export async function listKeptResults(
   db: Database,
   organisationId: string,
   enrolmentIds: readonly string[],
+  rounds: Rounds = 'all',
 ): Promise<KeptResult[]> {
   if (enrolmentIds.length === 0) {
     return [];
@@ -101,26 +170,25 @@ export async function listKeptResults(
     .leftJoin(courseModules, eq(courseModules.id, courseItems.moduleId))
     .leftJoin(scormAttempts, and(eq(scormAttempts.attemptId, attempts.id), plays('scorm')))
     .leftJoin(cmi5Registrations, and(eq(cmi5Registrations.attemptId, attempts.id), plays('cmi5')))
+    .leftJoin(questionTries, bestTry)
     .leftJoin(ltiLineItems, currentLineItem)
-    .leftJoin(
-      ltiResults,
-      and(eq(ltiResults.attemptId, attempts.id), eq(ltiResults.lineItemId, ltiLineItems.id)),
-    )
-    .leftJoin(
-      ltiEarlierResults,
-      and(
-        eq(ltiEarlierResults.attemptId, attempts.id),
-        eq(ltiEarlierResults.lineItemId, ltiLineItems.id),
-      ),
-    )
+    .leftJoin(ltiResults, ofLine(ltiResults))
+    .leftJoin(ltiEarlierResults, ofLine(ltiEarlierResults))
+    .leftJoin(handIns, answeredWork)
+    .leftJoin(gradeCorrections, ofLesson)
     .where(
       and(
         eq(enrolments.organisationId, organisationId),
         inArray(enrolments.id, [...enrolmentIds]),
+        rounds === 'this_round' ? gt(attempts.number, 0) : undefined,
         reported,
       ),
     )
     .orderBy(asc(courseModules.position), asc(courseItems.position), desc(attempts.number));
-  // A tool's next score replaced the one from before the renewal, of which a copy was kept.
-  return rows.map(({ earlierLti, ...kept }) => ({ ...kept, lti: kept.lti ?? earlierLti }));
+  return rows.map(({ earlierLti, ...kept }) => ({
+    ...kept,
+    // A tool's next score replaced the one from before the renewal, of which a copy was kept.
+    lti: kept.lti ?? earlierLti,
+    handIn: ifAnswered(kept.handIn),
+  }));
 }

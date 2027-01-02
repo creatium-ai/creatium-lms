@@ -18,6 +18,8 @@ export interface DeleteSectionProps {
   onLeaving: (leaving: boolean) => void;
 }
 
+const LESSONS_OPEN = 'Lessons that are only for this group then open for everyone.';
+
 const inIt = (count: number): string =>
   count === 0
     ? 'Nobody is in it.'
@@ -92,7 +94,7 @@ export function DeleteSection(props: DeleteSectionProps): JSX.Element {
         open={open}
         tone="danger"
         title={`Delete ${asked.name}?`}
-        message={`${inIt(asked.memberCount)} The group cannot be brought back.`}
+        message={`${inIt(asked.memberCount)} The group cannot be brought back. ${LESSONS_OPEN}`}
         confirmLabel="Delete group"
         loading={changes.pending === 'delete'}
         onClose={() => ask(false)}

@@ -2,6 +2,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { type Database } from '../sign-in.js';
 import { type ChangeSeen, type LearningEvent, learningEvents } from './events.js';
 import { addUpEnrolment, FIRST_COMPLETION } from './items/total.js';
+import { KEEP_STEPS } from './keep-events.js';
 import { rowsOf, timeText } from './raw.js';
 
 /** How far one attempt is. `positionSeconds` is where a video was left; 0 for other kinds. */
@@ -13,6 +14,8 @@ export interface AttemptState {
   startedAt: Date;
   lastActivityAt: Date;
   completedAt: Date | null;
+  /** Only marks by hand made it: its two dates are then no start and no visit. For the staff. */
+  unopened?: true;
   /** What the change that returned this did for the first time. Left out when that is nothing. */
   events?: LearningEvent[];
 }
@@ -52,13 +55,15 @@ export function toAttemptState(row: AttemptRow): AttemptState {
 /** How stale a person's last activity may get before a new one is written down. */
 export const ACTIVITY_EVERY = sql`interval '1 hour'`;
 
+const LEARNER_OF_CHANGE = sql`
+  learner_of_change as (
+    select e.user_id, e.organisation_id, e.course_id from changed join enrolments e on e.id = changed.enrolment_id
+  )`;
+
 // A person's first activity adds their row; later ones move it on at most once an hour. The
 // update finds nothing to change most of the time, and then it takes no lock, where an upsert
 // would lock the row on every progress report.
-const NOTE_ACTIVITY = sql`
-  learner_of_change as (
-    select e.user_id, e.organisation_id, e.course_id from changed join enrolments e on e.id = changed.enrolment_id
-  ),
+const NOTE_ACTIVITY = sql`,
   first_activity as (
     insert into learner_activity (user_id, organisation_id, last_active_at)
     select user_id, organisation_id, now() from learner_of_change
@@ -97,17 +102,26 @@ const WHAT_CHANGED = sql`
   cross join learner_of_change l
   left join attempts earlier on earlier.id = changed."id"::uuid`;
 
+/** Who makes a change. What a trainer does says nothing of when the learner was last active. */
+export type ChangedBy = 'learner' | 'trainer';
+
 /**
- * Changes one attempt, copies a first completion to the enrolment and notes that the person was
- * active, in one statement. An item's attempt then moves the course's own row on: the caller has
- * both held with `holdAttempt`, in the transaction it passes.
+ * Changes one attempt, copies a first completion to the enrolment, notes that the learner was active
+ * and keeps what they did in the learning log, in one statement. An item's attempt then moves the
+ * course's own row on: the caller has both held with `holdAttempt`, in the transaction it passes.
  */
-export async function changeAttempt(db: Database, change: SQL): Promise<AttemptState | undefined> {
+export async function changeAttempt(
+  db: Database,
+  change: SQL,
+  by: ChangedBy = 'learner',
+): Promise<AttemptState | undefined> {
   const [row] = await rowsOf<ChangedRow>(
     db,
     sql`with changed as (${change}),
         ${FIRST_COMPLETION},
-        ${NOTE_ACTIVITY}
+        ${LEARNER_OF_CHANGE}
+        ${by === 'learner' ? NOTE_ACTIVITY : sql``},
+        ${KEEP_STEPS}
         ${WHAT_CHANGED}`,
   );
   if (!row) {
@@ -120,5 +134,6 @@ export async function changeAttempt(db: Database, change: SQL): Promise<AttemptS
 }
 
 export const RETURNING_ATTEMPT: SQL = sql`returning ${ATTEMPT_COLUMNS},
-  attempts.enrolment_id, attempts.item_id, attempts.completed_at, attempts.xmax = 0 as is_new,
+  attempts.enrolment_id, attempts.item_id, attempts.completed_at, attempts.last_activity_at,
+  attempts.xmax = 0 as is_new,
   attempts.state->>'videoId' as video_id`;

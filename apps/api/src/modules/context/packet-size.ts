@@ -11,14 +11,26 @@ const READ_OF_A_LIST = 5;
 type Records = NonNullable<ContextPacket['context']>;
 type Shorten = (packet: ContextPacket) => ContextPacket | undefined;
 
-/** The size of what a coach keeps of a packet: names, levels and titles, no ids and no links. */
-export function contextBytes({ learner, weakSkills, context, locale }: ContextPacket): number {
+/** What the verifier keeps, including whole recent lessons but no ids or links. */
+export function contextBytes({
+  learner,
+  weakSkills,
+  context,
+  locale,
+  recentLessons,
+}: ContextPacket): number {
   const skills = weakSkills.map(({ name, level, target }) => ({ name, level, target }));
   const records = Object.entries(context ?? {}).map(([field, list]) => [
     field,
     list.map(({ title }) => ({ title })),
   ]);
-  const kept = { ...learner, weakSkills: skills, ...Object.fromEntries(records), locale };
+  const kept = {
+    ...learner,
+    weakSkills: skills,
+    ...Object.fromEntries(records),
+    locale,
+    recentLessons,
+  };
   return Buffer.byteLength(JSON.stringify(kept), 'utf8');
 }
 
@@ -53,7 +65,17 @@ const oneRecordLess: Shorten = ({ context = {}, ...packet }) => {
   return Object.keys(left).length > 0 ? { ...packet, context: left } : packet;
 };
 
+const oneLessonLess: Shorten = ({ recentLessons, ...packet }) => {
+  if (!recentLessons?.length) {
+    return undefined;
+  }
+  return recentLessons.length === 1
+    ? packet
+    : { ...packet, recentLessons: recentLessons.slice(0, -1) };
+};
+
 const STEPS: readonly Shorten[] = [
+  oneLessonLess,
   skillsDownTo(READ_OF_A_LIST),
   teamsDownTo(READ_OF_A_LIST),
   oneRecordLess,

@@ -5,7 +5,7 @@ import type { JSX } from 'react';
 import { SETTINGS_TITLE } from '../../_ui/routes';
 import { RememberEmpty } from '../known-empty';
 import type { SettingsProps } from '../types';
-import { CalendarCard, Connectors, GoogleSignIn, MyLms, MyPolicies } from './parts';
+import { CalendarCard, Connectors, FromCompany, GoogleSignIn, LanguageCard, MyLms } from './parts';
 import { Profile } from './Profile';
 import styles from './settings.module.css';
 import ui from './ui.module.css';
@@ -29,7 +29,7 @@ export function Settings({
   google,
   calendar,
   desktopApp,
-  policies,
+  language,
   ...own
 }: SettingsProps): JSX.Element {
   const showsApps = useShowsApps(own.connectors.length);
@@ -39,15 +39,16 @@ export function Settings({
       <div className={styles.columns}>
         <div className={styles.own}>
           <Profile />
+          {language ? <LanguageCard {...language} /> : null}
           <GoogleSignIn since={google} />
           {lms ? <MyLms items={lms} /> : null}
           <CalendarCard calendar={calendar} />
-          {policies ? <MyPolicies items={policies} /> : null}
+          <FromCompany {...own} />
           {desktopApp ? <DesktopLink /> : null}
         </div>
         {showsApps ? <Apps {...own} /> : null}
       </div>
-      <RememberEmpty screen="settings" isEmpty={!showsApps} />
+      <RememberEmpty screen="settings" isEmpty={!own.coachMemory && !showsApps} />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import type { ContextLaunchResponse } from '@open-lms/contracts';
+import type { ContextLaunchResponse, LaunchResultBody } from '@open-lms/contracts';
 import { useCallback, useRef, useState } from 'react';
 import { useFreshAfterLeaving } from '../../_ui/useFreshAfterLeaving';
 import { useCalls } from '../_course/calls';
@@ -11,8 +11,8 @@ export interface PracticeResult {
   saving: Saving;
   /** From 0 to 1, as the server stored it. */
   score: number | null;
-  /** The session is over; its score may be given now or later. */
-  finish(score?: number): void;
+  /** The session is over; its score and skills may be given now or later. */
+  finish(report: LaunchResultBody): void;
   /** Sends again what did not save. */
   retry(): void;
 }
@@ -38,11 +38,30 @@ function useOneAtATime(save: () => Promise<void>): () => Promise<void> {
   }, [save]);
 }
 
-/** Tells the server that this launch is over, with its score where there is one. */
+// The end, score, and skill feedback can arrive separately.
+function mergeReport(previous: LaunchResultBody, report: LaunchResultBody): LaunchResultBody {
+  const hasFeedback = (body: LaunchResultBody) => body.skills?.some((skill) => skill.improve);
+  const more = !hasFeedback(previous) && hasFeedback(report);
+  const skills = more ? report.skills : (previous.skills ?? report.skills);
+  return { score: previous.score ?? report.score, skills };
+}
+
+const isSame = (one: LaunchResultBody, other: LaunchResultBody): boolean =>
+  one.score === other.score && one.skills === other.skills;
+
+/** Skills that come after a saved result are extra: losing them loses no completion or score. */
 function useReport({ launchId }: ContextLaunchResponse) {
   const { sendLaunchResult } = useCalls();
+  const kept = useRef<LaunchResultBody | null>(null);
   return useCallback(
-    (score?: number) => sendLaunchResult(launchId, score === undefined ? {} : { score }),
+    async (body: LaunchResultBody) => {
+      const result = await sendLaunchResult(launchId, body);
+      if (result.ok) {
+        kept.current = body;
+      }
+      const isKept = kept.current !== null && kept.current.score === body.score;
+      return { result, isKept };
+    },
     [sendLaunchResult, launchId],
   );
 }
@@ -51,15 +70,15 @@ function useReport({ launchId }: ContextLaunchResponse) {
 export function useResult(launch: ContextLaunchResponse, live: LivePlayable): PracticeResult {
   const [saving, setSaving] = useState<Saving>('none');
   const [score, setScore] = useState<number | null>(null);
-  const known = useRef<number | undefined>(undefined);
-  const sent = useRef<Set<string>>(new Set());
+  const known = useRef<LaunchResultBody>({});
+  const sent = useRef(false);
   const savingAfter = useRefusal();
   const { took, fail } = live;
   const leaveStale = useFreshAfterLeaving();
   const report = useReport(launch);
   const save = useCallback(async () => {
     setSaving('saving');
-    const result = await report(known.current);
+    const { result, isKept } = await report(known.current);
     if (result.ok) {
       took(result.data.attempt);
       setScore((now) => result.data.score ?? now);
@@ -71,18 +90,17 @@ export function useResult(launch: ContextLaunchResponse, live: LivePlayable): Pr
     if (after === null) {
       return fail(result.failure);
     }
-    setSaving(after);
+    setSaving(isKept ? 'saved' : after);
   }, [report, took, fail, leaveStale, savingAfter]);
   const send = useOneAtATime(save);
   const finish = useCallback(
-    (given?: number) => {
-      known.current ??= given;
-      // The same news often comes twice, under two names.
-      const news = known.current === undefined ? 'over' : 'scored';
-      if (sent.current.has(news) || sent.current.has('scored')) {
+    (told: LaunchResultBody) => {
+      const now = mergeReport(known.current, told);
+      if (sent.current && isSame(now, known.current)) {
         return;
       }
-      sent.current.add(news);
+      known.current = now;
+      sent.current = true;
       void send();
     },
     [send],

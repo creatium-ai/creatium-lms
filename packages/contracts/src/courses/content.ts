@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { ltiAssessment } from './assessment.js';
-import { LessonFile } from './lesson-file.js';
+import { AssignmentContent, AssignmentInput } from './assignment-content.js';
+import { CollectionContent, CollectionInput } from './collection-form.js';
+import { LessonFile, MAX_FILES_OF_LESSON } from './lesson-file.js';
+import { PollContent, PollInput } from './poll.js';
+import { QuestionSetContent, QuestionSetInput } from './question-set.js';
+import { SessionContent, SessionInput } from './session-content.js';
 
 export { COURSE_KINDS, CourseKind } from './course-kind.js';
 
@@ -154,6 +159,20 @@ export const PageInput = z.strictObject({ kind: z.literal('page'), pageId: z.gui
 /** An uploaded PDF, Word file or slide deck. `fileId` is that of a `LessonFile`. */
 export const FileInput = z.strictObject({ kind: z.literal('file'), fileId: z.guid() });
 
+const areDifferent = ({ fileId, moreFileIds = [] }: { fileId: string; moreFileIds?: string[] }) =>
+  new Set([fileId, ...moreFileIds].map((id) => id.toLowerCase())).size === moreFileIds.length + 1;
+
+/**
+ * For one item of a course: it can hold several files, in this order after the first. Left out, the
+ * others stay as they are while the first is the same.
+ */
+export const ItemFilesInput = FileInput.extend({
+  moreFileIds: z
+    .array(z.guid())
+    .max(MAX_FILES_OF_LESSON - 1)
+    .optional(),
+}).refine(areDifferent, { path: ['moreFileIds'], message: 'A file is in this lesson twice' });
+
 /**
  * For an item that already has an uploaded SCORM package: the page around it. The package itself
  * only comes from an upload.
@@ -166,9 +185,14 @@ export const ItemContentInput = z.discriminatedUnion('kind', [
   // Without an address the item keeps its uploaded file, as a course does.
   CourseVideoInput,
   PageInput,
-  FileInput,
+  ItemFilesInput,
   PackagedPageInput,
   LtiInput,
+  SessionInput,
+  QuestionSetInput,
+  CollectionInput,
+  AssignmentInput,
+  PollInput,
 ]);
 export type ItemContentInput = z.infer<typeof ItemContentInput>;
 
@@ -176,8 +200,14 @@ export type ItemContentInput = z.infer<typeof ItemContentInput>;
 const launchedContent = <Kind extends 'coach' | 'roleplay'>(kind: Kind) =>
   z.object({ kind: z.literal(kind), url: z.string(), targetId: z.string().min(1) });
 
-/** Only an item can be one. It is done when the learner says so. */
-export const FileContent = z.object({ kind: z.literal('file'), file: LessonFile });
+/** Only an item can be one. It is done when the learner says so, and with more files once opened. */
+export const FileContent = z.object({
+  kind: z.literal('file'),
+  file: LessonFile,
+  /** The files after the first, in order. Only an item of a course can have them. */
+  more: z.array(LessonFile).optional(),
+});
+export type FileContent = z.infer<typeof FileContent>;
 
 export const CourseContent = z.discriminatedUnion('kind', [
   z.object({
@@ -197,11 +227,23 @@ export const CourseContent = z.discriminatedUnion('kind', [
   launchedContent('coach'),
   launchedContent('roleplay'),
   z.object({ kind: z.literal('lti'), toolId: z.guid(), url: z.string(), ...ltiAssessment }),
-  /** An item can have a page around its package. */
-  z.object({ kind: z.literal('scorm'), pageId: z.guid().optional() }),
+  z.object({
+    kind: z.literal('scorm'),
+    /** An item can have a page around its package. */
+    pageId: z.guid().optional(),
+    /** Nothing in it says when it is completed, so it is done when opened. Left out for SCORM. */
+    untracked: z.literal(true).optional(),
+    /** Interactive content made with H5P. */
+    format: z.literal('h5p').optional(),
+  }),
   z.object({ kind: z.literal('cmi5') }),
   /** Only an item can be one. What is written in it comes with a launch. */
   z.object({ kind: z.literal('page'), pageId: z.guid() }),
   FileContent,
+  SessionContent,
+  QuestionSetContent,
+  CollectionContent,
+  AssignmentContent,
+  PollContent,
 ]);
 export type CourseContent = z.infer<typeof CourseContent>;

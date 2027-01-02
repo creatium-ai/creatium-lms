@@ -120,17 +120,19 @@ The same email address can belong to several companies. It signs in once and the
 
 Nothing, until you turn it on.
 
-| What                      | Sends                                                        | Turned on by                                         |
-| ------------------------- | ------------------------------------------------------------ | ---------------------------------------------------- |
-| **Email**                 | Invites, codes, password resets and sign-in notices          | [Your mail settings](deploy.md#email-invites)        |
-| **LTI tools**             | An id. Name, email or role only when an admin allows it      | [LTI](architecture/lti.md)                           |
-| **Coaches and roleplays** | Only what the admin allows and the learner agreed to         | [The context packet](architecture/context-packet.md) |
-| **Connectors**            | A request to the service a learner connected. They only read | [Connectors](connectors.md)                          |
-| **Claude or ChatGPT**     | A learner's own profile, courses and progress                | [Assistants](architecture/mcp-server.md)             |
-| **Links and embeds**      | The browser opens the page you linked                        | Adding one to a course                               |
+| What                      | Sends                                                                                                                                                            | Turned on by                                         |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| **Email**                 | Invites, codes, password resets and sign-in notices                                                                                                              | [Your mail settings](deploy.md#email-invites)        |
+| **LTI tools**             | An id. Name, email or role only when an admin allows it. The names of everyone in a course, and their emails with a second choice, when an admin allows that too | [LTI](architecture/lti.md)                           |
+| **Coaches and roleplays** | Only what the admin allows and the learner agreed to                                                                                                             | [The context packet](architecture/context-packet.md) |
+| **Connectors**            | A request to the service a learner connected. They only read                                                                                                     | [Connectors](connectors.md)                          |
+| **Claude or ChatGPT**     | A learner's own profile, courses and progress                                                                                                                    | [Assistants](architecture/mcp-server.md)             |
+| **Online meetings**       | The lesson title, and the name of each person who joins                                                                                                          | [Online meetings](online-meetings.md)                |
+| **Webhooks**              | Ids, the course title and a time, never a name or an email                                                                                                       | [An admin who adds one](webhooks.md)                 |
+| **Links and embeds**      | The browser opens the page you linked                                                                                                                            | Adding one to a course                               |
 
 `CONTEXT_INSTALL_MODE` is the main switch for learner data. While it is empty or `internal-only`, no
-learner data goes to a coach or a tool.
+learner data goes to a coach or a tool. It does not change what webhooks send.
 
 ## Where the code is
 

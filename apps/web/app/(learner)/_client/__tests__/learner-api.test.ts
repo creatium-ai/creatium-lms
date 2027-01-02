@@ -18,9 +18,11 @@ import {
   readCourse,
   saveActiveCourse,
   saveMyName,
+  sendLaunchResult,
   sendProgress,
   startSignIn,
 } from '../learner-api';
+import { sendAnswer } from '../questions';
 
 type Init = RequestInit & { headers?: Record<string, string> };
 const json = (status: number, body: unknown) => Response.json(body, { status });
@@ -86,6 +88,51 @@ describe('what the browser sends to its own web server', () => {
     expect(init.headers?.['content-type']).toBe('application/json');
   });
 
+  it.each([0, undefined])(
+    'retries a rejected skill report once with only the score (%s)',
+    async (score) => {
+      const skills = [{ name: 'Listening', score: 0.9 }];
+      const saved = {
+        attempt: attemptProgress({ progress: 1, completedAt: SINCE }),
+        score: score ?? null,
+        recordedAt: SINCE,
+      };
+      const fetcher = answerWith(json(200, saved)).mockResolvedValueOnce(json(400, {}));
+      expect(await sendLaunchResult(LAUNCH_ID, { skills, score })).toEqual({
+        ok: true,
+        data: saved,
+      });
+      expect(fetcher.mock.calls.map(([url, init]) => [url, init.body, init.keepalive])).toEqual([
+        [`/learner-api/me/launches/${LAUNCH_ID}/result`, JSON.stringify({ skills, score }), true],
+        [`/learner-api/me/launches/${LAUNCH_ID}/result`, JSON.stringify({ score }), true],
+      ]);
+    },
+  );
+
+  it('does not retry a plain 400 or a different failure with skills', async () => {
+    const plain = answerWith(json(400, {}));
+    await sendLaunchResult(LAUNCH_ID, {});
+    expect(plain).toHaveBeenCalledOnce();
+    const denied = answerWith(json(403, {}));
+    await sendLaunchResult(LAUNCH_ID, { skills: [{ name: 'Listening', score: null }] });
+    expect(denied).toHaveBeenCalledOnce();
+  });
+
+  it('fits multibyte skill feedback into a keepalive request without losing the score', async () => {
+    const fetcher = answerWith(json(200, {}));
+    const skill = { name: '界'.repeat(200), score: 0, improve: '界'.repeat(1000) };
+    const skills = Array.from({ length: 20 }, () => skill);
+    await sendLaunchResult(LAUNCH_ID, { score: 0.8, skills });
+    const { body, keepalive } = sent(fetcher)[1];
+    expect(keepalive).toBe(true);
+    expect(new TextEncoder().encode(String(body)).length).toBeLessThanOrEqual(64 * 1024);
+    expect(JSON.parse(String(body))).toMatchObject({
+      score: 0.8,
+      skills: expect.arrayContaining([skill]),
+    });
+    expect(skills).toHaveLength(20);
+  });
+
   it('lets every progress report outlive the page', async () => {
     const fetcher = answerWith(json(200, attemptProgress()));
     await sendProgress(ATTEMPT_ID, {
@@ -94,6 +141,15 @@ describe('what the browser sends to its own web server', () => {
       watchedSeconds: 10,
     });
     expect(sent(fetcher)[1].keepalive).toBe(true);
+  });
+
+  it('lets the answer to a question outlive the page', async () => {
+    const fetcher = answerWith(json(500, {}));
+    const body = { place: 1, answer: { text: 'cold call' } };
+    await sendAnswer(ATTEMPT_ID, LAUNCH_ID, body);
+    const [url, init] = sent(fetcher);
+    expect(url).toBe(`/learner-api/me/attempts/${ATTEMPT_ID}/question-tries/${LAUNCH_ID}/answers`);
+    expect([init.body, init.keepalive]).toEqual([JSON.stringify(body), true]);
   });
 
   it('confirms a course is finished', async () => {

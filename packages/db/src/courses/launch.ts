@@ -10,6 +10,7 @@ import { type CourseItemRow } from './modules/values.js';
 import { notDeleted, notDeletedIn } from './not-deleted.js';
 import { playsAnother, STARTED_OVER } from './played-file.js';
 import { rowsOf } from './raw.js';
+import { waitsForTab } from './scorm/tab-pages.js';
 
 const { courses } = schema;
 
@@ -121,6 +122,13 @@ export const withinLength = (attempt: AttemptState, durationSeconds: number | nu
   positionSeconds: Math.min(attempt.positionSeconds, durationSeconds ?? 0),
 });
 
+/** What is there of it already, so that two launches of one moment are one coming back. */
+const holdOwnAttempt = (tx: Transaction, { userId, courseId, organisationId }: LaunchRequest) =>
+  tx.execute(sql`select 1 from attempts a join enrolments e on e.id = a.enrolment_id
+    where e.user_id = ${userId} and e.course_id = ${courseId}
+      and e.organisation_id = ${organisationId} and a.number = 1
+    for no key update of a`);
+
 /** Starts the person's attempt at a course or carries on with it, against one state of the course. */
 export async function launchCourse(
   db: Database,
@@ -134,7 +142,10 @@ export async function launchCourse(
     if (course && (course.hasModules || !fitsKinds(course, request.kinds))) {
       return 'wrong_kind' as const;
     }
-    const attempt = course && (await writeAttempt(tx, request, launchId));
+    if (course) {
+      await holdOwnAttempt(tx, request);
+    }
+    const attempt = course && (await writeAttempt(tx, request, course, launchId));
     if (!attempt) {
       return undefined;
     }
@@ -167,18 +178,26 @@ export const LAUNCHED_AGAIN: SQL = sql`
   progress = greatest(attempts.progress, excluded.progress),
   completed_at = coalesce(attempts.completed_at, excluded.completed_at)`;
 
-function writeAttempt(
-  db: Database,
+async function writeAttempt(
+  tx: Transaction,
   request: LaunchRequest,
+  course: CourseRow,
   launchId: string,
 ): Promise<AttemptState | undefined> {
-  const launch = sql`jsonb_strip_nulls(jsonb_build_object('launchId', ${launchId}::text, 'videoId', c.video_id::text))`;
+  const waits = await waitsForTab(tx, { ...course, courseId: course.id, itemId: null });
+  const opens = sql`c.completion_rule = 'on_open' and not ${waits}::boolean`;
+  // The course address can change while the player is open.
+  const { kind, contentUrl } = course;
+  const origin =
+    (kind === 'coach' || kind === 'roleplay') && contentUrl ? new URL(contentUrl).origin : null;
+  const launch = sql`jsonb_strip_nulls(jsonb_build_object(
+    'launchId', ${launchId}::text, 'videoId', c.video_id::text, 'launchOrigin', ${origin}::text))`;
   return changeAttempt(
-    db,
+    tx,
     sql`insert into attempts (organisation_id, enrolment_id, number, state, progress, completed_at)
         select e.organisation_id, e.id, 1, ${launch},
-               case when c.completion_rule = 'on_open' then 1 else 0 end,
-               case when c.completion_rule = 'on_open' then now() end
+               case when ${opens} then 1 else 0 end,
+               case when ${opens} then now() end
         from enrolments e
         join courses c on c.id = e.course_id
         join users u on u.id = e.user_id

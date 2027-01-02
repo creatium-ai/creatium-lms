@@ -11,11 +11,17 @@ import {
 } from '@open-lms/contracts';
 import { deleteCourse, schema } from '@open-lms/db';
 import {
+  ASSIGNMENT_ITEM,
   COACH_ITEM,
+  collectionItem,
   FILE_ITEM,
   hideItem,
   PAGE_ITEM,
   pageDoc,
+  pollItem,
+  pollOf,
+  questionsItem,
+  seedQuestion,
   ROLEPLAY_ITEM,
   seedCmi5Package,
   seedCourse,
@@ -26,6 +32,7 @@ import {
   seedModule,
   seedPage,
   seedScormPackage,
+  SESSION_ITEM,
   toolItem,
   unnamed,
   VIDEO_ITEM,
@@ -93,6 +100,14 @@ const KINDS: Record<CourseKind, { answer: number; item: () => Promise<NewItem> }
   coach: { answer: 409, item: async () => COACH_ITEM },
   roleplay: { answer: 409, item: async () => ROLEPLAY_ITEM },
   file: { answer: 409, item: fileItem },
+  session: { answer: 409, item: async () => SESSION_ITEM },
+  questions: {
+    answer: 409,
+    item: async () => questionsItem({ questionIds: [await seedQuestion(w.db, w.org)] }),
+  },
+  collection: { answer: 409, item: async () => collectionItem() },
+  poll: { answer: 200, item: async () => pollItem(pollOf()) },
+  assignment: { answer: 409, item: async () => ASSIGNMENT_ITEM },
 };
 
 describe('the outline of a course in the preview', () => {
@@ -276,7 +291,11 @@ describe('a lesson in the preview', () => {
 
     await learner.call('post', `/me/courses/${courseId}/items/${items[0]}/launch`);
 
-    expect(changedIn(before, await everyRow(w))).toEqual(['attempts', 'learner_activity']);
+    expect(changedIn(before, await everyRow(w))).toEqual([
+      'attempts',
+      'learner_activity',
+      'learning_events',
+    ]);
   });
 
   it('brings the words of a page', async () => {

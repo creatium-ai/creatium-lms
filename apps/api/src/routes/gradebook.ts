@@ -6,6 +6,7 @@ import { CSV_TYPE, sendCsv } from '../http/csv.js';
 import { overUnits, type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { decodeCursor, encodeCursor } from '../people/cursor.js';
+import { rulesOf } from '../progress/course-grades.js';
 import { gradebookFile, gradebookPage } from '../progress/gradebook.js';
 
 // As the course's own report: who reads only some teams gets the people in them, and nobody else.
@@ -26,7 +27,8 @@ export function registerGradebookRoutes(api: Api, db: () => Database): void {
       const page = await gradebookPage(db(), { scope, courseId, ...query, after });
       const { enabled, lessons, id, title } = page.course;
       const nextCursor = page.next && encodeCursor(page.next);
-      return { course: { id, title }, enabled, lessons, items: page.people, nextCursor };
+      const rules = rulesOf(page.course);
+      return { course: { id, title }, enabled, lessons, ...rules, items: page.people, nextCursor };
     },
   });
 

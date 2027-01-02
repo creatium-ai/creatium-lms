@@ -28,6 +28,10 @@ import type { Session } from './sessions.ts';
 const linkShown = (content: CourseContent): Pick<MyItem, 'activity' | 'openIn'> =>
   content.kind === 'link' ? { activity: content.activity, openIn: content.openIn } : {};
 
+const hasRules = (course: MockEnrolment): boolean =>
+  course.course.prerequisite === true ||
+  itemsOf(course).some((item) => item.course.waitsFor !== undefined);
+
 function toItem(course: MockEnrolment, enrolment: MockEnrolment): MyItem {
   const { id, title, description, content } = enrolment.course;
   const completion = completionOf(content);
@@ -36,7 +40,7 @@ function toItem(course: MockEnrolment, enrolment: MockEnrolment): MyItem {
   }
   const after = opensAfter(course, id);
   return {
-    ...(course.course.prerequisite && { hasPrerequisites: true }),
+    ...(hasRules(course) && { hasPrerequisites: true }),
     ...(after && { opensAfter: after }),
     id,
     title,
@@ -109,6 +113,14 @@ export function contentToRead(
   const item = course && itemsOf(course).find((held) => held.course.id === itemId);
   const isClosed = !course || courseRefusal(course) !== null || opensAfter(course, itemId);
   return isClosed || !item ? null : item.course.content;
+}
+
+/** A written lesson in short, for a learner who may open it. */
+export function explainItem(session: Session, courseId: string, itemId: string): Answer {
+  const isPage = contentToRead(session, courseId, itemId)?.kind === 'page';
+  return isPage && session.explains
+    ? { ok: true, body: { paragraphs: ['It is about trees.', 'Leaves, needles and bark differ.'] } }
+    : NOT_FOUND;
 }
 
 export function launchItem(session: Session, courseId: string, itemId: string): Answer {

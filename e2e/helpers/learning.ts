@@ -6,6 +6,12 @@ import type { CallName } from '../mock-api/sessions';
 const MOCK_API_URL = `http://localhost:${MOCK_API_PORT}`;
 
 export type Control =
+  /** A trainer says the learner was at the classroom session they signed up for. */
+  | { action: 'mark-present'; itemId: string }
+  /** They have a place on a date in the meeting room, which goes on now. */
+  | { action: 'open-room'; itemId: string }
+  /** With a comment, changes are asked for. Without one, the work is accepted. */
+  | { action: 'review-hand-in'; itemId: string; comment?: string }
   | { action: 'prerequisite'; courseId: string }
   | { action: 'in-order'; courseId: string }
   | {
@@ -15,10 +21,12 @@ export type Control =
         | 'deactivate'
         | 'slow-reports'
         | 'packages-off'
+        | 'explain-lessons'
         | 'paths-down'
         | 'no-skills'
         | 'no-choices'
         | 'no-connectors'
+        | 'no-coach-memory'
         | 'reading-connector'
         | 'connector-read';
     }
@@ -34,6 +42,7 @@ export type Control =
         | 'fail-names'
         | 'fail-connectors'
         | 'fail-calendar'
+        | 'fail-notices'
         | 'fail-choices'
         | 'short-launches'
         | 'short-playback'
@@ -46,7 +55,13 @@ export type Control =
   | { action: 'set-course-titles'; title: string }
   | { action: 'set-end'; courseId: string; endsAt: string | null }
   | { action: 'opens-at'; courseId: string; itemId: string; opensAt: string }
-  | { action: 'remove-item' | 'optional-item'; courseId: string; itemId: string };
+  | {
+      action: 'waits-for';
+      courseId: string;
+      itemId: string;
+      waitsFor: { id: string; percent?: number };
+    }
+  | { action: 'remove-item' | 'optional-item' | 'for-others'; courseId: string; itemId: string };
 
 /** Makes something change behind the learner's back: what a test needs to go wrong. */
 export async function change(

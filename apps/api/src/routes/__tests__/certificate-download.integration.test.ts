@@ -101,6 +101,22 @@ async function earn() {
 }
 
 describe('private course certificate', () => {
+  it('says that files wait which were not handed in, and nothing of them otherwise', async () => {
+    await earn();
+    const { body } = await as().get(lookup()).expect(200);
+    expect(body).not.toHaveProperty('filesNotHandedIn');
+    await t.db.insert(schema.handInFiles).values({
+      id: randomUUID(),
+      organisationId: who.organisationId,
+      attemptId: await launch(),
+      name: 'Plan.pdf',
+      contentType: 'application/pdf',
+      bytes: Buffer.from('%PDF-'),
+    });
+    const waits = await as().get(lookup()).expect(200);
+    expect(waits.body).toEqual({ ...body, filesNotHandedIn: true });
+  });
+
   it('keeps the switch off by default and never awards retroactively on a retry', async () => {
     await name();
     const attemptId = await launch();

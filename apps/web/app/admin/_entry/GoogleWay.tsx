@@ -2,10 +2,12 @@
 
 import { usePathname } from 'next/navigation';
 import { Suspense, use, type JSX } from 'react';
+import { useTexts } from '../../_language/LanguageProvider';
 import { keepQuery } from '../_ui/StateActions';
-import { ENTRY_COPY as C, GOOGLE_COPY, GOOGLE_PATH } from './copy';
+import { GOOGLE_PATH } from './copy';
 import * as S from './entry-styles';
 import { GoogleMark } from './GoogleMark';
+import { ENTRY_WORDS, GOOGLE_WORDS } from './words';
 
 export interface GoogleFormProps {
   /** For a button that stands inside another form. */
@@ -43,12 +45,15 @@ export function GoogleForm(props: GoogleFormProps): JSX.Element {
   );
 }
 
-export const GoogleButton = ({ form }: { form?: string }): JSX.Element => (
-  <S.GoogleButton type="submit" form={form}>
-    <GoogleMark />
-    {GOOGLE_COPY.button}
-  </S.GoogleButton>
-);
+export function GoogleButton({ form }: { form?: string }): JSX.Element {
+  const { button } = useTexts(GOOGLE_WORDS);
+  return (
+    <S.GoogleButton type="submit" form={form}>
+      <GoogleMark />
+      {button}
+    </S.GoogleButton>
+  );
+}
 
 export interface Offered {
   /** Whether this install has set Google up. It appears when that is known. */
@@ -56,9 +61,10 @@ export interface Offered {
 }
 
 function Shown({ google, children }: Offered & { children: JSX.Element }): JSX.Element | null {
+  const { or } = useTexts(ENTRY_WORDS);
   return use(google) ? (
     <>
-      <S.Or>{C.or}</S.Or>
+      <S.Or>{or}</S.Or>
       {children}
     </>
   ) : null;

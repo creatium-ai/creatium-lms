@@ -302,3 +302,35 @@ describe('changing the install key', () => {
     await expect(generate(lost)).rejects.toMatchObject({ reason: 'key_unreadable' });
   });
 });
+
+describe('the switch for explaining lessons', () => {
+  const call = (method: 'get' | 'put', by = admin) =>
+    sender(
+      server,
+      method,
+    )('/admin/lesson-explanations').set({ authorization: `Bearer ${by.token}` });
+  const turn = (forLearners: boolean, by = admin) => call('put', by).send({ forLearners });
+
+  it('is off, says whether there is a provider, and is recorded once for each change', async () => {
+    expect((await call('get').expect(200)).body).toEqual({ forLearners: false, available: false });
+    await save();
+    await turn(true).expect(200);
+    expect((await turn(true).expect(200)).body).toEqual({ forLearners: true, available: true });
+    await turn(false).expect(200);
+    const set = (await allAudit(t)).filter(
+      ({ action, organisationId }) =>
+        action === 'ai_provider.lesson_explanations_set' && organisationId === org,
+    );
+    expect(set.map(({ details }) => details)).toHaveLength(2);
+    expect(set.map(({ details }) => details)).toEqual(
+      expect.arrayContaining([{ explanations: 'on' }, { explanations: 'off' }]),
+    );
+  });
+
+  it('is only for somebody with platform.manage, and only for their own company', async () => {
+    await turn(true, await signIn.caller(org, 'manager')).expect(403);
+    const other = await signIn.caller(await seedOrganisation(t.db), 'it_admin');
+    await turn(true, other).expect(200);
+    expect((await call('get')).body).toMatchObject({ forLearners: false });
+  });
+});

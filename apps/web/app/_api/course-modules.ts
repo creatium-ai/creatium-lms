@@ -70,10 +70,25 @@ export const fetchModules = (courseId: string, session?: ApiSession): Promise<Mo
 export const hasNoModules = (answer: ModulesResult): boolean =>
   !answer.ok && answer.kind === 'not_found';
 
+/**
+ * A save counts everyone's progress again before it answers, which takes longer in a large course. It
+ * is saved all the same when nobody waits, and then the next save from that page is refused.
+ */
+const SAVE_TIMEOUT_MS = 30_000;
+
 /** Saves the whole list. Items left out are removed. */
 export const saveModules = (
   courseId: string,
   body: SaveModulesBody,
   session?: ApiSession,
 ): Promise<ModulesResult> =>
-  call({ method: 'PUT', path: pathOf(courseId), body, shape: CourseModules }, session);
+  call(
+    {
+      method: 'PUT',
+      path: pathOf(courseId),
+      body,
+      shape: CourseModules,
+      timeoutMs: SAVE_TIMEOUT_MS,
+    },
+    session,
+  );

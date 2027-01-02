@@ -1,7 +1,12 @@
 import { type Selection, selected } from '../../assessment-skills.js';
 import * as schema from '../../schema.js';
+import {
+  type GroupModeName,
+  type PeerReviewJson,
+  type PollJson,
+  type QuestionSet,
+} from '../../schema.js';
 import { type Opening } from '../items/opening.js';
-import { shownIn } from '../items/shown.js';
 import {
   linkColumns,
   placedColumns,
@@ -16,17 +21,39 @@ export type CourseModuleRow = typeof schema.courseModules.$inferSelect;
 export type CourseItemRow = typeof schema.courseItems.$inferSelect;
 export type CourseItemKindName = CourseItemRow['kind'];
 
+/** How groups do the lesson. In what was sent, left out means that it stays as it is. */
+export interface ItemGroups {
+  groupMode?: GroupModeName | null;
+  groupSetId?: string | null;
+}
+
 /** What an item plays. */
 export type ItemContentValues = Omit<PlacedContent, 'kind'> &
   LinkShown &
+  ItemGroups &
   Selection & {
     kind: CourseItemKindName;
     /** A page has one, and a SCORM package can: what is written around it. */
     pageId?: string | null;
     /** Only an uploaded PDF, Word file or slide deck has one, and no address. */
     fileId?: string | null;
+    /** The files after the first. Left out, what the item has stays while the first is the same. */
+    moreFileIds?: string[];
     /** Only an uploaded video has one, and no address. */
     videoId?: string | null;
+    /** Only a lesson of questions has one. */
+    questionSet?: QuestionSet | null;
+    /** Only a collection has one: its form and settings, as JSON. */
+    collection?: string | null;
+    /** Only an assignment has them. The ways are written as `text,link`. */
+    instructions?: string | null;
+    handInWays?: string | null;
+    /** Only an assignment that other learners review has it. */
+    peerReview?: PeerReviewJson | null;
+    /** Only a poll has one. */
+    poll?: PollJson | null;
+    /** The author did not say whether files can come too: an item that is there stays as it is. */
+    filesNotSaid?: true;
   };
 
 /** Content without an address: the item keeps its uploaded file, and the share to watch changes. */
@@ -38,11 +65,25 @@ export interface KeptFile {
 export const keepsFile = (content: ItemContentValues | KeptFile): content is KeptFile =>
   !('contentUrl' in content);
 
+/** What only an assignment or a poll has. */
+const askedColumns = ({
+  instructions = null,
+  handInWays = null,
+  peerReview = null,
+  poll = null,
+}: ItemContentValues) => ({ instructions, handInWays, peerReview, poll });
+
 export function itemColumns({
   kind,
   pageId = null,
   fileId = null,
+  moreFileIds = [],
   videoId = null,
+  questionSet = null,
+  collection = null,
+  groupMode = null,
+  groupSetId = null,
+  filesNotSaid: _said,
   ...content
 }: ItemContentValues) {
   const skillIds = selected({ kind, ...content });
@@ -52,13 +93,29 @@ export function itemColumns({
     kind,
     pageId,
     fileId,
+    moreFileIds,
     videoId,
+    questionSet,
+    collection,
+    groupMode,
+    groupSetId,
+    ...askedColumns({ kind, ...content }),
     ...(skillIds.length > 0 && { skillIds }),
   };
 }
 
 /** What is not at an address of its own: it was uploaded, or written here. */
-const WITHOUT_ADDRESS: readonly CourseKindName[] = ['scorm', 'cmi5', 'page', 'file'];
+const WITHOUT_ADDRESS: readonly CourseKindName[] = [
+  'scorm',
+  'cmi5',
+  'page',
+  'file',
+  'session',
+  'questions',
+  'collection',
+  'assignment',
+  'poll',
+];
 
 interface Playing {
   kind: CourseKindName;
@@ -81,7 +138,20 @@ export function canBeItem<T extends Playing>(
  * The kinds a learner can open as an item. A coach or roleplay opens only as a whole course yet,
  * so with one as an item nobody could finish the course.
  */
-export const OPENED_ITEM_KINDS = ['link', 'video', 'scorm', 'cmi5', 'page', 'file', 'lti'] as const;
+export const OPENED_ITEM_KINDS = [
+  'link',
+  'video',
+  'scorm',
+  'cmi5',
+  'page',
+  'file',
+  'lti',
+  'session',
+  'questions',
+  'collection',
+  'assignment',
+  'poll',
+] as const;
 
 const canBeOpened = ({ kind }: { kind: CourseKindName }): boolean =>
   (OPENED_ITEM_KINDS as readonly CourseKindName[]).includes(kind);
@@ -108,12 +178,14 @@ export function closedItem(
 }
 
 /** What an author sets on an item. */
-export interface ItemValues extends Selection, Partial<Opening> {
+export interface ItemValues extends Selection, ItemGroups, Partial<Opening> {
   optional?: boolean;
   hidden?: boolean;
   kind: CourseItemKindName;
   title: string;
   description: string | null;
+  /** Shown before it in the outline. Null when there is none. */
+  textAbove?: string | null;
   /** Null for an uploaded package, video or file, and a page. */
   contentUrl: string | null;
   completionRule: CourseItemRow['completionRule'];
@@ -135,8 +207,20 @@ export interface ItemValues extends Selection, Partial<Opening> {
   pageId: string | null;
   /** Only an uploaded PDF, Word file or slide deck has one. Several items can share it. */
   fileId: string | null;
+  /** The files after the first, in order. Left out for none. */
+  moreFileIds?: string[];
   /** Only an uploaded video has one: its file. */
   videoId: string | null;
+  /** Only a lesson of questions has one. */
+  questionSet?: QuestionSet | null;
+  /** Only a collection has one: its form and settings, as JSON. */
+  collection?: string | null;
+  /** Only an assignment has them. The ways are written as `text,link`. */
+  instructions?: string | null;
+  handInWays?: string | null;
+  peerReview?: PeerReviewJson | null;
+  /** Only a poll has one: what it asks. */
+  poll?: PollJson | null;
 }
 
 export interface StoredItem extends ItemValues {
@@ -150,6 +234,8 @@ export interface StoredModule extends Partial<Opening> {
   id: string;
   title: string;
   hidden?: boolean;
+  /** Shown after its last lesson. Null when there is none. */
+  textBelow?: string | null;
   items: StoredItem[];
 }
 
@@ -164,31 +250,6 @@ export interface IncomingModule extends Partial<Opening> {
   id?: string;
   title: string;
   hidden?: boolean;
+  textBelow?: string | null;
   items: IncomingItem[];
-}
-
-interface Holding {
-  hidden?: boolean;
-  items: readonly {
-    optional?: boolean;
-    hidden?: boolean;
-    kind: CourseKindName;
-    durationSeconds: number | null;
-  }[];
-}
-
-export const canLaunchItem = (item: Holding['items'][number]): boolean =>
-  item.kind !== 'video' || item.durationSeconds !== null;
-
-/** Whether a course has lessons, and learners would see none of them. */
-export const isAllHidden = (modules: readonly Holding[]): boolean =>
-  modules.some(({ items }) => items.length > 0) && shownIn(modules).length === 0;
-
-/**
- * A course needs at least one required lesson that learners see, and a known length for each video,
- * a hidden one too: its author can show it at any time.
- */
-export function canBePublished(modules: readonly Holding[]): boolean {
-  const items = modules.flatMap((module) => module.items);
-  return shownIn(modules).some((item) => !item.optional) && items.every(canLaunchItem);
 }

@@ -4,6 +4,7 @@ import { styled } from '@mui/material/styles';
 import { Button, Switch } from '@open-lms/maker-ui';
 import { useId, type JSX } from 'react';
 import { CardTitle, PanelCard } from '../_course/panel-styles';
+import { GradeExtras } from './GradeExtras';
 import { LessonWeights } from './LessonWeights';
 import { useGrades, type GradesProps, type GradesState } from './use-grades';
 
@@ -22,7 +23,7 @@ const Line = styled('div')(({ theme }) => ({
 }));
 
 const COPY = {
-  nothing: 'No lesson here brings a score yet. SCORM, cmi5 and LTI lessons can.',
+  nothing: 'No lesson here brings a score yet. Assignments and SCORM, cmi5 and LTI lessons can.',
   hint: 'A higher weight counts more. Give 0 to a lesson that should not count, or that reports no percentage: the grade would wait for it.',
   nothingCounts: 'Give at least one lesson a weight above 0.',
   changesGrades: 'People already have scores here. Their grades change at once, their scores stay.',
@@ -87,6 +88,7 @@ export function GradeSettings(props: GradesProps): JSX.Element {
         </>
       ) : null}
       {weighs && problem === 'nothing_counts' ? <p role="alert">{COPY.nothingCounts}</p> : null}
+      <GradeExtras state={state} weighs={weighs} />
       {changed ? <SaveChanges state={state} /> : null}
       {outcome && OUTCOME[outcome]}
     </Body>

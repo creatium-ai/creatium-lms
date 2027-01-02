@@ -22,7 +22,7 @@ export interface LearnersFile {
 }
 
 /** Each learner with the names of their teams, as far as the reader may see those. */
-async function withTeams<T extends { userId: string }>(
+export async function withTeams<T extends { userId: string }>(
   db: Database,
   scope: UnitScope,
   learners: readonly T[],

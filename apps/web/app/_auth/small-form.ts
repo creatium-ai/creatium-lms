@@ -4,9 +4,9 @@ import { bytesWithin } from '../_api/bytes-within';
 const MAX_BYTES = 16 * 1024;
 
 /** A form of our sign-in pages. Null when it is none, or larger than one of them can be. */
-export async function smallForm(request: Request): Promise<FormData | null> {
+export async function smallForm(request: Request, maxBytes = MAX_BYTES): Promise<FormData | null> {
   try {
-    const body = request.body && (await bytesWithin(MAX_BYTES, request.body));
+    const body = request.body && (await bytesWithin(maxBytes, request.body));
     if (!body) {
       return null;
     }

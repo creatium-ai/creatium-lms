@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { anyone } from '../../__tests__/every-table-seeds.js';
+import { PDF_BYTES } from '../../__tests__/prior-learning-seeds.js';
 import { seedPersonData, type SeededPersonData } from '../../__tests__/person-data-seeds.js';
 import {
   openTestDb,
@@ -12,6 +13,7 @@ import {
 import { recordAudit } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { exportOwnData, exportPersonData } from '../export.js';
+import { readPersonData } from '../read.js';
 import { GIVEN_TABLES } from '../tables.js';
 import { type PersonRow } from '../types.js';
 
@@ -52,10 +54,53 @@ const records = () =>
 
 describe("one person's data", () => {
   it('has rows of every table in the list', async () => {
-    const { outcome, data } = await readAs(admin, seeded.person.id);
+    const { outcome, data } = await readAs({ ...admin, id: seeded.person.id });
     expect(outcome).toEqual({ ok: true, file: 'the file' });
     expect(Object.keys(data)).toEqual(GIVEN_TABLES.map(({ as }) => as));
     expect(Object.keys(data).filter((as) => data[as].length === 0)).toEqual([]);
+  });
+
+  it('includes coach memory only in the personal download', async () => {
+    const mine = await readAs({ ...admin, id: seeded.person.id });
+    expect(mine.data.details[0]).toHaveProperty('coach_memory_off', false);
+    expect(mine.data.practice_scores[0]).toMatchObject({
+      coach_note: { skills: [{ name: 'Listening' }] },
+    });
+    const theirs = await readAs(admin, seeded.person.id);
+    expect(theirs.data.details[0]).not.toHaveProperty('coach_memory_off');
+    expect(theirs.data.practice_scores[0]).not.toHaveProperty('coach_note');
+  });
+
+  it('gives their private notes to themselves and to no admin', async () => {
+    const { data } = await readAs({ ...admin, id: seeded.person.id });
+    expect(data.lesson_notes).toEqual([
+      expect.objectContaining({
+        text: 'Ask about the rye oven',
+        at_seconds: 83,
+        course: expect.stringMatching(/^Bread/),
+      }),
+    ]);
+    const asked = await readAs(admin, seeded.person.id);
+    expect(asked.outcome.ok).toBe(true);
+    expect(asked.data).not.toHaveProperty('lesson_notes');
+    expect(JSON.stringify(asked.data)).not.toContain('rye oven');
+    const others = GIVEN_TABLES.filter(({ onlyForOneself }) => !onlyForOneself);
+    expect(Object.keys(asked.data)).toEqual(others.map(({ as }) => as));
+  });
+
+  it('has the messages they wrote only when they ask for it themselves', async () => {
+    const { data } = await readAs({ ...admin, id: seeded.person.id });
+    expect(Object.keys(data)).toEqual(GIVEN_TABLES.map(({ as }) => as));
+    expect(data.messages).toEqual([
+      {
+        body: 'Is the oven free? I also asked [left out]',
+        created_at: expect.any(String),
+        deleted_at: null,
+      },
+    ]);
+    const { data: forAdmin } = await readAs(admin, seeded.person.id);
+    expect(forAdmin.messages).toBeUndefined();
+    expect(JSON.stringify(forAdmin)).not.toContain('Is the oven free?');
   });
 
   it('keeps anonymous feedback separate and gives only the named answers of this learner', async () => {
@@ -69,6 +114,63 @@ describe("one person's data", () => {
       },
     ]);
     expect(JSON.stringify(data)).not.toContain('Anonymous feedback');
+  });
+
+  it('gives an answer without a name only to the person who picked it', async () => {
+    const theirs = await readAs(admin, seeded.person.id);
+    expect(theirs.data.poll_answers).toMatchObject([
+      { question: 'What would help you most?', picked: ['Practice calls'] },
+    ]);
+    expect(JSON.stringify(theirs.data.poll_answers)).not.toContain('Anonymous poll');
+    const own = await readAs({ ...admin, id: seeded.person.id });
+    expect(own.data.poll_answers.map(({ question }) => question).sort()).toEqual([
+      'Anonymous poll',
+      'What would help you most?',
+    ]);
+  });
+
+  it('gives the reviews they wrote and got for an assignment, and never of whom', async () => {
+    const { data } = await readAs({ ...admin, id: seeded.person.id });
+    const [written] = data.reviews_given;
+    expect(data.reviews_given).toHaveLength(1);
+    expect(written.answers).toEqual([{ question: 'What is good?', words: 'What I wrote' }]);
+    expect(Object.keys(written).sort()).toEqual(['answers', 'given_at', 'lesson', 'sent_at']);
+    expect(data.assignment_hand_ins).toMatchObject([
+      { reviews_of_learners: [[{ question: 'What is good?', words: 'What I was told' }]] },
+    ]);
+  });
+
+  it('takes the email addresses of others out of what was typed around lessons', async () => {
+    const mixed = await seedOrganisation(t.db);
+    const { person } = await seedPersonData(t.db, mixed);
+    const said = 'Ask otto@corp.test first';
+    const [{ email }] = await t.db
+      .select({ email: schema.users.email })
+      .from(schema.users)
+      .where(eq(schema.users.id, person.id));
+    const answers = JSON.stringify([{ question: said, words: said }]);
+    for (const change of [
+      sql`update hand_ins set body = ${`${said}, or ${email}`}, comment = ${said},
+            decision = 'revise', reviewed_at = now() where organisation_id = ${mixed}`,
+      sql`update peer_reviews set answers = ${answers}::jsonb where organisation_id = ${mixed}`,
+      sql`update hand_in_files set name = 'otto@corp.test.pdf' where organisation_id = ${mixed}`,
+      sql`update course_items set poll = replace(poll::text, 'Practice calls', ${said})::jsonb
+          where organisation_id = ${mixed} and poll is not null`,
+    ]) {
+      await t.db.execute(change);
+    }
+    const { data } = await readAs({ ...admin, organisationId: mixed, id: person.id });
+    const clean = 'Ask [left out] first';
+    const review = [{ question: clean, words: clean }];
+    expect(data.assignment_hand_ins).toMatchObject([
+      { body: `${clean}, or ${email}`, comment: clean, reviews_of_learners: [review] },
+    ]);
+    expect(data.reviews_given).toMatchObject([{ answers: review }]);
+    expect(data.assignment_files).toMatchObject([{ name: '[left out]' }]);
+    expect(data.poll_answers.map(({ picked }) => picked)).toContainEqual([clean]);
+    expect(JSON.stringify(data)).not.toContain('otto@corp.test');
+    // Why a score was corrected can name others too, and is not in the file at all.
+    expect(data.corrected_scores[0]).not.toHaveProperty('reason');
   });
 
   it('gives what they wrote in a survey without the address of anybody else', async () => {
@@ -100,6 +202,17 @@ describe("one person's data", () => {
     expect(own.sort()).toEqual(names.map((name, at) => [name, values[at]]));
   });
 
+  it('says that they have a direct manager, without a name, and their first day', async () => {
+    const { data } = await readAs(admin, seeded.person.id);
+    expect(data.work).toEqual([
+      {
+        direct_manager: 'a colleague',
+        start_date: '2024-03-01',
+        updated_at: expect.any(String),
+      },
+    ]);
+  });
+
   it('names nobody else, and has no secret', async () => {
     const text = JSON.stringify((await readAs(admin, seeded.person.id)).data);
     const everybody = await t.db.select().from(schema.users);
@@ -113,6 +226,42 @@ describe("one person's data", () => {
     expect(theirs.filter((one) => text.includes(one))).toEqual([]);
     expect(seeded.secrets.filter((one) => text.includes(one))).toEqual([]);
     expect(text).toContain(seeded.person.email);
+  });
+
+  it('gives what they typed in lessons without the address of anybody else', async () => {
+    const organisationId = await seedOrganisation(t.db);
+    const { person } = await seedPersonData(t.db, organisationId);
+    const said = `Ask otto@corp.test or ${person.email}`;
+    const word = { fieldId: randomUUID(), label: 'Word', value: said };
+    const answer = { optionIds: [], words: [said], right: false };
+    const { collectionEntries, courseTerms, learnerNotes, questionTries } = schema;
+    const { db } = t;
+    await db
+      .update(collectionEntries)
+      .set({ answers: [word] })
+      .where(eq(collectionEntries.organisationId, organisationId));
+    await db
+      .update(courseTerms)
+      .set({ term: said, meaning: said })
+      .where(eq(courseTerms.organisationId, organisationId));
+    await db
+      .update(learnerNotes)
+      .set({ text: said })
+      .where(eq(learnerNotes.organisationId, organisationId));
+    await db
+      .update(questionTries)
+      .set({ answers: [answer] })
+      .where(eq(questionTries.organisationId, organisationId));
+    const read: Read = {};
+    const owner = { organisationId, userId: person.id, isOneself: true };
+    await readPersonData(t.db, owner, ({ as }, rows) => {
+      read[as] = [...(read[as] ?? []), ...rows];
+    });
+    const kept = `Ask [left out] or ${person.email}`;
+    expect(read.collection_entries).toMatchObject([{ answers: [{ ...word, value: kept }] }]);
+    expect(read.suggested_terms).toMatchObject([{ term: kept, meaning: kept }]);
+    expect(read.lesson_notes).toMatchObject([{ text: kept }]);
+    expect(read.question_tries).toMatchObject([{ answers: [{ ...answer, words: [kept] }] }]);
   });
 
   it('says where, what and by whom, in names', async () => {
@@ -142,6 +291,12 @@ describe("one person's data", () => {
     );
     expect(added).toHaveLength(5);
     expect(data.consent_history.map(({ by }) => by).sort()).toEqual(['an admin', 'the person']);
+    expect(data.learning_from_elsewhere).toMatchObject([{ title: 'First aid', state: 'waiting' }]);
+    const [file] = data.files_from_elsewhere;
+    expect(Buffer.from(String(file.bytes), 'base64')).toEqual(PDF_BYTES);
+    expect(data.skill_plan_history).toMatchObject([
+      { by: 'a reviewer', skill: expect.stringMatching(/^Kneading/), step: 'target' },
+    ]);
   });
 
   it('says for which day a course was marked as completed, and not why or by whom', async () => {
@@ -309,4 +464,16 @@ it('says that own fields were changed, without the ids of the fields', async () 
   const { data } = await readAs({ ...admin, id });
   const details = { changed: ['ownFields'] };
   expect(data.log.map((record) => record.details)).toEqual([details, details]);
+});
+
+it('still has what was picked in a poll before the course was renewed', async () => {
+  const picked = async (actor: typeof admin, personId?: string) =>
+    (await readAs(actor, personId)).data.poll_answers.map(({ question }) => question).sort();
+  const own = { ...admin, id: seeded.person.id };
+  const before = [await picked(own), await picked(admin, seeded.person.id)];
+  await t.db
+    .execute(sql`update attempts set past_item_id = item_id, item_id = null, number = -number
+    where id in (select attempt_id from poll_answers)`);
+  expect(before.map((questions) => questions.length)).toEqual([2, 1]);
+  expect([await picked(own), await picked(admin, seeded.person.id)]).toEqual(before);
 });

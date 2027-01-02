@@ -1,6 +1,6 @@
 import express, { type Express } from 'express';
 import helmet from 'helmet';
-import { type Database } from '@open-lms/db';
+import { judgeGradesWith, type Database } from '@open-lms/db';
 import { httpLogger } from '@open-lms/logger';
 import { checkCompany, checkNoMoveFinishing, signInNotWired } from './auth/authenticate.js';
 import { databaseOf } from './database-of.js';
@@ -9,7 +9,9 @@ import { assignRequestId, logTo, requestFields, silentLog } from './http/request
 import { createApi, type Api } from './http/route.js';
 import { ltiContext, ltiFromEnv, type LtiContext } from './lti/context.js';
 import { mountLti } from './lti/endpoint.js';
+import { withLtiVisitors } from './lti/visitor.js';
 import { notWorking } from './not-working.js';
+import { passesCourse } from './progress/course-grades.js';
 import { registerConnection } from './mcp/discovery.js';
 import { mountAssistants } from './mcp/mount.js';
 import { NO_AI_PROVIDERS } from './modules/ai-provider/settings.js';
@@ -23,27 +25,27 @@ import { registerPageDraft } from './routes/page-draft.js';
 import { startMail } from './mail/start.js';
 import { registerJobRoutes } from './routes/jobs.js';
 import { registerMailRoutes } from './routes/mail.js';
-import { registerCompanyPolicyRoutes } from './routes/company-policies.js';
-import { registerMyCompanyPolicyRoutes } from './routes/my-company-policies.js';
+import { registerCloudFileRoutes } from './routes/cloud-files.js';
+import { registerMyCloudFileRoutes } from './routes/my-cloud-files.js';
+import { registerCompanyRegistration } from './routes/company-registration.js';
+import { registerCompanyOwnRoutes } from './routes/company-own.js';
 import { registerNotificationRoutes } from './routes/notifications.js';
 import { registerMcpSettings } from './routes/mcp-settings.js';
 import { registerCreatiumRoutes } from './routes/creatium.js';
+import { registerMeetings } from './routes/session-room.js';
 import { registerContentRoutes } from './routes/content.js';
 import { registerAuditEventRoutes } from './routes/audit-events.js';
 import { registerAiCoachRoutes } from './routes/ai-coach.js';
 import { registerBrandRoutes } from './routes/brand.js';
 import { registerCompanyRoutes } from './routes/companies.js';
 import { registerConsentRoutes } from './routes/consents.js';
-import { registerContextLaunchRoutes } from './routes/context-launch.js';
 import { registerConnectorAppRoutes } from './routes/connector-apps.js';
 import { registerContextPolicyRoutes } from './routes/context-policy.js';
 import { registerDataExportRoutes } from './routes/data-export.js';
 import { registerFirstAdminRoutes } from './routes/first-admin.js';
 import { registerGroupRoleMappingRoutes } from './routes/group-role-mappings.js';
 import { registerGroupRoutes } from './routes/groups.js';
-import { registerLaunchKeyRoutes } from './routes/launch-keys.js';
-import { registerLibraryRoutes } from './routes/library.js';
-import { registerLtiToolRoutes } from './routes/lti-tools.js';
+import { registerLaunchRoutes } from './routes/launches.js';
 import { registerMoveInRoutes } from './routes/move-in.js';
 import { registerMoveOutRoutes } from './routes/move-out.js';
 import { registerPausedMoveRoutes } from './routes/paused-move.js';
@@ -52,6 +54,7 @@ import { registerMyConnectorRoutes } from './routes/my-connectors.js';
 import { registerOpenApiRoutes } from './routes/openapi.js';
 import { registerOrgTreeRoutes } from './routes/org-tree.js';
 import { registerOverviewRoutes } from './routes/overview.js';
+import { registerMaterialRoutes, registerToolRoutes } from './routes/outside-tools.js';
 import { registerPeopleRoutes } from './routes/people.js';
 import { registerProfileRoutes } from './routes/profile.js';
 import { registerSetupRoutes } from './routes/setup.js';
@@ -101,29 +104,16 @@ function registerDataRoutes(
   const ai = options.aiProviders ?? NO_AI_PROVIDERS;
   const maker = { ai, ...(options.coursePictures ?? PICTURE_DEFAULTS) };
   registerContentRoutes(api, db, lti, { ...options, maker, webOrigin: invites.webOrigin });
-  registerLtiToolRoutes(api, db, lti);
-  registerLibraryRoutes(api, db, lti);
+  registerToolRoutes(api, { db, lti, webhooks: options.webhooks, webOrigin: invites.webOrigin });
+  registerMaterialRoutes(api, db, lti);
   registerAiProviderRoutes(api, db, ai);
   registerCreatiumRoutes(api, db, options.creatium ?? NO_CREATIUM, options.scorm !== undefined);
+  registerMeetings(api, db, options.meetings);
   registerPageDraft(api, db, ai);
   registerMailRoutes(api, db, options.mail, invites);
   registerJobRoutes(api, db, options.jobWorkers);
   registerNotificationRoutes(api, db, options.pushEnabled);
-  registerCompanyPolicyRoutes(api, db);
-  registerMyCompanyPolicyRoutes(api, db);
-}
-
-/** The launch routes exist only on an install that holds a launch key. */
-function registerLaunchRoutes(api: Api, options: AppOptions): void {
-  const { launchKey } = options;
-  if (!launchKey) {
-    return;
-  }
-  registerLaunchKeyRoutes(api, launchKey);
-  registerContextLaunchRoutes(api, databaseOf(options), {
-    key: launchKey,
-    installMode: options.contextInstallMode,
-  });
+  registerCompanyOwnRoutes(api, db);
 }
 
 /** The connector routes exist only while connectors are on. */
@@ -133,10 +123,17 @@ function registerConnectors(api: Api, options: AppOptions): void {
     const db = databaseOf(options);
     registerConnectorAppRoutes(api, db, connectors);
     registerMyConnectorRoutes(api, db, connectors);
+    registerCloudFileRoutes(api, db, connectors, options);
+    registerMyCloudFileRoutes(api, db, connectors);
   }
 }
 
+/** Who is asking: a person of this LMS, or somebody another LMS sent for one course. */
+const signInOf = ({ db, authenticate = signInNotWired }: AppOptions) =>
+  checkCompany(db, withLtiVisitors(db, authenticate));
+
 export function createApp(given: AppOptions = {}): Express {
+  judgeGradesWith(passesCourse);
   const options = withMail(given);
   const app = express();
   app.use(assignRequestId);
@@ -147,12 +144,12 @@ export function createApp(given: AppOptions = {}): Express {
     });
   }
   app.use(helmet());
-  const authenticate = checkCompany(options.db, options.authenticate ?? signInNotWired);
+  const authenticate = signInOf(options);
   const log = options.logger ? logTo(options.logger) : silentLog;
   const mayChange = checkNoMoveFinishing(options.db);
   const api = createApi(app, authenticate, log, mayChange, options.running);
   registerStatusRoutes(api, options.readiness, notWorking(options));
-  registerLaunchRoutes(api, options);
+  registerLaunchRoutes(api, databaseOf(options), options);
   const signUp = registerManyLms(api, databaseOf(options), options, log);
   registerConnection(api, databaseOf(options), options.mcp);
   registerMcpSettings(api, databaseOf(options), options.mcp);
@@ -160,7 +157,8 @@ export function createApp(given: AppOptions = {}): Express {
   const lti = ltiContext(databaseOf(options), options.lti ?? ltiFromEnv(), log);
   const invites = registerWaysIn(api, databaseOf(options), options, { signUp, log });
   registerDataRoutes(api, databaseOf(options), { lti, invites }, options);
-  registerCompanyRoutes(api, databaseOf(options), app);
+  const joining = registerCompanyRegistration(api, databaseOf(options), { invites, log });
+  registerCompanyRoutes(api, databaseOf(options), app, joining);
   registerMoveOutRoutes(api, databaseOf(options), options.media);
   registerMoveInRoutes(api, options.moveIn);
   registerPausedMoveRoutes(app, databaseOf(options), options.authenticate, log);

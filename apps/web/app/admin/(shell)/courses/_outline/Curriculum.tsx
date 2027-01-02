@@ -1,16 +1,18 @@
 'use client';
 
 import { ChevronDownIcon } from '@open-lms/maker-ui';
-import { useId, useState, type JSX, type ReactNode } from 'react';
+import { Fragment, useId, useState, type JSX, type ReactNode } from 'react';
 import { moduleName, placeName } from '../../../../_api/module-name';
 import { usePageLms } from '../../../../_lms/use-page-lms';
 import { forLms } from '../../../../_lms/page-param';
 import { VisuallyHidden } from '../../../_ui/parts';
+import { AddonIcon } from '../_addons/AddonIcon';
+import { useAddonOf, type LessonAddon } from '../_addons/LessonAddons';
 import { itemLabel } from '../_copy/courses';
 import type { CurriculumItem, CurriculumModule } from './course-modules';
-import { KindIcon } from './KindIcon';
 import { LessonPreview } from './LessonPreview';
 import { OpeningLine } from '../_modules/OpeningLine';
+import { partsOf, PartsContext } from '../_modules/parts';
 import { moduleLine } from './module-line';
 import { EmptyModule } from './module-styles';
 import { NewTabName } from './NewTabName';
@@ -78,13 +80,18 @@ interface ItemProps {
   inHidden?: boolean;
 }
 
+/** An add-on is called by its own name. */
+const typeOf = (item: CurriculumItem, addon?: LessonAddon): string =>
+  addon ? addon.name : itemLabel(item);
+
 function Item({ item, look, inHidden }: ItemProps): JSX.Element {
-  const type = itemLabel(item);
+  const addon = useAddonOf(item.toolId);
+  const type = typeOf(item, addon);
   const Sign = look === 'rows' ? R.Kind : S.KindTile;
   return (
     <S.Item>
       <Sign>
-        <KindIcon kind={item.activity ?? item.kind} />
+        <AddonIcon addon={addon} kind={item.activity ?? item.kind} />
       </Sign>
       <S.ItemText>
         <ItemName item={item} quiet={item.hidden ?? inHidden} />
@@ -167,8 +174,12 @@ function Module({ module, place, alone, look }: ModuleProps): JSX.Element {
       <S.ModuleBody id={list} hidden={!isOpen} data-named={title !== null && look === 'cards'}>
         <Items>
           {items.map((item) => (
-            <Item key={item.key} item={item} look={look} inHidden={module.hidden} />
+            <Fragment key={item.key}>
+              {item.textAbove && <S.Between>{item.textAbove}</S.Between>}
+              <Item item={item} look={look} inHidden={module.hidden} />
+            </Fragment>
           ))}
+          {module.textBelow && <S.Between>{module.textBelow}</S.Between>}
         </Items>
         {items.length === 0 ? <EmptyModule>{COPY.emptyModule}</EmptyModule> : null}
       </S.ModuleBody>
@@ -190,22 +201,24 @@ export function Curriculum(props: CurriculumProps): JSX.Element {
   const { modules, labelledBy, problem, look = 'cards' } = props;
   const [Modules, Empty] = look === 'rows' ? [R.Modules, R.Empty] : [S.Modules, S.Empty];
   return (
-    <Modules aria-labelledby={labelledBy}>
-      {problem}
-      {modules.length === 0 && !problem ? (
-        <Empty>
-          <S.Soft>{COPY.empty}</S.Soft>
-        </Empty>
-      ) : null}
-      {(problem ? [] : modules).map((module, index) => (
-        <Module
-          key={module.key}
-          module={module}
-          place={index + 1}
-          alone={modules.length === 1}
-          look={look}
-        />
-      ))}
-    </Modules>
+    <PartsContext.Provider value={{ parts: partsOf(modules), choices: [] }}>
+      <Modules aria-labelledby={labelledBy}>
+        {problem}
+        {modules.length === 0 && !problem ? (
+          <Empty>
+            <S.Soft>{COPY.empty}</S.Soft>
+          </Empty>
+        ) : null}
+        {(problem ? [] : modules).map((module, index) => (
+          <Module
+            key={module.key}
+            module={module}
+            place={index + 1}
+            alone={modules.length === 1}
+            look={look}
+          />
+        ))}
+      </Modules>
+    </PartsContext.Provider>
   );
 }

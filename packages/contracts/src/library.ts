@@ -75,7 +75,16 @@ export const LibraryContent = z.discriminatedUnion('kind', [
   Lti,
 ]);
 export type LibraryContent = z.infer<typeof LibraryContent>;
-const LibraryReadContent = z.union([LibraryContent, z.object({ kind: z.enum(['scorm', 'cmi5']) })]);
+const LibraryReadContent = z.union([
+  LibraryContent,
+  z.object({
+    kind: z.enum(['scorm', 'cmi5']),
+    /** A content package, as in a course. */
+    untracked: z.literal(true).optional(),
+    /** Interactive content made with H5P. */
+    format: z.literal('h5p').optional(),
+  }),
+]);
 
 export const LibraryItemParams = z.object({ libraryItemId: z.guid() });
 export type LibraryItemParams = z.infer<typeof LibraryItemParams>;

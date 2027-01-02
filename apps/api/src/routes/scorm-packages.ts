@@ -9,10 +9,11 @@ import {
   type ScormPackageRow,
 } from '@open-lms/db';
 import { type Api } from '../http/route.js';
+import { checkH5pPlays } from '../scorm/h5p/taken.js';
+import { type ScormContent } from '../scorm/launch.js';
 import { type FoundPackage } from '../scorm/package/import.js';
 import { type Lesson, type PackageLaunch, SCORM_MANIFEST } from '../scorm/package/manifest.js';
 import { refuse } from '../scorm/package/problems.js';
-import { type ObjectStore } from '../storage/object-store.js';
 import { iso } from './course-shapes.js';
 import { type PackageUpload, type StoredPackage } from './package-import.js';
 import { type Place } from './package-place.js';
@@ -116,6 +117,12 @@ export const CREATIUM_LESSON: typeof SCORM_UPLOAD = {
   add: (db, actor, stored, launch) => added(db, actor, stored, launch, true),
 };
 
-export function registerScormPackageRoutes(api: Api, db: () => Database, store?: ObjectStore) {
-  registerPackageUpload(api, db, store, SCORM_UPLOAD);
+export function registerScormPackageRoutes(api: Api, db: () => Database, scorm?: ScormContent) {
+  registerPackageUpload(api, db, scorm?.store, {
+    ...SCORM_UPLOAD,
+    check: (found, place) => {
+      checkH5pPlays(found.launch, scorm?.playsH5p);
+      checkLessons(found, place);
+    },
+  });
 }

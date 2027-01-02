@@ -219,7 +219,7 @@ describe('uploading a package into a module', () => {
   const said = () => screen.getByRole('dialog').textContent;
   const openPackage = async (module: string) => {
     await press(E.addItemTo(module));
-    await press(/^SCORM or cmi5/);
+    await press(/^SCORM, cmi5 or H5P/);
   };
   const choosePackage = async (module: string) => {
     await openPackage(module);

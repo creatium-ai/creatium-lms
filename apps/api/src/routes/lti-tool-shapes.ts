@@ -4,7 +4,12 @@ import {
   type LtiToolInput,
   type LtiPlatformKey,
 } from '@open-lms/contracts';
-import { type LtiToolRow, type LtiToolValues, type PlatformKeyRow } from '@open-lms/db';
+import {
+  type ShownAddon,
+  type LtiToolRow,
+  type LtiToolValues,
+  type PlatformKeyRow,
+} from '@open-lms/db';
 import { lti } from '@open-lms/standards';
 import { ApiError } from '../errors.js';
 import { type LtiSettings } from '../lti/settings.js';
@@ -19,13 +24,11 @@ const KEY_PROBLEMS: Record<lti.ToolKeyRefusal, string> = {
 const invalid = (path: string, message: string) =>
   new ApiError('validation_failed', 'The tool could not be saved', [{ path, message }]);
 
-type Addresses = Pick<LtiToolInput, 'loginUrl' | 'redirectUris' | 'targetLinkUri'> & {
-  'key.url'?: string;
-  deepLinkUrl?: string;
-};
-
 // Launches carry an id_token and tokens a bearer secret: in the clear, anyone on the way has them.
-function checkHttps(addresses: Partial<Addresses>, settings: LtiSettings): void {
+export function checkHttps(
+  addresses: Readonly<Record<string, string | string[] | undefined>>,
+  settings: LtiSettings,
+): void {
   if (settings.allowHttpTools) {
     return;
   }
@@ -69,7 +72,13 @@ export async function toToolValues(
   return { ...rest, ...(key ? await keyColumns(key) : {}) };
 }
 
-export function toLtiTool(row: LtiToolRow, settings: LtiSettings): LtiTool {
+const toAddon = ({ maker, domain, stopped }: ShownAddon) => ({
+  maker,
+  domain,
+  ...(stopped && { stopped }),
+});
+
+export function toLtiTool(row: LtiToolRow, settings: LtiSettings, addon?: ShownAddon): LtiTool {
   const { publicUrl } = settings;
   return {
     id: row.id,
@@ -83,6 +92,8 @@ export function toLtiTool(row: LtiToolRow, settings: LtiSettings): LtiTool {
       : { kind: 'jwks_url', url: row.jwksUrl as string },
     custom: row.custom,
     allowedFields: row.allowedFields,
+    roster: row.roster,
+    ...(addon && { addon: toAddon(addon) }),
     platform: {
       issuer: publicUrl,
       clientId: row.clientId,

@@ -78,8 +78,8 @@ function useJoin(join: JoinWithCode, courseId: string | undefined) {
 
 interface QuestionProps {
   join: JoinWithCode;
-  /** The course that asks, or none: then any course the code opens. */
-  course?: { id: string; title: string };
+  /** The course that asks, or none: then any course the code opens. No title: it is not listed. */
+  course?: { id: string; title?: string };
   onClose: () => void;
 }
 
@@ -183,7 +183,7 @@ function AskForCode({ course, className, label }: AskProps): JSX.Element | null 
         type="button"
         {...(course && { [ENROLL]: true })}
         className={className}
-        aria-label={course && `${label}: ${course.title}`}
+        aria-label={course?.title && `${label}: ${course.title}`}
         onClick={() => setOpen(true)}
       >
         {label}

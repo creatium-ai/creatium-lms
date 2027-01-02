@@ -1,5 +1,6 @@
 import { LtiToolCheck, LtiToolParams } from '@open-lms/contracts';
 import { findLtiTool, type Database } from '@open-lms/db';
+import { isStopped } from '../addons/stopped.js';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { type LtiContext } from '../lti/context.js';
@@ -16,17 +17,20 @@ export function registerLtiToolCheck(api: Api, db: () => Database, lti: () => Lt
     access: 'platform.manage',
     params: LtiToolParams,
     response: LtiToolCheck,
-    errors: ['not_found', 'too_many_requests', 'lti_unavailable'],
+    errors: ['not_found', 'conflict', 'too_many_requests', 'lti_unavailable'],
     handler: async ({ principal, params }) => {
-      const { checkLimit, toolFetch } = lti();
+      const ctx = lti();
       const tool = await findLtiTool(db(), principal.organisationId, params.toolId);
       if (!tool) {
         throw new ApiError('not_found', 'There is no such LTI tool');
       }
-      if (!checkLimit(principal.organisationId)) {
+      if (await isStopped(ctx, tool.id, 'test')) {
+        throw new ApiError('conflict', 'This add-on is stopped');
+      }
+      if (!ctx.checkLimit(principal.organisationId)) {
         throw new ApiError('too_many_requests', 'Too many tests. Try again in a minute.');
       }
-      return checkTool(tool, toolFetch);
+      return checkTool(tool, ctx.toolFetch);
     },
   });
 }

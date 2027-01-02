@@ -4,6 +4,7 @@ import type { AddressParams } from '../../../../_list/search-state';
 import { gradebookSearchRefused, parseGradebook } from '../../../courses/_gradebook/address';
 import { GradebookScreen } from '../../../courses/_gradebook/GradebookScreen';
 import { loadGradebook } from '../../../courses/_gradebook/load';
+import { mayCorrect } from '../../../courses/_gradebook/may-correct';
 
 interface PageProps {
   params?: Promise<{ id?: string }>;
@@ -26,6 +27,7 @@ export default adminPage('analytics', async ({ me }, props: PageProps | undefine
       }
       refusedSearch={gradebookSearchRefused(query)}
       everyone={me.permissions.includes('progress.read')}
+      mayCorrect={mayCorrect(me)}
     />
   );
 });

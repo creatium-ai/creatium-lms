@@ -7,6 +7,7 @@ import { answer } from './answer.js';
 import { whoMayCall, type Access, type Authenticate, type Reach } from './access.js';
 import { checkMediaType, readBody } from './body.js';
 import { clientAddress } from './client-address.js';
+import { keepToCourse } from './only-course.js';
 import { checkCacheControl } from './cache-control.js';
 import { checkMcpFlag, type McpFlag } from './mcp-flag.js';
 import { rawBodyOf, type RawBody } from './raw-body.js';
@@ -14,7 +15,7 @@ import { keepShapes, type ForTheDocument } from './route-shapes.js';
 import { goneSignal, requestIdOf, requestLog, silentLog, type Log } from './request-context.js';
 import { runningWork, type RunningWork } from '../running-work.js';
 
-export { allows, anyOf, overUnits } from './access.js';
+export { allows, anyOf, changesOverUnits, overUnits } from './access.js';
 export type { Access, AnyOf, Authenticate, UnitAccess } from './access.js';
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 type Part = 'params' | 'query' | 'body';
@@ -183,6 +184,9 @@ function routeRunner<A extends Access, P, Q, B, R>(
     const routeLog = requestLog(log, res);
     const refused = () => logRefusal(routeLog, spec, sources.params);
     const caller = await whoMayCall(spec.access, req, res, as, refused);
+    if (caller.principal) {
+      keepToCourse(caller.principal, spec, sources.params);
+    }
     if (caller.principal && spec.method !== 'get' && !spec.whileMoveFinishes) {
       await requireMayChange(caller.principal.organisationId);
     }

@@ -7,6 +7,7 @@ import {
   CompanyPolicyChangesBody,
   isSamePolicy,
   NewCompanyPolicyBody,
+  policyWords,
   SAY_ACCEPT_AGAIN,
   StopPolicyBody,
   type CompanyPolicy,
@@ -24,6 +25,8 @@ interface Kept extends Omit<CompanyPolicy, 'accepted' | 'people'> {
 interface Caller {
   token: string;
   actorId: string;
+  /** What a list is asked for, in small letters. */
+  search: string;
 }
 
 const ADMIN = '/company-policies';
@@ -192,14 +195,29 @@ function forPerson(policy: Kept, person: string) {
   };
 }
 
+const textOf = ({ content }: Kept): string => {
+  if (content.kind === 'page') {
+    return policyWords(content.doc);
+  }
+  return content.kind === 'text' ? content.text : '';
+};
+
+/** What a person may read, or those with the words in the title or the text. */
+function mine(published: Kept[], person: string, search: string): Answer {
+  const found = published.filter((policy) =>
+    `${policy.title}\n${textOf(policy)}`.toLowerCase().includes(search),
+  );
+  return ok({ items: found.map((policy) => forPerson(policy, person)) });
+}
+
 async function answerMine(
   req: IncomingMessage,
-  { token, actorId }: Caller,
+  { token, actorId, search }: Caller,
   [id, part]: string[],
 ): Promise<Answer> {
   const published = listOf(token).filter(({ version, stoppedAt }) => version > 0 && !stoppedAt);
   if (id === undefined) {
-    return ok({ items: published.map((policy) => forPerson(policy, actorId)) });
+    return mine(published, actorId, search);
   }
   if (id === 'open') {
     return openFor(published, actorId);
@@ -231,7 +249,7 @@ export const isCompanyPoliciesPath = (path: string): boolean =>
 export async function answerCompanyPolicies(
   req: IncomingMessage,
   res: ServerResponse,
-  { pathname }: URL,
+  { pathname, searchParams }: URL,
 ): Promise<void> {
   const who = whoCalls(req);
   if (!('token' in who)) {
@@ -240,5 +258,6 @@ export async function answerCompanyPolicies(
   }
   const start = pathname.startsWith(ADMIN) ? ADMIN : MINE;
   const rest = pathname.slice(start.length).split('/').slice(1);
-  send(res, await (start === ADMIN ? answerAdmin : answerMine)(req, who, rest));
+  const caller = { ...who, search: searchParams.get('search')?.toLowerCase() ?? '' };
+  send(res, await (start === ADMIN ? answerAdmin : answerMine)(req, caller, rest));
 }

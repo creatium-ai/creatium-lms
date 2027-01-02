@@ -2,6 +2,7 @@
 
 import {
   Menu,
+  SearchIcon,
   ShellAccount,
   ShellAccountButton,
   touchTarget,
@@ -11,6 +12,8 @@ import {
 import { styled } from '@mui/material/styles';
 import { useEffect, useRef, useState, type JSX } from 'react';
 import { ACCOUNT_PATH } from '../_menu/settings-entries';
+import { useSearchLine } from '../_search/AdminSearch';
+import { SEARCH_COPY } from '../_search/copy';
 import { LEARNER_HOME } from '../../(learner)/_ui/routes';
 import { MY_LMS_PATH, MY_LMS_TITLE } from '../../_lms/paths';
 import type { AdminIconName } from '../_menu/menu';
@@ -55,6 +58,22 @@ function accountItems(
   return items;
 }
 
+/** The search, while a low window has no room for it under the logo. */
+function useSearchItem(): MenuEntry[] {
+  const line = useSearchLine();
+  return line
+    ? [
+        {
+          id: 'search',
+          label: SEARCH_COPY.title,
+          hint: line.keys,
+          icon: <SearchIcon size={18} />,
+          onSelect: line.open,
+        },
+      ]
+    : [];
+}
+
 /** The menu opens without it meanwhile: nobody waits for a line of it. */
 function useWay(coming: Promise<ConnectWay | null> | undefined): ConnectWay | null {
   const [way, setWay] = useState<ConnectWay | null>(null);
@@ -75,7 +94,7 @@ export function AccountMenu({ person, signOutPath, connect }: AccountMenuProps):
   // At the rail's foot the menu opens beside the rail; in the phone bar it drops down.
   const isPhone = useShellLayout() === 'phone';
   const signOut = signOutPath === null ? null : () => signOutForm.current?.requestSubmit();
-  const items = accountItems(person, way, signOut);
+  const items = [...useSearchItem(), ...accountItems(person, way, signOut)];
   return (
     <>
       <Menu

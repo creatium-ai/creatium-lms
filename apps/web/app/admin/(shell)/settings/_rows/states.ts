@@ -2,13 +2,19 @@ import 'server-only';
 import { AI_PROVIDER_NAMES } from '@open-lms/contracts';
 import { readAiCoachToEdit } from '../../../../_api/ai-coach';
 import { fetchAiProviders } from '../../../../_api/ai-provider';
+import { fetchBadges } from '../../../../_api/badges';
 import { fetchPolicies } from '../../../../_api/company-policies';
+import { fetchBackupSettings } from '../../../../_api/course-backups';
 import { fetchConnectorApps } from '../../../../_api/connector-apps';
+import { fetchCommunitySettings } from '../../../../_api/community';
 import { fetchCreatium } from '../../../../_api/creatium';
+import { fetchMeetingServer } from '../../../../_api/meeting-server';
 import { fetchLtiTools } from '../../../../_api/lti-tools';
 import { loadMailSettings } from '../../../../_api/mail';
 import { fetchMcpSettings } from '../../../../_api/mcp-settings';
+import { fetchMessageSettings } from '../../../../_api/messages';
 import { fetchSetup } from '../../../../_api/setup';
+import { fetchWebhooks } from '../../../../_api/webhooks';
 import type { RowStates } from '../../../_ui/settings';
 
 const NOT_SET_UP = 'Not set up';
@@ -62,6 +68,15 @@ async function creatium(): Promise<string | null> {
   return status === 'ready' && key && !key.unreadable ? 'Key saved' : NOT_SET_UP;
 }
 
+async function meetings(): Promise<string | null> {
+  const answer = await fetchMeetingServer();
+  if (!answer.ok) {
+    return null;
+  }
+  const { status, server } = answer.data;
+  return status === 'ready' && server && !server.unreadable ? 'Connected' : NOT_SET_UP;
+}
+
 async function connectors(): Promise<string | null> {
   const apps = await fetchConnectorApps();
   if (!apps.ok) {
@@ -77,13 +92,40 @@ async function mcp(): Promise<string | null> {
   return settings.ok ? onOff(settings.data.serverEnabled && settings.data.enabled) : null;
 }
 
+/** Reports wait for somebody, so they come before whether it is on. */
+async function messages(): Promise<string | null> {
+  const settings = await fetchMessageSettings();
+  if (!settings.ok) {
+    return null;
+  }
+  const { enabled, reports } = settings.data;
+  return reports > 0 ? `${reports} reported` : onOff(enabled);
+}
+
+async function community(): Promise<string | null> {
+  const settings = await fetchCommunitySettings();
+  return settings.ok ? onOff(settings.data.enabled) : null;
+}
+
 async function outsideTools(): Promise<string | null> {
   const tools = await fetchLtiTools();
   if (!tools.ok) {
     return tools.kind === 'off' ? onOff(false) : null;
   }
-  const count = tools.data.items.length;
-  return count === 0 ? NONE : `${count} ${count === 1 ? 'tool' : 'tools'}`;
+  const { items } = tools.data;
+  const count = items.length;
+  const stopped = items.filter(({ addon }) => addon?.stopped).length;
+  const text = `${count} ${count === 1 ? 'tool' : 'tools'}`;
+  return count === 0 ? NONE : `${text}${stopped > 0 ? `, ${stopped} stopped` : ''}`;
+}
+
+async function webhooks(): Promise<string | null> {
+  const answer = await fetchWebhooks();
+  if (!answer.ok) {
+    return null;
+  }
+  const count = answer.data.items.length;
+  return count === 0 ? NONE : `${count} ${count === 1 ? 'webhook' : 'webhooks'}`;
 }
 
 async function policies(): Promise<string | null> {
@@ -97,17 +139,38 @@ async function policies(): Promise<string | null> {
   return count === 0 ? NONE : `${count} published`;
 }
 
+async function badges(): Promise<string | null> {
+  const answer = await fetchBadges();
+  if (!answer.ok) {
+    return null;
+  }
+  const count = answer.data.items.length;
+  return count === 0 ? NONE : `${count} ${count === 1 ? 'badge' : 'badges'}`;
+}
+
+const HOW_OFTEN = { off: 'Off', weekly: 'Weekly', monthly: 'Monthly' } as const;
+async function courseFiles(): Promise<string | null> {
+  const answer = await fetchBackupSettings();
+  return answer.ok ? HOW_OFTEN[answer.data.every ?? 'off'] : null;
+}
+
 /** By the page's key in the menu. A page without a line here is a row without a value. */
 const READS: Readonly<Partial<Record<string, Read>>> = {
   general: company,
   policies,
+  badges,
+  messages,
+  community,
   email,
+  'course-files': courseFiles,
   ai: aiProvider,
   'ai-coach': aiCoach,
   creatium,
   connectors,
   mcp,
+  meetings,
   'outside-tools': outsideTools,
+  webhooks,
 };
 
 /** Starts reading how each of these pages stands. Nothing waits for it: a slow one holds up no row. */

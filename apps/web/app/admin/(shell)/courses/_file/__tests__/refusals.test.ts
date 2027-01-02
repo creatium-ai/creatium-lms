@@ -16,6 +16,7 @@ describe('why no course was made', () => {
     ['videos/1.de.vtt', /What is wrong is in videos\/1\.de\.vtt\./],
     ['packages/2', /What is wrong is in packages\/2\./],
     ['packages/2/imsmanifest.xml', /What is wrong is in packages\/2\/imsmanifest\.xml\./],
+    ['h5p_not_set_up', /^It has H5P content in it\. H5P content is not set up on this LMS\./],
     ['notes.txt', /What is wrong is in notes\.txt\./],
     ['__MACOSX/._course.json', /What is wrong is in __MACOSX\/\._course\.json\./],
   ])('names the place in the file: %s', (problem, words) => {

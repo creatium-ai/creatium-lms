@@ -1,11 +1,10 @@
+import { CONNECTION_ENTRIES } from './connection-entries';
 import type { AdminMenuEntry } from './menu';
+import { OWN_ENTRIES } from './own-entries';
 
 const PLATFORM = 'platform.manage';
 
-/** The person's own page. It opens from their picture and is not one of the Settings pages. */
-export const ACCOUNT_PATH = '/admin/settings/account';
-/** Where a person connects an assistant. It opens from their picture too. */
-export const CONNECT_PATH = '/admin/connect';
+export { ACCOUNT_PATH, CONNECT_PATH } from './own-entries';
 
 /**
  * The person's own pages, then the Settings pages in the order of the tabs that list them. A new
@@ -13,24 +12,7 @@ export const CONNECT_PATH = '/admin/connect';
  * `(shell)/settings/_rows/states.ts`.
  */
 export const SETTINGS_ENTRIES: readonly AdminMenuEntry[] = [
-  {
-    key: 'account',
-    label: 'Your account',
-    path: ACCOUNT_PATH,
-    icon: 'lock',
-    permission: null,
-    fromPicture: true,
-    summary: 'How you sign in.',
-  },
-  {
-    key: 'connect',
-    label: 'Claude and ChatGPT',
-    path: CONNECT_PATH,
-    icon: 'sparkle',
-    permission: null,
-    fromPicture: true,
-    summary: 'Connect an assistant of your own.',
-  },
+  ...OWN_ENTRIES,
   {
     key: 'general',
     label: 'Company name',
@@ -62,6 +44,16 @@ export const SETTINGS_ENTRIES: readonly AdminMenuEntry[] = [
     summary: 'What people have to read and accept.',
   },
   {
+    key: 'badges',
+    label: 'Badges',
+    path: '/admin/settings/badges',
+    icon: 'award',
+    permission: PLATFORM,
+    section: 'settings',
+    tab: 'company',
+    summary: 'What people get for a course they finished, or from you.',
+  },
+  {
     key: 'email',
     label: 'Email',
     path: '/admin/settings/email',
@@ -70,6 +62,16 @@ export const SETTINGS_ENTRIES: readonly AdminMenuEntry[] = [
     section: 'settings',
     tab: 'company',
     summary: 'How email is sent, and emails about courses.',
+  },
+  {
+    key: 'course-files',
+    label: 'Course backups',
+    path: '/admin/settings/course-files',
+    icon: 'books',
+    permission: PLATFORM,
+    section: 'settings',
+    tab: 'company',
+    summary: 'Keep a file of each course, made by the LMS itself.',
   },
   {
     key: 'jobs',
@@ -90,6 +92,26 @@ export const SETTINGS_ENTRIES: readonly AdminMenuEntry[] = [
     section: 'settings',
     tab: 'company',
     summary: 'Send a message to learners now or later.',
+  },
+  {
+    key: 'messages',
+    label: 'Messages',
+    path: '/admin/settings/messages',
+    icon: 'talk',
+    permission: PLATFORM,
+    section: 'settings',
+    tab: 'company',
+    summary: 'Let people write to each other, and see what they report.',
+  },
+  {
+    key: 'community',
+    label: 'Community',
+    path: '/admin/settings/community',
+    icon: 'talk',
+    permission: PLATFORM,
+    section: 'settings',
+    tab: 'company',
+    summary: 'Let people ask questions and help each other.',
   },
   {
     key: 'audit',
@@ -142,34 +164,5 @@ export const SETTINGS_ENTRIES: readonly AdminMenuEntry[] = [
     tab: 'ai',
     summary: 'Your company’s Creatium account, which makes courses with AI.',
   },
-  {
-    key: 'connectors',
-    label: 'Connectors',
-    path: '/admin/settings/connectors',
-    icon: 'plug',
-    permission: 'context.manage',
-    section: 'settings',
-    tab: 'connections',
-    summary: 'The tools this LMS reads from, and what it may share with them.',
-  },
-  {
-    key: 'mcp',
-    label: 'Claude and ChatGPT',
-    path: '/admin/settings/mcp',
-    icon: 'chip',
-    permission: PLATFORM,
-    section: 'settings',
-    tab: 'connections',
-    summary: 'Choose which of them people may connect to this LMS.',
-  },
-  {
-    key: 'outside-tools',
-    label: 'Outside tools',
-    path: '/admin/settings/outside-tools',
-    icon: 'openOut',
-    permission: PLATFORM,
-    section: 'settings',
-    tab: 'connections',
-    summary: 'Learning tools outside this LMS that a course can open, and what each may know.',
-  },
+  ...CONNECTION_ENTRIES,
 ];

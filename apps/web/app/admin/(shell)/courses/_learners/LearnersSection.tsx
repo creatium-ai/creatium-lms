@@ -8,6 +8,7 @@ import { ChangeMessage, SectionProblem, useLast } from '../_course/section-parts
 import { changeDatesAction, changeOwnDueAction } from '../_actions/actions';
 import { ChangeDue } from '../_due/ChangeDue';
 import { dueChanged } from '../_due/due-copy';
+import { CourseGroups } from '../_groups/CourseGroups';
 import { EnrolPeople } from '../_enrol/EnrolPeople';
 import { MarkDialogs } from '../_mark/MarkDialogs';
 import { Card } from '../../../_ui/parts';
@@ -18,6 +19,7 @@ import { LearnerDialog } from './LearnerDialog';
 import { ChangeDates } from './ChangeDates';
 import { datesSaved } from './dates-copy';
 import { BulkDates } from './BulkDates';
+import { amongQuery } from './learner-filter';
 import type { LearnersView, Listed } from './load';
 import type { LearnerRow } from './model';
 import { NoLearners } from './NoLearners';
@@ -33,6 +35,9 @@ interface LearnersProps {
   list: LearnerList;
   actions?: LearnerActions;
 }
+
+/** Everyone the filter leaves, on every page of the list. */
+const whoOf = ({ status, among }: Listed) => ({ status, ...amongQuery(among ?? null) });
 
 function Learners({ courseId, view, list, actions }: LearnersProps): JSX.Element {
   const { pending, list: rows, go } = list.pages;
@@ -53,6 +58,8 @@ function Learners({ courseId, view, list, actions }: LearnersProps): JSX.Element
           busy={pending}
           onOpen={({ key }) => setSeen(key)}
           listRef={rows}
+          filter={view.next || view.after ? whoOf(view) : undefined}
+          onSaid={(words) => actions?.say(words)}
         />
       )}
       {open ? <LearnerDialog {...{ courseId, actions, onClose }} row={open} /> : null}
@@ -131,6 +138,8 @@ export interface LearnersSectionProps {
   enrolNow?: boolean;
   /** False for a manager of some teams, who is given only their people. */
   everyone?: boolean;
+  /** Whether this is the place to change the groups of the course. */
+  withGroups?: boolean;
 }
 
 /** The filter and the file are there once anyone was ever enrolled. */
@@ -154,6 +163,12 @@ function Top({ list, view, abilities, everyone, children }: TopProps): JSX.Eleme
   return children ? <S.Head>{children}</S.Head> : null;
 }
 
+/** The way to the groups of the course, where it has people to put in them. */
+const Groups = ({ course, view, abilities, withGroups }: LearnersSectionProps) =>
+  withGroups && abilities.remove && view.kind === 'learners' && hasBar(view) ? (
+    <CourseGroups courseId={course.id} />
+  ) : null;
+
 /** Who is enrolled and how far they are, with enrolling and removing for those who may. */
 export function LearnersSection(props: LearnersSectionProps): JSX.Element {
   const { course, view, base, abilities, enrolNow = false, everyone } = props;
@@ -168,6 +183,7 @@ export function LearnersSection(props: LearnersSectionProps): JSX.Element {
           <EnrolPeople course={course} startOpen={enrolNow} onSaid={actions.say} />
         ) : null}
       </Top>
+      <Groups {...props} />
       {props.children}
       <ChangeMessage message={list.refused ?? actions.message} />
       {view.kind === 'problem' ? (

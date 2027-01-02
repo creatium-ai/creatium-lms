@@ -1,11 +1,12 @@
 // What the mock API remembers for one signed-in test: its enrolments, and what the test has
 // asked to go wrong. Each test signs in with a token of its own, so tests never share this.
-import type { LearnerProfile } from '@open-lms/contracts';
+import type { CoachMemory, LearnerProfile, NoticeChoices } from '@open-lms/contracts';
 import { newChoice, type MockChoice } from './choice.ts';
 import type { MockConnection } from './connections.ts';
 import { enrolmentsOf, withItems, type MockEnrolment } from './courses.ts';
 import { REPORT_EVERY_SECONDS } from './learning.ts';
 import { pathsOf, type MockPath } from './my-paths-data.ts';
+import { newNotices } from './notice-choices.ts';
 import { profileOf } from './profiles.ts';
 import { FAILURES, PEOPLE, UNREACHABLE, type MockFailure, type PersonKey } from './personas.ts';
 
@@ -17,13 +18,24 @@ export type CallName =
   | 'launch'
   | 'progress'
   | 'complete'
+  | 'classroom'
+  | 'questions'
+  | 'entries'
+  | 'explain'
+  | 'poll'
+  | 'handIns'
   | 'coach'
+  | 'coachMemory'
   | 'result'
   | 'paths'
   | 'playback'
   | 'profile'
+  | 'skillCourses'
+  | 'skillPlan'
   | 'summary'
   | 'calendarLink'
+  | 'priorLearning'
+  | 'noticeChoices'
   | 'certificate'
   | 'grades'
   | 'readName'
@@ -40,9 +52,12 @@ export interface Session {
   connection: MockConnection;
   choice: MockChoice;
   profile: LearnerProfile;
+  coachMemory: CoachMemory;
   displayName: string | null;
   /** When their calendar link was made. */
   calendarSince: string | null;
+  /** The emails and alerts they get, and which of them are on. */
+  notices: NoticeChoices['items'];
   /** True for someone a directory added: only the directory changes their name. */
   nameFromDirectory: boolean;
   expired: boolean;
@@ -71,10 +86,14 @@ export interface Session {
   failNames: number;
   /** How many of the next reads of the person's calendar link fail with a server error. */
   failCalendar: number;
+  /** How many of the next choices of a notice fail with a server error. */
+  failNotices: number;
   /** How long a launched package can save. */
   launchLastsSeconds: number;
   /** True for a server that is not set up to play packages. */
   packagesOff: boolean;
+  /** The company's AI provider can explain a written lesson. */
+  explains: boolean;
   calls: Record<CallName, number>;
 }
 
@@ -106,8 +125,10 @@ function newSession(person: PersonKey): Session {
     paths: pathsOf(person),
     pathsDown: false,
     profile: profileOf(person),
+    coachMemory: { available: true, isOn: true },
     displayName: PEOPLE[person].displayName,
     calendarSince: null,
+    notices: newNotices(),
     nameFromDirectory: person === 'directory-learner',
     expired: false,
     deactivated: false,
@@ -123,8 +144,10 @@ function newSession(person: PersonKey): Session {
     failSaves: 0,
     failNames: 0,
     failCalendar: 0,
+    failNotices: 0,
     launchLastsSeconds: TWELVE_HOURS,
     packagesOff: false,
+    explains: false,
     calls: {
       list: 0,
       read: 0,
@@ -133,19 +156,30 @@ function newSession(person: PersonKey): Session {
       launch: 0,
       progress: 0,
       complete: 0,
+      classroom: 0,
+      questions: 0,
+      entries: 0,
+      explain: 0,
+      poll: 0,
+      handIns: 0,
       choice: 0,
       connections: 0,
       certificate: 0,
       grades: 0,
+      skillCourses: 0,
       paths: 0,
       playback: 0,
       profile: 0,
       summary: 0,
       calendarLink: 0,
+      priorLearning: 0,
+      skillPlan: 0,
+      noticeChoices: 0,
       readName: 0,
       ownSignIn: 0,
       saveName: 0,
       coach: 0,
+      coachMemory: 0,
       result: 0,
     },
   };

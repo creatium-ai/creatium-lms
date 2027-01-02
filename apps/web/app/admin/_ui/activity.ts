@@ -12,6 +12,7 @@ import {
 import { AI_DID } from './ai-words';
 import { BRAND_DID } from './brand-words';
 import { COURSE_DID } from './course-words';
+import { LIBRARY_AFTER, LIBRARY_DID } from './library-words';
 import {
   countedPeople,
   MEMBERSHIP_AFTER,
@@ -19,9 +20,10 @@ import {
   type AfterName,
 } from './membership-words';
 import { ORGANISATION_DID } from './organisation-words';
-import { CALENDAR_LINK_DID, changedThemselves, OWN_SIGN_IN_DID } from './own-account-words';
+import { changedThemselves, OWN_ACCOUNT_DID } from './own-account-words';
 import { providerLabel } from './providers';
 import { KIND, NAMELESS } from './subject-words';
+import { TOOL_DID } from './tool-words';
 import { UPLOAD_DID, UPLOAD_ENDS } from './upload-words';
 
 /** One change as a sentence: who, did what, to whom, and what follows the name. */
@@ -72,19 +74,10 @@ const DID: Readonly<Record<string, string>> = {
   'scim_token.created': 'created',
   'scim_token.revoked': 'turned off',
   ...ORGANISATION_DID,
-  'course.survey_changed': 'changed the feedback asked for in',
-  'course.announcement_added': 'added an announcement to',
-  'course.announcement_changed': 'changed an announcement in',
-  'course.announcement_deleted': 'deleted an announcement from',
   ...COURSE_DID,
-  'course.picture_ordered': 'had a picture made for',
-  'library_item.created': 'added',
-  'library_item.updated': 'changed',
-  'library_item.archived': 'archived',
-  'library_item.restored': 'restored',
+  ...LIBRARY_DID,
   ...MEMBERSHIP_DID,
-  ...OWN_SIGN_IN_DID,
-  ...CALENDAR_LINK_DID,
+  ...OWN_ACCOUNT_DID,
   'ai_coach.changed': 'changed the AI coach of',
   ...BRAND_DID,
   'connector.connected': 'connected the LMS to',
@@ -94,14 +87,12 @@ const DID: Readonly<Record<string, string>> = {
   'connector_app.saved': 'let people connect to',
   'connector_app.removed': 'stopped people connecting to',
   ...UPLOAD_DID,
-  'lti_tool.registered': 'added',
-  'lti_tool.changed': 'changed',
-  'lti_tool.removed': 'removed',
-  'lti_key.rotated': 'replaced',
+  ...TOOL_DID,
   'mail_settings.saved': 'changed the mail server for',
   'mail_settings.removed': 'removed the mail server for',
   'course_emails.changed': 'changed the course emails of',
   'reminders.changed': 'changed the due date reminders of',
+  'course_backups.changed': 'changed the automatic course files of',
   ...AI_DID,
   'learning_path.created': 'created',
   'learning_path.updated': 'changed',
@@ -126,6 +117,9 @@ const ENDS = new Set([
   'learning_path.deleted',
   'own_field.deleted',
   'company_policy.deleted',
+  'saved_report.deleted',
+  'calendar_event.deleted',
+  'badge.deleted',
   'job_role.deleted',
   'notification.deleted',
   'notification_group.deleted',
@@ -142,8 +136,6 @@ function roleName(details: AuditEvent['details']): string {
   return role ? `the ${ROLE_LABELS[role]} role` : 'a role';
 }
 
-const inTheLibrary = (): string => 'in the library';
-
 // What follows the name: "gave Daniel the Manager role", "removed Daniel from the Manager role".
 const AFTER: Readonly<Record<string, AfterName>> = {
   'role.given': (role) => role,
@@ -155,10 +147,7 @@ const AFTER: Readonly<Record<string, AfterName>> = {
   'unit.role_removed': (role) => `from ${role} in a team`,
   ...MEMBERSHIP_AFTER,
   'group_role_mapping.created': (role) => role,
-  'library_item.created': () => 'to the library',
-  'library_item.updated': inTheLibrary,
-  'library_item.archived': inTheLibrary,
-  'library_item.restored': inTheLibrary,
+  ...LIBRARY_AFTER,
 };
 const ORGANISATION = 'organisation';
 

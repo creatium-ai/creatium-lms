@@ -12,7 +12,11 @@ interface AddToolOptions {
   onSave: (item: DraftItem) => void;
 }
 
-export type AddTool = ToolLesson & { submit: () => void };
+export type AddTool = ToolLesson & {
+  submit: () => void;
+  /** Its step opens: for this add-on, or for a tool that is chosen there. */
+  start: (addonId?: string) => void;
+};
 
 /** Adding a lesson in an outside tool. The next one starts with the same tool. */
 export function useAddTool({ draft, form, isWanted, onSave }: AddToolOptions): AddTool {
@@ -28,5 +32,11 @@ export function useAddTool({ draft, form, isWanted, onSave }: AddToolOptions): A
       focusName();
     }
   };
-  return { ...lesson, submit };
+  const start = (addonId?: string) => {
+    // What was typed for it is still there after a look at another step.
+    if (addonId && addonId !== lesson.values.toolId) {
+      lesson.choose(addonId);
+    }
+  };
+  return { ...lesson, submit, start };
 }

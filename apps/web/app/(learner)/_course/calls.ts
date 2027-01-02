@@ -3,6 +3,7 @@
 import type { CaptionLanguage, Playback } from '@open-lms/contracts';
 import { createContext, useContext, type ReactNode } from 'react';
 import type { MyItem, MyOutline } from '../../_api/my-outline';
+import { explainPage } from '../_client/explain-page';
 import {
   captionsAddress,
   confirmFinished,
@@ -15,6 +16,7 @@ import {
   sendLaunchResult,
   sendProgress,
 } from '../_client/learner-api';
+import { sendPoll } from '../_client/poll';
 import { coverOf } from '../_courses/cover';
 import { coursePath, itemPath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import type { MessageKind } from '../_ui/state-copy';
@@ -29,9 +31,12 @@ export interface LessonCalls {
   readOutline: typeof readOutline;
   launchItem: typeof launchItem;
   readItemPage: typeof readItemPage;
+  /** Says a written lesson in short. Without it nobody is offered that. */
+  explainPage?: typeof explainPage;
   /** Whether a learner can use the regular launch while lesson words are unavailable. */
   startWithoutPage?: true;
   confirmFinished: typeof confirmFinished;
+  sendPoll: typeof sendPoll;
   sendProgress: typeof sendProgress;
   renewPlayback: typeof renewPlayback;
   /** Opens a coach or a roleplay. */
@@ -75,8 +80,10 @@ export const LEARNER_CALLS: LessonCalls = {
   readOutline,
   launchItem,
   readItemPage,
+  explainPage,
   startWithoutPage: true,
   confirmFinished,
+  sendPoll,
   sendProgress,
   renewPlayback,
   launchPractice,

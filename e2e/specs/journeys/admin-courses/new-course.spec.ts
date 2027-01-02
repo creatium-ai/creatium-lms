@@ -47,7 +47,7 @@ test('an author adds a video, gives its length and publishes it', async ({ page,
     await expect(courses.heading('What comes first?')).toBeFocused();
     await expectSound(page);
     await courses.askForItem();
-    await expect(courses.tile('SCORM or cmi5')).toBeVisible();
+    await expect(courses.tile('SCORM, cmi5 or H5P')).toBeVisible();
     await expectSound(page);
     await courses.tile('Video').click();
     await expect(courses.dialogField('Link')).toBeFocused();

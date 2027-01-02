@@ -7,7 +7,9 @@ export type Look = { ok: true; kind: PackageKind } | { ok: false; problem: Packa
 
 const SCORM = 'imsmanifest.xml';
 const CMI5 = 'cmi5.xml';
-const IN_A_FOLDER = /^[^/]+\/(?:imsmanifest|cmi5)\.xml$/;
+/** An .h5p file is a zip too. It goes the way of SCORM, and the API tells them apart. */
+const H5P = 'h5p.json';
+const IN_A_FOLDER = /^[^/]+\/(?:imsmanifest\.xml|cmi5\.xml|h5p\.json)$/;
 
 const no = (problem: PackageProblem): Look => ({ ok: false, problem });
 
@@ -17,6 +19,9 @@ function kindOf(names: readonly string[]): Look {
   }
   if (names.includes(CMI5)) {
     return { ok: true, kind: 'cmi5' };
+  }
+  if (names.includes(H5P)) {
+    return { ok: true, kind: 'scorm' };
   }
   return no(names.some((name) => IN_A_FOLDER.test(name)) ? 'folder' : 'not_package');
 }

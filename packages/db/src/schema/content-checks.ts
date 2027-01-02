@@ -32,8 +32,18 @@ type ContentColumns = Record<
 > & {
   /** Only an item of a course has one: its uploaded video. */
   videoId?: AnyPgColumn;
+  /** Only an item of a course has it: which questions its lesson asks. */
+  questionSet?: AnyPgColumn;
+  /** Only an item of a course has one: the form of a collection. */
+  collection?: AnyPgColumn;
+  /** Only an item of a course can have files after its first. */
+  moreFileIds?: AnyPgColumn;
+  /** Only an item of a course has it: what to do in an assignment. */
+  instructions?: AnyPgColumn;
   /** Set on an item that left its course. It lets go of its file, so the clean-up can take it. */
   removedAt?: AnyPgColumn;
+  /** Only an item of a course has one: what a poll asks. */
+  poll?: AnyPgColumn;
 };
 
 /** A video plays an address or an uploaded file, never both. A removed one may have neither. */
@@ -74,6 +84,13 @@ const fileFitsKind = ({ kind, fileId, removedAt }: ContentColumns) =>
       and (${fileId} is not null or ${kind} <> 'file' or ${removedAt} is not null)`
     : sql`(${fileId} is not null) = (${kind} = 'file')`;
 
+/** What is there to read is done when someone says so, and one with several files when opened. */
+const readRule = ({ kind, completionRule, moreFileIds }: ContentColumns) =>
+  moreFileIds
+    ? sql`(${kind} in ('page', 'file') and ${completionRule} = 'on_confirm'
+      or ${kind} = 'file' and ${completionRule} = 'on_open')`
+    : sql`${kind} in ('page', 'file') and ${completionRule} = 'on_confirm'`;
+
 /** The tool an item opens is of the same organisation, and no other kind of item names one. */
 const toolOfOrganisation = (
   table: string,
@@ -108,6 +125,51 @@ const pageFitsKind = (table: string, t: ContentColumns) =>
       when 'scorm' then true else ${t.pageId} is null end`,
   );
 
+/** Only an item can be a classroom session. Its dates are in `session_dates`. */
+const orSession = (t: ContentColumns) =>
+  t.videoId
+    ? sql`
+    or (${t.kind} = 'session' and ${t.completionRule} = 'on_result'
+      and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)`
+    : sql``;
+
+/** Only a content package is done when it is opened: nothing in it reports. */
+const packageRule = ({ kind, completionRule }: ContentColumns) =>
+  sql`(${kind} in ('scorm', 'cmi5') and ${completionRule} = 'content_reports'
+        or ${kind} = 'scorm' and ${completionRule} = 'on_open')`;
+
+/** Only a course has lessons of questions, and only enough right answers complete one. */
+const orQuestions = (t: ContentColumns) =>
+  t.questionSet
+    ? sql`
+    or (${t.kind} = 'questions' and ${t.completionRule} = 'on_result'
+      and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)`
+    : sql``;
+
+/** Only an item of a course can be a collection. What somebody adds to it can finish it. */
+const orCollection = (t: ContentColumns) =>
+  t.collection
+    ? sql`
+    or (${t.kind} = 'collection' and ${t.completionRule} = 'on_result'
+      and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)`
+    : sql``;
+
+/** The library has no polls. */
+const orPoll = (t: ContentColumns) =>
+  t.poll
+    ? sql`
+    or (${t.kind} = 'poll' and ${t.completionRule} = 'on_answer'
+      and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)`
+    : sql``;
+
+/** Only a course has assignments, and only a trainer completes one. */
+const orAssignment = (t: ContentColumns) =>
+  t.instructions
+    ? sql`
+    or (${t.kind} = 'assignment' and ${t.completionRule} = 'on_result'
+      and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)`
+    : sql``;
+
 /** As for a course's own content, which `courses_rule_fits_kind` holds to the same. */
 export const contentChecks = (table: string, t: ContentColumns) => [
   check(
@@ -119,12 +181,12 @@ export const contentChecks = (table: string, t: ContentColumns) => [
     or (${t.kind} in ('coach', 'roleplay') and ${t.completionRule} = 'on_result'
       and ${t.contentUrl} is not null and ${t.contentUrl} !~ '[?#]'
       and ${t.durationSeconds} is null and ${t.completionPercent} is null)
-    or (${t.kind} in ('scorm', 'cmi5') and ${t.completionRule} = 'content_reports'
+    or (${packageRule(t)}
       and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)
     or (${t.kind} = 'lti' and ${t.completionRule} = 'tool_reports'
       and ${t.contentUrl} is not null and ${t.durationSeconds} is null and ${t.completionPercent} is null)
-    or (${t.kind} in ('page', 'file') and ${t.completionRule} = 'on_confirm'
-      and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)`,
+    or (${readRule(t)}
+      and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)${orSession(t)}${orQuestions(t)}${orCollection(t)}${orAssignment(t)}${orPoll(t)}`,
   ),
   pageFitsKind(table, t),
   check(`${table}_file_fits_kind`, fileFitsKind(t)),

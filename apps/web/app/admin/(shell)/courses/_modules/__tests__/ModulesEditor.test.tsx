@@ -9,6 +9,7 @@ import { renderInTheme } from '../../../../../../test/render';
 import { LINK_COPY } from '../../_form/link-shown';
 import type { LibraryPick } from '../../_library/pick/find-items';
 import { PACKAGE_COPY as P } from '../../_package/package-copy';
+import { keptText, signedUpText } from '../../_sessions/copy';
 import { ADD_LABEL, TILE, TITLE } from '../_add/add-copy';
 import { applyChange } from '../changes';
 import { draftOf, FIRST_DRAFT, savedOf, type Draft } from '../draft';
@@ -18,6 +19,8 @@ import type { PackageHost } from '../usePackageItem';
 
 const library = vi.hoisted(() => ({ findItemsAction: vi.fn() }));
 vi.mock('../../_library/pick/actions', () => library);
+const sessions = vi.hoisted(() => ({ readSignedUp: vi.fn() }));
+vi.mock('../../_sessions/actions', () => sessions);
 vi.mock('../../_cover/defaults', () => ({
   DEFAULT_PICTURES: [{ name: 'desk-forest', src: '/one.webp', shows: 'One' }],
 }));
@@ -329,6 +332,83 @@ describe('the items of a module', () => {
   });
 });
 
+const COURSE = 'course-1';
+const session = (place: number, title: string, changes: Partial<SavedItem> = {}) =>
+  anItem(place, title, { content: { kind: 'session' }, ...changes });
+
+describe('a classroom session that is hidden', () => {
+  const isHidden = () => latest[0]?.hidden ?? latest[0]?.items[0]?.hidden ?? false;
+
+  it('asks first, and says how many people keep their place', async () => {
+    const item = session(1, 'Practice day');
+    sessions.readSignedUp.mockResolvedValue({ [item.id]: 2, other: 5 });
+    show(opened(item), { courseId: COURSE });
+    await fromMenu(C.itemActions('Practice day'), C.hide);
+    expect(await screen.findByText(keptText(2))).toBeTruthy();
+    expect(isHidden()).toBe(false);
+    await press(C.hide);
+    expect(isHidden()).toBe(true);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await fromMenu(C.itemActions('Practice day'), C.show);
+    expect(isHidden()).toBe(false);
+  });
+
+  it('asks for a module too, without the sessions that were out of sight already', async () => {
+    const items = [session(1, 'Practice day'), session(2, 'Review day', { hidden: true })];
+    sessions.readSignedUp.mockResolvedValue(
+      Object.fromEntries(items.map(({ id }, place) => [id, place + 1])),
+    );
+    show(opened(...items), { courseId: COURSE });
+    await fromMenu(C.moduleActions(1, 'One'), C.hide);
+    expect(await screen.findByText(keptText(1))).toBeTruthy();
+    await press(C.hide);
+    expect(isHidden()).toBe(true);
+  });
+
+  it('hides it without a question when nobody is signed up', async () => {
+    sessions.readSignedUp.mockResolvedValue({});
+    show(opened(session(1, 'Practice day')), { courseId: COURSE });
+    await fromMenu(C.itemActions('Practice day'), C.hide);
+    await waitFor(() => expect(isHidden()).toBe(true));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(said()).toBe('Practice day is hidden from learners.');
+  });
+
+  it('says that places are kept when the number is not known', async () => {
+    sessions.readSignedUp.mockResolvedValue(null);
+    show(opened(session(1, 'Practice day')), { courseId: COURSE });
+    await fromMenu(C.itemActions('Practice day'), C.hide);
+    expect(await screen.findByText(keptText(null))).toBeTruthy();
+  });
+});
+
+describe('a classroom session that is taken out', () => {
+  it('asks first, and says how many people are signed up and told', async () => {
+    const item = session(1, 'Practice day');
+    sessions.readSignedUp.mockResolvedValue({ [item.id]: 3, other: 5 });
+    show(opened(item), { courseId: COURSE });
+    await fromMenu(C.itemActions('Practice day'), C.remove);
+    expect(sessions.readSignedUp).toHaveBeenCalledWith(COURSE);
+    expect(await screen.findByText(new RegExp(signedUpText(3)))).toBeTruthy();
+    expect(outline()).toEqual(['One: Practice day']);
+  });
+
+  it('counts all of a module, and says that people are told when the number is not known', async () => {
+    const items = [session(1, 'Practice day'), session(2, 'Review day')];
+    sessions.readSignedUp.mockResolvedValue(
+      Object.fromEntries(items.map(({ id }, place) => [id, place + 1])),
+    );
+    show(opened(...items), { courseId: COURSE });
+    await fromMenu(C.moduleActions(1, 'One'), C.remove);
+    expect(await screen.findByText(new RegExp(signedUpText(3)))).toBeTruthy();
+    cleanup();
+    sessions.readSignedUp.mockResolvedValue(null);
+    show(opened(...items), { courseId: COURSE });
+    await fromMenu(C.moduleActions(1, 'One'), C.remove);
+    expect(await screen.findByText(new RegExp(signedUpText(null)))).toBeTruthy();
+  });
+});
+
 describe('a module that is taken out', () => {
   const askFor = async (...items: SavedItem[]) => {
     show(opened(...items));
@@ -467,5 +547,48 @@ describe('a course that is full, or being saved', () => {
     expect(name(1)).toHaveProperty('disabled', true);
     expect(button(C.newModule)).toHaveProperty('disabled', true);
     expect(button(C.itemActions('Data safety'))).toHaveProperty('disabled', true);
+  });
+});
+
+describe('a text between lessons', () => {
+  const [guide, review] = [anItem(1, 'Guide'), anItem(2, 'Review')];
+  const written = async (menu: string, entry: string, text: string) => {
+    await fromMenu(menu, entry);
+    type(/^Text/, text);
+    await press(C.save);
+  };
+  const lines = () => screen.getAllByRole('listitem').map((row) => row.textContent);
+
+  it('is written above a lesson and at the end of a module, and does not become a lesson', async () => {
+    show(opened(guide, review));
+    await written(C.itemActions('Review'), 'Add text above', ' Read on.\r\nThen talk. ');
+    await written(C.moduleActions(1, 'One'), 'Add text at the end', 'Well done.');
+    const [module] = latest;
+    expect(module).toMatchObject({
+      textBelow: 'Well done.',
+      items: [{}, { textAbove: 'Read on.\nThen talk.' }],
+    });
+    expect(module?.items).toHaveLength(2);
+    expect(lines().join('|')).toMatch(/Guide.*Read on\.\nThen talk\..*Review.*Well done\./s);
+  });
+
+  it('goes away when it is left empty', async () => {
+    show(opened(guide, { ...review, textAbove: 'Read on.' }));
+    await written(C.itemActions('Review'), 'Change the text above', '  ');
+    expect(latest[0]?.items[1]?.textAbove).toBeNull();
+    expect(screen.queryByText('Read on.')).toBeNull();
+  });
+
+  it('cannot be at the end of a module without lessons', async () => {
+    show(opened());
+    await press(C.moduleActions(1, 'One'));
+    const entry = screen.getByRole('menuitem', { name: 'Add text at the end' });
+    expect(entry.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('can still be changed there once the lessons are gone', async () => {
+    show(draftOf({ modules: [{ id: moduleId(1), title: 'One', textBelow: 'Bye.', items: [] }] }));
+    await written(C.moduleActions(1, 'One'), 'Change the text at the end', '');
+    expect(latest[0]?.textBelow).toBeNull();
   });
 });

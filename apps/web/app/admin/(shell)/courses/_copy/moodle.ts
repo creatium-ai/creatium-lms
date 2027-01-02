@@ -8,7 +8,7 @@ export const MOODLE_TITLE = 'Course from Moodle';
 export const MOODLE_COPY = {
   ...FILE_COPY,
   title: MOODLE_TITLE,
-  lead: 'Choose the backup of a Moodle course to make a new draft. Sections become modules. Pages, texts, links, videos and PDF, Word and PowerPoint files become lessons. Learners and their results are never read.',
+  lead: 'Choose the backup of a Moodle course to make a new draft. It is not checked first: the draft is made at once, and then you see what was left out. Sections become modules. Pages, texts, links, videos and PDF, Word and PowerPoint files become lessons. Learners and their results are never read.',
   label: 'Moodle backup',
   hint: 'An .mbz file of up to 512 MB once unpacked. Make it in Moodle without enrolled users.',
   drop: 'Drag a Moodle backup here',

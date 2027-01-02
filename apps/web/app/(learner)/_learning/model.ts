@@ -1,4 +1,6 @@
+import type { SkillPlan } from '@open-lms/contracts';
 import type { Access } from '../_courses/access';
+import type { OutlineLayout } from '@open-lms/contracts';
 import { openFirst } from './open-first';
 
 /** What the learner's other screens show. Themes decide how it looks, never what it holds. */
@@ -6,6 +8,8 @@ export interface CourseItem {
   optional?: boolean;
   id: string;
   title: string;
+  /** A text of the author that is shown before it. It is no lesson. */
+  textAbove?: string;
   /** What it is, in the learner's words: Video, Roleplay, Assessment. */
   kind: string;
   done: boolean;
@@ -38,6 +42,8 @@ export interface CourseModule {
   /** The module to finish first, or null when this one is open. */
   opensAfter: string | null;
   items: readonly CourseItem[];
+  /** A text that is shown after its last lesson. */
+  textBelow?: string;
 }
 
 export interface Course {
@@ -66,6 +72,10 @@ export interface Course {
   duration?: string | null;
   /** The score that earns the certificate, or null when there is none. */
   certificateAt: number | null;
+  /** The names of the person's own groups in the course. Left out for none. */
+  groups?: readonly string[];
+  /** How its author wants the modules shown. Left out: a list of modules that open and close. */
+  outlineLayout?: OutlineLayout;
   modules: readonly CourseModule[];
 }
 
@@ -181,11 +191,24 @@ export interface Upskill {
   title: string;
   /** Left out for a course: only a skill has a level. */
   standing?: Standing;
+  /** The plan for a skill, or null when there is none yet. Left out where there cannot be one. */
+  plan?: SkillPlan | null;
   courses: readonly UpskillItem[];
+  /** The courses could not be read, so nobody knows whether there are any. */
+  coursesFailed?: true;
   coaches: readonly UpskillItem[];
   roleplays: readonly UpskillItem[];
   assessments: readonly UpskillItem[];
 }
+
+/** What a kind without items says. */
+export const noneText = (
+  { coursesFailed }: Pick<Upskill, 'coursesFailed'>,
+  { key, empty }: { key: string; empty: string },
+): string =>
+  coursesFailed && key === 'courses'
+    ? 'Your courses for this skill could not be loaded. Reload to try again.'
+    : empty;
 
 export interface CourseProgress {
   done: number;

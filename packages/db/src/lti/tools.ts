@@ -1,44 +1,21 @@
+import { forgetAddon, isFixedByFile } from '../addons/of-tool.js';
 import { openOrganisation } from '../company-access.js';
-import { isDeepStrictEqual } from 'node:util';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
-import { type LtiToolField } from '../audit-lti.js';
 import { recordAudit, type Transaction } from '../audit.js';
 import { openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import * as schema from '../schema.js';
 import { requireSeen } from '../seen-name.js';
 import { type Database } from '../sign-in.js';
+import { removeWebhooksOfTool } from '../webhooks/of-tool.js';
+import { dropTokens } from './drop-tokens.js';
 import { changedMeanwhile, type LtiToolChangedMeanwhile, type LtiToolSeen } from './tool-seen.js';
 import { ltiToolUse, type LtiToolUse } from './tool-use.js';
+import { changedFields, type LtiToolRow, type LtiToolValues, writeTool } from './write-tool.js';
 
-const { ltiAccessTokens, ltiTools } = schema;
+export { type LtiToolRow, type LtiToolValues } from './write-tool.js';
 
-export type LtiToolRow = typeof ltiTools.$inferSelect;
-export type LtiToolValues = Pick<
-  typeof ltiTools.$inferInsert,
-  | 'name'
-  | 'loginUrl'
-  | 'redirectUris'
-  | 'jwksUrl'
-  | 'publicJwk'
-  | 'targetLinkUri'
-  | 'deepLinkUrl'
-  | 'custom'
-  | 'allowedFields'
->;
-
-const FIELDS: readonly LtiToolField[] = [
-  'name',
-  'loginUrl',
-  'redirectUris',
-  'jwksUrl',
-  'publicJwk',
-  'targetLinkUri',
-  'deepLinkUrl',
-  'custom',
-  'allowedFields',
-];
-const KEY_FIELDS: readonly LtiToolField[] = ['jwksUrl', 'publicJwk'];
+const { ltiTools } = schema;
 
 const live = (organisationId: string) =>
   and(eq(ltiTools.organisationId, organisationId), isNull(ltiTools.removedAt));
@@ -98,21 +75,12 @@ export async function findLtiToolByClientId(
   return tool;
 }
 
-function changedFields(before: LtiToolRow, changes: Partial<LtiToolValues>): LtiToolField[] {
-  return FIELDS.filter(
-    (field) => field in changes && !isDeepStrictEqual(changes[field], before[field]),
-  );
-}
-
-// Tokens were issued on the old key's word; a new key means the tool proves itself again.
-async function dropTokens(tx: Transaction, toolId: string): Promise<void> {
-  await tx.delete(ltiAccessTokens).where(eq(ltiAccessTokens.toolId, toolId));
-}
-
 export type LtiToolChange =
   | { status: 'changed'; tool: LtiToolRow }
   | { status: 'not_allowed' }
   | { status: 'not_found' }
+  /** It is an add-on, and its addresses and key come from its file. */
+  | { status: 'from_file' }
   | LtiToolChangedMeanwhile;
 
 /** `was` left out: nothing is compared. */
@@ -141,29 +109,12 @@ export function changeLtiTool(
     if (clash) {
       return clash;
     }
+    if (await isFixedByFile(tx, id, changedFields(before, changes))) {
+      return { status: 'from_file' };
+    }
     requireSeen('name', changes.name, before.name);
     return { status: 'changed', tool: await writeTool(tx, actor, before, changes) };
   });
-}
-
-/** Writes what differs from the tool as it is held. The caller has locked its row. */
-async function writeTool(
-  tx: Transaction,
-  actor: PeopleActor,
-  before: LtiToolRow,
-  changes: Partial<LtiToolValues>,
-): Promise<LtiToolRow> {
-  const { id } = before;
-  const changed = changedFields(before, changes);
-  if (changed.length === 0) {
-    return before;
-  }
-  const [tool] = await tx.update(ltiTools).set(changes).where(eq(ltiTools.id, id)).returning();
-  if (changed.some((field) => KEY_FIELDS.includes(field))) {
-    await dropTokens(tx, id);
-  }
-  await recordAudit(tx, actor, { action: 'lti_tool.changed', targetId: id, details: { changed } });
-  return tool;
 }
 
 /** What still opens it stands in the way: detach that first, so no learner meets a dead launch. */
@@ -193,6 +144,8 @@ export function removeLtiTool(
       .set({ removedAt: sql`now()` })
       .where(eq(ltiTools.id, id));
     await dropTokens(tx, id);
+    await removeWebhooksOfTool(tx, actor, id);
+    await forgetAddon(tx, id);
     await recordAudit(tx, actor, { action: 'lti_tool.removed', targetId: id, details: {} });
     return 'removed';
   });

@@ -1,4 +1,7 @@
+import { COMPANY_SECTIONS } from './company-sections.js';
 import { LESSON_SECTIONS } from './lesson-sections.js';
+import { PRIOR_SECTIONS } from './prior-sections.js';
+import { REPORT_SECTIONS } from './report-sections.js';
 import {
   SINCE,
   HOW,
@@ -10,6 +13,7 @@ import {
   ANSWER,
   type Section,
 } from './section.js';
+import { SENT_SECTIONS } from './sent-sections.js';
 
 /** The parts of the page, by the names their rows have in the JSON files. */
 export const SECTIONS: Readonly<Record<string, Section>> = {
@@ -19,6 +23,7 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['display_name', 'Name'],
       ['email', 'Email'],
       ['organization', 'Organization'],
+      ['language', 'Language'],
       ['status', 'Status'],
       ['created_at', 'Added'],
       ['deactivated_at', 'Deactivated'],
@@ -30,9 +35,21 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
     title: 'Details your company added',
     columns: [['field', 'Field'], ['value', 'Value'], CHANGED],
   },
+  work: {
+    title: 'Work',
+    columns: [['direct_manager', 'Direct manager'], ['start_date', 'Start date'], CHANGED],
+  },
   roles: { title: 'Roles', columns: [['role', 'Role'], ['team', 'Only for team'], HOW, SINCE] },
   teams: { title: 'Teams', columns: [['team', 'Team'], HOW, SINCE] },
   groups: { title: 'Groups', columns: [['group', 'Group'], HOW, SINCE] },
+  poll_answers: {
+    title: 'Answers in polls',
+    columns: [
+      ['lesson', 'Lesson'],
+      ['question', 'Question'],
+      ['picked', 'Answer'],
+    ],
+  },
   survey_outcomes: {
     title: 'Course survey participation',
     columns: [
@@ -44,6 +61,11 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
     title: 'Survey answers sent with your name',
     columns: [COURSE, ['answered_at', 'Answered']],
   },
+  suggested_terms: {
+    title: 'Terms you suggested for a course',
+    columns: [COURSE, ['term', 'Term'], ['created_at', 'Suggested']],
+  },
+  ...PRIOR_SECTIONS,
   enrollments: {
     title: 'Enrollments',
     columns: [
@@ -53,6 +75,10 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['completed_at', 'Completed'],
       ['removed_at', 'Removed'],
     ],
+  },
+  course_groups: {
+    title: 'Groups in courses',
+    columns: [COURSE, ['group', 'Group'], SINCE],
   },
   course_requests: {
     title: 'Courses asked for',
@@ -115,16 +141,18 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
     title: 'Consent answers',
     columns: [SERVICE, ANSWER, ['by', 'By'], ['recorded_at', 'When']],
   },
-  accepted_policies: {
-    title: 'Accepted policies',
-    columns: [
-      ['policy', 'Policy'],
-      ['version', 'Version'],
-      ['accepted_at', 'Accepted'],
-    ],
-  },
+  ...COMPANY_SECTIONS,
+  ...REPORT_SECTIONS,
   notification_groups: { title: 'Notification groups', columns: [['group', 'Group'], SINCE] },
   notification_people: { title: 'Chosen for notifications', columns: [['created_at', 'Chosen']] },
+  notices_off: {
+    title: 'Emails and alerts you turned off',
+    columns: [
+      ['notice', 'About'],
+      ['channel', 'Sent by'],
+      ['created_at', 'Turned off'],
+    ],
+  },
   devices: {
     title: 'Phones for alerts',
     columns: [
@@ -139,16 +167,16 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['opened_at', 'Opened'],
     ],
   },
-  emails: {
-    title: 'Emails the LMS sends by itself',
+  messages: {
+    title: 'Messages this person wrote',
     columns: [
-      ['kind', 'About'],
-      COURSE,
-      ['state', 'Status'],
-      ['created_at', 'Added'],
-      ['ended_at', 'Done'],
+      ['created_at', 'Sent'],
+      ['body', 'Message'],
+      ['deleted_at', 'Deleted'],
     ],
   },
+  messages_off: { title: 'Messages turned off', columns: [SINCE] },
+  ...SENT_SECTIONS,
   log: {
     title: 'Log',
     columns: [

@@ -9,6 +9,7 @@ import { renderInTheme } from '../../../../test/render';
 import { loadMe, type MeResult } from '../../../_api/me';
 import * as analytics from '../analytics/page';
 import * as brand from '../brand/page';
+import * as calendar from '../calendar/page';
 import * as connect from '../connect/page';
 import * as courses from '../courses/page';
 import AdminShellLayout from '../layout';
@@ -24,6 +25,9 @@ import * as audit from '../settings/audit-log/page';
 import * as connectors from '../settings/connectors/page';
 import * as creatium from '../settings/creatium/page';
 import * as general from '../settings/general/page';
+import * as badges from '../settings/badges/page';
+import * as courseFiles from '../settings/course-files/page';
+import * as meetings from '../settings/meetings/page';
 import * as policies from '../settings/policies/page';
 import * as signIn from '../settings/sign-in/page';
 
@@ -51,6 +55,7 @@ const PAGES: Record<string, PageUnderTest> = {
   people: { module: people, title: 'People' },
   organisation: { module: organisation, title: 'Teams', layout: OrganisationLayout },
   courses: { module: courses, title: 'Courses' },
+  calendar: { module: calendar, title: 'Calendar' },
   analytics: { module: analytics, title: 'Analytics' },
   roles: { module: roles, title: 'Roles' },
   brand: { module: brand, title: 'Brand' },
@@ -58,11 +63,14 @@ const PAGES: Record<string, PageUnderTest> = {
   connect: { module: connect, title: 'Claude and ChatGPT' },
   general: { module: general, title: 'Company name' },
   policies: { module: policies, title: 'Policies' },
+  badges: { module: badges, title: 'Badges' },
+  'course-files': { module: courseFiles, title: 'Course backups' },
   connectors: { module: connectors, title: 'Connectors' },
   'sign-in': { module: signIn, title: 'Sign-in' },
   ai: { module: ai, title: 'AI provider' },
   'ai-coach': { module: aiCoach, title: 'AI coach' },
   creatium: { module: creatium, title: 'Creatium' },
+  meetings: { module: meetings, title: 'Online meetings' },
   audit: { module: audit, title: 'Audit log' },
 };
 const KEYS = Object.keys(PAGES);
@@ -70,6 +78,7 @@ const FULL_RAIL = [
   'Home',
   'Courses',
   'Library',
+  'Calendar',
   'People',
   'Teams',
   'Analytics',
@@ -136,7 +145,7 @@ describe('which pages each role can open by typing the address', () => {
   it.each<[string, Role[], string[]]>([
     ['an IT admin', ['it_admin'], KEYS],
     ['an admin', ['admin'], KEYS],
-    ['an author', ['author'], ['overview', 'courses', 'account', 'connect']],
+    ['an author', ['author'], ['overview', 'courses', 'calendar', 'account', 'connect']],
     [
       'a manager',
       ['manager'],
@@ -180,7 +189,7 @@ describe('the shell around the pages', () => {
   it.each<[string, Role[], string[]]>([
     ['an IT admin', ['it_admin'], FULL_RAIL],
     ['an admin', ['admin'], FULL_RAIL],
-    ['an author', ['author'], ['Home', 'Courses', 'Library']],
+    ['an author', ['author'], ['Home', 'Courses', 'Library', 'Calendar']],
     ['a manager', ['manager'], ['Home', 'People', 'Teams', 'Analytics']],
   ])('lists only what %s can open', async (_name, roles, expected) => {
     answer(signedInAs(...roles));

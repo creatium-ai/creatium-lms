@@ -1,10 +1,23 @@
 import type { Draft, DraftItem, DraftModule } from './draft';
-import type { Marked } from './marks';
-import { sameOpening, type DraftOpening } from './opening';
+import { sameText, type Marked } from './marks';
+import { datesOf, sameDates, sameOpening, samePeople, type DraftOpening } from './opening';
 
-/** When something opens: as it was changed here, or else as someone else saved it since. */
-export const openingAgain = (mine: DraftOpening, was: DraftOpening, theirs: DraftOpening) =>
-  sameOpening(mine, was) ? theirs : mine;
+/**
+ * When something opens and for whom, each as it was changed here, or else as someone else saved it
+ * since.
+ */
+export function openingAgain(
+  mine: DraftOpening,
+  was: DraftOpening,
+  theirs: DraftOpening,
+): DraftOpening {
+  const dates = datesOf(sameDates(mine, was) ? theirs : mine);
+  const people = (samePeople(mine, was) ? theirs : mine)?.people;
+  if (!people) {
+    return dates;
+  }
+  return { ...dates, people };
+}
 
 /** The same of a module, which one side can have taken out. */
 export const openedAgain = (
@@ -27,6 +40,7 @@ export const MODULE_ASPECTS: readonly ((one: DraftModule, other: DraftModule) =>
   sameTitle,
   sameHidden,
   sameOpens,
+  sameText,
 ];
 
 export const sameModule = (one: DraftModule, other: DraftModule): boolean =>

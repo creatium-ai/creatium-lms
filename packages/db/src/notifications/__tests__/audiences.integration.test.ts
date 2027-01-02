@@ -1,11 +1,13 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { seedInModules } from '../../__tests__/course-item-seeds.js';
 import { seedCourse } from '../../__tests__/course-seeds.js';
 import { policy, seedActor, seedSignedIn } from '../../__tests__/people.js';
 import { openTestDb, seedOrganisation, seedUnit, type TestDb } from '../../__tests__/test-db.js';
 import {
   attempts,
   auditEvents,
+  courses,
   enrolments,
   notificationGroupMembers,
   notificationGroups,
@@ -14,6 +16,7 @@ import {
   orgUnitMembers,
   users,
 } from '../../schema.js';
+import { launchItem } from '../../courses/items/launch.js';
 import {
   changeNotificationGroup,
   createNotification,
@@ -281,6 +284,13 @@ it('filters by progress and counts first starts after delivery without naming pe
     teams: [{ name: 'West', path: '', percent: 33 }],
     reminder: 'early',
   });
+  // In a course of modules, such a row alone is that of a lesson marked by hand, and no start.
+  const inModules = { kind: null, contentUrl: null, completionRule: null, hasModules: true };
+  await db.update(courses).set(inModules).where(eq(courses.id, courseId));
+  // Someone else who did open a lesson says nothing about them.
+  const other = await seedInModules(db, org, [{}]);
+  await launchItem(db, { ...other, itemId: other.items[0] });
+  expect(await notificationResult(db, org, result.id)).toMatchObject({ started: 0 });
 });
 
 it('counts who a message reaches and who is not on its course, for every audience', async () => {

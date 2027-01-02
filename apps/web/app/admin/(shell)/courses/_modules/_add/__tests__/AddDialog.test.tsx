@@ -9,12 +9,16 @@ import { LINK_COPY } from '../../../_form/link-shown';
 import { PACKAGE_COPY as P } from '../../../_package/package-copy';
 import { applyChange } from '../../changes';
 import { draftOf, FIRST_DRAFT, type Draft } from '../../draft';
-import { EDITOR_COPY, LIMIT_COPY } from '../../editor-copy';
+import { EDITOR_COPY, ITEM_ERRORS, LIMIT_COPY } from '../../editor-copy';
 import { ModulesEditor } from '../../ModulesEditor';
 import { AddDialog } from '../AddDialog';
+import { ASSIGNMENT_COPY as A, ASSIGNMENT_ERRORS } from '../../../_assignment/assignment-copy';
+import { COLLECTION_COPY as L, COLLECTION_ERRORS } from '../../../_collection/collection-copy';
 import {
+  ADD_ASSIGNMENT,
   ADD_COPY as C,
   ADD_LABEL,
+  ADD_FILLED,
   ADDRESS_ERRORS,
   ROW,
   SETTINGS_TEXT,
@@ -86,6 +90,11 @@ describe('the first step', () => {
       TILE.link.name,
       TILE.assessment.name,
       TILE.simulation.name,
+      TILE.session.name,
+      TILE.questions.name,
+      TILE.collection.name,
+      TILE.assignment.name,
+      ROW.course,
       TILE.page.name + TILE.page.format,
       TILE.video.name + TILE.video.format,
       TILE.file.name + TILE.file.format,
@@ -93,10 +102,30 @@ describe('the first step', () => {
       ROW.tool + 'Connected service',
       TILE.coach.name + TILE.coach.format,
       TILE.roleplay.name + TILE.roleplay.format,
+      TILE.poll.name + TILE.poll.format,
       ROW.library + 'Use again',
     ]);
     expect(screen.queryByRole('textbox', { name: C.link })).toBeNull();
     expect(screen.queryByRole('button', { name: C.back })).toBeNull();
+  });
+
+  it('takes a classroom session, and has empty fields for the next one', async () => {
+    await open();
+    await press(new RegExp(`^${TILE.session.name}`));
+    await press(ADD_FILLED.session);
+    expect(screen.getByText(String(ITEM_ERRORS.title))).toBeTruthy();
+    expect(lessons()).toEqual([]);
+    type('Title', 'Meet the trainer');
+    type('Short description', 'Practice in small groups.');
+    await press(ADD_FILLED.session);
+    expect(lessons()).toMatchObject([
+      {
+        title: 'Meet the trainer',
+        description: 'Practice in small groups.',
+        content: { kind: 'session' },
+      },
+    ]);
+    expect(box('Title').value).toBe('');
   });
 
   it('knows the place of its module after a save, which makes every module anew', () => {
@@ -126,6 +155,59 @@ describe('the first step', () => {
     expect(button(`${TILE.coach.name} ${TILE.coach.format}`)).toBeTruthy();
     expect(button(`${ROW.tool} Connected service`)).toBeTruthy();
     expect(button(LIBRARY_CARD)).toBeTruthy();
+  });
+
+  it('takes a collection, and has empty fields for the next one', async () => {
+    await open();
+    await press(new RegExp(`^${TILE.collection.name}`));
+    expect(screen.getByRole('dialog', { name: TITLE.collection })).toBeTruthy();
+    await press(ADD_FILLED.collection);
+    expect(screen.getByText(COLLECTION_ERRORS.title)).toBeTruthy();
+    expect(screen.getByText(COLLECTION_ERRORS.label)).toBeTruthy();
+    expect(lessons()).toEqual([]);
+
+    type(L.title, 'Plants we know');
+    type('Field 1', 'Plant');
+    await press(ADD_FILLED.collection);
+    expect(lessons()).toMatchObject([
+      {
+        title: 'Plants we know',
+        content: {
+          kind: 'collection',
+          fields: [{ label: 'Plant', type: 'short_text', required: true }],
+          seenBy: 'everyone',
+          approval: false,
+          entriesNeeded: 1,
+        },
+      },
+    ]);
+    expect(box(L.title).value).toBe('');
+  });
+
+  it('takes an assignment, and has empty fields for the next one', async () => {
+    await open();
+    await press(new RegExp(`^${TILE.assignment.name}`));
+    expect(screen.getByRole('dialog', { name: TITLE.assignment })).toBeTruthy();
+    await press(ADD_ASSIGNMENT);
+    expect(screen.getByText(ASSIGNMENT_ERRORS.title)).toBeTruthy();
+    expect(screen.getByText(ASSIGNMENT_ERRORS.instructions)).toBeTruthy();
+    expect(lessons()).toEqual([]);
+
+    type(A.title, 'Plan a talk');
+    type(A.instructions, 'Ten minutes long.');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'A link' }));
+    await press(ADD_ASSIGNMENT);
+    expect(lessons()).toMatchObject([
+      {
+        title: 'Plan a talk',
+        content: {
+          kind: 'assignment',
+          instructions: 'Ten minutes long.',
+          accepts: ['text', 'link'],
+        },
+      },
+    ]);
+    expect(box(A.title).value).toBe('');
   });
 
   it.each([

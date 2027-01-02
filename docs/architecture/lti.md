@@ -16,6 +16,7 @@ at `/lti` (like SCIM), because LTI has its own wire formats.
 | `LTI_KEY_ENCRYPTION_KEY`          | 32 bytes, base64: encrypts the platform's private keys                                         |
 | `LTI_KEY_ENCRYPTION_KEY_PREVIOUS` | Opens keys sealed under the key before                                                         |
 | `LTI_FRAME_ANCESTORS`             | Web app origins that may start and frame a launch; empty is `LMS_PUBLIC_URL`'s                 |
+| `LTI_ADDON_HOSTS`                 | Hosts of the [add-ons](../add-ons.md) an admin may install; empty is none                      |
 | `LTI_ALLOW_HTTP_TOOLS`            | `true` allows http tool addresses, for development only                                        |
 
 Until the first two are set, `/lti/*`, the admin LTI routes and the launch of an LTI course
@@ -31,7 +32,19 @@ they are written: no variable such as `$Person.name.full` is filled in, which LT
 platform. The answer carries what to enter at the tool: issuer, client id, deployment id, and
 the authentication, token and key set URLs. Registering, changing and removing a tool, and
 rotating the platform key, are recorded with the audit helper. A tool that a course, a lesson or
-an item offered in the library still opens cannot be removed. A change of the tool's key drops the access tokens it was given.
+an item offered in the library still opens cannot be removed. A tool's
+[webhooks](../webhooks.md) go with it. A change of the tool's key drops the access tokens it was given.
+
+**Add-ons.** With `LTI_ADDON_HOSTS` set, a tool can also come as one file ([guide](../add-ons.md)).
+`POST /admin/lti/addons/read` says what is in the file and keeps nothing. `POST /admin/lti/addons` reads it
+again, takes only what the file asks for and the admin allows, and adds the tool and its webhook together.
+All addresses in the file must be on listed hosts, and cannot be changed by hand afterwards.
+`PUT /admin/lti/addons` takes another file of an add-on that is there, by its domain. `read` answers what it would
+change and `seen`, which stands for the add-on as it was compared; the update is refused (409) once that is another one.
+`PUT /admin/lti/addons/:toolId/paused` stops one or lets it go on. Whether it is stopped, by an admin or
+because a host left the list, is asked at each launch, sign-in, token, service call, choice and webhook
+message (`addonStop` in `packages/db/src/addons/stopped.ts`). `GET /lesson-addons` gives a course author the
+kinds of lesson they bring: name, maker and icon. Such a lesson is stored as any other lesson in an outside tool.
 
 `POST /admin/lti/tools/:id/test` calls a saved tool's login address and key set and says whether
 they answer and whether a key there is usable. It says no more than that, for ten calls a minute:
@@ -107,7 +120,7 @@ still works. Picking fills in the form. Nothing in the course or library changes
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
 | `lti_tools`                                | Optional `deep_link_url`                                                                                  |
 | `lti_choices`                              | Session with start and browser hashes, random data, author, organisation, tool, response nonce and result |
-| `courses`, `course_items`, `library_items` | `lti_params` holds the tool, exact address and selected custom parameters                                 |
+| `courses`, `course_items`, `library_items` | `lti_params` holds the tool, exact address, whether the tool gave none, and selected custom parameters    |
 
 The picker sends the same pairwise subject and follows the same sharing policy as a lesson,
 including `CONTEXT_INSTALL_MODE`. The role, when shared, is Instructor. There is no enrolment,
@@ -282,9 +295,83 @@ carries the request's `reqId`.
 person never opened; what the tool sent is never repeated. A body
 that is not JSON or is too large is refused before it is read, and has the request's line only.
 
+## Who is in a course
+
+A tool can read the people of a course it is used in, with Names and Role Provisioning Services 2.0:
+`GET /lti/contexts/:courseId/memberships`. This is off for every tool.
+
+- **The choice.** An admin (`platform.manage`) turns it on for one tool: `roster` is `off`, `names`
+  or `emails`. Email addresses are a second choice. It is apart from what a launch says of the one
+  person who opens the tool. An `internal-only` install gives no tool anything, whatever is chosen.
+- **Turning it off** works at once. The choice is read again for every page, so a token from
+  before does not help. What the tool has read already stays with it.
+- **Which courses.** Only published ones where a learner can open this tool now: as a lesson that
+  is not hidden, not taken out and not still waiting for its day, or as the whole course. Any other is
+  answered 404.
+- **Who.** The people who can open the tool there now: enrolled, access not ended, active, and its
+  lesson is open to them: its day has come, what comes before it is done, and it is for them. All of
+  them are told of as learners: who teaches or manages is not said. `user_id` is the `sub` of their
+  launches. Someone who never opened the tool gets that id here.
+- **Scope.** `contextmembership.readonly`, left out of a token when the tool may not have it. The
+  address is in the launch only when it may.
+- **Pages.** 100 people at most, fewer with `limit`, and the next page in a `Link` header. The
+  address of a page holds an enrolment's id, never a name. `role` and `rlid` are understood. The
+  changes since an earlier read (`differences`) are not offered.
+- **Limit.** 60 pages a minute for each tool, counted per API process.
+- **Records.** The audit log keeps who changed the choice, and once a day for each course that the
+  tool read it (`lti_tool.roster_read`). Each request has a log line, `lti roster read` or
+  `lti roster refused`, with ids and the number of people.
+
+## The other way round: another LMS opens a course
+
+Here the LMS is the **tool**. An admin registers the other LMS with one course (`lti_shared_courses`),
+on Settings, Outside tools. The checks are in `packages/standards/src/lti/visit.ts`, the steps in
+`apps/api/src/lti/shared-visit.ts`, and the two addresses the other LMS uses are on the web app:
+`/auth/lti/{id}/login` and `/auth/lti/{id}/launch`.
+
+1. **Login.** The issuer, and the client and deployment ids where sent, must be the saved ones. The
+   browser goes to the saved sign-in address with a new state and nonce. Only their hashes are kept,
+   for 10 minutes. A third secret stays in an `HttpOnly` cookie of this browser.
+2. **Launch.** State and cookie are used up together, before the token is read. Then the `id_token` has
+   to be signed with a key from the saved key address, and name the saved issuer, client and
+   deployment, our launch address, the nonce, and a time in the last 5 minutes.
+3. **Account.** Registration, issuer and subject find the account, or make one with no role and a
+   made-up address that gets no mail. The email the other LMS sends is not read, so nobody is ever
+   matched to an account that was there. The person is enrolled in the course. A name that was missing
+   is taken from a later visit. No rule or learning path for the whole company, and no course after
+   a course, covers the account.
+4. **Visit.** The browser gets a token for 8 hours (`lti_shared_visits`, as a hash). The API gives it
+   no role and no permission whatever the account holds, and answers only the routes in
+   `apps/api/src/http/only-course.ts`, for this course. It is no sign-in for anything else.
+5. **This browser.** The token waits up to 10 minutes in a cookie of its own, and
+   `/auth/lti/{id}/continue` lets the person in. When somebody else is signed in,
+   `/auth/lti/{id}/ask` asks before it changes who is signed in.
+
+A changed connection, or a removed one, ends every visit.
+
+**Scores** go back only where the admin ticked it, when the course is finished: "Completed", and the
+course grade out of 100 where the course has one. Once it is ticked, that is also for who came and
+finished before. The `scores-to-other-lms` job sends them, and tries
+again for a while when the other LMS does not answer. The score address comes from the signed launch
+and must be https.
+
+**Our key.** Each shared course has a key of its own, published at `/lti/jwks/{id}` and sealed like the
+platform's. With one key for all, a company could enter the client id of another company, and its
+score address, and be handed a token that is not its own. The job seals the keys anew within a
+minute after `LTI_KEY_ENCRYPTION_KEY` changed.
+
+| Message                             | Fields                                                                           |
+| ----------------------------------- | -------------------------------------------------------------------------------- |
+| `visit from another LMS opened`     | `sharedId`                                                                       |
+| `visit from another LMS refused`    | `sharedId` and `reason`: `other_lms`, `state`, `nonce`, or what the token lacked |
+| `keys of the other LMS unavailable` | `sharedId` and `reason`                                                          |
+
+Not offered: a course inside a frame of the other LMS, choosing a course from there (Deep Linking),
+its list of members, and dynamic registration.
+
 ## Out of scope
 
-Names and Role Provisioning Services, multiple selections, non-resource Deep Linking items, line item create, change and delete
+Multiple selections, non-resource Deep Linking items, line item create, change and delete
 (`lineitem` scope), and the results service. Tools are registered by hand; dynamic registration
 is not offered.
 

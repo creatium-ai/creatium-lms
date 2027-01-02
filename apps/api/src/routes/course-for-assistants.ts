@@ -25,6 +25,12 @@ const LEFT_OUT =
 const pageIdOf = ({ content }: CourseItem): string | undefined =>
   content.kind === 'page' ? content.pageId : undefined;
 
+const fileNamesOf = ({ content }: CourseItem) =>
+  content.kind === 'file' && {
+    fileName: content.file.fileName,
+    ...(content.more?.length && { moreFileNames: content.more.map(({ fileName }) => fileName) }),
+  };
+
 function toLesson(item: CourseItem, revisions: ReadonlyMap<string, number>): LessonForAssistant {
   const { id, title, description, started, content } = item;
   const pageId = pageIdOf(item);
@@ -38,7 +44,7 @@ function toLesson(item: CourseItem, revisions: ReadonlyMap<string, number>): Les
     ...(item.package?.prerequisiteNote && { prerequisiteNote: item.package.prerequisiteNote }),
     description,
     ...('url' in content && { url: content.url }),
-    ...(content.kind === 'file' && { fileName: content.file.fileName }),
+    ...fileNamesOf(item),
     ...(pageId && { pageId, pageRevision: revisions.get(pageId) }),
     started,
   };
@@ -52,7 +58,14 @@ function fitting(content: CourseContentForAssistant): CourseContentForAssistant 
   const modules = content.modules.map((module) => ({
     ...module,
     lessons: module.lessons.map(
-      ({ description: _, url: __, fileName: ___, prerequisiteNote: ____, ...lesson }) => lesson,
+      ({
+        description: _description,
+        url: _url,
+        fileName: _fileName,
+        moreFileNames: _moreFileNames,
+        prerequisiteNote: _prerequisiteNote,
+        ...lesson
+      }) => lesson,
     ),
   }));
   return { ...content, modules, leftOut: LEFT_OUT };

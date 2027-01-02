@@ -6,7 +6,8 @@ import { type Actor, openWorld } from '../../__tests__/world.js';
 import { buildZip } from '../../scorm/package/__tests__/zip-builder.js';
 import { videoLimits } from '../../videos/settings.js';
 import { Files as FilesOfUpload } from '../files.js';
-import { type CourseFile, headerOf } from '../format.js';
+import { type CourseFile } from '../format.js';
+import { headerOf } from '../version.js';
 import { checkSize } from '../size.js';
 import { type CourseWorld, EMPTY, filesIn, jsonIn, openCourseWorld, VTT } from './course-world.js';
 
@@ -98,7 +99,7 @@ describe('lessons that play uploaded videos', () => {
     }
   });
 
-  it('say version 3 beside a package inside a written lesson, which alone says 2, 4 beside a file and 5 with an order', () => {
+  it('say version 3 beside a package inside a written lesson, which alone says 2, 4 beside a file, 5 with an order, 9 with several files in one, 10 with a classroom session, 11 with one in the meeting room, 12 with questions, 13 with a collection, 17 with an assignment and 18 with a poll', () => {
     const lesson = (content: Json) => ({ title: 'One', description: null, content });
     const wrapped = {
       kind: 'scorm',
@@ -115,8 +116,33 @@ describe('lessons that play uploaded videos', () => {
     expect(versionWith(file, film, wrapped)).toBe(4);
     const ordered = { ...wrapped, identifier: 'one', prerequisites: true };
     expect(versionWith(ordered, file, film)).toBe(5);
+    const more = [{ file: 'files/2.pdf', name: 'b.pdf' }];
+    expect(versionWith({ ...file, more }, ordered)).toBe(9);
+    const dated = { ...lesson(wrapped), opens: { at: '2027-03-01T09:00:00.000Z' } };
+    const withDate = (...contents: Json[]) =>
+      headerOf([{ title: 'All', lessons: [dated, ...contents.map(lesson)] }] as never).version;
+    expect([withDate(ordered), withDate({ ...file, more })]).toEqual([8, 9]);
     const { page: _, ...alone } = ordered;
     expect(headerOf(null, alone as CourseFile['content']).version).toBe(5);
+    expect(versionWith({ kind: 'session', dates: [] }, ordered)).toBe(10);
+    expect(versionWith({ kind: 'session', dates: [{ meetingRoom: true }] })).toBe(11);
+    expect(versionWith({ kind: 'questions' }, ordered)).toBe(12);
+    expect(versionWith({ kind: 'collection' }, ordered)).toBe(13);
+    const task = { kind: 'assignment', instructions: 'Plan a talk.', accepts: ['text'] };
+    expect(versionWith(task, ordered)).toBe(17);
+    const later = { ...lesson(film), opens: { afterDays: 7 } };
+    const both = (content: Json) =>
+      headerOf([{ title: 'All', lessons: [later, lesson(content)] }] as CourseFile['modules']);
+    expect([both(film).version, both(task).version]).toEqual([8, 17]);
+    const poll = { kind: 'poll', question: 'Which?', options: [{ text: 'One' }, { text: 'Two' }] };
+    expect(versionWith(poll, task)).toBe(18);
+    expect(versionWith({ ...task, files: true }, poll)).toBe(19);
+    const questions = [
+      { text: 'What is good?', answer: 'words' },
+      { text: 'How clear is it?', answer: 'points' },
+    ];
+    const byPeers = { ...task, peerReview: { reviews: 2, questions } };
+    expect(versionWith(byPeers, poll)).toBe(20);
   });
 
   it('are refused where uploaded videos are not set up', async () => {

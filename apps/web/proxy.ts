@@ -39,6 +39,6 @@ export async function proxy(request: NextRequest) {
 // addresses are enough without a sign-in.
 export const config = {
   matcher: [
-    '/((?!_next/|assets/site/|health$|auth/|learner-api/(?:media|calendar)/|admin-api/lesson-files$|admin-api/.*/(?:parts|package)/|admin-api/courses/from-(?:file|moodle)$).*)',
+    '/((?!_next/|assets/site/|health$|auth/|learner-api/(?:media|calendar)/|admin-api/lesson-files$|admin-api/.*/(?:parts|package)/|admin-api/courses/from-(?:file(?:/check)?|moodle)$).*)',
   ],
 };

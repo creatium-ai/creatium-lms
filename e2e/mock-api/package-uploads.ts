@@ -17,6 +17,8 @@ import { isReplaced, putPlayed, replaceBehind } from './packages-played.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 
 export const MANIFEST = { scorm: 'imsmanifest.xml', cmi5: 'cmi5.xml' } as const;
+/** In place of the manifest of SCORM: the file is H5P content. */
+const H5P = 'h5p.json';
 type Kind = keyof typeof MANIFEST;
 
 const STATUS = {
@@ -55,6 +57,8 @@ interface Upload {
   place: Place | null;
   /** The package its page showed. Null when it does not say. */
   seen: string | null;
+  /** Set once the file was read. */
+  isH5p?: boolean;
 }
 interface State {
   hold: Extract<PackagesControl, { op: 'hold' }>['at'];
@@ -136,7 +140,7 @@ function added(
   state: State,
   courseId: string,
   kind: Kind,
-  owner = courseId,
+  { owner = courseId, isH5p = false }: { owner?: string; isH5p?: boolean } = {},
 ): ScormPackage | Cmi5Package {
   const version = (state.versions.get(owner) ?? 0) + 1;
   state.versions.set(owner, version);
@@ -149,24 +153,26 @@ function added(
     totalBytes: 12 * 1024 * 1024,
     warnings: state.warnings,
     createdAt: new Date().toISOString(),
-    ...(kind === 'scorm' ? { scormVersion: '2004' as const } : {}),
+    ...(kind === 'scorm' ? { scormVersion: isH5p ? ('h5p' as const) : ('2004' as const) } : {}),
   };
 }
 
 /** Puts a package that was taken in its place, and gives the answer to it. */
-function putIn(state: State, token: string, course: Course, { kind, place }: Upload): unknown {
+function putIn(state: State, token: string, course: Course, upload: Upload): unknown {
+  const { kind, place, isH5p = false } = upload;
+  const content = kind === 'scorm' && isH5p ? { kind, format: 'h5p' as const } : { kind };
   if (!place) {
-    course.content = { kind };
+    course.content = content;
     course.updatedAt = new Date().toISOString();
-    const whole = added(state, course.id, kind);
+    const whole = added(state, course.id, kind, { isH5p });
     putPlayed(token, course.id, whole);
     return whole;
   }
   const isPacked = place.kind === 'modules' && kind === 'scorm' && state.groups.length > 0;
   const put: { itemId: string; itemIds?: string[] } = isPacked
     ? putLessons(token, course, place.id, state.groups)
-    : putPackage(token, course, place, { content: { kind }, title: TITLE });
-  const uploaded = added(state, course.id, kind, put.itemId);
+    : putPackage(token, course, place, { content, title: TITLE });
+  const uploaded = added(state, course.id, kind, { owner: put.itemId, isH5p });
   for (const id of put.itemIds ?? [put.itemId]) {
     putPlayed(token, id, uploaded);
   }
@@ -184,6 +190,11 @@ function refusalAt(token: string, course: Course, { kind, place, seen }: Upload)
   return !isNew && isReplaced(token, now, place?.id ?? course.id, seen)
     ? no('conflict', ['package'])
     : null;
+}
+
+/** An H5P file comes in through the door of SCORM, and has no SCORM manifest. */
+function isH5pFile(kind: Kind, tail: string): boolean {
+  return kind === 'scorm' && !tail.includes(MANIFEST.scorm) && tail.includes(H5P);
 }
 
 async function take(req: IncomingMessage, token: string, upload: Upload): Promise<Answer | null> {
@@ -211,14 +222,15 @@ async function take(req: IncomingMessage, token: string, upload: Upload): Promis
   if (state.refuse) {
     return no(state.refuse.code, state.refuse.problems);
   }
-  if (!tail.includes(MANIFEST[kind])) {
+  const isH5p = isH5pFile(kind, tail);
+  if (!isH5p && !tail.includes(MANIFEST[kind])) {
     return no('package_refused', ['no_manifest']);
   }
   // It was asked before the file came, and that takes a while.
   return (
     refusalAt(token, course, upload) ?? {
       status: CREATED,
-      body: putIn(state, token, course, upload),
+      body: putIn(state, token, course, { ...upload, isH5p }),
     }
   );
 }

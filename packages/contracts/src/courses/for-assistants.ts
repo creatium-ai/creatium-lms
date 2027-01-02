@@ -31,6 +31,8 @@ export const LessonForAssistant = CourseItem.pick({
   pageRevision: LessonPage.shape.revision.optional(),
   /** Only for an uploaded PDF, Word file or slide deck: what the file is called. */
   fileName: z.string().optional(),
+  /** What its other files are called, in order, when it has several. */
+  moreFileNames: z.array(z.string()).optional(),
 });
 export type LessonForAssistant = z.infer<typeof LessonForAssistant>;
 

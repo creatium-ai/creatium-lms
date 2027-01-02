@@ -25,13 +25,9 @@ const pages = new Map<string, RecordOfPage>();
 const root = '/lesson-pages';
 const ok = (body: unknown): Answer => ({ status: 200, body });
 
-function add(token: string, actorId: string, body: unknown): Answer {
-  const parsed = AddPageBody.safeParse(body);
-  if (!parsed.success) {
-    return failure('validation_failed');
-  }
+function keep(token: string, actorId: string, doc: PageDoc): string {
   const id = randomUUID();
-  const page = { id, revision: 1, doc: parsed.data.doc };
+  const page = { id, revision: 1, doc };
   const authorName =
     Object.values(PEOPLE).find((person) => person.id === actorId)?.displayName ?? null;
   pages.set(token + '/' + id, {
@@ -41,8 +37,20 @@ function add(token: string, actorId: string, body: unknown): Answer {
     startedAt: Date.now(),
     versions: [],
   });
-  return { status: 201, body: { id, revision: 1 } };
+  return id;
 }
+
+function add(token: string, actorId: string, body: unknown): Answer {
+  const parsed = AddPageBody.safeParse(body);
+  return parsed.success
+    ? { status: 201, body: { id: keep(token, actorId, parsed.data.doc), revision: 1 } }
+    : failure('validation_failed');
+}
+
+/** For what else names a page, such as the wiki of a course. */
+export const emptyPage = (token: string, actorId: string): string =>
+  keep(token, actorId, { type: 'doc', content: [] });
+export const pageNow = (token: string, id: string) => pages.get(token + '/' + id);
 
 // Each token owns its pages, so all saves here are by the same author.
 function save(record: RecordOfPage, { revision, doc, keepPrevious }: SavePageBody): Answer {

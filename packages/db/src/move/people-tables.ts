@@ -11,11 +11,15 @@ const DEPTH = sql`(select max(depth) from org_unit_ancestors where descendant_id
 export const PEOPLE_TABLES: readonly MovedTable[] = [
   {
     table: schema.organisations,
-    moves: columns('id name slug ready_courses learner_theme created_at'),
+    moves: columns('id name slug ready_courses learner_theme learner_layout language created_at'),
     // The old LMS is closed during a move. The new one must not start closed because of it.
     // Who made it is the id of an account on the old sign-in server.
-    // A new host may offer a different desktop app. Its admin must opt in again.
-    leaves: columns('closed_at created_by_subject desktop_app'),
+    // A new host may offer a different desktop app. Its admin must opt in again, and say again
+    // who answers course requests. AI keys do not move either, so explaining lessons has to be
+    // turned on again.
+    leaves: columns(
+      'closed_at created_by_subject desktop_app lesson_explanations requests_to_manager',
+    ),
     whose: (organisationId) => sql`organisations.id = ${organisationId}`,
   },
   {
@@ -29,7 +33,8 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
   {
     table: schema.aiCoaches,
     moves: columns(
-      'organisation_id is_on name url picture_version picture_type picture_bytes updated_at',
+      `organisation_id is_on remembers name url picture_version picture_type picture_bytes
+       updated_at`,
     ),
   },
   {
@@ -44,8 +49,8 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
   {
     table: schema.users,
     moves: columns(
-      `id organisation_id email display_name status deactivated_at source source_id scim_user_name
-       scim_name scim_deleted_at created_at updated_at`,
+      `id organisation_id email display_name language status coach_memory_off deactivated_at source
+       source_id scim_user_name scim_name scim_deleted_at created_at updated_at`,
     ),
     // The id of an account on the old sign-in server. People get a new account on the new one.
     leaves: columns('external_id linked_at'),
@@ -64,6 +69,31 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
   {
     table: schema.companyPolicyAcceptances,
     moves: columns('user_id policy_id version organisation_id accepted_at'),
+  },
+  {
+    table: schema.savedReports,
+    moves: columns(
+      `id organisation_id owner_id name status unit_id group_id course_id fields shared revision
+       created_at updated_at`,
+    ),
+  },
+  {
+    table: schema.reportSchedules,
+    moves: columns('report_id user_id organisation_id every code_roles next_at created_at'),
+  },
+  {
+    table: schema.badges,
+    moves: columns('id organisation_id name about shape active revision created_at updated_at'),
+  },
+  {
+    table: schema.badgeAwards,
+    moves: columns(
+      `id organisation_id badge_id user_id earned_by given_at taken_back_at taken_back_by_admin page_key`,
+    ),
+  },
+  {
+    table: schema.mutedNotices,
+    moves: columns('organisation_id user_id notice channel created_at'),
   },
   {
     table: schema.learnerActivity,
@@ -126,6 +156,10 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
     ),
   },
   {
+    table: schema.workDetails,
+    moves: columns('user_id organisation_id direct_manager_id start_date updated_at'),
+  },
+  {
     table: schema.roleSkillTargets,
     moves: columns('organisation_id job_role_id skill_id target_level created_at updated_at'),
   },
@@ -136,6 +170,32 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
   {
     table: schema.learnerSkillLevels,
     moves: columns('organisation_id user_id skill_id level source scored_at updated_at'),
+  },
+  {
+    table: schema.priorLearning,
+    moves: columns(
+      `id organisation_id user_id title issuer issued_on expires_on link state reason reviewed_by
+       reviewed_at revision created_at updated_at`,
+    ),
+  },
+  {
+    table: schema.priorLearningFiles,
+    moves: columns('prior_learning_id organisation_id user_id content_type bytes created_at'),
+    atATime: 2,
+  },
+  {
+    table: schema.skillPlans,
+    moves: columns(
+      `user_id skill_id organisation_id target_level state offered_by_learner revision created_at
+       updated_at`,
+    ),
+  },
+  {
+    table: schema.skillPlanEntries,
+    moves: columns(
+      `user_id skill_id organisation_id number step by_learner by_id target_level level courses note
+       created_at`,
+    ),
   },
   {
     table: schema.consents,

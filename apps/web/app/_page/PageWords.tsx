@@ -9,13 +9,14 @@ import type {
 } from '@open-lms/contracts';
 import { Fragment, type JSX, type ReactNode } from 'react';
 import { FootnoteMark } from './Footnotes';
+import { MarkedText } from './GlossaryMarks';
 import { placed } from './line-look';
 import { PageMath } from './PageMath';
 import { readPart } from './read-part';
 import { marked } from './word-mark';
 
 // The editor puts the color inside the link. Keep that order even for older pages.
-function markedWords(text: string, marks: readonly PageMark[] = []): ReactNode {
+function markedWords(text: ReactNode, marks: readonly PageMark[] = []): ReactNode {
   const link = marks.find((mark) => mark.type === 'link');
   const words = marks.reduce<ReactNode>(
     (inside, mark) => (mark.type === 'link' ? inside : marked(inside, mark)),
@@ -27,7 +28,7 @@ function markedWords(text: string, marks: readonly PageMark[] = []): ReactNode {
 function Part({ part }: { part: PageInline }): ReactNode {
   switch (part.type) {
     case 'text':
-      return markedWords(part.text, part.marks);
+      return markedWords(<MarkedText part={part} />, part.marks);
     case 'footnote':
       return <FootnoteMark note={part} />;
     case 'math':

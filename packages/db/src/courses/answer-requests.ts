@@ -39,14 +39,17 @@ const eventsOf = (
   { courseId }: HeldCourse,
 ): AuditEvent[] => people.map((targetId) => ({ action, targetId, details: { courseId } }));
 
-interface Answering {
+/** What is decided, without where the requests were seen. */
+type Decision = Pick<RequestsAnswer, 'approve' | 'from' | 'reason'> & { most: number };
+
+export interface Answering {
   tx: Transaction;
   actor: AuditActor;
   course: HeldCourse;
   which: SQL;
 }
 
-async function decline({ tx, actor, course, which }: Answering, answer: RequestsAnswer) {
+async function decline({ tx, actor, course, which }: Answering, answer: Decision) {
   const gone = await rowsOf<{ id: string }>(
     tx,
     sql`delete from course_requests r where ${which} and ${stillAsks}
@@ -81,16 +84,20 @@ async function sendToWait({ tx, actor, course, which }: Answering) {
 }
 
 /** From the waitlist an admin gives the course although it is full. They chose that person. */
-async function approve(answering: Answering, { from, ids }: RequestsAnswer) {
+async function approve(answering: Answering, { from, most }: Decision) {
   const { tx, course } = answering;
   if (from === 'waitlist') {
-    return { enrolled: await enrolSome(answering, ids.length), waitlisted: 0, declined: 0 };
+    return { enrolled: await enrolSome(answering, most), waitlisted: 0, declined: 0 };
   }
   await fillPlaces(tx, course);
-  const free = freeOf(await readPlaces(tx, course.courseId)) ?? ids.length;
-  const enrolled = await enrolSome(answering, Math.min(free, ids.length));
+  const free = freeOf(await readPlaces(tx, course.courseId)) ?? most;
+  const enrolled = await enrolSome(answering, Math.min(free, most));
   return { enrolled, waitlisted: await sendToWait(answering), declined: 0 };
 }
+
+/** Approves or declines the requests `which` picks, at most `most`. The caller holds the course. */
+export const decide = (answering: Answering, decision: Decision) =>
+  decision.approve ? approve(answering, decision) : decline(answering, decision);
 
 /**
  * Answers people who asked for a course. The course is held, so two admins who answer the same
@@ -118,7 +125,7 @@ export async function answerRequests(
       const which = sql`r.course_id=${key.courseId} and r.waiting_since is ${waits}
         and r.id = any(${sql.param([...answer.ids])}::uuid[])`;
       const answering = { tx, actor, course: { ...key, ...held }, which };
-      const done = await (answer.approve ? approve(answering, answer) : decline(answering, answer));
+      const done = await decide(answering, { ...answer, most: answer.ids.length });
       const settled = done.enrolled + done.waitlisted + done.declined;
       return { ...done, gone: new Set(answer.ids).size - settled };
     });

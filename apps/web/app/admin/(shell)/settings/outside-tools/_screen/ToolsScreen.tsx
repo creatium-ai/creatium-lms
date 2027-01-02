@@ -1,7 +1,7 @@
 'use client';
 
 import { EmptyState, ExpandIcon } from '@open-lms/maker-ui';
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { ProblemCard } from '../../../../_list/ProblemCard';
 import { Card } from '../../../../_ui/parts';
 import { SettingsPageTop, SettingsStack } from '../../../../_ui/settings';
@@ -14,6 +14,8 @@ export interface ToolsScreenProps {
   entry: ShellEntry;
   view: ToolsView;
   canMakeCourse: boolean;
+  /** What else is set up between this LMS and others. */
+  children?: ReactNode;
 }
 
 function Body({ entry, view, canMakeCourse }: ToolsScreenProps): JSX.Element {
@@ -37,6 +39,7 @@ export function ToolsScreen(props: ToolsScreenProps): JSX.Element {
     <SettingsStack>
       <SettingsPageTop entry={entry} />
       <Body {...props} />
+      {props.children}
     </SettingsStack>
   );
 }

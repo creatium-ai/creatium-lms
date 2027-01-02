@@ -1,7 +1,10 @@
 import { type ItemLaunchResponse, PageDoc } from '@open-lms/contracts';
 import {
+  filesOfItem,
   findPage,
   lessonFilesById,
+  lessonFilesIn,
+  pollStateOf,
   REPORT_EVERY_SECONDS,
   videoFiles,
   type Database,
@@ -10,6 +13,7 @@ import {
 } from '@open-lms/db';
 import { type Log } from '../http/request-context.js';
 import { playbackFor } from '../videos/playback.js';
+import { forLearner } from './collection-values.js';
 import { toAttemptProgress, toContent } from './course-shapes.js';
 
 type Launched = Extract<LaunchResult, { status: 'launched' }>;
@@ -21,11 +25,14 @@ async function writtenIn(db: Database, { organisationId }: Owner, pageId: string
   return page ? { page: PageDoc.parse(page.doc) } : {};
 }
 
-/** The PDF, Word file or slide deck that an item is. */
-async function fileOf(db: Database, { organisationId }: Owner, item: Launched['item']) {
-  const fileId = item?.fileId;
-  return fileId ? (await lessonFilesById(db, organisationId, [fileId])).get(fileId) : undefined;
+/** What the person answered in a poll before, and the results if they may see them. */
+async function answeredIn(db: Database, { attempt, item }: Launched) {
+  return item?.poll ? { poll: await pollStateOf(db, item, item.poll, attempt.id) } : {};
 }
+
+/** The PDFs, Word files and slide decks that an item is. */
+const filesOf = async (db: Database, { organisationId }: Owner, item: Launched['item']) =>
+  item ? lessonFilesIn(await lessonFilesById(db, organisationId, filesOfItem(item)), item) : [];
 
 /** Undefined when the file was replaced since the launch: the answer is about the one from before. */
 async function playbackOf(
@@ -45,14 +52,17 @@ async function playbackOf(
 export async function launchAnswer(
   db: Database,
   owner: Owner,
-  { attempt, course, item, launchId }: Launched,
+  launched: Launched,
   log: Log,
 ): Promise<Omit<ItemLaunchResponse, 'scorm' | 'cmi5' | 'lti'> | undefined> {
+  const { attempt, course, item, launchId } = launched;
   const opened = item ?? course;
   const { videoId } = opened;
   const files = videoId ? await videoFiles(db, owner.organisationId, [videoId]) : undefined;
-  const lessonFile = await fileOf(db, owner, item);
-  const content = toContent({ ...course, ...item }, files?.get(videoId ?? ''), lessonFile);
+  const lessonFiles = await filesOf(db, owner, item);
+  const content = forLearner(
+    toContent({ ...course, ...item }, files?.get(videoId ?? ''), lessonFiles),
+  );
   if (!content) {
     return undefined;
   }
@@ -71,6 +81,7 @@ export async function launchAnswer(
     ...(content.kind === 'video' && { supportsReportSequence: true as const }),
     launchId,
     ...(await writtenIn(db, owner, item?.pageId ?? null)),
+    ...(await answeredIn(db, launched)),
     playback,
   };
 }

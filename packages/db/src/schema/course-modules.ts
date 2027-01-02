@@ -13,47 +13,26 @@ import {
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { contentChecks, linkShownColumns, namedByItem } from './content-checks.js';
+import { groupChecks, groupColumns } from './lesson-groups.js';
+import { askedColumns, askedOfLearners, ITEM_KINDS, ownKindChecks } from './item-kinds.js';
 import { httpAddress } from './course-rules.js';
 import { COMPLETION_RULES, courses, videos } from './courses.js';
 import { libraryItems } from './library-items.js';
+import { openingChecks, openingColumns } from './opening-columns.js';
 import { organisations } from './organisations.js';
 
-/** What an item can be. With `lti` it opens an outside tool, which reports to that item alone. */
-export const ITEM_KINDS = [
-  'link',
-  'video',
-  'coach',
-  'roleplay',
-  'scorm',
-  'cmi5',
-  'page',
-  'file',
-  'lti',
-] as const;
+export { ITEM_KINDS };
 
 /** The same bounds as the API's shapes. A place is counted from 0, so it also holds the bound. */
 export const MAX_COURSE_MODULES = 50;
 export const MAX_MODULE_ITEMS = 100;
 export const MAX_COURSE_ITEMS = 200;
 
-const lastPlace = (count: number) => sql.raw(String(count - 1));
+const inPlace = (position: AnyPgColumn, count: number) =>
+  sql`${position} between 0 and ${sql.raw(String(count - 1))}`;
 
-/** The longest a lesson can stay closed after someone starts the course. */
-export const MAX_OPENS_AFTER_DAYS = 730;
-
-/** When learners can open it: at one moment, so many days after they were enrolled, or always. */
-const openingColumns = () => ({
-  opensAt: timestamp('opens_at', { withTimezone: true }),
-  opensAfterDays: integer('opens_after_days'),
-});
-
-const openingChecks = (table: string, t: Record<'opensAt' | 'opensAfterDays', AnyPgColumn>) => [
-  check(
-    `${table}_opens_after_days_in_range`,
-    sql`${t.opensAfterDays} between 0 and ${sql.raw(String(MAX_OPENS_AFTER_DAYS))}`,
-  ),
-  check(`${table}_opens_one_way`, sql`${t.opensAt} is null or ${t.opensAfterDays} is null`),
-];
+/** As long as the API lets a text in the outline be. An empty one is none. */
+const outlineText = (column: AnyPgColumn) => sql`char_length(${column}) between 1 and 1000`;
 
 const timestamps = {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -78,6 +57,8 @@ export const courseModules = pgTable(
     /** Learners see neither it nor what is in it. */
     hidden: boolean('hidden').notNull().default(false),
     ...openingColumns(),
+    /** Shown after its last lesson. It is no lesson: nothing counts it. */
+    textBelow: text('text_below'),
     ...timestamps,
   },
   (t) => [
@@ -90,10 +71,8 @@ export const courseModules = pgTable(
       foreignColumns: [courses.id, courses.organisationId],
     }).onDelete('cascade'),
     check('course_modules_title_length', sql`char_length(${t.title}) between 1 and 200`),
-    check(
-      'course_modules_position_in_range',
-      sql`${t.position} between 0 and ${lastPlace(MAX_COURSE_MODULES)}`,
-    ),
+    check('course_modules_text_length', outlineText(t.textBelow)),
+    check('course_modules_position_in_range', inPlace(t.position, MAX_COURSE_MODULES)),
     ...openingChecks('course_modules', t),
   ],
 );
@@ -111,6 +90,16 @@ const copiedFrom = (t: Record<'libraryItemId' | 'courseId' | 'organisationId', A
     .where(sql`${t.libraryItemId} is not null`),
 ];
 
+/** A lesson with several files. The sweep of files looks for them here, by the index. */
+const moreFiles = (t: Record<'moreFileIds' | 'kind', AnyPgColumn>) => [
+  index('course_items_more_files').using('gin', t.moreFileIds),
+  check(
+    'course_items_more_files_fit',
+    sql`cardinality(${t.moreFileIds}) = 0
+      or (${t.kind} = 'file' and cardinality(${t.moreFileIds}) <= 19)`,
+  ),
+];
+
 /** The uploaded file an item plays. It belongs to the same organisation. */
 const playedFile = (t: Record<'videoId' | 'kind' | 'organisationId', AnyPgColumn>) => [
   // Without a cascade: a file is kept while an item names it.
@@ -123,6 +112,14 @@ const playedFile = (t: Record<'videoId' | 'kind' | 'organisationId', AnyPgColumn
     .on(t.videoId)
     .where(sql`${t.videoId} is not null`),
   check('course_items_video_fits_kind', sql`${t.videoId} is null or ${t.kind} = 'video'`),
+];
+
+/** One that was taken out is in no module. */
+const takenOut = (t: Record<'removedAt' | 'moduleId', AnyPgColumn>) => [
+  index('course_items_removed')
+    .on(t.removedAt)
+    .where(sql`${t.removedAt} is not null`),
+  check('course_items_removed_leaves', sql`(${t.removedAt} is null) = (${t.moduleId} is not null)`),
 ];
 
 /**
@@ -147,6 +144,8 @@ export const courseItems = pgTable(
     kind: text('kind', { enum: ITEM_KINDS }).notNull(),
     title: text('title').notNull(),
     description: text('description'),
+    /** Shown before it in the outline, and moves with it. It is no lesson: nothing counts it. */
+    textAbove: text('text_above'),
     /** Its place in the module, from 0. */
     position: integer('position').notNull(),
     contentUrl: text('content_url'),
@@ -154,6 +153,11 @@ export const courseItems = pgTable(
     pageId: uuid('page_id'),
     /** Only a file has one: the PDF, Word file or slide deck. Several items can share it. */
     fileId: uuid('file_id'),
+    /** The files after the first, in order. `holdLessonFiles` sees that they are the company's. */
+    moreFileIds: uuid('more_file_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
     /** Only an uploaded video has one, in place of an address. Several items can share one file. */
     videoId: uuid('video_id'),
     /** Entered by the author, as for a video course; empty until it is known. */
@@ -164,11 +168,15 @@ export const courseItems = pgTable(
     /** Only a tool lesson has one: the tool its address belongs to. */
     ltiToolId: uuid('lti_tool_id'),
     ltiParams: text('lti_params'),
+    ...askedColumns(),
+    ...groupColumns(),
     ...linkShownColumns(),
     /** Where its content was copied from. A later change there does not reach this item. */
     libraryItemId: uuid('library_item_id'),
     /** How much its score counts in the course grade next to the others. With 0 not at all. */
     gradeWeight: integer('grade_weight').notNull().default(1),
+    /** One of the course's `grade_categories`. One that is not there any more is as none. */
+    gradeCategoryId: uuid('grade_category_id'),
     removedAt: timestamp('removed_at', { withTimezone: true }),
     ...timestamps,
   },
@@ -189,28 +197,24 @@ export const courseItems = pgTable(
     }).onDelete('cascade'),
     ...copiedFrom(t),
     ...playedFile(t),
+    ...moreFiles(t),
     check('course_items_title_length', sql`char_length(${t.title}) between 1 and 200`),
     check('course_items_description_length', sql`char_length(${t.description}) <= 500`),
+    check('course_items_text_length', outlineText(t.textAbove)),
     check(
       'course_items_kind_known',
-      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti')`,
+      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti', 'session', 'questions', 'collection', 'assignment', 'poll')`,
     ),
-    index('course_items_removed')
-      .on(t.removedAt)
-      .where(sql`${t.removedAt} is not null`),
-    check(
-      'course_items_removed_leaves',
-      sql`(${t.removedAt} is null) = (${t.moduleId} is not null)`,
-    ),
-    check(
-      'course_items_position_in_range',
-      sql`${t.position} between 0 and ${lastPlace(MAX_MODULE_ITEMS)}`,
-    ),
+    ...takenOut(t),
+    check('course_items_position_in_range', inPlace(t.position, MAX_MODULE_ITEMS)),
     check('course_items_grade_weight_in_range', sql`${t.gradeWeight} between 0 and 100`),
     check('course_items_content_url_http', httpAddress(t.contentUrl)),
     check('course_items_duration_in_range', sql`${t.durationSeconds} between 1 and 86400`),
     ...openingChecks('course_items', t),
     ...namedByItem('course_items', t),
     ...contentChecks('course_items', t),
+    ...askedOfLearners(t),
+    ...groupChecks(t),
+    ...ownKindChecks(t),
   ],
 );

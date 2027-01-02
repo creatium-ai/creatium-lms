@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NO_OPENING } from '../../items/opening.js';
+import { type OpensWhen } from '../../items/opens-when.js';
 import { countsOf, isUnchanged, planModules, type ModulePlan } from '../plan.js';
 import {
   type IncomingItem,
@@ -60,6 +61,18 @@ describe('the day something opens', () => {
     expect(plan.modules.changed).toMatchObject([{ id: 'm1', ...DAY }]);
   });
 
+  it('sees another condition, and none when the same is sent in another order of its parts', () => {
+    const wait = (conditions: object[]) => [
+      { ...stored[0], opensWhen: { conditions, match: 'all' } as unknown as OpensWhen },
+      ...stored.slice(1),
+    ];
+    const before = wait([{ percent: 80, lesson: 'x' }, { module: 'm2' }]);
+    const again = wait([{ lesson: 'x', percent: 80 }, { module: 'm2' }]);
+    expect(isUnchanged(planned(asSent(again), before))).toBe(true);
+    const other = wait([{ lesson: 'x', percent: 81 }, { module: 'm2' }]);
+    expect(planned(asSent(other), before).modules.changed).toMatchObject([{ id: 'm1' }]);
+  });
+
   it('is no change when the same moment is sent again', () => {
     const dated = [{ ...stored[0], ...DAY }, ...stored.slice(1)];
     const [first, ...others] = asSent(dated);
@@ -85,7 +98,7 @@ describe('planning a change of modules', () => {
   it('gives a module without an id a new one, at its place in the list', () => {
     const plan = planned([...asSent(stored), { title: 'More', items: [] }]);
     expect(plan.modules.added).toEqual([
-      { id: 'new-1', title: 'More', hidden: false, ...NO_OPENING, position: 2 },
+      { id: 'new-1', title: 'More', hidden: false, ...NO_OPENING, textBelow: null, position: 2 },
     ]);
     expect(isUnchanged(plan)).toBe(false);
   });
@@ -93,7 +106,7 @@ describe('planning a change of modules', () => {
   it('puts a new item under its new module', () => {
     const plan = planned([{ title: 'Only', items: [page(undefined)] }], []);
     expect(plan.modules.added).toEqual([
-      { id: 'new-1', title: 'Only', hidden: false, ...NO_OPENING, position: 0 },
+      { id: 'new-1', title: 'Only', hidden: false, ...NO_OPENING, textBelow: null, position: 0 },
     ]);
     expect(plan.items.added).toMatchObject([{ id: 'new-2', moduleId: 'new-1', position: 0 }]);
   });
@@ -102,7 +115,10 @@ describe('planning a change of modules', () => {
     const [first, second] = asSent(stored);
     const plan = planned([{ ...first, title: 'Foundations' }, second]);
     expect(plan.modules.changed).toEqual([
-      { id: 'm1', title: 'Foundations', hidden: false, ...NO_OPENING, position: 0 },
+      {
+        ...{ id: 'm1', title: 'Foundations', hidden: false, ...NO_OPENING },
+        ...{ textBelow: null, position: 0 },
+      },
     ]);
     expect(plan.modules.added).toEqual([]);
   });
@@ -136,6 +152,7 @@ describe('planning a change of modules', () => {
     ['kind', 'assessment'],
     ['durationSeconds', 60],
     ['completionPercent', 80],
+    ['textAbove', 'Read this first'],
   ])('sees a change of %s', (field, value) => {
     const [first, second] = asSent(stored);
     const items = [{ ...first.items[0], [field]: value }, first.items[1]];

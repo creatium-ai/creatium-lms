@@ -66,7 +66,7 @@ export async function pendingChoice(db: Database, id: string): Promise<PendingLa
   const [row] = await rowsIn<PendingLaunch>(
     db,
     sql`select l.id as "launchId",l.bind_hash as "bindHash",
-        t.client_id as "clientId", t.redirect_uris as "redirectUris", s.subject
+        t.id as "toolId", t.client_id as "clientId", t.redirect_uris as "redirectUris", s.subject
         from lti_choices l join lti_tools t on t.id = l.tool_id and t.organisation_id = l.organisation_id
         join lti_subjects s on s.tool_id = l.tool_id and s.user_id = l.user_id and s.organisation_id = l.organisation_id
         where l.id = ${id} and l.bind_hash is not null and l.authenticated_at is null and l.expires_at > now()
@@ -135,6 +135,8 @@ export interface Selection {
   outcome: 'empty' | 'error' | 'chosen';
   title?: string;
   url?: string;
+  /** The tool gave no address, so `url` is its own. */
+  toolAddress?: true;
   custom?: Record<string, string>;
 }
 
@@ -148,9 +150,12 @@ async function unchanged(tx: Transaction, tool: LtiToolRow) {
 }
 
 // The binding is checked again at launch because an old API can change the address alone.
-function parameters({ id: choiceId, toolId }: Choice, { outcome, url, custom }: Selection) {
+function parameters(
+  { id: choiceId, toolId }: Choice,
+  { outcome, url, toolAddress, custom }: Selection,
+) {
   return outcome === 'chosen'
-    ? JSON.stringify({ choiceId, toolId, url, custom: custom ?? {} })
+    ? JSON.stringify({ choiceId, toolId, url, toolAddress, custom: custom ?? {} })
     : null;
 }
 

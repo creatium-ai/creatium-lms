@@ -6,7 +6,7 @@ export type FileProblem =
 
 const COURSE = 'course.json';
 const IN_A_FOLDER = /^[^/]+\/course\.json$/;
-const PACKAGES = ['imsmanifest.xml', 'cmi5.xml'];
+const PACKAGES = ['imsmanifest.xml', 'cmi5.xml', 'h5p.json'];
 
 function problemIn(names: readonly string[]): FileProblem | null {
   if (names.includes(COURSE)) {

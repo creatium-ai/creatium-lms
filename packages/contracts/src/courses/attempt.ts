@@ -3,13 +3,14 @@ import { AUDIT_LIMITS } from '../audit.js';
 import { PersonStatus } from '../people.js';
 import { Renewing } from './certificate-renewal.js';
 import { Cmi5Launch } from './cmi5.js';
+import { ReportedScore } from './reported-score.js';
 import { CompletedDay, CompletionMark } from './completion-mark.js';
 import { CourseContent, CourseKind, MAX_VIDEO_SECONDS } from './content.js';
 import { CourseCover } from './cover.js';
 import { EnrolmentRemovalReview } from './enrolment.js';
-import { LearnerFileFields } from './learner-file-fields.js';
 import { PageDoc } from './page.js';
 import { pageOf, PageQuery } from './paging.js';
+import { MyPoll } from './poll.js';
 import { ScormLaunch } from './scorm.js';
 import { Stretch } from './seen.js';
 import { Playback, VideoBefore } from './video.js';
@@ -33,6 +34,11 @@ export const AttemptProgress = z.object({
   startedAt: Timestamp,
   lastActivityAt: Timestamp,
   completedAt: Timestamp.nullable(),
+  /**
+   * Only in what the staff read: marks by hand alone say how far the person is, who never opened the
+   * course. `startedAt` and `lastActivityAt` are then no start and no visit.
+   */
+  unopened: z.literal(true).optional(),
 });
 export type AttemptProgress = z.infer<typeof AttemptProgress>;
 
@@ -64,11 +70,19 @@ export const LaunchResponse = z.object({
   cmi5: Cmi5Launch.nullable(),
   /** What is written in a page. Left out for any other kind. */
   page: PageDoc.optional(),
+  /** The page can be explained in short. Left out when it cannot, or when no AI may be asked. */
+  canExplain: z.literal(true).optional(),
+  /** What the learner answered in a poll before. Left out for any other kind. */
+  poll: MyPoll.optional(),
 });
 export type LaunchResponse = z.infer<typeof LaunchResponse>;
 
 // Well over what a player keeps: a report is joined, never refused, for a few too many.
 const MAX_SENT_STRETCHES = 1000;
+
+/** The attempt a poll's answer finished, with what the learner sees after it. */
+export const AnswerPollResponse = z.object({ attempt: AttemptProgress, poll: MyPoll });
+export type AnswerPollResponse = z.infer<typeof AnswerPollResponse>;
 
 /** `watchedSeconds` is the player's running total, counted on from the launch's `timeSpentSeconds`. */
 export const ProgressReportBody = z.strictObject({
@@ -94,7 +108,9 @@ export type ProgressReportBody = z.infer<typeof ProgressReportBody>;
 
 /** How a course is completed, in a form a page can explain to the learner. */
 export const LearnerCompletion = z.discriminatedUnion('rule', [
-  z.object({ rule: z.enum(['on_open', 'on_confirm', 'on_result', 'content_reports']) }),
+  z.object({
+    rule: z.enum(['on_open', 'on_confirm', 'on_result', 'content_reports', 'on_answer']),
+  }),
   z.object({ rule: z.literal('watched_share'), percent: z.int().min(1).max(100) }),
   z.object({ rule: z.literal('tool_reports') }),
 ]);
@@ -114,6 +130,10 @@ export type ItemCounts = z.infer<typeof ItemCounts>;
  * done are not new ones. Left out otherwise.
  */
 export const CompletedByHand = z.boolean().optional();
+
+/** What a lesson of an add-on is called, and who makes it. Left out for any other lesson. */
+export const SeenAddon = z.object({ name: z.string(), maker: z.string() });
+export type SeenAddon = z.infer<typeof SeenAddon>;
 
 /** A course as its learner sees it before opening it. The address comes only with a launch. */
 export const MyCourse = z.object({
@@ -162,6 +182,7 @@ export const MyCourse = z.object({
     durationSeconds: z.number().int().nullable(),
     /** The site a link or LTI tool opens, for the page to name before the click. Null for other kinds. */
     linkHost: z.string().nullable(),
+    addon: SeenAddon.optional(),
     completion: LearnerCompletion.nullable(),
     /** Left out unless the course is a video. */
     video: VideoBefore.optional(),
@@ -170,6 +191,8 @@ export const MyCourse = z.object({
   attempt: AttemptProgress.nullable(),
   /** Left out unless the course is made of modules. */
   itemCounts: ItemCounts.optional(),
+  /** The groups of this course the person is in, by name. Left out for none, and in the list. */
+  groups: z.array(z.string()).optional(),
 });
 export type MyCourse = z.infer<typeof MyCourse>;
 
@@ -232,68 +255,8 @@ export type ReportCourseList = z.infer<typeof ReportCourseList>;
 export const CourseProgressQuery = PageQuery;
 export type CourseProgressQuery = z.infer<typeof CourseProgressQuery>;
 
-/**
- * Which people of a course. `late`: past their due date now. `not_finished`: every other than the
- * finished, the late ones too. `not_started`: unfinished with no course attempt.
- * Only `all` includes people removed from the course.
- */
-export const LearnerStatus = z.enum(['all', 'finished', 'late', 'not_finished', 'not_started']);
-export type LearnerStatus = z.infer<typeof LearnerStatus>;
-
-/**
- * Which people of one course, and of them only those of a team with the teams below it, or only
- * those of a group. A person reads about teams and groups they may see, and no others.
- */
-const LEARNER_FILTER = {
-  status: LearnerStatus.default('all'),
-  unitId: z.guid().optional(),
-  groupId: z.guid().optional(),
-};
-interface OneOf {
-  unitId?: string;
-  groupId?: string;
-}
-const notBoth = ({ unitId, groupId }: OneOf): boolean =>
-  unitId === undefined || groupId === undefined;
-const NOT_BOTH = { path: ['groupId'], error: 'Choose a team or a group, not both' };
-
-export const CourseLearnersQuery = PageQuery.extend(LEARNER_FILTER).refine(notBoth, NOT_BOTH);
-export type CourseLearnersQuery = z.infer<typeof CourseLearnersQuery>;
-
-/** The list's filters without its pages, and optional columns in file order. */
-export const LearnersFileQuery = z
-  .strictObject({
-    ...LEARNER_FILTER,
-    fields: LearnerFileFields.optional(),
-  })
-  .refine(notBoth, NOT_BOTH);
-export type LearnersFileQuery = z.infer<typeof LearnersFileQuery>;
-
 /** The most people one CSV file holds, as in the audit log's. More are refused, never cut short. */
 export const LEARNERS_FILE_ROWS = AUDIT_LIMITS.exportRows;
-
-/** What content reported about how well someone did. A course that reports nothing has none. */
-export const ReportedScore = z.object({
-  /** Null for a course that is not made of modules. */
-  item: z.object({ id: z.guid(), title: z.string() }).nullable(),
-  /** 1 is 100%. SCORM 2004 allows less than 0, and an LTI tool more than 1 for extra credit. */
-  scaled: z.number().nullable(),
-  /** The points as the content gave them. Without `scaled` nobody knows out of how many. */
-  raw: z.number().nullable(),
-  /** Null when the content does not say, which is always so for an LTI tool. */
-  verdict: z.enum(['passed', 'failed']).nullable(),
-  /** False while the score may still change on its own: not finished, or not fully graded. */
-  final: z.boolean(),
-});
-export type ReportedScore = z.infer<typeof ReportedScore>;
-
-const WHOLE = 100;
-/** Digits a fraction is good for: 0.29 * 100 is 28.999999999999996. */
-const SURE_DIGITS = 12;
-
-/** The percent a score is said as. Rounded down, so 100 is only said of all of it. */
-export const scorePercent = (scaled: number): number =>
-  Math.floor(Number((scaled * WHOLE).toPrecision(SURE_DIGITS)));
 
 /** One enrolled person and how far they are. A removed enrolment keeps what it had recorded. */
 export const LearnerProgress = z.object({

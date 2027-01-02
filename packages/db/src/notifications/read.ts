@@ -1,9 +1,13 @@
 import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { type CommunityMe } from '../community/names.js';
+import { mayRead } from '../community/space.js';
 import { holdOpenCompany } from '../company-access.js';
 import { stillOpen } from '../courses/access.js';
 import { notDeletedIn } from '../courses/not-deleted.js';
 import { rowsOf, timeText } from '../courses/raw.js';
+import { otherIn, shownName } from '../messages/names.js';
 import { notificationReceipts as receipts, type notifications } from '../schema.js';
+import { hasText } from '../search-text.js';
 import type { Database } from '../sign-in.js';
 
 type Kind = typeof notifications.$inferSelect.audience;
@@ -24,21 +28,32 @@ interface LearnerRow {
   when: string;
   opened: boolean;
   courseId: string | null;
+  from: string | null;
+  conversationId: string | null;
+  communityPostId: string | null;
 }
 interface Page {
   after?: { at: string; id: string };
   limit: number;
+  /** What a person typed, looked for in the title and the message. */
+  search?: string;
 }
-interface Person {
-  organisationId: string;
-  id: string;
-}
+type Person = CommunityMe;
 
 const before = (columns: SQL, { after }: Page) =>
   after ? sql`and (${columns}) < (${after.at}::timestamptz,${after.id}::uuid)` : sql``;
 
+const holds = ({ search }: Page) =>
+  search === undefined
+    ? sql``
+    : sql`and (${hasText(sql`n.title`, search)} or ${hasText(sql`n.message`, search)})`;
+
 const adminOrder = sql`n.send_at,n.id`;
-export function listNotifications(db: Database, organisationId: string, page: Page, id?: string) {
+export function listNotifications(
+  db: Database,
+  organisationId: string,
+  { id, ...page }: Page & { id?: string },
+) {
   return rowsOf<AdminNotificationRow>(
     db,
     sql`
@@ -52,11 +67,20 @@ export function listNotifications(db: Database, organisationId: string, page: Pa
       from notification_receipts r
       where r.organisation_id=n.organisation_id and r.notification_id=n.id
     ) counts
-    where n.organisation_id=${organisationId} and not n.automatic ${id ? sql`and n.id=${id}` : sql``}
-      ${before(adminOrder, page)}
+    where n.organisation_id=${organisationId} and not n.automatic
+      and n.conversation_id is null ${id ? sql`and n.id=${id}` : sql``}
+      ${holds(page)} ${before(adminOrder, page)}
     order by n.send_at desc,n.id desc limit ${page.limit}`,
   );
 }
+
+/** The name of who wrote is looked up now, and never kept in the notice. */
+const toNotice = ({ courseId, conversationId, communityPostId, from, ...row }: LearnerRow) => ({
+  ...row,
+  ...(courseId && { courseId }),
+  ...(communityPostId && { communityPostId }),
+  ...(conversationId && { conversationId, ...(from && { message: `From ${from}` }) }),
+});
 
 const learnerOrder = sql`r.sent_at,r.notification_id`;
 export async function myNotifications(db: Database, person: Person, page: Page) {
@@ -70,14 +94,19 @@ export async function myNotifications(db: Database, person: Person, page: Page) 
         where c.organisation_id=r.organisation_id and c.id=n.course_id
           and c.published and ${notDeletedIn('c')} and e.user_id=r.user_id
           and e.removed_at is null and ${stillOpen()}
-      ) as "courseId"
+      ) as "courseId", n.conversation_id as "conversationId", ${shownName(sql`p`)} as "from", (
+        select p.id from community_posts p where p.id=n.community_post_id and ${mayRead(person)}
+      ) as "communityPostId"
     from notification_receipts r join notifications n
       on n.id=r.notification_id and n.organisation_id=r.organisation_id
+    left join message_conversations m
+      on m.id=n.conversation_id and m.organisation_id=n.organisation_id
+    left join users p on p.organisation_id=m.organisation_id and p.id=${otherIn(person.id)}
     where r.organisation_id=${person.organisationId} and r.user_id=${person.id}
-      ${before(learnerOrder, page)}
+      ${holds(page)} ${before(learnerOrder, page)}
     order by r.sent_at desc,r.notification_id desc limit ${page.limit}`,
   );
-  return rows.map(({ courseId, ...row }) => ({ ...row, ...(courseId && { courseId }) }));
+  return rows.map(toNotice);
 }
 
 const mine = (person: Person) =>

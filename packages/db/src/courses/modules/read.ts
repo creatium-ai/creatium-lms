@@ -1,25 +1,28 @@
-import { and, asc, eq, exists, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import { courseSkillIds } from '../../assessment-skills.js';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type CourseKindName, type CourseRow } from '../authoring.js';
 import { linkColumns } from '../content-values.js';
+import { filesOfItem } from '../../lesson-files/of-item.js';
 import { lessonFilesById } from '../../lesson-files/read.js';
 import { type LessonFileRow } from '../../lesson-files/upload.js';
 import { videoFiles } from '../../videos/files.js';
 import { type VideoRow } from '../../videos/uploads.js';
 import { NO_OPENING, type Opening } from '../items/opening.js';
 import { notDeleted } from '../not-deleted.js';
-import { isAt } from '../played.js';
 import { isCourseStarted } from '../started.js';
+import { isAnswered, isStarted } from './used.js';
 import { canBeFirstItem, type StoredItem } from './values.js';
 
-const { attempts, courseItems, courseModules, courses } = schema;
+const { courseItems, courseModules, courses } = schema;
 
 export interface ReadItem extends StoredItem {
   /** Someone has opened it. */
   started: boolean;
+  /** People answered this poll, or got work of others to review for this assignment. Left out for the one item of a course that was never divided. */
+  answered?: boolean;
 }
 
 /** An item as it is read: the only one of a course that was never divided can be of any kind. */
@@ -32,6 +35,7 @@ export interface ReadModule extends Partial<Opening> {
   /** Null for the one part of a course that was never divided. */
   title: string | null;
   hidden?: boolean;
+  textBelow?: string | null;
   items: ShownItem[];
 }
 
@@ -49,6 +53,22 @@ export interface ReadModules {
   files: ItemFiles;
 }
 
+/** What an item can have that a course without modules mostly has not. */
+const ITS_OWN = {
+  pageId: courseItems.pageId,
+  fileId: courseItems.fileId,
+  moreFileIds: courseItems.moreFileIds,
+  videoId: courseItems.videoId,
+  questionSet: courseItems.questionSet,
+  collection: courseItems.collection,
+  groupMode: courseItems.groupMode,
+  groupSetId: courseItems.groupSetId,
+  instructions: courseItems.instructions,
+  handInWays: courseItems.handInWays,
+  peerReview: courseItems.peerReview,
+  poll: courseItems.poll,
+};
+
 /** The items of a course with the module each is in, without the removed ones. */
 const itemsOf = (tx: Transaction, courseId: string) =>
   tx
@@ -61,10 +81,13 @@ const itemsOf = (tx: Transaction, courseId: string) =>
         hidden: courseItems.hidden,
         opensAt: courseItems.opensAt,
         opensAfterDays: courseItems.opensAfterDays,
+        opensWhen: courseItems.opensWhen,
+        opensFor: courseItems.opensFor,
         skillIds: courseSkillIds,
         kind: courseItems.kind,
         title: courseItems.title,
         description: courseItems.description,
+        textAbove: courseItems.textAbove,
         contentUrl: courseItems.contentUrl,
         completionRule: courseItems.completionRule,
         completionPercent: courseItems.completionPercent,
@@ -75,12 +98,9 @@ const itemsOf = (tx: Transaction, courseId: string) =>
         activity: courseItems.activity,
         openIn: courseItems.openIn,
         mayRecord: courseItems.mayRecord,
-        pageId: courseItems.pageId,
-        fileId: courseItems.fileId,
-        videoId: courseItems.videoId,
-        started: exists(
-          tx.select({ id: attempts.id }).from(attempts).where(isAt(courseItems.id)),
-        ).mapWith(Boolean),
+        ...ITS_OWN,
+        answered: isAnswered(tx),
+        started: isStarted(tx),
       },
     })
     .from(courseItems)
@@ -96,6 +116,9 @@ async function dividedInto(tx: Transaction, courseId: string): Promise<ReadModul
       hidden: courseModules.hidden,
       opensAt: courseModules.opensAt,
       opensAfterDays: courseModules.opensAfterDays,
+      opensWhen: courseModules.opensWhen,
+      opensFor: courseModules.opensFor,
+      textBelow: courseModules.textBelow,
     })
     .from(courseModules)
     .where(eq(courseModules.courseId, courseId))
@@ -106,6 +129,12 @@ async function dividedInto(tx: Transaction, courseId: string): Promise<ReadModul
     items: items.filter(({ moduleId }) => moduleId === module.id).map(({ item }) => item),
   }));
 }
+
+const ONLY_AN_ITEM_HAS = {
+  ...{ pageId: null, fileId: null, questionSet: null, collection: null },
+  ...{ instructions: null, handInWays: null, peerReview: null, poll: null },
+  ...{ groupMode: null, groupSetId: null },
+};
 
 /** A course that was never divided, as one module with one item. Both have the course's id. */
 function asOneModule(course: CourseRow, started: boolean): ReadModule[] {
@@ -118,9 +147,9 @@ function asOneModule(course: CourseRow, started: boolean): ReadModule[] {
   // What only a whole course has yet.
   const own = { ltiToolId, videoId, ...(course.ltiParams && { ltiParams: course.ltiParams }) };
   const content = { ...own, kind, contentUrl, completionRule, completionPercent, durationSeconds };
-  const shown = { ...content, launchTargetId, ...linkColumns({}), pageId: null, fileId: null };
+  const shown = { ...content, launchTargetId, ...linkColumns({}), ...ONLY_AN_ITEM_HAS };
   const marks = { optional: false, hidden: false, ...NO_OPENING };
-  const item = { id, title, description: null, ...marks, ...shown, started };
+  const item = { id, title, description: null, textAbove: null, ...marks, ...shown, started };
   return [{ id, title: null, items: [item] }];
 }
 
@@ -132,7 +161,7 @@ async function filesOf(
 ): Promise<ItemFiles> {
   const items = modules.flatMap((module) => module.items);
   const videoIds = items.flatMap(({ videoId }) => videoId ?? []);
-  const fileIds = items.flatMap(({ fileId }) => fileId ?? []);
+  const fileIds = items.flatMap(filesOfItem);
   return {
     videos: await videoFiles(tx, organisationId, videoIds),
     lessonFiles: await lessonFilesById(tx, organisationId, fileIds),
@@ -171,31 +200,3 @@ export const findCourseModules = (
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' },
   );
-
-export interface ModuleTotals {
-  modules: number;
-  items: number;
-  optional?: number;
-}
-
-/** How many modules and items each of these courses has. A course without modules has no entry. */
-export async function moduleTotals(
-  db: Database,
-  rows: readonly Pick<CourseRow, 'id' | 'hasModules'>[],
-): Promise<Map<string, ModuleTotals>> {
-  const ids = rows.filter((course) => course.hasModules).map((course) => course.id);
-  if (ids.length === 0) {
-    return new Map();
-  }
-  const modules = db.$count(courseModules, eq(courseModules.courseId, courses.id));
-  const ofCourse = and(eq(courseItems.courseId, courses.id), isNull(courseItems.removedAt));
-  const items = db.$count(courseItems, and(ofCourse, eq(courseItems.optional, false)));
-  const optional = db.$count(courseItems, and(ofCourse, eq(courseItems.optional, true)));
-  const found = await db
-    .select({ id: courses.id, modules, items, optional })
-    .from(courses)
-    .where(inArray(courses.id, ids));
-  return new Map(
-    found.map(({ id, optional, ...totals }) => [id, optional ? { ...totals, optional } : totals]),
-  );
-}

@@ -3,13 +3,15 @@
 import { Button } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { EDITOR_COPY as C } from '../editor-copy';
-import { ADD_COPY, ADD_LABEL, ADD_TOOL, addChosen } from './add-copy';
+import { ADD_COPY, ADD_FILLED, ADD_LABEL, ADD_TOOL, ADDON, addChosen } from './add-copy';
 import * as S from './add-styles';
-import { isLinked, type Choice } from './choices';
+import { isFilled, isLinked, opensTool, type Choice } from './choices';
+import type { CourseParts } from './parts/useCourseParts';
 import { Receipt } from './Receipt';
 import type { AddForm } from './useAddForm';
 import type { AddTool } from './useAddTool';
 import type { DirectState } from './useDirectLessons';
+import type { FilledLessons } from './useFilled';
 import type { LibraryPackage } from './useLibraryPackage';
 import type { NewFile } from './useNewFile';
 import type { Picking } from './usePicking';
@@ -22,9 +24,11 @@ export interface ActionsProps {
   direct: DirectState;
   tool: AddTool;
   file: NewFile;
+  parts: CourseParts;
   library: LibraryPackage;
   /** An answer is awaited, so the dialog stays. */
   isBusy: boolean;
+  filled: FilledLessons;
   /** A file went in with its upload: a package, or a video. */
   isStored: boolean;
   into: string;
@@ -55,11 +59,15 @@ function addLabelOf({
   if (direct.review) {
     return 'Add lesson';
   }
-  if (choice === 'tool') {
-    return tool.view?.kind === 'list' ? ADD_TOOL : null;
+  if (opensTool(choice)) {
+    const label = choice === 'tool' ? ADD_TOOL : ADDON.add;
+    return tool.view?.kind === 'list' ? label : null;
   }
   if (choice === 'file') {
     return ADD_COPY.addFile;
+  }
+  if (isFilled(choice)) {
+    return ADD_FILLED[choice];
   }
   // A package or a video goes in by itself once it is chosen.
   return isLinked(choice) && !form.isUpload ? ADD_LABEL[choice] : null;
@@ -69,9 +77,23 @@ function addLabelOf({
 const isHeld = ({ choice, direct, limit, file }: ActionsProps): boolean =>
   limit !== null || (choice === 'file' && file.file === null) || (direct.review && direct.disabled);
 
+/** Adds what is chosen of another course. */
+const CommitParts = ({ parts, limit }: ActionsProps): JSX.Element => (
+  <Button
+    onClick={() => void parts.add()}
+    loading={parts.isBusy}
+    disabled={limit !== null || parts.count === 0}
+  >
+    {addChosen(parts.count)}
+  </Button>
+);
+
 function Commit(props: ActionsProps): JSX.Element | null {
   const { choice, direct, formId, limit, picking, form, tool } = props;
   const addLabel = addLabelOf({ choice, direct, form, tool });
+  if (choice === 'course') {
+    return <CommitParts {...props} />;
+  }
   if (choice === 'library') {
     return (
       <Button onClick={picking.add} disabled={limit !== null || picking.overLimit}>

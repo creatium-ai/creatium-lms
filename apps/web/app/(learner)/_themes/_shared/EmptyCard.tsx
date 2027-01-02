@@ -11,17 +11,17 @@ import { useLook } from './look';
 
 const ICON_SIZE = 28;
 
-/** The same open book as in the menu of a phone. */
-function CoursesIcon(): JSX.Element {
+/** The same drawing as in the menu of a phone. */
+function SectionIcon({ of }: { of: 'courses' | 'community' }): JSX.Element {
   return (
     <svg width={ICON_SIZE} height={ICON_SIZE} viewBox="0 0 24 24" aria-hidden="true">
-      <path d={SECTION_ICONS.courses} />
+      <path d={SECTION_ICONS[of]} />
     </svg>
   );
 }
 
 interface EmptyCardProps {
-  icon: 'courses' | 'clock';
+  icon: 'courses' | 'community' | 'clock';
   title: string;
   text?: string;
   /** The heading's level: 1 where the card is the whole page and nothing else names it. */
@@ -37,7 +37,11 @@ export function EmptyCard({ icon, title, text, level = 2, children }: EmptyCardP
   return (
     <div className={styles.card}>
       <span className={styles.icon}>
-        {icon === 'courses' ? <CoursesIcon /> : <ClockIcon size={ICON_SIZE} strokeWidth={1.5} />}
+        {icon === 'clock' ? (
+          <ClockIcon size={ICON_SIZE} strokeWidth={1.5} />
+        ) : (
+          <SectionIcon of={icon} />
+        )}
       </span>
       <Title>{title}</Title>
       {text === undefined ? null : <p>{text}</p>}

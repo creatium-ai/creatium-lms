@@ -97,10 +97,25 @@ describe('reading one company', () => {
 });
 
 describe('what is copied', () => {
+  it('moves the memory settings and practice scores without the notes', () => {
+    expect(oakCopy.users[0]).toHaveProperty('coach_memory_off');
+    expect(oakCopy.ai_coaches[0]).toHaveProperty('remembers');
+    expect(oakCopy.launch_results[0]).toHaveProperty('score');
+    expect(oakCopy.launch_results[0]).not.toHaveProperty('coach_note');
+  });
+
   it('reads what a course saved, and leaves what it was launched with', async () => {
     const stored = await valuesOf('xapi_documents', 'document_id');
     expect(stored).toContain('LMS.LaunchData');
     expect(oakCopy.xapi_documents.map((row) => row.document_id)).toEqual(['bookmark']);
+  });
+
+  it('reads every column that moves, also one with the name of something in the query', () => {
+    for (const { table, moves } of MOVED_TABLES) {
+      const name = getTableName(table);
+      expect(Object.keys(oakCopy[name][0]).sort(), name).toEqual([...moves].sort());
+    }
+    expect(oakCopy.session_dates[0].place).toEqual(expect.any(String));
   });
 
   it('does not read a video that is still being uploaded', async () => {

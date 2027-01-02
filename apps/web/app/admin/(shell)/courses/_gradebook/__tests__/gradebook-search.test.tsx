@@ -23,6 +23,7 @@ const person = (name: string, scaled: number): GradebookRow => ({
   enrolmentId: crypto.randomUUID(),
   displayName: name,
   email: null,
+  markedComplete: [],
   ...result(scaled),
 });
 
@@ -38,7 +39,8 @@ async function show(items: GradebookRow[], q: string | null = null) {
     },
   });
   const view = await loadGradebook(COURSE_ID, { q, after: null });
-  return <GradebookScreen courseId={COURSE_ID} view={view} refusedSearch={false} everyone />;
+  const may = { everyone: true, mayCorrect: false };
+  return <GradebookScreen courseId={COURSE_ID} view={view} refusedSearch={false} {...may} />;
 }
 
 afterEach(cleanup);

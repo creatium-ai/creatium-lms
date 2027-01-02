@@ -4,11 +4,16 @@ import { detailLines, type UnitNames } from '../details';
 
 const ID = '11111111-1111-4111-8111-111111111101';
 const ROLE = { role: 'manager', mappingId: ID };
+const WEBHOOK = {
+  webhookHost: 'hooks.example.test',
+  webhookEvents: ['person.enrolled', 'course.completed'],
+};
 const RULE = { ruleId: ID, kind: 'group' };
 const ASSIGNED = { assignmentId: ID, kind: 'unit', due: 'fixed' };
 const MAPPING = { groupPath: '/Staff', role: 'manager', orgUnitId: ID };
 
 /** Everything the API stores for each kind of change. A new kind has to be added here. */
+const LESSON_MARK = { courseId: ID, itemId: ID, lesson: 'Intro', reason: 'On site' };
 const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]> = {
   'scim_token.created': ['scim_token', {}],
   'scim_token.revoked': ['scim_token', {}],
@@ -40,6 +45,10 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.calendar_link_made': ['person', {}],
   'person.calendar_link_renewed': ['person', {}],
   'person.calendar_link_ended': ['person', {}],
+  'person.notice_choice_changed': [
+    'person',
+    { notice: 'course_due', channel: 'email', choice: 'off' },
+  ],
   'person.removed': ['person', {}],
   'person.restored': ['person', {}],
   'person.created': ['person', {}],
@@ -47,19 +56,52 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.updated': [
     'person',
     {
-      changed: ['displayName', 'email', 'userName', 'name', 'externalId', 'invite', 'ownFields'],
+      changed: [
+        'displayName',
+        'email',
+        'userName',
+        'name',
+        'externalId',
+        'invite',
+        'ownFields',
+        'directManager',
+        'startDate',
+      ],
       ownFields: [ID],
     },
   ],
   'person.deactivated': ['person', {}],
   'person.data_exported': ['person', {}],
   'person.reactivated': ['person', { status: 'invited' }],
+  'badge.created': ['badge', {}],
+  'badge.changed': ['badge', { changed: ['name', 'about', 'shape', 'active', 'goal'] }],
+  'badge.deleted': ['badge', { name: 'First aid' }],
+  'badge.given': ['person', { badgeId: ID }],
+  'badge.taken_back': ['person', { badgeId: ID }],
+  'badge.page_opened': ['person', { badgeId: ID }],
+  'badge.page_closed': ['person', { badgeId: ID }],
   'company_policy.created': ['company_policy', {}],
   'company_policy.published': ['company_policy', { policyVersion: '2', acceptAgain: 'yes' }],
   'company_policy.changed': ['company_policy', { changed: ['title', 'content', 'mustAccept'] }],
   'company_policy.stopped': ['company_policy', {}],
   'company_policy.deleted': ['company_policy', { name: 'Code of conduct' }],
   'company_policy.people_exported': ['company_policy', { lines: '4' }],
+  'saved_report.created': ['saved_report', {}],
+  'saved_report.changed': ['saved_report', { changed: ['name', 'unitId', 'fields', 'shared'] }],
+  'saved_report.deleted': ['saved_report', {}],
+  'saved_report.exported': ['saved_report', { lines: '4' }],
+  'saved_report.email_changed': ['saved_report', { every: 'week' }],
+  'calendar_event.created': ['calendar_event', {}],
+  'calendar_event.changed': ['calendar_event', { changed: ['title', 'time', 'where'] }],
+  'calendar_event.deleted': ['calendar_event', { name: 'Town hall' }],
+  'community.turned_on': ['organisation', {}],
+  'community.turned_off': ['organisation', {}],
+  'community.post_removed': ['organisation', {}],
+  'community.post_closed': ['organisation', {}],
+  'community.post_opened': ['organisation', {}],
+  'community.post_pinned': ['organisation', {}],
+  'community.post_unpinned': ['organisation', {}],
+  'community.reports_closed': ['organisation', {}],
   'role.exported': ['organisation', { lines: '4' }],
   'role.given': ['person', ROLE],
   'role.removed': ['person', ROLE],
@@ -76,11 +118,28 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
         'targetLinkUri',
         'custom',
         'allowedFields',
+        'roster',
       ],
     },
   ],
   'lti_tool.removed': ['lti_tool', {}],
+  'lti_tool.roster_read': ['lti_tool', { courseId: ID }],
+  'addon.updated': [
+    'lti_tool',
+    { addonDomain: 'quiz.example.test', toldFields: ['name'], readsPeople: 'off' },
+  ],
+  'addon.paused': ['lti_tool', {}],
+  'addon.resumed': ['lti_tool', {}],
+  'addon.installed': [
+    'lti_tool',
+    { addonDomain: 'quiz.example.test', toldFields: ['name', 'email'], readsPeople: 'names' },
+  ],
   'lti_key.rotated': ['lti_platform_key', {}],
+  'webhook.added': ['organisation', WEBHOOK],
+  'webhook.changed': ['organisation', WEBHOOK],
+  'webhook.secret_renewed': ['organisation', { webhookHost: 'hooks.example.test' }],
+  'webhook.removed': ['organisation', { webhookHost: 'hooks.example.test' }],
+  'webhook.tested': ['organisation', { webhookHost: 'hooks.example.test' }],
   'lesson_file.uploaded': ['lesson_file', { contentType: 'application/pdf' }],
   'lesson_file.refused': ['lesson_file', {}],
   'video_upload.started': ['video', {}],
@@ -96,14 +155,22 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'course.video_detached': ['course', { videoId: ID }],
   'unit.role_given': ['person', { ...ROLE, unitId: ID }],
   'unit.role_removed': ['person', { ...ROLE, unitId: ID }],
+  'organisation.language_changed': ['organisation', { language: 'es' }],
   'course_emails.changed': ['organisation', { courseEmails: 'on' }],
   'reminders.changed': [
     'organisation',
-    { reminders: 'on', daysBefore: ['7', '1'], daysAfter: [], managerEmails: 'off' },
+    {
+      reminders: 'on',
+      daysBefore: ['7', '1'],
+      daysAfter: [],
+      managerEmails: 'off',
+      completionEmails: 'on',
+    },
   ],
+  'course_backups.changed': ['organisation', { courseFiles: 'weekly', filesKept: '4' }],
   'ai_coach.changed': [
     'organisation',
-    { changed: ['coachOn', 'coachName', 'coachLink', 'coachPicture'] },
+    { changed: ['coachOn', 'coachMemory', 'coachName', 'coachLink', 'coachPicture'] },
   ],
   'brand.look_changed': ['organisation', {}],
   'brand.font_licensed': ['organisation', { fontSlot: '1', fontVersion: ID }],
@@ -120,6 +187,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'brand.admin_home_picture_removed': ['organisation', {}],
   'brand.desktop_changed': ['organisation', {}],
   'brand.theme_changed': ['organisation', {}],
+  'brand.layout_changed': ['organisation', {}],
   'course.created': ['course', { copiedFrom: ID }],
   'course.updated': [
     'course',
@@ -134,9 +202,22 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'course.scorm_package_added': ['course', { version: '1', scormVersion: '1.2', itemId: ID }],
   'course.cmi5_package_added': ['course', { version: '1', itemId: ID }],
   'course.survey_changed': ['course', { changed: ['enabled', 'withNames', 'questions'] }],
+  'community.course_turned_on': ['course', {}],
+  'community.course_turned_off': ['course', {}],
+  'community.course_post_removed': ['course', {}],
+  'community.course_post_closed': ['course', {}],
+  'community.course_post_opened': ['course', {}],
+  'community.course_post_pinned': ['course', {}],
+  'community.course_post_unpinned': ['course', {}],
+  'community.course_reports_closed': ['course', {}],
+  'course.wiki_started': ['course', {}],
   'course.announcement_added': ['course', { title: 'New lesson' }],
   'course.announcement_changed': ['course', { title: 'New lesson' }],
   'course.announcement_deleted': ['course', { title: 'New lesson' }],
+  'course.term_added': ['course', { title: 'Margin' }],
+  'course.term_changed': ['course', { title: 'Margin' }],
+  'course.term_deleted': ['course', { title: 'Margin' }],
+  'course.term_declined': ['course', {}],
   'course.modules_changed': [
     'course',
     {
@@ -148,26 +229,78 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
       itemsRemoved: '3',
     },
   ],
+  'course.backup_downloaded': ['course', {}],
+  'course.backup_deleted': ['course', { name: 'Fire safety' }],
   'course.exported': ['course', { modules: '2', lessons: '12' }],
+  'course.shared_with_lms': ['course', {}],
+  'course.lms_sharing_changed': [
+    'course',
+    {
+      changed: [
+        'name',
+        'issuer',
+        'clientId',
+        'deploymentId',
+        'authenticationUrl',
+        'tokenUrl',
+        'jwksUrl',
+        'sendScores',
+      ],
+    },
+  ],
+  'course.lms_sharing_ended': ['course', {}],
   'course.learners_exported': ['course', { filter: 'late', rows: '3' }],
+  'course.group_added': ['course', { courseGroup: 'Morning class', people: '3' }],
+  'course.group_changed': [
+    'course',
+    {
+      courseGroup: 'Morning class',
+      previousCourseGroup: 'Early class',
+      peopleAdded: '2',
+      peopleRemoved: '1',
+    },
+  ],
+  'course.group_deleted': ['course', { courseGroup: 'Morning class', people: '3' }],
+  'course.group_set_added': ['course', { groupSet: 'Day classes', groups: '2' }],
+  'course.group_set_changed': [
+    'course',
+    { groupSet: 'Day classes', previousGroupSet: 'Classes', groups: '3' },
+  ],
+  'course.group_set_deleted': ['course', { groupSet: 'Day classes', groups: '3' }],
   'course.category_renamed': [
     'organisation',
     { category: 'Field sales', previousCategory: 'Sales', courses: '5' },
   ],
   'course.picture_ordered': ['course', { asked: 'new_course' }],
+  'course.session_date_added': ['course', { itemId: ID, startsAt: '2027-05-04T08:00:00.000Z' }],
+  'course.session_date_changed': ['course', { itemId: ID, startsAt: '2027-05-04T08:00:00.000Z' }],
+  'course.session_date_canceled': ['course', { itemId: ID, startsAt: '2027-05-04T08:00:00.000Z' }],
+  'enrolment.attendance_marked': ['person', { courseId: ID, mark: 'absent' }],
   'enrolment.added': ['person', { courseId: ID }],
+  'enrolment.several_added': ['organisation', { people: '12', courses: '3', enrolments: '30' }],
   'enrolment.removed': ['person', { courseId: ID, keptBy: 'rule' }],
   'enrolment.due_changed': ['person', { courseId: ID, due: 'fixed' }],
   'enrolment.waitlisted': ['person', { courseId: ID }],
   'enrolment.declined': ['person', { courseId: ID }],
+  'course.due_dates_changed': ['course', { people: '12', due: 'fixed' }],
   'enrolment.marked_complete': ['person', { courseId: ID, day: '2026-12-01', reason: 'On site' }],
   'enrolment.mark_removed': ['person', { courseId: ID }],
+  'enrolment.lesson_marked': ['person', LESSON_MARK],
+  'enrolment.lesson_mark_removed': ['person', { courseId: ID, itemId: ID, lesson: 'Intro' }],
   'enrolment.renewed': ['person', { courseId: ID }],
+  'enrolment.entry_approved': ['person', { courseId: ID, itemId: ID }],
+  'enrolment.entry_removed': ['person', { courseId: ID, itemId: ID }],
+  'enrolment.grade_corrected': ['person', { courseId: ID }],
+  'enrolment.hand_in_reviewed': ['person', { courseId: ID, decision: 'revise' }],
+  'enrolment.peer_review_given': ['person', { courseId: ID }],
+  'enrolment.peer_review_removed': ['person', { courseId: ID }],
   'enrolment.end_changed': ['person', { courseId: ID, from: 'none', to: '2027-01-14' }],
   'enrolment.exported': ['organisation', { filter: 'late', lines: '3', unitId: ID }],
   'enrolment_rule.created': ['course', RULE],
   'enrolment_rule.deleted': ['course', RULE],
   'enrolment_rule.due_changed': ['course', { ...RULE, due: 'relative' }],
+  'enrolment_rule.category_added': ['organisation', { category: 'Safety', kind: 'group' }],
+  'enrolment_rule.category_removed': ['organisation', { category: 'Safety', kind: 'group' }],
   'learning_path.created': ['learning_path', {}],
   'learning_path.updated': ['learning_path', { changed: ['title', 'description'] }],
   'learning_path.deleted': ['learning_path', { name: 'Field sales' }],
@@ -182,6 +315,10 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   ],
   'library_item.archived': ['library_item', {}],
   'library_item.restored': ['library_item', {}],
+  'question.created': ['question', {}],
+  'question.updated': ['question', {}],
+  'question.archived': ['question', {}],
+  'question.restored': ['question', {}],
   'skill.created': ['skill', {}],
   'skill.renamed': ['skill', {}],
   'unit.created': ['unit', {}],
@@ -196,6 +333,12 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'job_role.deleted': ['job_role', { name: 'Dock worker' }],
   'job_role.targets_updated': ['job_role', {}],
   'person.job_title_changed': ['person', {}],
+  'person.prior_learning_added': ['person', { priorLearningId: ID }],
+  'person.prior_learning_file_added': ['person', { priorLearningId: ID }],
+  'person.prior_learning_removed': ['person', { priorLearningId: ID }],
+  'person.prior_learning_accepted': ['person', { priorLearningId: ID }],
+  'person.prior_learning_declined': ['person', { priorLearningId: ID }],
+  'person.skill_plan_changed': ['person', {}],
   'own_field.created': ['own_field', {}],
   'own_field.updated': [
     'own_field',
@@ -203,6 +346,10 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   ],
   'own_field.deleted': ['own_field', { name: 'Cost center', people: '3' }],
   'own_field.reordered': ['organisation', {}],
+  'messages.turned_on': ['organisation', {}],
+  'messages.turned_off': ['organisation', {}],
+  'messages.reports_read': ['organisation', {}],
+  'messages.report_closed': ['organisation', {}],
   'unit.updated': ['unit', { changed: ['name', 'kind', 'parentId'] }],
   'unit.deleted': ['unit', { name: 'Field sales' }],
   'unit.member_added': ['person', { unitId: ID }],
@@ -220,9 +367,12 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'ai_provider.removed': ['ai_provider', { provider: 'openai' }],
   'ai_provider.chosen': ['ai_provider', { provider: 'openai' }],
   'ai_provider.new_course_pictures_set': ['organisation', { pictures: 'on' }],
+  'ai_provider.lesson_explanations_set': ['organisation', { explanations: 'on' }],
   'creatium.key_saved': ['organisation', {}],
   'creatium.key_removed': ['organisation', {}],
   'creatium.course_asked': ['organisation', {}],
+  'meeting_server.saved': ['organisation', { changed: ['address', 'secret'] }],
+  'meeting_server.removed': ['organisation', {}],
   'background_job.retry_requested': ['organisation', { job: 'mail' }],
   'mail_settings.saved': ['organisation', { host: 'smtp.example.test', sender: 'a@example.test' }],
   'mail_settings.removed': [
@@ -248,6 +398,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'organisation.closed': ['organisation', {}],
   'organisation.reopened': ['organisation', {}],
   'organisation.renamed': ['organisation', {}],
+  'organisation.course_requests_changed': ['organisation', { managersAnswer: 'on' }],
   'organisation.move_code_made': ['organisation', {}],
   'organisation.move_connected': ['organisation', {}],
   'organisation.move_paused': ['organisation', {}],
@@ -256,6 +407,12 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'organisation.moved_here': ['organisation', {}],
   'organisation.sign_in_service_set': ['organisation', {}],
   'organisation.sign_in_service_removed': ['organisation', {}],
+  'organisation.registration_changed': [
+    'organisation',
+    { changed: ['registration', 'approval', 'domains'] },
+  ],
+  'organisation.registration_declined': ['organisation', {}],
+  'person.joined': ['person', {}],
   'organisation.account_released': ['organisation', { account: ID }],
   'organisation.setup_completed': [
     'organisation',
@@ -271,6 +428,9 @@ const linesOf = (details: AuditEvent['details'], units: UnitNames = {}, type = '
 describe('the details of a record', () => {
   it('names the order of the lessons of a course as a change', () => {
     expect(linesOf({ changed: ['inOrder'] }, {}, 'course')).toEqual(['Changed: lesson order']);
+    expect(linesOf({ changed: ['outlineLayout'] }, {}, 'course')).toEqual([
+      'Changed: how learners see the lessons',
+    ]);
   });
 
   it('names changed fields, roles and statuses in plain words', () => {
@@ -285,7 +445,33 @@ describe('the details of a record', () => {
       'Changed: key',
     ]);
     expect(linesOf({ status: 'invited' })).toEqual(['Has not signed in yet']);
+    expect(linesOf({ notice: 'course_due', channel: 'email', choice: 'off' })).toEqual([
+      'About: Due dates',
+      'Sent by: email',
+      'Now: off',
+    ]);
     expect(linesOf({})).toEqual([]);
+  });
+
+  it('says where a webhook sends and when, and does not call it a mail server', () => {
+    expect(linesOf(WEBHOOK, {}, 'organisation')).toEqual([
+      'Sent to: hooks.example.test',
+      'Sent when: Person enrolled, Course completed',
+    ]);
+    expect(linesOf({ webhookEvents: ['something_new'] })).toEqual(['Sent when: something_new']);
+    expect(linesOf({ webhookIds: 'directory' })).toEqual(['Ids for people: of the directory sync']);
+  });
+
+  it('says what an add-on was allowed when it was installed', () => {
+    const agreed = { addonDomain: 'quiz.example.test', toldFields: ['name', 'email'] };
+    expect(linesOf({ ...agreed, readsPeople: 'names' }, {}, 'lti_tool')).toEqual([
+      'Add-on: quiz.example.test',
+      'Told about a learner: name, email address',
+      'People in a course: names only',
+    ]);
+    expect(linesOf({ toldFields: [], readsPeople: 'off' })).toEqual([
+      'People in a course: not allowed',
+    ]);
   });
 
   it('names the groups of tools an admin turned off and on for assistants', () => {
@@ -486,9 +672,20 @@ describe('the details of a record', () => {
     ]);
   });
 
-  it.each(['on', 'off'])('says when weekly emails to team managers are %s', (managerEmails) => {
-    expect(linesOf({ managerEmails }, {}, 'organisation')).toEqual([
-      `Weekly emails to team managers: ${managerEmails}`,
+  it('says how often course files are made, and how many of each course stay', () => {
+    const said = (details: AuditEvent['details']) => linesOf(details, {}, 'organisation');
+    expect(said({ courseFiles: 'monthly', filesKept: '4' })).toEqual([
+      'Automatic course files: monthly',
+      'Files kept of each course: 4',
+    ]);
+    expect(said({ courseFiles: 'off' })).toEqual(['Automatic course files: off']);
+  });
+
+  it.each(['on', 'off'])('says when weekly emails to team managers are %s', (stands) => {
+    const details = { managerEmails: stands, completionEmails: stands };
+    expect(linesOf(details, {}, 'organisation')).toEqual([
+      `Weekly emails to team managers about who is late: ${stands}`,
+      `Weekly emails to team managers about who finished: ${stands}`,
     ]);
   });
 
@@ -577,12 +774,23 @@ describe('the details of a record', () => {
     ]);
   });
 
+  it('says how often somebody gets a report by email', () => {
+    const said = ['week', 'month', 'never'].map((every) => linesOf({ every }, {}, 'saved_report'));
+    expect(said).toEqual([
+      ['They get it by email every week'],
+      ['They get it by email every month'],
+      ['They get no more emails about it'],
+    ]);
+  });
+
   it('says which package was added', () => {
     expect(linesOf({ prerequisite: 'followed' }, {}, 'course')).toEqual(['Lesson rule followed']);
     expect(linesOf({ version: '2', scormVersion: '2004' }, {}, 'course')).toEqual([
       'Package version 2',
       'SCORM 2004',
     ]);
+    expect(linesOf({ scormVersion: 'ims' }, {}, 'course')).toEqual(['IMS content package']);
+    expect(linesOf({ scormVersion: 'h5p' }, {}, 'course')).toEqual(['Interactive content (H5P)']);
     expect(linesOf({ itemId: ID, version: '1' }, {}, 'course')).toEqual([
       'For one item of the course',
       'Package version 1',

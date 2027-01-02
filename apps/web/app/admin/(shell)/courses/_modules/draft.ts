@@ -1,8 +1,11 @@
-import type { ItemContentInput, ItemPackage, SavedItem, SavedModule } from '@open-lms/contracts';
+import type { ItemPackage, SavedItem, SavedModule } from '@open-lms/contracts';
 import type { CourseModules, ShownContent } from '../../../../_api/course-shape';
-import { marksOf, sameMarks } from './marks';
-import type { DraftOpening } from './opening';
+import { withKnown } from './conditions';
+import { partsOf } from './files-of';
+import { marksOf, sameMarks, textsOf } from './marks';
+import { draftOpening, type DraftOpening } from './opening';
 import { moduleName, NO_NAME, ownName } from '../../../../_api/module-name';
+import { sentContent } from './sent-content';
 
 /** An item while the course is being put together. */
 export interface DraftItem {
@@ -15,9 +18,13 @@ export interface DraftItem {
   id: string | null;
   title: string;
   description: string | null;
+  /** What is written before it in the outline. */
+  textAbove?: string | null;
   content: ShownContent;
   /** Someone has opened it, so its type stays as it is. */
   started: boolean;
+  /** People answered this poll, so its answers and the choice about names stay. */
+  answered?: true;
   /** Set while it is new and as it was picked from the library: a save has it copied from there. */
   libraryItemId?: string;
   /** The package it plays as it is stored. Left out when that is not known. */
@@ -31,6 +38,8 @@ export interface DraftModule {
   title: string;
   hidden?: boolean;
   opens?: DraftOpening;
+  /** What is written after its last lesson. */
+  textBelow?: string | null;
   items: readonly DraftItem[];
 }
 
@@ -48,12 +57,7 @@ export function nextKey(draft: Draft): string {
   return `new-${Math.max(Date.now(), ...used.map((last) => last + 1))}`;
 }
 
-export const emptyModule = (key: string): DraftModule => ({
-  key,
-  id: null,
-  title: '',
-  items: [],
-});
+export const emptyModule = (key: string): DraftModule => ({ key, id: null, title: '', items: [] });
 
 /** What every new course starts with. */
 export const FIRST_DRAFT: Draft = [emptyModule('new-1')];
@@ -90,19 +94,20 @@ export function draftOf({ modules }: Pick<CourseModules, 'modules'>): Draft {
   if (modules.length === 0) {
     return FIRST_DRAFT;
   }
-  return modules.map(({ id, title, hidden, opens, items }) => ({
+  return modules.map(({ id, title, hidden, opens, opensFor, textBelow, items }) => ({
     key: id,
     id,
     title: ownName(title),
     ...(hidden && { hidden }),
-    ...(opens && { opens }),
-    items: items.map((item) => ({ key: item.id, ...item })),
+    ...draftOpening(opens, opensFor),
+    ...(textBelow && { textBelow }),
+    items: items.map(({ opens: own, opensFor: whom, ...item }) => ({
+      key: item.id,
+      ...item,
+      ...draftOpening(own, whom),
+    })),
   }));
 }
-
-/** An uploaded file never changes: another one has another id. */
-const partsOf = (content: ShownContent): object =>
-  content.kind === 'file' ? { kind: content.kind, fileId: content.file.fileId } : content;
 
 const textOf = (content: ShownContent): string =>
   JSON.stringify(Object.entries(partsOf(content)).sort(([a], [b]) => a.localeCompare(b)));
@@ -209,40 +214,16 @@ export function changedTo(was: DraftItem, now: Typed): DraftItem {
 export const itemOf = (was: DraftItem | null, typed: Typed, key: string): DraftItem =>
   was ? changedTo(was, typed) : { key, id: null, started: false, ...typed };
 
-/** What an item opens as it is sent. An upload changes by another one: only its page is sent. */
-function sentContent(content: ShownContent): ItemContentInput | undefined {
-  if (content.kind === 'link' || content.kind === 'page') {
-    return content;
-  }
-  if (content.kind === 'file') {
-    return { kind: 'file', fileId: content.file.fileId };
-  }
-  if (content.kind === 'scorm' && content.pageId) {
-    return { kind: content.kind, pageId: content.pageId };
-  }
-  if (content.kind === 'lti') {
-    const { url, ...tool } = content;
-    return url === '' ? tool : content;
-  }
-  if (content.kind !== 'video') {
-    return undefined;
-  }
-  const { file: _file, url, ...video } = content;
-  // Without an address the file stays, and its length was read from it.
-  return url === null
-    ? { kind: 'video', completionPercent: content.completionPercent, durationSeconds: null }
-    : { ...video, url };
-}
-
 /** An item as it is sent. What it opens is left out when it did not change, or was uploaded. */
 function savedItem(item: DraftItem, was: DraftItem | undefined): SavedItem {
   const isNewFile = item.id === null && isUploadedVideo(item.content);
-  const content = isNewFile ? undefined : sentContent(item.content);
+  const content = isNewFile ? undefined : sentContent(item.content, was?.content);
   const saved = {
     ...(item.id === null ? {} : { id: item.id }),
     title: item.title,
     description: item.description,
     ...marksOf(item, was),
+    ...textsOf(item, was),
   };
   if (item.id === null && item.libraryItemId) {
     return { ...saved, libraryItemId: item.libraryItemId };
@@ -254,13 +235,15 @@ function savedItem(item: DraftItem, was: DraftItem | undefined): SavedItem {
 /** The draft as the API takes it. `was` is what the course had when the draft was started. */
 export function savedOf(draft: Draft, was: Draft): SavedModule[] {
   const before = itemsById(was);
-  return draft.map((module) => ({
-    ...(module.id === null ? {} : { id: module.id }),
-    title: nameOf(module),
-    ...marksOf(
-      module,
-      was.find(({ id }) => id !== null && id === module.id),
-    ),
-    items: module.items.map((item) => savedItem(item, before.get(item.id ?? ''))),
-  }));
+  const known = withKnown(draft, was);
+  return draft.map(known).map((module) => {
+    const stored = was.find(({ id }) => id !== null && id === module.id);
+    return {
+      ...(module.id === null ? {} : { id: module.id }),
+      title: nameOf(module),
+      ...marksOf(module, stored),
+      ...textsOf(module, stored),
+      items: module.items.map(known).map((item) => savedItem(item, before.get(item.id ?? ''))),
+    };
+  });
 }

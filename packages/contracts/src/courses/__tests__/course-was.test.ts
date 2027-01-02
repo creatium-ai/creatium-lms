@@ -21,6 +21,12 @@ describe('what a course was when a change to it was begun', () => {
     );
   });
 
+  it('has how learners saw the lessons, and no layout nobody knows', () => {
+    const was = { outlineLayout: 'modules' };
+    expect(UpdateCourseBody.parse({ outlineLayout: 'lessons', was })).toMatchObject({ was });
+    expect(UpdateCourseBody.safeParse({ outlineLayout: 'weeks' }).success).toBe(false);
+  });
+
   it('keeps every space of a stored category', () => {
     const was = { category: ' Sales  EU ' };
     expect(UpdateCourseBody.parse({ category: 'Sales', was }).was).toEqual(was);

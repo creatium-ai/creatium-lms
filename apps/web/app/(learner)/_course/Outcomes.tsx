@@ -20,10 +20,10 @@ const Root = styled('section')({
   minWidth: 0,
   padding: 18,
   background:
-    'linear-gradient(140deg, color-mix(in srgb, var(--teal) 9%, rgb(255 255 255 / 70%)), color-mix(in srgb, var(--teal) 5%, rgb(255 255 255 / 45%)))',
-  border: '1px solid rgb(255 255 255 / 80%)',
-  borderRadius: 'var(--corner)',
-  [FROM_TABLET]: { padding: '26px 28px' },
+    'var(--outcomes-ground, linear-gradient(140deg, color-mix(in srgb, var(--teal) 9%, rgb(255 255 255 / 70%)), color-mix(in srgb, var(--teal) 5%, rgb(255 255 255 / 45%))))',
+  border: '1px solid var(--outcomes-edge, rgb(255 255 255 / 80%))',
+  borderRadius: 'var(--outcomes-corner, var(--corner))',
+  [FROM_TABLET]: { padding: '22px 24px 24px' },
   '& h2': {
     margin: 0,
     color: TEAL,

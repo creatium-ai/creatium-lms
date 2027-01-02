@@ -1,8 +1,10 @@
 import { sql } from 'drizzle-orm';
 import { courses, enrolments } from '../schema.js';
+import { isForThem } from './items/for-people.js';
+import { markedLesson } from './items/marked.js';
 import { isShown } from './items/shown.js';
 
-/** Required lessons in the course now and how many the learner has completed. */
+/** Required lessons for the learner in the course now and how many the learner has completed. */
 export interface ItemCounts {
   total: number;
   completed: number;
@@ -14,8 +16,10 @@ export interface ItemCounts {
 export const itemCounts = sql<ItemCounts | null>`case when ${courses.hasModules} then (
   select jsonb_strip_nulls(jsonb_build_object(
     'total', count(*) filter (where not i.optional),
-    'completed', count(a.completed_at) filter (where not i.optional),
+    'completed', count(*) filter (where not i.optional
+      and (a.completed_at is not null or ${markedLesson(enrolments.id, sql`i.id`)})),
     'optional', nullif(count(*) filter (where i.optional), 0)))
   from course_items i
   left join attempts a on a.item_id = i.id and a.enrolment_id = ${enrolments.id}
-  where i.course_id = ${courses.id} and ${isShown()}) end`;
+  where i.course_id = ${courses.id} and ${isShown()}
+    and ${isForThem(sql`i`, sql`enrolments`)}) end`;

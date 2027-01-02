@@ -6,6 +6,9 @@ import { loadOwnFields } from '../_person/load-own-fields';
 import { loadPersonCourses } from '../_person/person-courses';
 import { loadPersonGroups } from '../_person/person-groups';
 import { PersonScreen } from '../_person/PersonScreen';
+import { loadPriorLearning } from '../_person/prior-learning';
+import { loadSkillEvidence } from '../_person/skill-evidence';
+import { loadSkillPlans } from '../_person/skill-plans';
 import { loadTeamRoles } from '../_person/team-roles';
 
 interface PageProps {
@@ -28,14 +31,18 @@ export const generateMetadata = adminTitle('people');
 export default adminPage('people', async ({ me }, props: PageProps | undefined) => {
   const [params, query] = await Promise.all([props?.params, props?.searchParams]);
   const id = params?.id;
-  const [view, teamRoles, groups, courses, job, ownFields] = await Promise.all([
-    loadPersonView(id),
-    loadTeamRoles(me, id),
-    loadPersonGroups(me, id),
-    loadPersonCourses(me, id),
-    loadJob(id, me.permissions),
-    loadOwnFields(id),
-  ]);
+  const [view, teamRoles, groups, courses, job, ownFields, priorLearning, evidence, plans] =
+    await Promise.all([
+      loadPersonView(id),
+      loadTeamRoles(me, id),
+      loadPersonGroups(me, id),
+      loadPersonCourses(me, id),
+      loadJob(id, me.permissions),
+      loadOwnFields(id),
+      loadPriorLearning(me, id),
+      loadSkillEvidence(me, id),
+      loadSkillPlans(me, id),
+    ]);
   const viewer = { id: me.id, permissions: me.permissions };
   return (
     <PersonScreen
@@ -46,6 +53,9 @@ export default adminPage('people', async ({ me }, props: PageProps | undefined) 
       groups={groups}
       courses={courses}
       job={view.kind === 'person' ? job : undefined}
+      priorLearning={priorLearning}
+      evidence={evidence}
+      plans={plans}
       ownFields={ownFields}
     />
   );

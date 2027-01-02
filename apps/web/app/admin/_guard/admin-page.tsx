@@ -4,13 +4,14 @@ import type { ReactNode } from 'react';
 import { loadBrand } from '../../_api/brand';
 import { loadMe, type Me } from '../../_api/me';
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../../_auth/session';
+import { pageTexts } from '../../_language/page-language';
 import { openPolicy } from '../../_policies/open-policy';
 import { StalePolicy } from '../../_policies/PolicyScreen';
 import { ADMIN_SECTIONS, entryByKey, type AdminSectionKey } from '../_menu/menu';
 import { adminTabTitle } from '../_ui/brand';
 import { PageNotFound, PageRefused } from '../_ui/pages';
 import type { ShellEntry } from '../_ui/shell-model';
-import { STATE_COPY } from '../_ui/state-copy';
+import { MESSAGE_WORDS, STATE_WORDS } from '../_ui/words';
 import { StaleShellState } from '../_ui/StaleShellState';
 import { decidePage, decideSection, type AdminState } from './decide';
 import { nameOf } from './shell-data';
@@ -102,7 +103,6 @@ export function adminSectionPage<Props = unknown>(
 }
 
 const REFUSED_TITLE = 'No access';
-const NOT_FOUND_TITLE = 'Page not found';
 // Written out in full: a title template in the shell layout would skip the page beside it.
 const titled = (name: string, company: string | null = null): { title: string } => ({
   title: adminTabTitle(name, company),
@@ -128,13 +128,13 @@ export function adminTitle<Props = unknown>(key: string | null, page?: PageTitle
   return async function generateMetadata(props?: Props): Promise<{ title: string }> {
     const decision = decidePage(await loadMe(), entry);
     if (decision.kind === 'state') {
-      return titled(STATE_COPY[decision.state.kind].title);
+      return titled((await pageTexts(STATE_WORDS))[decision.state.kind].title);
     }
     if (decision.kind === 'page_refused' || (await mayOpen?.(decision.me)) === false) {
       return titledForCompany(REFUSED_TITLE);
     }
     const title = typeof name === 'function' ? await name(props) : name;
-    return titledForCompany(title ?? entry?.label ?? NOT_FOUND_TITLE);
+    return titledForCompany(title ?? entry?.label ?? (await pageTexts(MESSAGE_WORDS)).noPage);
   };
 }
 
@@ -144,7 +144,7 @@ export function adminSectionTitle(key: AdminSectionKey) {
     const decision = decideSection(await loadMe(), key);
     const { label } = ADMIN_SECTIONS[key];
     return decision.kind === 'state'
-      ? titled(STATE_COPY[decision.state.kind].title)
+      ? titled((await pageTexts(STATE_WORDS))[decision.state.kind].title)
       : titledForCompany(label);
   };
 }

@@ -1,9 +1,33 @@
 import { sql } from 'drizzle-orm';
 import { schema } from '@open-lms/db';
-import { LINK_CONTENT, seedCompanyPolicy, seedCourse } from '@open-lms/db/testing';
+import {
+  aCourseBackup,
+  ASSIGNMENT_ITEM,
+  collectionItem,
+  ENTRY_FIELDS,
+  LINK_CONTENT,
+  seedBadge,
+  seedCompanyPolicy,
+  seedCourse,
+  seedEntry,
+  seedItem,
+  seedModule,
+  seedSavedReport,
+  seedSessionDate,
+  SESSION_ITEM,
+} from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../world.js';
 import { ALIKE, at, each, idOf, idsOf, KEPT, nameOf, skillNameOf, uniqueNameOf } from './alike.js';
-import { enrol, giveCourse, givePaths, seedCourses, seedPaths } from './course-rows.js';
+import { seedCommunityLists } from './community-rows.js';
+import {
+  enrol,
+  enrolSoonDue,
+  giveCourse,
+  givePaths,
+  seedCourses,
+  seedPaths,
+} from './course-rows.js';
+import { seedMessageLists } from './message-rows.js';
 import { seedNotifications } from './notification-rows.js';
 import { keepListSession } from './session.js';
 
@@ -20,7 +44,16 @@ export interface SeededRows {
   enrolled: string[];
   paths: string[];
   items: string[];
+  questions: string[];
   events: string[];
+  /** What people did in their courses. */
+  steps: string[];
+  notifications: string[];
+  /** Course files that the LMS made by itself. */
+  backups: string[];
+  /** What the learner added to the collection. */
+  entries: string[];
+  posts: string[];
 }
 
 /** What the lists of the company are about: each has hundreds of rows with nothing to tell apart. */
@@ -34,13 +67,26 @@ export interface ListedCompany {
   course: string;
   /** A draft with recently removed lessons, with ties in removal time. */
   removedItemsCourse: string;
+  /** A course and one date of its classroom session, with everybody on it. */
+  session: [string, string];
+  /** A published course where the learner added to a collection, and their attempt at it. */
+  entries: { course: string; attempt: string };
+  /** The learner handed in work for each of its assignments. */
+  assignmentsCourse: string;
   /** Asked after that course. Everybody wrote something. */
   question: string;
+  /** Everybody has it. */
+  badge: string;
   /** Published, and accepted by every second person. */
   policy: string;
+  report: string;
   path: string;
   group: string;
   unit: string;
+  /** The learner's, with hundreds of messages. */
+  conversation: string;
+  /** A post of Community with hundreds of replies. */
+  post: string;
   job: string;
   rows: SeededRows;
 }
@@ -124,6 +170,99 @@ async function seedRemovedItems(db: Db, organisationId: string): Promise<string>
   return courseId;
 }
 
+/** Everybody signed up for one date at a few moments only, and every second person waits. */
+async function seedSession(
+  db: Db,
+  organisationId: string,
+  people: string[],
+): Promise<[string, string]> {
+  const none = { kind: null, contentUrl: null, completionRule: null };
+  const courseId = await seedCourse(db, organisationId, { ...none, hasModules: true });
+  const module = await seedModule(db, { organisationId, courseId });
+  const itemId = await seedItem(db, module, 0, SESSION_ITEM);
+  const dateId = await seedSessionDate(db, { organisationId, itemId });
+  const enrolled = await db
+    .insert(s.enrolments)
+    .values(people.map((userId) => ({ organisationId, courseId, userId })))
+    .returning({ enrolmentId: s.enrolments.id });
+  const begun = enrolled.map(({ enrolmentId }) => ({
+    organisationId,
+    enrolmentId,
+    itemId,
+    number: 2,
+  }));
+  const attempts = await db.insert(s.attempts).values(begun).returning({ id: s.attempts.id });
+  await db.insert(s.sessionSignUps).values(
+    attempts.map(({ id: attemptId }, i) => ({
+      organisationId,
+      dateId,
+      attemptId,
+      state: i % 2 === 0 ? ('going' as const) : ('waiting' as const),
+      signedUpAt: at(i),
+    })),
+  );
+  return [courseId, dateId];
+}
+
+/** Many entries of one learner in one collection, added at a few moments only. */
+async function seedEntries(db: Db, organisationId: string, userId: string) {
+  const none = { kind: null, contentUrl: null, completionRule: null };
+  const course = await seedCourse(db, organisationId, { ...none, hasModules: true });
+  const module = await seedModule(db, { organisationId, courseId: course });
+  const itemId = await seedItem(db, module, 0, collectionItem());
+  const [{ id: enrolmentId }] = await db
+    .insert(s.enrolments)
+    .values({ organisationId, courseId: course, userId })
+    .returning();
+  const first = await seedEntry(db, { organisationId, enrolmentId, itemId });
+  await db.delete(s.collectionEntries).where(sql`id = ${first.entryId}`);
+  const rows = each((i) => ({
+    id: crypto.randomUUID(),
+    organisationId,
+    attemptId: first.attemptId,
+    answers: [{ fieldId: ENTRY_FIELDS.name, label: 'Word', value: nameOf(i) }],
+    approvedAt: at(i),
+    createdAt: at(i),
+  }));
+  await db.insert(s.collectionEntries).values(rows);
+  return { place: { course, attempt: first.attemptId }, ids: idsOf(rows) };
+}
+
+/** One learner with work for each of many assignments, handed in at a few moments only. */
+async function seedHandIns(db: Db, organisationId: string, userId: string): Promise<string> {
+  const none = { kind: null, contentUrl: null, completionRule: null };
+  const courseId = await seedCourse(db, organisationId, { ...none, hasModules: true });
+  const { id: moduleId } = await seedModule(db, { organisationId, courseId });
+  const place = { organisationId, courseId, moduleId };
+  const items = await db
+    .insert(s.courseItems)
+    .values(each((i) => ({ ...ASSIGNMENT_ITEM, ...place, title: nameOf(i), position: 0 })))
+    .returning({ id: s.courseItems.id });
+  const [enrolment] = await db
+    .insert(s.enrolments)
+    .values({ organisationId, courseId, userId })
+    .returning();
+  const begun = items.map(({ id: itemId }, i) => ({
+    organisationId,
+    enrolmentId: enrolment.id,
+    itemId,
+    number: i + 2,
+  }));
+  const attempts = await db.insert(s.attempts).values(begun).returning({ id: s.attempts.id });
+  await db.insert(s.handIns).values(
+    attempts.map(({ id: attemptId }, i) => ({
+      id: crypto.randomUUID(),
+      organisationId,
+      attemptId,
+      number: 1,
+      format: 'text' as const,
+      body: 'My plan',
+      handedInAt: at(i),
+    })),
+  );
+  return courseId;
+}
+
 /** Every second one is answered with a name. The others say neither who wrote nor when. */
 async function seedSurvey(db: Db, company: ListedCompany, people: string[]) {
   const { organisationId, course: courseId, question: id } = company;
@@ -159,6 +298,19 @@ async function seedUnitPeople(db: Db, { organisationId, unit }: ListedCompany, p
   await db.insert(s.roleAssignments).values(roles);
 }
 
+async function seedQuestions(db: Db, organisationId: string) {
+  const rows = each((i) => ({
+    organisationId,
+    kind: 'text' as const,
+    text: nameOf(i),
+    options: [],
+    accepted: ['Yes'],
+    category: i % 2 === 0 ? 'Safety' : null,
+    createdAt: at(i),
+  }));
+  return idsOf(await db.insert(s.questions).values(rows).returning({ id: s.questions.id }));
+}
+
 async function seedLibraryAndLog(db: Db, organisationId: string) {
   const { contentUrl, completionRule } = LINK_CONTENT;
   const items = each((i) => ({
@@ -189,6 +341,28 @@ async function seedLibraryAndLog(db: Db, organisationId: string) {
   };
 }
 
+async function seedBackups(db: Db, organisationId: string): Promise<string[]> {
+  const rows = each((i) => ({
+    ...aCourseBackup({ organisationId, title: nameOf(i) }),
+    createdAt: at(i),
+  }));
+  return idsOf(await db.insert(s.courseBackups).values(rows).returning({ id: s.courseBackups.id }));
+}
+
+/** One step of each person in the shared course. */
+async function seedLearningLog(db: Db, organisationId: string, courseId: string, people: string[]) {
+  const rows = people.map((userId, i) => ({
+    organisationId,
+    userId,
+    courseId,
+    kind: i % 2 === 0 ? ('started' as const) : ('course_completed' as const),
+    happenedAt: at(i),
+  }));
+  return idsOf(
+    await db.insert(s.learningEvents).values(rows).returning({ id: s.learningEvents.id }),
+  );
+}
+
 /**
  * One company where every list has hundreds of rows, many with one name and one time. Its people
  * stay signed in for as long as all lists take on a slow machine.
@@ -203,21 +377,44 @@ export async function openListedCompany(): Promise<ListedCompany> {
   const { courses, deleted } = await seedCourses(db, organisationId);
   const removedItemsCourse = await seedRemovedItems(db, organisationId);
   const enrolled = await enrol(db, organisationId, courses, [learner.id, ...people]);
+  await enrolSoonDue(db, organisationId, people);
   const paths = await seedPaths(db, organisationId, courses[KEPT]);
   const unit = await seedUnits(db, organisationId);
   const job = await seedJobTitlesAndSkills(db, organisationId, [learner.id, ...people]);
   const { items, events } = await seedLibraryAndLog(db, organisationId);
-  const rows = { people, groups, courses, deleted, enrolled, paths, items, events };
+  const questions = await seedQuestions(db, organisationId);
+  const backups = await seedBackups(db, organisationId);
+  const added = await seedEntries(db, organisationId, learner.id);
+  const steps = await seedLearningLog(db, organisationId, courses[KEPT], people);
+  const posts = await seedCommunityLists(db, { organisationId, people });
+  const rows: SeededRows = {
+    ...{ people, groups, courses, deleted, enrolled, paths, items, questions, events, backups },
+    steps,
+    notifications: [],
+    entries: added.ids,
+    posts,
+  };
   const acceptedBy = people.filter((_, i) => i % 2 === 0);
   const policy = await seedCompanyPolicy(db, organisationId, { acceptedBy });
+  const report = await seedSavedReport(db, organisationId, admin.id, {
+    status: 'all',
+    courseId: courses[KEPT],
+  });
+  const badge = await seedBadge(db, organisationId, { heldBy: people });
   const question = crypto.randomUUID();
+  const writers = { organisationId, learner: learner.id, people };
+  const conversation = await seedMessageLists(db, writers);
   const about = {
     course: courses[KEPT],
     path: paths[KEPT],
     group: groups[KEPT],
     unit,
+    post: posts[KEPT],
     question,
+    badge,
     policy,
+    report,
+    conversation,
   };
   const company = {
     world,
@@ -227,6 +424,9 @@ export async function openListedCompany(): Promise<ListedCompany> {
     job,
     rows,
     removedItemsCourse,
+    session: await seedSession(db, organisationId, people),
+    entries: added.place,
+    assignmentsCourse: await seedHandIns(db, organisationId, learner.id),
     ...about,
   };
   await seedSurvey(db, company, people);

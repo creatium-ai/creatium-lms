@@ -115,6 +115,15 @@
   border-radius: 10px;
 }
 
+/* What the author wrote between two lessons. */
+.rows .between {
+  padding: 12px 16px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 20px;
+  white-space: pre-line;
+}
+
 .number {
   display: grid;
   flex: none;

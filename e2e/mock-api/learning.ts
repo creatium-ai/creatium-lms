@@ -20,8 +20,9 @@ import {
   type MockCourse,
   type MockEnrolment,
 } from './courses.ts';
+import { myPoll } from './poll-content.ts';
 import { pathDayOf } from './my-paths.ts';
-import { isPackage, openPackage } from './packages.ts';
+import { isPackage, isUntracked, openPackage } from './packages.ts';
 import { playbackOf } from './playback.ts';
 import type { MockFailure } from './personas.ts';
 import { endRenewal } from './renewals.ts';
@@ -80,15 +81,20 @@ export function shown(attempt: MockAttempt): AttemptProgress {
   };
 }
 
+type Always = 'on_confirm' | 'tool_reports' | 'on_answer';
+const ALWAYS: Partial<Record<CourseContent['kind'], Always>> = {
+  page: 'on_confirm',
+  lti: 'tool_reports',
+  poll: 'on_answer',
+};
+
 export function completionOf(content: CourseContent | null): MyCourse['course']['completion'] {
   if (content === null) {
     return null;
   }
-  if (content.kind === 'page') {
-    return { rule: 'on_confirm' };
-  }
-  if (content.kind === 'lti') {
-    return { rule: 'tool_reports' };
+  const always = ALWAYS[content.kind];
+  if (always) {
+    return { rule: always };
   }
   if (content.kind === 'video') {
     return { rule: 'watched_share', percent: content.completionPercent };
@@ -97,7 +103,10 @@ export function completionOf(content: CourseContent | null): MyCourse['course'][
     return { rule: content.completionRule };
   }
   if (content.kind === 'file') {
-    return { rule: 'on_confirm' };
+    return { rule: content.more ? 'on_open' : 'on_confirm' };
+  }
+  if (isUntracked(content)) {
+    return { rule: 'on_open' };
   }
   // A package says so itself; a coach or roleplay completes on the result its server sends back.
   return { rule: isPackage(content) ? 'content_reports' : 'on_result' };
@@ -339,7 +348,7 @@ export function startLaunch(found: MockEnrolment, launchId: string): MockAttempt
   // A new player counts on from the credited time.
   Object.assign(attempt, { lastActivityAt: now, claimedSeconds: null, launchId });
   const { content } = found.course;
-  if (content?.kind === 'link' && content.completionRule === 'on_open') {
+  if (completionOf(content ?? null)?.rule === 'on_open' || isUntracked(content)) {
     complete(found, attempt, now);
   }
   return attempt;
@@ -347,7 +356,10 @@ export function startLaunch(found: MockEnrolment, launchId: string): MockAttempt
 
 // This launch plays these kinds. The real API refuses any other kind, and writes nothing.
 const isPlayedHere = (content: CourseContent): boolean =>
-  ['link', 'video', 'file', 'lti', 'page'].includes(content.kind) || isPackage(content);
+  [
+    ...['link', 'video', 'file', 'lti', 'page', 'session', 'questions', 'collection'],
+    ...['assignment', 'poll'],
+  ].includes(content.kind) || isPackage(content);
 
 type Opened = { refused: Answer } | { found: MockEnrolment; content: CourseContent };
 
@@ -401,7 +413,8 @@ export function launchFound(session: Session, found: MockEnrolment): Answer {
     resumePositionSeconds: attempt.positionSeconds,
     reportEverySeconds: session.reportEverySeconds,
     playback,
-    ...(content.kind === 'page' && { page: guide }),
+    ...(content.kind === 'page' && { page: guide, ...(session.explains && { canExplain: true }) }),
+    ...(content.kind === 'poll' && { poll: myPoll(content, attempt.picked) }),
     ...openPackage(found.course, launchId, session.launchLastsSeconds),
     ...openTool(content, launchId),
   };

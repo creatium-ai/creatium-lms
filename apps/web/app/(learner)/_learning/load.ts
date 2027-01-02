@@ -1,11 +1,15 @@
 import 'server-only';
 import { cache } from 'react';
-import type { CalendarLink } from '@open-lms/contracts';
+import type { CalendarLink, CoachMemory, NoticeChoices } from '@open-lms/contracts';
 import type { MyCourseList } from '../../_api/my-course';
 import type { ApiResult } from '../../_api/call';
 import { readCalendarLink } from '../../_api/calendar-link';
+import { readCoachMemory } from '../../_api/coach-memory';
 import { listMyConnections } from '../../_api/connections';
 import { listMyCourses, readMyProfile, readMySummary } from '../../_api/learning';
+import { readMySkillCourses } from '../../_api/my-skill-courses';
+import { readNoticeChoices } from '../../_api/notice-choices';
+import { readMySkillPlan } from '../../_api/skill-plans';
 import { connectorOf } from '../_connections/connection-copy';
 import { usesSample } from '../_home/uses-sample';
 import type { Connector, Course, CourseTotals, Learning, Upskill } from './model';
@@ -33,14 +37,35 @@ export const sampleCourse = (id: string): Course | undefined =>
 
 // The page and its browser-tab title both need the profile; one request asks the API once.
 export const loadProfile = cache(() => readMyProfile());
+const loadSkillCourses = cache(readMySkillCourses);
+const loadSkillPlan = cache(readMySkillPlan);
+
+// An id of no skill has no courses either, and the profile says there is no such skill. An API that
+// is not updated yet has no such address.
+const isMissing = (result: ApiResult<unknown>): boolean =>
+  !result.ok && result.failure.code === 'not_found';
 
 /** One skill of the person's profile. `undefined` says there is no such skill in it. */
 export async function loadUpskill(skillId: string): Promise<ApiResult<Upskill | undefined>> {
   if (usesSample()) {
     return { ok: true, data: SAMPLE_UPSKILL.find(({ id }) => id === skillId) };
   }
-  const profile = await loadProfile();
-  return profile.ok ? { ok: true, data: upskillOf(profile.data, skillId) } : profile;
+  const [profile, found, plan] = await Promise.all([
+    loadProfile(),
+    loadSkillCourses(skillId),
+    loadSkillPlan(skillId),
+  ]);
+  if (!profile.ok) {
+    return profile;
+  }
+  if (!plan.ok && !isMissing(plan)) {
+    return plan;
+  }
+  const courses = found.ok ? found.data.courses : [];
+  const mine = plan.ok ? plan.data.plan : undefined;
+  const upskill = upskillOf(profile.data, skillId, courses, mine);
+  const coursesFailed = !found.ok && !isMissing(found);
+  return { ok: true, data: upskill && coursesFailed ? { ...upskill, coursesFailed } : upskill };
 }
 
 /** What the person's courses add up to. */
@@ -85,3 +110,15 @@ export async function loadConnectors(): Promise<ApiResult<readonly Connector[]>>
 /** Since when the person's calendar app may read their due dates. Sample courses have no calendar. */
 export const loadCalendarLink = async (): Promise<ApiResult<CalendarLink | undefined>> =>
   usesSample() ? { ok: true, data: undefined } : readCalendarLink();
+
+/** Show the controls when the learner can change memory or delete remaining notes. */
+export async function loadCoachMemory(): Promise<CoachMemory | undefined> {
+  const result = usesSample() ? null : await readCoachMemory();
+  return result?.ok && (result.data.available || result.data.hasNotes) ? result.data : undefined;
+}
+
+/** The emails and alerts the person gets. None when they cannot be read: the page stands without. */
+export async function loadNoticeChoices(): Promise<NoticeChoices['items'] | undefined> {
+  const answer = usesSample() ? null : await readNoticeChoices().catch(() => null);
+  return answer?.ok && answer.data.items.length > 0 ? answer.data.items : undefined;
+}

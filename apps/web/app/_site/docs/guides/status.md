@@ -4,7 +4,7 @@ The LMS is in active development. This page says what works today, so nothing su
 
 ## Ready to use
 
-- Courses with modules, web pages, PDFs, videos, and SCORM or cmi5 packages
+- Courses with modules, web pages, PDFs, videos, and SCORM, cmi5 or H5P packages
 - The library, where you add, reuse, edit and archive items
 - Due dates on courses
 - People, teams, groups, roles and invites

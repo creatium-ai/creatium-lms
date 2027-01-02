@@ -15,6 +15,7 @@ export const AUDIT_SUBJECT_TYPES = [
   'course',
   'lesson_file',
   'library_item',
+  'question',
   'lti_tool',
   'lti_platform_key',
   'learning_path',
@@ -25,6 +26,9 @@ export const AUDIT_SUBJECT_TYPES = [
   'notification_group',
   'own_field',
   'company_policy',
+  'saved_report',
+  'calendar_event',
+  'badge',
   'connector',
   'connector_app',
   'ai_provider',
@@ -51,7 +55,7 @@ export const AUDIT_LIMITS = {
 } as const;
 
 // A bare `+` in a query string arrives as a space; nothing else puts a space before an offset.
-const Time = z
+export const AuditTime = z
   .string()
   .transform((text) => text.replace(/ (\d{2}:\d{2})$/, '+$1'))
   .refine(isTime, {
@@ -71,27 +75,34 @@ const FILTERS = {
   subjectType: z.enum(AUDIT_SUBJECT_TYPES).optional(),
   subjectId: Id.optional(),
   action: Actions.optional(),
-  from: Time.optional(),
-  to: Time.optional(),
+  from: AuditTime.optional(),
+  to: AuditTime.optional(),
 };
 
-interface Pairs {
-  subjectType?: string;
-  subjectId?: string;
+interface Range {
   from?: string;
   to?: string;
 }
+interface Pairs extends Range {
+  subjectType?: string;
+  subjectId?: string;
+}
+
+/** A range of time runs forward. Either end can be left out. */
+export function endsAfterStart({ from, to }: Range, ctx: z.RefinementCtx): void {
+  // A bad end has its own issue already; comparing it would throw.
+  const bothTimes = from !== undefined && to !== undefined && isTime(from) && isTime(to);
+  if (bothTimes && !laterThan(to, from)) {
+    ctx.addIssue({ code: 'custom', path: ['to'], message: 'The end must be after the start' });
+  }
+}
+
 function checkPairs(query: Pairs, ctx: z.RefinementCtx): void {
   if ((query.subjectType === undefined) !== (query.subjectId === undefined)) {
     const missing = query.subjectType === undefined ? 'subjectType' : 'subjectId';
     ctx.addIssue({ code: 'custom', path: [missing], message: 'Give a subject type and id' });
   }
-  // A bad end has its own issue already; comparing it would throw.
-  const { from, to } = query;
-  const bothTimes = from !== undefined && to !== undefined && isTime(from) && isTime(to);
-  if (bothTimes && !laterThan(to, from)) {
-    ctx.addIssue({ code: 'custom', path: ['to'], message: 'The end must be after the start' });
-  }
+  endsAfterStart(query, ctx);
 }
 
 export const AuditEventsQuery = z

@@ -4,7 +4,7 @@ import type { Reminders, ReminderSettings } from '@open-lms/contracts';
 import { Checkbox } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { EmailsCard, UnreadableCard } from '../_course-emails/EmailsCard';
-import { dayLabel, LEGENDS, MANAGERS, MANAGERS_NOTE, NOTE, TITLE } from './copy';
+import { dayLabel, LEGENDS, NOTE, TITLE, WEEKLY, WEEKLY_EMAILS } from './copy';
 import { choicesOf, withDay, type DaysKey } from './days';
 import { ReminderPreview } from './ReminderPreview';
 import * as S from './styles';
@@ -37,6 +37,27 @@ function Days({ of, settings, isRefused, onChange }: DaysProps): JSX.Element {
   );
 }
 
+type WeeklyProps = Omit<DaysProps, 'of'>;
+
+/** Each can be stopped while the LMS cannot send email, and not started. */
+function Weekly({ settings, isRefused, onChange }: WeeklyProps): JSX.Element {
+  return (
+    <S.DaysField>
+      <S.Legend>{WEEKLY}</S.Legend>
+      {WEEKLY_EMAILS.map(({ key, label, note }) => (
+        <Checkbox
+          key={key}
+          label={label}
+          description={note}
+          checked={settings[key]}
+          disabled={isRefused && !settings[key]}
+          onChange={(isOn) => onChange({ ...settings, [key]: isOn })}
+        />
+      ))}
+    </S.DaysField>
+  );
+}
+
 function Card({ current }: { current: Reminders }): JSX.Element {
   const { shown, isUnknown, failure, change } = useReminders(current);
   const onChange = (settings: ReminderSettings) => void change(settings);
@@ -54,13 +75,7 @@ function Card({ current }: { current: Reminders }): JSX.Element {
       <S.Days>
         <Days of="daysBefore" {...days} />
         <Days of="daysAfter" {...days} />
-        <Checkbox
-          label={MANAGERS}
-          description={MANAGERS_NOTE}
-          checked={shown.managers}
-          disabled={days.isRefused && !shown.managers}
-          onChange={(managers) => onChange({ ...shown, managers })}
-        />
+        <Weekly {...days} />
       </S.Days>
       <ReminderPreview />
     </EmailsCard>

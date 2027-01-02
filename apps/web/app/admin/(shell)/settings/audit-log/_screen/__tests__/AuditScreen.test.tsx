@@ -228,6 +228,19 @@ describe('the filters', () => {
     expect(lastPush().search).toBe('?group=roles');
   });
 
+  it('narrows a group down to one action, and another group lets go of it', async () => {
+    const { unmount } = show(recordsView([anAuditEvent()], { after: 'c1' }));
+    expect(screen.queryByRole('combobox', { name: /^One kind of change/ })).toBeNull();
+    unmount();
+    show(recordsView([anAuditEvent()], { group: 'enrolment', after: 'c1' }));
+    await click(screen.getByRole('combobox', { name: /^One kind of change/ }));
+    await click(screen.getByRole('option', { name: 'Person enrolled' }));
+    expect(lastPush().search).toBe('?group=enrolment&action=enrolment.added');
+    await click(screen.getByRole('combobox', { name: /^Actions/ }));
+    await click(screen.getByRole('option', { name: 'Roles' }));
+    expect(lastPush().search).toBe('?group=roles');
+  });
+
   it('offers the directory sync as the one who made the change', async () => {
     show(recordsView([anAuditEvent()]));
     await click(screen.getByRole('button', { name: /^Who made the change/ }));

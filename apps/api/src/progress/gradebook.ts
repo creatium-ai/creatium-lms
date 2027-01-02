@@ -14,7 +14,7 @@ import { type LearnersFile } from './learners-file.js';
 
 const MOST = LEARNERS_FILE_ROWS.toLocaleString('en-US');
 
-/** A page of the gradebook: four reads, however many people and lessons there are. */
+/** A page of the gradebook: five reads, however many people and lessons there are. */
 export async function gradebookPage(db: Database, asked: GradebookRequest) {
   const course = await findGradedCourse(db, asked.scope, asked.courseId);
   if (!course) {

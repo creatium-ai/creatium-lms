@@ -7,9 +7,10 @@ import type { AssistantAccess } from './mcp/access.js';
 import type { Connectors } from './modules/connectors/settings.js';
 import type { AiProviders } from './modules/ai-provider/settings.js';
 import type { Creatium } from './modules/creatium/settings.js';
-import type { LaunchKey } from './modules/context/launch-keys.js';
+import type { Meetings } from './modules/meetings/settings.js';
 import type { PictureSettings } from './modules/course-picture/settings.js';
 import type { InviteSetup } from './invites/setup.js';
+import type { LaunchOptions } from './routes/launches.js';
 import type { LessonFileOptions } from './videos/register.js';
 import type { ReadinessChecks } from './readiness.js';
 import type { RunningWork } from './running-work.js';
@@ -18,8 +19,9 @@ import type { SampleCourses } from './sample-courses/settings.js';
 import type { ScormContent } from './scorm/launch.js';
 import type { MoveInDeps } from './move-in/deps.js';
 import type { MediaStore } from './storage/media-store.js';
+import type { Webhooks } from './webhooks/settings.js';
 
-export interface AppOptions extends LessonFileOptions {
+export interface AppOptions extends LessonFileOptions, LaunchOptions {
   db?: Database;
   jobWorkers?: ReadonlySet<JobName>;
   pushEnabled?: boolean;
@@ -34,10 +36,6 @@ export interface AppOptions extends LessonFileOptions {
   mcpBroken?: boolean;
   /** Browser origins /mcp answers (MCP_ALLOWED_ORIGINS). Unset refuses every Origin. */
   mcpOrigins?: readonly string[];
-  /** Signs coach and roleplay launches; its public half is served at /.well-known/jwks.json. */
-  launchKey?: LaunchKey;
-  /** `CONTEXT_INSTALL_MODE`. Only `connected` lets a coach or roleplay be launched at all. */
-  contextInstallMode?: string;
   /** A launch key is set but cannot be used: /ready shows `launchSigning: false`, and stays ready. */
   launchSigningBroken?: boolean;
   /** Reads company systems for the admin. Off unless CONNECTORS_ENABLED is true. */
@@ -50,6 +48,8 @@ export interface AppOptions extends LessonFileOptions {
   aiProviders?: AiProviders;
   /** Keeps the Creatium keys. Without it the page says what IT has to set. */
   creatium?: Creatium;
+  /** Keeps the secrets of meeting servers, and calls those. Without it no room can be opened. */
+  meetings?: Meetings;
   /** The model that makes course pictures, and how many a company may make in a day. */
   coursePictures?: PictureSettings;
   /** Where uploaded videos are kept. Without it their routes answer `storage_unavailable`. */
@@ -68,6 +68,8 @@ export interface AppOptions extends LessonFileOptions {
   mail?: MailAdmin;
   /** The ready courses each new company is given. Unset: only the built-in sample, on request. */
   sampleCourses?: SampleCourses;
+  /** Keeps the secrets of webhooks. Without it the page says what IT has to set. */
+  webhooks?: Webhooks;
   /** Counts what the routes run, so a stop can wait for it. */
   running?: RunningWork;
   /** Lets the first visitor of a new install create its admin. Off unless FIRST_ADMIN_PAGE is true. */

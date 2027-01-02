@@ -6,6 +6,7 @@ import type { MyCourse } from '../../_api/my-course';
 import { ActionLink } from '../../admin/_ui/parts';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
 import { CourseNews } from '../_announcements/CourseNews';
+import { EarnedBadges } from '../_certificates/EarnedBadges';
 import { EarnedCertificate } from '../_certificates/EarnedCertificate';
 import { accessOf } from '../_courses/access';
 import { AndAccess } from '../_courses/AccessLine';
@@ -13,6 +14,8 @@ import { durationText, KIND_LABEL } from '../_courses/course-row';
 import { LocalDate } from '../_courses/LocalDate';
 import { AndDueDay } from '../_courses/DueDay';
 import { dueOfCourse, type PathDue } from '../_courses/path-groups';
+import { LessonNotes } from '../_notes/LessonNotes';
+import { NoteMoments } from '../_notes/moments';
 import { SurveyCard } from '../_survey/SurveyCard';
 import { coursePath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { FramedNews } from './AfterCourse';
@@ -24,7 +27,8 @@ import { Under, useLessonFrame, useLessonParts, type LessonFrameProps } from './
 import { Outcomes } from './Outcomes';
 import { Column, Split } from './Outline.styles';
 import { PLAYERS } from './players';
-import { useCourse, type Playable } from './use-course';
+import { useCourse, type LivePlayable, type Playable } from './use-course';
+import { YourGroups } from './YourGroups';
 import { completedOn } from '../_courses/completed-on';
 
 export interface CourseViewProps {
@@ -37,7 +41,10 @@ export interface CourseViewProps {
 const TO_COURSES: LessonFrameProps['back'] = { title: MY_COURSES_TITLE, href: MY_COURSES_PATH };
 
 const facts = ({ course }: Playable): string =>
-  [course.kind === null ? null : KIND_LABEL[course.kind], durationText(course.durationSeconds)]
+  [
+    course.addon?.name ?? (course.kind && KIND_LABEL[course.kind]),
+    durationText(course.durationSeconds),
+  ]
     .filter(Boolean)
     .join(' · ');
 
@@ -72,9 +79,12 @@ function Completed({ course }: { course: Playable }): JSX.Element {
 
 /** Not for a course that was completed before it had any content: there is no lesson to name. */
 function Beside({ course: { course, state, attempt } }: { course: Playable }): JSX.Element | null {
-  const { id, title, kind, durationSeconds } = course;
+  const { id, title, kind, durationSeconds, addon } = course;
   return kind === null ? null : (
-    <OneLesson lesson={{ title, kind, durationSeconds, state, attempt }} href={coursePath(id)} />
+    <OneLesson
+      lesson={{ title, kind, durationSeconds, addon, state, attempt }}
+      href={coursePath(id)}
+    />
   );
 }
 
@@ -84,11 +94,12 @@ interface PageProps {
   objectives: readonly string[] | undefined;
   /** The player. */
   children: ReactNode;
+  notes: ReactNode;
   survey: ReactNode;
 }
 
 /** The player with its title and what it came to, and how far it is beside them. */
-function Page({ course, due, objectives, children, survey }: PageProps): JSX.Element {
+function Page({ course, due, objectives, children, notes, survey }: PageProps): JSX.Element {
   const parts = useLessonParts();
   return (
     <Split>
@@ -107,6 +118,7 @@ function Page({ course, due, objectives, children, survey }: PageProps): JSX.Ele
             </p>
           </Title>
         </TitleRow>
+        {notes}
         <Completed course={course} />
         {survey}
         {course.course.description ? <Description>{course.course.description}</Description> : null}
@@ -129,8 +141,34 @@ function Award({ course, opens }: { course: Playable; opens: boolean }): JSX.Ele
   return state === 'completed' || renewing ? (
     <Under>
       <EarnedCertificate courseId={course.course.id} {...{ renewing, opens }} />
+      <EarnedBadges courseId={course.course.id} />
     </Under>
   ) : null;
+}
+
+interface PlayedProps {
+  live: LivePlayable;
+  paths: AuthPaths;
+  openFailed: boolean;
+}
+
+/** The player, or why there is none, with the certificate the course came to. */
+function Played({ live, paths, openFailed }: PlayedProps): JSX.Element {
+  const { course } = live;
+  const Player = playerFor(course);
+  const Frame = useLessonFrame();
+  return (
+    <>
+      {openFailed && canTryAgain(course) ? <OpenFailed /> : null}
+      {Player ? (
+        <Player live={live} paths={paths} />
+      ) : (
+        <ClosedNotice endsAt={course.endsAt} ended={course.ended} />
+      )}
+      <Award course={course} opens={Player !== null} />
+      {Frame ? <FramedNews /> : null}
+    </>
+  );
 }
 
 /** One course: what it is, how far the learner is, and the player for its kind. */
@@ -142,27 +180,26 @@ export function CourseView({ course: source, paths, openFailed = false }: Course
   }
   const { course } = live;
   const due = dueOfCourse(source, course.state === 'completed');
-  const Player = playerFor(course);
-  const player = (
+  const player = <Played live={live} paths={paths} openFailed={openFailed && course === source} />;
+  const survey = (
     <>
-      {openFailed && course === source && canTryAgain(course) ? <OpenFailed /> : null}
-      {Player ? (
-        <Player live={live} paths={paths} />
-      ) : (
-        <ClosedNotice endsAt={course.endsAt} ended={course.ended} />
-      )}
-      <Award course={course} opens={Player !== null} />
-      {Frame ? <FramedNews /> : null}
+      <YourGroups groups={source.groups} />
+      <SurveyCard courseId={course.course.id} isDone={course.state === 'completed'} />
     </>
   );
-  const survey = <SurveyCard courseId={course.course.id} isDone={course.state === 'completed'} />;
-  return Frame === null ? (
-    <Page {...{ course, due, survey }} objectives={source.course.objectives}>
-      {player}
-    </Page>
-  ) : (
-    <Frame title={course.course.title} lesson={course} due={due} back={TO_COURSES} after={survey}>
-      {player}
-    </Frame>
+  const notes = playerFor(course) ? <LessonNotes courseId={course.course.id} /> : null;
+  const { title } = course.course;
+  return (
+    <NoteMoments>
+      {Frame === null ? (
+        <Page {...{ course, due, notes, survey }} objectives={source.course.objectives}>
+          {player}
+        </Page>
+      ) : (
+        <Frame {...{ title, due, notes }} lesson={course} back={TO_COURSES} after={survey}>
+          {player}
+        </Frame>
+      )}
+    </NoteMoments>
   );
 }

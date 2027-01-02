@@ -42,7 +42,9 @@ export async function newPlatformKey(keys: SealingKeys): Promise<NewPlatformKey>
   };
 }
 
-async function openKey(row: PlatformKeyRow, keys: SealingKeys): Promise<SigningKey> {
+type SealedKey = Pick<PlatformKeyRow, 'kid' | 'sealedPrivateKey'>;
+
+export async function openKey(row: SealedKey, keys: SealingKeys): Promise<SigningKey> {
   const privateJwk = unseal(row.sealedPrivateKey, row.kid, keys);
   if (!privateJwk) {
     throw new Error(

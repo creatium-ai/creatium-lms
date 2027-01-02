@@ -6,6 +6,8 @@ import {
   BrandPicture,
   type BrandLook,
   type BrandPictureKind,
+  type LearnerLayout,
+  type LearnerLayoutChange,
   type LearnerThemeChoice,
   type LearnerThemeId,
   type PictureBody,
@@ -26,6 +28,8 @@ export type BrandView = {
   look: BrandLook | null;
   /** The learner theme that was picked; null while none was. */
   theme: LearnerThemeId | null;
+  /** Background, text size and spacing of the learner screens. Missing: the standard ones. */
+  layout?: LearnerLayout;
   /** The API gave no usable answer, so nothing here says what was picked. */
   isUnread?: true;
   /** On only after an admin has shared the app. */
@@ -52,6 +56,7 @@ export const viewOf = (brand: Brand): BrandView => ({
   name: brand.name,
   look: brand.look,
   theme: brand.theme,
+  ...(brand.layout && { layout: brand.layout }),
   ...(brand.desktopApp ? { desktopApp: true as const } : {}),
   ...(brand.icon && { iconVersion: brand.icon.version }),
   ...Object.fromEntries(BRAND_PICTURE_KINDS.map((kind) => [kind, addressOf(kind, brand[kind])])),
@@ -103,6 +108,12 @@ export const saveTheme = (
   session?: ApiSession,
 ): Promise<AdminResult<Brand>> =>
   callAdminApi({ method: 'PUT', path: '/admin/brand/theme', body, shape: Brand }, session);
+
+export const saveLayout = (
+  body: LearnerLayoutChange,
+  session?: ApiSession,
+): Promise<AdminResult<Brand>> =>
+  callAdminApi({ method: 'PUT', path: '/admin/brand/layout', body, shape: Brand }, session);
 
 const picturePath = (kind: PictureKind) =>
   kind === 'icon' ? '/admin/brand/v2/icon' : `/admin/brand/${BRAND_PICTURES[kind]}`;

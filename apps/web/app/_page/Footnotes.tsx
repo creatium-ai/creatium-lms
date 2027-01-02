@@ -3,7 +3,7 @@
 import { styled } from '@mui/material/styles';
 import type { PageDoc, PageFootnote } from '@open-lms/contracts';
 import { createContext, useContext, type JSX } from 'react';
-import { lead } from './part-styles';
+import { lead, sized } from './part-styles';
 
 const COPY = { title: 'Footnotes', back: 'Back to the text' } as const;
 
@@ -43,7 +43,7 @@ const List = styled('section')(({ theme }) => ({
   marginTop: '2.5em',
   paddingTop: '1em',
   borderTop: `1px solid var(--line, ${theme.maker.border.default})`,
-  fontSize: 15,
+  fontSize: sized(15),
   '& ol': { margin: 0 },
   '& li': { scrollMarginTop: 96 },
   '& li:target': { color: lead(theme) },

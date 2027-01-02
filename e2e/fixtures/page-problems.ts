@@ -35,10 +35,15 @@ const isBellCount = (request: Request): boolean =>
   request.method() === 'GET' &&
   /^https?:\/\/[^/]+\/learner-api\/me\/notifications\/unopened$/.test(request.url());
 
-/** A finished course asks for its certificate, and a test that goes on at once leaves meanwhile. */
-const isCertificate = (request: Request): boolean =>
+/**
+ * A finished course asks for its certificate and its badges. A test that goes on at once leaves
+ * meanwhile, and a look with a page of its own for phones asks again once it knows the width.
+ */
+const isAward = (request: Request): boolean =>
   request.method() === 'GET' &&
-  /^https?:\/\/[^/]+\/learner-api\/me\/courses\/[^/]+\/certificate(\?|$)/.test(request.url());
+  /^https?:\/\/[^/]+\/learner-api\/me\/courses\/[^/]+\/(certificate|badges)(\?|$)/.test(
+    request.url(),
+  );
 
 /** A company's sign-in page fetches its look ahead, for the next page, and may be left meanwhile. */
 const isLookAhead = (request: Request): boolean =>
@@ -49,9 +54,7 @@ const isLookAhead = (request: Request): boolean =>
 const isBrowserOwn = (request: Request): boolean => request.url().startsWith('chrome://');
 
 const isHarmless = (request: Request): boolean =>
-  [isTabIcon, isMark, isBellCount, isCertificate, isLookAhead, isBrowserOwn].some((is) =>
-    is(request),
-  );
+  [isTabIcon, isMark, isBellCount, isAward, isLookAhead, isBrowserOwn].some((is) => is(request));
 
 /** Records every console error, uncaught exception and failed request the page produces. */
 export function collectPageProblems(page: Page): string[] {

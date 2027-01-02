@@ -1,6 +1,12 @@
+import { type LtiField, type LtiRoster } from '@open-lms/contracts';
 import { type AuthenticatedLaunch, type ChoiceLaunch } from '@open-lms/db';
 import { lti } from '@open-lms/standards';
 import { type InstallMode } from '../modules/context/build-context-packet.js';
+
+type Told = Pick<
+  AuthenticatedLaunch | ChoiceLaunch,
+  'displayName' | 'email' | 'givenName' | 'familyName'
+> & { allowedFields: readonly LtiField[] };
 
 /**
  * What the tool learns about the person. By default only an id it alone knows them by. Name,
@@ -8,10 +14,7 @@ import { type InstallMode } from '../modules/context/build-context-packet.js';
  * `connected` (the context policy's mode): an internal-only install sends nothing about people
  * out, whatever a tool's settings say.
  */
-export function personFor(
-  launch: AuthenticatedLaunch | ChoiceLaunch,
-  mode: InstallMode,
-): lti.LaunchPerson {
+export function personFor(launch: Told, mode: InstallMode): lti.LaunchPerson {
   if (mode !== 'connected') {
     return {};
   }
@@ -36,8 +39,13 @@ export function personFor(
 export const rolesFor = (launch: AuthenticatedLaunch, mode: InstallMode): string[] =>
   mode === 'connected' && launch.allowedFields.includes('roles') ? [lti.LEARNER_ROLE] : [];
 
+/** Whether a tool is given who is in a course, by its own choice and the install's. */
+export const readsRoster = ({ roster }: { roster: LtiRoster }, mode: InstallMode): boolean =>
+  mode === 'connected' && roster !== 'off';
+
 export interface LaunchAddresses {
   issuer: string;
+  roster: string;
   lineItems: string;
   lineItem: string;
 }
@@ -66,6 +74,7 @@ export function launchFor(
     person: personFor(launch, mode),
     custom: launch.custom,
     documentTarget: 'window',
+    ...(readsRoster(launch, mode) && { roster: addresses.roster }),
     grades: {
       scope: lti.SUPPORTED_SCOPES,
       lineItems: addresses.lineItems,

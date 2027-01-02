@@ -64,6 +64,7 @@ describe("the file of a person's data", () => {
     expect(lists.filter(([, rows]) => rows.length === 0).map(([as]) => as)).toEqual([]);
 
     const all = Object.values(files).join('\n');
+    expect(all).not.toMatch(/coach_note|coach_memory_off/);
     const everybody = await w.db.select().from(schema.users);
     const others = everybody.filter(({ id }) => id !== seeded.person.id);
     const theirs = others.flatMap(({ id, email, displayName }) => [id, email, displayName ?? id]);
@@ -151,7 +152,9 @@ describe('my own data', () => {
   it('is for everybody who is signed in, theirs only, and in the log', async () => {
     const learner = await w.actor();
     const { files } = await download(learner, `${MINE}?id=${seeded.person.id}`);
-    expect(JSON.parse(files['person.json'])).toMatchObject({ details: [{ id: learner.id }] });
+    expect(JSON.parse(files['person.json'])).toMatchObject({
+      details: [{ id: learner.id, coach_memory_off: false }],
+    });
     expect(Object.values(files).join('')).not.toContain(seeded.person.email);
     expect((await exportsLogged()).filter(({ actorId }) => actorId === learner.id)).toEqual([
       expect.objectContaining({ targetId: learner.id, organisationId: w.org }),

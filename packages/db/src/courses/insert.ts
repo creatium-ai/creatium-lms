@@ -11,6 +11,7 @@ export interface NewCourse {
   thumbnailUrl?: string | null;
   coverPhoto?: string | null;
   inOrder?: boolean;
+  outlineLayout?: (typeof courses.$inferInsert)['outlineLayout'];
 }
 
 /**

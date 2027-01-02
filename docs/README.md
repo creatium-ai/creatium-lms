@@ -99,14 +99,23 @@ The long versions, with every setting and command.
 **Features**
 
 - [The library](library.md) and [due dates](course-due-dates.md)
+- [The question bank](question-bank.md)
+- [Online meetings](online-meetings.md) for classroom sessions
 - [Renewing a certificate](certificate-renewal.md)
+- [The wiki of a course](course-wiki.md)
 - [Assign courses from a spreadsheet](assign-from-a-spreadsheet.md)
+- [Update courses from another system](courses-from-another-system.md)
 - [Write a book with chapters](books.md)
+- [Community](community.md)
+- [Messages between people](messages.md)
 - [A course as a file](course-file.md)
 - [Analytics](analytics.md) and the [audit log](audit-log.md)
 - [Looks for the learner's pages](learner-themes.md)
+- [Languages](languages.md)
 - [Connectors](connectors.md) and [ready-made apps](ready-made-apps.md)
 - [AI provider](ai-provider.md)
+- [Add-ons](add-ons.md), outside tools that an admin adds from one file
+- [Webhooks](webhooks.md), to tell another system what happens here
 - [Connect Claude](connect-claude.md) and [connect ChatGPT](connect-chatgpt.md)
 
 **Build with it**

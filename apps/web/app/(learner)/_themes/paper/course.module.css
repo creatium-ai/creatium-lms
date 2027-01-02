@@ -1,5 +1,7 @@
 /* A course: its picture with the name on it, then its curriculum. Phone first. */
 .course {
+  --course-card: color-mix(in srgb, var(--white) 62%, var(--paper));
+
   gap: 28px;
 }
 
@@ -12,7 +14,7 @@
   min-height: 148px;
   overflow: hidden;
   container-type: inline-size;
-  background: var(--surface);
+  background: color-mix(in srgb, var(--cream) 62%, var(--paper));
   border-radius: var(--corner);
 }
 
@@ -182,23 +184,33 @@
 
 @media (width >= 700px) {
   .course {
-    gap: 20px;
+    --outcomes-ground: var(--course-card);
+    --outcomes-edge: var(--glass-edge);
+    --outcomes-corner: 20px;
+
+    gap: 32px;
   }
 
+  /* One warm card, with the picture fading into it. */
   .hero {
-    min-height: 330px;
-    border-radius: 32px;
+    min-height: 300px;
+    border-radius: 28px;
   }
 
   .hero > [data-cover] {
-    width: 52%;
+    width: 56%;
     object-position: 60% 34%;
-    mask: linear-gradient(90deg, transparent, #000 42%);
+    mask: linear-gradient(90deg, transparent, #000 46%);
   }
 
   .words {
-    width: 54%;
+    width: 50%;
     padding: 36px 0 36px 36px;
+  }
+
+  .words h1 {
+    font-size: 36px;
+    line-height: 42px;
   }
 
   .wide {
@@ -215,10 +227,10 @@
   }
 
   .facts {
-    gap: 6px 26px;
-    margin-top: 18px;
-    font-size: 16px;
-    color: var(--ink);
+    gap: 4px 22px;
+    margin-top: 14px;
+    font-size: 15px;
+    line-height: 22px;
   }
 
   .finished,
@@ -238,13 +250,8 @@
 }
 
 @media (width >= 1024px) {
-  .hero > [data-cover] {
-    width: 64%;
-  }
-
   .words {
-    width: 45%;
-    padding-left: 44px;
+    width: 46%;
   }
 }
 

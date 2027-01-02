@@ -121,6 +121,7 @@
         "frontPage",
         "signInTitle",
         "signInText",
+        "languages",
         "coach",
         "theme"
       ],
@@ -142,6 +143,7 @@
         },
         "signInTitle": { "type": "string" },
         "signInText": { "type": "string" },
+        "languages": { "type": "string" },
         "coach": {
           "type": "object",
           "additionalProperties": false,
@@ -240,6 +242,15 @@
           "description": "Origins that may start and show an LTI launch, separated by commas.",
           "type": "string",
           "pattern": "^(https?://[a-z0-9.-]+(:([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?( *, *https?://[a-z0-9.-]+(:([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?)*)?$"
+        },
+        "LTI_ADDON_HOSTS": {
+          "description": "Host names of the add-ons an admin may install, separated by commas.",
+          "type": "string",
+          "pattern": "^([A-Za-z0-9.-]+( *, *[A-Za-z0-9.-]+)*)?$"
+        },
+        "COACH_MEMORY_ORIGINS": {
+          "description": "Https origins of your own coaches and roleplays that may know how a learner's earlier sessions went, separated by commas. Empty, none is told and nothing is kept.",
+          "type": "string"
         },
         "MCP_ENABLED": { "enum": ["true", "false"] },
         "MCP_WRITE_ENABLED": { "enum": ["true", "false"] },

@@ -33,6 +33,12 @@ export function fetchCatalog(cursor?: string, codes = true) {
   return callApi({ method: 'GET', path: catalog, query, shape: CourseCatalog });
 }
 
+/** One course, as it is offered to the signed-in person. In `items` only when it is listed. */
+export function fetchOffer(courseId: string) {
+  const query = { courseId, codes: 'true' };
+  return callApi({ method: 'GET', path: catalog, query, shape: CourseCatalog });
+}
+
 export function enrollInCourse(id: string) {
   return callApi({
     method: 'PUT',

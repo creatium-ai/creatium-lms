@@ -1,6 +1,8 @@
 import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { seenAddon, type SeenAddon } from '../addons/seen.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { groupsOfEnrolment } from './groups/of-enrolment.js';
 import { accessOf, toAccess, type AccessJson, type CourseAccess } from './access.js';
 import { type AttemptState } from './attempt-state.js';
 import { type CourseKindName } from './authoring.js';
@@ -11,7 +13,9 @@ import { itemCounts, type ItemCounts } from './item-counts.js';
 import { type LaunchRequest } from './launch.js';
 import { type OwnMark, toOwnMark } from './mark-read.js';
 import { notDeleted } from './not-deleted.js';
+import { layoutOf } from './outline-layout.js';
 import { stateOf } from './renewing.js';
+import { attemptStateOf } from './state-of-attempt.js';
 import { videoBeforeOf, type VideoBefore } from './video-before.js';
 
 export { itemCounts, type ItemCounts };
@@ -48,25 +52,9 @@ export const currentAttempt = and(
     where n.enrolment_id = ${enrolments.id} and n.item_id is null)`,
 );
 
-export function attemptStateOf(attempt: AttemptRecord | null): AttemptState | null {
-  if (!attempt) {
-    return null;
-  }
-  const position = Number(attempt.state.positionSeconds ?? 0);
-  return {
-    id: attempt.id,
-    progress: attempt.progress,
-    timeSpentSeconds: attempt.timeSpentSeconds,
-    positionSeconds: Number.isFinite(position) ? position : 0,
-    startedAt: attempt.startedAt,
-    lastActivityAt: attempt.lastActivityAt,
-    completedAt: attempt.completedAt,
-  };
-}
-
 /** How a course is completed, in words a page can explain. */
 export type LearnerCompletion =
-  | { rule: 'on_open' | 'on_confirm' | 'on_result' | 'content_reports' | 'tool_reports' }
+  | { rule: Exclude<CourseRecord['completionRule'], 'watched_share' | null> }
   | { rule: 'watched_share'; percent: number };
 
 /** A course as its learner sees it before opening it. The address comes only with a launch. */
@@ -95,12 +83,17 @@ export interface MyCourse extends OwnMark, CourseAccess {
     durationSeconds: number | null;
     /** The site a link or LTI tool opens, for the page to name before the click. Null for other kinds. */
     linkHost: string | null;
+    /** Left out unless it opens an add-on. */
+    addon?: SeenAddon;
     completion: LearnerCompletion | null;
     video?: VideoBefore;
+    outlineLayout?: CourseRecord['outlineLayout'];
   };
   /** How far the person is with the course as a whole. */
   attempt: AttemptState | null;
   itemCounts?: ItemCounts;
+  /** The groups of the course this person is in. Left out where nobody looked, and for none. */
+  groups?: string[];
 }
 
 interface MyCourseRow {
@@ -112,6 +105,9 @@ interface MyCourseRow {
   access?: AccessJson;
   countedAs: CountedAs;
   pathDay?: string | null;
+  groups?: string[] | null;
+  /** Left out where it was not looked up. */
+  addon?: SeenAddon | null;
 }
 
 type Played<Kind> = Pick<CourseRecord, 'completionPercent' | 'completionRule' | 'contentUrl'> & {
@@ -121,7 +117,7 @@ type Played<Kind> = Pick<CourseRecord, 'completionPercent' | 'completionRule' | 
 /** How content is completed: a course's own, or an item's. */
 export function completionOf(course: Played<CourseKindName>): LearnerCompletion {
   if (course.kind === 'scorm' || course.kind === 'cmi5') {
-    return { rule: 'content_reports' };
+    return { rule: course.completionRule === 'on_open' ? 'on_open' : 'content_reports' };
   }
   if (course.kind === 'video') {
     return { rule: 'watched_share', percent: course.completionPercent ?? 100 };
@@ -129,8 +125,8 @@ export function completionOf(course: Played<CourseKindName>): LearnerCompletion 
   if (course.kind === 'lti') {
     return { rule: 'tool_reports' };
   }
-  if (course.completionRule === 'on_result') {
-    return { rule: 'on_result' };
+  if (course.completionRule === 'on_result' || course.completionRule === 'on_answer') {
+    return { rule: course.completionRule };
   }
   return { rule: course.completionRule === 'on_open' ? 'on_open' : 'on_confirm' };
 }
@@ -154,6 +150,7 @@ export function toSeenCourse(
     linkHost: linkHostOf(course),
     completion: kind === null ? null : completionOf({ ...course, kind }),
     ...videoBeforeOf(course, attempt),
+    ...layoutOf(course),
   };
 }
 
@@ -173,9 +170,10 @@ export function toMyCourse(row: MyCourseRow): MyCourse {
     ...stateOf(enrolment.completedAt, row.countedAs, attempt !== null),
     countedAs: row.countedAs,
     available: course.published && !access.ended,
-    course: toSeenCourse(course, attempt),
+    course: { ...toSeenCourse(course, attempt), ...(row.addon ? { addon: row.addon } : {}) },
     attempt: attemptStateOf(attempt),
     ...(counts ? { itemCounts: counts } : {}),
+    ...(row.groups ? { groups: row.groups } : {}),
   };
 }
 
@@ -198,6 +196,8 @@ export async function findMyCourse(db: Database, request: LaunchRequest): Promis
       access: accessOfEnrolment,
       countedAs,
       pathDay: pathDayOfEnrolment,
+      groups: groupsOfEnrolment,
+      addon: seenAddon(courses.ltiToolId),
     })
     .from(courses)
     .leftJoin(

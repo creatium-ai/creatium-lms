@@ -15,11 +15,22 @@ interface Journal {
 
 const tempFolders: string[] = [];
 
+const readJournal = (): Journal =>
+  JSON.parse(readFileSync(join(MIGRATIONS_FOLDER, 'meta', '_journal.json'), 'utf8')) as Journal;
+
+/** Found by its place in the journal, so a new number for this migration needs no change in a test. */
+export function migrationBefore(name: string): string {
+  const { entries } = readJournal();
+  const at = entries.findIndex((entry) => entry.tag.endsWith(name));
+  if (at < 1) {
+    throw new Error(`no migration ends in ${name} with one before it`);
+  }
+  return entries[at - 1].tag;
+}
+
 // The migrator applies the whole journal, so an earlier state needs a folder that stops there.
 export function migrationsUpTo(lastTag: string): string {
-  const journal = JSON.parse(
-    readFileSync(join(MIGRATIONS_FOLDER, 'meta', '_journal.json'), 'utf8'),
-  ) as Journal;
+  const journal = readJournal();
   const last = journal.entries.findIndex((entry) => entry.tag === lastTag);
   const kept = journal.entries.slice(0, last + 1);
 

@@ -5,8 +5,10 @@ import { ArrowRightIcon, Button, RefreshIcon, SrOnly, type ButtonProps } from '@
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, useTransition, type FormEvent, type JSX } from 'react';
 import { LEARNER_HOME } from '../../(learner)/_ui/routes';
+import { useTexts } from '../../_language/LanguageProvider';
 import { ActionLink } from './parts';
-import { COMPANY_STATES, type StateAction } from './state-copy';
+import type { StateAction } from './state-copy';
+import { MESSAGE_WORDS } from './words';
 
 export interface AuthPaths {
   /** Where sign-in lives; null draws no sign-in button. */
@@ -32,6 +34,7 @@ interface RetryButtonProps {
 }
 
 export function RetryButton({ onRetry, statusAlign = 'center' }: RetryButtonProps): JSX.Element {
+  const C = useTexts(MESSAGE_WORDS);
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [tried, setTried] = useState(false);
@@ -43,11 +46,11 @@ export function RetryButton({ onRetry, statusAlign = 'center' }: RetryButtonProp
   return (
     <>
       <Button loading={pending} startIcon={<RefreshIcon />} onClick={retry}>
-        Try again
+        {C.tryAgain}
       </Button>
       <RetryStatus role="status" data-visible={failed} sx={{ textAlign: statusAlign }}>
-        {pending ? <SrOnly>Checking again.</SrOnly> : null}
-        {failed ? 'That did not work. You can try again.' : null}
+        {pending ? <SrOnly>{C.checking}</SrOnly> : null}
+        {failed ? C.stillFails : null}
       </RetryStatus>
     </>
   );
@@ -71,20 +74,15 @@ interface SignInFormProps {
 }
 
 /** Goes through sign-in and comes back to the page the person is on. */
-export function SignInForm({
-  path,
-  returnTo,
-  setUp,
-  label = 'Sign in',
-  button,
-}: SignInFormProps): JSX.Element {
+export function SignInForm({ path, returnTo, setUp, label, button }: SignInFormProps): JSX.Element {
+  const { signIn } = useTexts(MESSAGE_WORDS);
   const pathname = usePathname();
   return (
     <form action={path} method="get" onSubmit={returnTo === undefined ? keepQuery : undefined}>
       <input type="hidden" name="returnTo" value={returnTo ?? pathname} />
       {setUp ? <input type="hidden" name="setup" value="two-step" /> : null}
       <Button type="submit" {...button}>
-        {label}
+        {label ?? signIn}
       </Button>
     </form>
   );
@@ -92,12 +90,13 @@ export function SignInForm({
 
 /** Comes back to this page: an admin with a new one-time code signs in again right away. */
 function SignOutForm({ path }: { path: string }): JSX.Element {
+  const { signOut } = useTexts(MESSAGE_WORDS);
   const returnTo = usePathname();
   return (
     <form action={path} method="post" onSubmit={keepQuery}>
       <input type="hidden" name="returnTo" value={returnTo} />
       <Button type="submit" variant="secondary">
-        Sign out
+        {signOut}
       </Button>
     </form>
   );
@@ -129,6 +128,7 @@ export function StateActionButton({
   signInReturnTo,
   signOutPath,
 }: ActionProps): JSX.Element | null {
+  const C = useTexts(MESSAGE_WORDS);
   if (action === 'retry') {
     return <RetryButton />;
   }
@@ -136,14 +136,14 @@ export function StateActionButton({
     // The whole document: what this tab holds is about the other LMS.
     return (
       <Button startIcon={<RefreshIcon />} onClick={() => window.location.reload()}>
-        {COMPANY_STATES.company_changed.reload}
+        {C.reload}
       </Button>
     );
   }
   if (action === 'learning') {
     return (
       <ActionLink href={LEARNER_HOME}>
-        Go to my learning
+        {C.toMyLearning}
         <ArrowRightIcon />
       </ActionLink>
     );

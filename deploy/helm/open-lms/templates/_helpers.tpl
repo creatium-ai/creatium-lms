@@ -140,6 +140,7 @@ LMS_FRONT_PAGE_LINK: {{ .root.Values.learner.frontPage.link | quote }}
 LMS_HOSTED_PRICE: {{ .root.Values.learner.frontPage.hostedPrice | quote }}
 LMS_SIGN_IN_TITLE: {{ .root.Values.learner.signInTitle | quote }}
 LMS_SIGN_IN_TEXT: {{ .root.Values.learner.signInText | quote }}
+LMS_LANGUAGES: {{ .root.Values.learner.languages | quote }}
 LMS_COACH_URL: {{ .root.Values.learner.coach.url | quote }}
 LMS_COACH_NAME: {{ .root.Values.learner.coach.name | quote }}
 LMS_COACH_IMAGE: {{ .root.Values.learner.coach.image | quote }}

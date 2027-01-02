@@ -5,15 +5,26 @@ import { saveCalendarLink } from '../calendar-links.js';
 import { recordConsent } from '../consents.js';
 import * as schema from '../schema.js';
 import { mappingSource } from '../sign-in-groups.js';
+import { seedBadge } from './badge-seeds.js';
 import { seedCompanyPolicy } from './company-policy-seeds.js';
+import { seedReportEmail, seedSavedReport } from './saved-report-seeds.js';
 import { launchCmi5, seedCmi5Package, textDocument } from './cmi5-seeds.js';
+import { seedCommunityPost } from './community-seeds.js';
 import { seedCourse } from './course-seeds.js';
 import { joinUnit, seedRule } from './enrolment-rules.js';
 import { seedAssignment, seedPath } from './learning-paths.js';
 import { digest, secret, seedLtiTool } from './lti-seeds.js';
+import { HANDED_IN_PDF, seedItem, seedModule, SESSION_ITEM } from './module-seeds.js';
+import { seedConversation } from './message-seeds.js';
 import { seedInbox } from './notification-seeds.js';
+import { pollOf, seedAnsweredPoll } from './poll-seeds.js';
+import { seedPriorLearning } from './prior-learning-seeds.js';
+import { questionTry } from './question-seeds.js';
 import { hashOf, launchScorm, seedScormPackage } from './scorm-seeds.js';
+import { seedSessionDate, seedSignUp } from './session-seeds.js';
+import { seedSkillPlan } from './skill-plan-seeds.js';
 import { seedPerson, seedUnit, type TestDb } from './test-db.js';
+import { seedWebhook } from './webhook-seeds.js';
 
 interface Named {
   id: string;
@@ -71,6 +82,14 @@ async function fillOwnFields(db: TestDb, place: { organisationId: string; userId
   ]);
 }
 
+async function fillWork(db: TestDb, place: { organisationId: string; userId: string }) {
+  const displayName = `Head baker ${counter}`;
+  const directManagerId = await seedPerson(db, place.organisationId, { displayName });
+  await db
+    .insert(schema.workDetails)
+    .values({ ...place, directManagerId, startDate: '2024-03-01' });
+}
+
 async function placeInCompany(db: TestDb, { organisationId, person, admin }: Around) {
   const place = { organisationId, userId: person.id };
   const unit = await seedUnit(db, organisationId, { name: `Bakery ${counter}` });
@@ -96,13 +115,40 @@ async function placeInCompany(db: TestDb, { organisationId, person, admin }: Aro
   await db
     .insert(schema.learnerSkillLevels)
     .values({ ...place, skillId: skill.id, level: 3, source: 'manual' });
+  await seedSkillPlan(db, { ...place, skillId: skill.id, reviewer: admin.id });
   await db.insert(schema.learnerActivity).values({ ...place, lastActiveAt: new Date() });
   await fillOwnFields(db, place);
+  await seedPriorLearning(db, place);
+  await seedBadge(db, place.organisationId, { heldBy: [place.userId] });
+  await fillWork(db, place);
   await seedCompanyPolicy(db, place.organisationId, { acceptedBy: [place.userId] });
+  const report = await seedSavedReport(db, place.organisationId, place.userId);
+  await seedReportEmail(db, {
+    organisationId: place.organisationId,
+    userId: place.userId,
+    reportId: report,
+  });
   await recordConsent(db, { ...place, source: 'hr', granted: true, noticeVersion: 'v1' });
   const answer = { ...place, source: 'crm', granted: false, noticeVersion: 'v1' } as const;
   await recordConsent(db, { ...answer, actorId: admin.id });
   return { unit, group: group.id };
+}
+
+/** They were there on a date, and somebody else marked it. */
+async function attend(db: TestDb, { organisationId, person, mentor }: Around) {
+  const courseId = await seedCourse(db, organisationId, {
+    ...{ title: `Ovens ${counter}`, hasModules: true },
+    ...{ kind: null, contentUrl: null, completionRule: null },
+  });
+  const module = await seedModule(db, { organisationId, courseId });
+  const itemId = await seedItem(db, module, 0, SESSION_ITEM);
+  const [enrolment] = await db
+    .insert(schema.enrolments)
+    .values({ organisationId, userId: person.id, courseId })
+    .returning();
+  const dateId = await seedSessionDate(db, { organisationId, itemId, leader: mentor.name });
+  const on = { organisationId, enrolmentId: enrolment.id, itemId, dateId };
+  await seedSignUp(db, { ...on, mark: 'present', markedAt: new Date(), markedBy: mentor.id });
 }
 
 /** A course they asked for and do not have. */
@@ -116,9 +162,69 @@ async function askForCourse(db: TestDb, { organisationId, person }: Around) {
     .values({ organisationId, userId: person.id, courseId, waitingSince: new Date() });
 }
 
-async function giveCourses(db: TestDb, { organisationId, person }: Around, groupId: string) {
+/** What they wrote for everybody, with an address of somebody else in it, and what they deleted. */
+async function writeInCommunity(db: TestDb, { organisationId, person, mentor }: Around) {
+  const authorId = person.id;
+  await seedCommunityPost(db, organisationId, {
+    authorId,
+    title: 'Who has a good recipe?',
+    body: `I also asked ${mentor.email}`,
+  });
+  const gone = { title: null, body: null, deletedAt: new Date() };
+  await seedCommunityPost(db, organisationId, { authorId, ...gone });
+  const postId = await seedCommunityPost(db, organisationId, { authorId: mentor.id });
+  await db.insert(schema.communityReports).values({ organisationId, postId, reporterId: authorId });
+}
+
+/** What they wrote, with an address of somebody else in it, and what they were sent. */
+async function writeMessages(db: TestDb, { organisationId, person, mentor }: Around) {
+  await seedConversation(db, organisationId, [
+    [person.id, mentor.id, `Is the oven free? I also asked ${mentor.email}`],
+    [mentor.id, person.id, `Yes. ${mentor.name}`],
+  ]);
+  await db.insert(schema.messageOptOuts).values({ organisationId, userId: person.id });
+}
+
+/** The person reviewed the work of the other one, and the other one theirs. */
+async function reviewEachOther(
+  db: TestDb,
+  {
+    organisationId,
+    courseId,
+    attemptId,
+    handInId,
+  }: Record<'organisationId' | 'courseId' | 'attemptId' | 'handInId', string>,
+  other: { id: string; name: string },
+): Promise<void> {
+  const [{ id: enrolmentId }] = await db
+    .insert(schema.enrolments)
+    .values({ organisationId, userId: other.id, courseId })
+    .returning();
+  const [theirs] = await db
+    .insert(schema.attempts)
+    .values({ organisationId, enrolmentId })
+    .returning();
+  const work = { id: randomUUID(), organisationId, attemptId: theirs.id, number: 1 } as const;
+  await db.insert(schema.handIns).values({ ...work, format: 'text', body: `By ${other.name}` });
+  const said = (words: string) => ({
+    organisationId,
+    answers: [{ question: 'What is good?', words }],
+    sentAt: new Date(),
+  });
+  await db.insert(schema.peerReviews).values([
+    { ...said('What I wrote'), handInId: work.id, reviewerAttemptId: attemptId },
+    { ...said('What I was told'), handInId, reviewerAttemptId: theirs.id },
+  ]);
+}
+
+async function giveCourses(
+  db: TestDb,
+  { organisationId, person, admin, mentor }: Around,
+  groupId: string,
+) {
   const place = { organisationId, userId: person.id };
   const courseId = await seedCourse(db, organisationId, { title: `Bread <b>${counter}</b>` });
+  await db.insert(schema.learningEvents).values({ ...place, courseId, kind: 'started' });
   const rule = await seedRule(db, organisationId, courseId, { kind: 'group', groupId });
   // Since when a rule is for somebody is only kept for a rule with a due date.
   await db
@@ -130,6 +236,7 @@ async function giveCourses(db: TestDb, { organisationId, person }: Around, group
   await db
     .insert(schema.mailQueue)
     .values({ ...place, courseId, kind: 'news', key: `req-of-the-admin ${counter}` });
+  await seedWebhook(db, organisationId, { userId: person.id, courseId });
   const path = await seedPath(db, organisationId, [courseId]);
   await seedAssignment(db, organisationId, path, { kind: 'person', userId: person.id });
   const [enrolment] = await db
@@ -155,6 +262,13 @@ async function giveCourses(db: TestDb, { organisationId, person }: Around, group
   await db
     .insert(schema.courseRenewals)
     .values({ organisationId, enrolmentId: enrolment.id, certificateId: award.id });
+  await db.insert(schema.learnerNotes).values({
+    ...place,
+    id: randomUUID(),
+    courseId,
+    text: 'Ask about the rye oven',
+    atSeconds: 83,
+  });
   await db.insert(schema.surveyAnswers).values([
     {
       ...place,
@@ -165,17 +279,89 @@ async function giveCourses(db: TestDb, { organisationId, person }: Around, group
     },
     { organisationId, courseId, shown: true, answers: { note: { text: 'Anonymous feedback' } } },
   ]);
+  await db.insert(schema.courseTerms).values({
+    ...{ id: randomUUID(), organisationId, courseId, suggestedBy: person.id },
+    ...{ term: 'Proofing', meaning: 'Letting the dough rise.' },
+    state: 'waiting',
+  });
+  await seedAnsweredPoll(db, place, pollOf({ withNames: true }));
+  await seedAnsweredPoll(db, place, pollOf({ question: 'Anonymous poll' }));
   const [attempt] = await db
     .insert(schema.attempts)
     .values({ organisationId, enrolmentId: enrolment.id, progress: 0.5, state: { position: 12 } })
     .returning();
-  await db
-    .insert(schema.launchResults)
-    .values({ launchId: randomUUID(), organisationId, attemptId: attempt.id, score: 0.8 });
+  await db.insert(schema.launchResults).values({
+    launchId: randomUUID(),
+    organisationId,
+    attemptId: attempt.id,
+    score: 0.8,
+    coachNote: { score: 0.8, skills: [{ name: 'Listening', score: 0.9 }] },
+  });
+  await db.insert(schema.questionTries).values(questionTry(organisationId, attempt.id));
+  await db.insert(schema.collectionEntries).values({
+    id: randomUUID(),
+    organisationId,
+    attemptId: attempt.id,
+    answers: [{ fieldId: randomUUID(), label: 'Word', value: `The word of ${person.name}` }],
+    approvedAt: new Date(),
+  });
+  const [divided] = await db
+    .insert(schema.courses)
+    .values({ organisationId, title: 'Course of lessons' })
+    .returning();
+  const module = await seedModule(db, { organisationId, courseId: divided.id });
+  await db.insert(schema.lessonMarks).values({
+    organisationId,
+    enrolmentId: enrolment.id,
+    itemId: await seedItem(db, module),
+    reason: 'Not for the learner',
+    markedBy: admin.id,
+  });
+  const handInId = randomUUID();
+  await db.insert(schema.handIns).values({
+    id: handInId,
+    organisationId,
+    attemptId: attempt.id,
+    number: 1,
+    format: 'text',
+    body: `The plan of ${person.name}`,
+    decision: 'accept',
+    comment: 'A clear plan.',
+    score: 90,
+    reviewedAt: new Date(),
+    reviewedBy: mentor.id,
+  });
+  await db.insert(schema.gradeCorrections).values({
+    organisationId,
+    attemptId: attempt.id,
+    number: 1,
+    score: 95,
+    reason: `Asked by ${mentor.name}`,
+    correctedBy: mentor.id,
+  });
+  await db.insert(schema.handInFiles).values({
+    ...{ id: randomUUID(), organisationId, attemptId: attempt.id, handInId },
+    name: 'Plan.pdf',
+    contentType: 'application/pdf',
+    bytes: HANDED_IN_PDF,
+  });
+  await reviewEachOther(db, { organisationId, courseId, attemptId: attempt.id, handInId }, mentor);
   return { courseId, attemptId: attempt.id };
 }
 
 type Attempted = Awaited<ReturnType<typeof giveCourses>>;
+
+/** A group of the course itself, which is not one of the company's. */
+async function joinCourseGroup(db: TestDb, around: Around, courseId: string) {
+  const place = { organisationId: around.organisationId, courseId };
+  const [group] = await db
+    .insert(schema.courseGroups)
+    .values({ ...place, name: `Morning class ${counter}` })
+    .returning();
+  await db
+    .insert(schema.courseGroupMembers)
+    .values({ ...place, groupId: group.id, userId: around.person.id });
+}
 
 async function openTools(db: TestDb, around: Around, { courseId, attemptId }: Attempted) {
   const { organisationId, person, admin, mentor } = around;
@@ -315,8 +501,12 @@ export async function seedPersonData(
   const around = { organisationId, person, admin, mentor };
   const { unit, group } = await placeInCompany(db, around);
   const attempted = await giveCourses(db, around, group);
+  await attend(db, around);
+  await writeInCommunity(db, around);
   await askForCourse(db, around);
+  await joinCourseGroup(db, around, attempted.courseId);
   await seedInbox(db, organisationId, person.id, attempted.courseId);
+  await writeMessages(db, around);
   const opened = await openTools(db, around, attempted);
   const { scormAttemptId, secrets } = await playPackages(db, around);
   const by = { id: admin.id, organisationId, requestId: 'req-of-the-admin' };
@@ -345,7 +535,7 @@ export async function seedPersonData(
   return {
     person,
     others: [admin, mentor],
-    secrets: [...opened, ...secrets, ...signIns, 'req-of-the-admin'],
+    secrets: [...opened, ...secrets, ...signIns, 'req-of-the-admin', 'Not for the learner'],
     scormAttemptId,
   };
 }

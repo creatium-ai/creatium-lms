@@ -8,9 +8,11 @@ import { holdCategories, requireRoom } from '../category-limit.js';
 import { contentColumns, type CourseRow } from '../content-values.js';
 import { madeBefore } from '../made-once.js';
 import { itemColumns } from '../modules/values.js';
+import { addDates } from '../sessions/copy.js';
 import { type CourseFromFile, type CourseFromFileResult } from './new-course.js';
 import { addLessonFiles } from './lesson-files.js';
 import { keepFiles } from './new-files.js';
+import { addQuestions } from './questions.js';
 import { addPackages, addPages, addPictures, addVideos } from './write-files.js';
 
 /** Nothing is written: they say so to the caller of the transaction. */
@@ -23,7 +25,7 @@ async function addCourse(
   made: CourseFromFile,
 ): Promise<CourseRow> {
   const { id, title, description, objectives, category, thumbnailUrl, coverPhoto } = made;
-  const { content, cover, modules, inOrder } = made;
+  const { content, cover, modules, inOrder, outlineLayout } = made;
   const [course] = await tx
     .insert(courses)
     .values({
@@ -31,6 +33,7 @@ async function addCourse(
       ...(content && { ...contentColumns(content), videoId: content.videoId ?? null }),
       hasModules: modules !== null,
       inOrder,
+      outlineLayout,
       coverVersion: cover?.id ?? null,
     })
     // Another try with this id that is still running is waited for here. The id is in two unique
@@ -53,14 +56,15 @@ async function addModules(
   modules: NonNullable<CourseFromFile['modules']>,
 ): Promise<void> {
   const placed = modules.map(({ items, ...module }, position) => ({
-    row: { id: crypto.randomUUID(), organisationId, courseId, ...module, position },
+    // A file names its modules, and what waits for one of them names it so too.
+    row: { ...module, id: module.id ?? crypto.randomUUID(), organisationId, courseId, position },
     items,
   }));
   if (placed.length > 0) {
     await tx.insert(courseModules).values(placed.map(({ row }) => row));
   }
   const items = placed.flatMap(({ row: { id: moduleId }, items }) =>
-    items.map(({ content, ...item }, position) => ({
+    items.map(({ content, dates: _dates, ...item }, position) => ({
       ...item,
       ...itemColumns(content),
       ...{ organisationId, courseId, moduleId, position },
@@ -69,6 +73,10 @@ async function addModules(
   if (items.length > 0) {
     await tx.insert(courseItems).values(items);
   }
+  const dates = modules.flatMap(({ items: all }) =>
+    all.flatMap((item) => (item.dates ?? []).map((date) => ({ ...date, itemId: item.id }))),
+  );
+  await addDates(tx, organisationId, dates);
 }
 
 const countsOf = ({ modules, content }: CourseFromFile) => ({
@@ -108,6 +116,7 @@ async function write(tx: Transaction, actor: AuditActor, file: CourseFromFile): 
   }
   await addVideos(tx, actor, made.videos);
   await addLessonFiles(tx, actor, made.lessonFiles);
+  await addQuestions(tx, actor, made.questions);
   const course = await addCourse(tx, organisationId, made);
   await addPictures(tx, course, made);
   await addPages(tx, organisationId, made.pages);

@@ -6,18 +6,23 @@ import { frameCorner } from '../../_ui/ContentFrame';
 
 const { earth } = makerAdditiveTokens.appScale;
 
-/** An open document: warm paper with an edge of its own, and a line length that is easy to read. */
+/**
+ * An open document: warm paper with an edge of its own, and a line length that is easy to read.
+ * A dark theme names its own sheet.
+ */
 export const Sheet = styled('article')(({ theme }) => ({
   boxSizing: 'border-box',
   minWidth: 0,
   padding: '44px clamp(22px, 6%, 72px)',
-  background: earth['50'],
-  border: `1px solid ${earth['200']}`,
+  background: `var(--page-sheet, ${earth['50']})`,
+  border: `1px solid var(--page-sheet-edge, ${earth['200']})`,
   ...frameCorner(theme),
   '& > *': { maxWidth: 720, marginInline: 'auto' },
   // The frame is a panel already, so the page does not draw a second one in it.
   '&[data-framed]': { background: 'none', border: 0, borderRadius: 0 },
-  '&:not([data-framed]) [data-table]': { background: theme.maker.scale.paper.white },
+  '&:not([data-framed]) [data-table]': {
+    background: `var(--page-sheet-table, ${theme.maker.scale.paper.white})`,
+  },
   [theme.breakpoints.down('sm')]: { padding: '26px 20px' },
 }));
 

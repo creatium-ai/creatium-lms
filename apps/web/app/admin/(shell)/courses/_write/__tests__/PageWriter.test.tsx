@@ -515,6 +515,14 @@ describe('the writing screen', () => {
     await waitFor(() => expect(calls.add).toHaveBeenCalled(), { timeout: 5000 });
   });
 
+  it('lets a press beside the templates reach the page under them', async () => {
+    show();
+    await body();
+    const presses = (part: Element) => getComputedStyle(part).pointerEvents;
+    expect(presses(screen.getByRole('group', { name: C.startFrom }))).toBe('none');
+    expect(presses(screen.getByRole('button', { name: 'Step by step' }))).toBe('auto');
+  });
+
   it('saves a glossary with one keyboard link per letter and editable definitions', async () => {
     const user = userEvent.setup();
     const { unmount } = show();
@@ -707,4 +715,42 @@ describe('the writing screen', () => {
     expect(told.onLeave).toHaveBeenCalled();
     expect(told.onClose).not.toHaveBeenCalled();
   });
+});
+
+it('waits for the words of a choice before it saves', async () => {
+  const saved = bookDoc([
+    {
+      id: 'start',
+      level: 1,
+      title: 'Start',
+      content: [],
+      choices: [{ label: 'Go on', to: 'end' }],
+    },
+    { id: 'end', level: 1, title: 'End', content: [] },
+  ]);
+  calls.read.mockResolvedValue({ ok: true, data: { id: ONE, revision: 3, doc: saved } });
+  show({ pageId: ONE, title: 'Guide' });
+  const field = await screen.findByRole('textbox', { name: 'Choice' });
+  fireEvent.change(field, { target: { value: '' } });
+  await press(C.done);
+  await screen.findByText(STATE_TEXT.missing_choice);
+  expect(calls.save).not.toHaveBeenCalled();
+  fireEvent.change(field, { target: { value: 'Leave' } });
+  await press(C.done);
+  await waitFor(() => expect(calls.save).toHaveBeenCalled());
+  const doc = PageDocInput.parse(calls.save.mock.calls.at(-1)?.[1]);
+  expect(doc.book?.chapters[0]?.choices).toEqual([{ label: 'Leave', to: 'end' }]);
+});
+
+it('keeps the name of a page in place, and never goes on as a new page', async () => {
+  calls.save.mockResolvedValue({ ok: false, code: 'not_found', passes: false });
+  show({ pageId: ONE, title: 'Course wiki', isInPlace: true });
+  await body();
+  expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: C.title }).readOnly).toBe(true);
+  await add(C.line);
+  await press(C.done);
+  await waitFor(() => expect(calls.save).toHaveBeenCalled());
+  expect(await screen.findByText(STATE_TEXT.refused)).toBeTruthy();
+  expect(calls.add).not.toHaveBeenCalled();
+  expect(told.onClose).not.toHaveBeenCalled();
 });

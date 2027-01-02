@@ -91,9 +91,11 @@ function list(token: string, session: Session, offers: Offer[], url: URL): Answe
   if (!query.success) {
     return failure('validation_failed');
   }
-  const { cursor = '0', limit, codes } = query.data;
+  const { cursor = '0', limit, codes, courseId } = query.data;
+  const isAsked = ({ course }: Offer) => courseId === undefined || course.id === courseId;
   const end = Number(cursor) + limit;
   const open = offers
+    .filter(isAsked)
     .filter((offer) => offer.set.enabled || (codes && (offer.set.code?.listed || offer.asked)))
     .filter(({ course }) => !session.enrolments.some((row) => row.course.id === course.id))
     .sort((one, other) => one.course.title.localeCompare(other.course.title));
@@ -107,7 +109,8 @@ function list(token: string, session: Session, offers: Offer[], url: URL): Answe
     ...(needsCode(offer) ? { needsCode: true as const } : { join: wayOf(token, offer.course.id) }),
   }));
   const nextCursor = open.length > end ? String(end) : null;
-  const hasCodes = codes && offers.some(({ set }) => set.code) && { hasCodes: true as const };
+  const hasCodes = codes &&
+    offers.some((offer) => isAsked(offer) && offer.set.code) && { hasCodes: true as const };
   return ok({ items, nextCursor, ...hasCodes } satisfies CourseCatalog);
 }
 

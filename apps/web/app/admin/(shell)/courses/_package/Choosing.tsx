@@ -8,7 +8,7 @@ import { PACKAGE_COPY as C } from './package-copy';
 import type { UploadState } from './follow';
 import * as S from './styles';
 
-const ACCEPT = '.zip,application/zip,application/x-zip-compressed';
+const ACCEPT = '.zip,.h5p,application/zip,application/x-zip-compressed';
 
 export type RefusedProps = NonNullable<UploadState<never>['refused']> & {
   /** What can be done about it right here. */
@@ -94,7 +94,7 @@ export function Choosing(props: ChoosingProps): JSX.Element {
 
 /** What a screen reader hears: each tenth of the way, and every change of state. Not each percent. */
 export function saidOf(
-  stage: UploadState<{ kind: 'done' | 'uncertain' }>['stage'],
+  stage: UploadState<{ kind: 'done' | 'uncertain' | 'ready' }>['stage'],
   said: string,
   checking: string = C.checkingTitle,
 ): string {

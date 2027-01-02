@@ -14,13 +14,19 @@ export type LessonKind =
   | 'Video'
   | 'File'
   | 'Web page'
-  | 'SCORM or cmi5'
+  | 'SCORM, cmi5 or H5P'
   | 'Coach'
   | 'Roleplay'
   | 'Assessment'
   | 'Simulation'
+  | 'Classroom session'
+  | 'Questions'
+  | 'Collection'
+  | 'Poll'
+  | 'Assignment'
   | 'Outside tool'
-  | 'From the library';
+  | 'From the library'
+  | 'From another course';
 
 /** Page object for the admin course screens: the list, one course, the form and the report. */
 export class CoursesPage {

@@ -4,7 +4,12 @@ import { useEffect, useRef, useState, type JSX } from 'react';
 import { failureText } from '../_copy/reasons';
 import { FilePart } from '../_lesson-file/FilePart';
 import { useFileClosing } from '../_lesson-file/useFileClosing';
-import { titleFrom, useFileUpload, type FileUpload } from '../_lesson-file/useFileUpload';
+import {
+  titleFrom,
+  useFileUpload,
+  type FileSource,
+  type FileUpload,
+} from '../_lesson-file/useFileUpload';
 import type { AddItemDialogProps } from './AddItemDialog';
 import { EditItemDialog } from './change/EditItemDialog';
 import { movedItem, type MovedItem } from './change/moved-item';
@@ -17,14 +22,19 @@ function useFileOf({ values, set }: ItemForm): FileUpload {
   const upload = useFileUpload();
   const given = useRef('');
   const fileId = upload.file?.fileId ?? '';
-  // Only when it is another file: `set` is a new function at every draw.
-  useEffect(() => set({ fileId }), [fileId]);
-  const choose = (file: File) => {
-    const title = titleFrom(file.name);
-    if (values.title === given.current) {
-      set({ title });
-      given.current = title;
+  /** What the form is called after this file. Nothing once someone typed a name. */
+  const named = (fileName: string | null | undefined): { title?: string } => {
+    if (!fileName || values.title !== given.current) {
+      return {};
     }
+    given.current = titleFrom(fileName);
+    return { title: given.current };
+  };
+  // Only when it is another file: `set` is a new function at every draw. Some files only have
+  // their name now.
+  useEffect(() => set({ fileId, ...named(upload.file?.fileName) }), [fileId]);
+  const choose = (file: FileSource) => {
+    set(named(file instanceof File ? file.name : file.fileName));
     upload.choose(file);
   };
   return { ...upload, choose };

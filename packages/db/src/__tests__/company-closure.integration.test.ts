@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { CompanyClosedError } from '../company-access.js';
 import { findPersonBySubject, findPersonForSignIn, markSignedIn } from '../sign-in.js';
-import { findOrganisationBySlug } from '../brand.js';
+import { findOrganisationBySlug } from '../company-by-address.js';
 import { companyEmailKnown, saveCompanySignUp } from '../company-sign-up.js';
 import { nextCompanySlug } from '../company-slug.js';
 import { auditEvents, companySignUps, organisations, users } from '../schema.js';

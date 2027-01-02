@@ -3,8 +3,12 @@ import { AskTotal, ListTotal } from '../list-total.js';
 import { ContentUrl, CourseContent, CourseContentInput, CourseKind } from './content.js';
 import { CourseWas } from './course-was.js';
 import { CourseCover, CoverPhoto } from './cover.js';
+import { OutlineLayout } from './outline-layout.js';
 import { pageOf, PageQuery } from './paging.js';
+import { manyLines, NO_CONTROL, oneLine } from './plain-text.js';
 import { canBeSeen, NOT_SEEN } from '../seen-name.js';
+
+export { manyLines, NO_CONTROL, oneLine };
 
 export const MAX_TITLE_LENGTH = 200;
 export const MAX_DESCRIPTION_LENGTH = 5000;
@@ -12,25 +16,6 @@ export const MAX_SEARCH_LENGTH = 100;
 export const MAX_CATEGORY_LENGTH = 60;
 export const MAX_OBJECTIVES = 8;
 export const MAX_OBJECTIVE_LENGTH = 160;
-
-const LINE_BREAKS = new Set([0x09, 0x0a, 0x0d]);
-
-// A NUL cannot be stored, and other control characters have no place in a text.
-function hasControl(value: string, allowLineBreaks: boolean): boolean {
-  for (let i = 0; i < value.length; i += 1) {
-    const code = value.charCodeAt(i);
-    const control = code < 0x20 || code === 0x7f;
-    if (control && !(allowLineBreaks && LINE_BREAKS.has(code))) {
-      return true;
-    }
-  }
-  return false;
-}
-
-export const oneLine = (value: string): boolean => !hasControl(value, false);
-/** Tabs and line breaks may stay. */
-export const manyLines = (value: string): boolean => !hasControl(value, true);
-export const NO_CONTROL = 'Control characters are not allowed';
 
 export const Title = z.string().trim().min(1).max(MAX_TITLE_LENGTH).refine(oneLine, NO_CONTROL);
 /** For what is made. A change is held against the title there is, see `requireSeen`. */
@@ -56,7 +41,14 @@ export const CourseParams = z.object({ courseId: z.guid() });
 export type CourseParams = z.infer<typeof CourseParams>;
 
 /** `key` stands for one press: asked again with it, the answer is the copy already made. */
-export const CopyCourseBody = z.strictObject({ key: z.guid().optional() });
+export const CopyCourseBody = z.strictObject({
+  key: z.guid().optional(),
+  /**
+   * The copy is for other people, so it is in no category: one that is assigned to people would give
+   * it to them once it is published.
+   */
+  forNewPeople: z.boolean().optional(),
+});
 export type CopyCourseBody = z.infer<typeof CopyCourseBody>;
 
 const oneCover = (body: { thumbnailUrl?: string | null; coverPhoto?: string | null }): boolean =>
@@ -76,6 +68,8 @@ export const CreateCourseBody = z
     coverPhoto: CoverPhoto.nullable().optional(),
     /** Its lessons open one after another. Says nothing about a course that is one thing. */
     inOrder: z.boolean().optional(),
+    /** How learners see its modules and lessons. Left out: a list of modules. */
+    outlineLayout: OutlineLayout.optional(),
     /** Made by the page for one course. Sent again, no second course is made. */
     key: z.guid().toLowerCase().optional(),
     /** Nobody chose that photo, so a picture made for the course may take its place. */
@@ -114,6 +108,7 @@ export const UpdateCourseBody = z
     thumbnailUrl: ThumbnailUrl.optional(),
     coverPhoto: CoverPhoto.nullable().optional(),
     inOrder: z.boolean().optional(),
+    outlineLayout: OutlineLayout.optional(),
     /** Left out, the fields sent are replaced whatever they are now. */
     was: CourseWas.optional(),
     /**
@@ -153,6 +148,8 @@ export const Course = z.object({
   moduleCounts: ModuleCounts.optional(),
   /** Whether its lessons open in order. Missing from an API that does not know of it. */
   inOrder: z.boolean().optional(),
+  /** How learners see its modules and lessons. Left out: a list of modules. */
+  outlineLayout: OutlineLayout.optional().catch(undefined),
   createdAt: Timestamp,
   updatedAt: Timestamp,
 });

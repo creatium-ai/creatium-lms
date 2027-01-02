@@ -11,8 +11,11 @@ import {
   unique,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
+import { communityPosts } from './community.js';
 import { courses } from './courses.js';
+import { messageConversations } from './messages.js';
 import { organisations } from './organisations.js';
 import { orgUnits } from './org-units.js';
 import { users } from './people.js';
@@ -24,6 +27,28 @@ const company = () =>
     .notNull()
     .references(() => organisations.id, { onDelete: cascade });
 const unlink = 'set null';
+
+/** What a notice of something written belongs to: it goes with the conversation or the post. */
+const aboutTalk = (
+  t: Record<'organisationId' | 'conversationId' | 'communityPostId', AnyPgColumn>,
+) => [
+  foreignKey({
+    name: 'notifications_conversation_company_fk',
+    columns: [t.conversationId, t.organisationId],
+    foreignColumns: [messageConversations.id, messageConversations.organisationId],
+  }).onDelete(cascade),
+  foreignKey({
+    name: 'notifications_community_company_fk',
+    columns: [t.communityPostId, t.organisationId],
+    foreignColumns: [communityPosts.id, communityPosts.organisationId],
+  }).onDelete(cascade),
+  index('notifications_conversation')
+    .on(t.conversationId)
+    .where(sql`${t.conversationId} is not null`),
+  uniqueIndex('notifications_community')
+    .on(t.communityPostId)
+    .where(sql`${t.communityPostId} is not null`),
+];
 
 export const notifications = pgTable(
   'notifications',
@@ -45,6 +70,10 @@ export const notifications = pgTable(
     reminded: boolean('reminded').notNull().default(false),
     /** Sent by the LMS itself about one course. Not in the list of what admins sent. */
     automatic: boolean('automatic').notNull().default(false),
+    /** Set for the notice of a new message between two people. Admins never see those. */
+    conversationId: uuid('conversation_id'),
+    /** New replies to this post. There is one for a post, and each person who follows it has a receipt. */
+    communityPostId: uuid('community_post_id'),
   },
   (t) => [
     unique('notifications_company').on(t.id, t.organisationId),
@@ -64,6 +93,7 @@ export const notifications = pgTable(
       columns: [t.courseId, t.organisationId],
       foreignColumns: [courses.id, courses.organisationId],
     }).onDelete(unlink),
+    ...aboutTalk(t),
     check(
       'notifications_audience',
       sql`${t.audience} in ('everyone','team','course','people','group')`,
@@ -112,33 +142,6 @@ export const notificationReceipts = pgTable(
     index('notification_receipts_last_push')
       .on(t.userId, t.pushedAt)
       .where(sql`${t.pushedAt} is not null`),
-  ],
-);
-
-export const pushDevices = pgTable(
-  'push_devices',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    organisationId: company(),
-    userId: uuid('user_id').notNull(),
-    token: text('token').notNull(),
-    keyHash: text('key_hash').notNull(),
-    platform: text('platform', { enum: ['android', 'ios'] }).notNull(),
-    timeZone: text('time_zone').notNull(),
-    createdAt: at('created_at').notNull().defaultNow(),
-    seenAt: at('seen_at').notNull().defaultNow(),
-  },
-  (t) => [
-    foreignKey({
-      name: 'push_devices_user_company_fk',
-      columns: [t.userId, t.organisationId],
-      foreignColumns: [users.id, users.organisationId],
-    }).onDelete(cascade),
-    check('push_devices_platform', sql`${t.platform} in ('android', 'ios')`),
-    check('push_devices_token_length', sql`length(${t.token}) between 1 and 4096`),
-    // A 4096 byte token can exceed the size of a Postgres index entry.
-    uniqueIndex('push_devices_token').on(sql`md5(${t.token})`),
-    index('push_devices_owner').on(t.organisationId, t.userId, t.seenAt),
   ],
 );
 

@@ -85,7 +85,10 @@ export function pictureFailure(answer: ApiFailure): PictureFailure {
   return { kind: mayBeDone(answer) ? 'unreachable' : WHY[answer.kind] };
 }
 
-async function outcomeOf(answer: ApiResult<Brand>, kind?: PictureKind): Promise<BrandResult> {
+export async function outcomeOf(
+  answer: ApiResult<Brand>,
+  kind?: PictureKind,
+): Promise<BrandResult> {
   if (!answer.ok) {
     if (kind === 'icon' && answer.kind === 'conflict' && !answer.companyLimit) {
       return { kind: 'icon_changed' };

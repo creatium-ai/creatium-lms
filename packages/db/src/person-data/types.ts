@@ -5,6 +5,8 @@ import { type AnyPgColumn, type PgTable } from 'drizzle-orm/pg-core';
 export interface PersonKey {
   organisationId: string;
   userId: string;
+  /** The file is for the person themself, not for somebody who may change them. */
+  isOneself?: boolean;
 }
 
 /** The files the rows go into, by name. */
@@ -25,6 +27,8 @@ export interface GivenTable {
   why: string;
   /** The columns that are read, by their names in the database. No other column ever is. */
   gives: readonly string[];
+  /** Only in the personal download. */
+  ownOnly?: readonly string[];
   /** Columns that are never read: ids of others, secrets, and what says nothing on its own. */
   leaves: readonly string[];
   /** How a column is read in place of as it is, or one more value that is looked up. */
@@ -32,6 +36,8 @@ export interface GivenTable {
   whose: (person: PersonKey) => SQL;
   /** Takes out of a row what is not the person's. `email` is their own address. */
   clean?: (row: PersonRow, email: string) => PersonRow;
+  /** Words nobody else may read, so an admin who asks for the file gets it without them. */
+  onlyForOneself?: true;
   /** Its rows can be large, so only this many are read at once. */
   large?: number;
 }

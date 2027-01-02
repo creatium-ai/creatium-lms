@@ -1,5 +1,6 @@
-import { and, asc, eq, gt, gte, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { MoveFinishingError, requireNoMoveFinishing } from '../company-access.js';
+import { hasText } from '../search-text.js';
 import { companyPolicies, companyPolicyAcceptances } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { contentOf, hasAccepted, WORDS } from './read.js';
@@ -86,10 +87,24 @@ export async function acceptCompanyPolicy(
   return 'accepted';
 }
 
-/** Every published policy, with the last version this person accepted, when that still counts. */
+/** A paragraph or heading of the page with these words. A word can be bold in part, so a line is put together first. */
+const pageHas = (search: string): SQL => sql`exists (
+  select 1 from jsonb_path_query(${p.doc},
+    'strict $.** ? (@.type == "paragraph" || @.type == "heading")', '{}', true) as line
+  where ${hasText(
+    sql`(select string_agg(coalesce(part ->> 'text', ' '), '' order by place)
+      from jsonb_array_elements(line -> 'content') with ordinality as parts(part, place))`,
+    search,
+  )})`;
+
+/**
+ * Every published policy, or those with these words, with the last version this person accepted,
+ * when that still counts.
+ */
 export async function listMyPolicies(
   db: Database,
   { organisationId, userId }: PolicyReader,
+  search?: string,
 ): Promise<MyPolicyRow[]> {
   const a = companyPolicyAcceptances;
   const rows = await db
@@ -111,7 +126,14 @@ export async function listMyPolicies(
         gte(a.version, p.acceptFrom),
       ),
     )
-    .where(published(organisationId))
+    .where(
+      and(
+        published(organisationId),
+        search === undefined
+          ? undefined
+          : or(hasText(p.title, search), hasText(p.body, search), pageHas(search)),
+      ),
+    )
     .orderBy(asc(p.createdAt), asc(p.id), sql`${a.version} desc nulls last`);
   return rows;
 }

@@ -1,11 +1,11 @@
 import type { LozengeTone } from '@open-lms/maker-ui';
 import type { Course, ShownKind } from '../../../../_api/course-shape';
-import { FILE_LABEL, type FileShown } from '../../../../_api/lesson-file';
+import { fileLabel, type FileShown } from '../../../../_api/lesson-file';
 import { ACTIVITY_LABEL, type LinkShown } from '../../../../_api/link-activity';
 import type { CourseCard, CourseState } from '../_course/model';
 import type { ListProblem } from '../_list/load';
 import { hiddenText } from './hidden';
-import { KIND_LABEL } from './kinds';
+import { KIND_LABEL, packageLabel, type PackageShown } from './kinds';
 
 export const COURSES_TITLE = 'Your courses';
 export const PROGRESS_TITLE = 'How learning is going';
@@ -28,14 +28,14 @@ const OTHER_LABEL = 'Another type';
 export const kindLabel = (kind: ShownKind | null): string =>
   kind === null ? NO_CONTENT_LABEL : (KIND_LABEL[kind] ?? OTHER_LABEL);
 
-type ItemShown = { kind: ShownKind } & LinkShown & FileShown;
+type ItemShown = { kind: ShownKind } & PackageShown & LinkShown & FileShown;
 
 /** What a lesson is. A link that is more than a page says what it is, and a file its type. */
-export function itemLabel({ kind, activity, fileType }: ItemShown): string {
+export function itemLabel({ kind, activity, untracked, format, ...file }: ItemShown): string {
   if (activity) {
     return ACTIVITY_LABEL[activity];
   }
-  return fileType ? FILE_LABEL[fileType] : kindLabel(kind);
+  return fileLabel(file) ?? packageLabel({ untracked, format }) ?? kindLabel(kind);
 }
 
 const modulesText = (count: number): string => (count === 1 ? '1 module' : `${count} modules`);

@@ -1,57 +1,22 @@
 'use client';
 
 import { Nav, Turns, Heading } from './book-styles';
-import { chaptersOf, numbered, type PageDoc } from '@open-lms/contracts';
-import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
+import { chaptersOf, hasRoutes, numbered, type PageDoc } from '@open-lms/contracts';
+import { useEffect, useState, type JSX, type ReactNode } from 'react';
 import { ChevronLeftIcon, ChevronRightIcon } from '@open-lms/maker-ui';
 import { PageBody } from '../../_page/PageBody';
 import { usePrinting } from '../../_page/use-printing';
 import { turnBy } from './book-keys';
+import { BranchingPage } from './BranchingPage';
+import { useChapterAddress } from './use-chapter-address';
 
 /** With more chapters, an open list takes the place of the words. */
 const LONGEST_OPEN = 8;
 const phone = () => window.matchMedia?.('(max-width: 600px)').matches;
 type Entries = ReturnType<typeof numbered>;
-const fromAddress = () => new URLSearchParams(window.location.search).get('chapter');
-
-function useHeading(id: string) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  const previous = useRef(id);
-  useEffect(() => {
-    if (previous.current !== id) {
-      previous.current = id;
-      heading.current?.focus({ preventScroll: true });
-      heading.current?.scrollIntoView?.({ block: 'start' });
-    }
-  }, [id]);
-  return heading;
-}
 
 function useChapter(entries: Entries) {
-  const [id, setId] = useState(fromAddress);
-  const at = Math.max(
-    0,
-    entries.findIndex((entry) => entry.id === id),
-  );
-  const current = entries[at]!;
-  const heading = useHeading(current.id);
-  const open = (next: string) => {
-    if (next === current.id) {
-      return;
-    }
-    const url = new URL(window.location.href);
-    url.searchParams.set('chapter', next);
-    url.hash = '';
-    window.history.pushState(null, '', url);
-    setId(next);
-  };
-
-  // The router can render during popstate. Keep listening through that render.
-  useEffect(() => {
-    const back = () => setId(fromAddress());
-    window.addEventListener('popstate', back, true);
-    return () => window.removeEventListener('popstate', back, true);
-  }, []);
+  const { at, current, heading, open } = useChapterAddress(entries);
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
       const step = turnBy(event);
@@ -71,6 +36,8 @@ interface Props {
   doc: PageDoc;
   pictureAt: (id: string) => string;
   children: ReactNode;
+  /** The reader of a branching page came to an ending. */
+  onEnd?: () => void;
 }
 const label = ({ number, title }: Entries[number]) => number + ' ' + title;
 
@@ -110,13 +77,24 @@ function Contents({
   );
 }
 
-export function Book({ doc, pictureAt, children }: Props): JSX.Element {
-  const entries = numbered(chaptersOf(doc));
-  const { at, current, heading, open } = useChapter(entries);
+/** Printing shows every chapter, in the order of the author. */
+export function Book({ doc, pictureAt, children, onEnd }: Props): JSX.Element {
+  const chapters = chaptersOf(doc);
   const printing = usePrinting();
   if (printing) {
     return <PageBody doc={doc} pictureAt={pictureAt} pictureLoading="eager" />;
   }
+  return hasRoutes(chapters) ? (
+    <BranchingPage {...{ chapters, pictureAt, children, onEnd }} />
+  ) : (
+    <InOrder {...{ pictureAt, children }} entries={numbered(chapters)} />
+  );
+}
+
+type InOrderProps = Pick<Props, 'pictureAt' | 'children'> & { entries: Entries };
+
+function InOrder({ entries, pictureAt, children }: InOrderProps): JSX.Element {
+  const { at, current, heading, open } = useChapter(entries);
   const before = entries[at - 1];
   const after = entries[at + 1];
   return (

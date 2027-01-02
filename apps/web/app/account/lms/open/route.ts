@@ -1,3 +1,4 @@
+import { SavedReportParams } from '@open-lms/contracts';
 import type { NextRequest } from 'next/server';
 import { CATALOG_PATH, LEARNER_HOME, coursePath, itemPath } from '../../../(learner)/_ui/routes';
 import type { MeResult } from '../../../_api/me';
@@ -7,6 +8,7 @@ import { ADMIN_DOWNLOADS, LEARNER_DOWNLOADS, desktopLink } from '../../../_deskt
 import { wantedHome } from '../../../_lms/after-sign-in';
 import { enter, whoIn } from '../../../_lms/enter';
 import { MY_LMS_PATH, OPEN_SETUP } from '../../../_lms/paths';
+import { reportPath } from '../../../admin/(shell)/analytics/reports/_copy';
 import { canOpen } from '../../../admin/_menu/access';
 import { entryByKey } from '../../../admin/_menu/menu';
 import { newLmsSetup } from '../../../admin/setup/steps';
@@ -40,20 +42,22 @@ const learningAt = (asked: URLSearchParams): string | null => {
   return item ? itemPath(course, item) : coursePath(course);
 };
 
+/** Analytics, or the saved report in it that an email names. */
+function analyticsAt(asked: URLSearchParams): string {
+  const report = SavedReportParams.safeParse({ id: asked.get('report') });
+  return report.success ? reportPath(report.data.id) : entryByKey(ANALYTICS).path;
+}
+
 /** Membership may have changed since we looked up the company address. */
-function openDestination(
-  who: MeResult,
-  companyId: string,
-  to: typeof CATALOG_PATH | typeof ANALYTICS,
-): Response {
+function openDestination(who: MeResult, companyId: string, to: string): Response {
   if (who.kind !== 'ok' || who.me.organisationId !== companyId) {
     return sendTo(MY_LMS_PATH);
   }
   if (to === CATALOG_PATH) {
     return enter(who, LEARNER_HOME, undefined, to);
   }
-  const analytics = entryByKey(ANALYTICS);
-  return enter(who, undefined, canOpen(who.me, analytics) ? () => analytics.path : undefined);
+  const isAllowed = canOpen(who.me, entryByKey(ANALYTICS));
+  return enter(who, undefined, isAllowed ? () => to : undefined);
 }
 
 async function openCompany(id: string, asked: URLSearchParams) {
@@ -71,7 +75,7 @@ async function openCompany(id: string, asked: URLSearchParams) {
     return openDestination(who, id, learning);
   }
   if (!learning && !asked.has(ID) && asked.get('to') === ANALYTICS) {
-    return openDestination(who, id, ANALYTICS);
+    return openDestination(who, id, analyticsAt(asked));
   }
   return learning
     ? enter(who, LEARNER_HOME, undefined, learning)

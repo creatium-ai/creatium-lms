@@ -20,6 +20,7 @@ export const bareCourse = (changes: Partial<CourseFromFile> = {}): CourseFromFil
   packages: [],
   videos: [],
   lessonFiles: [],
+  questions: [],
   bytes: 0,
   ...changes,
 });

@@ -11,19 +11,17 @@ import { PACKAGE_COPY } from '../_package/package-copy';
 import { Reasons } from '../_package/styles';
 import * as U from '../_upload/styles';
 
-/** The lessons that opened a tool, by name, so that someone can add them again. */
-function ToolsLeftOut({ toolsLeftOut }: Pick<ImportedCourse, 'toolsLeftOut'>): JSX.Element | null {
-  const [first] = toolsLeftOut;
-  if (!first) {
-    return null;
-  }
-  return first.module === null ? (
-    <Notice tone="warning">{C.toolGone}</Notice>
-  ) : (
+interface Named {
+  module: string | null;
+  title: string;
+}
+
+function LessonNotice({ text, lessons }: { text: string; lessons: readonly Named[] }): JSX.Element {
+  return (
     <Notice tone="warning">
-      {C.toolsGone}
+      {text}
       <Reasons>
-        {toolsLeftOut.map((lesson, at) => (
+        {lessons.map((lesson, at) => (
           // Two lessons can have one name, and their order never changes.
           <li key={at}>{C.toolLesson(lesson)}</li>
         ))}
@@ -31,6 +29,34 @@ function ToolsLeftOut({ toolsLeftOut }: Pick<ImportedCourse, 'toolsLeftOut'>): J
     </Notice>
   );
 }
+
+interface ToolsLeftOutProps extends Pick<ImportedCourse, 'toolsLeftOut'> {
+  /** What is said of a course that was one tool, and of lessons that open one. */
+  words?: { course: string; lessons: string };
+}
+const MADE = { course: C.toolGone, lessons: C.toolsGone };
+
+/** The lessons that opened a tool, by name, so that someone can add them again. */
+export function ToolsLeftOut({
+  toolsLeftOut,
+  words = MADE,
+}: ToolsLeftOutProps): JSX.Element | null {
+  const [first] = toolsLeftOut;
+  if (!first) {
+    return null;
+  }
+  return first.module === null ? (
+    <Notice tone="warning">{words.course}</Notice>
+  ) : (
+    <LessonNotice text={words.lessons} lessons={toolsLeftOut} />
+  );
+}
+
+/** The sessions whose dates came without their meeting room. */
+export const RoomsLeftOut = ({
+  roomsLeftOut = [],
+}: Pick<ImportedCourse, 'roomsLeftOut'>): JSX.Element | null =>
+  roomsLeftOut.length > 0 ? <LessonNotice text={C.roomsGone} lessons={roomsLeftOut} /> : null;
 
 interface MadeCourseProps extends Pick<ImportedCourse, 'course'> {
   /** What of the file is not in the course. */
@@ -61,9 +87,11 @@ export function MadeCourse({ course, children }: MadeCourseProps): JSX.Element {
   );
 }
 
-/** What a course file became. */
-export const Made = ({ course, toolsLeftOut }: ImportedCourse): JSX.Element => (
+/** What a course file became. Only such a file can have lessons that were for some people. */
+export const Made = ({ course, toolsLeftOut, roomsLeftOut }: ImportedCourse): JSX.Element => (
   <MadeCourse course={course}>
+    <U.Soft>{C.forEveryone}</U.Soft>
     <ToolsLeftOut toolsLeftOut={toolsLeftOut} />
+    <RoomsLeftOut roomsLeftOut={roomsLeftOut} />
   </MadeCourse>
 );

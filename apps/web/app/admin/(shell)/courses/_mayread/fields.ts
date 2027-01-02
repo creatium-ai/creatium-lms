@@ -25,12 +25,12 @@ export const LEARNER_FIELDS: readonly ContextField[] = ['role', 'team', 'skills'
 /** What comes from the accounts a learner connected. Each also needs the learner's yes. */
 export const TOOL_FIELDS: readonly ContextField[] = ['accounts', 'deals', 'docs', 'tickets'];
 
-export const NOTHING_SHARED = 'Nothing shared';
+const NO_FIELDS = 'No profile or connected app fields selected';
 
 /** One line on what may be read, such as "May read: job role, teams". */
 export function sharedText(allowed: readonly ContextField[]): string {
   const names = ContextField.options
     .filter((field) => allowed.includes(field))
     .map((field) => FIELD_COPY[field].label.toLowerCase());
-  return names.length === 0 ? NOTHING_SHARED : `May read: ${names.join(', ')}`;
+  return names.length === 0 ? NO_FIELDS : `May read: ${names.join(', ')}`;
 }

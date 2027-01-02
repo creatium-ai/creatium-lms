@@ -3,8 +3,10 @@ export const AI_KINDS = ['coach', 'roleplay'] as const;
 export type AiKind = (typeof AI_KINDS)[number];
 
 export const TITLE = 'What it may read';
+export const MEMORY =
+  'Memory works separately. When enabled, it shares the last five lessons with available summaries and scores, completed courses and their dates, and practice history.';
 export const introOf = (kind: AiKind): string =>
-  `Choose what this ${kind} may read about a learner. Names and emails are never sent.`;
+  `Choose what this ${kind} may read about a learner. Learner names and emails are never sent. ${MEMORY}`;
 
 /** On the course's page: the way to the switches, and why there is nothing to say yet. */
 export const CHANGE = 'Change';

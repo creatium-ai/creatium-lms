@@ -32,9 +32,13 @@ vi.mock('../../_api/ai-coach', async (load) => ({
   ...(await load<object>()),
   readAiCoach: vi.fn(),
 }));
+vi.mock('../../_api/my-notes', () => ({ readMyNotes: async () => ({ ok: false }) }));
 vi.mock('../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../_announcements/latest', () => ({ latestNews: async () => null }));
+vi.mock('../_glossary/load', () => ({ loadMyGlossary: async () => null }));
+vi.mock('../_wiki/load', () => ({ loadWikiLink: async () => null }));
 vi.mock('../../_api/connections', () => ({ listMyConnections: vi.fn() }));
+vi.mock('../../_prior-learning/mine', () => ({ loadMyPriorLearning: vi.fn() }));
 vi.mock('../../_api/calendar-link', () => ({
   readCalendarLink: vi.fn(async () => ({ ok: true, data: undefined })),
 }));
@@ -44,6 +48,12 @@ vi.mock('../../_api/learning', () => ({
   readMyOutline: vi.fn(),
   readMyProfile: vi.fn(),
   readMySummary: vi.fn(),
+}));
+vi.mock('../../_api/my-skill-courses', () => ({
+  readMySkillCourses: async () => ({ ok: true, data: { courses: [] } }),
+}));
+vi.mock('../../_api/skill-plans', () => ({
+  readMySkillPlan: async () => ({ ok: true, data: { plan: null } }),
 }));
 vi.mock('../../_api/my-paths', () => ({ listMyPaths: vi.fn(), readMyPath: vi.fn() }));
 
@@ -78,7 +88,10 @@ beforeEach(() => {
   // On, with nothing set: the coach of the install.
   vi.mocked(readAiCoach)
     .mockReset()
-    .mockResolvedValue({ ok: true, data: { isOn: true, name: null, url: null, picture: null } });
+    .mockResolvedValue({
+      ok: true,
+      data: { isOn: true, remembers: true, name: null, url: null, picture: null },
+    });
   vi.mocked(readMySummary).mockReset().mockResolvedValue({ ok: true, data: learningSummary() });
   vi.mocked(readMyProfile).mockReset().mockResolvedValue({ ok: true, data: PROFILE });
   vi.mocked(readMyCourse).mockReset();

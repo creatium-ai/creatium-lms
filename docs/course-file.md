@@ -4,14 +4,17 @@ A course can be downloaded as one zip file and brought in again: in the same LMS
 It is for keeping a copy of one course, and for taking it along. To save the whole LMS, make a
 [backup](backup.md).
 
-Both need the permission to manage courses (`courses.manage`), and both are in the
+All of it needs the permission to manage courses (`courses.manage`). Downloads and imports are in the
 [audit log](audit-log.md): who did it, and how many modules and items it was.
 
-| What                      | In Admin                                 | In the API                                                   |
-| ------------------------- | ---------------------------------------- | ------------------------------------------------------------ |
-| Download a course         | The course, Details, **Download course** | `GET /courses/{id}/export`, answers `application/zip`        |
-| Make a course from a file | Courses, **New course**, **From a file** | `POST /courses/import`, takes the zip as the request's body  |
-| Make one from Moodle      | Courses, **New course**, **From Moodle** | `POST /courses/import/moodle`, takes the backup the same way |
+| What                      | In Admin                                 | In the API                                                        |
+| ------------------------- | ---------------------------------------- | ----------------------------------------------------------------- |
+| Download a course         | The course, Details, **Download course** | `GET /courses/{id}/export`, answers `application/zip`             |
+| See what is in a file     | Courses, **New course**, **From a file** | `POST /courses/import/check`, takes the zip as the request's body |
+| Make a course from a file | The same page, **Make a draft**          | `POST /courses/import`, takes the zip as the request's body       |
+| Make one from Moodle      | Courses, **New course**, **From Moodle** | `POST /courses/import/moodle`, takes the backup the same way      |
+
+A Moodle backup is not checked first: its draft is made at once, and the answer says what was left out.
 
 The file has the name of the course. The browser saves it while the LMS is still reading, so it can show
 how much is there, but not how much is left.
@@ -19,7 +22,8 @@ how much is there, but not how much is left.
 ## What is in it
 
 - The name, description, learning objectives, category and picture.
-- The modules and lessons in their order, and whether they open in that order, with their pages, pictures and links.
+- The modules and lessons in their order, whether they open in that order and how learners
+  see them, with their pages, pictures and links.
 - SCORM and cmi5 packages, in the version that is played now.
 - Uploaded videos, of the course as a whole or of its lessons, with their captions and the names of their
   files. One that several lessons play is in it once.
@@ -33,21 +37,45 @@ it, so has the file. Give the file only to people who may see that.
 
 The file keeps the chapter order, titles and pictures in the page JSON. Its optional `book` index
 (version 1) gives each chapter a stable ID, a level (1 or 2) and the zero-based position of its
-title heading. Use an LMS version that supports books to open or import one. A book holds up to
+title heading. A chapter of a branching page also has its `choices`, each with a `label` and the ID of
+the chapter it goes to. Use an LMS version that supports books to open or import one. A book holds up to
 100 entries with titles of up to 200 characters. All chapters together share the page limits of
 200,000 JSON characters, 50 pictures, 20 videos and 10 embeds. Books cannot include SCORM packages.
 
 ## What is not
 
-- Learners, their progress and scores, who the course is assigned to, and due dates.
+- The groups of the course, and which of its lessons each group does by itself. Everybody does them together
+  in the new course, until its author chooses groups again. A copy of a course keeps the choice, except for
+  a lesson whose set of groups is gone: in the copy everybody does it together.
+- Learners, their progress and scores, what they handed in, answered in polls and added to a collection, who the course is assigned to, and due dates.
 - Who made the course, and when. The file has no names of people and no ids of the LMS.
 - What a coach or roleplay may read about a learner. It is decided for each course.
 - Older versions of a package, and lessons that were taken out.
+- The groups and fields of people that a lesson or a module opens for. It opens for everyone in the
+  course that is made from the file, until an author chooses again.
 - The link of a lesson to its item in the library. The lesson comes along with what it opens, and is on
   its own from then on: later changes to the item do not reach it.
 - Lessons that open an outside tool (LTI). A tool is registered in each LMS, so the new course does not
   have them. The page names each with its module, so that someone can add them again. In the API it is
   `toolsLeftOut`.
+- The [meeting room](online-meetings.md) of a date, where the new company has no meeting server. The date
+  comes without it. A date that had no other place says "To be announced", until someone gives it a place or
+  a link. The page names each session. In the API it is `roomsLeftOut`.
+
+## Looking into it first
+
+The page checks a file before it makes anything. It shows the name of the course, its modules and
+lessons with their types and when they open, the texts between them, and the lessons that will be left out because they open an outside tool.
+
+- The check is the one an import makes, so a damaged file is refused here with the same reason. The
+  import checks again, as the LMS can change in between.
+- It looks into videos, PDFs, Word files and slide decks too. In a zip that was packed again by another
+  program these can be compressed. They are then checked for damage here, but what they are is only looked
+  at when the draft is made. The page says so, and in the API `uploadsLater` is `true`.
+- `POST /courses/import/check?key=<uuid>` takes the key of the import to come. If the course of that key
+  was made already, the company needs no room for it any more.
+- Nothing is made, and the LMS keeps nothing of the file. To make the draft the browser sends it again.
+- A company that has all its course categories is told when the draft is made, not before.
 
 ## Bringing it in
 
@@ -100,6 +128,36 @@ The page lists it by why, and the API answers it in `leftOut`: `count` says how 
   many pictures pasted into its text, is left out and named. A backup with links in it, or with names
   that lead out of it, is refused.
 
+## Files the LMS makes by itself
+
+Off until someone with `platform.manage` turns it on in **Settings > Course backups**: weekly or monthly,
+with 1 to 12 files to keep of each course.
+
+- Each one is the same file as the download, so learners and their records are never in it.
+- They are in the video storage of the LMS, under `course-backups/<organisation>/<file>`, and count
+  towards what the company may store. They are never public.
+- When a course has as many as are kept, its next file replaces the oldest automatic one of that course.
+  Nothing else is ever removed by itself. A lower number counts from the next new file of each course.
+- A course that did not change gets no second file. What a lesson opens in an outside tool is sealed anew
+  for each file, so it is compared as it is before that.
+- A full company still gets a new file when it takes the place of an old one and is no larger.
+- A course made after a round began gets its first file in the next round.
+- Turning it off keeps the files. So does deleting a course, for good too: the list then says so.
+- An admin can delete one file, after a question. It is in the audit log. Storage has it until the next
+  run of the job, within 15 minutes.
+- **Restore** makes a new draft by the rules of [Bringing it in](#bringing-it-in), once per `key`.
+  It never changes the course that is there. Downloading and restoring need `courses.manage`, and a
+  download is in the audit log.
+- The choice and the files stay behind when a company moves to another server.
+
+| Route                                                                   | Access            |
+| ----------------------------------------------------------------------- | ----------------- |
+| `GET`, `PUT /course-backups/settings`                                   | `platform.manage` |
+| `GET /course-backups`, `DELETE /course-backups/:id`                     | `platform.manage` |
+| `GET /course-backups/:id/file`, `POST /course-backups/:id/restore?key=` | `courses.manage`  |
+
+See [background jobs](background-jobs.md) for how it runs.
+
 ## Limits
 
 - **512 MiB** for one file, with 20,000 files and 20,000 folders in it. A course that would be larger is
@@ -144,8 +202,20 @@ The LMS writes the lowest version that says what the course has, so that older i
 an update. Version 2 has a SCORM package inside a written lesson. Version 3 has an uploaded video as a
 lesson of a module. Version 4 has a PDF, Word file or slide deck as a lesson. Version 5 has a SCORM
 package that says which lessons to finish first. Version 6 has an optional lesson. Version 7 has a
-hidden lesson or module. Version 8 has a day that a lesson or a module opens. Other courses still use
-version 1. All eight can be imported.
+hidden lesson or module. Version 8 has a day that a lesson or a module opens. Version 9 has a lesson with
+several files. Version 10 has a classroom session, with its dates to come and nobody who signed up. Version 11 has such a date in the
+[meeting room](online-meetings.md). Version 12 has a lesson of questions. Version 13 has a
+collection: its form and settings, never what people added to it. Version 14 has what comes before a
+lesson or a module; it names them by their number in the course, from 1.
+Version 16 has a text between lessons. Version 17 has an assignment. Version 18 has a poll. Version 19 has
+an assignment to which learners can add files. Version 20 has an assignment that other learners review.
+Version 21 says how learners see the lessons (`outlineLayout`), for a course where an author chose
+something other than the list of modules. What learners handed in is never in it. Other courses still use
+version 1. Every version up to 21 can be imported.
+
+Questions that a lesson has chosen are in the file with their right answers, and go into the question
+bank of the LMS that imports it. For a lesson that takes questions of a category, the file has only the
+name of the category: write questions under that name after the import.
 
 A file in which every lesson is optional is refused. When the only required lesson opened an outside tool
 that is left out, the draft is made and the answer names the tool. Make another lesson required before you

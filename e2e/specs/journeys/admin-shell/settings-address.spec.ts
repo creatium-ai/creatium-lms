@@ -58,7 +58,9 @@ const KEPT: readonly [string, string][] = [
   ['creatium', 'Creatium'],
   ['connectors', 'Connectors'],
   ['mcp', 'Claude and ChatGPT'],
+  ['meetings', 'Online meetings'],
   ['outside-tools', 'Outside tools'],
+  ['webhooks', 'Webhooks'],
   ['account', 'Your account'],
 ];
 

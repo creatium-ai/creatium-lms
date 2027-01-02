@@ -15,6 +15,10 @@
   --on-here: var(--ink);
   --step: transparent;
   --step-hover: rgb(255 255 255 / 10%);
+  /* A written page that is no lesson, such as a wiki. */
+  --page-sheet: rgb(0 0 0 / 42%);
+  --page-sheet-edge: var(--line);
+  --page-sheet-table: transparent;
 }
 
 /* A lesson has a panel of its own, over the whole screen, and a message that takes the place of the

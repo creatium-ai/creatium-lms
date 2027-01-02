@@ -3,6 +3,7 @@ import { NewCalendarLink } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import {
   openTestDb,
+  seedCalendarEvent,
   seedCourse,
   seedOrganisation,
   seedPerson,
@@ -194,6 +195,27 @@ describe('the calendar behind a link', () => {
     expect([after.uid, after.start]).toEqual([before.uid, '20270201']);
     await t.db.update(schema.enrolments).set({ completedAt: new Date() }).where(row);
     expect(readIcs((await open(key)).text).entries).toEqual([]);
+  });
+
+  it('carries the events for its owner: a changed one moves, a deleted one goes away', async () => {
+    const key = await made();
+    const id = await seedCalendarEvent(t.db, org, { title: 'Town hall', place: 'Hall A' });
+    const row = eq(schema.calendarEvents.id, id);
+    const read = async () => readIcs((await open(key)).text).entries;
+    const [before] = await read();
+    expect(before).toMatchObject({ title: 'Town hall', place: 'Hall A', revision: '0' });
+    const next = { startsAt: new Date('2035-01-07T10:00:00Z'), revision: 1 };
+    const endsAt = new Date('2035-01-07T11:00:00Z');
+    await t.db
+      .update(schema.calendarEvents)
+      .set({ ...next, endsAt })
+      .where(row);
+    const after = await read();
+    expect(after).toEqual([
+      { ...before, start: '20350107T100000Z', end: '20350107T110000Z', revision: '1' },
+    ]);
+    await t.db.delete(schema.calendarEvents).where(row);
+    expect(await read()).toEqual([]);
   });
 
   it('links to the LMS by its own address where companies have one', async () => {

@@ -2,14 +2,19 @@ import { CHOICE_EXPIRED } from '@open-lms/contracts';
 import type { Failure } from '../_actions/outcome';
 import {
   fileGone,
+  GROUP_SET_REMOVED,
   notInLibrary,
   pageChanged,
+  POLL_ANSWERED,
+  REVIEWS_BEGUN,
   PUBLISHED_MEANWHILE,
   NOTHING_SHOWN,
   REQUIRED_LESSON,
   SKILL_REMOVED,
   toolRefused,
   toolsOff,
+  WAITS_IN_CIRCLE,
+  PEOPLE_GONE,
 } from '../_copy/reasons';
 import { quoted } from './editor-copy';
 import type { Clashes } from './merge';
@@ -91,8 +96,13 @@ const REASONS: Partial<Record<Failure['kind'], string>> = {
   forbidden: 'You can no longer change this course. Your roles may have changed.',
   gone: 'This course is no longer there. Someone may have deleted it.',
   no_such_skill: SKILL_REMOVED,
+  no_such_group_set: GROUP_SET_REMOVED,
   required_lesson: REQUIRED_LESSON,
+  poll_answered: POLL_ANSWERED,
+  reviews_begun: REVIEWS_BEGUN,
   nothing_shown: NOTHING_SHOWN,
+  waits_in_circle: WAITS_IN_CIRCLE,
+  people_gone: PEOPLE_GONE,
   published_meanwhile: PUBLISHED_MEANWHILE,
   unreachable:
     'No answer came back, so your changes may be saved or not. Save again: nothing is added twice.',

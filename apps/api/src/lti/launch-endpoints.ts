@@ -3,15 +3,19 @@ import {
   startChoice,
   findLtiTool,
   LAUNCH_LIFETIME_SECONDS,
+  sharedCourseKey,
   spendLtiAuth,
   spendLtiStart,
   type AuthenticatedLaunch,
   type StartedLaunch,
 } from '@open-lms/db';
 import { lti } from '@open-lms/standards';
+import { isStopped } from '../addons/stopped.js';
 import { choiceToken } from './choice-return.js';
 import { launchFor } from './claims.js';
 import { logLaunched, refusedAddress } from './log-lines.js';
+import { postPage, withState } from './post-page.js';
+import { rosterAddress } from './roster-endpoint.js';
 import { readSignIn, type Refused } from './sign-in-request.js';
 import {
   answerPage,
@@ -29,6 +33,9 @@ import { type LtiContext } from './context.js';
 export const AGAIN = 'This launch has ended. Go back to the LMS and open the course again.';
 export const NOT_NOW =
   'This could not be opened because of a problem with the LMS. Close this page and try again later. If it happens again, tell your administrator.';
+
+export const STOPPED =
+  'This tool is stopped for now. Close this page. If you need it, tell your administrator.';
 
 const page = (ctx: LtiContext, res: Response, status: number) =>
   answerPage(res, status, AGAIN, ctx.settings.frameAncestors);
@@ -91,6 +98,9 @@ async function start(ctx: LtiContext, req: Request, res: Response): Promise<void
     page(ctx, res, 400);
     return;
   }
+  if (await isStopped(ctx, tool.id, 'launch', { opensAt: started.targetLinkUri })) {
+    return answerPage(res, 409, STOPPED, ctx.settings.frameAncestors);
+  }
   if (refusedAddress(ctx, res, started, tool.loginUrl)) {
     return answerPage(res, 409, NOT_NOW, ctx.settings.frameAncestors);
   }
@@ -105,25 +115,6 @@ async function start(ctx: LtiContext, req: Request, res: Response): Promise<void
   res.location(login).end();
 }
 
-async function postPage(
-  ctx: LtiContext,
-  res: Response,
-  action: string,
-  fields: Record<string, string>,
-) {
-  const page = await lti.formPostPage({
-    action,
-    fields,
-    frameAncestors: ctx.settings.frameAncestors,
-  });
-  res.status(200).set(page.headers).set('Content-Security-Policy', page.contentSecurityPolicy);
-  res.type('html').send(page.html);
-}
-
-// The tool's state goes back as it came, and is left out when it sent none.
-const withState = (fields: Record<string, string>, state: string | undefined) =>
-  state === undefined ? fields : { ...fields, state };
-
 async function signedLaunch(ctx: LtiContext, spent: AuthenticatedLaunch, nonce: string) {
   const { publicUrl } = ctx.settings;
   const launch = launchFor(
@@ -131,6 +122,7 @@ async function signedLaunch(ctx: LtiContext, spent: AuthenticatedLaunch, nonce: 
     nonce,
     {
       issuer: publicUrl,
+      roster: rosterAddress(publicUrl, spent.courseId),
       lineItems: `${publicUrl}/lti/contexts/${spent.courseId}/line-items`,
       lineItem: `${publicUrl}/lti/line-items/${spent.lineItemId}`,
     },
@@ -142,7 +134,9 @@ async function signedLaunch(ctx: LtiContext, spent: AuthenticatedLaunch, nonce: 
 
 async function refuse(ctx: LtiContext, res: Response, refused: Refused): Promise<void> {
   const { redirectUri, error, state } = refused;
-  if (refused.isOverHttp) {
+  if (refused.isStopped) {
+    answerPage(res, 409, STOPPED, ctx.settings.frameAncestors);
+  } else if (refused.isOverHttp) {
     answerPage(res, 409, NOT_NOW, ctx.settings.frameAncestors);
   } else if (redirectUri && error) {
     await postPage(ctx, res, redirectUri, withState({ error }, state));
@@ -199,9 +193,19 @@ async function authenticate(ctx: LtiContext, req: Request, res: Response): Promi
   await postPage(ctx, res, redirectUri, fields);
 }
 
+/** A tool may keep our public keys for five minutes. */
+const keepKeys = (res: Response): Response => res.set('Cache-Control', 'public, max-age=300');
+
 export function registerLaunchEndpoints(router: Router, ctx: () => LtiContext): void {
   router.get('/jwks', async (_req, res) => {
-    res.set('Cache-Control', 'public, max-age=300').json(await ctx().keys.keySet());
+    keepKeys(res).json(await ctx().keys.keySet());
+  });
+  router.get('/jwks/:sharedId', async (req, res) => {
+    const { sharedId } = req.params;
+    const key = UUID.test(sharedId) ? await sharedCourseKey(ctx().db(), sharedId) : undefined;
+    keepKeys(res)
+      .status(key ? 200 : 404)
+      .json({ keys: key ? [key] : [] });
   });
   router.post('/start', readForm, (req, res) => start(ctx(), req, res));
   router.get('/auth', (req, res) => authenticate(ctx(), req, res));

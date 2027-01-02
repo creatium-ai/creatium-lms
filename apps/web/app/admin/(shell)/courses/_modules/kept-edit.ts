@@ -1,9 +1,10 @@
-import { ItemPackage, LessonOpening } from '@open-lms/contracts';
+import { ItemPackage } from '@open-lms/contracts';
 import { z } from 'zod';
 import { Content } from '../../../../_api/course-shape';
 import { ownName } from '../../../../_api/module-name';
 import type { Edit } from './edit';
 import { forgetKept, keep, readKept } from './kept';
+import { KeptOpening } from './opening';
 
 const Text = z.string();
 const Id = Text.nullable();
@@ -11,15 +12,19 @@ const Id = Text.nullable();
 const Name = Text.transform(ownName);
 
 const Hidden = z.boolean().optional();
-const Opens = LessonOpening.nullable().optional();
+const Opens = KeptOpening.nullable().optional();
+const Written = Text.nullable().optional();
+const Of = z.enum(['module', 'item']);
 
 const Item = z.object({
   key: Text,
   id: Id,
   title: Text,
   description: Text.nullable(),
+  textAbove: Written,
   content: Content,
   started: z.boolean(),
+  answered: z.literal(true).optional(),
   optional: z.boolean().optional(),
   hidden: Hidden,
   opens: Opens,
@@ -32,9 +37,16 @@ const Module = z.object({
   title: Name,
   hidden: Hidden,
   opens: Opens,
+  textBelow: Written,
   items: z.array(Item),
 });
-const Home = z.object({ key: Text, title: Name, hidden: Hidden, opens: Opens });
+const Home = z.object({
+  key: Text,
+  title: Name,
+  hidden: Hidden,
+  opens: Opens,
+  textBelow: Written,
+});
 const Index = z.int().min(0);
 
 const Change = z.discriminatedUnion('do', [
@@ -43,11 +55,12 @@ const Change = z.discriminatedUnion('do', [
   z.object({ do: z.literal('move_module'), key: Text, index: Index }),
   z.object({
     do: z.literal('hide'),
-    of: z.enum(['module', 'item']),
+    of: Of,
     key: Text,
     hidden: z.boolean(),
   }),
   z.object({ do: z.literal('open_module'), key: Text, opens: Opens }),
+  z.object({ do: z.literal('write_text'), of: Of, key: Text, text: Text.nullable() }),
   z.object({ do: z.literal('remove_module'), key: Text, holding: z.array(Item) }),
   z.object({ do: z.literal('add_item'), home: Home, item: Item }),
   z.object({ do: z.literal('change_item'), home: Home, item: Item }),

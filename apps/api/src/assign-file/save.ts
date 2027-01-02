@@ -7,6 +7,7 @@ import {
 import {
   assignByFile,
   courseEmailsOn,
+  keepFromLists,
   type AssignByFileResult,
   type Database,
   type PeopleActor,
@@ -17,12 +18,12 @@ import { type Log } from '../http/request-context.js';
 import { refusalOf } from '../people/answer.js';
 import { readUpload } from '../people/import/body.js';
 import { peoplePolicy } from '../people/policy.js';
-import { assignmentsOf, isAllThere, seenKey } from './assignments.js';
+import { assignmentsOf, isAllThere, keptOf, seenKey } from './assignments.js';
 import { type Judged } from './judge.js';
 import { readFile } from './lines.js';
 import { countsOf, weighLines } from './weigh.js';
 
-const RULES = peoplePolicy('enrolments.manage');
+export const RULES = peoplePolicy('enrolments.manage');
 
 function changedSince(): ApiError {
   const message = 'Something the file names was changed since the check, so nothing was saved.';
@@ -31,15 +32,20 @@ function changedSince(): ApiError {
   ]);
 }
 
-const REFUSALS: Record<Exclude<AssignByFileResult['status'], 'assigned'>, () => ApiError> = {
+type Refusals = Record<Exclude<AssignByFileResult['status'], 'assigned'>, () => ApiError>;
+
+/** Why nothing was assigned. What changed since the check is for the caller to say. */
+export const refusalsWith = (changed: () => ApiError): Refusals => ({
   not_allowed: () => refusalOf('not_allowed'),
-  changed_since: changedSince,
+  changed_since: changed,
   busy: () =>
     new ApiError(
       'conflict',
       'Another change is being made right now. Nothing was saved. Try again.',
     ),
-};
+});
+/** Why nothing of a file was saved. */
+export const REFUSALS = refusalsWith(changedSince);
 
 interface Asked extends AssignFileQuery {
   actor: PeopleActor;
@@ -60,11 +66,15 @@ export async function saveAssignFile(
   const { status } = await assignByFile(db, actor, RULES, async (tx) => {
     judged = await weighLines(tx, actor.organisationId, file);
     const given = assignmentsOf(judged);
-    if (given.length === 0) {
-      return isAllThere(bytes, judged, seen) ? given : 'changed_since';
+    const isAsSeen =
+      given.length === 0
+        ? isAllThere(bytes, judged, seen)
+        : seenKey(bytes, judged, await courseEmailsOn(tx, actor.organisationId)) === seen;
+    if (!isAsSeen) {
+      return 'changed_since';
     }
-    const emails = await courseEmailsOn(tx, actor.organisationId);
-    return seenKey(bytes, judged, emails) === seen ? given : 'changed_since';
+    await keepFromLists(tx, actor, keptOf(judged));
+    return given;
   });
   if (status !== 'assigned') {
     throw REFUSALS[status]();

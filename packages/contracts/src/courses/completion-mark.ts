@@ -4,14 +4,15 @@ import { NO_CONTROL, oneLine } from './course.js';
 /** The longest reason, in characters. */
 export const MAX_MARK_REASON = 200;
 
-const Reason = z.string().trim().min(1).max(MAX_MARK_REASON).refine(oneLine, NO_CONTROL);
+/** Why somebody changed something by hand, in one line. */
+export const MarkReason = z.string().trim().min(1).max(MAX_MARK_REASON).refine(oneLine, NO_CONTROL);
 // As for a due date: a year typed too short is a mistake, not a day long ago.
 const FIRST_DAY = '2000-01-01';
 const Day = z.iso
   .date()
   .refine((day) => day >= FIRST_DAY, `The day has to be ${FIRST_DAY} or later`);
 
-const Mark = z.strictObject({ day: Day, reason: Reason });
+const Mark = z.strictObject({ day: Day, reason: MarkReason });
 
 /**
  * Says that one person has completed a course, by hand. The day is not later than today. `was` is

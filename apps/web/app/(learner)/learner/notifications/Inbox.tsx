@@ -2,10 +2,10 @@
 
 import type { LearnerNotification } from '@open-lms/contracts';
 import { ChevronLeftIcon } from '@open-lms/maker-ui';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
 import { LEARNER_HOME } from '../../_ui/routes';
-import { useInbox, type InboxPage } from './useInbox';
+import { leadsTo, useInbox, type InboxPage } from './useInbox';
 import styles from './inbox.module.css';
 
 const minute = 60000;
@@ -43,7 +43,8 @@ interface RowProps {
   now: Date | null;
 }
 function Row({ item, actions, now }: RowProps) {
-  const inactive = item.opened && !item.courseId;
+  const place = leadsTo(item);
+  const inactive = item.opened && !place;
   const words = (
     <>
       <span className={styles.title}>
@@ -57,7 +58,7 @@ function Row({ item, actions, now }: RowProps) {
       </span>
       <span className={styles.message}>{item.message}</span>
       <time dateTime={item.when}>{now ? whenText(item.when, now) : item.when.slice(0, 10)}</time>
-      {item.courseId && <span className={styles.open}>Open course</span>}
+      {place && <span className={styles.open}>{place.label}</span>}
     </>
   );
   return (
@@ -142,7 +143,13 @@ function Paging({ actions, cursor }: { actions: Actions; cursor: string }) {
   );
 }
 
-export function Inbox({ first }: { first: InboxPage }) {
+interface InboxProps {
+  first: InboxPage;
+  /** What waits for an answer, above the messages. */
+  children?: ReactNode;
+}
+
+export function Inbox({ first, children }: InboxProps) {
   const actions = useInbox(first);
   const now = useClock();
   const { page, status, pending } = actions;
@@ -154,6 +161,7 @@ export function Inbox({ first }: { first: InboxPage }) {
         {pending ? 'Updating notifications' : status.message}
       </VisuallyHidden>
       {status.error === 'mark' && <p role="alert">Could not mark as read. Try again.</p>}
+      {children}
       {items.length === 0 ? (
         <p className={styles.card}>Nothing new</p>
       ) : (

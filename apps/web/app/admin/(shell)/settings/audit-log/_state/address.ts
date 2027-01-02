@@ -1,4 +1,4 @@
-import { AuditEventsQuery, laterThan } from '@open-lms/contracts';
+import { AuditAction, AuditEventsQuery, laterThan } from '@open-lms/contracts';
 import { z } from 'zod';
 import {
   firstPage,
@@ -17,6 +17,8 @@ export const DIRECTORY = 'directory';
 /** What decides which records the log shows. It lives in the address. */
 export interface AuditState extends Numbered {
   group: ActionGroup | null;
+  /** One action of that group. */
+  action: AuditAction | null;
   /** A person's id, or `directory` for every change the directory sync made. */
   who: string | null;
   /** A person the changes were made to. */
@@ -40,12 +42,20 @@ function range(from: string | null, to: string | null): Pick<AuditState, 'from' 
   return backwards ? { from: null, to: null } : { from, to };
 }
 
+/** An action of another group is dropped: the filters on screen could not say what was asked. */
+function kindOf({ group, action }: AddressParams): Pick<AuditState, 'group' | 'action'> {
+  const asked = readParam(Group, group);
+  const one = readParam(AuditAction, action);
+  const actions: readonly AuditAction[] = asked === null ? [] : ACTION_GROUPS[asked];
+  return { group: asked, action: one !== null && actions.includes(one) ? one : null };
+}
+
 /** A mistyped address still shows the log: anything the API would refuse is dropped. */
 export function parseAuditState(params: AddressParams): AuditState {
   const after = readParam(shape.cursor.unwrap(), params.after);
   const course = readParam(shape.subjectId.unwrap(), params.course);
   return {
-    group: readParam(Group, params.group),
+    ...kindOf(params),
     who: readParam(Who, params.who),
     course,
     about: course === null ? readParam(Id, params.about) : null,
@@ -55,7 +65,7 @@ export function parseAuditState(params: AddressParams): AuditState {
   };
 }
 
-const ORDER = ['group', 'who', 'about', 'course', 'from', 'to', 'after'] as const;
+const ORDER = ['group', 'action', 'who', 'about', 'course', 'from', 'to', 'after'] as const;
 
 /** The address of the log in this state. */
 export function auditHref(state: AuditState): string {
@@ -75,6 +85,13 @@ function setWho(query: URLSearchParams, who: string | null): void {
   }
 }
 
+function actionsOf({ group, action }: AuditState): readonly AuditAction[] {
+  if (action !== null) {
+    return [action];
+  }
+  return group === null ? [] : ACTION_GROUPS[group];
+}
+
 function filtersOf(state: AuditState): URLSearchParams {
   const query = new URLSearchParams();
   setWho(query, state.who);
@@ -83,8 +100,7 @@ function filtersOf(state: AuditState): URLSearchParams {
     query.set('subjectType', state.course === null ? 'person' : 'course');
     query.set('subjectId', subject);
   }
-  const actions = state.group === null ? [] : ACTION_GROUPS[state.group];
-  actions.forEach((action) => query.append('action', action));
+  actionsOf(state).forEach((action) => query.append('action', action));
   const rest: [string, string | null][] = [
     ['from', state.from],
     ['to', state.to],
@@ -119,6 +135,7 @@ export const withFilters = (state: AuditState, change: Partial<AuditState>): Aud
 
 export const NO_FILTERS: AuditState = {
   group: null,
+  action: null,
   who: null,
   about: null,
   course: null,

@@ -1,7 +1,7 @@
 import { contentColumns, type CourseContentValues, type CourseRow } from './content-values.js';
 import { written } from './opens-another.js';
 
-const TEXTS = ['title', 'description', 'objectives', 'category'] as const;
+const TEXTS = ['title', 'description', 'objectives', 'category', 'outlineLayout'] as const;
 type TextField = (typeof TEXTS)[number];
 export type ComparedField = TextField | 'content' | 'coverVersion';
 
@@ -16,6 +16,7 @@ export interface CourseChanges {
   thumbnailUrl?: string | null;
   coverPhoto?: string | null;
   inOrder?: boolean;
+  outlineLayout?: CourseRow['outlineLayout'];
 }
 
 /** What an author saw in a course before changing it. A field left out is not compared. */

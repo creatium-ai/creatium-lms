@@ -187,6 +187,7 @@ describe('loading', () => {
       ai_provider_keys: 0,
       creatium_keys: 0,
       creatium_courses: 0,
+      meeting_servers: 0,
       // None: a package is files in the store, and the sample writes only to the database.
       scorm_packages: 0,
       package_leftovers: 0,
@@ -207,12 +208,14 @@ describe('loading', () => {
       course_items: counts['course items'],
       // None yet: an author adds what the organisation has.
       library_items: 0,
+      questions: 0,
       // None, as for library items: an author writes a page in the LMS.
       lesson_files: 0,
       lesson_pages: 0,
       lesson_page_versions: 0,
       lesson_pictures: 0,
       enrolments: counts.enrolments,
+      category_rules: 0,
       enrolment_rules: 0,
       enrolment_rule_coverage: 0,
       // A view: who the rules cover.
@@ -223,7 +226,17 @@ describe('loading', () => {
       // None, as for attempts: it notes when someone last learned.
       learner_activity: 0,
       // None, as for attempts.
+      learning_events: 0,
+      // None, as for attempts.
       launch_results: 0,
+      question_tries: 0,
+      collection_entries: 0,
+      // None: nobody marks a lesson by hand here.
+      lesson_marks: 0,
+      hand_ins: 0,
+      grade_corrections: 0,
+      hand_in_files: 0,
+      peer_reviews: 0,
       // None: without a row the organisation has the theme's own look.
       learner_backgrounds: 0,
       sign_in_pictures: 0,
@@ -231,9 +244,17 @@ describe('loading', () => {
       brand_icons: 0,
       brand_logos: 0,
       course_announcements: 0,
+      course_wikis: 0,
       course_catalog_settings: 0,
       course_requests: 0,
+      // None: a course takes suggestions once its author says so.
+      course_glossaries: 0,
+      course_terms: 0,
       course_pictures: 0,
+      course_groups: 0,
+      course_group_members: 0,
+      course_group_sets: 0,
+      course_group_set_groups: 0,
       // None yet: a course asks for feedback once its author says so.
       course_surveys: 0,
       // None: a course gives a certificate once its author says so.
@@ -242,6 +263,13 @@ describe('loading', () => {
       course_renewals: 0,
       survey_asked: 0,
       survey_answers: 0,
+      // None, as for attempts.
+      poll_answers: 0,
+      learner_notes: 0,
+      community_settings: 0,
+      community_courses: 0,
+      community_posts: 0,
+      community_reports: 0,
       course_picture_settings: 0,
       made_pictures: 0,
       ai_coaches: 0,
@@ -257,6 +285,7 @@ describe('loading', () => {
       learner_skill_levels: counts['skill levels'],
       // None: a tool is an outside service, and an invented one would open nothing.
       lti_tools: 0,
+      lti_addons: 0,
       lti_launches: 0,
       lti_choices: 0,
       lti_line_items: 0,
@@ -264,22 +293,47 @@ describe('loading', () => {
       lti_earlier_results: 0,
       lti_access_tokens: 0,
       lti_subjects: 0,
+      lti_shared_courses: 0,
+      lti_shared_people: 0,
+      lti_shared_visits: 0,
       // None: the sample sends nobody an email.
       course_email_settings: 0,
       due_reminder_settings: 0,
+      session_dates: 0,
+      session_sign_ups: 0,
+      course_backup_settings: 0,
+      course_backups: 0,
+      course_backup_checks: 0,
+      calendar_events: 0,
+      calendar_event_audience: 0,
+      badges: 0,
+      badge_goals: 0,
+      badge_awards: 0,
       company_policies: 0,
       company_policy_versions: 0,
       company_policy_acceptances: 0,
+      saved_reports: 0,
+      report_schedules: 0,
       notifications: 0,
       notification_group_members: 0,
       notification_groups: 0,
       notification_people: 0,
       notification_receipts: 0,
       push_devices: 0,
+      muted_notices: 0,
       mail_queue: 0,
+      // None: no other system is told anything.
+      webhooks: 0,
+      webhook_subjects: 0,
+      webhook_deliveries: 0,
       pending_import_codes: 0,
       // None: an organisation without a row has the defaults.
       mcp_settings: 0,
+      message_conversations: 0,
+      message_opt_outs: 0,
+      message_reports: 0,
+      message_settings: 0,
+      messages: 0,
       // Kept by triggers: a row for each unit and each unit above it, itself included.
       org_unit_ancestors: 26,
       org_unit_tree_versions: 1,
@@ -288,12 +342,24 @@ describe('loading', () => {
       organisation_setups: counts['completed setup'],
       // None: no lesson of the sample opens an outside tool.
       assessment_skills: 0,
+      // None: people bring their own certificates from elsewhere.
+      prior_learning: 0,
+      prior_learning_files: 0,
+      // None: a course supports the skills its author says.
+      course_skills: 0,
+      // None: a person and who reviews them agree on a plan themselves.
+      skill_plans: 0,
+      skill_plan_entries: 0,
       // None: a field is what a company wants to know besides what the LMS keeps itself.
       own_fields: 0,
       own_field_options: 0,
       person_field_values: 0,
+      // None: the sample says nobody reports to anybody, and nobody's first day.
+      work_details: 0,
       // The sample is loaded directly, without a public sign-up or an emailed code.
       company_sign_ups: 0,
+      company_registrations: 0,
+      company_join_requests: 0,
       company_arrivals: 0,
       company_moves: 0,
       // None: an invite ends in a link someone could open.

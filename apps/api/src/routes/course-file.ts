@@ -1,4 +1,5 @@
 import {
+  CheckedCourseFile,
   COURSE_FILE_TYPE,
   CourseParams,
   type ErrorCode,
@@ -12,7 +13,7 @@ import { z } from 'zod';
 import { type TakenHere } from '../course-file/check-videos.js';
 import { type Stores } from '../course-file/entries.js';
 import { type Asked, sendCourse } from '../course-file/export.js';
-import { importCourse } from '../course-file/import.js';
+import { checkCourseFile, importCourse } from '../course-file/import.js';
 import { importMoodle } from '../course-file/moodle/import-moodle.js';
 import { type LtiSettings } from '../lti/settings.js';
 import { type Api } from '../http/route.js';
@@ -72,13 +73,36 @@ function registerCourseExport(
   });
 }
 
-/** Makes a new draft from such a file. It never changes a course that is there. */
-function registerCourseImport(
+/** Says what such a file would make, and why it would not. It makes and keeps nothing. */
+function registerCourseFileCheck(
   api: Api,
   db: () => Database,
   { maxVideoBytes, maxLessonFileBytes, settings, ...stores }: CourseFileOptions,
 ): void {
   const here = { maxVideoBytes, maxLessonFileBytes };
+  api.route({
+    method: 'post',
+    path: '/courses/import/check',
+    access: ACCESS,
+    query: ImportCourseQuery,
+    rawBody: COURSE_FILE_TYPE,
+    response: CheckedCourseFile,
+    errors: ['package_refused', 'company_storage_limit', ...ERRORS],
+    handler: ({ principal, requestId, query, raw, log }) => {
+      const actor = actorOf(principal, requestId);
+      const context = { db: db(), stores, actor, log, here, settings };
+      return checkCourseFile(context, raw, query.key);
+    },
+  });
+}
+
+/** Makes a new draft from such a file. It never changes a course that is there. */
+function registerCourseImport(
+  api: Api,
+  db: () => Database,
+  { maxVideoBytes, maxLessonFileBytes, playsH5p, settings, ...stores }: CourseFileOptions,
+): void {
+  const here = { maxVideoBytes, maxLessonFileBytes, playsH5p };
   api.route({
     method: 'post',
     path: '/courses/import',
@@ -91,11 +115,11 @@ function registerCourseImport(
     handler: async ({ principal, requestId, query, raw, log }) => {
       const actor = actorOf(principal, requestId);
       const context = { db: db(), stores, actor, log, here, settings };
-      const { course, toolsLeftOut, isNew } = await importCourse(context, raw, query.key);
+      const { course, isNew, ...leftOut } = await importCourse(context, raw, query.key);
       if (isNew) {
         log({ level: 'info', msg: 'course made from a file', courseId: course.id });
       }
-      return { course: await describeCourse(db(), course), toolsLeftOut };
+      return { course: await describeCourse(db(), course), ...leftOut };
     },
   });
 }
@@ -104,9 +128,9 @@ function registerCourseImport(
 function registerMoodleImport(
   api: Api,
   db: () => Database,
-  { maxVideoBytes, maxLessonFileBytes, settings, ...stores }: CourseFileOptions,
+  { maxVideoBytes, maxLessonFileBytes, playsH5p, settings, ...stores }: CourseFileOptions,
 ): void {
-  const here = { maxVideoBytes, maxLessonFileBytes };
+  const here = { maxVideoBytes, maxLessonFileBytes, playsH5p };
   api.route({
     method: 'post',
     path: '/courses/import/moodle',
@@ -137,6 +161,7 @@ export function registerCourseFileRoutes(
   options: CourseFileOptions,
 ): void {
   registerCourseExport(api, db, options);
+  registerCourseFileCheck(api, db, options);
   registerCourseImport(api, db, options);
   registerMoodleImport(api, db, options);
 }

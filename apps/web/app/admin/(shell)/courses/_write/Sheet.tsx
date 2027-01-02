@@ -5,6 +5,7 @@ import { EditorContent } from '@tiptap/react';
 import { MAX_TITLE_LENGTH } from '@open-lms/contracts';
 import type { JSX, KeyboardEvent, Ref, ReactNode } from 'react';
 import { ChapterTitle } from './Chapters';
+import { NextChoices } from './Choices';
 import { AddMenu } from './AddMenu';
 import { StartFrom } from './StartFrom';
 import { WholeBook } from './WholeBook';
@@ -41,7 +42,7 @@ export function WriterTitle({ editor, writing, inputRef }: TitleProps): JSX.Elem
       rows={1}
       maxLength={MAX_TITLE_LENGTH}
       // The course is saved with the name it has now, so one typed after "Done" would be lost.
-      readOnly={writing.isClosing}
+      readOnly={writing.isClosing || writing.isInPlace}
       value={writing.title}
       onKeyDown={toWords}
       onChange={(event) => writing.setTitle(event.target.value.replace(/\s*\n\s*/g, ' '))}
@@ -73,6 +74,7 @@ export function Sheet({ editor, writing, menu, heading, zoom }: SheetProps): JSX
         <StartFrom editor={editor} writing={writing} menuOpen={menu.way !== null} />
         <AddMenu editor={editor} menu={menu} zoom={zoom} />
       </Words>
+      <NextChoices book={writing.book} isClosing={writing.isClosing} />
     </S.Sheet>
   );
 }

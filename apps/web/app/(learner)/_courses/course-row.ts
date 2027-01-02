@@ -41,6 +41,11 @@ export const KIND_LABEL: Readonly<Record<MyCourseKind, string>> = {
   link: 'Web page',
   page: 'Page',
   file: 'File',
+  session: 'Classroom session',
+  questions: 'Questions',
+  collection: 'Collection',
+  poll: 'Poll',
+  assignment: 'Assignment',
   video: 'Video',
   coach: 'Coach',
   roleplay: 'Roleplay',
@@ -59,9 +64,14 @@ export const ITEM_KIND_LABEL: Readonly<Record<MyCourseKind, string>> = {
   other: 'Item',
 };
 
-/** What an item is called. A link that is more than a page says what it is. */
-export const itemLabel = ({ kind, activity }: { kind: MyCourseKind } & LinkShown): string =>
-  activity ? ACTIVITY_LABEL[activity] : ITEM_KIND_LABEL[kind];
+type Labeled = { kind: MyCourseKind } & LinkShown & Pick<MyCourse['course'], 'addon'>;
+
+/**
+ * What an item is called. A link that is more than a page says what it is, and a lesson of an add-on
+ * is called by that.
+ */
+export const itemLabel = ({ kind, activity, addon }: Labeled): string =>
+  activity ? ACTIVITY_LABEL[activity] : (addon?.name ?? ITEM_KIND_LABEL[kind]);
 
 const IN_PROGRESS = 'in_progress';
 const MINUTE = 60;

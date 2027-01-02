@@ -60,9 +60,13 @@ describe('the Settings address', () => {
       [
         ['Name', '/admin/settings/general'],
         ['Policies', '/admin/settings/policies'],
+        ['Badges', '/admin/settings/badges'],
         [email, '/admin/settings/email'],
+        ['Course backups', '/admin/settings/course-files'],
         [jobs, '/admin/settings/jobs'],
         ['Notifications', '/admin/settings/notifications'],
+        ['Messages', '/admin/settings/messages'],
+        ['Community', '/admin/settings/community'],
         ['Audit log', '/admin/settings/audit-log'],
         ['Desktop app', '/admin/settings/general/desktop'],
       ],
@@ -80,7 +84,9 @@ describe('the Settings address', () => {
       [
         ['Connectors', '/admin/settings/connectors'],
         ['Claude and ChatGPT', '/admin/settings/mcp'],
+        ['Online meetings', '/admin/settings/meetings'],
         ['Outside tools', '/admin/settings/outside-tools'],
+        ['Webhooks', '/admin/settings/webhooks'],
       ],
     ],
   ])('lists the pages of its %s tab, and reads only those', async (tab, rows) => {

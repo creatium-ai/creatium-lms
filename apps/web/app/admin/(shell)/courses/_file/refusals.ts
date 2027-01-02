@@ -1,4 +1,4 @@
-import { answerOf } from '../_package/refusals';
+import { answerOf, H5P_OFF } from '../_package/refusals';
 import type { NotStored } from '../_package/refusal-of';
 import type { FileProblem } from './look';
 
@@ -38,6 +38,7 @@ const NEWER = 'course.json.version';
 /** What the API says instead of a place: all of the file, or all of its packages. */
 const WHOLE_FILE = 'file';
 const ALL_PACKAGES = 'packages';
+const NO_H5P = 'h5p_not_set_up';
 const TOO_MUCH =
   'Its packages have more lessons, files or details together than one course may have. Use fewer packages, or smaller ones.';
 /** A name in a zip can be very long. It helps nobody then. */
@@ -60,6 +61,9 @@ function refusedText([problem = '']: readonly string[]): string {
   }
   if (problem === ALL_PACKAGES) {
     return TOO_MUCH;
+  }
+  if (problem === NO_H5P) {
+    return `It has H5P content in it. ${H5P_OFF}`;
   }
   const changed = `Something in it is not as it should be. ${AGAIN}`;
   const hasPlace = problem !== '' && problem !== WHOLE_FILE && problem.length <= MAX_PLACE;

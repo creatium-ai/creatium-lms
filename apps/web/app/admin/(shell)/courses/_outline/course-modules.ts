@@ -4,9 +4,10 @@ import type { LinkShown } from '../../../../_api/link-activity';
 import { isPackageKind } from '../../../../_api/package-kind';
 import type { DraftOpening } from '../_modules/opening';
 import { kindLabel } from '../_copy/courses';
-import { completionOf, readableTime } from '../_course/facts';
+import { packageLabel, type PackageShown } from '../_copy/kinds';
+import { completionOf, ON_OPEN, readableTime } from '../_course/facts';
 
-export interface CurriculumItem {
+export interface CurriculumItem extends PackageShown {
   optional?: boolean;
   hidden?: boolean;
   opens?: DraftOpening;
@@ -14,11 +15,17 @@ export interface CurriculumItem {
   kind: ShownKind;
   /** What a link is, when it is more than a page. */
   activity?: LinkShown['activity'];
+  /** The outside tool it opens, which can be an add-on with a name of its own. */
+  toolId?: string;
   /** What a file is. */
   fileType?: FileShown['fileType'];
+  /** How many files it has, when it is more than one. */
+  fileCount?: FileShown['fileCount'];
   /** What it is called: its title, or where it has none its file or its address without the scheme. */
   name: string;
   description?: string;
+  /** What is written before it. */
+  textAbove?: string;
   /** Its length when it has one, and when it is done. */
   about: string;
   /** Set when it can be opened from here. */
@@ -33,6 +40,8 @@ export interface CurriculumModule {
   title: string | null;
   hidden?: boolean;
   opens?: DraftOpening;
+  /** What is written after its last lesson. */
+  textBelow?: string;
   items: readonly CurriculumItem[];
 }
 
@@ -53,6 +62,15 @@ const UNKNOWN = 'Something this page has no details for';
 // A tool's address only works when the LMS opens it for a learner, so it is not a link here.
 const canFollow = (kind: ShownKind, url: string): boolean => kind !== 'lti' && WEB.test(url);
 
+/** What a package is, when its kind does not say it. */
+const packageShown = (content: ShownContent): PackageShown =>
+  content.kind === 'scorm'
+    ? {
+        ...(content.untracked && { untracked: true }),
+        ...(content.format && { format: content.format }),
+      }
+    : {};
+
 /** What a course's own name already says is left to its file, its address or its type. */
 function nameOf(content: ShownContent): string {
   if ((content.kind === 'video' || content.kind === 'file') && content.file) {
@@ -60,10 +78,14 @@ function nameOf(content: ShownContent): string {
   }
   return 'url' in content && content.url !== null
     ? content.url.replace(WEB, '').replace(/\/$/, '')
-    : kindLabel(content.kind);
+    : (packageLabel(packageShown(content)) ?? kindLabel(content.kind));
 }
 
-type Facts = Pick<CurriculumItem, 'kind' | 'activity' | 'fileType' | 'about' | 'href' | 'preview'>;
+type Facts = Pick<
+  CurriculumItem,
+  'kind' | 'activity' | keyof PackageShown | 'toolId' | 'about' | 'href' | 'preview'
+> &
+  FileShown;
 
 /** What only a link has: what it is, when it is more than a page, and whether it shows here. */
 const linkFacts = (content: ShownContent): Pick<Facts, 'activity' | 'preview'> =>
@@ -74,14 +96,31 @@ const linkFacts = (content: ShownContent): Pick<Facts, 'activity' | 'preview'> =
       }
     : {};
 
+const HERE = ['page', 'session', 'questions', 'collection', 'assignment', 'poll'] as const;
+/** Written or filled in here, so only when it is done is worth saying. */
+const isHere = (
+  content: ShownContent,
+): content is Extract<ShownContent, { kind: (typeof HERE)[number] }> =>
+  HERE.some((kind) => kind === content.kind);
+
+function fileFacts(content: Extract<ShownContent, { kind: 'file' }>): Facts {
+  // Several files have no one address: each opens from the dialog with all of them.
+  const href = content.more?.length ? undefined : authorFilePath(content.file.fileId);
+  const about = completionOf(content);
+  return { kind: content.kind, ...fileShownOf(content), about, ...(href && { href }) };
+}
+
 function factsOf(content: ShownContent): Facts {
   const { kind } = content;
-  if (content.kind === 'page') {
+  if (isHere(content)) {
     return { kind, about: completionOf(content) };
   }
   if (content.kind === 'file') {
-    const href = authorFilePath(content.file.fileId);
-    return { kind, ...fileShownOf(content), about: completionOf(content), href };
+    return fileFacts(content);
+  }
+  if (content.kind === 'scorm') {
+    const shown = packageShown(content);
+    return { kind, ...shown, about: shown.untracked ? ON_OPEN : ON_REPORT };
   }
   if (!('url' in content)) {
     return { kind, about: isPackageKind(kind) ? ON_REPORT : UNKNOWN };
@@ -90,6 +129,7 @@ function factsOf(content: ShownContent): Facts {
   // An uploaded video has a file instead of an address, and is not opened from here.
   return {
     kind,
+    ...(content.kind === 'lti' && { toolId: content.toolId }),
     ...linkFacts(content),
     about,
     ...(content.url !== null && canFollow(kind, content.url) ? { href: content.url } : {}),
@@ -111,10 +151,12 @@ interface Module {
   title: string;
   hidden?: boolean;
   opens?: DraftOpening;
+  textBelow?: string | null;
   items: readonly {
     key: string;
     title: string;
     description: string | null;
+    textAbove?: string | null;
     optional?: boolean;
     hidden?: boolean;
     opens?: DraftOpening;
@@ -124,18 +166,20 @@ interface Module {
 
 /** What a course of modules is made of, saved or still being made. */
 export const curriculumOfModules = (modules: readonly Module[]): CurriculumModule[] =>
-  modules.map(({ key, title, hidden: isHidden, opens: first, items }) => ({
+  modules.map(({ key, title, hidden: isHidden, opens: first, textBelow, items }) => ({
     key,
     title,
     ...(isHidden && { hidden: true }),
     ...(first && { opens: first }),
-    items: items.map(({ key: itemKey, title: name, description, content, ...marks }) => ({
-      key: itemKey,
-      ...(marks.optional && { optional: true }),
-      ...(marks.hidden && { hidden: true }),
-      ...(marks.opens && { opens: marks.opens }),
-      name,
-      ...(description ? { description } : {}),
-      ...factsOf(content),
+    ...(textBelow && { textBelow }),
+    items: items.map((item) => ({
+      key: item.key,
+      ...(item.optional && { optional: true }),
+      ...(item.hidden && { hidden: true }),
+      ...(item.opens && { opens: item.opens }),
+      name: item.title,
+      ...(item.description ? { description: item.description } : {}),
+      ...(item.textAbove ? { textAbove: item.textAbove } : {}),
+      ...factsOf(item.content),
     })),
   }));

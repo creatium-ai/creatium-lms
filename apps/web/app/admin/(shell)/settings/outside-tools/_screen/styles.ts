@@ -30,6 +30,27 @@ export const Soft = styled('p')(({ theme }) => ({
   color: theme.maker.text.secondary,
 }));
 
+/** One line, closed until somebody wants to know more. */
+export const Closed = styled('details')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  color: theme.maker.text.secondary,
+  overflowWrap: 'anywhere',
+  '& > summary': { paddingBlock: theme.maker.space.sm, cursor: 'pointer' },
+  '& dl': { display: 'grid', gap: theme.maker.space.xs, margin: 0 },
+  '& dt': { color: theme.maker.text.primary },
+  '& dd': { margin: 0, whiteSpace: 'pre-line' },
+}));
+
+/** What a new file changes, one on each line. */
+export const Lines = styled('ul')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  color: theme.maker.text.secondary,
+  display: 'grid',
+  gap: theme.maker.space.xs,
+  margin: 0,
+  paddingInlineStart: theme.maker.space.lg,
+}));
+
 /** What is said below a field. It takes no room while there is nothing to say. */
 export const Below = styled('div')(({ theme }) => ({
   '&:not(:empty)': { marginTop: theme.maker.space.sm },

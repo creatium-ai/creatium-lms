@@ -5,10 +5,25 @@ import { scorm12 } from './v12.js';
 import { scorm2004 } from './v2004.js';
 
 const runtimeOf = (version: ScormVersionName): Runtime<unknown> =>
-  (version === '1.2' ? scorm12 : scorm2004) as Runtime<unknown>;
+  (version === '2004' ? scorm2004 : scorm12) as Runtime<unknown>;
+
+/** Our page tells what H5P content reports as a SCORM 1.2 lesson would, with no rules of its own. */
+const H5P_AS_SCORM: LaunchSettings = {
+  scormVersion: '1.2',
+  masteryScore: null,
+  maxTimeAllowed: null,
+  timeLimitAction: null,
+  launchData: null,
+};
+
+export const isH5pVersion = (version: string): boolean =>
+  version === 'h5p' || version === 'h5p_silent';
+
+const playedAs = (settings: LaunchSettings): LaunchSettings =>
+  isH5pVersion(settings.scormVersion) ? H5P_AS_SCORM : settings;
 
 export const settingsOf = (session: Pick<ScormSession, 'settings'>): LaunchSettings =>
-  session.settings as unknown as LaunchSettings;
+  playedAs(session.settings as unknown as LaunchSettings);
 
 /** Where a session is now, as what to open it with and what to set after that. */
 export function sessionSoFar(session: ScormSession): { stored: unknown; calls: SetCall[] } {
@@ -62,4 +77,4 @@ export function replay(
 
 /** Whether a launch goes on with data an earlier one left, by its version's rules. */
 export const carriesOn = (version: ScormVersionName, state: unknown): boolean =>
-  runtimeOf(version).carriesOn(state);
+  version !== 'ims' && runtimeOf(version).carriesOn(state);
