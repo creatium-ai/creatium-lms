@@ -36,15 +36,20 @@ async function ask(query: string, after: string | null, signal: AbortSignal): Pr
 }
 
 /** The picker asks for numbered pages and the API gives cursors, so each one is remembered. */
-export function usePeoplePages(): (request: RemotePageRequest) => Promise<RemotePage> {
+export function usePeoplePages(
+  onPage: (people: readonly PersonPick[]) => void,
+): (request: RemotePageRequest) => Promise<RemotePage> {
   const cursors = useRef(new Map<string, string | null>());
   return async ({ query, page, signal }) => {
     const cursor = page === 1 ? null : (cursors.current.get(`${page}:${query}`) ?? null);
     const result = await ask(query, cursor, signal);
+    // A late page must not change the selection or the next cursor for a reopened picker.
+    signal.throwIfAborted();
     if (result.kind === 'problem') {
       throw new SearchFailed(FIND_COPY[result.reason]);
     }
     cursors.current.set(`${page + 1}:${query}`, result.next);
+    onPage(result.people);
     return { options: result.people.map(optionOf), hasMore: result.next !== null };
   };
 }
