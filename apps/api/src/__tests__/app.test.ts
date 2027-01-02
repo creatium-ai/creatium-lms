@@ -485,6 +485,7 @@ describe('the routes', () => {
       'delete /me/catalog/:courseId': 'signed-in',
       'get /courses/:courseId/join-rules': 'enrolments.manage',
       'put /courses/:courseId/join-rules': 'enrolments.manage',
+      'get /courses/join-requests': 'enrolments.manage',
       'get /courses/:courseId/join-requests': 'enrolments.manage',
       'post /courses/:courseId/join-requests/answer': 'enrolments.manage',
       'get /courses/:courseId/certificate-settings': 'courses.manage',

@@ -505,6 +505,7 @@ const requests: Record<string, With | With[]> = {
     (a) => `/courses/${a.course}/join-rules`,
     () => ({ askFirst: true, places: 20, was: { askFirst: false, places: null } }),
   ),
+  'GET /courses/join-requests': at(() => '/courses/join-requests'),
   'GET /courses/:courseId/join-requests': at((a) => `/courses/${a.askedCourse}/join-requests`),
   'POST /courses/:courseId/join-requests/answer': at(
     (a) => `/courses/${a.askedCourse}/join-requests/answer`,

@@ -99,6 +99,8 @@ export const LearnerNotification = z.object({
   when: z.string(),
   opened: z.boolean(),
   courseId: id.optional(),
+  /** The course whose requests it is about, for someone who may answer them. */
+  requestsOf: id.optional(),
 });
 export type LearnerNotification = z.infer<typeof LearnerNotification>;
 

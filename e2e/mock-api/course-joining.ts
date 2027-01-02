@@ -3,6 +3,8 @@ import type { IncomingMessage } from 'node:http';
 import {
   AnswerRequestsBody,
   JoinRulesEdit,
+  MAX_ASKED_COURSES,
+  type AskedCourses,
   type Course,
   type CourseRequests,
   type JoinRules,
@@ -165,7 +167,20 @@ async function answer(req: IncomingMessage, joining: Joining, course: Course) {
 }
 
 const PATH = /^\/courses\/([^/]+)\/(join-rules|join-requests|join-requests\/answer)$/;
-export const isJoiningPath = (path: string) => PATH.test(path);
+const ASKED = '/courses/join-requests';
+export const isJoiningPath = (path: string) => path === ASKED || PATH.test(path);
+
+/** Every course of the company that somebody asks for. */
+function askedCourses(token: string): AskedCourses {
+  const company = `${keyOf(token)} `;
+  const found = [...courses].flatMap(([key, joining]) => {
+    const course = key.startsWith(company) ? courseNow(token, key.slice(company.length)) : null;
+    const requests = listOf(joining, false).total;
+    return course && requests > 0 ? [{ id: course.id, title: course.title, requests }] : [];
+  });
+  const shown = found.slice(0, MAX_ASKED_COURSES);
+  return { courses: shown, more: found.length - shown.length };
+}
 
 /** The settings of a course, and the requests for it, for someone who may enroll people. */
 export async function answerJoining(
@@ -175,10 +190,13 @@ export async function answerJoining(
   isOffered: (courseId: string) => boolean,
 ): Promise<Answer> {
   const [, id, what] = PATH.exec(path) ?? [];
-  const course = courseNow(token, id);
   if (!permissionsNow(token).includes('enrolments.manage')) {
     return failure('forbidden');
   }
+  if (path === ASKED) {
+    return ok(askedCourses(token));
+  }
+  const course = courseNow(token, id);
   if (!course) {
     return failure('not_found');
   }

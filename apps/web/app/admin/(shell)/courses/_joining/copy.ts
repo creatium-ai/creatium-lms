@@ -37,6 +37,12 @@ export const REQUESTS_COPY = {
   failed: 'We couldn’t confirm this. Check the list and try again.',
 } as const;
 
+export const ASKED_COPY = { title: 'People ask to join' } as const;
+export const requestsText = (count: number): string =>
+  count === 1 ? '1 request' : `${count} requests`;
+export const moreCourses = (count: number): string =>
+  `And ${count} more ${count === 1 ? 'course' : 'courses'}. They show here as you answer these.`;
+
 const people = (count: number): string => (count === 1 ? '1 person' : `${count} people`);
 
 /** `taken` can be more than `places`: an admin may enroll more on purpose. */

@@ -8,6 +8,7 @@ import { adminPage, adminTitle } from '../_guard/admin-page';
 import { needsSetup, openSetupFirst } from '../_guard/open-setup';
 import { recentActivityFor } from '../_guard/recent-activity';
 import { HomeInShell } from '../_ui/home';
+import { loadAsked } from './courses/_joining/load-asked';
 import { loadHomeCourses, loadHomeResults, type HomeCourse } from './courses/_list/load';
 import { loadTakesPackages } from './courses/_package/load-status';
 import { PackagesStatus } from './courses/_package/PackagesStatus';
@@ -40,6 +41,7 @@ export default adminPage('overview', async ({ me, name }) => {
   // The layout asks this too, but Next.js keeps the layout when someone comes from another page.
   await openSetupFirst(me);
   const activity = recentActivityFor(me);
+  const asked = loadAsked(me);
   // Like recent activity, an optional notice must never hold up the rest of Home.
   const setup = me.permissions.includes('platform.manage') ? { needed: needsSetup() } : null;
   const [courses, { adminHome }, takesPackages, link] = await Promise.all([
@@ -57,6 +59,7 @@ export default adminPage('overview', async ({ me, name }) => {
         ofTeams={!me.permissions.includes(READ_PROGRESS)}
         activity={activity}
         setup={setup}
+        asked={asked}
         learnersLink={link}
         phoneCode={phone && <PhoneCode address={phone} />}
         photo={adminHome && forLms(adminHome, me.organisationId)}

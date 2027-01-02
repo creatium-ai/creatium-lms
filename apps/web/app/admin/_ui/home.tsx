@@ -1,10 +1,12 @@
 'use client';
 
+import type { AskedCourses } from '@open-lms/contracts';
 import { Button, EmptyState } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { Suspense, useEffect, useState, type JSX, type ReactNode } from 'react';
 import { coursePath } from '../(shell)/courses/_course/model';
 import { reportPath } from '../(shell)/courses/_list/areas';
+import { Asked } from '../(shell)/courses/_joining/Asked';
 import { CourseGrid } from '../(shell)/courses/_list/CourseGrid';
 import type { HomeCourse } from '../(shell)/courses/_list/load';
 import { useTakesPackages } from '../(shell)/courses/_package/PackagesStatus';
@@ -119,6 +121,8 @@ function Changes({ audit, now }: { audit: AuditActivity; now: Date | null }): JS
 export interface HomeProps {
   name: string;
   setup?: HomeSetup | null;
+  /** The courses people ask for, for a person who may say yes. */
+  asked?: Promise<AskedCourses | null> | null;
   /** The address of the learner pages, for a person who invites people or makes courses. */
   learnersLink?: string | null;
   /** The same address as a code, for a phone. */
@@ -177,6 +181,7 @@ export function Home(props: HomeProps): JSX.Element {
           <SetupNotice {...props.setup} />
         </Suspense>
       ) : null}
+      <Asked asked={props.asked ?? null} />
       <CourseSection {...{ coursesPath, analyticsPath, courses }} ofTeams={props.ofTeams} />
       {audit ? <Changes audit={audit} now={now} /> : null}
     </PageStack>
@@ -187,6 +192,7 @@ export function Home(props: HomeProps): JSX.Element {
 export function HomeInShell(props: {
   name: string;
   setup?: HomeProps['setup'];
+  asked?: HomeProps['asked'];
   learnersLink?: HomeProps['learnersLink'];
   phoneCode?: ReactNode;
   courses: HomeProps['courses'];
@@ -205,6 +211,7 @@ export function HomeInShell(props: {
     <Home
       name={name}
       setup={props.setup}
+      asked={props.asked}
       learnersLink={props.learnersLink}
       phoneCode={props.phoneCode}
       coursesPath={pathOf(COURSES_KEY)}

@@ -1,6 +1,7 @@
 import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import { holdOpenCompany } from '../company-access.js';
 import { stillOpen } from '../courses/access.js';
+import { NOTICES } from '../courses/join-notices.js';
 import { notDeletedIn } from '../courses/not-deleted.js';
 import { rowsOf, timeText } from '../courses/raw.js';
 import { notificationReceipts as receipts, type notifications } from '../schema.js';
@@ -24,6 +25,7 @@ interface LearnerRow {
   when: string;
   opened: boolean;
   courseId: string | null;
+  requestsOf: string | null;
 }
 interface Page {
   after?: { at: string; id: string };
@@ -33,6 +35,17 @@ interface Person {
   organisationId: string;
   id: string;
 }
+interface Reader extends Person {
+  /** Whether they may say who gets a course. */
+  answersRequests?: boolean;
+}
+
+/** The course whose requests the message is about. Nobody can send a message like it themselves. */
+const requestsOf = ({ answersRequests = false }: Reader) => sql`(
+  select c.id from courses c
+  where ${answersRequests} and n.automatic and n.title=${NOTICES.toAnswer.title}
+    and c.id=n.course_id and c.organisation_id=n.organisation_id and ${notDeletedIn('c')}
+)`;
 
 const before = (columns: SQL, { after }: Page) =>
   after ? sql`and (${columns}) < (${after.at}::timestamptz,${after.id}::uuid)` : sql``;
@@ -59,7 +72,7 @@ export function listNotifications(db: Database, organisationId: string, page: Pa
 }
 
 const learnerOrder = sql`r.sent_at,r.notification_id`;
-export async function myNotifications(db: Database, person: Person, page: Page) {
+export async function myNotifications(db: Database, person: Reader, page: Page) {
   const rows = await rowsOf<LearnerRow>(
     db,
     sql`
@@ -70,14 +83,18 @@ export async function myNotifications(db: Database, person: Person, page: Page) 
         where c.organisation_id=r.organisation_id and c.id=n.course_id
           and c.published and ${notDeletedIn('c')} and e.user_id=r.user_id
           and e.removed_at is null and ${stillOpen()}
-      ) as "courseId"
+      ) as "courseId", ${requestsOf(person)} as "requestsOf"
     from notification_receipts r join notifications n
       on n.id=r.notification_id and n.organisation_id=r.organisation_id
     where r.organisation_id=${person.organisationId} and r.user_id=${person.id}
       ${before(learnerOrder, page)}
     order by r.sent_at desc,r.notification_id desc limit ${page.limit}`,
   );
-  return rows.map(({ courseId, ...row }) => ({ ...row, ...(courseId && { courseId }) }));
+  return rows.map(({ courseId, requestsOf: asked, ...row }) => ({
+    ...row,
+    ...(courseId && { courseId }),
+    ...(asked && { requestsOf: asked }),
+  }));
 }
 
 const mine = (person: Person) =>

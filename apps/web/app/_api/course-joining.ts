@@ -1,5 +1,6 @@
 import 'server-only';
 import {
+  AskedCourses,
   CourseRequests,
   JoinRulesNow,
   RequestsAnswered,
@@ -9,6 +10,10 @@ import {
 import { callAdminApi } from './admin-call';
 
 const pathOf = (courseId: string) => `/courses/${encodeURIComponent(courseId)}`;
+
+/** The courses people ask for, for whoever may say yes. */
+export const fetchAskedCourses = () =>
+  callAdminApi({ path: '/courses/join-requests', shape: AskedCourses });
 
 /** How people join the course, who asked for it and who waits for a place. */
 export const fetchCourseRequests = (courseId: string) =>

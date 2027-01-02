@@ -1,14 +1,17 @@
 import {
   AnswerRequestsBody,
+  AskedCourses,
   CourseParams,
   CourseRequests,
   JoinRulesEdit,
   JoinRulesNow,
+  MAX_ASKED_COURSES,
   RequestsAnswered,
 } from '@open-lms/contracts';
 import {
   answerRequests,
   type Database,
+  readAskedCourses,
   readCourseRequests,
   readJoinRules,
   saveJoinRules,
@@ -74,9 +77,22 @@ function notAnswered(status: 'not_allowed' | 'not_found' | 'busy'): ApiError {
     : new ApiError('conflict', 'Another change is being made right now. Try again.');
 }
 
+/** Where somebody waits for a yes, in any course. */
+function registerAsked(api: Api, db: () => Database): void {
+  api.route({
+    method: 'get',
+    path: '/courses/join-requests',
+    access: ACCESS,
+    response: AskedCourses,
+    handler: ({ principal: { organisationId } }) =>
+      readAskedCourses(db(), { organisationId, limit: MAX_ASKED_COURSES }),
+  });
+}
+
 /** How people who do not have a course get it: who asked for it, and who waits for a place. */
 export function registerJoinRequestRoutes(api: Api, db: () => Database): void {
   registerRules(api, db);
+  registerAsked(api, db);
 
   api.route({
     method: 'get',

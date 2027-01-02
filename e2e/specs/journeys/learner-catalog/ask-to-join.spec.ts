@@ -47,13 +47,22 @@ test('a learner asks for a course and has it once an admin approves', async ({
   await expect(row.getByRole('button')).toHaveText('Requested');
 
   await signInAs('admin');
-  await openTab(page, /^People/);
+  const asked = page.getByRole('region', { name: 'People ask to join' });
+  for (const path of ['/admin/courses', '/admin']) {
+    await page.goto(path);
+    await expect(asked).toContainText('1 request');
+    await expectNoHorizontalOverflow(page);
+  }
+  await asked.getByRole('link', { name: TITLE }).click();
   const requests = page.getByRole('region', { name: 'Requests (1)' });
   await expect(requests).toContainText('Sam Osei');
   await expectNoHorizontalOverflow(page);
   await requests.getByRole('button', { name: 'Approve' }).click();
   await expect(page.getByText('1 person enrolled.')).toBeVisible();
   await expect(requests).toHaveCount(0);
+  await page.goto('/admin');
+  await expect(page.getByRole('region', { name: 'Your courses' })).toBeVisible();
+  await expect(asked).toHaveCount(0);
 
   await signInAs('new-learner');
   await learner.open();

@@ -95,6 +95,7 @@ describe('the page of one course', () => {
   it.each([
     [{}, 'Course'],
     [{ status: 'late' }, 'People'],
+    [{ tab: 'people' }, 'People'],
     [{ after: 'c2' }, 'People'],
     [{ team: COURSE_ID }, 'People'],
   ])('opens for %j at %s, with the learners it asks for', async (query, tab) => {
