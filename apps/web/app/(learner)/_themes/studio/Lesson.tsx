@@ -11,6 +11,7 @@ import { AccessLine, AndAccess } from '../../_courses/AccessLine';
 import { AndDueDay, DueDay } from '../../_courses/DueDay';
 import { completedOn } from '../../_courses/completed-on';
 import { LocalDate } from '../../_courses/LocalDate';
+import { GradeSlot } from '../../_grades/GradePlacement';
 import styles from './lesson.module.css';
 
 /** These fill the panel and are left by an arrow. The rest is closed. */
@@ -102,6 +103,7 @@ export function Lesson({
         <div ref={setUnder} className={styles.finish} />
         <Standing lesson={lesson} due={due} />
         {after}
+        <GradeSlot className={styles.grades} />
       </div>
     </div>
   );

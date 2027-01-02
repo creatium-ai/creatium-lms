@@ -8,6 +8,7 @@ import { readCourseOnce, readOutlineOnce } from '../../../_course/read';
 import { courseRefused, PATHS } from '../../../_course/refused';
 import { refusedOrElsewhere } from '../../../_course/refused-or-elsewhere';
 import { learnerPage, learnerTitle } from '../../../_guard/learner-page';
+import { GradePlacement } from '../../../_grades/GradePlacement';
 import { loadMyGrades } from '../../../_grades/load';
 import { usesSample } from '../../../_home/uses-sample';
 import { toCourse } from '../../../_learning/from-outline';
@@ -91,10 +92,10 @@ export default learnerPage<Props>(async ({ me }, { params, searchParams }) => {
     (course.available || course.ended) && hasLessons
       ? modulesOf(course, openFailed)
       : wholeOf(course, openFailed);
+  const [content, results] = await Promise.all([shown, grades]);
   return (
     <NewsProvider news={news}>
-      {await shown}
-      {await grades}
+      <GradePlacement grades={results}>{content}</GradePlacement>
     </NewsProvider>
   );
 });
