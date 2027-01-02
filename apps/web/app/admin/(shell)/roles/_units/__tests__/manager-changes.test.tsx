@@ -98,7 +98,7 @@ it('keeps the explanation when a removal races with the last manager disappearin
   await remove();
   expect(navigation.refresh).toHaveBeenCalledTimes(1);
   rerender(panel(view(team, [])));
-  expect(screen.getByText('No one manages this unit yet.')).toBeTruthy();
+  expect(screen.getByText('No one manages this team yet.')).toBeTruthy();
   expect(screen.getByRole('alert').textContent).toMatch(/role was already removed/);
 });
 
@@ -120,7 +120,7 @@ it('replaces stale manager controls with a retry when the list cannot be read', 
   rerender(panel({ kind: 'problem', problem: { kind: 'error', requestId: 'req-41' } }));
   expect(screen.getByText('req-41')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /^Remove|^Make someone/ })).toBeNull();
-  expect(screen.queryByText('No one manages this unit yet.')).toBeNull();
+  expect(screen.queryByText('No one manages this team yet.')).toBeNull();
   await userEvent.click(button('Try again'));
   expect(navigation.refresh).toHaveBeenCalledTimes(1);
 });
@@ -190,7 +190,7 @@ it('reports a submitted grant even when a refresh invalidates the selection', as
 
   rerender(panel(view(team, [candidateManager])));
   await act(async () => answer.resolve({ kind: 'given' }));
-  expect(await screen.findByText('Sam Lee is now a manager of this unit.')).toBeTruthy();
+  expect(await screen.findByText('Sam Lee is now a manager of this team.')).toBeTruthy();
   await expectGrantClosed();
 });
 

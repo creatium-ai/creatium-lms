@@ -8,8 +8,8 @@ import { tokenOf } from './sessions.ts';
 // A fixed two-grant sample for the browser journey. The API tests exercise the database rows.
 const sample = [
   '"Name","Email","Status","Role","Scope","Unit","Unit ID","Source","Group path"',
-  '"Priya Shah","priya.shah@example.org","active","admin","Company-wide","","","Manual",""',
-  '"Priya Shah","priya.shah@example.org","active","author","Company-wide","","","Manual",""',
+  '"Priya Shah","priya.shah@example.org","active","Admin","Company-wide","","","Manual",""',
+  '"Priya Shah","priya.shah@example.org","active","Creator","Company-wide","","","Manual",""',
 ];
 
 export function answerRoleExport(req: IncomingMessage, res: ServerResponse): void {

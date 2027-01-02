@@ -4,7 +4,7 @@ import { takeManager, unitResultCopy } from '../units';
 
 describe('what a change of a unit manager says', () => {
   it('names the person once it is done', () => {
-    expect(unitResultCopy({ kind: 'given' }, 'Farid')).toBe('Farid is now a manager of this unit.');
+    expect(unitResultCopy({ kind: 'given' }, 'Farid')).toBe('Farid is now a manager of this team.');
   });
 
   it('says what still gives the role after a removal', () => {

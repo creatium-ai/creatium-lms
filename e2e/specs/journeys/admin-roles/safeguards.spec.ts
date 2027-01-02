@@ -12,7 +12,7 @@ const ROLES_PATH = '/admin/roles';
 const OPERATIONS = `?unit=${UNITS.operations}`;
 const DEACTIVATED = 'This person is deactivated, so they cannot be given this role.';
 const ALREADY_HELD = 'This person already has this role.';
-const GIVE_MANAGER = 'Make someone a manager of this unit';
+const GIVE_MANAGER = 'Make someone a manager of this team';
 // The mock API puts this in every error message; the page must never show an API's words.
 const RAW_API_TEXT = 'must never reach the page';
 
@@ -22,7 +22,7 @@ async function open(page: Page, query = ''): Promise<void> {
 }
 const main = (page: Page): Locator => page.getByRole('main');
 const units = (page: Page): Locator =>
-  main(page).getByRole('region', { name: 'Managers over a unit' });
+  main(page).getByRole('region', { name: 'Managers of a team' });
 
 /** Opens the search for who gets the role that is picked. */
 const giveThis = (page: Page): Promise<void> =>
@@ -108,7 +108,7 @@ test.describe('who is made a manager of a unit', () => {
     await open(page, OPERATIONS);
     await pickPerson(page, GIVE_MANAGER, 'asha', 'Asha Rao');
     await page.getByRole('alertdialog').getByRole('button', { name: 'Make manager' }).click();
-    await expect(units(page).getByText('Asha Rao is now a manager of this unit.')).toBeVisible();
+    await expect(units(page).getByText('Asha Rao is now a manager of this team.')).toBeVisible();
   });
 
   // What became of the person while the question was open, and what the page says of it.

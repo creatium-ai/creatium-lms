@@ -214,13 +214,13 @@ test.describe('the roles screen', () => {
   test('an admin manages who manages a unit', async ({ page, signInAs, isMobile }) => {
     await signInAs('admin');
     await open(page);
-    const units = region(page, 'Managers over a unit');
+    const units = region(page, 'Managers of a team');
     await expect(units).toHaveCount(0);
     await roleCard(page, 'Manager').click();
 
     await test.step('choosing a unit lists its managers and where each came from', async () => {
-      await units.getByRole('button', { name: /^Choose a unit/ }).click();
-      await page.getByRole('combobox', { name: 'Choose a unit' }).fill('operations');
+      await units.getByRole('button', { name: /^Choose a team/ }).click();
+      await page.getByRole('combobox', { name: 'Choose a team' }).fill('operations');
       await page.getByRole('option', { name: /^Operations$/ }).click();
       await expect(page).toHaveURL(new RegExp(`\\?role=manager&unit=${UNITS.operations}`));
       const list = units.getByRole('list', { name: 'Managers of Operations' });
@@ -230,11 +230,11 @@ test.describe('the roles screen', () => {
     });
 
     await test.step('making someone a manager asks first', async () => {
-      await pickPerson(page, 'Make someone a manager of this unit', 'okafor', 'Daniel Okafor');
+      await pickPerson(page, 'Make someone a manager of this team', 'okafor', 'Daniel Okafor');
       const dialog = page.getByRole('alertdialog');
       await expect(dialog.getByText('Make Daniel Okafor a manager of Operations?')).toBeVisible();
       await dialog.getByRole('button', { name: 'Make manager' }).click();
-      await expect(units.getByText('Daniel Okafor is now a manager of this unit.')).toBeVisible();
+      await expect(units.getByText('Daniel Okafor is now a manager of this team.')).toBeVisible();
     });
 
     await test.step('removing a manager says so', async () => {
@@ -251,7 +251,7 @@ test.describe('the roles screen', () => {
       ).toBeVisible();
       await dialog.getByRole('button', { name: 'Remove manager' }).click();
       await expect(
-        units.getByText('Grace Mbeki is no longer a manager of this unit.'),
+        units.getByText('Grace Mbeki is no longer a manager of this team.'),
       ).toBeVisible();
       await expectSound(page);
     });
@@ -261,7 +261,7 @@ test.describe('the roles screen', () => {
     await signInAs('it-admin');
     await open(page, '?unit=33333333-3333-4333-8333-0000000000ff');
     await expect(
-      region(page, 'Managers over a unit').getByText(/This unit no longer exists/),
+      region(page, 'Managers of a team').getByText(/This team no longer exists/),
     ).toBeVisible();
     await expectSound(page);
   });

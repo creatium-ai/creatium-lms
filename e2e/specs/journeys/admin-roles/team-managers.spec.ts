@@ -36,7 +36,7 @@ test('someone who manages one team is counted and listed with the managers', asy
   await test.step('the team leads to where its managers are changed', async () => {
     await row.getByRole('link', { name: 'Operations' }).click();
     await expect(page).toHaveURL(new RegExp(`unit=${UNITS.operations}#managers-over-a-unit$`));
-    const units = main.getByRole('region', { name: 'Managers over a unit' });
+    const units = main.getByRole('region', { name: 'Managers of a team' });
     await expect(
       units.getByRole('button', { name: `Remove ${GRACE} as a manager of Operations` }),
     ).toBeInViewport();

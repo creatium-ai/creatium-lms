@@ -3,23 +3,23 @@ import type { TakeQuestion } from '../../people/_copy/take-role';
 import type { UnitRoleResult } from '../_actions/unit-role';
 import { BLOCK_COPY } from './screen';
 
-export const PICK_UNIT = 'Choose a unit';
-export const PICK_UNIT_HINT = 'Type part of the name of a team or division.';
-export const PICK_UNIT_FAILED = 'Units could not be searched just now. Try again.';
-export const NO_UNIT_CHOSEN = 'Choose a unit to see who manages it.';
+export const PICK_UNIT = 'Choose a team';
+export const PICK_UNIT_HINT = 'Type part of the name of a team.';
+export const PICK_UNIT_FAILED = 'Teams could not be searched just now. Try again.';
+export const NO_UNIT_CHOSEN = 'Choose a team to see who manages it.';
 export const NO_UNITS =
-  'There are no teams or divisions yet. Add one on the Teams page, then give it a manager here.';
+  'There are no teams yet. Add one on the Teams page, then give it a manager here.';
 export const TO_TEAMS = 'Go to Teams';
-export const UNIT_MISSING = 'This unit no longer exists, or you cannot see it. Choose another one.';
-export const NO_MANAGERS = 'No one manages this unit yet.';
+export const UNIT_MISSING = 'This team no longer exists, or you cannot see it. Choose another one.';
+export const NO_MANAGERS = 'No one manages this team yet.';
 export const MORE_MANAGERS = 'Only the first 100 managers are shown.';
-export const GIVE_MANAGER = 'Make someone a manager of this unit';
+export const GIVE_MANAGER = 'Make someone a manager of this team';
 export const CONFIRM_MANAGER = 'Make manager';
 export const managersCaption = (unit: string): string => `Managers of ${unit}`;
 export const confirmManager = (name: string, unit: string): string =>
   `Make ${name} a manager of ${unit}?`;
 export const CONFIRM_MANAGER_TEXT =
-  'They will see the people of this unit and every unit below it, and how they are doing.';
+  'They will see the people of this team and every team below it, and how they are doing.';
 export const removeManager = (name: string, unit: string): string =>
   `Remove ${name} as a manager of ${unit}`;
 /** Asked before a manager is taken off a unit, unless something else still makes them one. */
@@ -35,7 +35,7 @@ export const takeManager = (
 });
 // Making a deactivated person a manager is refused, so it is not offered as a way back.
 const takeManagerText = (deactivated: boolean): string =>
-  `Managing this unit lets them see its people and those of every unit below it, and how they are doing. They keep their account and courses${deactivated ? '' : ', and you can make them a manager again'}.`;
+  `Managing this team lets them see its people and those of every team below it, and how they are doing. They keep their account and courses${deactivated ? '' : ', and you can make them a manager again'}.`;
 export const BY_SOURCE_NOTE = 'Given by a sync or a sign-in group, so it cannot be removed here.';
 
 const listed = (sources: readonly string[]): string => sources.map(sourceLabel).join(' and ');
@@ -46,7 +46,7 @@ const FIXED: Readonly<Record<Fixed, string>> = {
   deactivated: BLOCK_COPY.deactivated,
   above_you: BLOCK_COPY.above_you,
   by_source: BY_SOURCE_NOTE,
-  gone: 'The unit or the person no longer exists, or the role was already removed. Reload to see.',
+  gone: 'The team or the person no longer exists, or the role was already removed. Reload to see.',
   refused:
     'You no longer have permission to do this. Your access changed while this page was open.',
   unreachable:
@@ -58,12 +58,12 @@ const FAILED = 'Something went wrong and the change was not saved. Try again.';
 /** What to say once a change of a manager over a unit has an answer. */
 export function unitResultCopy(result: UnitRoleResult, name: string): string {
   if (result.kind === 'given') {
-    return `${name} is now a manager of this unit.`;
+    return `${name} is now a manager of this team.`;
   }
   if (result.kind === 'removed') {
     return result.still.length > 0
       ? `Removed here, but ${name} is still a manager from ${listed(result.still)}.`
-      : `${name} is no longer a manager of this unit.`;
+      : `${name} is no longer a manager of this team.`;
   }
   if (result.kind === 'failed') {
     return result.requestId ? `${FAILED} Reference: ${result.requestId}` : FAILED;

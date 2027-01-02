@@ -26,7 +26,7 @@ interface ManagerPick {
   canConfirm: boolean;
 }
 
-/** Find a person, check they can be made a manager of this unit, then confirm. */
+/** Find a person, check they can be made a manager of this team, then confirm. */
 export function GiveManager({ unit, managers, viewer, changes }: GiveManagerProps): JSX.Element {
   const [pick, setPick] = useState<ManagerPick | null>(null);
   const block = pick ? giveManagerBlocked(viewer, pick.person, managers) : null;

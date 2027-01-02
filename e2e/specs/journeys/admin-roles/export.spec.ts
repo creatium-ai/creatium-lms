@@ -12,6 +12,6 @@ test('the role report downloads one row per assignment', async ({ page, signInAs
   const rows = (await readFile(await file.path(), 'utf8')).trimEnd().split('\r\n');
   expect(rows).toHaveLength(3);
   expect(rows[0]).toContain('"Name","Email","Status","Role"');
-  expect(rows[1]).toContain('"priya.shah@example.org","active","admin"');
-  expect(rows[2]).toContain('"priya.shah@example.org","active","author"');
+  expect(rows[1]).toContain('"priya.shah@example.org","active","Admin"');
+  expect(rows[2]).toContain('"priya.shah@example.org","active","Creator"');
 });

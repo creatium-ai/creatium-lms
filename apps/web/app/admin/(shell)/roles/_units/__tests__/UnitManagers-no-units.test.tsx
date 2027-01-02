@@ -19,20 +19,20 @@ afterEach(cleanup);
 describe('managers over a unit, before any unit exists', () => {
   it('says there are no teams yet and links to Teams', () => {
     renderInTheme(<UnitManagers state={STATE} view={null} viewer={VIEWER} noUnits />);
-    expect(screen.getByText(/There are no teams or divisions yet\./)).toBeTruthy();
+    expect(screen.getByText(/There are no teams yet\./)).toBeTruthy();
     const link = screen.getByRole('link', { name: 'Go to Teams' });
     expect(link.getAttribute('href')).toBe('/admin/organisation');
   });
 
   it('offers no picker with nothing to pick', () => {
     renderInTheme(<UnitManagers state={STATE} view={null} viewer={VIEWER} noUnits />);
-    expect(screen.queryByRole('button', { name: /^Choose a unit/ })).toBeNull();
-    expect(screen.queryByText('Choose a unit to see who manages it.')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Choose a team/ })).toBeNull();
+    expect(screen.queryByText('Choose a team to see who manages it.')).toBeNull();
   });
 
   it('keeps the picker when there are units', () => {
     renderInTheme(<UnitManagers state={STATE} view={null} viewer={VIEWER} />);
-    expect(screen.getByRole('button', { name: /^Choose a unit/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Choose a team/ })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Go to Teams' })).toBeNull();
   });
 });

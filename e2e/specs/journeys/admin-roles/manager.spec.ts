@@ -8,7 +8,7 @@ const LOADS = 10;
 
 const main = (page: Page): Locator => page.getByRole('main');
 const units = (page: Page): Locator =>
-  main(page).getByRole('region', { name: 'Managers over a unit' });
+  main(page).getByRole('region', { name: 'Managers of a team' });
 const pickedCard = (page: Page): Locator =>
   main(page).getByRole('navigation', { name: 'Roles' }).locator('li:has(> [aria-current])');
 const borderOf = (card: Locator): Promise<string> =>
@@ -27,7 +27,7 @@ test.describe('the role of a manager', () => {
     await main(page).getByRole('button', { name: 'Give this role' }).click();
     await expect(main(page).getByText(/^They will see everyone’s progress\./)).toBeVisible();
     await expectSound(page);
-    await main(page).getByRole('link', { name: 'Managers over a unit' }).click();
+    await main(page).getByRole('link', { name: 'Managers of a team' }).click();
     await expect(units(page).getByRole('heading').first()).toBeInViewport();
   });
 
