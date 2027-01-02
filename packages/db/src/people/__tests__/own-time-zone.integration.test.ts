@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { auditAbout, personRow, seedSignedIn } from '../../__tests__/people.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
-import { readPersonData } from '../../person-data/read.js';
 import { keepOwnTimeZone } from '../own-time-zone.js';
 
 let t: OpenTestDb;

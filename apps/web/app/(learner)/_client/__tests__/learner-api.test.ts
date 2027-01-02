@@ -21,6 +21,7 @@ import {
   sendProgress,
   startSignIn,
 } from '../learner-api';
+import { saveMyTimeZone } from '../time-zone';
 
 type Init = RequestInit & { headers?: Record<string, string> };
 const json = (status: number, body: unknown) => Response.json(body, { status });

@@ -90,6 +90,17 @@ describe("one person's data", () => {
     expect(stored?.answers.note).toEqual(note);
   });
 
+  it('has the time zone kept for the day on their certificates', async () => {
+    const organisationId = await seedOrganisation(t.db);
+    const { person } = await seedPersonData(t.db, organisationId);
+    await t.db
+      .update(schema.users)
+      .set({ timeZone: 'Asia/Kolkata' })
+      .where(eq(schema.users.id, person.id));
+    const { data } = await readAs({ id: person.id, organisationId, requestId: 'req-3' });
+    expect(data.details).toMatchObject([{ time_zone: 'Asia/Kolkata' }]);
+  });
+
   it('has every field of the company with its value as text, also those hidden from managers', async () => {
     const { data } = await readAs({ ...admin, id: seeded.person.id });
     const own = data.own_fields.map(({ field, value }) => [field, value]);
