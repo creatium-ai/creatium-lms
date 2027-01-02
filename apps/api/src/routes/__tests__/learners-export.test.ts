@@ -146,8 +146,15 @@ describe('the learners of a course as a CSV file', () => {
   );
 
   it('takes the filter of the list but no page of it, and no filter it does not know', async () => {
-    for (const query of [{ limit: '5' }, { cursor: 'x' }, { status: 'overdue' }]) {
-      const res = await take(query as Record<string, string>);
+    const invalid: Record<string, string>[] = [
+      { limit: '5' },
+      { cursor: 'x' },
+      { status: 'overdue' },
+      { fields: 'name,name' },
+      { fields: 'name,unknown' },
+    ];
+    for (const query of invalid) {
+      const res = await take(query);
       expect([res.status, ErrorBody.parse(res.body).error.code]).toEqual([
         400,
         'validation_failed',
