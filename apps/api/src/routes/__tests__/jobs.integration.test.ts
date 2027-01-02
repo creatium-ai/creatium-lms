@@ -218,6 +218,7 @@ it('checks permission, company sign-up and shared installs on both routes', asyn
   vi.stubEnv(signUp, 'true');
   await refused(admin);
   vi.stubEnv(signUp, 'false');
+  expect(await current()).toMatchObject({ runId, canRetry: true });
   await seedOrganisation(t.db);
   await refused(admin);
 });

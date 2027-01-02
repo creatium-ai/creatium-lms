@@ -59,15 +59,29 @@ it('refuses an import with no move without calling it blocked or off', async () 
   expect(await allAudit(t)).toEqual(audit);
 });
 
-it('checks the live worker set for both requests and hides stale promises', async () => {
+it('hides a pending retry while the worker is off and restores it just once', async () => {
   const workers = new Set<JobName>(['mail']);
   const { item, retry } = await failed(samples, workers);
   expect(await item()).toMatchObject({ ...off, outcome: 'failed' });
   expect((await retry().expect(409)).body.error.code).toBe(conflict);
   workers.add(samples);
   expect(await item()).toMatchObject({ canRetry: true });
-  await retry().expect(200);
+  expect((await retry().expect(200)).body.result).toBe('requested');
   workers.delete(samples);
   expect(await item()).toMatchObject(off);
   await retry().expect(409);
+
+  workers.add(samples);
+  expect(await item()).toMatchObject({ canRetry: false, retryRequested: true });
+  expect((await retry().expect(200)).body.result).toBe('already_requested');
+  expect(await allAudit(t)).toMatchObject([{ action: 'background_job.retry_requested' }]);
+  const claimed = await startJob(t.db, samples, true);
+  expect(claimed).toEqual(expect.any(String));
+  expect(await startJob(t.db, samples, true)).toBeNull();
+  expect(await item()).toMatchObject({
+    runId: claimed,
+    outcome: 'running',
+    canRetry: false,
+    retryRequested: false,
+  });
 });
