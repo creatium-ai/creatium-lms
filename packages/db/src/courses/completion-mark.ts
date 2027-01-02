@@ -1,6 +1,6 @@
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
-import { giveAfterMarking } from '../enrolment-rules/after-course.js';
+import { applyAfterTakingBack, giveAfterMarking } from '../enrolment-rules/after-course.js';
 import { lockRules } from '../enrolment-rules/due.js';
 import { attempts, enrolments } from '../schema.js';
 import { requireSeen } from '../seen-name.js';
@@ -144,7 +144,8 @@ async function holdMarked(tx: Transaction, actor: AuditActor, who: ByHand) {
 /**
  * Takes a mark back. The course is then completed only if the person completed it themselves. With
  * `was`, the mark the sender saw, it is that mark or none: gone already is what was asked for. A
- * course they have only because they had completed this one goes with it.
+ * course they have only because they had completed this one goes with it, and so does this one when
+ * nothing but the completion kept it.
  */
 export const takeBackMark = (
   db: Database,
@@ -168,7 +169,7 @@ export const takeBackMark = (
     }
     const byThemselves = sql`(select min(a.completed_at) from attempts a
       where a.enrolment_id = ${held.id} and a.item_id is null and a.past_item_id is null)`;
-    const [enrolment] = await tx
+    await tx
       .update(enrolments)
       .set({
         completedAt: byThemselves,
@@ -176,10 +177,10 @@ export const takeBackMark = (
         completedDay: null,
         completedBy: null,
       })
-      .where(eq(enrolments.id, held.id))
-      .returning();
+      .where(eq(enrolments.id, held.id));
     const details = { courseId };
     await recordAudit(tx, actor, { action: 'enrolment.mark_removed', targetId: userId, details });
-    await giveAfterMarking(tx, enrolment);
+    await applyAfterTakingBack(tx, held);
+    const [enrolment] = await tx.select().from(enrolments).where(eq(enrolments.id, held.id));
     return { status: 'taken_back', enrolment, changed: true };
   });

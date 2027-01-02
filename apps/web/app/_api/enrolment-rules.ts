@@ -66,7 +66,7 @@ export const changeRuleDue = (
     session,
   );
 
-/** Deletes a rule. People only it covered lose the course; what they did stays recorded. */
+/** Deletes a rule. People only it covered lose the course, unless they finished it. */
 export const deleteRule = (
   courseId: string,
   ruleId: string,

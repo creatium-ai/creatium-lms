@@ -118,7 +118,7 @@ export const removeTitle = ({ name, afterCourse }: Removed): string =>
 export const removeBody = ({ name, afterCourse }: Removed): string =>
   afterCourse
     ? AFTER_COPY.removeBody
-    : `People who have it only through ${name} can no longer open it. What they did so far is kept.`;
+    : `People who have it only through ${name} can no longer open it, and what they did so far is kept. People who finished it keep it.`;
 export const removedText = ({ name, afterCourse, enrolled }: Removed): string =>
   afterCourse ? afterRemovedText(name, enrolled) : `${name} no longer has this course.`;
 

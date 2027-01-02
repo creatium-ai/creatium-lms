@@ -20,7 +20,7 @@ export const INVITE_NEW = inviteNext('those who are new');
 export const INVITES_END =
   'If someone who gets a role has an open invite, it stops working. Send them a new one after this.';
 export const COURSES_END =
-  'Someone who is moved loses the courses they have only through the team they leave.';
+  'Someone who is moved loses the courses they have only through the team they leave. They keep the ones they finished.';
 
 export const WHAT: Readonly<Record<ImportChange['what'], string>> = {
   name: 'Name',

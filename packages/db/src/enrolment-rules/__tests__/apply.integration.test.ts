@@ -346,7 +346,7 @@ describe('why an enrolment stands', () => {
 });
 
 describe('what was done stays', () => {
-  it('keeps the attempt and the completion when the rule stops covering a person', async () => {
+  it('keeps a finished course as it is when the rule stops covering a person', async () => {
     const group = await seedGroup(t.db, org);
     const learner = await member(group);
     await seedRule(t.db, org, course, { kind: 'group', groupId: group });
@@ -358,8 +358,7 @@ describe('what was done stays', () => {
     await leaveGroup(t.db, learner, group);
 
     const after = await enrolmentOf(t.db, learner, course);
-    expect(after).toMatchObject({ id, completedAt });
-    expect(after.removedAt).toBeInstanceOf(Date);
+    expect(after).toMatchObject({ id, completedAt, removedAt: null, byHand: false });
     expect(await t.db.select().from(attempts).where(eq(attempts.enrolmentId, id))).toHaveLength(1);
   });
 

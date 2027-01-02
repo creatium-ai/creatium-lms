@@ -306,7 +306,9 @@ describe('taking the course from a group or team', () => {
   it('asks first, and says who loses it and what is kept', async () => {
     show();
     choose('Remove');
-    expect(screen.getByText(/only through Group 1 can no longer open it/)).toBeTruthy();
+    expect(screen.getByText(/only through Group 1 can no longer open it/).textContent).toContain(
+      'People who finished it keep it.',
+    );
     expect(unassignCourseAction).not.toHaveBeenCalled();
     confirm();
     await screen.findByText('Group 1 no longer has this course.');

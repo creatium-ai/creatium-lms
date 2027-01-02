@@ -946,6 +946,13 @@
       "when": 1798798279579,
       "tag": "0136_work_details",
       "breakpoints": true
+    },
+    {
+      "idx": 137,
+      "version": "7",
+      "when": 1798885000000,
+      "tag": "0137_keep_finished_courses",
+      "breakpoints": true
     }
   ]
 }

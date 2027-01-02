@@ -39,7 +39,7 @@ To upload a video of your own, choose **Add lesson**, **Video**, then **Upload**
 Open the course and choose one of these.
 
 - **Enroll people** adds the people you pick.
-- **Assign** gives it to a team, a group or everyone. People who join later get it too. It can also give the course to people who finish another course, now and later.
+- **Assign** gives it to a team, a group or everyone. People who join later get it too. It can also give the course to people who finish another course, now and later. People who finished a course keep it, with their certificate, when they leave the team or group or when you take the assignment away. A course that everyone with another course gets stays with them as long as they have that other one. To take a finished course from one person, remove them from it by hand.
 
 Open **Details**, turn on **Let people enroll themselves**, and choose **Save changes**. Once you publish the course, only people who have never been enrolled in it can join from **Courses**. People you removed or whose access ended cannot rejoin on their own.
 

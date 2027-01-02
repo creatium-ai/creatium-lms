@@ -17,6 +17,7 @@ const WHY: Record<CertificateRenewalRefusal, string> = {
   no_certificate: 'You have no certificate from this course to renew',
   no_expiry: 'Your certificate does not expire',
   running: 'You are already renewing this certificate',
+  not_assigned: 'This course is no longer assigned to you',
   too_early: `You can renew from ${RENEWAL_OPENS_DAYS} days before the certificate expires`,
 };
 

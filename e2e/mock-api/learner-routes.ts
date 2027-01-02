@@ -417,6 +417,11 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
     session.enrolments
       .filter(({ course }) => course.id === courseId)
       .forEach((held) => certificateEnds(held, count ?? 1)),
+  // Their team, which alone gave them the course, is theirs no more.
+  'end-assignment': (session, { courseId }) =>
+    session.enrolments
+      .filter(({ course }) => course.id === courseId)
+      .forEach((held) => void (held.unassigned = true)),
   // An admin gives the course another due date.
   'set-due': (session, { courseId, dueAt }) =>
     session.enrolments

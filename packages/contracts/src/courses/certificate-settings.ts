@@ -20,3 +20,13 @@ export const MyCourseCertificate = z.strictObject({
   status: z.enum(['valid', 'expired', 'withdrawn']),
 });
 export type MyCourseCertificate = z.infer<typeof MyCourseCertificate>;
+
+/**
+ * The newest one from a course. `canRenew` is left out unless nobody assigns the course to the
+ * person any more: they keep what they finished, and are not asked to do it again.
+ */
+export const NewestCourseCertificate = MyCourseCertificate.extend({
+  ...CertificateParams.shape,
+  canRenew: z.literal(false).optional(),
+});
+export type NewestCourseCertificate = z.infer<typeof NewestCourseCertificate>;

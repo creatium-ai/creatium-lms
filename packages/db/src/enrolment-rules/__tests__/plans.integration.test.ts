@@ -127,6 +127,22 @@ describe('applying rules to thousands of people, when Postgres last looked', () 
     expect(tooMuch(work, PEOPLE)).toEqual([]);
   });
 
+  it('at one person who finished: all who finished keep it, and nothing is left to do', async () => {
+    await t.db.execute((await organisationOf(1)).rule('group'));
+    await analyse();
+    const { org, course, rule, noRule, everything } = await organisationOf(PEOPLE);
+    await t.db.execute(rule('group'));
+    await t.db.execute(sql`update enrolments set completed_at = now() where course_id = ${course}`);
+    const work: Record<string, Work> = {};
+
+    work.kept = await t.workOf(noRule);
+    work.checked = await t.workOf(everything);
+
+    expect(await applyAll(t.db, org)).toEqual(NOTHING);
+    expect(await standing(t.db, course)).toHaveLength(PEOPLE);
+    expect(tooMuch(work, PEOPLE)).toEqual([]);
+  });
+
   it('at a few people without a rule: a second rule keeps all, and nothing is left to do', async () => {
     await organisationOf(5);
     await analyse();

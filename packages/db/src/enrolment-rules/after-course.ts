@@ -152,13 +152,22 @@ export async function giveCoursesAfter(
 }
 
 /**
- * After a completion that was marked or taken back by hand, in the same step: the look of every
- * minute never finds a day long ago. Takes a course away that nothing gives any more. The caller
- * holds the lock of the rules. Tells how many courses were given.
+ * After a completion that was marked by hand, in the same step: the look of every minute never
+ * finds a day long ago. The caller holds the lock of the rules. Tells how many courses were given.
  */
 export async function giveAfterMarking(tx: Transaction, marked: FinishedCourse): Promise<number> {
   const courses = await coursesAfter(tx, marked);
   return courses.length === 0 ? 0 : apply(tx, marked.organisationId, [marked.userId], courses);
+}
+
+/**
+ * After a completion that was marked by hand is taken back, in the same step. A course stays with
+ * whoever finished it, so one that nothing gives any more goes now, and so do those that came after
+ * it. The caller holds the lock of the rules.
+ */
+export async function applyAfterTakingBack(tx: Transaction, back: FinishedCourse): Promise<void> {
+  const courses = [back.courseId, ...(await coursesAfter(tx, back))];
+  await apply(tx, back.organisationId, [back.userId], courses);
 }
 
 /** After an author's change finished people. The caller holds the lock of the rules. */

@@ -23,7 +23,7 @@ Tick **Also update people who are already here** to change them with the same fi
 | team   | Places them, or moves them out of the one team that was set by hand          |
 | role   | Is added to the roles they have. Nobody who is here becomes an admin by file |
 
-An empty cell or a missing column changes nothing. Someone who is moved loses the courses they have only through the team they leave.
+An empty cell or a missing column changes nothing. Someone who is moved loses the courses they have only through the team they leave. They keep the ones they finished.
 
 A line is left out, with the reason, for someone who is deactivated, is in several teams, or whose name or team a directory keeps. A file never changes an email, takes a role away or deactivates anyone. If someone is changed after the check, nothing is saved, and you check the file again.
 

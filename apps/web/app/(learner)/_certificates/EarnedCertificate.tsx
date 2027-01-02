@@ -25,7 +25,9 @@ const Below = styled('div')(({ theme }) => ({
   '& > b': { flexBasis: '100%', fontWeight: 500, color: theme.maker.text.primary },
 }));
 
-type Award = CertificateView | 'unconfirmed' | null;
+/** `canRenew` is false for who keeps the course for having finished it: nobody assigns it any more. */
+type Earned = CertificateView & { canRenew: boolean };
+type Award = Earned | 'unconfirmed' | null;
 
 async function lookup(courseId: string, signal: AbortSignal): Promise<Award> {
   const course = CourseParams.safeParse({ courseId });
@@ -49,10 +51,10 @@ async function lookup(courseId: string, signal: AbortSignal): Promise<Award> {
   if (row.data === null || row.data.status === 'withdrawn') {
     return null;
   }
-  const { certificateId, brand, ...award } = row.data;
+  const { certificateId, brand, canRenew = true, ...award } = row.data;
   // The logo of the company on this page, also while another tab has a different one open.
   const picture = brand?.picture && forLms(brand.picture, pageLms());
-  return { certificateId, award, brand: { ...brand, picture } };
+  return { certificateId, award, canRenew, brand: { ...brand, picture } };
 }
 
 interface EarnedCertificateProps {
@@ -73,16 +75,17 @@ function Expiry({ award }: Pick<CertificateView, 'award'>) {
 
 /** What there is to do with it: open it, and near its end take the course again for a new one. */
 interface IssuedProps extends EarnedCertificateProps {
-  view: CertificateView;
+  view: Earned;
   onRenewing: (busy: boolean) => void;
 }
 
 function Issued({ courseId, opens, view, onRenewing }: IssuedProps) {
+  const { canRenew, ...shown } = view;
   const { status, expiresOn } = view.award;
   return (
     <>
-      <CertificateButton {...view} />
-      {opens && expiresOn !== null && isRenewable(expiresOn, new Date()) ? (
+      <CertificateButton {...shown} />
+      {opens && canRenew && expiresOn !== null && isRenewable(expiresOn, new Date()) ? (
         <RenewCertificate {...{ courseId, expiresOn, onRenewing }} isValid={status === 'valid'} />
       ) : null}
       <Expiry award={view.award} />

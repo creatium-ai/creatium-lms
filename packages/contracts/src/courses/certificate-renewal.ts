@@ -5,6 +5,7 @@ export const RENEWAL_OPENS_DAYS = 60;
 
 /**
  * Why a certificate cannot be renewed now. A refusal names it in its details, as `renewal.<reason>`.
+ * `not_assigned`: they keep the course for having finished it, and nobody assigns it to them any more.
  * `running`: a renewal has begun already, so the course is there to be taken.
  */
 export const CertificateRenewalRefusal = z.enum([
@@ -12,6 +13,7 @@ export const CertificateRenewalRefusal = z.enum([
   'no_certificate',
   'no_expiry',
   'running',
+  'not_assigned',
   'too_early',
 ]);
 export type CertificateRenewalRefusal = z.infer<typeof CertificateRenewalRefusal>;

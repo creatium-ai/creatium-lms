@@ -1,4 +1,5 @@
 import { CertificateRenewal, CourseProgress, MyCourse } from '@open-lms/contracts';
+import { schema } from '@open-lms/db';
 import {
   awardsOf,
   dayIn,
@@ -12,6 +13,7 @@ import {
   type OpenTestDb,
   type SeededEnrolment,
 } from '@open-lms/db/testing';
+import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { PERSON, signedInAs, testApp } from '../../__tests__/test-app.js';
@@ -74,6 +76,16 @@ it('says why not, and changes nothing', async () => {
     details: [{ path: 'renewal.too_early' }],
   });
   expect(await stored.everything(t.db)).toEqual(before);
+});
+
+it('says that nobody assigns the course any more', async () => {
+  await certified(20);
+  await t.db
+    .update(schema.enrolments)
+    .set({ byHand: false })
+    .where(eq(schema.enrolments.id, who.id));
+  const { body } = await renewAs().expect(409);
+  expect(body.error.details).toMatchObject([{ path: 'renewal.not_assigned' }]);
 });
 
 it('knows no course of another company, and no enrollment of another person', async () => {

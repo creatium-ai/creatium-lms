@@ -17,7 +17,11 @@ button beside the certificate.
 
 It is refused, with the reason, when the person has no certificate from the course, it never expires,
 it has more than 60 days left, a renewal has begun already, their access ended or was taken away, the
-course is not published, or it gives no certificates any more. The audit log keeps who began one.
+course is not published, it gives no certificates any more, or nobody assigns it to them any more. The audit log keeps who began one.
+
+Someone who finished a course keeps it, with the certificate, when they leave the team or group that
+gave it, or when the assignment ends. There is no **Renew** button then. A renewal that began before
+can still be finished, and gives the new certificate. Left unfinished, the old one stays theirs.
 
 When certificates are switched off before the person finishes, the renewal ends and gives none.
 

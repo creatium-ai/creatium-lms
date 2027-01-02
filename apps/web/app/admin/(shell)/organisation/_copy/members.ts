@@ -25,7 +25,7 @@ const listed = (sources: readonly string[]): string => sources.map(sourceName).j
 const sentence = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 
 const REMOVE_TEXT =
-  'They leave this team only and are not moved to another: if it is the only team they are in, they will be in none until someone adds them to one. Courses they have only through this team are taken away, and their progress is kept.';
+  'They leave this team only and are not moved to another: if it is the only team they are in, they will be in none until someone adds them to one. Courses they have only through this team are taken away, and their progress is kept. They keep the courses they finished.';
 
 /**
  * What removing one person does, as the API does it: only the place given by hand in this unit

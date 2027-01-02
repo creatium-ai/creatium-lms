@@ -3,25 +3,28 @@ import {
   CertificateParams,
   CertificateRenewal,
   CourseParams,
-  MyCourseCertificate,
+  NewestCourseCertificate,
 } from '@open-lms/contracts';
 import { z } from 'zod';
 import { askApi, callApi, readAnswer, type ApiCallContext, type ApiResult } from './call';
 
-const Award = MyCourseCertificate.extend(CertificateParams.shape);
 const absent = { ok: false, failure: { code: 'not_found', status: 404, requestId: null } } as const;
 
 /** Most completed courses have no certificate. A missing award is a normal, empty view. */
 export async function readEarnedCertificate(
   courseId: string,
   context?: ApiCallContext,
-): Promise<ApiResult<z.infer<typeof Award> | null>> {
+): Promise<ApiResult<NewestCourseCertificate | null>> {
   const course = CourseParams.safeParse({ courseId });
   if (!course.success) {
     return absent;
   }
   const result = await callApi(
-    { method: 'GET', path: `/me/courses/${course.data.courseId}/certificate`, shape: Award },
+    {
+      method: 'GET',
+      path: `/me/courses/${course.data.courseId}/certificate`,
+      shape: NewestCourseCertificate,
+    },
     context,
   );
   if (!result.ok && result.failure.status === 404 && result.failure.code === 'not_found') {

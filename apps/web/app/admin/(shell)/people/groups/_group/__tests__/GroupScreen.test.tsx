@@ -459,6 +459,7 @@ describe('a group a sync keeps, and a viewer who may only read', () => {
     await askRemove('Lena Okafor');
     const text = (await screen.findByRole('alertdialog')).textContent ?? '';
     expect(text).toContain('courses they have only through it are taken away');
+    expect(text).toContain('They keep the courses they finished.');
     expect(text.includes('add them again')).toBe(canAddBack);
   });
 

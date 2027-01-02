@@ -59,6 +59,9 @@ export function renewCourse({ enrolments }: Session, courseId: string): Answer {
   if (held.renewing) {
     return conflict('running');
   }
+  if (held.unassigned) {
+    return conflict('not_assigned');
+  }
   const { certificateId, expiresOn } = held.certificate;
   if (Date.parse(expiresOn) - Date.parse(dayFrom(Date.now(), 0)) > RENEWAL_OPENS_DAYS * DAY_MS) {
     return conflict('too_early');
