@@ -30,6 +30,7 @@ export type CallName =
   | 'saveName'
   | 'ownSignIn'
   | 'choice'
+  | 'timeZone'
   | 'connections';
 
 export interface Session {

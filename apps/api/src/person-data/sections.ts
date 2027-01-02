@@ -22,6 +22,7 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['status', 'Status'],
       ['created_at', 'Added'],
       ['deactivated_at', 'Deactivated'],
+      ['time_zone', 'Time zone'],
     ],
   },
   last_activity: { title: 'Last activity', columns: [['last_active_at', 'Last active']] },

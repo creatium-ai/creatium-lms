@@ -21,6 +21,7 @@ import type { Api } from '../../http/route.js';
 import { registerCertificateDownloadRoutes } from '../certificate-download.js';
 import { registerCourseCertificateRoutes } from '../course-certificates.js';
 import { registerLearningRoutes } from '../learning.js';
+import { registerMyTimeZoneRoute } from '../my-time-zone.js';
 
 let t: OpenTestDb;
 let who: SeededEnrolment;
@@ -45,6 +46,7 @@ function register(api: Api) {
   });
   registerCourseCertificateRoutes(api, db);
   registerCertificateDownloadRoutes(api, db);
+  registerMyTimeZoneRoute(api, db);
 }
 
 function as(id = who.userId, organisationId = who.organisationId) {
@@ -210,6 +212,37 @@ describe('private course certificate', () => {
     expect(reply.body).toMatchObject({ certificateId: id, recipient: 'Amelia Rose' });
     await as().get(download(id)).expect(200);
   });
+
+  it.each([
+    ['02:00 in India', 'Asia/Calcutta', '2026-01-01T20:30:00Z', '2026-01-02', '2 January 2026'],
+    [
+      '20:00 in New York',
+      'America/New_York',
+      '2026-01-02T01:00:00Z',
+      '2026-01-01',
+      '1 January 2026',
+    ],
+  ])(
+    'shows the own day of the learner on the page and in the PDF: %s',
+    async (_when, timeZone, finished, completedOn, printed) => {
+      await name();
+      await enable();
+      await as().put('/me/time-zone').send({ timeZone }).expect(200);
+      await t.db
+        .update(schema.enrolments)
+        .set({ completedAt: new Date(finished) })
+        .where(eq(schema.enrolments.id, who.id));
+      // Somebody who looks from another zone, and the learner after a journey, read the same day.
+      await as(admin).put('/me/time-zone').send({ timeZone: 'Pacific/Auckland' }).expect(200);
+      for (const next of [timeZone, 'Pacific/Auckland']) {
+        await as().put('/me/time-zone').send({ timeZone: next }).expect(200);
+        const { body } = await as().get(lookup()).expect(200);
+        expect(body).toMatchObject({ completedOn });
+        const file = await as().get(download(body.certificateId)).expect(200);
+        expect((file.body as Buffer).toString('latin1')).toContain(`(Completed ${printed})`);
+      }
+    },
+  );
 
   it('expires the same award on both reads and denies its PDF at UTC midnight', async () => {
     await name();

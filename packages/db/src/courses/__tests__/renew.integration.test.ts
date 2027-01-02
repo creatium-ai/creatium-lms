@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, gt } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ENDED, setEnd } from '../../__tests__/access-end.js';
 import {
@@ -18,6 +18,7 @@ import {
 } from '../../__tests__/renewal-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import {
+  attempts,
   auditEvents,
   courseCertificateSettings,
   courses,
@@ -169,6 +170,22 @@ describe('the new certificate', () => {
       expiresOn: inAYear(dayIn(30)),
       recipient: 'Amelia Rose',
       withdrawnAt: null,
+    });
+  });
+
+  it('has the own day of the learner, at the end of a month too', async () => {
+    await certified(10);
+    await t.db.update(users).set({ timeZone: 'Asia/Kolkata' }).where(eq(users.id, who.userId));
+    await renew(t.db, who);
+    await launchCourse(t.db, who);
+    // 01:00 on 1 March in India.
+    await t.db
+      .update(attempts)
+      .set({ completedAt: new Date('2031-02-28T19:30:00Z'), progress: 1 })
+      .where(and(eq(attempts.enrolmentId, who.id), gt(attempts.number, 0)));
+    expect((await awardsOf(t.db, who))[1]).toMatchObject({
+      completedOn: '2031-03-01',
+      expiresOn: '2032-03-01',
     });
   });
 

@@ -47,8 +47,9 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
       `id organisation_id email display_name status deactivated_at source source_id scim_user_name
        scim_name scim_deleted_at created_at updated_at`,
     ),
-    // The id of an account on the old sign-in server. People get a new account on the new one.
-    leaves: columns('external_id linked_at'),
+    // The id of an account on the old sign-in server: people get a new account on the new one. Their
+    // browser says the time zone again when they next learn.
+    leaves: columns('external_id linked_at time_zone'),
   },
   {
     table: schema.companyPolicies,

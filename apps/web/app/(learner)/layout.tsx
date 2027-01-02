@@ -26,6 +26,7 @@ import { KeepTheme } from './_themes/kept-theme';
 import { FrameTheme } from './_themes/same-theme';
 import type { LearnerPerson, LearnerTheme } from './_themes/types';
 import { LearnerStateScreen } from './_ui/LearnerMessage';
+import { KeepTimeZone } from './_ui/KeepTimeZone';
 import { NoConnection } from './_ui/NoConnection';
 
 /** Asks for the picture behind the page before the style sheet does. */
@@ -97,6 +98,7 @@ const Unseen = ({
   <>
     <OrganizationIcon icon={icon} logo={logo} />
     <KeepTheme id={id} />
+    <KeepTimeZone />
     <NoConnection />
   </>
 );

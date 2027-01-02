@@ -38,6 +38,7 @@ import {
   makeCalendarLink,
 } from './calendar-link.ts';
 import { readOwnName, saveOwnName } from './own-name.ts';
+import { keepOwnTimeZone } from './own-time-zone.ts';
 import {
   disconnectOwnGoogle,
   readOwnSignIn,
@@ -100,6 +101,12 @@ const ROUTES: readonly Route[] = [
     path: /^\/me\/name$/,
     name: 'saveName',
     run: (c) => saveOwnName(c.session, c.body),
+  },
+  {
+    method: 'PUT',
+    path: /^\/me\/time-zone$/,
+    name: 'timeZone',
+    run: (c) => keepOwnTimeZone(c.body),
   },
   {
     method: 'GET',

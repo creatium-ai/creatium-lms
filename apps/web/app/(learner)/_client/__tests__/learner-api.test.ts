@@ -114,6 +114,18 @@ describe('what the browser sends to its own web server', () => {
     ]);
   });
 
+  it('says the time zone of the browser, naming nobody', async () => {
+    const answer = { timeZone: 'Asia/Kolkata' };
+    const fetcher = answerWith(json(200, answer));
+    expect(await saveMyTimeZone('Asia/Kolkata')).toEqual({ ok: true, data: answer });
+    const [url, init] = sent(fetcher);
+    expect([url, init.method, init.body]).toEqual([
+      '/learner-api/me/time-zone',
+      'POST',
+      JSON.stringify(answer),
+    ]);
+  });
+
   it('saves the course that was picked, also while the page is being left', async () => {
     const answer = { courseId: COURSE_ID };
     const fetcher = answerWith(json(200, answer));

@@ -75,6 +75,10 @@ const requests: Record<string, With | With[]> = {
   ),
   'GET /me/profile': at(() => '/me/profile'),
   'GET /me/name': at(() => '/me/name'),
+  'PUT /me/time-zone': at(
+    () => '/me/time-zone',
+    () => ({ timeZone: 'Asia/Kolkata' }),
+  ),
   'PUT /me/name': at(
     () => '/me/name',
     () => ({ displayName: 'New name' }),
