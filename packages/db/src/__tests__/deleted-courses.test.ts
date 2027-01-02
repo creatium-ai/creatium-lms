@@ -105,6 +105,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   'only published courses, and the database lets no deleted one be published': [
     'learning-paths/mine.ts NEXT_COURSE',
     'learning-paths/mine.ts findMyPath',
+    'learning-paths/report.ts progressOfAll',
     'learning-paths/standing.ts PROGRESS',
     'mail-queue/sendable.ts mayBeTold',
     // Each is a part of a statement that asks `MAY_LEARN`, or says why someone may not.
@@ -134,6 +135,12 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-pages/sweep.ts unusedPages',
     'lesson-pages/sweep.ts unusedPictures',
     'videos/in-use.ts isInUse',
+  ],
+  'the made-up company is written into an empty database, and none of its courses is deleted': [
+    'large-company/fill/courses.ts courses',
+    'large-company/fill/courses.ts items',
+    'large-company/fill/courses.ts modules',
+    'large-company/fill/learning.ts itemAttempts',
   ],
   'a category is counted for as long as a course of it can come back': [
     'courses/category-limit.ts countNew',

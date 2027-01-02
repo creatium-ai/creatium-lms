@@ -11,7 +11,10 @@ export interface Operator {
 }
 
 // A checkout's file supplies only the address. It cannot authorise a command.
-export function databaseUrl(addressFrom: string | undefined, deps: Operator) {
+export function databaseUrl(
+  addressFrom: string | undefined,
+  deps: Pick<Operator, 'env' | 'readFile'>,
+) {
   const own = deps.env.DATABASE_URL;
   if (own || !addressFrom) {
     return own;
