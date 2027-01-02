@@ -7,6 +7,8 @@ export const List = styled('ul')(({ theme }) => ({
   listStyle: 'none',
   margin: 0,
   padding: 0,
+  // A link is taller than its words, to be easy to tap. Without this the box looks empty below them.
+  '&:last-child': { marginBottom: -12 },
   '& > li': {
     display: 'flex',
     flexWrap: 'wrap',
