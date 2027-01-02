@@ -12,6 +12,15 @@ export const stillOpen = (enrolment: SQL = sql`e`): SQL =>
   sql`(${enrolment}.ends_at is null or ${enrolment}.ends_at > now())`;
 
 /**
+ * Whether someone still gives the course to the person: by hand, by a rule or by a learning path.
+ * A finished one stays theirs when nobody does any more.
+ */
+export const stillAssigned = (enrolment: SQL = sql`e`): SQL<boolean> =>
+  sql<boolean>`(${enrolment}.by_hand or exists (select 1 from enrolment_rule_matches given
+    where given.organisation_id = ${enrolment}.organisation_id
+      and given.course_id = ${enrolment}.course_id and given.user_id = ${enrolment}.user_id))`;
+
+/**
  * For a write that is checked first and written after: holds the enrolment to the end of the
  * transaction, so that taking the person out, or changing their end, waits for the write. False
  * when either had happened already. Take it after the attempt's rows, the order of every writer.

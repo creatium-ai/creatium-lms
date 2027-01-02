@@ -65,6 +65,8 @@ export interface MockEnrolment {
   completedDay?: string;
   /** The newest they have from it, where a test gave them one. */
   certificate?: MockCertificate;
+  /** Nobody assigns it to them any more: they keep it for having finished it. */
+  unassigned?: true;
   /** They take it again for the next one. */
   renewing?: true;
   removed: boolean;

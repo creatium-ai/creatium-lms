@@ -225,7 +225,7 @@ describe('the row of such a rule', () => {
     );
     expect(
       question.getByText(
-        'People who got this course only from this rule lose it. What they did is kept.',
+        'People who got this course only from this rule lose it, and what they did is kept. People who finished it keep it.',
       ),
     ).toBeTruthy();
     fireEvent.click(question.getByRole('button', { name: 'Remove' }));

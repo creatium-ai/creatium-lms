@@ -52,7 +52,8 @@ const award = (recipient: string | null) => ({
 export function awardFrom({ displayName, enrolments }: Session, courseId: string) {
   const held = enrolments.find(({ course }) => course.id === courseId);
   if (held?.certificate) {
-    return { ...award(displayName), course: held.course.title, ...held.certificate };
+    const ended = held.unassigned ? { canRenew: false } : {};
+    return { ...award(displayName), course: held.course.title, ...held.certificate, ...ended };
   }
   return courseId === MODULE_COURSES.grown ? award(displayName) : null;
 }

@@ -3,7 +3,7 @@ import {
   CertificateParams,
   CourseCertificate,
   CourseParams,
-  MyCourseCertificate,
+  NewestCourseCertificate,
 } from '@open-lms/contracts';
 import { ownCompletedCertificate, type Database } from '@open-lms/db';
 import { z } from 'zod';
@@ -46,7 +46,7 @@ async function owned(
     withdrawn: false,
     shared: false,
   };
-  return { certificateId: row.certificateId, record };
+  return { certificateId: row.certificateId, record, assigned: row.assigned };
 }
 
 function registerDownload(api: Api, db: () => Database) {
@@ -93,12 +93,13 @@ export function registerCertificateDownloadRoutes(api: Api, db: () => Database):
     path: '/me/courses/:courseId/certificate',
     access: 'signed-in',
     params: CourseParams,
-    response: MyCourseCertificate.extend(CertificateParams.shape),
+    response: NewestCourseCertificate,
     errors: ['not_found'],
     cacheControl: 'private, no-store',
     handler: async ({ principal, params }) => {
-      const { certificateId, record } = await owned(db(), principal, params);
-      return { certificateId, ...certificateDetails(record, new Date()) };
+      const { certificateId, record, assigned } = await owned(db(), principal, params);
+      const details = certificateDetails(record, new Date());
+      return { certificateId, ...details, ...(assigned ? {} : { canRenew: false as const }) };
     },
   });
   registerDownload(api, db);

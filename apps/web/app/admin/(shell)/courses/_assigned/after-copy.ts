@@ -8,7 +8,8 @@ export const AFTER_COPY = {
   enrolledChoice: 'People enrolled in a course',
   enrolledField: 'The course they are in',
   gone: 'One of the two courses no longer exists. Choose another one.',
-  removeBody: 'People who got this course only from this rule lose it. What they did is kept.',
+  removeBody:
+    'People who got this course only from this rule lose it, and what they did is kept. People who finished it keep it.',
 } as const;
 
 const FINISHING = {

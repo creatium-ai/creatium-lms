@@ -521,14 +521,14 @@ describe('taking away a course that was finished long ago', () => {
     expect(await isLostNow(userId, basics)).toBe(true);
   });
 
-  it('is recorded as of now when the rule that gave it ends', async () => {
+  it('does not happen when the rule that gave it ends', async () => {
     const userId = await finished();
     const ruleId = idOf(await create());
     await finish(userId, next, { completedAt: daysAgo(100) });
 
     await drop(ruleId);
 
-    expect(await isLostNow(userId, next)).toBe(true);
+    expect(await standing(t.db, next)).toEqual([userId]);
   });
 });
 

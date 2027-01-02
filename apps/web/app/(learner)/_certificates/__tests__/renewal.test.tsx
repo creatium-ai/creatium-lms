@@ -71,6 +71,14 @@ describe('when a certificate can be renewed', () => {
     expect(isRenewable(expiresOn, new Date(now))).toBe(can);
   });
 
+  it('offers nothing for a course that nobody assigns to them any more', async () => {
+    held = { ...award, canRenew: false };
+    show();
+    expect(await screen.findByRole('button', { name: 'Certificate' })).toBeTruthy();
+    expect(screen.getByText(/Expires on/)).toBeTruthy();
+    expect(button('Renew')).toBeNull();
+  });
+
   it('says when it expires, and offers nothing while that is far away', async () => {
     held = { ...award, expiresOn: '2027-09-28' };
     show();

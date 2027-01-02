@@ -18,7 +18,7 @@ export const MARK_COPY = {
   undo: 'Undo completion',
   // The page doesn't know whether a course comes after this one, so this is true without one too.
   undoBody:
-    'Their progress goes back to what they did in the lessons. If completing it gave them another course, that one goes too, unless something else gives it. What they did in it is kept.',
+    'Their progress goes back to what they did in the lessons. If completing it gave them another course, that one goes too, unless they finished it or something else gives it. If this course is assigned to them no more, it goes as well. What they did is kept.',
   /** The names of two facts in the person's dialog. */
   markedBy: 'Marked by',
   why: 'Reason',

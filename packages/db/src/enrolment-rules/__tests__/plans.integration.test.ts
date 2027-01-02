@@ -107,6 +107,27 @@ describe('applying rules, when Postgres would rather take a nested loop', () => 
   );
 });
 
+// Postgres guesses how many people there are from how wide their rows are. Two more columns were
+// once enough to make it take that loop.
+describe('applying rules, with more columns about people', () => {
+  const PEOPLE = 500;
+
+  it('never compares each person with each', async () => {
+    await t.db.execute(sql`alter table users add column one_more text, add column another text`);
+    const { course, rule, noRule } = await organisationOf(PEOPLE);
+    await t.db.execute(sql`select set_config('enable_hashjoin', 'off', false),
+      set_config('enable_mergejoin', 'off', false)`);
+    const work: Record<string, Work> = {};
+
+    work.enrolled = await t.workOf(rule('group'));
+    work.removed = await t.workOf(noRule);
+    work.back = await t.workOf(rule('group'));
+
+    expect(await standing(t.db, course)).toHaveLength(PEOPLE);
+    expect(tooMuch(work, PEOPLE)).toEqual([]);
+  });
+});
+
 // Each of these once made an apply take the better part of a minute.
 describe('applying rules to thousands of people, when Postgres last looked', () => {
   const PEOPLE = 6000;
@@ -123,6 +144,22 @@ describe('applying rules to thousands of people, when Postgres last looked', () 
     expect(await standing(t.db, course)).toEqual([]);
     work.back = await t.workOf(rule('group'));
 
+    expect(await standing(t.db, course)).toHaveLength(PEOPLE);
+    expect(tooMuch(work, PEOPLE)).toEqual([]);
+  });
+
+  it('at one person who finished: all who finished keep it, and nothing is left to do', async () => {
+    await t.db.execute((await organisationOf(1)).rule('group'));
+    await analyse();
+    const { org, course, rule, noRule, everything } = await organisationOf(PEOPLE);
+    await t.db.execute(rule('group'));
+    await t.db.execute(sql`update enrolments set completed_at = now() where course_id = ${course}`);
+    const work: Record<string, Work> = {};
+
+    work.kept = await t.workOf(noRule);
+    work.checked = await t.workOf(everything);
+
+    expect(await applyAll(t.db, org)).toEqual(NOTHING);
     expect(await standing(t.db, course)).toHaveLength(PEOPLE);
     expect(tooMuch(work, PEOPLE)).toEqual([]);
   });

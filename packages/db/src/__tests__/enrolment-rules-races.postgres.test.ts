@@ -433,6 +433,27 @@ describe.skipIf(!url)(
       expect(await owed()).toEqual(NOTHING);
     });
 
+    it('keeps the course of who finishes it while they leave the group, and of nobody else', async () => {
+      await fresh();
+      const group = await newGroup();
+      await rule(ofGroup(group));
+      for (let round = 0; round < ROUNDS; round += 1) {
+        const leaver = await newPerson();
+        await join(group, leaver);
+
+        const [finished] = await Promise.all([
+          pg.pool.query(
+            'update enrolments set completed_at = now() where user_id = $1 and removed_at is null',
+            [leaver],
+          ),
+          leave(group, leaver),
+        ]);
+
+        expect((await standing()).includes(leaver)).toBe(finished.rowCount === 1);
+      }
+      expect(await owed()).toEqual(NOTHING);
+    });
+
     it('keeps a person enrolled by hand while the rule that covered them lets go', async () => {
       await fresh();
       const group = await newGroup();

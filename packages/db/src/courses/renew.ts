@@ -7,7 +7,7 @@ import {
   courseRenewals,
 } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { stillOpen } from './access.js';
+import { stillAssigned, stillOpen } from './access.js';
 import { holdCourse } from './launch.js';
 import { rowsOf } from './raw.js';
 
@@ -20,6 +20,7 @@ export type RenewalRefusal =
   | 'no_certificate'
   | 'no_expiry'
   | 'running'
+  | 'not_assigned'
   | 'too_early';
 
 export type RenewalResult =
@@ -38,6 +39,7 @@ interface Asked {
 interface Standing {
   id: string;
   open: boolean;
+  assigned: boolean;
   running: boolean;
 }
 
@@ -56,7 +58,8 @@ async function holdRound(tx: Transaction, { id, organisationId }: Renewer, cours
   // Asked once both are held: another renewal may have begun while this waited.
   const [standing] = await rowsOf<Standing>(
     tx,
-    sql`select e.id::text as "id", ${stillOpen()} as "open", exists (
+    sql`select e.id::text as "id", ${stillOpen()} as "open",
+          ${stillAssigned()} as "assigned", exists (
           select 1 from course_renewals r where r.enrolment_id = e.id and r.finished_at is null
         ) as "running"
         from enrolments e join users u on u.id = e.user_id and u.status = 'active'
@@ -106,6 +109,10 @@ async function toRenew(tx: Transaction, standing: Standing, asked: Asked) {
   }
   if (standing.running) {
     return 'running';
+  }
+  // Theirs for having finished it. One that began before that can still be finished.
+  if (!standing.assigned) {
+    return 'not_assigned';
   }
   return Number(daysLeft) > asked.opensDays ? 'too_early' : { certificateId, expiresOn };
 }

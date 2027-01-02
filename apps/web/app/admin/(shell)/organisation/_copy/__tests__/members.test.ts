@@ -5,7 +5,7 @@ import { memberChangeDone, memberResultCopy, removeText } from '../members';
 describe('what removing a person from a unit is said to do', () => {
   it('says they leave this unit only and may be left in none, as the API does it', () => {
     expect(removeText([])).toBe(
-      'They leave this team only and are not moved to another: if it is the only team they are in, they will be in none until someone adds them to one. Courses they have only through this team are taken away, and their progress is kept.',
+      'They leave this team only and are not moved to another: if it is the only team they are in, they will be in none until someone adds them to one. Courses they have only through this team are taken away, and their progress is kept. They keep the courses they finished.',
     );
   });
 

@@ -257,6 +257,20 @@ describe('private course certificate', () => {
     await as().get(url).expect(404);
   });
 
+  it('stays with who finished when nobody assigns the course any more, with nothing to renew', async () => {
+    const id = await earn();
+    expect((await as().get(lookup()).expect(200)).body).not.toHaveProperty('canRenew');
+
+    await t.db
+      .update(schema.enrolments)
+      .set({ byHand: false })
+      .where(eq(schema.enrolments.id, who.id));
+
+    const { body } = await as().get(lookup()).expect(200);
+    expect(body).toMatchObject({ certificateId: id, status: 'valid', canRenew: false });
+    await as().get(download(id)).expect(200);
+  });
+
   it('denies a deactivated account even with an old session and known award ID', async () => {
     const url = download(await earn());
     await deactivate(t.db, who.userId);

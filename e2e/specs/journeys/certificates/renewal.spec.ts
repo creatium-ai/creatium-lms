@@ -86,3 +86,41 @@ for (const theme of LEARNER_THEMES) {
     });
   });
 }
+
+for (const theme of LEARNER_THEMES) {
+  test(`who leaves the team keeps the finished course, with nothing to renew: ${theme}`, async ({
+    pageExpecting,
+    request,
+    signInAs,
+  }) => {
+    // The renewal that is refused below.
+    const page = await pageExpecting([/HTTP 409: .*\/certificate\/renewal/, /status of 409/]);
+    await pickTheme(request, await signInAs('admin'), theme);
+    const token = await signInAs('modules-path-learner');
+    await change(request, token, { action: 'certificate-ends', courseId: COURSE, count: 20 });
+    const learner = new LearnerModulesPage(page);
+    await learner.openCourse(COURSE);
+    await expect(learner.button('Renew')).toBeVisible();
+
+    await change(request, token, { action: 'end-assignment', courseId: COURSE });
+
+    await test.step('a page that was open says why', async () => {
+      await learner.button('Renew').click();
+      const question = page.getByRole('alertdialog', { name: 'Renew your certificate?' });
+      await question.getByRole('button', { name: 'Renew' }).click();
+      await expect(question.getByRole('alert')).toContainText('no longer assigned to you');
+      await question.getByRole('button', { name: 'Cancel' }).click();
+    });
+
+    for (const size of [PHONE, DESKTOP]) {
+      await page.setViewportSize(size);
+      await learner.openCourse(COURSE);
+      await expect(learner.button('Certificate')).toBeVisible();
+      await expect(learner.main).toContainText(`Expires on ${dayIn(20)}`);
+      await expect(learner.button('Renew')).toHaveCount(0);
+      await untilStill(page);
+      await expectNoHorizontalOverflow(page);
+      await expectNoA11yViolations(page);
+    }
+  });
+}

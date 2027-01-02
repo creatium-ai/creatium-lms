@@ -18,7 +18,8 @@ export const CATEGORY_COPY = {
   saving: 'Assigning',
   cancel: 'Cancel',
   remove: 'Remove',
-  removeBody: 'People who have these courses only through this lose them. What they did is kept.',
+  removeBody:
+    'People who have these courses only through this lose them, and what they did is kept. People who finished one of them keep it.',
   more: 'There are more than can be shown here.',
 } as const;
 

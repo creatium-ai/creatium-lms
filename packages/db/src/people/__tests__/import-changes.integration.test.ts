@@ -65,6 +65,16 @@ const everything = async () => [
   await auditAbout(t.db, ada),
   await auditAbout(t.db, org),
 ];
+/** Courses that the team gives to whoever is in it. */
+const coursesOf = async (orgUnitId: string) => {
+  const given = [await seedCourse(t.db, org), await seedCourse(t.db, org)];
+  for (const courseId of given) {
+    await t.db
+      .insert(enrolmentRules)
+      .values({ organisationId: org, courseId, kind: 'unit', orgUnitId });
+  }
+  return given;
+};
 const invite = (userId: string) =>
   t.db.insert(personInvites).values({
     organisationId: org,
@@ -76,6 +86,25 @@ const invite = (userId: string) =>
   });
 
 describe('changing people who are here', () => {
+  it('leaves someone who moves the course they finished in the old team, and no other', async () => {
+    const [old, unitId] = [await seedUnit(t.db, org), await seedUnit(t.db, org)];
+    const [finished, begun] = await coursesOf(old);
+    const [there] = await coursesOf(unitId);
+    await place(old);
+    await t.db
+      .update(enrolments)
+      .set({ completedAt: new Date() })
+      .where(eq(enrolments.courseId, finished));
+
+    expect(await run([await changeOf({ unitId })])).toMatchObject({ ok: true, changed: 1 });
+
+    const rows = await t.db.select().from(enrolments).where(eq(enrolments.userId, ada));
+    const held = rows.filter(({ removedAt }) => removedAt === null).map((row) => row.courseId);
+    expect(held).toContain(finished);
+    expect(held).toContain(there);
+    expect(held).not.toContain(begun);
+  });
+
   it('replaces the name, moves to the team and adds the role, with the records of a change by hand', async () => {
     const [old, unitId] = [await seedUnit(t.db, org), await seedUnit(t.db, org)];
     await place(old);

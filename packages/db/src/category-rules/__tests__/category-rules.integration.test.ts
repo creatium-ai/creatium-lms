@@ -138,7 +138,9 @@ describe('a rule that gives a category', () => {
     expect(await standing(t.db, one)).toEqual([member, late].sort());
   });
 
-  it('takes a course that moves out of it, but never what was completed', async () => {
+  it('takes a course that moves out of it from those who have not completed it', async () => {
+    const open = await seedPerson(t.db, org, { status: 'active' });
+    await joinGroup(t.db, { organisationId: org, userId: open }, group);
     const one = await course('Safety');
     await course('Safety');
     await create();
@@ -147,8 +149,8 @@ describe('a rule that gives a category', () => {
     await updateCourse(t.db, actor, one, { category: 'Sales' });
 
     const row = await enrolmentOf(t.db, member, one);
-    expect(row.removedAt).not.toBeNull();
     expect(row.completedAt).not.toBeNull();
+    expect(await standing(t.db, one)).toEqual([member]);
     expect(await rulesOf(one)).toEqual([]);
   });
 

@@ -43,6 +43,7 @@ export type Control =
     }
   | { action: 'unpublish' | 'remove' | 'replace-file' | 'mark-complete'; courseId: string }
   | { action: 'certificate-ends'; courseId: string; count: number }
+  | { action: 'end-assignment'; courseId: string }
   | { action: 'set-due'; courseId: string; dueAt: string }
   | { action: 'set-course-titles'; title: string }
   | { action: 'set-end'; courseId: string; endsAt: string | null }

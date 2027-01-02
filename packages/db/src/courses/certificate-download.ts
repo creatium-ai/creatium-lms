@@ -2,6 +2,7 @@ import { and, desc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { courses, enrolments, organisations, users } from '../schema.js';
 import { courseCertificates as awards } from '../schema/course-certificates.js';
 import type { Database } from '../sign-in.js';
+import { stillAssigned } from './access.js';
 import { visibleTo, type Learner } from './my-course.js';
 import { notDeleted } from './not-deleted.js';
 
@@ -22,6 +23,7 @@ async function issued(db: Database, who: Request) {
       completedOn: awards.completedOn,
       expiresOn: awards.expiresOn,
       courseId: courses.id,
+      assigned: stillAssigned(sql`${enrolments}`),
     })
     .from(awards)
     .innerJoin(enrolments, eq(enrolments.id, awards.enrolmentId))

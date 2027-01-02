@@ -22,6 +22,8 @@ const REASONS: Readonly<Record<Said, string>> = {
   certificates_off: 'This course does not give certificates any more.',
   no_certificate: 'You have no certificate from this course to renew.',
   no_expiry: 'Your certificate does not expire, so there is nothing to renew.',
+  not_assigned:
+    'This course is no longer assigned to you, so there is nothing to renew. You keep what you finished.',
   too_early: `You can renew from ${RENEWAL_OPENS_DAYS} days before your certificate expires.`,
 };
 const NOT_YOURS = 'You are not enrolled in this course any more.';

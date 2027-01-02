@@ -1,9 +1,17 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCourse, seedEnrolment, type SeededEnrolment } from '../../__tests__/course-seeds.js';
-import { enrolmentOf, seedRule, standing } from '../../__tests__/enrolment-rules.js';
+import {
+  dropRule,
+  enrolmentOf,
+  finishCourse,
+  seedRule,
+  standing,
+} from '../../__tests__/enrolment-rules.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import { type AuditActor } from '../../audit.js';
 import { companiesOwedCourses } from '../../enrolment-rules/index.js';
+import { enrolments } from '../../schema.js';
 import { markComplete, takeBackMark } from '../completion-mark.js';
 import { enrol, removeEnrolment } from '../enrolments.js';
 import { launchCourse } from '../launch.js';
@@ -80,6 +88,28 @@ describe('taking the mark back', () => {
     await enrol(t.db, target);
     expect(await takeBack()).toMatchObject({ status: 'taken_back' });
     expect(await removeEnrolment(t.db, target)).toMatchObject({ status: 'removed' });
+    expect(await standing(t.db, next)).toEqual([]);
+  });
+
+  it('leaves the next one to someone who finished that one', async () => {
+    await mark();
+    await finishCourse(t.db, { organisationId: org, userId: who.userId, courseId: next });
+    await takeBack();
+    expect(await standing(t.db, next)).toEqual([who.userId]);
+  });
+
+  it('takes the course itself from someone who kept it only for the mark', async () => {
+    const rule = await seedRule(t.db, org, who.courseId, { kind: 'organisation' });
+    await t.db.update(enrolments).set({ byHand: false }).where(eq(enrolments.id, who.id));
+    await mark();
+    await dropRule(t.db, rule);
+    expect(await standing(t.db, who.courseId)).toEqual([who.userId]);
+
+    expect(await takeBack()).toMatchObject({
+      status: 'taken_back',
+      enrolment: { completedAt: null, removedAt: expect.any(Date) as Date },
+    });
+    expect(await standing(t.db, who.courseId)).toEqual([]);
     expect(await standing(t.db, next)).toEqual([]);
   });
 
