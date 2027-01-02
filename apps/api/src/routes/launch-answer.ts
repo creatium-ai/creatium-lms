@@ -10,6 +10,7 @@ import {
 } from '@open-lms/db';
 import { type Log } from '../http/request-context.js';
 import { playbackFor } from '../videos/playback.js';
+import { forLearner } from './collection-values.js';
 import { toAttemptProgress, toContent } from './course-shapes.js';
 
 type Launched = Extract<LaunchResult, { status: 'launched' }>;
@@ -52,7 +53,9 @@ export async function launchAnswer(
   const { videoId } = opened;
   const files = videoId ? await videoFiles(db, owner.organisationId, [videoId]) : undefined;
   const lessonFile = await fileOf(db, owner, item);
-  const content = toContent({ ...course, ...item }, files?.get(videoId ?? ''), lessonFile);
+  const content = forLearner(
+    toContent({ ...course, ...item }, files?.get(videoId ?? ''), lessonFile),
+  );
   if (!content) {
     return undefined;
   }

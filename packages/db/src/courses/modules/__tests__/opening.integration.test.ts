@@ -14,9 +14,9 @@ beforeAll(async () => {
 });
 afterAll(() => t.close());
 
-const DAY: Opening = { opensAt: new Date('2095-01-05T14:00:00Z'), opensAfterDays: null };
-const WEEK: Opening = { opensAt: null, opensAfterDays: 7 };
-const NEVER: Opening = { opensAt: null, opensAfterDays: null };
+const DAY: Partial<Opening> = { opensAt: new Date('2095-01-05T14:00:00Z'), opensAfterDays: null };
+const WEEK: Partial<Opening> = { opensAt: null, opensAfterDays: 7 };
+const NEVER: Partial<Opening> = { opensAt: null, opensAfterDays: null };
 
 /** Saves the course as its author sends it, with these days or without any. */
 const save = (

@@ -1,4 +1,5 @@
 import { LessonOpening, MAX_OPENS_AFTER_DAYS, USUAL_YEARS } from '@open-lms/contracts';
+import { whenOf, whenValues, wrongIn, type WhenValues } from './conditions';
 
 /** When a lesson or a module opens, as a draft has it. Null or left out: from the start. */
 export type DraftOpening = LessonOpening | null | undefined;
@@ -27,6 +28,8 @@ export interface OpeningValues {
   /** "2027-01-05T09:00" on the clock of whoever types it. */
   local: string;
   days: string;
+  /** What comes before it, besides. */
+  when: WhenValues;
 }
 
 const LOCAL_LENGTH = '2027-01-05T09:00'.length;
@@ -38,13 +41,13 @@ function localOf(iso: string): string {
 }
 
 export function openingValues(opens: DraftOpening): OpeningValues {
-  const empty = { way: 'start', local: '', days: '' } as const;
-  if (!opens) {
-    return empty;
+  const empty = { local: '', days: '', when: whenValues(opens?.when) };
+  if (opens && 'at' in opens) {
+    return { ...empty, way: 'day', local: localOf(opens.at) };
   }
-  return 'at' in opens
-    ? { ...empty, way: 'day', local: localOf(opens.at) }
-    : { ...empty, way: 'after', days: String(opens.afterDays) };
+  return opens && 'afterDays' in opens
+    ? { ...empty, way: 'after', days: String(opens.afterDays) }
+    : { ...empty, way: 'start' };
 }
 
 /** `opens` is only null where it takes one away. */
@@ -56,7 +59,7 @@ export const openingError = (check: OpeningCheck): { opens?: string } =>
 /** The same minute as before is no change, whatever its seconds were. */
 function checkDay(local: string, was: DraftOpening): OpeningCheck {
   if (was && 'at' in was && localOf(was.at) === local) {
-    return { ok: true, opens: was };
+    return { ok: true, opens: { at: was.at } };
   }
   const date = new Date(local);
   if (Number.isNaN(date.getTime())) {
@@ -68,10 +71,10 @@ function checkDay(local: string, was: DraftOpening): OpeningCheck {
     : { ok: false, error: OPENING_COPY.dayWrong };
 }
 
-/** What was typed. */
-export function checkOpening(values: OpeningValues, was: DraftOpening): OpeningCheck {
+/** The date as typed. */
+function checkDate(values: OpeningValues, was: DraftOpening): OpeningCheck {
   if (values.way === 'start') {
-    return { ok: true, opens: was ? null : undefined };
+    return { ok: true, opens: undefined };
   }
   if (values.way === 'after') {
     const days = values.days.trim();
@@ -81,6 +84,26 @@ export function checkOpening(values: OpeningValues, was: DraftOpening): OpeningC
       : { ok: false, error: OPENING_COPY.daysWrong };
   }
   return checkDay(values.local, was);
+}
+
+/** Whether the date is what has to be put right first. */
+export const isDateWrong = (values: OpeningValues): boolean => !checkDate(values, null).ok;
+
+/** What was typed: a date, what comes before it, both or neither. */
+export function checkOpening(values: OpeningValues, was: DraftOpening): OpeningCheck {
+  const date = checkDate(values, was);
+  if (!date.ok) {
+    return date;
+  }
+  const error = values.when.rows.map(wrongIn).find(Boolean);
+  if (error) {
+    return { ok: false, error };
+  }
+  const when = whenOf(values.when);
+  if (when) {
+    return { ok: true, opens: { ...date.opens, when } };
+  }
+  return { ok: true, opens: date.opens ?? (was ? null : undefined) };
 }
 
 export const sameOpening = (one: DraftOpening, other: DraftOpening): boolean =>

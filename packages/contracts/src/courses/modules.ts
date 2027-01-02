@@ -46,14 +46,40 @@ export type ItemParams = z.infer<typeof ItemParams>;
 /** The longest a lesson can stay closed after someone starts the course: two years. */
 export const MAX_OPENS_AFTER_DAYS = 730;
 
-/** When learners can open a lesson, or those of a module. When both say it, the later one counts. */
+/** The most things one lesson or module can wait for. */
+export const MAX_OPENING_CONDITIONS = 10;
+
+/** One thing of the same course that is done first. What is not there any more asks for nothing. */
+export const OpeningCondition = z.union([
+  /** A lesson is completed, or its score is at least so many percent. Then it need not be done. */
+  z.strictObject({ lesson: z.guid(), percent: z.int().min(1).max(100).optional() }),
+  /** Every required lesson of a module is completed. */
+  z.strictObject({ module: z.guid() }),
+]);
+export type OpeningCondition = z.infer<typeof OpeningCondition>;
+
+export const OpensWhen = z.strictObject({
+  /** All of the conditions, or any one of them. */
+  match: z.enum(['all', 'any']),
+  conditions: z.array(OpeningCondition).min(1).max(MAX_OPENING_CONDITIONS),
+});
+export type OpensWhen = z.infer<typeof OpensWhen>;
+
+const when = { when: OpensWhen.optional() };
+
+/**
+ * When learners can open a lesson, or those of a module: after a day, and when other things are
+ * done. What both the lesson and its module say must be met. Who started a lesson keeps it open.
+ */
 export const LessonOpening = z.union([
-  /** At this moment, for everyone. */
+  /** From this moment, for everyone. */
   z.strictObject({
     at: z.iso.datetime().refine(hasUsualYear, `The day has to be ${USUAL_YEARS}`),
+    ...when,
   }),
   /** So many days of 24 hours after the learner was enrolled. */
-  z.strictObject({ afterDays: z.int().min(0).max(MAX_OPENS_AFTER_DAYS) }),
+  z.strictObject({ afterDays: z.int().min(0).max(MAX_OPENS_AFTER_DAYS), ...when }),
+  z.strictObject({ when: OpensWhen }),
 ]);
 export type LessonOpening = z.infer<typeof LessonOpening>;
 

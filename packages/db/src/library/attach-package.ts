@@ -163,6 +163,10 @@ async function attach(tx: Transaction, actor: AuditActor, request: Attach) {
   return attachEntries(tx, actor, request, item.kind, entries);
 }
 
+/** A content package is the only lesson of its upload, so the first says it for all. */
+const versionOf = ([first]: readonly Entry[]) =>
+  first.kind === 'scorm' ? first.row.scormVersion : undefined;
+
 async function attachEntries(
   tx: Transaction,
   actor: AuditActor,
@@ -175,6 +179,7 @@ async function attachEntries(
     courseId,
     moduleId,
     kind,
+    scormVersion: versionOf(entries),
     groups: [{ title: null, lessons: entries.map(({ row }) => ({ title: row.title })) }],
   });
   if (placed.status !== 'placed') {

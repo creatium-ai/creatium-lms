@@ -131,7 +131,7 @@ async function save(tx: Transaction, actor: PeopleActor, draft: Draft, selected:
   }
   await sendIfDue(tx, organisationId, row.id);
   await recordAudit(tx, actor, { action: created, targetId: row.id, details: { title } });
-  return (await listNotifications(tx, organisationId, { limit: 1 }, row.id))[0];
+  return (await listNotifications(tx, organisationId, { limit: 1, id: row.id }))[0];
 }
 
 /**

@@ -33,13 +33,14 @@ it, so has the file. Give the file only to people who may see that.
 
 The file keeps the chapter order, titles and pictures in the page JSON. Its optional `book` index
 (version 1) gives each chapter a stable ID, a level (1 or 2) and the zero-based position of its
-title heading. Use an LMS version that supports books to open or import one. A book holds up to
+title heading. A chapter of a branching page also has its `choices`, each with a `label` and the ID of
+the chapter it goes to. Use an LMS version that supports books to open or import one. A book holds up to
 100 entries with titles of up to 200 characters. All chapters together share the page limits of
 200,000 JSON characters, 50 pictures, 20 videos and 10 embeds. Books cannot include SCORM packages.
 
 ## What is not
 
-- Learners, their progress and scores, who the course is assigned to, and due dates.
+- Learners, their progress and scores, what they added to a collection, who the course is assigned to, and due dates.
 - Who made the course, and when. The file has no names of people and no ids of the LMS.
 - What a coach or roleplay may read about a learner. It is decided for each course.
 - Older versions of a package, and lessons that were taken out.
@@ -48,6 +49,9 @@ title heading. Use an LMS version that supports books to open or import one. A b
 - Lessons that open an outside tool (LTI). A tool is registered in each LMS, so the new course does not
   have them. The page names each with its module, so that someone can add them again. In the API it is
   `toolsLeftOut`.
+- The [meeting room](online-meetings.md) of a date, where the new company has no meeting server. The date
+  comes without it. A date that had no other place says "To be announced", until someone gives it a place or
+  a link. The page names each session. In the API it is `roomsLeftOut`.
 
 ## Bringing it in
 
@@ -100,6 +104,36 @@ The page lists it by why, and the API answers it in `leftOut`: `count` says how 
   many pictures pasted into its text, is left out and named. A backup with links in it, or with names
   that lead out of it, is refused.
 
+## Files the LMS makes by itself
+
+Off until someone with `platform.manage` turns it on in **Settings > Course backups**: weekly or monthly,
+with 1 to 12 files to keep of each course.
+
+- Each one is the same file as the download, so learners and their records are never in it.
+- They are in the video storage of the LMS, under `course-backups/<organisation>/<file>`, and count
+  towards what the company may store. They are never public.
+- When a course has as many as are kept, its next file replaces the oldest automatic one of that course.
+  Nothing else is ever removed by itself. A lower number counts from the next new file of each course.
+- A course that did not change gets no second file. What a lesson opens in an outside tool is sealed anew
+  for each file, so it is compared as it is before that.
+- A full company still gets a new file when it takes the place of an old one and is no larger.
+- A course made after a round began gets its first file in the next round.
+- Turning it off keeps the files. So does deleting a course, for good too: the list then says so.
+- An admin can delete one file, after a question. It is in the audit log. Storage has it until the next
+  run of the job, within 15 minutes.
+- **Restore** makes a new draft by the rules of [Bringing it in](#bringing-it-in), once per `key`.
+  It never changes the course that is there. Downloading and restoring need `courses.manage`, and a
+  download is in the audit log.
+- The choice and the files stay behind when a company moves to another server.
+
+| Route                                                                   | Access            |
+| ----------------------------------------------------------------------- | ----------------- |
+| `GET`, `PUT /course-backups/settings`                                   | `platform.manage` |
+| `GET /course-backups`, `DELETE /course-backups/:id`                     | `platform.manage` |
+| `GET /course-backups/:id/file`, `POST /course-backups/:id/restore?key=` | `courses.manage`  |
+
+See [background jobs](background-jobs.md) for how it runs.
+
 ## Limits
 
 - **512 MiB** for one file, with 20,000 files and 20,000 folders in it. A course that would be larger is
@@ -144,8 +178,16 @@ The LMS writes the lowest version that says what the course has, so that older i
 an update. Version 2 has a SCORM package inside a written lesson. Version 3 has an uploaded video as a
 lesson of a module. Version 4 has a PDF, Word file or slide deck as a lesson. Version 5 has a SCORM
 package that says which lessons to finish first. Version 6 has an optional lesson. Version 7 has a
-hidden lesson or module. Version 8 has a day that a lesson or a module opens. Other courses still use
-version 1. All eight can be imported.
+hidden lesson or module. Version 8 has a day that a lesson or a module opens. Version 10 has a classroom
+session, with its dates to come and nobody who signed up. Version 11 has such a date in the
+[meeting room](online-meetings.md). Version 12 has a lesson of questions. Version 13 has a
+collection: its form and settings, never what people added to it. Version 14 has what comes before a
+lesson or a module; it names them by their number in the course, from 1. Other courses still use
+version 1. Every version up to 14 can be imported.
+
+Questions that a lesson has chosen are in the file with their right answers, and go into the question
+bank of the LMS that imports it. For a lesson that takes questions of a category, the file has only the
+name of the category: write questions under that name after the import.
 
 A file in which every lesson is optional is refused. When the only required lesson opened an outside tool
 that is left out, the draft is made and the answer names the tool. Make another lesson required before you

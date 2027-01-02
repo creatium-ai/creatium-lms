@@ -1,10 +1,12 @@
-import { type LessonGroup } from '@open-lms/db';
+import { type PackagePage } from '@open-lms/contracts';
+import { fileOfHref, type LessonGroup } from '@open-lms/db';
 import { scorm } from '@open-lms/standards';
+import { readContentPackage } from './content-package.js';
 import { type PackageManifest } from './import.js';
 import { allScos, lessonGroups, type Sco, type Tree } from './lessons.js';
 import { addRules } from './prerequisites.js';
 import { type PackageLimits } from './limits.js';
-import { fileOfHref, refuseManifest } from './manifest-text.js';
+import { refuseManifest } from './manifest-text.js';
 import { refuse } from './problems.js';
 import { shortTitle } from './title.js';
 
@@ -19,7 +21,9 @@ export type LaunchSettings =
       timeLimitAction: scorm.TimeLimitAction | null;
       launchData: string | null;
     }
-  | ({ scormVersion: '2004' } & scorm.Scorm2004ItemLaunch);
+  | ({ scormVersion: '2004' } & scorm.Scorm2004ItemLaunch)
+  // Not SCORM at all: an IMS content package, which has a menu and reports nothing.
+  | { scormVersion: 'ims'; menu: PackagePage[] };
 
 /** One SCO, and the settings its item gives. */
 export interface Lesson {
@@ -41,6 +45,8 @@ export interface PackageLaunch extends Lesson {
   /** Every lesson, the first one too. Only for a package with more than one. */
   groups?: LessonGroup<Lesson>[];
   otherLaunchFiles?: string[];
+  /** The pages of a content package, which is one lesson however many it has. */
+  menuFiles?: string[];
 }
 
 /** All its lessons, in the order of the manifest. */
@@ -50,6 +56,7 @@ export const lessonsIn = ({ groups, ...only }: PackageLaunch): Lesson[] =>
 type Problem = scorm.ManifestProblem | scorm.Scorm2004ManifestProblem;
 
 const OTHER_VERSION = 'unsupported-schema-version';
+const OTHER_SCHEMA = 'unsupported-schema';
 
 function refusedManifest(problems: readonly Problem[], maxLength: number): never {
   const errors = problems.filter((problem) => problem.severity === 'error');
@@ -130,16 +137,29 @@ function readAs2004(xml: string, maxLength: number): PackageLaunch {
     : refusedManifest(result.problems, maxLength);
 }
 
-/** Reads the manifest, of either SCORM version, and finds the lessons in it. */
+/** A manifest that is not of SCORM 1.2 can be of SCORM 2004 or of a content package. */
+function readAsOther(xml: string, problems: readonly Problem[], maxLength: number): PackageLaunch {
+  const has = (code: string) => problems.some((problem) => problem.code === code);
+  if (has(OTHER_VERSION)) {
+    return readAs2004(xml, maxLength);
+  }
+  const content = has(OTHER_SCHEMA) ? readContentPackage(xml, maxLength) : undefined;
+  return content ?? refusedManifest(problems, maxLength);
+}
+
+/** Reads the manifest, of either SCORM version or none, and finds the lessons in it. */
 function readPackageManifest(xml: string, limits: PackageLimits): PackageLaunch {
   const maxLength = limits.maxManifestLength;
   const result = scorm.readScorm12Manifest(xml, { maxLength });
   if (!result.ok) {
-    return result.problems.some((problem) => problem.code === OTHER_VERSION)
-      ? readAs2004(xml, maxLength)
-      : refusedManifest(result.problems, maxLength);
+    return readAsOther(xml, result.problems, maxLength);
   }
   const org = presented(result.manifest);
+  // One that names no standard reads as SCORM 1.2. Without a SCO it can be a content package.
+  const content = allScos(org.items).length === 0 && readContentPackage(xml, maxLength);
+  if (content) {
+    return content;
+  }
   return launchOf(org, settings12, result.warnings, (lessons) => addRules(org.items, lessons));
 }
 

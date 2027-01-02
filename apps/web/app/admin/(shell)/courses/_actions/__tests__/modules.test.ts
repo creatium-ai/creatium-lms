@@ -39,6 +39,13 @@ describe('saving the modules', () => {
     expect(contentFailure(result, true)).toContain('Show at least one');
   });
 
+  it('explains that lessons would wait for each other', async () => {
+    vi.mocked(saveModules).mockResolvedValue({ ok: false, kind: 'conflict', paths: ['opens'] });
+    const result = await saveCourseModules(COURSE_ID, { revision: 4, modules: [] });
+    assert(result.kind === 'waits_in_circle');
+    expect(contentFailure(result, true)).toContain('wait for each other');
+  });
+
   it('drops what the pages kept once they are saved', async () => {
     vi.mocked(saveModules).mockResolvedValue({ ok: true, data: theModules() });
     const result = await saveCourseModules(COURSE_ID, { revision: 4, modules: [] });

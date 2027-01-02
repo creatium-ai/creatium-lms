@@ -69,6 +69,15 @@ describe('the team or group in the address', () => {
   it('is what the API calls it', () => {
     expect([TEAM, GROUP, null].map(amongQuery)).toEqual([{ unitId: ID }, { groupId: ID }, {}]);
   });
+
+  it.each([
+    ['coursegroup', 'courseGroupId'],
+    ['groupset', 'courseGroupSetId'],
+  ] as const)('can be one of the course itself: %s', (kind, name) => {
+    expect(amongOf({ [kind]: ID })).toEqual({ kind, id: ID });
+    expect(amongQuery({ kind, id: ID })).toEqual({ [name]: ID });
+    expect(amongOf({ [kind]: ID, team: ID })?.id).not.toBe(ID);
+  });
 });
 
 describe('the file', () => {

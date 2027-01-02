@@ -310,6 +310,7 @@ describe('peopleAt', () => {
       roles: ['manager'],
       unitIds: [orgUnitId],
       syncedUnitIds: [orgUnitId],
+      work: null,
     });
   });
 

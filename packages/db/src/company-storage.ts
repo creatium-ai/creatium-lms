@@ -52,6 +52,10 @@ const packageBytes = (table: 'scorm_packages' | 'cmi5_packages') => sql`(select 
   select max(total_bytes) as bytes from ${sql.identifier(table)}
   where organisation_id = organisations.id group by storage_prefix) as uploads)`;
 
+/** The course files the LMS made by itself. One that a newer file replaced no longer counts. */
+const backupBytes = sql`(select sum(b.byte_size) from course_backups b
+  where b.organisation_id = organisations.id and b.ready_at is not null and b.replaced_at is null)`;
+
 /** A file counts once while any course or item plays it: a copied course plays that of the first. */
 const videoBytes = sql`(select sum(v.byte_size) from videos v
   where v.organisation_id = organisations.id and (
@@ -70,6 +74,7 @@ export const companyStorageBytes = sql<number>`(
   + coalesce(${packageBytes('cmi5_packages')}, 0)
   + coalesce(${videoBytes}, 0)
   + coalesce(${lessonFileBytes}, 0)
+  + coalesce(${backupBytes}, 0)
   + coalesce((select sum(octet_length(t.vtt)) from video_captions t
     where t.organisation_id = organisations.id
       and ${isInUse(sql`t.video_id`)}), 0)

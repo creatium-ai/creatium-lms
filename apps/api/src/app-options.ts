@@ -7,6 +7,7 @@ import type { AssistantAccess } from './mcp/access.js';
 import type { Connectors } from './modules/connectors/settings.js';
 import type { AiProviders } from './modules/ai-provider/settings.js';
 import type { Creatium } from './modules/creatium/settings.js';
+import type { Meetings } from './modules/meetings/settings.js';
 import type { LaunchKey } from './modules/context/launch-keys.js';
 import type { PictureSettings } from './modules/course-picture/settings.js';
 import type { InviteSetup } from './invites/setup.js';
@@ -50,6 +51,8 @@ export interface AppOptions extends LessonFileOptions {
   aiProviders?: AiProviders;
   /** Keeps the Creatium keys. Without it the page says what IT has to set. */
   creatium?: Creatium;
+  /** Keeps the secrets of meeting servers, and calls those. Without it no room can be opened. */
+  meetings?: Meetings;
   /** The model that makes course pictures, and how many a company may make in a day. */
   coursePictures?: PictureSettings;
   /** Where uploaded videos are kept. Without it their routes answer `storage_unavailable`. */

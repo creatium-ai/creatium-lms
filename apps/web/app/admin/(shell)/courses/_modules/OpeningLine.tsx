@@ -1,9 +1,11 @@
 'use client';
 
-import type { JSX } from 'react';
+import { useContext, type JSX } from 'react';
 import { OpeningDay } from '../../../../_ui/OpeningDay';
 import { useIsClient } from '../../../../_ui/useIsClient';
+import { afterText, CONDITION_COPY } from './conditions';
 import { afterStart, type DraftOpening } from './opening';
+import { PartsContext, type Parts } from './parts';
 
 export interface OpeningLineProps {
   opens: DraftOpening;
@@ -12,21 +14,43 @@ export interface OpeningLineProps {
   after?: string;
 }
 
-/** When a lesson or a module opens, in the lists of its author. Nothing once its day has come. */
-export function OpeningLine(props: OpeningLineProps): JSX.Element | null {
-  const { opens, before = '', after = '' } = props;
-  const isClient = useIsClient();
-  if (!opens) {
+type Opens = NonNullable<DraftOpening>;
+
+/** The date of it. Nothing once that has come, or without one. */
+function dayOf(opens: Opens, isClient: boolean): JSX.Element | string | null {
+  if ('afterDays' in opens) {
+    return afterStart(opens.afterDays);
+  }
+  if (!('at' in opens) || (isClient && Date.parse(opens.at) <= Date.now())) {
     return null;
   }
-  if ('afterDays' in opens) {
-    return <span>{`${before}Opens ${afterStart(opens.afterDays)}${after}`}</span>;
+  return <OpeningDay iso={opens.at} dayFirst />;
+}
+
+/** What comes first, after the date or without one. Its author should know when it is gone. */
+function restOf({ when }: Opens, hasDay: boolean, parts: Parts): string {
+  if (!when) {
+    return '';
   }
-  const isPast = isClient && Date.parse(opens.at) <= Date.now();
-  return isPast ? null : (
+  const first = afterText(when, parts);
+  if (first === null) {
+    return `${hasDay ? ' \u00b7 ' : ''}${CONDITION_COPY.letGo}`;
+  }
+  return `${hasDay ? ', and' : 'Opens'} after ${first}`;
+}
+
+/** When a lesson or a module opens, in the lists of its author. Nothing when it is open. */
+export function OpeningLine(props: OpeningLineProps): JSX.Element | null {
+  const { opens, before = '', after = '' } = props;
+  const { parts } = useContext(PartsContext);
+  const isClient = useIsClient();
+  const day = opens ? dayOf(opens, isClient) : null;
+  const rest = opens ? restOf(opens, day !== null, parts) : '';
+  return day === null && rest === '' ? null : (
     <span>
-      {`${before}Opens `}
-      <OpeningDay iso={opens.at} dayFirst />
+      {before}
+      {day === null ? null : <>Opens {day}</>}
+      {rest}
       {after}
     </span>
   );

@@ -61,6 +61,7 @@ describe('who a record names', () => {
     expect(partyKind(party({ type: 'course' }))).toBe('Course');
     expect(partyKind(party({ type: 'video' }))).toBe('Video');
     expect(partyKind(party({ type: 'library_item' }))).toBe('Library item');
+    expect(partyKind(party({ type: 'question' }))).toBe('Question');
     expect(partyKind(party({ type: 'scim_token' }))).toBe('Directory sync');
     expect(partyKind(party({ type: 'organisation' }))).toBe('Organization');
     expect(partyKind(party({ type: 'unit' }))).toBe('Team or division');

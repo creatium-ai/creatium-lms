@@ -67,7 +67,7 @@ export function useRestoring({ courseId, isLive, view, onGone, onRead }: Restore
   const sending = useRef(false);
 
   const restore = async (
-    { id, title, removal }: RemovedItem,
+    { id, title, kind, removal }: RemovedItem,
     button: HTMLButtonElement,
   ): Promise<void> => {
     if (sending.current) {
@@ -94,7 +94,7 @@ export function useRestoring({ courseId, isLive, view, onGone, onRead }: Restore
     setSaid({
       result: result.kind,
       ok: result.kind === 'restored',
-      text: answerText(title, result),
+      text: answerText(title, result, kind),
     });
   };
   return { said, busy, message, restore, published, clear };

@@ -86,6 +86,7 @@ export const EDITOR_COPY = {
       : 'Packages are not set up on this LMS, so its package cannot be uploaded again.',
   removeVideo: 'You would have to upload its video again to get it back.',
   comeBack: `You can bring saved lessons back for ${REMOVED_ITEM_DAYS} days, under “${REMOVED_TITLE}” on the course page.`,
+  hideTitle: (title: string): string => `Hide ${quoted(title)}?`,
   removeModuleTitle: (title: string): string => `Remove ${quoted(title)}?`,
   removeModule: (count: number): string =>
     count === 1 ? 'The lesson in it goes too.' : `The ${count} lessons in it go too.`,

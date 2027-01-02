@@ -19,7 +19,7 @@ import { BY_HAND, createPerson, LIMITS } from './people-rules.ts';
 import type { Call, Route } from './people.ts';
 
 const ROWS_SHOWN = 500;
-const COLUMNS = ['email', 'name', 'team', 'role'] as const;
+const COLUMNS = ['email', 'name', 'team', 'role', 'direct manager', 'start date'] as const;
 type Column = (typeof COLUMNS)[number];
 type Cells = Record<Column, string>;
 
@@ -83,6 +83,8 @@ function readFile(text: string): ReadFile {
       name: cell('name'),
       team: cell('team'),
       role: cell('role'),
+      'direct manager': cell('direct manager').toLowerCase(),
+      'start date': cell('start date'),
     };
     const extra = found.slice(names.length).some((more) => more !== '');
     return whole.trim() === '' ? [] : [{ line: at + 2, cells, extra }];
@@ -97,6 +99,8 @@ interface Known {
   people: readonly Person[];
   tree: Tree;
   seen: Set<string>;
+  /** Everyone who can be a direct manager: who is here, and who is on a line. */
+  managers: Set<string>;
   /** Whether people who are here already are updated too. */
   update: boolean;
 }
@@ -129,6 +133,15 @@ function roleProblem(name: string, person?: Person): ImportReason | undefined {
   return role === 'it_admin' || role === 'auditor' ? 'role_not_allowed' : undefined;
 }
 
+/** Only for who is new: this mock changes no direct manager of who is here. Nor does it see loops. */
+function managerProblem({ cells }: FileLine, managers: Set<string>): ImportReason | undefined {
+  const manager = cells['direct manager'];
+  if (manager !== '' && manager === readEmail(cells.email)) {
+    return 'own_manager';
+  }
+  return manager === '' || managers.has(manager) ? undefined : 'unknown_manager';
+}
+
 function emailProblem({ cells, extra }: FileLine, seen: Set<string>): ImportReason | undefined {
   if (extra) {
     return 'extra_cells';
@@ -147,7 +160,7 @@ function emailProblem({ cells, extra }: FileLine, seen: Set<string>): ImportReas
   return undefined;
 }
 
-function rowOf(read: FileLine, { people, tree, seen, update }: Known): ImportRow {
+function rowOf(read: FileLine, { people, tree, seen, managers, update }: Known): ImportRow {
   const { line, cells } = read;
   const row = {
     line,
@@ -172,10 +185,11 @@ function rowOf(read: FileLine, { people, tree, seen, update }: Known): ImportRow
     const asked = { name: cells.name, role: ROLE_NAMES[cells.role.toLowerCase()], unit };
     return { ...row, ...judgeHere(here, asked, reason, tree) };
   }
-  return reason ? refused(reason) : { ...row, outcome: 'new' };
+  const problem = reason ?? managerProblem(read, managers);
+  return problem ? refused(problem) : { ...row, outcome: 'new' };
 }
 
-type Judged = { rows: ImportRow[]; ignored: string[] } | { answer: Answer };
+type Judged = { rows: ImportRow[]; ignored: string[]; lines: FileLine[] } | { answer: Answer };
 
 const updates = ({ query }: Call): boolean => query.get('updateExisting') === 'true';
 
@@ -188,9 +202,16 @@ function judge(call: Call): Judged {
     people: call.state.people,
     tree: treeNow(call.token),
     seen: new Set<string>(),
+    managers: new Set([
+      ...call.state.people.flatMap(({ email, status }) =>
+        status === 'deactivated' ? [] : [email],
+      ),
+      ...file.lines.flatMap(({ cells }) => readEmail(cells.email) ?? []),
+    ]),
     update: updates(call),
   };
-  return { rows: file.lines.map((line) => rowOf(line, known)), ignored: file.ignored };
+  const rows = file.lines.map((line) => rowOf(line, known));
+  return { rows, ignored: file.ignored, lines: file.lines };
 }
 
 const of = (rows: readonly ImportRow[], outcome: ImportRow['outcome']): ImportRow[] =>
@@ -223,6 +244,16 @@ function check(call: Call): Answer {
 }
 
 const LOOK_AGAIN_MS = 50;
+
+/** Gives those who were added their direct manager and start date, once all of them are here. */
+function giveWork({ state }: Call, added: readonly Person[], lines: readonly FileLine[]): void {
+  for (const { id, email } of added) {
+    const cells = lines.find((line) => readEmail(line.cells.email) === email)?.cells;
+    const manager = state.people.find((person) => person.email === cells?.['direct manager']);
+    const startDate = cells?.['start date'] || null;
+    state.work = { ...state.work, [id]: { directManagerId: manager?.id ?? null, startDate } };
+  }
+}
 
 /** Adds them with the role the file gives. */
 function addAll({ state, actorId, token }: Call, rows: readonly ImportRow[]): Person[] {
@@ -277,6 +308,7 @@ async function importAll(call: Call): Promise<Answer> {
     return refusal;
   }
   const added = addAll(call, of(judged.rows, 'new'));
+  giveWork(call, added, judged.lines);
   const { importCodes } = call.state;
   const body: ImportResponse = {
     added: added.length,

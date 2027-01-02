@@ -97,4 +97,43 @@ describe('the skills of a profile', () => {
     expect(upskillOf({ skills }, 'both')).toMatchObject({ title: 'Negotiation', courses: [] });
     expect(upskillOf({ skills }, 'other')).toBeUndefined();
   });
+
+  it('shows the courses for a skill with the day they were finished, and keeps its level', () => {
+    const course = (id: string, state: 'not_started' | 'in_progress' | 'completed') => ({
+      id,
+      title: `Course ${id}`,
+      state,
+      completedOn: state === 'completed' ? '2026-12-08' : null,
+    });
+    const courses = [
+      course('a', 'completed'),
+      course('b', 'in_progress'),
+      course('c', 'not_started'),
+    ];
+    const upskill = upskillOf({ skills }, 'both', courses);
+    expect(upskill?.standing).toEqual({ level: 2, target: 4 });
+    expect(upskill?.courses).toEqual([
+      {
+        id: 'a',
+        title: 'Course a',
+        text: 'Completed Dec 8, 2026',
+        href: '/courses/a',
+        action: 'Open',
+      },
+      {
+        id: 'b',
+        title: 'Course b',
+        text: 'In progress',
+        href: '/courses/b',
+        action: 'Continue',
+      },
+      {
+        id: 'c',
+        title: 'Course c',
+        text: 'Not started',
+        href: '/courses/c',
+        action: undefined,
+      },
+    ]);
+  });
 });

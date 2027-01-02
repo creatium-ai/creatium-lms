@@ -39,6 +39,20 @@ it('are the newest of each lesson, one for each kind it had', async () => {
   expect(played.get(two)).toBeUndefined();
 });
 
+it.each([
+  ['Completed', true],
+  ['NotApplicable', true],
+  ['CompletedOrPassed', true],
+  ['Passed', undefined],
+  ['CompletedAndPassed', undefined],
+])('say of cmi5 content that moves on by %s whether finishing it is enough', async (moveOn, is) => {
+  const { courseId, one } = await twoLessons();
+  const structure = { id: 'https://example.test/course', aus: [{ moveOn }] };
+  await seedCmi5Package(t.db, org, courseId, { target: { itemId: one }, structure });
+  const played = await packagesPlayed(t.db, org, courseId);
+  expect(played.get(one)?.cmi5?.finishIsEnough).toBe(is);
+});
+
 it('are found under the id of a course that is one part', async () => {
   const courseId = await aCourse();
   const { id } = await seedScormPackage(t.db, org, courseId);

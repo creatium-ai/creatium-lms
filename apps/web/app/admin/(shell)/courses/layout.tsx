@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { loadMe } from '../../../_api/me';
 import { decidePage } from '../../_guard/decide';
 import { entryByKey } from '../../_menu/menu';
+import { AnswersEntries } from './_collection/AnswersEntries';
+import { abilitiesOf } from './_course/abilities';
 import { loadPackagesStatus } from './_package/load-status';
 import { PackagesStatus } from './_package/PackagesStatus';
 
@@ -11,5 +13,10 @@ export default async function CoursesLayout({ children }: { children: ReactNode 
   if (decision.kind !== 'allow') {
     return children;
   }
-  return <PackagesStatus {...await loadPackagesStatus()}>{children}</PackagesStatus>;
+  const { readProgress } = abilitiesOf(decision.me.permissions);
+  return (
+    <PackagesStatus {...await loadPackagesStatus()}>
+      <AnswersEntries value={readProgress}>{children}</AnswersEntries>
+    </PackagesStatus>
+  );
 }

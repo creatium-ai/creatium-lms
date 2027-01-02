@@ -23,7 +23,7 @@ export const sampleBook = (pictureIds: string[] = []) => ({
   book: {
     version: 1,
     chapters: [
-      { id: 'start', level: 1, at: 0 },
+      { id: 'start', level: 1, at: 0, choices: [{ label: 'Read on', to: 'details' }] },
       { id: 'details', level: 2, at: 1 },
     ],
   },

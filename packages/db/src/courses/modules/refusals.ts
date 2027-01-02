@@ -6,6 +6,7 @@ import { holdPages } from '../../lesson-pages/hold.js';
 import { haveAllPages } from '../../lesson-pages/read.js';
 import { type CourseRow } from '../authoring.js';
 import { shownIn } from '../items/shown.js';
+import { hasCircle, namesUnknown, type WaitingModules } from './circle.js';
 import { type HeldItems } from './fill.js';
 import { packageRefusal } from './own-packages.js';
 import { type ModulePlan } from './plan.js';
@@ -36,6 +37,17 @@ export function refusalOfItems(
     return { status: 'not_openable', item: closed };
   }
   return published && !canBePublished(modules) ? { status: 'not_launchable' } : undefined;
+}
+
+/** Refuses conditions that name nothing in this course, and those that wait for each other. */
+export function refusalOfConditions(
+  { modules }: Ready,
+  before: WaitingModules,
+): SaveModulesResult | undefined {
+  if (namesUnknown(modules, before)) {
+    return { status: 'unknown' };
+  }
+  return hasCircle(modules) ? { status: 'waits_in_circle' } : undefined;
 }
 
 /** Refuses an assessment of a skill that is gone. The others are held until it is saved. */

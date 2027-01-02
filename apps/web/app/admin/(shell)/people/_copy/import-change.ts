@@ -9,6 +9,7 @@ import {
   people,
 } from './import';
 import { LEARNER, roleLabel } from './roles';
+import { DIRECT_MANAGER, START_DATE } from './work';
 
 export const CHANGED_TITLE = 'People to change';
 export const CHANGED_ABOUT =
@@ -25,14 +26,18 @@ export const WHAT: Readonly<Record<ImportChange['what'], string>> = {
   name: 'Name',
   team: 'Team',
   role: 'Role',
+  direct_manager: DIRECT_MANAGER,
+  start_date: START_DATE,
 };
+/** For an own field in which someone has nothing yet. */
+export const NOTHING = 'nothing';
 const NONE: Readonly<Record<ImportChange['what'], string>> = {
   name: 'no name',
   team: 'no team',
   role: LEARNER,
+  direct_manager: 'nobody',
+  start_date: NOTHING,
 };
-/** For an own field in which someone has nothing yet. */
-export const NOTHING = 'nothing';
 /** Said between the two instead of the arrow, which a screen reader may leave out. */
 export const BECOMES = 'becomes';
 

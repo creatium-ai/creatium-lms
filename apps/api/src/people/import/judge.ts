@@ -9,6 +9,7 @@ import { readCells, type Known } from './cells.js';
 import { judgeHere } from './judge-here.js';
 import { type ImportLine } from './lines.js';
 import { type OwnCells } from './own-cells.js';
+import { newWork } from './work-cells.js';
 
 export interface Judged {
   line: ImportLine;
@@ -91,13 +92,24 @@ function judge(line: ImportLine, known: Known, updateExisting: boolean): Judged 
   if (typeof cells === 'string') {
     return refused(line, cells);
   }
+  return judgeNew(line, { email, ...cells }, known);
+}
+
+/** A line about somebody new, whose first cells can be used. */
+function judgeNew(line: ImportLine, person: ImportedPerson, known: Known): Judged {
   const own = known.ownCells(line);
-  return 'reason' in own
-    ? refused(line, own.reason, own.reasonField)
-    : {
-        line,
-        outcome: 'new',
-        person: { email, ...cells, ownFields: own.values },
-        own: { values: uniqueOf(own, known) },
-      };
+  if ('reason' in own) {
+    return refused(line, own.reason, own.reasonField);
+  }
+  const given = known.workCells(line);
+  if ('reason' in given) {
+    return refused(line, given.reason, given.reasonField);
+  }
+  const work = newWork(given.work);
+  return {
+    line,
+    outcome: 'new',
+    person: { ...person, ownFields: own.values, ...(work && { work }) },
+    own: { values: uniqueOf(own, known) },
+  };
 }

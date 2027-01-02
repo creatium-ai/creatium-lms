@@ -31,5 +31,6 @@ export const MoreChoices = styled('div')(({ theme }) => ({
   [theme.breakpoints.down('sm')]: {
     display: 'contents',
     '& > button': { order: 3, marginBlock: 0 },
+    '& > [data-choice="course"]': { gridColumn: '1/-1' },
   },
 }));

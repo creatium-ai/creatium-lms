@@ -12,6 +12,7 @@ import {
 import { recordAudit } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { exportOwnData, exportPersonData } from '../export.js';
+import { readPersonData } from '../read.js';
 import { GIVEN_TABLES } from '../tables.js';
 import { type PersonRow } from '../types.js';
 
@@ -52,10 +53,27 @@ const records = () =>
 
 describe("one person's data", () => {
   it('has rows of every table in the list', async () => {
-    const { outcome, data } = await readAs(admin, seeded.person.id);
+    const { outcome, data } = await readAs({ ...admin, id: seeded.person.id });
     expect(outcome).toEqual({ ok: true, file: 'the file' });
     expect(Object.keys(data)).toEqual(GIVEN_TABLES.map(({ as }) => as));
     expect(Object.keys(data).filter((as) => data[as].length === 0)).toEqual([]);
+  });
+
+  it('gives their private notes to themselves and to no admin', async () => {
+    const { data } = await readAs({ ...admin, id: seeded.person.id });
+    expect(data.lesson_notes).toEqual([
+      expect.objectContaining({
+        text: 'Ask about the rye oven',
+        at_seconds: 83,
+        course: expect.stringMatching(/^Bread/),
+      }),
+    ]);
+    const asked = await readAs(admin, seeded.person.id);
+    expect(asked.outcome.ok).toBe(true);
+    expect(asked.data).not.toHaveProperty('lesson_notes');
+    expect(JSON.stringify(asked.data)).not.toContain('rye oven');
+    const others = GIVEN_TABLES.map(({ as }) => as).filter((as) => as !== 'lesson_notes');
+    expect(Object.keys(asked.data)).toEqual(others);
   });
 
   it('keeps anonymous feedback separate and gives only the named answers of this learner', async () => {
@@ -100,6 +118,17 @@ describe("one person's data", () => {
     expect(own.sort()).toEqual(names.map((name, at) => [name, values[at]]));
   });
 
+  it('says that they have a direct manager, without a name, and their first day', async () => {
+    const { data } = await readAs(admin, seeded.person.id);
+    expect(data.work).toEqual([
+      {
+        direct_manager: 'a colleague',
+        start_date: '2024-03-01',
+        updated_at: expect.any(String),
+      },
+    ]);
+  });
+
   it('names nobody else, and has no secret', async () => {
     const text = JSON.stringify((await readAs(admin, seeded.person.id)).data);
     const everybody = await t.db.select().from(schema.users);
@@ -113,6 +142,42 @@ describe("one person's data", () => {
     expect(theirs.filter((one) => text.includes(one))).toEqual([]);
     expect(seeded.secrets.filter((one) => text.includes(one))).toEqual([]);
     expect(text).toContain(seeded.person.email);
+  });
+
+  it('gives what they typed in lessons without the address of anybody else', async () => {
+    const organisationId = await seedOrganisation(t.db);
+    const { person } = await seedPersonData(t.db, organisationId);
+    const said = `Ask otto@corp.test or ${person.email}`;
+    const word = { fieldId: randomUUID(), label: 'Word', value: said };
+    const answer = { optionIds: [], words: [said], right: false };
+    const { collectionEntries, courseTerms, learnerNotes, questionTries } = schema;
+    const { db } = t;
+    await db
+      .update(collectionEntries)
+      .set({ answers: [word] })
+      .where(eq(collectionEntries.organisationId, organisationId));
+    await db
+      .update(courseTerms)
+      .set({ term: said, meaning: said })
+      .where(eq(courseTerms.organisationId, organisationId));
+    await db
+      .update(learnerNotes)
+      .set({ text: said })
+      .where(eq(learnerNotes.organisationId, organisationId));
+    await db
+      .update(questionTries)
+      .set({ answers: [answer] })
+      .where(eq(questionTries.organisationId, organisationId));
+    const read: Read = {};
+    const owner = { organisationId, userId: person.id, isOneself: true };
+    await readPersonData(t.db, owner, ({ as }, rows) => {
+      read[as] = [...(read[as] ?? []), ...rows];
+    });
+    const kept = `Ask [left out] or ${person.email}`;
+    expect(read.collection_entries).toMatchObject([{ answers: [{ ...word, value: kept }] }]);
+    expect(read.suggested_terms).toMatchObject([{ term: kept, meaning: kept }]);
+    expect(read.lesson_notes).toMatchObject([{ text: kept }]);
+    expect(read.question_tries).toMatchObject([{ answers: [{ ...answer, words: [kept] }] }]);
   });
 
   it('says where, what and by whom, in names', async () => {

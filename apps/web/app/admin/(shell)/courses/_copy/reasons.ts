@@ -59,8 +59,12 @@ export const PUBLISHED_MEANWHILE =
 export const REQUIRED_LESSON = 'Keep at least one required lesson in the course.';
 export const NOTHING_SHOWN = 'Learners cannot see any lesson of this course. Show at least one.';
 
+export const WAITS_IN_CIRCLE =
+  'Some lessons or modules wait for each other, so nobody could open them. Change what one of them opens after, then save again.';
+
 const ALWAYS = {
   nothing_shown: NOTHING_SHOWN,
+  waits_in_circle: WAITS_IN_CIRCLE,
   required_lesson: REQUIRED_LESSON,
   choice_expired: CHOICE_EXPIRED,
   signed_out: 'Your session has ended. Reload the page to sign in again.',

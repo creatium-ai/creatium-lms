@@ -5,7 +5,7 @@ import * as schema from '../../schema.js';
 import { type CourseRow } from '../content-values.js';
 import { type Opening } from '../items/opening.js';
 import { notDeleted } from '../not-deleted.js';
-import { inOneLine } from './packages.js';
+import { inOneLine } from './one-line.js';
 import { type ItemContentValues, type KeptFile } from './values.js';
 
 const { courses, libraryItems, videos } = schema;
@@ -180,8 +180,8 @@ export async function copiedIn(
         return { module, item };
       }
       const copy = 'item' in found ? copyOf(found.item, each) : copyOfUpload(found.course, each);
-      const { optional, hidden, opensAt, opensAfterDays } = each;
-      items.push({ ...copy, optional, hidden, opensAt, opensAfterDays });
+      const { optional, hidden, opensAt, opensAfterDays, opensWhen } = each;
+      items.push({ ...copy, optional, hidden, opensAt, opensAfterDays, opensWhen });
     }
     modules.push({ ...rest, items });
   }

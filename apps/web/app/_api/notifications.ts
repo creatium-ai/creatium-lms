@@ -28,6 +28,18 @@ const empty = z.null();
 export const listNotifications = (cursor?: string) =>
   callAdminApi({ path: admin, shape: AdminNotifications, query: { cursor } });
 
+/** The newest with these words in the title or the message. */
+export const searchNotifications = (search: string, limit: number) =>
+  callAdminApi({
+    path: admin,
+    shape: AdminNotifications,
+    query: { search, limit: String(limit) },
+  });
+
+/** One of them, as the list shows it. */
+export const findNotification = (id: string) =>
+  callAdminApi({ path: admin, shape: AdminNotifications, query: { id } });
+
 export const createNotification = (body: CreateNotificationBody) =>
   telling(
     { method: post, path: admin, body, shape: AdminNotification },
@@ -40,6 +52,14 @@ export const cancelNotification = (id: string) =>
 
 export const myNotifications = (cursor?: string) =>
   callApi({ method: get, path: inbox, shape: LearnerNotifications, query: { cursor } });
+
+export const searchMyNotifications = (search: string, limit: number) =>
+  callApi({
+    method: get,
+    path: inbox,
+    shape: LearnerNotifications,
+    query: { search, limit: String(limit) },
+  });
 
 export const unopened = () =>
   callApi({

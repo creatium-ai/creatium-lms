@@ -1,6 +1,6 @@
 import type { Asking } from './asking';
 import { itemAt, placeOf } from './changes';
-import type { Draft, DraftItem, DraftModule } from './draft';
+import { isPackage, needsUpload, type Draft, type DraftItem, type DraftModule } from './draft';
 
 interface About {
   /** Left out once it was taken out. */
@@ -19,6 +19,7 @@ export function askedAbout(draft: Draft, asking: Asking): About {
     case 'add':
       return { module: moduleAt(asking.moduleKey) };
     case 'remove_module':
+    case 'hide_module':
     case 'module_settings':
       return { module: moduleAt(asking.key) };
     default: {
@@ -27,3 +28,14 @@ export function askedAbout(draft: Draft, asking: Asking): About {
     }
   }
 }
+
+/** A lesson that people may have signed up for. */
+export const isSavedSession = ({ id, content }: DraftItem): boolean =>
+  id !== null && content.kind === 'session';
+
+/** Uploads, saved packages and classroom sessions, and lessons that learners opened. */
+export const asksFirst = (item: DraftItem): boolean =>
+  needsUpload(item) ||
+  item.started ||
+  isSavedSession(item) ||
+  (item.id !== null && isPackage(item.content));

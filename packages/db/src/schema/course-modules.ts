@@ -13,9 +13,11 @@ import {
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { contentChecks, linkShownColumns, namedByItem } from './content-checks.js';
+import { fitsQuestions, questionSetColumn } from './question-set.js';
 import { httpAddress } from './course-rules.js';
 import { COMPLETION_RULES, courses, videos } from './courses.js';
 import { libraryItems } from './library-items.js';
+import { openingChecks, openingColumns } from './opening-columns.js';
 import { organisations } from './organisations.js';
 
 /** What an item can be. With `lti` it opens an outside tool, which reports to that item alone. */
@@ -29,6 +31,9 @@ export const ITEM_KINDS = [
   'page',
   'file',
   'lti',
+  'session',
+  'questions',
+  'collection',
 ] as const;
 
 /** The same bounds as the API's shapes. A place is counted from 0, so it also holds the bound. */
@@ -37,23 +42,6 @@ export const MAX_MODULE_ITEMS = 100;
 export const MAX_COURSE_ITEMS = 200;
 
 const lastPlace = (count: number) => sql.raw(String(count - 1));
-
-/** The longest a lesson can stay closed after someone starts the course. */
-export const MAX_OPENS_AFTER_DAYS = 730;
-
-/** When learners can open it: at one moment, so many days after they were enrolled, or always. */
-const openingColumns = () => ({
-  opensAt: timestamp('opens_at', { withTimezone: true }),
-  opensAfterDays: integer('opens_after_days'),
-});
-
-const openingChecks = (table: string, t: Record<'opensAt' | 'opensAfterDays', AnyPgColumn>) => [
-  check(
-    `${table}_opens_after_days_in_range`,
-    sql`${t.opensAfterDays} between 0 and ${sql.raw(String(MAX_OPENS_AFTER_DAYS))}`,
-  ),
-  check(`${table}_opens_one_way`, sql`${t.opensAt} is null or ${t.opensAfterDays} is null`),
-];
 
 const timestamps = {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -125,6 +113,27 @@ const playedFile = (t: Record<'videoId' | 'kind' | 'organisationId', AnyPgColumn
   check('course_items_video_fits_kind', sql`${t.videoId} is null or ${t.kind} = 'video'`),
 ];
 
+/** One that was taken out is in no module. */
+const takenOut = (t: Record<'removedAt' | 'moduleId', AnyPgColumn>) => [
+  index('course_items_removed')
+    .on(t.removedAt)
+    .where(sql`${t.removedAt} is not null`),
+  check('course_items_removed_leaves', sql`(${t.removedAt} is null) = (${t.moduleId} is not null)`),
+];
+
+/** Only a lesson of questions has those, and only a collection has a form, which is an object. */
+const askedOfLearners = (t: Record<'collection' | 'kind' | 'questionSet', AnyPgColumn>) => [
+  fitsQuestions(t),
+  check(
+    'course_items_collection_fits_kind',
+    sql`(${t.collection} is not null) = (${t.kind} = 'collection')`,
+  ),
+  check(
+    'course_items_collection_is_a_form',
+    sql`jsonb_typeof(${t.collection}::jsonb -> 'fields') = 'array'`,
+  ),
+];
+
 /**
  * One thing to do in a module, with the columns a course has for its own content. Its id stays the
  * same for as long as it is kept. One that people have started is not deleted: it leaves its
@@ -164,6 +173,9 @@ export const courseItems = pgTable(
     /** Only a tool lesson has one: the tool its address belongs to. */
     ltiToolId: uuid('lti_tool_id'),
     ltiParams: text('lti_params'),
+    questionSet: questionSetColumn(),
+    /** Only a collection has one: its form and settings, as JSON the API wrote. */
+    collection: text('collection'),
     ...linkShownColumns(),
     /** Where its content was copied from. A later change there does not reach this item. */
     libraryItemId: uuid('library_item_id'),
@@ -193,15 +205,9 @@ export const courseItems = pgTable(
     check('course_items_description_length', sql`char_length(${t.description}) <= 500`),
     check(
       'course_items_kind_known',
-      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti')`,
+      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti', 'session', 'questions', 'collection')`,
     ),
-    index('course_items_removed')
-      .on(t.removedAt)
-      .where(sql`${t.removedAt} is not null`),
-    check(
-      'course_items_removed_leaves',
-      sql`(${t.removedAt} is null) = (${t.moduleId} is not null)`,
-    ),
+    ...takenOut(t),
     check(
       'course_items_position_in_range',
       sql`${t.position} between 0 and ${lastPlace(MAX_MODULE_ITEMS)}`,
@@ -212,5 +218,6 @@ export const courseItems = pgTable(
     ...openingChecks('course_items', t),
     ...namedByItem('course_items', t),
     ...contentChecks('course_items', t),
+    ...askedOfLearners(t),
   ],
 );

@@ -1,6 +1,6 @@
 import { and, eq, getTableColumns, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
-import { type CourseDeleted } from '../audit-courses.js';
+import { type CourseDeleted } from '../audit-course-files.js';
 import { lockRules } from '../enrolment-rules/due.js';
 import { holdLiveLtiTool } from '../lti/tools.js';
 import { courses } from '../schema.js';

@@ -8,9 +8,11 @@ import { holdCategories, requireRoom } from '../category-limit.js';
 import { contentColumns, type CourseRow } from '../content-values.js';
 import { madeBefore } from '../made-once.js';
 import { itemColumns } from '../modules/values.js';
+import { addDates } from '../sessions/copy.js';
 import { type CourseFromFile, type CourseFromFileResult } from './new-course.js';
 import { addLessonFiles } from './lesson-files.js';
 import { keepFiles } from './new-files.js';
+import { addQuestions } from './questions.js';
 import { addPackages, addPages, addPictures, addVideos } from './write-files.js';
 
 /** Nothing is written: they say so to the caller of the transaction. */
@@ -60,7 +62,7 @@ async function addModules(
     await tx.insert(courseModules).values(placed.map(({ row }) => row));
   }
   const items = placed.flatMap(({ row: { id: moduleId }, items }) =>
-    items.map(({ content, ...item }, position) => ({
+    items.map(({ content, dates: _dates, ...item }, position) => ({
       ...item,
       ...itemColumns(content),
       ...{ organisationId, courseId, moduleId, position },
@@ -69,6 +71,10 @@ async function addModules(
   if (items.length > 0) {
     await tx.insert(courseItems).values(items);
   }
+  const dates = modules.flatMap(({ items: all }) =>
+    all.flatMap((item) => (item.dates ?? []).map((date) => ({ ...date, itemId: item.id }))),
+  );
+  await addDates(tx, organisationId, dates);
 }
 
 const countsOf = ({ modules, content }: CourseFromFile) => ({
@@ -108,6 +114,7 @@ async function write(tx: Transaction, actor: AuditActor, file: CourseFromFile): 
   }
   await addVideos(tx, actor, made.videos);
   await addLessonFiles(tx, actor, made.lessonFiles);
+  await addQuestions(tx, actor, made.questions);
   const course = await addCourse(tx, organisationId, made);
   await addPictures(tx, course, made);
   await addPages(tx, organisationId, made.pages);

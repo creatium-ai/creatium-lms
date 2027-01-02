@@ -14,9 +14,12 @@ import * as S from './editor-styles';
 import { ModuleRow } from './ModuleRow';
 import { useDrag } from './useDrag';
 import { useEditor, type Editor } from './useEditor';
+import { coursePartsOf, PartsContext } from './parts';
 import type { PackageHost } from './usePackageItem';
 
 export interface ModulesEditorProps {
+  /** Of the stored course. Left out while there is none yet. */
+  courseId?: string;
   draft: Draft;
   /** The modules as they are stored. */
   stored?: Draft;
@@ -86,19 +89,19 @@ function List({ draft, editor, busy }: ListProps): JSX.Element {
 
 /** The modules of a course and the items in them, to add, name, move and remove. */
 export function ModulesEditor(props: ModulesEditorProps): JSX.Element {
-  const { draft, stored, apply, packages, first } = props;
+  const { courseId, draft, stored, apply, packages, first } = props;
   // Before the page runs, a press is heard by nobody.
   const isReady = useIsClient();
   const busy = props.busy || !isReady;
   const editor = useEditor(draft, apply);
   // A stale request whose item has gone must never leave the editor inert.
-  const dialog = dialogFor({ draft, stored, editor, packages });
+  const dialog = dialogFor({ courseId, draft, stored, editor, packages });
   const moduleKey = draft[0]?.key ?? '';
   // A page is written on a screen of its own, with nothing to ask before it.
   const start = (as: Choice) =>
     as === 'page' ? editor.write(moduleKey) : editor.ask({ kind: 'add', moduleKey, as });
   return (
-    <>
+    <PartsContext.Provider value={coursePartsOf(draft, editor.asking)}>
       <S.Editor aria-label={C.editor} inert={dialog !== null}>
         {first ? (
           <div data-menu={moduleKey}>{first(start, busy)}</div>
@@ -108,6 +111,6 @@ export function ModulesEditor(props: ModulesEditorProps): JSX.Element {
       </S.Editor>
       <VisuallyHidden role="status">{editor.said}</VisuallyHidden>
       {dialog}
-    </>
+    </PartsContext.Provider>
   );
 }

@@ -3,7 +3,8 @@
 import { MAX_OPENS_AFTER_DAYS } from '@open-lms/contracts';
 import { Select, TextField } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import { OPENING_COPY as C, type OpeningValues, type Way, WAYS } from './opening';
+import { ConditionFields } from './ConditionFields';
+import { isDateWrong, OPENING_COPY as C, type OpeningValues, type Way, WAYS } from './opening';
 
 export const OPENING_ID = 'lesson-opening';
 
@@ -15,13 +16,18 @@ export interface OpeningFieldProps {
 
 const timeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-function When({ values, error, onChange }: OpeningFieldProps): JSX.Element | null {
+function DateField({
+  values,
+  error,
+  id,
+  onChange,
+}: OpeningFieldProps & { id?: string }): JSX.Element | null {
   if (values.way === 'start') {
     return null;
   }
   return values.way === 'day' ? (
     <TextField
-      id={OPENING_ID}
+      id={id}
       type="datetime-local"
       label={C.day}
       hint={`Your time zone (${timeZone()}).`}
@@ -31,7 +37,7 @@ function When({ values, error, onChange }: OpeningFieldProps): JSX.Element | nul
     />
   ) : (
     <TextField
-      id={OPENING_ID}
+      id={id}
       inputMode="numeric"
       label={C.days}
       placeholder={C.daysExample}
@@ -45,9 +51,13 @@ function When({ values, error, onChange }: OpeningFieldProps): JSX.Element | nul
   );
 }
 
-/** When learners can open a lesson or a module: from the start, on a day, or some days in. */
+/**
+ * When learners can open a lesson or a module: from the start, on a day, or some days in, and what
+ * they do first. An error is about the date, or else about the first of those that is not right.
+ */
 export function OpeningField(props: OpeningFieldProps): JSX.Element {
-  const { values, onChange } = props;
+  const { values, error, onChange } = props;
+  const isDate = isDateWrong(values);
   return (
     <>
       <Select
@@ -56,7 +66,17 @@ export function OpeningField(props: OpeningFieldProps): JSX.Element {
         value={values.way}
         onChange={(way) => onChange({ ...values, way: way as Way })}
       />
-      <When {...props} />
+      <DateField
+        {...props}
+        id={isDate ? OPENING_ID : undefined}
+        error={isDate ? error : undefined}
+      />
+      <ConditionFields
+        values={values.when}
+        isChecked={error !== undefined && !isDate}
+        wrongId={isDate ? undefined : OPENING_ID}
+        onChange={(when) => onChange({ ...values, when })}
+      />
     </>
   );
 }

@@ -1,6 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 import { textDocument } from '../../__tests__/cmi5-seeds.js';
 import { seedEveryTable } from '../../__tests__/every-table-seeds.js';
+import { renewIdsInside } from '../../__tests__/ids-inside.js';
 import { type TestDb } from '../../__tests__/test-db.js';
 import * as schema from '../../schema.js';
 import { readMovedPage, type MovedRow } from '../read.js';
@@ -11,6 +12,7 @@ export type Copy = Record<string, MovedRow[]>;
 /** A company with something in every table, and a place one of its people left a course at. */
 export async function seedCompany(db: TestDb): Promise<string> {
   const organisationId = await seedEveryTable(db);
+  await renewIdsInside(db, organisationId);
   await db
     .update(schema.scormPackages)
     .set({ lessonOrder: { identifier: 'B', rule: { id: 'A' } } })

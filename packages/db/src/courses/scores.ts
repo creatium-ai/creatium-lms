@@ -3,6 +3,7 @@ import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { currentAttempt } from './my-course.js';
 import { attemptItemId, itemOfAttempt, reportedKind } from './played.js';
+import { isBestTry, isOutOfTries } from './question-tries/rows.js';
 
 const {
   attempts,
@@ -14,6 +15,7 @@ const {
   ltiEarlierResults,
   ltiLineItems,
   ltiResults,
+  questionTries,
   scormAttempts,
 } = schema;
 
@@ -30,6 +32,10 @@ export interface KeptResult {
     typeof ltiResults.$inferSelect,
     'scoreGiven' | 'scoreMaximum' | 'activityProgress' | 'gradingProgress'
   > | null;
+  /** The best try at a lesson of questions. */
+  questions: Pick<typeof questionTries.$inferSelect, 'score' | 'passed'> | null;
+  /** Whether a lesson of questions gives no more tries. */
+  outOfTries: boolean;
 }
 
 /** The course's own attempt, one for each item that was started, and those a renewal set aside. */
@@ -38,7 +44,7 @@ const playedAttempt = and(
   or(isNotNull(attempts.itemId), currentAttempt, lt(attempts.number, 0)),
 );
 
-const plays = (kind: 'scorm' | 'cmi5' | 'lti'): SQL => eq(reportedKind, kind);
+const plays = (kind: 'scorm' | 'cmi5' | 'lti' | 'questions'): SQL => eq(reportedKind, kind);
 
 const saidByTool = <T extends typeof ltiResults | typeof ltiEarlierResults>(table: T) => ({
   scoreGiven: table.scoreGiven as T['scoreGiven'],
@@ -59,6 +65,8 @@ const RESULT = {
   cmi5: { record: cmi5Registrations.record },
   lti: saidByTool(ltiResults),
   earlierLti: saidByTool(ltiEarlierResults),
+  questions: { score: questionTries.score, passed: questionTries.passed },
+  outOfTries: isOutOfTries(attempts.id),
 };
 
 const reported = or(
@@ -66,6 +74,13 @@ const reported = or(
   isNotNull(cmi5Registrations.id),
   isNotNull(ltiResults.lineItemId),
   isNotNull(ltiEarlierResults.lineItemId),
+  isNotNull(questionTries.id),
+);
+
+const bestTry = and(
+  eq(questionTries.attemptId, attempts.id),
+  plays('questions'),
+  isBestTry(attempts.id),
 );
 
 /** That of the lesson, or of the course that is the tool as a whole, for the tool it opens now. */
@@ -101,6 +116,7 @@ export async function listKeptResults(
     .leftJoin(courseModules, eq(courseModules.id, courseItems.moduleId))
     .leftJoin(scormAttempts, and(eq(scormAttempts.attemptId, attempts.id), plays('scorm')))
     .leftJoin(cmi5Registrations, and(eq(cmi5Registrations.attemptId, attempts.id), plays('cmi5')))
+    .leftJoin(questionTries, bestTry)
     .leftJoin(ltiLineItems, currentLineItem)
     .leftJoin(
       ltiResults,
